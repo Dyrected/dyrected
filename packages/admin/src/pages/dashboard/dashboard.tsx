@@ -3,6 +3,7 @@ import { AlertCircle, ArrowRight, ChevronDown, Clock3, FileText, Globe, Plus, Se
 import { Link } from "react-router-dom"
 import { useQueries, useQuery } from "@tanstack/react-query"
 import { useDyrected } from "../../providers/dyrected-context"
+import { useAdminFeatures } from "../../hooks/use-admin-features"
 import { isStorageNotConfiguredError } from "../../lib/media-utils"
 import { Button } from "../../components/ui/button"
 
@@ -173,6 +174,9 @@ export function Dashboard() {
   })();
 
   const { schemas: contextSchemas } = useDyrected()
+  // The Setup page can be switched off; attention items then point at the dashboard itself.
+  const { setupPageVisible } = useAdminFeatures()
+  const setupTarget = setupPageVisible ? "/setup" : "/"
   const schemas = contextSchemas
   const isLoadingSchemas = !schemas
 
@@ -332,16 +336,16 @@ export function Dashboard() {
   const attentionItems: AttentionItem[] = [
     ...((schemas?.configDiagnostics || []).map((issue) => ({
       key: `config-${issue.source}-${issue.path}`,
-      title: `Configuration error in ${issue.path}`,
+      title: `Configuration ${issue.severity === "warning" ? "warning" : "error"} in ${issue.path}`,
       description: issue.message,
-      to: "/setup",
+      to: setupTarget,
     }))),
     ...(schemas?.adminHealth?.emailConfigured === false
       ? [{
           key: "email-not-configured",
           title: "Email delivery is not configured",
           description: "Invites, password resets, and account security emails will not be delivered reliably until a backend email provider is configured.",
-          to: "/setup",
+          to: setupTarget,
         }]
       : []),
     ...(schemas?.adminHealth?.secureAuthSecretConfigured === false
@@ -349,7 +353,7 @@ export function Dashboard() {
           key: "auth-secret-not-configured",
           title: "Authentication secret is using the insecure fallback",
           description: "Set DYRECTED_JWT_SECRET in the backend environment so auth and preview tokens are signed with a real secret.",
-          to: "/setup",
+          to: setupTarget,
         }]
       : []),
     ...(schemas?.adminHealth?.authCollectionConfigured === false
@@ -357,7 +361,7 @@ export function Dashboard() {
           key: "auth-collection-missing",
           title: "No auth collection is configured",
           description: "User accounts, invites, password resets, and admin-managed onboarding are unavailable until you enable auth on a collection.",
-          to: "/setup",
+          to: setupTarget,
         }]
       : []),
     ...(schemas?.adminHealth?.uploadCollectionConfigured === false
@@ -365,7 +369,7 @@ export function Dashboard() {
           key: "upload-collection-missing",
           title: "No upload collection is configured",
           description: "Editors cannot manage media until you add an upload-enabled collection.",
-          to: "/setup",
+          to: setupTarget,
         }]
       : []),
     ...(isStorageNotConfigured
@@ -373,7 +377,7 @@ export function Dashboard() {
           key: "storage-not-configured",
           title: "Media storage is not set up",
           description: "File uploads are disabled. Ask your developer to configure a media storage provider.",
-          to: "/setup",
+          to: setupTarget,
         }]
       : []),
     ...(schemas?.adminHealth?.trashPurgeOverdue
@@ -390,7 +394,7 @@ export function Dashboard() {
           key: "dyrected-update",
           title: `A system update is available (v${latestVersion})`,
           description: "Please notify your developer or site administrator to apply this update.",
-          to: "/setup",
+          to: setupTarget,
         }]
       : []),
     ...(pendingInvitesTotal > 0
@@ -398,7 +402,7 @@ export function Dashboard() {
           key: "pending-invites",
           title: `${pendingInvitesTotal} invited user${pendingInvitesTotal === 1 ? "" : "s"} still need to accept`,
           description: "Pending invites are already visible in the admin user list. Review who still needs access and resend or revoke old invitations if needed.",
-          to: authCollections[0] ? `/collections/${authCollections[0].slug}` : "/setup",
+          to: authCollections[0] ? `/collections/${authCollections[0].slug}` : setupTarget,
         }]
       : []),
     ...(workflowAttentionTotal > 0
@@ -414,7 +418,7 @@ export function Dashboard() {
           key: "media-missing-alt-content",
           title: `${missingAltTotal} media item${missingAltTotal === 1 ? "" : "s"} are missing alt text`,
           description: "Add alt text to uploaded media so images stay accessible and easier to manage later.",
-          to: uploadCollections[0] ? `/collections/${uploadCollections[0].slug}` : "/setup",
+          to: uploadCollections[0] ? `/collections/${uploadCollections[0].slug}` : setupTarget,
         }]
       : []),
     ...authCollectionsMissingRoles.map((collection) => ({
@@ -443,7 +447,7 @@ export function Dashboard() {
         key: "globals-empty",
         title: "No global settings configured",
         description: "Globals are useful for site settings, navigation, and footer content.",
-        to: "/setup",
+        to: setupTarget,
       }]
       : []),
   ]
@@ -473,9 +477,11 @@ export function Dashboard() {
         <div className="dy-flex dy-h-64 dy-items-center dy-justify-center">
           <div className="dy-space-y-4 dy-text-center">
             <p className="dy-text-muted-foreground">No collections configured yet.</p>
-            <Button asChild>
-              <Link to="/setup">Open Setup Guide</Link>
-            </Button>
+            {setupPageVisible && (
+              <Button asChild>
+                <Link to="/setup">Open Setup Guide</Link>
+              </Button>
+            )}
           </div>
         </div>
         <AdminComponentSlot

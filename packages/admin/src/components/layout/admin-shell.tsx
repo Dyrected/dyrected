@@ -31,7 +31,6 @@ import { useDyrected } from "../../providers/dyrected-context"
 import { isNewerVersion, useLatestRelease } from "../../hooks/use-latest-release"
 import { cn, getMediaUrl } from "../../lib/utils"
 import { isAdminIconName, resolveAdminIcon } from "../../lib/admin-icons"
-import { BrandingProvider } from "./branding-provider"
 import { SidebarControlProvider } from "./sidebar-control"
 import {
   DropdownMenu,
@@ -107,7 +106,7 @@ function NavItem({
       to={to}
       onClick={onClick}
       className={cn(
-        "dy-group dy-flex dy-items-center dy-gap-3 dy-rounded-md dy-px-3 dy-py-2 dy-text-[13px] dy-font-medium dy-transition-all dy-duration-150",
+        "dy-group dy-flex dy-items-center dy-gap-3 dy-rounded-md dy-px-3 dy-py-[calc(0.5rem*var(--dy-density,1))] dy-text-[13px] dy-font-medium dy-transition-all dy-duration-150",
         collapsed ? "dy-justify-center dy-px-2" : "",
         active
           ? "dy-bg-primary dy-text-primary-foreground dy-shadow-xs"
@@ -760,7 +759,7 @@ function SidebarInner({
         {!collapsed && (
           <div className="dy-flex dy-gap-1 dy-shrink-0">
             {col.auth && <Shield className="dy-h-4 dy-w-4 dy-text-primary/70" />}
-            {col.shared && <Share2 className="dy-h-4 dy-w-4 dy-text-purple-500/70" />}
+            {col.shared && <Share2 className="dy-h-4 dy-w-4 dy-text-primary/70" />}
             {isReadOnly && <Lock className="dy-h-4 dy-w-4 dy-text-muted-foreground/40" />}
           </div>
         )}
@@ -1615,9 +1614,10 @@ export function AdminShell({
   const { schemas: contextSchemas } = useDyrected()
   const schemas = contextSchemas
   const isLoading = !schemas
+  const configuredSidebar = schemas?.admin?.branding?.sidebar
+  const sidebarStyle = configuredSidebar === "tinted" || configuredSidebar === "brand" ? configuredSidebar : "neutral"
 
   return (
-    <BrandingProvider>
       <SidebarControlProvider value={sidebarControl}>
         <TooltipProvider delayDuration={250}>
           <div
@@ -1629,6 +1629,7 @@ export function AdminShell({
             {/* Desktop Sidebar with Expand Lip Trigger */}
             <div className="dy-relative dy-hidden md:dy-flex dy-h-full dy-shrink-0">
               <aside
+                data-sidebar-style={sidebarStyle}
                 style={{ width: collapsed ? COLLAPSED_SIDEBAR_WIDTH : (isCustomizing ? Math.max(sidebarWidth, 280) : sidebarWidth) }}
                 className={cn(
                   "dy-flex dy-h-full dy-min-h-0 dy-flex-col dy-shrink-0 dy-self-stretch dy-border-r dy-border-border dy-bg-card dy-overflow-hidden",
@@ -1694,7 +1695,7 @@ export function AdminShell({
             </div>
 
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetContent side="left" className="dy-min-w-[220px] dy-max-w-[85%] dy-border-r dy-border-border dy-bg-card dy-p-0 md:dy-hidden [&>button]:dy-hidden">
+              <SheetContent side="left" data-sidebar-style={sidebarStyle} className="dy-min-w-[220px] dy-max-w-[85%] dy-border-r dy-border-border dy-bg-card dy-p-0 md:dy-hidden [&>button]:dy-hidden">
                 <SheetHeader className="dy-sr-only">
                   <SheetTitle>Navigation menu</SheetTitle>
                   <SheetDescription>Displays the mobile admin navigation.</SheetDescription>
@@ -1755,6 +1756,5 @@ export function AdminShell({
           </div>
         </TooltipProvider>
       </SidebarControlProvider>
-    </BrandingProvider>
   )
 }

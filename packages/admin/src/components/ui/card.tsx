@@ -23,7 +23,7 @@ const CardHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("dy-flex dy-flex-col dy-space-y-1.5 dy-p-6", className)}
+    className={cn("dy-flex dy-flex-col dy-space-y-1.5 dy-p-[calc(1.5rem*var(--dy-density,1))]", className)}
     {...props}
   />
 ))
@@ -60,7 +60,7 @@ const CardContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("dy-p-6 dy-pt-0", className)} {...props} />
+  <div ref={ref} className={cn("dy-p-[calc(1.5rem*var(--dy-density,1))] dy-pt-0", className)} {...props} />
 ))
 CardContent.displayName = "CardContent"
 
@@ -70,7 +70,7 @@ const CardFooter = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("dy-flex dy-items-center dy-p-6 dy-pt-0", className)}
+    className={cn("dy-flex dy-items-center dy-p-[calc(1.5rem*var(--dy-density,1))] dy-pt-0", className)}
     {...props}
   />
 ))
