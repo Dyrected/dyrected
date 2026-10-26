@@ -2592,16 +2592,16 @@
   {
     "id": "/editor-experience/customizing-css#example-2",
     "page": "/editor-experience/customizing-css",
-    "language": "html",
+    "language": "ts",
     "classification": "syntax-checked",
-    "validation": "Inventoried html example"
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/editor-experience/customizing-css#example-3",
     "page": "/editor-experience/customizing-css",
     "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/editor-experience/customizing-css#example-4",
@@ -2613,19 +2613,40 @@
   {
     "id": "/editor-experience/customizing-css#example-5",
     "page": "/editor-experience/customizing-css",
-    "language": "css",
+    "language": "html",
     "classification": "syntax-checked",
-    "validation": "Inventoried css example"
+    "validation": "Inventoried html example"
   },
   {
     "id": "/editor-experience/customizing-css#example-6",
+    "page": "/editor-experience/customizing-css",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/editor-experience/customizing-css#example-7",
+    "page": "/editor-experience/customizing-css",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/customizing-css#example-8",
     "page": "/editor-experience/customizing-css",
     "language": "css",
     "classification": "syntax-checked",
     "validation": "Inventoried css example"
   },
   {
-    "id": "/editor-experience/customizing-css#example-7",
+    "id": "/editor-experience/customizing-css#example-9",
+    "page": "/editor-experience/customizing-css",
+    "language": "css",
+    "classification": "syntax-checked",
+    "validation": "Inventoried css example"
+  },
+  {
+    "id": "/editor-experience/customizing-css#example-10",
     "page": "/editor-experience/customizing-css",
     "language": "css",
     "classification": "syntax-checked",
