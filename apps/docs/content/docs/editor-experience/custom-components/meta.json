@@ -1,0 +1,23 @@
+{
+  "title": "Custom Components",
+  "runtimeDefault": "self-hosted",
+  "pages": [
+    "overview",
+    "custom-pages",
+    "dashboard",
+    "list-view",
+    "view-layouts",
+    "replacing-built-in-layouts",
+    "custom-document-forms",
+    "admin-hooks",
+    "typed-keys",
+    "registration-warnings",
+    "nuxt-auto-registration",
+    "styling",
+    "__custom-providers",
+    "__customizing-views",
+    "__document-views",
+    "__edit-view",
+    "__root-components"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "archive-instead-of-delete",
+  "title": "Archive records instead of deleting them",
+  "description": "Add an archive flag, hide archived rows from normal readers, and disable destructive deletion.",
+  "problem": "Content should disappear from normal views without being permanently deleted from the database.",
+  "summary": "Use an `archived` flag plus read and delete rules so records can be retired safely instead of destroyed.",
+  "category": "data-lifecycle",
+  "runtime": "self-hosted",
+  "runtimeNotes": "Uses function-based collection access rules; Cloud should use serializable access policies instead.",
+  "intents": [
+    "archive content instead of deleting it",
+    "hide old records from normal queries",
+    "soft delete documents",
+    "retire entries without removing them"
+  ],
+  "concepts": ["access", "defaultValue", "soft delete"],
+  "canonicalDocs": [
+    "/docs/examples-and-recipes/application-patterns/data-lifecycle",
+    "/docs/model-content/content-rules/access-control/collections",
+    "/docs/model-content/configuration/collections"
+  ],
+  "requires": []
+}

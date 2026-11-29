@@ -1,5 +1,5 @@
 import * as React from "react"
-import * as Icons from "lucide-react"
+import { icons } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover"
 import { Button } from "../../ui/button"
 import { Input } from "../../ui/input"
@@ -7,47 +7,62 @@ import { ScrollArea } from "../../ui/scroll-area"
 import { cn } from "../../../lib/utils"
 import type { Field as FieldSchema } from "@dyrected/sdk"
 
-const allIconNames = Object.keys(Icons).filter(
-  key => typeof (Icons as any)[key] === "function" && /^[A-Z]/.test(key)
-)
+import { CATEGORIES, getIconCategory, availableIconNames, getIcon } from "./icon-utils"
+
 
 interface IconPickerProps {
-  schema: FieldSchema
-  field: any
+  schema?: Partial<FieldSchema>
+  field: { value: string; onChange: (v: string) => void }
   disabled?: boolean
+  className?: string
+  placeholder?: string
+  hidePreview?: boolean
 }
 
-export function IconPicker({ schema, field, disabled }: IconPickerProps) {
+export function IconPicker({ schema, field, disabled, className, placeholder, hidePreview }: IconPickerProps) {
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
+  const [selectedCategory, setSelectedCategory] = React.useState("all")
+  const [visibleCount, setVisibleCount] = React.useState(100)
 
   const selectedIconName: string = field.value || ""
-  const SelectedIcon = selectedIconName ? (Icons as any)[selectedIconName] : null
+  const SelectedIcon = selectedIconName ? getIcon(selectedIconName) : undefined
 
   const filteredIcons = React.useMemo(() => {
-    if (!search) return allIconNames
-    const q = search.toLowerCase()
-    return allIconNames.filter(name => name.toLowerCase().includes(q))
-  }, [search])
+    let list = availableIconNames
+    if (selectedCategory !== "all") {
+      list = availableIconNames.filter(name => getIconCategory(name) === selectedCategory)
+    }
+    if (search) {
+      const q = search.toLowerCase()
+      list = list.filter(name => name.toLowerCase().includes(q))
+    }
+    return list
+  }, [search, selectedCategory])
 
   return (
-    <div className="dy-flex dy-items-center dy-gap-3">
+    <div className={cn("dy-flex dy-items-center dy-w-full", hidePreview ? "dy-gap-0" : "dy-gap-3")}>
       <Popover open={disabled ? false : open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             type="button"
             variant="outline"
             disabled={disabled}
-            className="dy-flex-1 dy-justify-start dy-gap-3 dy-h-12 dy-rounded-xl dy-border-border/40 dy-bg-background/50 dy-font-normal hover:dy-shadow-md dy-transition-all"
+            className={cn(
+              hidePreview
+                ? "dy-flex-1 dy-justify-start dy-gap-1.5 dy-h-7 dy-rounded-md dy-border-border/50 dy-bg-background dy-px-2 dy-text-xs dy-font-normal hover:dy-bg-accent/40 dy-transition-colors"
+                : "dy-flex-1 dy-justify-start dy-gap-3 dy-h-12 dy-rounded-lg dy-border-border/40 dy-bg-background/50 dy-font-normal hover:dy-shadow-md dy-transition-all",
+              className
+            )}
           >
             {SelectedIcon ? (
               <>
-                <SelectedIcon className="dy-h-5 dy-w-5 dy-text-primary dy-shrink-0" />
-                <span className="dy-text-sm dy-text-foreground/80">{selectedIconName}</span>
+                {React.createElement(SelectedIcon, { className: "dy-h-3.5 dy-w-3.5 dy-text-primary dy-shrink-0" })}
+                <span className="dy-text-xs dy-text-foreground/80 dy-truncate">{selectedIconName}</span>
               </>
             ) : (
-              <span className="dy-text-muted-foreground dy-text-sm">
-                {schema.admin?.placeholder || "Select an icon..."}
+              <span className="dy-text-muted-foreground dy-text-xs">
+                {placeholder || schema?.admin?.placeholder || "Select an icon..."}
               </span>
             )}
           </Button>
@@ -56,14 +71,37 @@ export function IconPicker({ schema, field, disabled }: IconPickerProps) {
           <Input
             placeholder="Search icons..."
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={e => {
+              setSearch(e.target.value)
+              setVisibleCount(100)
+            }}
             className="dy-mb-3"
             autoFocus
           />
+          <div className="dy-flex dy-gap-1.5 dy-overflow-x-auto dy-pb-2 dy-mb-2 dy-scrollbar-none">
+            {CATEGORIES.map(cat => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  setSelectedCategory(cat.id)
+                  setVisibleCount(100)
+                }}
+                className={cn(
+                  "dy-px-2.5 dy-py-1 dy-text-[10px] dy-rounded-full dy-whitespace-nowrap dy-transition-all",
+                  selectedCategory === cat.id
+                    ? "dy-bg-primary dy-text-primary-foreground dy-font-medium"
+                    : "dy-bg-muted dy-text-muted-foreground hover:dy-bg-muted/80"
+                )}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
           <ScrollArea className="dy-h-[240px]">
             <div className="dy-grid dy-grid-cols-7 dy-gap-1 dy-pr-3">
-              {filteredIcons.slice(0, 280).map(name => {
-                const IconComp = (Icons as any)[name]
+              {filteredIcons.slice(0, visibleCount).map(name => {
+                const IconComp = icons[name]
                 return (
                   <button
                     key={name}
@@ -89,6 +127,19 @@ export function IconPicker({ schema, field, disabled }: IconPickerProps) {
                 </p>
               )}
             </div>
+            {filteredIcons.length > visibleCount && (
+              <div className="dy-py-2 dy-text-center dy-pr-3">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="dy-text-xs dy-text-muted-foreground hover:dy-text-primary"
+                  onClick={() => setVisibleCount(prev => prev + 100)}
+                >
+                  Load more... ({filteredIcons.length - visibleCount} left)
+                </Button>
+              </div>
+            )}
           </ScrollArea>
           {selectedIconName && (
             <Button
@@ -107,9 +158,9 @@ export function IconPicker({ schema, field, disabled }: IconPickerProps) {
         </PopoverContent>
       </Popover>
 
-      {SelectedIcon && (
-        <div className="dy-flex dy-items-center dy-justify-center dy-h-12 dy-w-12 dy-rounded-xl dy-border dy-border-border/40 dy-bg-background/50 dy-shrink-0">
-          <SelectedIcon className="dy-h-6 dy-w-6 dy-text-foreground/70" />
+      {!hidePreview && SelectedIcon && (
+        <div className="dy-flex dy-items-center dy-justify-center dy-h-12 dy-w-12 dy-rounded-lg dy-border dy-border-border/40 dy-bg-background/50 dy-shrink-0">
+          {React.createElement(SelectedIcon, { className: "dy-h-6 dy-w-6 dy-text-foreground/70" })}
         </div>
       )}
     </div>

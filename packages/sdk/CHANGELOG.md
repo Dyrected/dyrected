@@ -1,5 +1,667 @@
 # @dyrected/sdk
 
+## 2.26.0
+
+## 2.25.0
+
+### Minor Changes
+
+- d5ce626: White-label the admin and enforce role menus.
+
+  **Behaviour changes to know about**
+
+  - The admin no longer adds `- Dyrected` to the browser tab title. The suffix is now `meta.titleSuffix` if set, otherwise `- <app name>`, otherwise nothing. Projects that set `titleSuffix` or `branding.logoText` see no change.
+  - Transactional emails, the API docs page, the OpenAPI title and the AI assistant no longer name "Dyrected" when no app name is configured. Set `admin.branding.appName` to name your product.
+  - Cached navigation preferences are now kept per signed-in user and cleared on sign-out. Previously one user's layout could appear for the next user on the same browser, including items they should not see.
+  - A `null` response from the preferences endpoint now resets to the default instead of keeping a stale local copy.
+
+  **New**
+
+  - `admin.branding.appName`, `logoDark`, `logoAlt`, `hidePoweredBy`; `admin.features.systemInfo` / `setupPrompt`; `admin.links.docs`; `admin.strings` for sign-in and storage copy. New helpers `resolveAppName`, `resolveTitleSuffix` and `resolveAdminString` in `@dyrected/core`.
+  - Sign-in, first-user and single sign-on screens show the configured logo and app name, and the title and favicon apply before login.
+  - Role menus: administrators can design and enforce the sidebar for a role (`admin:navigation-policy`, role scope), and preview any role with `GET /api/admin/navigation?asRole=<role>` (`client.getNavigation({ asRole, raw })`). Menus only narrow `access`, never grant it. Personal layouts cannot add items to an enforced menu.
+  - "Role Default" now takes effect: the sidebar reads personal, then role, then global, and publishing a role or global default strips the publisher's pins and own items.
+  - `silent` option for `@dyrected/nuxt` to skip the dev-server URL banner.
+  - The version lookup only runs for administrators when `features.systemInfo` is on.
+
+## 2.24.3
+
+## 2.24.2
+
+## 2.24.1
+
+## 2.24.0
+
+## 2.23.0
+
+### Minor Changes
+
+- 6d67088: Custom admin components are now easier to write, harder to get wrong, and no longer need provider boilerplate in Vue.
+
+  **For app developers**
+
+  - **Vue custom components just work.** `useDyrectedForm()`, `useField()`, `useAdminTheme()` and the new `useAdminNavigate()`, `useAdminNotify()` and `useAccess()` work inside any custom field or slot component with no `provideDyrectedForm` call. Prop updates patch the component in place, so local state and input focus are kept.
+  - **New hooks and composables.** `useAdminNavigate()` (`navigate` plus `to.collection/document/view/page`), `useAdminNotify()` (`success/error/info`) and `useAccess().can(operation, collection, doc?)` ship in `@dyrected/react` and `@dyrected/vue`. They are marked experimental. `useAccess` is a UI hint only; the server stays authoritative.
+  - **Typed component keys.** Run `npx dyrected generate:types` and `defineAdminComponents({ fields: { ... } })` checks your keys against what your schema references. Untyped apps are unaffected.
+  - **Better failure modes.** A component that throws shows an inline error card with a Retry button, and the rest of the admin keeps working. This includes errors thrown inside a Vue component. An unregistered key shows a placeholder in development and a warning (a generic placeholder in production).
+  - **Unused registrations are flagged.** In development the admin warns once for each registered component the schema never references. Pass `warnUnusedComponents={false}` (or `:warn-unused-components="false"` in Vue) to silence it.
+  - **Lazy components.** `React.lazy` and `defineAsyncComponent` components show a skeleton while they load.
+  - **Nuxt auto-registration.** Drop a file at `components/dyrected/<registry>/<key>.vue` (for example `components/dyrected/fields/check_ins.scanner.vue`) and it is registered under that key. The `components` prop still wins on a clash, and nothing changes if you don't use the folder.
+
+  **For plugin and integration authors**
+
+  - `AdminComponents` gains `forms`, `viewLayouts`, `pages` and `customComponents`, plus the identity prop types `AdminFormComponentProps`, `AdminViewLayoutProps` and `AdminPageProps`. The first three are declared but not rendered yet; they are reserved for the custom forms, view layouts and pages work.
+  - `@dyrected/sdk` exports `RegisteredComponentKeys`, and `Register` accepts `componentKeys`.
+  - `@dyrected/core` exports `collectReferencedComponentKeys(schema)`, the scan the CLI and the admin both use.
+  - `@dyrected/admin/public` exports `AdminBridgeProvider`, `useAdminBridgeContext`, `AdminComponentErrorBoundary`, `AdminComponentFallback` and the new hooks.
+
+  **Upgrade notes**
+
+  - No breaking changes. Existing registries (`fields`, `dashboard`, `collectionList`, `collectionView`) keep their props.
+  - Regenerate types to get `Register.componentKeys`. If you hand-maintain a large `components` map in `admin.vue`, you can move entries into `components/dyrected/<registry>/` one at a time.
+
+## 2.22.0
+
+## 2.21.0
+
+## 2.20.1
+
+## 2.20.0
+
+### Minor Changes
+
+- 282b113: feat(auth): polymorphic email transport, custom templates cascade, headless tokens, and admin template management
+
+  - **Polymorphic email delivery:** support both direct HTML and external template IDs with dynamic variables (Postmark, Seamailer, SendGrid) without serializing payloads into fake HTML.
+  - **Multi-tier template cascade:** DB overrides (`__email_templates`) -> Collection config (`collection.auth.email.templates`) -> Global config (`config.email.templates`) -> Core defaults.
+  - **Collection action URLs:** configure `auth.urls.invite` and `auth.urls.resetPassword` per collection to keep end-users from being routed to `/admin`.
+  - **Token lifecycle & safety:** hardened password safety checks for null/empty passwords returning 401 `PASSWORD_NOT_SET`, protected against double-acceptance, and added token superseding with `invitedAt`.
+  - **Headless tokens & token verification:** support `sendEmail: false`, `createInviteToken`, `createPasswordResetToken`, and `GET /api/collections/:slug/tokens/verify` (SDK `client.collection(slug).verifyToken(token, type)`).
+  - **Admin UI template editor:** live CodeMirror HTML editor, desktop/mobile iframe preview, variable chip insertion, external template ID mode, test email dispatch dialog, and revert-to-default capability.
+
+## 2.19.0
+
+### Minor Changes
+
+- 4ec4767: Add built-in Trash & Retention system and audit/roles field helpers across core, admin, SDK, and framework integrations:
+
+  - **Core Trash & Retention**: Move deleted documents to internal `__trash` collection with deterministic IDs, freeing unique keys and keeping read paths clean. Configurable retention periods with automatic `dyrected:trash-purge` task runner integration.
+  - **Audit & Schema Field Helpers**: Add `defineCreatedAtField`, `defineUpdatedAtField`, `defineCreatedByField`, `defineUpdatedByField`, and `defineRolesField` (with customizable `adminRole` authorization).
+  - **Admin UI**: Add collection-level and global `/trash` views, 8-second undo toast on delete, media library trash support, empty trash confirmation dialog, and conflict drawer for "Restore with changes".
+  - **Ecosystem**: Add `client.trash()` in `@dyrected/sdk`, `useTrash` in `@dyrected/react` and `@dyrected/vue`, `dyrected doctor` trash & retention diagnostics in `@dyrected/cli`, and secret-protected cron endpoints in `@dyrected/next`.
+
+## 2.18.1
+
+## 2.18.0
+
+### Minor Changes
+
+- cc65f29: `client.collection(slug).transition(id, name, opts)` now accepts an optional `input` object. It is sent with the transition request and passed to the transition's server-side `onTransition` handler, for example an amount the handler needs to act on.
+
+## 2.17.0
+
+### Minor Changes
+
+- 604a872: Operational views and dynamic navigation
+
+  - **Workspaces:** add `defineWorkspace` and `DefineWorkspaceOptions` for standalone operational workspaces, collection placement, groups, ordering (`order`, `position`, `before`, `after`), `addToCollection`, and role-based `access`. Reserved route slugs are validated at config load.
+  - **Navigation APIs:** serve `/api/admin/navigation` (compiled tree, pruned per user role) and `/api/admin/navigation/badges` (batched aggregates, invalidated on mutations).
+  - **Badges:** support static text badges, aggregate count badges with variants, and per-view badges. Metrics gain `countDistinct` and string-based aggregates, with improved Postgres casting.
+  - **Admin:** add an inline navigation customizer with auto-generated slugs, a Lucide icon picker, and permanent view deletion. Pinned items now sit under the dashboard, and preference events no longer dispatch during render.
+  - **Database adapters:** add collection database indexes and the aggregate improvements above to the SQLite, MySQL, and Postgres adapters.
+  - **CLI:** add `dyrected nav pull` and `dyrected nav push` to sync UI-configured navigation with `dyrected.config.ts`, and keep navigation in sync during `sync:schema`.
+  - **SDK:** resolve relative base URLs server-side.
+  - **Knowledge:** add KYC review, order fulfillment, and support desk workspace recipes.
+  - **Docs:** add the "Workspaces and navigation" guide and remove legacy `list-view-v1` content.
+
+## 2.16.0
+
+## 2.15.0
+
+### Minor Changes
+
+- ff5c357: Detail View drawers, workflow actions, and list config improvements:
+
+  - Join field rows (on the edit page) and detail-repeat rows (on the read-only Detail View) now open into a side drawer showing that row's own collection's Detail View config when it has one (falling back to the edit form otherwise), with a view/edit toggle and prev/next navigation between the already-loaded rows.
+  - Auto-generated Detail View schemas now render join fields as a table instead of badge pills, and table-layout repeat fields no longer duplicate field labels already shown in the column header.
+  - New `collection.actions` (`defineAction`/`displayAction`) let a collection define workflow actions that run against a single document independent of any view, rendered in the Detail View's header toolbar and/or inline via `displayAction(name)` — backed by a new view-less `POST /api/collections/:slug/actions/:action` route and a `client.collection(slug).runCollectionAction()` SDK method.
+  - New `collection.admin.filter` / `sort` / `metrics` / `groupBy` apply directly to a collection's default list view, without needing to define a separate `views` array and mark it as the default.
+  - Inline-editable Detail View fields now show their edit affordance by default on mobile instead of only on hover.
+
+### Patch Changes
+
+- 85a2ec4: - Respect `error.statusCode` from throwing `defineAction` handlers in the collection action runner instead of always returning HTTP 500, matching the workflow-transition error path. Single-row failures now return the thrown status (e.g. 400 for validation failures) with an `{ error: true, message }` body, and bulk runs report the per-row status.
+  - Surface the server's error message in `DyrectedError` for string and bare `{ error }` response bodies, so admin action toasts show the actual validation message instead of a bare status code.
+
+## 2.14.0
+
+## 2.13.6
+
+## 2.13.5
+
+## 2.13.4
+
+## 2.13.3
+
+## 2.13.1
+
+## 2.13.0
+
+### Minor Changes
+
+- e950c6e: - **Core Client/Server Clean Decoupling & Schema Serialization**:
+  - Decoupled server-only AI services (`ai.service`, `ai-tools`, `rag.service`, `embedding.service`, `ai-rate-limit`, `observability`) strictly into `@dyrected/core/server`.
+  - Cleaned the `@dyrected/core` root entry point to be 100% browser-safe, eliminating `pino` logger and Node.js built-ins (`os`, `fs`, `stream`) from client bundles and Next.js Turbopack applications.
+  - Hardened `/api/schemas` serialization to forward `shared`, `siteId`, and collection-level `ai` configuration, plus field constraints (`unique`, `min`, `max`, `step`, `minLength`, `maxLength`, `pattern`, `allowedTypes`, `maxSize`, `virtual`, `promoted`, `ai`).
+  - Added public AI readiness flags on the schema payload (`ai: { enabled: boolean, provider?: string, model?: string }`).
+
+  - **First-Class Typed SDK AI Module (`@dyrected/sdk`)**:
+    - Implemented typed `client.ai` namespace on `DyrectedClient`:
+      - `client.ai.createThread(input?)`: Create a persistent conversation thread.
+      - `client.ai.listThreads()`: Retrieve all conversation threads.
+      - `client.ai.getThread(id)`: Retrieve a single thread by ID.
+      - `client.ai.deleteThread(id)`: Delete a thread and cascade its messages.
+      - `client.ai.postMessage(threadId, input)`: Post a prompt and receive assistant response.
+      - `client.ai.listMessages(threadId)`: Fetch full history for a thread.
+      - `client.ai.getAction(actionId)`: Fetch details of a pending human-in-the-loop action proposal.
+      - `client.ai.executeAction(actionId)`: Approve and execute a sensitive action proposal.
+      - `client.ai.rejectAction(actionId, input?)`: Reject a pending action proposal with feedback.
+      - `client.ai.searchRAG(input)`: Semantic vector search across indexed collections.
+      - `client.ai.reindexRAG(input?)`: Trigger manual document vector indexing.
+      - `client.ai.chat(messages, options?)`: Stream raw chat responses from `/api/ai/chat`.
+    - Replaced ad-hoc `qs` stringification with pure JSON payload transmission for delete-many and folder actions.
+
+  - **Admin Sidebar Restructuring, Workspace Switcher & Dashboard AI (`@dyrected/admin`)**:
+    - Moved the sidebar collapse toggle to the top-right of the logo row (`[Logo] Dyrected ... [collapse button]`).
+    - Added a compact `WorkspaceSwitcher` (`h-8`, ~32px) directly underneath the logo row, with support for user-restricted site lists and dynamic switching.
+    - Added `setSiteId` to `DyrectedContext` and `DyrectedProvider` with immediate TanStack Query cache invalidation and localStorage persistence.
+    - Added an interactive **AI Assistant Spotlight Card** and **Ask AI Assistant** quick action button on the Dashboard.
+    - Added an **AI Assistant** navigation item (`Sparkles` icon with `⌘J` shortcut badge) in the sidebar.
+    - Positioned **Setup** on the bottom-left and the **ThemeSelector** on the bottom-right of the sidebar footer.
+
+  - **CLI Recursive Layout Flattening (`@dyrected/cli`)**:
+    - Updated `packages/cli/src/utils/type-generator.ts` to recursively flatten `row` layout containers into generated TypeScript interfaces so child fields are never omitted.
+
+  - **Documentation Updates (`apps/docs`)**:
+    - Documented OpenRouter and custom OpenAI-compatible provider configuration in `ai.mdx`.
+    - Added multi-tenant architecture docs: overview, header-scoped tenanting, row-level tenanting, and dynamic schemas.
+    - Added AI privacy and field-level PII scrubber documentation in `ai-privacy.mdx`.
+
+## 2.12.0
+
+### Patch Changes
+
+- e601008: - **Digital Asset Management (DAM)**: Added folder hierarchy tree with desktop sticky sidebar and mobile pill carousel, Move to Folder modal, in-place asset replacement, MIME type filter chips, and full-width `MediaLibraryDialog`.
+  - **Focal Point & Smart Cropping**: Integrated focal point picker in Media Inspector with automatic CSS `object-position` calculations in `<DyrectedMedia>` and dynamic CDN crop parameters in Cloudinary/API transformations.
+  - **Spreadsheet Grid Cell Editors**: Added full in-cell editing for select, multi-select, link, date/datetime, media/image, and relationship pickers.
+  - **Action Dialog & Form Engine Parity**: Added async hook support, `setValue(fieldName, value)` sibling mutation support, functional `defaultValue: ({ doc, docs, user }) => ...` serialization/client-evaluation, and unified document context across action dialog modals and collection forms.
+  - **Sticky Table Headers & Mobile Scroll Container**: Consolidated table view scrolling into a single unified scroll container with pinned sticky header rows and sticky selection checkbox columns for smooth vertical and horizontal navigation on desktop and mobile.
+
+## 2.11.0
+
+### Patch Changes
+
+- 0ecdf5c: - Fix Admin UI session staleness and authentication desynchronization:
+  - Add proactive background token refresh timer scheduled 5 minutes before JWT expiration.
+  - Refresh token on browser tab `focus` and `visibilitychange` when returning to an open dashboard.
+  - Dispatch `dyrected:auth-unauthorized` and support `onAuthError` callback in `@dyrected/sdk` on 401 responses.
+  - Automatically attempt token refresh on 401s in Admin UI, falling back to instant login gate transition if session is expired or revoked.
+  - Fix user state leak bug in `DyrectedProvider` that prevented logout and login page rendering.
+  - Call backend `POST /api/collections/:slug/logout` to revoke server session in `__auth_sessions` during logout.
+  - Allow operational view component slots (`afterViewHeader`, `beforeViewHeader`, `beforeViewContent`, `afterViewContent`) to resolve components registered under either `components.collectionView` or `components.collectionList`.
+  - Enhance action and confirmation dialogs for mobile and tall content:
+    - Render as a mobile bottom-sheet (`max-sm:bottom-0`, slide from bottom, top grab handle) on small viewports.
+    - Constrain all fields and custom modal components within the device viewport width (`w-full min-w-0 overflow-x-hidden`).
+    - Enable independent vertical scrolling (`overflow-y-auto`) with fixed, docked headers and action footer buttons.
+  - Add operational view Refresh button in [ViewHeader](file:///Users/busola/Work/dyrected/packages/admin/src/pages/collections/views/view-header.tsx) and mobile action menu:
+    - Refetches both collection/view data and summary metrics in the background.
+    - Keeps current datasets and stats on screen while displaying spinning and pulsing refetch indicators.
+  - Update back button navigation on document edit and global editor pages to use browser history when available, preserving active operational view filters, sorting, and pagination.
+
+## 2.10.1
+
+### Patch Changes
+
+- 2720377: - Added type-safe `when` declarative condition and expression builder to `@dyrected/sdk` and `@dyrected/core`.
+  - Added framework parity for `useDyPath()` and `useDyPathHelper()` in `@dyrected/vue` and auto-imported in `@dyrected/nuxt`.
+  - Enhanced CLI `upgrade` command to automatically refresh `.dyrected/ai-rules.md` with the latest canonical rules when upgrading packages.
+  - Added Marketing Site Page Builder Architecture, Array Field Object Shape Contract, and Type Synchronization Workflow to `@dyrected/knowledge` prompt templates and AI rules.
+  - Added `/docs/[...slug]` legacy catch-all redirect route in documentation.
+
+## 2.10.0
+
+## 2.9.0
+
+### Minor Changes
+
+- a484857: Operational Views: `defineView` / `defineAction` configuration helpers, view-aware admin sidebar and routing, table, kanban, calendar, cards (with multi-image carousels and edge-to-edge covers), and spreadsheet layouts, summary metric stat cards backed by the aggregation engine, an actions runner that resolves declarative mutations (`now()`, `input.*`, `doc.*`) or self-hosted handlers through the lifecycle-hook pipeline, and 4 new recipes in `@dyrected/knowledge`.
+
+## 2.8.3
+
+## 2.8.2
+
+## 2.8.1
+
+## 2.8.0
+
+### Minor Changes
+
+- ### Added
+  - **Detail View System**:
+    - Added read-only Detail View pages and configurable layout renderers for collections (`/collections/:slug/:id`) and globals (`/globals/:slug`).
+    - Added layout configuration helpers in `@dyrected/core`: `defineDetailView`, `defineSection`, `defineFieldCard`, `defineRepeatCard`, `defineTab`, `defineTabs`, `defineComputedCard`, `defineDivider`, `defineInfoText`, and `defineFieldGrid`.
+    - Added support for dynamic conditional visibility on detail cards, sections, and tabs using boolean values or JEXL expressions evaluated against `{ doc, user }`.
+    - Added type-aware formatters and display variants including currency, percentages, progress bars, star ratings, tags, avatars, color swatches, and relations.
+    - Added custom component slot support for detail views in both React and Vue runtimes.
+
+  - **Collection Aggregations System**:
+    - Added `POST /api/collections/:slug/aggregate` endpoint to `@dyrected/core` and integrated it into the OpenAPI specification generator.
+    - Added collection `aggregate()` method to `@dyrected/sdk`.
+    - Implemented database aggregation queries across all adapters: `@dyrected/db-postgres`, `@dyrected/db-mysql` (with `IF()` conditional aggregation), `@dyrected/db-mongodb`, and `@dyrected/db-sqlite`.
+    - Added comprehensive security checks and access control gates for collection aggregations.
+
+  - **Knowledge & Documentation Runtime**:
+    - Added runtime-aware documentation manifest generator in `@dyrected/knowledge`.
+    - Synchronized OpenAPI endpoints, recipes, and LLM reference indexes.
+
+## 2.7.1
+
+## 2.7.0
+
+## 2.6.4
+
+### Patch Changes
+
+- be3da3f: Improve admin safety and auth onboarding across admin, core, and SDK.
+
+  - add a professional invite dialog in admin with copyable invite URLs and role selection for new invites
+  - support invite acceptance directly from admin invite links
+  - pre-create pending invited users in auth collections so they appear in admin lists before acceptance
+  - let invite and reset emails use clickable URLs with stronger email-client-safe HTML and visible link fallbacks
+  - expand dashboard "Needs attention" checks with backend health and invite-related signals
+  - replace browser delete alerts with admin dialogs, including typed confirmation before deleting auth users
+
+- b84943e: Add Cloud-safe declarative hooks, broader declarative-expression validation, and clearer config diagnostics across core, admin, Nuxt, SDK, and CLI.
+
+  - add declarative string hook support for collection/global `beforeRead`, `afterRead`, and `beforeChange`, field `beforeChange`, and field `admin.hooks.onChange`
+  - preserve supported declarative hook strings during `sync:schema`, strip function hooks from Cloud payloads intentionally, and warn with exact schema paths
+  - validate declarative access rules, string access policies, declarative hooks, `admin.condition`, and `admin.previewUrl` early with exact config paths and cleaner diagnostics
+  - expose config diagnostics from `/api/schemas` so admin surfaces can consume them, and improve admin dashboard attention signals around config issues
+  - improve Nuxt startup and reload reporting for invalid declarative config with formatted diagnostics instead of noisy raw errors
+  - document the Cloud-safe access and hooks model more clearly, including synced string policies, `createdByCurrentUser` vs `isOwner`, declarative hook contexts, and short notes about early validation for access, hooks, preview, and `admin.condition`
+
+## 2.6.3
+
+## 2.6.2
+
+## 2.6.1
+
+## 2.6.0
+
+### Minor Changes
+
+- 42f007b: Add typed collection search config and backend-powered admin search across core, admin, and SDK.
+
+  Improve admin document titles and list cell rendering for relationship, object, and array values, including nested relation title chains and nested field `admin.useAsTitle`.
+
+  Add join-field admin actions to show or hide `Create new` and `View all`, with `View all` opening the related collection list pre-filtered by the join relationship.
+
+## 2.5.65
+
+## 2.5.64
+
+## 2.5.63
+
+## 2.5.62
+
+### Patch Changes
+
+- 4e5cfad: Type the SDK client and framework hooks against your generated schema automatically
+
+  Previously the framework hooks were loosely typed: React's client came through context as `DyrectedClient<BaseSchema>`, and the Vue composables took an untyped `collection: string` with a hand-annotated `<T = any>` result. You got no slug autocomplete and no document types unless you passed a generic at every call site.
+
+  Now `dyrected generate:types` emits a module augmentation that registers your schema globally:
+
+  ```ts
+  // dyrected-types.ts (generated)
+  declare module "@dyrected/sdk" {
+    interface Register {
+      schema: DyrectedSchema;
+    }
+  }
+  ```
+
+  Once that generated file is part of your compilation, the SDK client and every framework hook (React, Vue, and Nuxt via auto-import) are typed against your schema with **no per-call generics**:
+
+  ```ts
+  // Vue
+  const { docs } = useDyrectedCollection("posts"); // "posts" autocompleted, docs: Post[]
+
+  // React
+  const { client } = useDyrected();
+  const { docs } = await client.collection("posts").find().exec(); // typed
+  ```
+
+  The mechanism is a new `Register` seam in `@dyrected/sdk`; `DyrectedClient` and `createClient` now default their schema type parameter to the registered schema, falling back to `BaseSchema` until the generated types are present. Existing code that passed an explicit schema generic is unchanged.
+
+  Note for Vue: `useDyrected`, `useDyrectedCollection`, and `useDyrectedGlobal` now take a collection/global slug as their first type parameter. To override the inferred document type, pass both — `useDyrectedCollection<"posts", CustomPost>("posts")`.
+
+  **Generated types now land in your app's source directory.** `generate:types` (and `sync:schema`) write `dyrected-types.ts` into `src/` (Vite/Next) or `app/` (Nuxt) instead of the project root. This is required for the schema augmentation to take effect: TypeScript only applies a `declare module` augmentation when the file is inside the program's `include` globs, and a `dyrected-types.ts` at a Nuxt project root is silently ignored. Your `dyrected.config.ts` stays at the project root. Pass `--output` to override the location.
+
+  **Generator correctness fixes:**
+
+  - Auth collections no longer emit a duplicate `roles` property. When your collection declares its own `roles` field (e.g. a `select`/`radio` with options), that definition wins — you get the enum union `"admin" | "editor" | "viewer"` instead of a conflicting second `roles?: string[]` declaration (which was a TypeScript error).
+  - `multiSelect` fields now generate an array of the option literals — `("admin" | "editor")[]` — instead of a loose `string[]`, so multi-valued fields like `roles` stay typed as their allowed values.
+  - The SDK's schema-generic constraint was loosened to a `SchemaShape` bound so a generated `DyrectedSchema` (built from named `interface`s, which lack an implicit index signature) satisfies it. Previously the augmentation silently fell back to `BaseSchema`.
+
+  The Nuxt composables (`useDyrectedDoc`, `useDyrectedCollection`, `useDyrectedGlobal`) now return a properly typed `AsyncData<...>` instead of `any` — their `data` is typed as your document/global shape — and are constrained to your schema's slugs.
+
+## 2.5.61
+
+### Patch Changes
+
+- b9b900b: Server-side (token) live preview now works end to end
+
+  `previewMode: "token"` was previously a config value with backend endpoints but no admin integration. It's now wired up for server-rendered and statically generated frontends that can't receive `postMessage`.
+
+  - `@dyrected/admin`: in `token` mode the live-preview pane mints a short-lived token from the current draft (debounced) and loads the frontend iframe at `previewUrl?dyPreview=<token>`, reloading on change. Click-to-edit and live-as-you-type remain `postMessage`-only.
+  - `@dyrected/sdk`: new `createPreviewToken({ collectionSlug, documentId?, data })` to mint a token, plus `getPreviewToken(search)` and `PREVIEW_TOKEN_PARAM` helpers for reading the `dyPreview` token from a request's query string. `@dyrected/react` and `@dyrected/vue` re-export the helpers; `@dyrected/nuxt` auto-imports `getPreviewToken`.
+  - `@dyrected/core`: the server now logs a startup warning when `DYRECTED_JWT_SECRET` is unset, since token-mode preview signs with it.
+
+  Token mode is refresh-based (a mint + iframe reload per change) and embeds the draft in the signed token — see the Live Preview → Server-side docs for the security notes (set `DYRECTED_JWT_SECRET`) and the large-document URL-length caveat.
+
+## 2.5.60
+
+## 2.5.59
+
+## 2.5.58
+
+## 2.5.57
+
+## 2.5.56
+
+## 2.5.55
+
+## 2.5.54
+
+## 2.5.53
+
+## 2.5.52
+
+### Patch Changes
+
+- ea1d99d: Upload MIME/size validation and add-media-from-URL.
+
+  **Core (`@dyrected/core`)**
+  - New `upload-validation` utility: `isMimeAllowed` (supports `*`, `type/*`, and exact `type/subtype` patterns, case-insensitive) and payload validation that returns a typed error with the correct HTTP status (`415 Unsupported Media Type` or `413 Payload Too Large`).
+  - The media controller enforces a collection's `upload` config (`allowedMimeTypes`, `maxFileSize`) on upload and accepts external media references.
+
+  **Admin (`@dyrected/admin`)**
+  - Add media from a URL: `external-media` builder + `useAddMediaFromUrl` hook detect YouTube/Vimeo videos, direct image URLs, and generic files, and store them as reference-only media records (no file bytes). The media grid and preview components key off the resulting `mimeType` (`video/youtube`, `video/vimeo`, `image/external`, …) to render each asset correctly.
+  - Media picker, media card, media library dialog, and media page updated to support external media and surface upload validation errors.
+
+  **SDK (`@dyrected/sdk`)**
+  - Support for external media references and upload validation feedback.
+
+## 2.5.51
+
+## 2.5.50
+
+## 2.5.49
+
+## 2.5.48
+
+### Patch Changes
+
+- 7cdfb01: Improve cloud admin auth collection resolution and delegated membership handling
+  - Prefer the `__admins` collection for admin auth when present, then fall back to the configured `adminAuth.collectionSlug`, then the first auth collection
+  - Return the resolved admin auth collection slug in public admin auth config so the admin UI and server agree on the active auth collection
+  - Pass a normalized hook request context to delegated provider membership handlers so cloud-backed user management hooks can safely read query params and request headers
+  - Preserve multipart upload behavior in the SDK by letting fetch set the multipart boundary automatically
+
+## 2.5.47
+
+## 2.5.46
+
+## 2.5.45
+
+## 2.5.44
+
+## 2.5.43
+
+## 2.5.42
+
+## 2.5.41
+
+### Patch Changes
+
+- 8f9d96d: feat(admin): fix admin panel type safety, lint warnings, and external auth flow integration
+
+  Refactored the admin panel and core SDK interfaces to eliminate compiler errors and ESLint warnings (such as `any` usage, index signature mismatches, and regex escapes). This ensures full compatibility with the updated schema and SDK type definitions, allowing all 20 monorepo packages to build successfully.
+
+  Detailed Changes:
+  1. `@dyrected/admin` TypeScript & ESLint Fixes
+     - components/media/media-library-dialog.tsx:
+       - Replaced `any` in `MediaLibraryDialogProps` (`selectedValues`, `onSelect`, `onConfirm`) with proper typed interfaces (`string | Record<string, unknown>`).
+       - Imported `Media` type from `@dyrected/sdk` and typed `selectedItem` state as `(Media & { id?: string }) | null` to resolve missing property compilation errors.
+       - Cleaned up regex useless-escape warnings (`no-useless-escape`) in YouTube link detection pattern by removing backslashes on `&` and `?`.
+       - Added type assertion to `client.collection(collection).upload(...)` returns and mapped list item elements in loop to define `mimeType?: string`.
+       - Restored the original select-to-confirm highlight click logic in single-select mode.
+     - pages/collections/edit-page.tsx:
+       - Cast `client!.collection(slug!).findOne(id!)` return values to `Promise<Record<string, any> | null>` to resolve property accesses on `unknown`.
+       - Replaced `schema.label` fallback checks with the new `schema.labels?.singular` / `schema.labels?.plural` structures.
+       - Replaced generic `any` usage in collection schema iteration callbacks with `{ name?: string }` maps.
+     - components/forms/field-renderer.tsx:
+       - Cast `schema.admin` to resolve union-field layout property checking.
+       - Renamed imported type `UrlField` to `UrlFieldSchema` to resolve naming collisions with `UrlFieldComponent`.
+     - components/forms/fields/radio-field.tsx:
+       - Correctly typed `RadioFieldProps` and cast the `RadioGroup` value to a string.
+     - components/forms/fields/media-picker.tsx:
+       - Added clean casting of file upload responses to `CachedMedia` type to satisfy the state updater.
+  2. Auth, Core, and Router Integration
+     - specs/external-admin-auth-door.md & specs/admin-auth.test.ts:
+       - Outlined, specified, and integrated the OIDC/Cloud provider handoff, callback, and JIT provisioning authorization contract.
+     - packages/core/src/types/admin-auth.ts & packages/core/src/types/documents.ts:
+       - Defined schema shapes, request parameters, and controllers for JWT-scoped identity handoff.
+     - packages/admin/src/providers/dyrected-context.ts:
+       - Extracted provider states into a centralized context to decouple core workspace bindings.
+  3. Documentation & Schema Sync
+     - Updated MDX docs (`apps/docs/content/docs/*`) to reflect database, storage, and field-rendering layouts.
+     - Synchronized knowledge base inventories (`packages/knowledge/generated/*`) and LLM mappings to index new API parameters.
+
+## 2.5.40
+
+### Patch Changes
+
+- d5aa016: fix docs and global seeding
+
+## 2.5.39
+
+## 2.5.38
+
+## 2.5.37
+
+### Patch Changes
+
+- 0b13e96: feat: add customizable field widths to collection edit layouts and unify list page view settings
+  - Added customizable field widths (25%, 33%, 50%, 66%, 75%, 100%) to edit forms, enabling side-by-side field positioning.
+  - Expanded the layout preferences API and SDK client to handle generic LayoutItem objects (`Array<{ name: string; width?: string }>`).
+  - Consolidated the list view mode selector and column configure popovers into a unified "View Settings" panel.
+  - Enabled column visibility toggles (checklists) directly inside the new unified view settings popover, syncing visible columns with the data table.
+
+## 2.5.36
+
+## 2.5.35
+
+## 2.5.34
+
+## 2.5.33
+
+## 2.5.32
+
+### Patch Changes
+
+- 9fcf1e2: @dyrected/knowledge — minor
+
+  Add @dyrected/knowledge package: compiled recipe library with behavioral tests, intent-indexed search, and a content generator that produces hybrid documentation pages (authored prose + generated TypeScript contracts in marked regions). Includes auto-slug, cross-field validation, dependent dropdown, owner-scoped access, role-based access, editorial workflow, page builder, upload collection, relationship/join, safe field rename, and conditional admin field recipes.
+
+  @dyrected/core — patch
+
+  Expand public type exports (CollectionConfig, GlobalConfig, Field, UploadConfig, workflow types) and extend the OpenAPI generator to include all auth, workflow, schema, and dynamic-option routes.
+
+  @dyrected/sdk — patch
+
+  Remove internal setup-prompt utility (superseded by CLI). Expand public API surface with fluent collection/global builders, authentication helpers, and complete TypeScript generics.
+
+  dyrected — minor
+
+  Add generate-ai-rules command. Extend init with framework/adapter detection. Add type generator and config templates.
+
+  @dyrected/db-postgres, @dyrected/db-mongodb — patch
+
+  Align adapter implementations with updated DatabaseAdapter contract (transactions, typed return shapes, ReadonlyDatabaseAdapter).
+
+  @dyrected/docs — patch
+
+  Rewrite reference, adapter, recipe, and guide pages as hybrid documents: authored mental models and examples preserved, TypeScript contracts generated into marked regions. Fix MDX region markers from HTML comments to JSX comments ({/\* \*/}) so fumadocs can compile them. Add check-contract.mjs validation: required heading manifests, authored word-count floor, and marker integrity checks.
+
+  skills/dyrected — patch
+
+  Restore full SKILL.md with schema migration procedure, access-control principles, intent-to-pattern table, and generated field/recipe inventories.
+
+## 2.5.31
+
+## 2.5.30
+
+### Patch Changes
+
+- 1a2e552: ### ✨ Features & Refactors
+  - **Admin UI Customization**: Implemented the Admin UI component slot injection system along with Vue bridging support, allowing developers to inject custom components natively into the dashboard and lists.
+  - **Onboarding & Setup**: Replaced prompt generation with an external guided setup flow, and added a new email template service.
+  - **UI Refresh**: Updated admin CSS variables and layout container styling for improved aesthetics.
+
+  ### 📚 Documentation
+  - **Structural Changes**: Migrated feature documentation into dedicated guides.
+  - **Cloud Rebrand**: Updated app dashboard documentation and references to point to the new `cloud.dyrected.com` domain.
+  - **General Polish**: Expanded and updated documentation across multiple files (including fixing the YAML parser bugs in the new markdown format).
+
+## 2.5.29
+
+## 2.5.28
+
+### Patch Changes
+
+- fd36dfd: **Add universal sort parsing, admin CSS isolation, initial token support, and updated branding theme**
+  - Added universal sort parsing in `@dyrected/core`:
+    - New `parseSort` utility
+    - New regression test for `sort=-updatedAt`
+    - Exported parser from core
+  - Integrated normalized sort handling across all DB adapters:
+    - MongoDB
+    - SQLite
+    - Postgres
+    - MySQL
+  - Added admin/Dyrected Cloud initial token support:
+    - Internal `initialToken` auth bypass path for Cloud-hosted dashboard bootstrapping
+  - Added `defaultTechStack` support:
+    - Setup prompt/provider context now supports default tech stack configuration
+  - Added admin CSS isolation work:
+    - Custom PostCSS plugin for scoping Tailwind styles
+    - Prefixed/scoped admin animations
+    - Disabled global Tailwind preflight
+    - Scoped resets under `.dy-admin-ui`
+    - Scoped prose and CSS variables away from `:root`
+  - Updated branding/theme system:
+    - Theme-aware logo support
+    - Light/dark logo variants
+    - Signal Lime / Violet semantic tokens
+    - Typography and semantic CSS variable cleanup
+  - Updated docs UI:
+    - Docs layout/component structure refactors
+    - Global docs styling update
+    - Lighter lime background styling
+
+## 2.5.27
+
+## 2.5.26
+
+### Patch Changes
+
+- 7db84cc: **UI/UX Improvement for Admin**
+  1. Boolean field layout support
+     Added a new `CheckboxField` and made boolean fields default to checkbox, with `admin.layout: "switch"` available when a switch UI is preferred.
+  2. Array/object field renderer refactor
+     Moved array and object rendering out of `form-field-renderer.tsx` into dedicated field renderer files. Array fields now use draggable expandable cards with duplicate/move/delete actions.
+  3. Safer React state/effect patterns
+     Improved preferences/list-column state updates to avoid unnecessary renders and reduce maximum update depth risk. Also updated `AGENTS.md` with React effect/state safety guidance.
+  4. Persistent user preferences
+     Added server-backed preferences through the core router and SDK, while keeping local storage sync. Data table column visibility can now persist per user/server instead of only locally.
+  5. Media picker/library consistency and table columns
+     Refined media picker and media library layouts for consistency, adjusted media cards/grids/dialogs, and updated collection list table defaults/config behavior.
+  6. Responsive table/tooling polish
+     Modernized the data table layout, improved mobile responsiveness across table toolbar, filters, pagination, page header, and list page. Also added toolbar action support.
+  7. Filter builder apply workflow
+     Changed filters to use a draft/apply model so the popup does not close unexpectedly while editing. Also updated build/dependency config.
+  8. Collection filtering system
+     Added configurable filterable fields, a UI filter builder, URL/query integration, SDK/query-builder changes, and backend `where` sanitization for safer server-side filtering.
+  9. Boolean filter fix, document context, and docs/specs
+     Fixed boolean where-clause casting, passed `documentId` through the form engine, and added/expanded a large set of docs and specs around hooks, depth, filters, media, custom actions, and future work.
+  10. Overhaul admin dashboard
+      overhaul admin dashboard with recent activity feed, schema validation alerts, and enhanced UI components
+
+## 2.5.25
+
+## 2.5.24
+
+## 2.5.23
+
+## 2.5.22
+
+## 2.5.21
+
+## 2.5.20
+
+## 2.5.19
+
+## 2.5.18
+
+### Patch Changes
+
+- 09d6e92: Minor improvements
+  - move Admin UI to @dyrected/react, add DyrectedMedia components, and introduce withDyrected Next.js config for dependency resolution.
+  - consolidate React components in @dyrected/react, re-export from @dyrected/next, and add Next.js config wrapper
+  - remove restrictive vertical scroll constraints across block builder, edit page, and media components
+  - add password reset flow with token handling and UI views
+  - add time picker field and image cropping functionality to media picker
+  - enable image cropping, add clipboard file paste to media manager, and add support for date range pickers.
+
+## 2.5.17
+
+## 2.5.16
+
+### Patch Changes
+
+- 414b005: - feat: add generic typing to defineCollection and defineGlobal, introduce HookRequestContext, and enhance DynamicOptions interfaces.
+  - feat: implement automatic document shape inference for collection and global definitions via field array analysis
+  - feat: enhance rich text editor link management, add time support to date picker, and update radio field props
+  - feat: add table support to rich text editor, introduce datetime field type, and improve form engine type safety.
+
+## 2.5.15
+
+## 2.5.14
+
+### Patch Changes
+
+- 959b5c5: Fix branding logo rendering by replacing the buggy comma operator with `getMediaUrl`. Resolve Nuxt module template and config-load path issues, and bundle the `qs` dependency inside the SDK to eliminate browser compatibility errors.
+
+## 2.5.13
+
+## 2.5.12
+
+## 2.5.11
+
+## 2.5.10
+
 ## 2.5.9
 
 ## 2.5.8

@@ -1,81 +1,192 @@
 import React, { useMemo } from "react";
-import { useDyrected } from "../../providers/dyrected-provider";
+import { useDyrected } from "../../providers/dyrected-context";
 
-/**
- * Converts a color value (hex, named, or raw HSL string) to the raw HSL
- * triplet expected by our CSS variables, e.g. "38 92% 50%".
- */
-function toRawHsl(color: string): string {
-  if (!color) return "38 92% 50%"; // Default amber
+import {
+  formatHsl,
+  makeReadable,
+  parseDensity,
+  parseHsl,
+  parseRadius,
+  pickLinkColor,
+  primaryForeground,
+  sidebarTokens,
+  toRawHsl,
+  type Hsl,
+  type SidebarStyle,
+} from "@dyrected/core";
 
-  if (color.startsWith("#")) {
-    let r = 0, g = 0, b = 0;
-    if (color.length === 4) {
-      r = parseInt(color[1] + color[1], 16);
-      g = parseInt(color[2] + color[2], 16);
-      b = parseInt(color[3] + color[3], 16);
-    } else if (color.length === 7) {
-      r = parseInt(color.substring(1, 3), 16);
-      g = parseInt(color.substring(3, 5), 16);
-      b = parseInt(color.substring(5, 7), 16);
-    }
+const DEFAULT_ACCENT = "259 100% 62%";
 
-    r /= 255; g /= 255; b /= 255;
-    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-    let h = 0, s = 0;
-    const l = (max + min) / 2;
+/** Page and card backgrounds the admin draws text on, used to check that links stay legible. */
+const BACKGROUNDS: Record<"light" | "dark", Hsl[]> = {
+  light: [
+    { h: 77.14, s: 100, l: 98.97 },
+    { h: 0, s: 0, l: 100 },
+  ],
+  dark: [
+    { h: 240, s: 10, l: 4 },
+    { h: 240, s: 8, l: 7 },
+  ],
+};
 
-    if (max !== min) {
-      const d = max - min;
-      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-      switch (max) {
-        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-        case g: h = (b - r) / d + 2; break;
-        case b: h = (r - g) / d + 4; break;
-      }
-      h /= 6;
-    }
+/** How much of the brand hue the page and cards may show, as saturation. Kept very low on purpose. */
+export const PAGE_TINT_MAX_SATURATION = { light: 12, dark: 14 } as const;
 
-    return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
-  }
-
-  const named: Record<string, string> = {
-    amber:  "38 92% 50%",
-    green:  "142 76% 36%",
-    blue:   "217 91% 60%",
-    red:    "0 84% 60%",
-    purple: "262 83% 58%",
-    orange: "24 95% 53%",
-  };
-
-  return named[color.toLowerCase()] || color;
+interface BrandInput {
+  primary?: string;
+  accent?: string;
+  link?: string;
+  sidebar?: SidebarStyle;
+  radius?: string;
+  density?: string;
+  fontSans?: string;
+  fontSerif?: string;
 }
 
 /**
- * Determines the best foreground color for text rendered on top of a given
- * primary background. Warm, saturated colours (yellows, ambers) are
- * perceptually bright even at moderate lightness and need dark text.
+ * Builds the CSS variable declarations for one theme.
+ *
+ * Besides the primary and accent, the neutral surfaces the base stylesheet tints with Dyrected's
+ * own palette (hover and selected backgrounds, muted panels, borders) are re-derived from the
+ * brand hues, so a branded admin does not show stray violet or lime. Links use whichever of the
+ * link colour, accent and primary is readable on the theme's background, adjusted in lightness
+ * only when none is.
+ *
+ * Exported for testing.
  */
-function primaryForeground(hsl: string): string {
-  const parts = hsl.split(" ");
-  if (parts.length < 3) return "60 3% 6%";
+export function buildBrandTokens(input: BrandInput, mode: "light" | "dark"): string {
+  const hasCustomPrimary = Boolean(input.primary);
+  const hasCustomAccent = Boolean(input.accent);
+  const hasColors = hasCustomPrimary || hasCustomAccent || Boolean(input.link);
 
-  const hue = parseFloat(parts[0]);
-  const saturation = parseFloat(parts[1]);
-  const lightness = parseFloat(parts[2]);
+  const fonts = `
+    ${input.fontSans ? `--font-sans: ${input.fontSans};` : ""}
+    ${input.fontSerif ? `--font-serif: ${input.fontSerif};` : ""}`;
+  if (!hasColors) return fonts;
 
-  // Warm saturated colours (yellow → lime, hue 20–150°) at moderate lightness
-  // are visually bright and need the dark near-black foreground.
-  const isWarmBright =
-    saturation > 50 &&
-    lightness > 38 &&
-    hue >= 20 &&
-    hue <= 150;
+  const primaryHsl = toRawHsl(input.primary || "#B6FF2E");
+  // Accent (the `--intelligence` token) is the second brand colour. When it isn't set
+  // explicitly, fall back to a custom primary, then the default violet — this keeps
+  // single-`primaryColor` configs looking unchanged.
+  const accentHsl = hasCustomAccent
+    ? toRawHsl(input.accent)
+    : hasCustomPrimary
+      ? primaryHsl
+      : DEFAULT_ACCENT;
+  const fg = primaryForeground(primaryHsl);
+  const primary = parseHsl(primaryHsl);
+  const accent = parseHsl(accentHsl);
+  const dark = mode === "dark";
 
-  if (isWarmBright) return "60 3% 6%";  // warm near-black
+  const lines: string[] = [
+    `--primary: ${primaryHsl};`,
+    `--primary-foreground: ${fg};`,
+    `--intelligence: ${accentHsl};`,
+    `--sidebar-primary: ${primaryHsl};`,
+    `--sidebar-primary-foreground: ${fg};`,
+    `--sidebar-ring: ${accentHsl};`,
+    `--ring: ${accentHsl} / ${dark ? "0.34" : "0.24"};`,
+  ];
 
-  // Cool dark colours need white text; very pale tints need dark text.
-  return lightness < 55 ? "0 0% 100%" : "60 3% 6%";
+  // Surfaces tinted from the accent: hover/selected backgrounds and secondary buttons.
+  let accentSurface: Hsl | null = null;
+  if (accent && (hasCustomAccent || hasCustomPrimary)) {
+    accentSurface = dark
+      ? { h: accent.h, s: Math.min(accent.s, 45), l: 16 }
+      : { h: accent.h, s: Math.min(accent.s, 100), l: 96 };
+    const surface = formatHsl(accentSurface);
+    lines.push(`--secondary: ${surface};`, `--accent: ${surface};`, `--sidebar-accent: ${surface};`);
+    if (dark) {
+      lines.push(`--secondary-foreground: ${formatHsl({ h: accent.h, s: 60, l: 92 })};`);
+    }
+  }
+
+  // Neutral surfaces (page, cards, muted panels, borders, helper text) take a quiet tint from the
+  // primary, or from the accent when only that is set, so no Dyrected lime or violet greys remain.
+  // Saturation is capped very low on the page and cards: the content area should stay neutral.
+  let mutedSurface: Hsl | null = null;
+  const neutral = hasCustomPrimary ? primary : hasCustomAccent ? accent : null;
+  let pageSurfaces: Hsl[] = BACKGROUNDS[mode];
+  if (neutral) {
+    if (dark) {
+      const page: Hsl = { h: neutral.h, s: Math.min(neutral.s, PAGE_TINT_MAX_SATURATION.dark), l: 4.5 };
+      const card: Hsl = { h: neutral.h, s: Math.min(neutral.s, PAGE_TINT_MAX_SATURATION.dark), l: 7.5 };
+      const text: Hsl = { h: neutral.h, s: Math.min(neutral.s, 20), l: 95 };
+      pageSurfaces = [page, card];
+      lines.push(
+        `--background: ${formatHsl(page)};`,
+        `--card: ${formatHsl(card)};`,
+        `--popover: ${formatHsl(card)};`,
+        `--foreground: ${formatHsl(text)};`,
+        `--card-foreground: ${formatHsl(text)};`,
+        `--popover-foreground: ${formatHsl(text)};`,
+      );
+    } else {
+      // Cards and popovers are already white by default; only the page behind them is tinted.
+      const page: Hsl = { h: neutral.h, s: Math.min(neutral.s, PAGE_TINT_MAX_SATURATION.light), l: 98.5 };
+      pageSurfaces = [page, BACKGROUNDS.light[1]];
+      lines.push(`--background: ${formatHsl(page)};`);
+    }
+    mutedSurface = dark
+      ? { h: neutral.h, s: Math.min(neutral.s, 10), l: 13 }
+      : { h: neutral.h, s: Math.min(neutral.s, 45), l: 94 };
+    const border = dark
+      ? { h: neutral.h, s: Math.min(neutral.s, 18), l: 28 }
+      : { h: neutral.h, s: Math.min(neutral.s, 30), l: 90 };
+    lines.push(
+      `--muted: ${formatHsl(mutedSurface)};`,
+      `--muted-foreground: ${formatHsl({ h: neutral.h, s: Math.min(neutral.s, 9), l: dark ? 68 : 40 })};`,
+      `--border: ${formatHsl(border)};`,
+      `--input: ${formatHsl(border)};`,
+      `--sidebar-border: ${formatHsl(dark ? { h: neutral.h, s: Math.min(neutral.s, 20), l: 21 } : border)};`,
+    );
+  }
+
+  // Links and accent text must be readable on the surfaces they sit on, whatever the brand colour.
+  const surfaces = [...pageSurfaces, ...(mutedSurface ? [mutedSurface] : []), ...(accentSurface ? [accentSurface] : [])];
+  const link = pickLinkColor(
+    [input.link ? toRawHsl(input.link) : undefined, accentHsl, primaryHsl],
+    surfaces,
+    mode,
+  );
+  lines.push(`--link: ${link};`);
+  const onAccent = accent && accentSurface ? formatHsl(makeReadable(accent, [accentSurface], mode)) : link;
+  lines.push(`--accent-foreground: ${onAccent};`, `--sidebar-accent-foreground: ${onAccent};`);
+
+  return `${lines.join("\n      ")}${fonts}`;
+}
+
+/**
+ * Variables for corner radius and density. They do not depend on the theme, so they are emitted
+ * once. An unrecognised value is ignored (the admin reports it as a configuration warning).
+ */
+export function buildShapeTokens(input: Pick<BrandInput, "radius" | "density">): string {
+  const radius = input.radius ? parseRadius(input.radius) : null;
+  const density = input.density ? parseDensity(input.density) : null;
+  return [
+    radius ? `--radius: ${radius};` : "",
+    density ? `--dy-density: ${density};` : "",
+  ].filter(Boolean).join("\n      ");
+}
+
+/**
+ * Rules that re-theme the sidebar for `branding.sidebar`, one per theme. The sidebar element
+ * carries `data-sidebar-style`, and the variables are redefined inside it only.
+ */
+export function buildSidebarRules(input: BrandInput): string {
+  if (!input.sidebar || input.sidebar === "neutral") return "";
+  const primary = parseHsl(toRawHsl(input.primary || "#B6FF2E"));
+  const accentRaw = input.accent ? toRawHsl(input.accent) : input.primary ? toRawHsl(input.primary) : DEFAULT_ACCENT;
+  const accent = parseHsl(accentRaw);
+  if (!primary || !accent) return "";
+  const light = sidebarTokens(input.sidebar, accent, primary, "light");
+  const dark = sidebarTokens(input.sidebar, accent, primary, "dark");
+  if (!light || !dark) return "";
+  const scope = `[data-sidebar-style="${input.sidebar}"]`;
+  return `
+        .dy-admin-ui ${scope} { ${light} }
+        .dy-admin-ui.dark ${scope},
+        .dy-admin-ui[data-theme="dark"] ${scope} { ${dark} }`;
 }
 
 export function BrandingProvider({ children }: { children: React.ReactNode }) {
@@ -83,25 +194,39 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
   const branding = schemas?.admin?.branding;
 
   const styleTag = useMemo(() => {
-    const hsl = toRawHsl(branding?.primaryColor || "38 92% 50%");
-    const fg = primaryForeground(hsl);
+    const input: BrandInput = {
+      primary: branding?.primaryColor,
+      accent: branding?.accentColor,
+      link: branding?.linkColor,
+      fontSans: branding?.fontSans,
+      fontSerif: branding?.fontSerif,
+      sidebar: branding?.sidebar,
+      radius: branding?.radius,
+      density: branding?.density,
+    };
 
     return (
       <style dangerouslySetInnerHTML={{ __html: `
-        .admin-ui {
-          --primary: ${hsl};
-          --primary-foreground: ${fg};
-          --sidebar-primary: ${hsl};
-          --sidebar-primary-foreground: ${fg};
-          --sidebar-accent-foreground: ${hsl};
-          --sidebar-ring: ${hsl};
-          --ring: ${hsl} / 0.15;
-          ${branding?.fontSans ? `--font-sans: ${branding.fontSans};` : ""}
-          ${branding?.fontSerif ? `--font-serif: ${branding.fontSerif};` : ""}
-        }
+        .dy-admin-ui { ${buildBrandTokens(input, "light")} ${buildShapeTokens(input)} }
+        /* Repeat under the dark selectors so brand colours also apply in dark
+           mode. The base stylesheet's \`.dy-admin-ui.dark\` sets its own
+           tokens at the same specificity; matching that specificity here (and
+           coming later in source order) lets the brand colours win in dark
+           mode too. */
+        .dy-admin-ui.dark,
+        .dy-admin-ui[data-theme="dark"] { ${buildBrandTokens(input, "dark")} }${buildSidebarRules(input)}
       `}} />
     );
-  }, [branding?.primaryColor, branding?.fontSans, branding?.fontSerif]);
+  }, [
+    branding?.primaryColor,
+    branding?.accentColor,
+    branding?.linkColor,
+    branding?.fontSans,
+    branding?.fontSerif,
+    branding?.sidebar,
+    branding?.radius,
+    branding?.density,
+  ]);
 
   return (
     <>

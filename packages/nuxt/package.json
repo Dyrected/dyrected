@@ -1,26 +1,38 @@
 {
   "name": "@dyrected/nuxt",
-  "version": "2.5.9",
+  "version": "2.26.0",
   "type": "module",
   "main": "./dist/module.mjs",
   "types": "./dist/module.d.ts",
   "files": [
     "dist"
   ],
+  "exports": {
+    ".": {
+      "types": "./dist/module.d.ts",
+      "import": "./dist/module.mjs",
+      "require": "./dist/module.cjs"
+    }
+  },
   "scripts": {
     "build": "nuxt-module-build build",
-    "dev": "nuxt-module-build build --watch"
+    "dev": "nuxt-module-build build --watch",
+    "test": "vitest run"
   },
   "dependencies": {
     "@dyrected/admin": "workspace:*",
     "@dyrected/core": "workspace:*",
     "@dyrected/sdk": "workspace:*",
     "@dyrected/vue": "workspace:*",
+    "@nuxt/image": "^1.8.0",
     "@nuxt/kit": "^3.11.2",
-    "h3": "^1.15.0"
+    "h3": "^1.15.0",
+    "jiti": "^1.21.0 || ^2.0.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
   },
   "peerDependencies": {
-    "nuxt": "^3.0.0",
+    "nuxt": "^3.0.0 || ^4.0.0",
     "vue": "^3.0.0"
   },
   "devDependencies": {
@@ -29,7 +41,8 @@
     "@types/react": "^18.3.28",
     "@types/react-dom": "^19.2.3",
     "nuxt": "^3.11.2",
-    "vue": "^3.5.34"
+    "vue": "^3.5.34",
+    "vitest": "^1.6.1"
   },
   "license": "BSL-1.1",
   "author": "Busola Okeowo <busolaokemoney@gmail.com>",

@@ -1,7 +1,9 @@
 import * as React from "react"
 import { Check, ChevronsUpDown, X } from "lucide-react"
+import type { MultiSelectField as MultiSelectFieldSchema } from "@dyrected/core"
 
 import { cn } from "../../../lib/utils"
+import { displayToneClass, getOptionBadge } from "../../../lib/format"
 import { Button } from "../../ui/button"
 import {
   Command,
@@ -17,6 +19,10 @@ import {
   PopoverTrigger,
 } from "../../ui/popover"
 import { Badge } from "../../ui/badge"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { useDyrected } from "../../../providers/dyrected-context"
+import { useDebouncedValue } from "../../../hooks/use-debounced-value"
+import type { Field as FieldSchema } from "@dyrected/sdk"
 
 interface Option {
   label: string
@@ -24,67 +30,138 @@ interface Option {
 }
 
 interface MultiSelectProps {
+  id?: string
   options: Option[]
   value?: string[]
   onChange: (value: string[]) => void
   label?: string
   placeholder?: string
   disabled?: boolean
+  collection?: string
+  siblingValues?: Record<string, string | number | boolean>
+  schema?: FieldSchema
 }
 
 /**
- * MultiSelect Field component
+ * MultiSelect Component
  * 
- * Provides a tag-based multi-selection UI using a searchable dropdown.
+ * Renders a tag-based multi-selection UI using a searchable dropdown.
+ * Includes support for:
+ * - **Tag Removal**: Individual tags can be removed using their inline close buttons.
+ * - **Clear All Selections**: A clear button ("X" icon) is rendered next to the chevron when values are selected,
+ *   safely clearing the entire selection list at once (`onChange([])`) without opening the dropdown list.
  */
 export function MultiSelect({
+  id,
   options,
   value = [],
   onChange,
   label,
   placeholder = "Select options...",
   disabled,
+  collection,
+  siblingValues,
+  schema,
 }: MultiSelectProps) {
+  const { client } = useDyrected()
   const [open, setOpen] = React.useState(false)
+  const [searchVal, setSearchVal] = React.useState("")
+
+  // Normalize value to always be an array (defensive guard against misconfigured defaultValues)
+  const normalizedValue = Array.isArray(value) ? value : (value ? [value] : [])
+
+  const isDynamic = !!(schema?.options && typeof schema.options === "object" && "_dynamic" in schema.options)
+
+  // For dynamic options, search on the server so large and growing lists never
+  // ship to the browser in full. The typed query is debounced and forwarded as
+  // `?search=`; the resolver decides how to use it.
+  const debouncedSearch = useDebouncedValue(searchVal.trim(), 250)
+
+  const { data: dynamicOptions, isLoading, isFetching } = useQuery({
+    queryKey: ["options", collection, schema?.name, siblingValues, debouncedSearch],
+    queryFn: async () => {
+      const q = new URLSearchParams()
+      if (siblingValues) {
+        Object.entries(siblingValues).forEach(([k, v]) => {
+          if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+            q.append(k, String(v))
+          }
+        })
+      }
+      if (debouncedSearch) q.append("search", debouncedSearch)
+      const baseUrl = client?.getBaseUrl() || ""
+      const url = `${baseUrl}/api/dyrected/options/${collection}/${schema?.name}?${q.toString()}`
+      const authHeaders: Record<string, string> = {}
+      const token = typeof window !== "undefined" ? localStorage.getItem("dyrected_token") : null
+      if (token) authHeaders["Authorization"] = `Bearer ${token}`
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json", ...authHeaders },
+      })
+      if (!res.ok) throw new Error("Failed to fetch options")
+      return res.json()
+    },
+    enabled: !!client && isDynamic && !!collection && !!schema?.name,
+    placeholderData: keepPreviousData,
+  })
+
+  const rawOptions = isDynamic ? (dynamicOptions || []) : options
+  const optionFormat = (schema as MultiSelectFieldSchema | undefined)?.admin?.format
+  const normalizedOpts = (Array.isArray(rawOptions) ? rawOptions : []).map((opt: string | Option) => {
+    if (typeof opt === "string") return { label: opt, value: opt }
+    return { label: opt?.label || "", value: opt?.value || "" }
+  })
 
   const handleSelect = (currentValue: string) => {
-    const isSelected = value.includes(currentValue)
+    const isSelected = normalizedValue.includes(currentValue)
     if (isSelected) {
-      onChange(value.filter((val) => val !== currentValue))
+      onChange(normalizedValue.filter((val) => val !== currentValue))
     } else {
-      onChange([...value, currentValue])
+      onChange([...normalizedValue, currentValue])
     }
   }
 
-  const handleRemove = (valueToRemove: string) => {
-    onChange(value.filter((val) => val !== valueToRemove))
+  const handleRemove = (valueToRemove: string, e?: React.MouseEvent | React.KeyboardEvent) => {
+    e?.stopPropagation()
+    onChange(normalizedValue.filter((val) => val !== valueToRemove))
   }
 
   return (
     <div className="dy-flex dy-flex-col dy-gap-2">
-      {label && <label className="dy-text-sm dy-font-medium dy-leading-none">{label}</label>}
+      {label && <span className="dy-text-sm dy-font-medium dy-leading-none">{label}</span>}
       <Popover open={disabled ? false : open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            id={id}
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            disabled={disabled}
-            className="dy-w-full dy-justify-between dy-h-auto dy-min-h-10 dy-font-normal"
+            disabled={disabled || (isDynamic && isLoading)}
+            className="dy-min-h-12 dy-w-full dy-justify-between dy-rounded-lg dy-border-border/40 dy-bg-background/50 dy-px-4 dy-font-normal dy-shadow-sm dy-transition-all hover:dy-shadow-md"
           >
-            <div className="dy-flex dy-flex-wrap dy-gap-1 dy-items-center">
-              {value.length === 0 && (
-                <span className="dy-text-muted-foreground">{placeholder}</span>
+            <div className="dy-flex dy-min-w-0 dy-flex-1 dy-flex-wrap dy-items-center dy-gap-1">
+              {normalizedValue.length === 0 && (
+                <span className="dy-truncate dy-text-muted-foreground">
+                  {isDynamic && isLoading ? "Loading options..." : placeholder}
+                </span>
               )}
-              {value.map((val) => {
-                const option = options.find((opt) => opt.value === val)
+              {normalizedValue.map((val) => {
+                const option = normalizedOpts.find((opt) => opt.value === val)
                 return (
                   <Badge
                     key={val}
                     variant="secondary"
-                    className="dy-mr-1 dy-mb-1 dy-items-center dy-gap-1"
+                    className={cn(
+                      "dy-mr-1 dy-items-center dy-gap-1 dy-rounded-md",
+                      (() => {
+                        const spec = getOptionBadge(val, optionFormat, rawOptions as Array<string | { label: string; value: unknown }>)
+                        return spec ? displayToneClass(spec.tone) : ""
+                      })()
+                    )}
                   >
-                    {option?.label || val}
+                    {(() => {
+                      const spec = getOptionBadge(val, optionFormat, rawOptions as Array<string | { label: string; value: unknown }>)
+                      return spec?.label || option?.label || val
+                    })()}
                     {!disabled && (
                       <div
                         role="button"
@@ -108,22 +185,52 @@ export function MultiSelect({
                 )
               })}
             </div>
-            <ChevronsUpDown className="dy-ml-2 dy-h-4 dy-w-4 dy-shrink-0 dy-opacity-50" />
+            <div className="dy-flex dy-items-center dy-gap-1.5 dy-shrink-0 dy-ml-2">
+              {normalizedValue.length > 0 && !disabled && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  className="dy-text-muted-foreground hover:dy-text-foreground dy-p-1 dy-rounded-md hover:dy-bg-muted dy-transition-colors"
+                  onMouseDown={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                  }}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    onChange([])
+                  }}
+                >
+                  <X className="dy-h-3.5 dy-w-3.5" />
+                </span>
+              )}
+              <ChevronsUpDown className="dy-h-4 dy-w-4 dy-opacity-50" />
+            </div>
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="dy-w-[400px] dy-p-0" align="start">
-          <Command>
-            <CommandInput placeholder="Search options..." />
+        <PopoverContent className="dy-w-[var(--radix-popover-trigger-width)] dy-p-0 dy-rounded-lg dy-border-border/40 dy-shadow-xl" align="start">
+          <Command shouldFilter={!isDynamic}>
+            <CommandInput
+              placeholder="Search options..."
+              value={searchVal}
+              onValueChange={setSearchVal}
+            />
             <CommandList>
+              {isDynamic && isFetching && (
+                <div className="dy-py-6 dy-text-center dy-text-sm dy-text-muted-foreground">
+                  Searching…
+                </div>
+              )}
               <CommandEmpty>No option found.</CommandEmpty>
               <CommandGroup>
-                {options.map((option) => {
-                  const isSelected = value.includes(option.value)
+                {normalizedOpts.map((option) => {
+                  const isSelected = normalizedValue.includes(option.value)
                   return (
                     <CommandItem
                       key={option.value}
-                      value={option.label as any}
+                      value={`${option.label} ${option.value}`}
                       onSelect={() => handleSelect(option.value)}
+                      className="dy-rounded-lg dy-py-2.5"
                     >
                       <Check
                         className={cn(
@@ -131,7 +238,11 @@ export function MultiSelect({
                           isSelected ? "dy-opacity-100" : "dy-opacity-0"
                         )}
                       />
-                      {option.label}
+                      {(() => {
+                        const spec = getOptionBadge(option.value, optionFormat, rawOptions as Array<string | { label: string; value: unknown }>)
+                        if (!spec) return option.label
+                        return <Badge className={cn(displayToneClass(spec.tone))}>{spec.label}</Badge>
+                      })()}
                     </CommandItem>
                   )
                 })}

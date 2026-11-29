@@ -2,11 +2,15 @@ import * as React from "react"
 
 import { cn } from "../../lib/utils"
 
+export interface TableProps extends React.HTMLAttributes<HTMLTableElement> {
+  containerClassName?: string
+}
+
 const Table = React.forwardRef<
   HTMLTableElement,
-  React.HTMLAttributes<HTMLTableElement>
->(({ className, ...props }, ref) => (
-  <div className="dy-relative dy-w-full dy-overflow-auto">
+  TableProps
+>(({ className, containerClassName, ...props }, ref) => (
+  <div className={cn("dy-relative dy-w-full dy-overflow-auto", containerClassName)}>
     <table
       ref={ref}
       className={cn("dy-w-full dy-caption-bottom dy-text-sm", className)}
@@ -73,7 +77,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "dy-h-12 dy-px-4 dy-text-left dy-align-middle dy-font-medium dy-text-muted-foreground [&:has([role=checkbox])]:dy-pr-0",
+      "dy-h-[calc(3rem*var(--dy-density,1))] dy-px-4 dy-text-left dy-align-middle dy-font-medium dy-text-muted-foreground [&:has([role=checkbox])]:dy-pr-0",
       className
     )}
     {...props}
@@ -87,7 +91,7 @@ const TableCell = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <td
     ref={ref}
-    className={cn("dy-p-4 dy-align-middle [&:has([role=checkbox])]:dy-pr-0", className)}
+    className={cn("dy-px-4 dy-py-[calc(1rem*var(--dy-density,1))] dy-align-middle [&:has([role=checkbox])]:dy-pr-0", className)}
     {...props}
   />
 ))

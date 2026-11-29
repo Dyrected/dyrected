@@ -1,0 +1,3331 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "API",
+    "version": "1.0.0",
+    "description": "Automatically generated OpenAPI specification for this project."
+  },
+  "components": {
+    "schemas": {
+      "WorkflowMetadata": {
+        "type": "object",
+        "required": [
+          "state",
+          "revision"
+        ],
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "publishedRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedBy": {
+            "type": "string"
+          },
+          "availableTransitions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "WorkflowTransitionRequest": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "comment": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Extra data passed to the transition's onTransition handler."
+          }
+        }
+      },
+      "WorkflowHistoryEntry": {
+        "type": "object",
+        "required": [
+          "collection",
+          "documentId",
+          "transition",
+          "from",
+          "to",
+          "revision",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "collection": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "string"
+          },
+          "transition": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true
+          },
+          "actorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AuditEntry": {
+        "type": "object",
+        "required": [
+          "collection",
+          "operation",
+          "timestamp"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "collection": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "string",
+            "nullable": true
+          },
+          "operation": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string",
+            "nullable": true
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changes": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "AuthCredentials": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "TokenResponse": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "user": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "users": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "media": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "alt": {
+            "type": "string",
+            "description": "Alternative text"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "posts": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "_workflow": {
+            "$ref": "#/components/schemas/WorkflowMetadata"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Published at"
+          },
+          "author": {
+            "type": "string",
+            "description": "Author"
+          },
+          "hero": {
+            "type": "string",
+            "description": "Hero image"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "guest-responses": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string",
+            "description": "Full Name"
+          },
+          "attending": {
+            "type": "boolean",
+            "description": "Attending"
+          },
+          "guestCount": {
+            "type": "number",
+            "description": "Plus-Ones"
+          },
+          "asoebiStatus": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "paid",
+              "collected"
+            ],
+            "description": "Asoebi Status"
+          },
+          "appointmentDate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Tasting Date"
+          },
+          "checkedIn": {
+            "type": "boolean",
+            "description": "Checked In"
+          },
+          "checkedInAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Checked In At"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "settings": {
+        "type": "object",
+        "properties": {
+          "siteName": {
+            "type": "string",
+            "description": "Site name"
+          }
+        },
+        "required": [
+          "siteName"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key"
+      }
+    }
+  },
+  "paths": {
+    "/api/schemas": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Get the serialized schema",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Collection and global schema definitions"
+          }
+        }
+      }
+    },
+    "/api/openapi.json": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Get the OpenAPI specification",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.0 document"
+          }
+        }
+      }
+    },
+    "/api/docs": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Open interactive API documentation",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Swagger UI HTML"
+          }
+        }
+      }
+    },
+    "/api/dyrected/options/{collection}/{field}": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Resolve dynamic field options",
+        "parameters": [
+          {
+            "name": "collection",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resolved option items"
+          }
+        }
+      }
+    },
+    "/api/preferences/{key}": {
+      "get": {
+        "tags": [
+          "Preferences"
+        ],
+        "summary": "Get an authenticated user preference",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Preference value"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Preferences"
+        ],
+        "summary": "Set an authenticated user preference",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated preference"
+          }
+        }
+      }
+    },
+    "/api/preview-token": {
+      "post": {
+        "tags": [
+          "Preview"
+        ],
+        "summary": "Create a preview token",
+        "responses": {
+          "200": {
+            "description": "Short-lived preview token"
+          }
+        }
+      }
+    },
+    "/api/preview-data": {
+      "get": {
+        "tags": [
+          "Preview"
+        ],
+        "summary": "Resolve preview data from a token",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Preview document data"
+          }
+        }
+      }
+    },
+    "/api/audit": {
+      "get": {
+        "tags": [
+          "Audit"
+        ],
+        "summary": "Get audit entries across all readable audited collections",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "where",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "JSON filter"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "-timestamp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "docs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEntry"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/chat": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Send prompt and stream AI assistant response",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": {
+                    "type": "string",
+                    "description": "User prompt message"
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "description": "Alias for content"
+                  },
+                  "threadId": {
+                    "type": "string",
+                    "description": "Existing conversation thread ID"
+                  },
+                  "messages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Conversation history"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events (SSE) AI message stream",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/threads": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "List conversation threads",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of conversation threads"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Create a new conversation thread",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created conversation thread"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Clear all conversation threads",
+        "responses": {
+          "200": {
+            "description": "Count of deleted threads"
+          }
+        }
+      }
+    },
+    "/api/ai/threads/{threadId}": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Get conversation thread and historical messages",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thread details and messages"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Delete a specific conversation thread",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deletion success status"
+          }
+        }
+      }
+    },
+    "/api/ai/threads/{threadId}/messages": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Post a message to an existing thread and stream reply",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "content"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events (SSE) AI message stream",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/actions/{actionId}": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Get an AI mutation action proposal",
+        "parameters": [
+          {
+            "name": "actionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AI Action details and diff payload"
+          }
+        }
+      }
+    },
+    "/api/ai/actions/{actionId}/execute": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Approve and execute an AI mutation proposal",
+        "parameters": [
+          {
+            "name": "actionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Execution result"
+          }
+        }
+      }
+    },
+    "/api/ai/actions/{actionId}/reject": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Reject an AI mutation proposal",
+        "parameters": [
+          {
+            "name": "actionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rejection result"
+          }
+        }
+      }
+    },
+    "/api/ai/rag/reindex": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Trigger vector reindexing for semantic search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "collection": {
+                    "type": "string"
+                  },
+                  "force": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reindexing results and chunk counts"
+          }
+        }
+      }
+    },
+    "/api/ai/rag/search": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Perform semantic vector search against indexed content",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "default": 5
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Semantic search results"
+          }
+        }
+      }
+    },
+    "/api/collections/users": {
+      "get": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Find Users",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "where",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "JSON filter"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Free-text search across configured searchable fields"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Sort field (e.g. -createdAt)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "docs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/users"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Create User",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/users"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/users"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/collections/users/{id}": {
+      "get": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Get a single User",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/users"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Update User",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/users"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/users"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Delete User",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/collections/users/delete-many": {
+      "delete": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Delete multiple Users",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deleted and failed document IDs"
+          }
+        }
+      }
+    },
+    "/api/collections/users/aggregate": {
+      "post": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Aggregate Users",
+        "description": "Compute statistical aggregations (count, countDistinct, distinct, sum, avg, min, max, groupBy) across Users.",
+        "parameters": [
+          {
+            "name": "groupBy",
+            "in": "query",
+            "description": "Optional field name to compute aggregates grouped by distinct values",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "description": "Flat aggregate operations dictionary",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "string",
+                          "example": "*"
+                        },
+                        "countDistinct": {
+                          "type": "string",
+                          "description": "Field to count unique non-null values"
+                        },
+                        "distinct": {
+                          "type": "string",
+                          "description": "Field to extract unique non-null values"
+                        },
+                        "sum": {
+                          "type": "string",
+                          "description": "Field to sum"
+                        },
+                        "avg": {
+                          "type": "string",
+                          "description": "Field to average"
+                        },
+                        "min": {
+                          "type": "string",
+                          "description": "Field for minimum"
+                        },
+                        "max": {
+                          "type": "string",
+                          "description": "Field for maximum"
+                        },
+                        "cast": {
+                          "type": "string",
+                          "enum": [
+                            "number",
+                            "integer",
+                            "float",
+                            "boolean",
+                            "date",
+                            "string"
+                          ]
+                        },
+                        "where": {
+                          "type": "object",
+                          "description": "Per-aggregate filter condition",
+                          "additionalProperties": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "description": "Grouped aggregate payload with explicit groupBy property",
+                    "properties": {
+                      "groupBy": {
+                        "type": "string",
+                        "description": "Field name to group aggregates by"
+                      },
+                      "aggregates": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "string",
+                              "example": "*"
+                            },
+                            "countDistinct": {
+                              "type": "string",
+                              "description": "Field to count unique non-null values"
+                            },
+                            "distinct": {
+                              "type": "string",
+                              "description": "Field to extract unique non-null values"
+                            },
+                            "sum": {
+                              "type": "string",
+                              "description": "Field to sum"
+                            },
+                            "avg": {
+                              "type": "string",
+                              "description": "Field to average"
+                            },
+                            "min": {
+                              "type": "string",
+                              "description": "Field for minimum"
+                            },
+                            "max": {
+                              "type": "string",
+                              "description": "Field for maximum"
+                            },
+                            "cast": {
+                              "type": "string",
+                              "enum": [
+                                "number",
+                                "integer",
+                                "float",
+                                "boolean",
+                                "date",
+                                "string"
+                              ]
+                            },
+                            "where": {
+                              "type": "object",
+                              "description": "Per-aggregate filter condition",
+                              "additionalProperties": true
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "aggregates"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "Flat aggregate results map",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "description": "Grouped aggregate results breakdown",
+                      "properties": {
+                        "groups": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "oneOf": [
+                                {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - Invalid aggregate input"
+          },
+          "403": {
+            "description": "Forbidden - Access denied by read rule"
+          }
+        }
+      }
+    },
+    "/api/collections/users/login": {
+      "post": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Log in to Users",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthCredentials"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials"
+          }
+        }
+      }
+    },
+    "/api/collections/users/logout": {
+      "post": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Log out of Users",
+        "parameters": [
+          {
+            "name": "allSessions",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Revoke every active session for this account instead of only the current one."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Logged out"
+          }
+        }
+      }
+    },
+    "/api/collections/users/init": {
+      "get": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Get Users initialization state",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Initialization state"
+          }
+        }
+      }
+    },
+    "/api/collections/users/first-user": {
+      "post": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Register the first User",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          }
+        }
+      }
+    },
+    "/api/collections/users/me": {
+      "get": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Get the current User",
+        "responses": {
+          "200": {
+            "description": "Authenticated user"
+          }
+        }
+      }
+    },
+    "/api/collections/users/refresh-token": {
+      "post": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Refresh an authentication token",
+        "responses": {
+          "200": {
+            "description": "Refreshed token for the current active session"
+          }
+        }
+      }
+    },
+    "/api/collections/users/forgot-password": {
+      "post": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Request a password reset",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          }
+        }
+      }
+    },
+    "/api/collections/users/reset-password": {
+      "post": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Reset a password",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          }
+        }
+      }
+    },
+    "/api/collections/users/invite": {
+      "post": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Invite a User",
+        "responses": {
+          "200": {
+            "description": "Invitation sent"
+          }
+        }
+      }
+    },
+    "/api/collections/users/accept-invite": {
+      "post": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Accept an invitation",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          }
+        }
+      }
+    },
+    "/api/collections/users/tokens/verify": {
+      "get": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Verify an invite or password reset token",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "invite",
+                "reset"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Token verification result"
+          }
+        }
+      }
+    },
+    "/api/collections/users/{id}/change-password": {
+      "post": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Change a User password",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Password changed and active sessions revoked"
+          }
+        }
+      }
+    },
+    "/api/collections/media": {
+      "get": {
+        "tags": [
+          "Collection: Media"
+        ],
+        "summary": "Find Media",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "where",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "JSON filter"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Free-text search across configured searchable fields"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Sort field (e.g. -createdAt)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "docs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/media"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Collection: Media"
+        ],
+        "summary": "Create Media item",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/media"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/media"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/collections/media/{id}": {
+      "get": {
+        "tags": [
+          "Collection: Media"
+        ],
+        "summary": "Get a single Media item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/media"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Collection: Media"
+        ],
+        "summary": "Update Media item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/media"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/media"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Collection: Media"
+        ],
+        "summary": "Delete Media item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/collections/media/delete-many": {
+      "delete": {
+        "tags": [
+          "Collection: Media"
+        ],
+        "summary": "Delete multiple Media",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deleted and failed document IDs"
+          }
+        }
+      }
+    },
+    "/api/collections/media/aggregate": {
+      "post": {
+        "tags": [
+          "Collection: Media"
+        ],
+        "summary": "Aggregate Media",
+        "description": "Compute statistical aggregations (count, countDistinct, distinct, sum, avg, min, max, groupBy) across Media.",
+        "parameters": [
+          {
+            "name": "groupBy",
+            "in": "query",
+            "description": "Optional field name to compute aggregates grouped by distinct values",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "description": "Flat aggregate operations dictionary",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "string",
+                          "example": "*"
+                        },
+                        "countDistinct": {
+                          "type": "string",
+                          "description": "Field to count unique non-null values"
+                        },
+                        "distinct": {
+                          "type": "string",
+                          "description": "Field to extract unique non-null values"
+                        },
+                        "sum": {
+                          "type": "string",
+                          "description": "Field to sum"
+                        },
+                        "avg": {
+                          "type": "string",
+                          "description": "Field to average"
+                        },
+                        "min": {
+                          "type": "string",
+                          "description": "Field for minimum"
+                        },
+                        "max": {
+                          "type": "string",
+                          "description": "Field for maximum"
+                        },
+                        "cast": {
+                          "type": "string",
+                          "enum": [
+                            "number",
+                            "integer",
+                            "float",
+                            "boolean",
+                            "date",
+                            "string"
+                          ]
+                        },
+                        "where": {
+                          "type": "object",
+                          "description": "Per-aggregate filter condition",
+                          "additionalProperties": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "description": "Grouped aggregate payload with explicit groupBy property",
+                    "properties": {
+                      "groupBy": {
+                        "type": "string",
+                        "description": "Field name to group aggregates by"
+                      },
+                      "aggregates": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "string",
+                              "example": "*"
+                            },
+                            "countDistinct": {
+                              "type": "string",
+                              "description": "Field to count unique non-null values"
+                            },
+                            "distinct": {
+                              "type": "string",
+                              "description": "Field to extract unique non-null values"
+                            },
+                            "sum": {
+                              "type": "string",
+                              "description": "Field to sum"
+                            },
+                            "avg": {
+                              "type": "string",
+                              "description": "Field to average"
+                            },
+                            "min": {
+                              "type": "string",
+                              "description": "Field for minimum"
+                            },
+                            "max": {
+                              "type": "string",
+                              "description": "Field for maximum"
+                            },
+                            "cast": {
+                              "type": "string",
+                              "enum": [
+                                "number",
+                                "integer",
+                                "float",
+                                "boolean",
+                                "date",
+                                "string"
+                              ]
+                            },
+                            "where": {
+                              "type": "object",
+                              "description": "Per-aggregate filter condition",
+                              "additionalProperties": true
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "aggregates"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "Flat aggregate results map",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "description": "Grouped aggregate results breakdown",
+                      "properties": {
+                        "groups": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "oneOf": [
+                                {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - Invalid aggregate input"
+          },
+          "403": {
+            "description": "Forbidden - Access denied by read rule"
+          }
+        }
+      }
+    },
+    "/api/collections/media/media": {
+      "get": {
+        "tags": [
+          "Collection: Media"
+        ],
+        "summary": "List Media",
+        "responses": {
+          "200": {
+            "description": "Paginated media documents"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Collection: Media"
+        ],
+        "summary": "Upload Media item",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Uploaded media document"
+          }
+        }
+      }
+    },
+    "/api/collections/media/media/{filename}": {
+      "get": {
+        "tags": [
+          "Collection: Media"
+        ],
+        "summary": "Serve Media item bytes",
+        "parameters": [
+          {
+            "name": "filename",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Stored file"
+          },
+          "404": {
+            "description": "File not found"
+          }
+        }
+      }
+    },
+    "/api/collections/posts": {
+      "get": {
+        "tags": [
+          "Collection: Posts"
+        ],
+        "summary": "Find Posts",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "where",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "JSON filter"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Free-text search across configured searchable fields"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Sort field (e.g. -createdAt)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "docs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/posts"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Collection: Posts"
+        ],
+        "summary": "Create Post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/posts"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/posts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/collections/posts/{id}": {
+      "get": {
+        "tags": [
+          "Collection: Posts"
+        ],
+        "summary": "Get a single Post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/posts"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Collection: Posts"
+        ],
+        "summary": "Update Post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/posts"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/posts"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Collection: Posts"
+        ],
+        "summary": "Delete Post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/collections/posts/delete-many": {
+      "delete": {
+        "tags": [
+          "Collection: Posts"
+        ],
+        "summary": "Delete multiple Posts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deleted and failed document IDs"
+          }
+        }
+      }
+    },
+    "/api/collections/posts/aggregate": {
+      "post": {
+        "tags": [
+          "Collection: Posts"
+        ],
+        "summary": "Aggregate Posts",
+        "description": "Compute statistical aggregations (count, countDistinct, distinct, sum, avg, min, max, groupBy) across Posts.",
+        "parameters": [
+          {
+            "name": "groupBy",
+            "in": "query",
+            "description": "Optional field name to compute aggregates grouped by distinct values",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "description": "Flat aggregate operations dictionary",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "string",
+                          "example": "*"
+                        },
+                        "countDistinct": {
+                          "type": "string",
+                          "description": "Field to count unique non-null values"
+                        },
+                        "distinct": {
+                          "type": "string",
+                          "description": "Field to extract unique non-null values"
+                        },
+                        "sum": {
+                          "type": "string",
+                          "description": "Field to sum"
+                        },
+                        "avg": {
+                          "type": "string",
+                          "description": "Field to average"
+                        },
+                        "min": {
+                          "type": "string",
+                          "description": "Field for minimum"
+                        },
+                        "max": {
+                          "type": "string",
+                          "description": "Field for maximum"
+                        },
+                        "cast": {
+                          "type": "string",
+                          "enum": [
+                            "number",
+                            "integer",
+                            "float",
+                            "boolean",
+                            "date",
+                            "string"
+                          ]
+                        },
+                        "where": {
+                          "type": "object",
+                          "description": "Per-aggregate filter condition",
+                          "additionalProperties": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "description": "Grouped aggregate payload with explicit groupBy property",
+                    "properties": {
+                      "groupBy": {
+                        "type": "string",
+                        "description": "Field name to group aggregates by"
+                      },
+                      "aggregates": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "string",
+                              "example": "*"
+                            },
+                            "countDistinct": {
+                              "type": "string",
+                              "description": "Field to count unique non-null values"
+                            },
+                            "distinct": {
+                              "type": "string",
+                              "description": "Field to extract unique non-null values"
+                            },
+                            "sum": {
+                              "type": "string",
+                              "description": "Field to sum"
+                            },
+                            "avg": {
+                              "type": "string",
+                              "description": "Field to average"
+                            },
+                            "min": {
+                              "type": "string",
+                              "description": "Field for minimum"
+                            },
+                            "max": {
+                              "type": "string",
+                              "description": "Field for maximum"
+                            },
+                            "cast": {
+                              "type": "string",
+                              "enum": [
+                                "number",
+                                "integer",
+                                "float",
+                                "boolean",
+                                "date",
+                                "string"
+                              ]
+                            },
+                            "where": {
+                              "type": "object",
+                              "description": "Per-aggregate filter condition",
+                              "additionalProperties": true
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "aggregates"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "Flat aggregate results map",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "description": "Grouped aggregate results breakdown",
+                      "properties": {
+                        "groups": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "oneOf": [
+                                {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - Invalid aggregate input"
+          },
+          "403": {
+            "description": "Forbidden - Access denied by read rule"
+          }
+        }
+      }
+    },
+    "/api/collections/posts/__audit": {
+      "get": {
+        "tags": [
+          "Collection: Posts"
+        ],
+        "summary": "Get Post audit entries",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "where",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "JSON filter"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "-timestamp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit entries for this collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "docs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEntry"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Collection read access denied"
+          },
+          "404": {
+            "description": "Audit is not enabled for this collection"
+          }
+        }
+      }
+    },
+    "/api/collections/posts/{id}/transitions/{transition}": {
+      "post": {
+        "tags": [
+          "Collection: Posts"
+        ],
+        "summary": "Transition Post workflow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "transition",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "submit",
+                "publish",
+                "reject",
+                "unpublish"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowTransitionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transition applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/posts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Required transition input is missing"
+          },
+          "403": {
+            "description": "Transition capability denied"
+          },
+          "409": {
+            "description": "Invalid state or stale revision"
+          }
+        }
+      }
+    },
+    "/api/collections/posts/{id}/workflow-history": {
+      "get": {
+        "tags": [
+          "Collection: Posts"
+        ],
+        "summary": "Get Post workflow history",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workflow transition history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "docs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WorkflowHistoryEntry"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Collection read access denied"
+          }
+        }
+      }
+    },
+    "/api/collections/guest-responses": {
+      "get": {
+        "tags": [
+          "Collection: Guest Responses"
+        ],
+        "summary": "Find Guest Responses",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "where",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "JSON filter"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Free-text search across configured searchable fields"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Sort field (e.g. -createdAt)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "docs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/guest-responses"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Collection: Guest Responses"
+        ],
+        "summary": "Create Guest response",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/guest-responses"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/guest-responses"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/collections/guest-responses/{id}": {
+      "get": {
+        "tags": [
+          "Collection: Guest Responses"
+        ],
+        "summary": "Get a single Guest response",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/guest-responses"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Collection: Guest Responses"
+        ],
+        "summary": "Update Guest response",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/guest-responses"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/guest-responses"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Collection: Guest Responses"
+        ],
+        "summary": "Delete Guest response",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/collections/guest-responses/delete-many": {
+      "delete": {
+        "tags": [
+          "Collection: Guest Responses"
+        ],
+        "summary": "Delete multiple Guest Responses",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deleted and failed document IDs"
+          }
+        }
+      }
+    },
+    "/api/collections/guest-responses/aggregate": {
+      "post": {
+        "tags": [
+          "Collection: Guest Responses"
+        ],
+        "summary": "Aggregate Guest Responses",
+        "description": "Compute statistical aggregations (count, countDistinct, distinct, sum, avg, min, max, groupBy) across Guest Responses.",
+        "parameters": [
+          {
+            "name": "groupBy",
+            "in": "query",
+            "description": "Optional field name to compute aggregates grouped by distinct values",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "description": "Flat aggregate operations dictionary",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "string",
+                          "example": "*"
+                        },
+                        "countDistinct": {
+                          "type": "string",
+                          "description": "Field to count unique non-null values"
+                        },
+                        "distinct": {
+                          "type": "string",
+                          "description": "Field to extract unique non-null values"
+                        },
+                        "sum": {
+                          "type": "string",
+                          "description": "Field to sum"
+                        },
+                        "avg": {
+                          "type": "string",
+                          "description": "Field to average"
+                        },
+                        "min": {
+                          "type": "string",
+                          "description": "Field for minimum"
+                        },
+                        "max": {
+                          "type": "string",
+                          "description": "Field for maximum"
+                        },
+                        "cast": {
+                          "type": "string",
+                          "enum": [
+                            "number",
+                            "integer",
+                            "float",
+                            "boolean",
+                            "date",
+                            "string"
+                          ]
+                        },
+                        "where": {
+                          "type": "object",
+                          "description": "Per-aggregate filter condition",
+                          "additionalProperties": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "description": "Grouped aggregate payload with explicit groupBy property",
+                    "properties": {
+                      "groupBy": {
+                        "type": "string",
+                        "description": "Field name to group aggregates by"
+                      },
+                      "aggregates": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "string",
+                              "example": "*"
+                            },
+                            "countDistinct": {
+                              "type": "string",
+                              "description": "Field to count unique non-null values"
+                            },
+                            "distinct": {
+                              "type": "string",
+                              "description": "Field to extract unique non-null values"
+                            },
+                            "sum": {
+                              "type": "string",
+                              "description": "Field to sum"
+                            },
+                            "avg": {
+                              "type": "string",
+                              "description": "Field to average"
+                            },
+                            "min": {
+                              "type": "string",
+                              "description": "Field for minimum"
+                            },
+                            "max": {
+                              "type": "string",
+                              "description": "Field for maximum"
+                            },
+                            "cast": {
+                              "type": "string",
+                              "enum": [
+                                "number",
+                                "integer",
+                                "float",
+                                "boolean",
+                                "date",
+                                "string"
+                              ]
+                            },
+                            "where": {
+                              "type": "object",
+                              "description": "Per-aggregate filter condition",
+                              "additionalProperties": true
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "aggregates"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "Flat aggregate results map",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "description": "Grouped aggregate results breakdown",
+                      "properties": {
+                        "groups": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "oneOf": [
+                                {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - Invalid aggregate input"
+          },
+          "403": {
+            "description": "Forbidden - Access denied by read rule"
+          }
+        }
+      }
+    },
+    "/api/globals/settings": {
+      "get": {
+        "tags": [
+          "Global: Site settings"
+        ],
+        "summary": "Get Site settings",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/settings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Global: Site settings"
+        ],
+        "summary": "Update Site settings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/settings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/settings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/{filename}": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Serve a stored file",
+        "security": [],
+        "parameters": [
+          {
+            "name": "filename",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored file bytes"
+          },
+          "404": {
+            "description": "File not found"
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "ApiKeyAuth": []
+    }
+  ]
+}

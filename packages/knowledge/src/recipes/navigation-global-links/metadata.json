@@ -1,0 +1,24 @@
+{
+  "id": "navigation-global-links",
+  "title": "Create a navigation global with nested links",
+  "description": "Model reusable navigation links in one global, including one level of child links for grouped menus.",
+  "problem": "Editors need to manage shared site navigation without hardcoding links into the frontend.",
+  "summary": "Use a global with repeatable link rows so navigation stays editable, structured, and reused across pages.",
+  "category": "content-modeling",
+  "runtime": "shared",
+  "runtimeNotes": "Pure content modeling pattern with no runtime-specific behavior.",
+  "intents": [
+    "create editable navigation",
+    "store menu links in the cms",
+    "manage a navbar global",
+    "add nested navigation links"
+  ],
+  "concepts": ["defineGlobal", "array", "url"],
+  "canonicalDocs": [
+    "/docs/examples-and-recipes/application-patterns/content-modeling",
+    "/docs/model-content/configuration/globals",
+    "/docs/model-content/fields/array",
+    "/docs/model-content/fields/url"
+  ],
+  "requires": []
+}

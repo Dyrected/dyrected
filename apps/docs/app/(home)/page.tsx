@@ -1,91 +1,240 @@
 import { Hero } from '@/components/hero'
 import { Card } from '@/components/ui/card'
-import { 
-  BookOpen, 
-  Terminal, 
-  Zap, 
-  Layers, 
-  Database, 
-  Cloud 
+import { InstallCommand } from '@/components/install-command'
+import { CopyPromptButton } from '@/components/copy-prompt-button'
+import { NextLogo, NuxtLogo, ReactLogo, VueLogo } from '@/components/framework-logos'
+import { getRuntimePageUrl } from '@/lib/docs-runtime'
+import {
+  Bot,
+  Compass,
+  Database,
+  ShieldCheck,
+  Eye,
+  Rocket,
+  ArrowRight,
 } from 'lucide-react'
+
+const DOCS_PRODUCT_RUNTIME = 'cloud'
+
+// Framework quickstarts. AI agents is a first-class peer, listed first.
+const quickstarts = [
+  {
+    label: 'AI agents',
+    descriptor: 'Set up with a coding agent',
+    href: getRuntimePageUrl(
+      'guides/ai-and-coding-agents/setting-up-your-cloud-site',
+      DOCS_PRODUCT_RUNTIME,
+    ),
+    badge: <Bot size={18} />,
+  },
+  {
+    label: 'Next.js',
+    descriptor: 'Cloud or self-hosted',
+    href: getRuntimePageUrl('guides/nextjs/overview', DOCS_PRODUCT_RUNTIME),
+    badge: <NextLogo />,
+  },
+  {
+    label: 'Nuxt',
+    descriptor: 'Cloud or self-hosted',
+    href: getRuntimePageUrl('guides/nuxt/overview', DOCS_PRODUCT_RUNTIME),
+    badge: <NuxtLogo />,
+  },
+  {
+    label: 'React',
+    descriptor: 'Cloud-backed setup',
+    href: getRuntimePageUrl('guides/react/overview', DOCS_PRODUCT_RUNTIME),
+    badge: <ReactLogo />,
+  },
+  {
+    label: 'Vue',
+    descriptor: 'Cloud-backed setup',
+    href: getRuntimePageUrl('guides/vue/overview', DOCS_PRODUCT_RUNTIME),
+    badge: <VueLogo />,
+  },
+]
 
 export default function HomePage() {
   return (
-    <main className="flex-1 space-y-20 pb-20">
-      <Hero 
-        title="Engineering-First Content Infrastructure" 
-        description="The headless CMS that lives in your codebase. Framework-agnostic, AI-native, and built for speed."
+    <main className="flex-1 space-y-24 pb-24">
+      <Hero
+        title="Give every custom website a client-ready content backend"
+        description="Dyrected Cloud hosts the CMS backend for your site: structured content, media, content APIs, editor access, workflows, and Cloud-safe hooks defined as content rules. Self-hosted Dyrected is there when the CMS needs to run inside your app backend."
       >
-        <div className="flex flex-wrap items-center justify-center gap-4 mt-8">
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-4">
           <a
-            href="/docs/getting-started/introduction"
-            className="rounded-full bg-primary px-8 py-3 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:scale-105 hover:bg-primary/90"
+            href={getRuntimePageUrl('start-here/what-is-dyrected', DOCS_PRODUCT_RUNTIME)}
+            className="btn-lime rounded-full px-8 py-3 text-sm font-semibold"
           >
-            Get Started
+            Start with Cloud
           </a>
           <a
-            href="https://github.com/she-WritesCode/dyrected"
+            href={getRuntimePageUrl('start-here/choose-a-runtime', DOCS_PRODUCT_RUNTIME)}
+            className="btn-violet-outline rounded-full px-8 py-3 text-sm font-semibold"
+          >
+            Choose a runtime
+          </a>
+          <a
+            href="https://github.com/Dyrected/dyrected"
             target="_blank"
             rel="noreferrer"
-            className="rounded-full border bg-background px-8 py-3 text-sm font-semibold transition-all hover:bg-muted"
+            className="btn-violet-outline rounded-full px-8 py-3 text-sm font-semibold"
           >
             Star on GitHub
           </a>
         </div>
       </Hero>
 
-      <section className="container mx-auto px-4 max-w-6xl">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {/* Set up: for humans (install command) and for agents (copy prompt) */}
+      <section className="container mx-auto max-w-5xl px-4">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="setup-panel flex flex-col gap-4 rounded-2xl p-6">
+            <div>
+              <h2 className="setup-eyebrow text-xs font-semibold uppercase tracking-wide">
+                For humans
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Scaffold Dyrected into a new or existing project. Same command on any package manager.
+              </p>
+            </div>
+            <InstallCommand />
+            <a
+              href={getRuntimePageUrl('start-here/installation', DOCS_PRODUCT_RUNTIME)}
+              className="link-violet mt-auto inline-flex items-center gap-1 text-sm font-medium"
+            >
+              Installation guide
+              <ArrowRight size={14} />
+            </a>
+          </div>
+
+          <div className="setup-panel flex flex-col gap-4 rounded-2xl p-6">
+            <div>
+              <h2 className="setup-eyebrow text-xs font-semibold uppercase tracking-wide">
+                For agents
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Paste the setup prompt into Claude Code, Cursor, or any coding agent and let it wire
+                Dyrected up for you.
+              </p>
+            </div>
+            <div>
+              <CopyPromptButton mode="cloud" />
+            </div>
+            <a
+              href={getRuntimePageUrl(
+                'guides/ai-and-coding-agents/using-the-dyrected-prompt',
+                DOCS_PRODUCT_RUNTIME,
+              )}
+              className="link-violet mt-auto inline-flex items-center gap-1 text-sm font-medium"
+            >
+              Using the Dyrected prompt
+              <ArrowRight size={14} />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Quickstarts by framework */}
+      <section className="container mx-auto max-w-6xl px-4">
+        <h2
+          className="mb-6 text-2xl font-medium tracking-normal text-foreground"
+          style={{ fontFamily: 'var(--font-display, serif)' }}
+        >
+          Start in your stack
+        </h2>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {quickstarts.map((qs) => (
+            <a
+              key={qs.label}
+              href={qs.href}
+              className="doc-card group flex flex-col gap-3 rounded-xl p-5"
+            >
+              <div className="doc-card-icon flex h-10 w-10 items-center justify-center rounded-lg">
+                {qs.badge}
+              </div>
+              <div>
+                <h3 className="doc-card-title font-medium">{qs.label}</h3>
+                <p className="doc-card-copy mt-0.5 text-xs leading-relaxed">{qs.descriptor}</p>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {/* Browse by intent — real top-level areas */}
+      <section className="container mx-auto max-w-6xl px-4">
+        <h2
+          className="mb-6 text-2xl font-medium tracking-normal text-foreground"
+          style={{ fontFamily: 'var(--font-display, serif)' }}
+        >
+          Explore the docs
+        </h2>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           <Card
-            title="Guides"
-            description="Step-by-step tutorials on building blogs, portfolios, and enterprise dashboards with Dyrected."
-            href="/docs/guides/building-a-blog"
-            icon={<BookOpen size={20} />}
+            title="Core concepts"
+            description="How collections, fields, globals, and access control fit together in a Dyrected config."
+            href={getRuntimePageUrl('model-content/concepts', DOCS_PRODUCT_RUNTIME)}
+            icon={<Compass size={20} />}
           />
           <Card
-            title="REST API"
-            description="Explore the comprehensive REST API endpoints for content manipulation and retrieval."
-            href="/docs/reference/rest-api"
-            icon={<Terminal size={20} />}
-          />
-          <Card
-            title="SDK Reference"
-            description="Deep dive into our TypeScript SDK, including hooks for React, Next.js, and Nuxt."
-            href="/docs/reference/sdk"
-            icon={<Zap size={20} />}
-          />
-          <Card
-            title="Core Concepts"
-            description="Understand how collections, fields, and access control work under the hood."
-            href="/docs/concepts/collections"
-            icon={<Layers size={20} />}
-          />
-          <Card
-            title="Storage Adapters"
-            description="Configure Local, S3, or Cloudinary storage for your media and file uploads."
-            href="/docs/adapters/storage"
+            title="Managing data"
+            description="Query and mutate your content with the TypeScript SDK and the REST API."
+            href={getRuntimePageUrl('deliver-content/sdk-api/overview', DOCS_PRODUCT_RUNTIME)}
             icon={<Database size={20} />}
           />
           <Card
+            title="The admin panel"
+            description="Configure the editing experience your clients and teams actually use every day."
+            href={getRuntimePageUrl('editor-experience/overview', DOCS_PRODUCT_RUNTIME)}
+            icon={<Eye size={20} />}
+          />
+          <Card
+            title="Authentication"
+            description="Use Cloud for content-workspace access, or self-hosted collection auth when Dyrected should own application users."
+            href={getRuntimePageUrl('editor-experience/editor-accounts', DOCS_PRODUCT_RUNTIME)}
+            icon={<ShieldCheck size={20} />}
+          />
+          <Card
+            title="Live preview"
+            description="Let editors see content changes reflected in your real frontend as they type."
+            href={getRuntimePageUrl('editor-experience/publishing/live-preview/overview', DOCS_PRODUCT_RUNTIME)}
+            icon={<Eye size={20} />}
+          />
+          <Card
             title="Deployment"
-            description="Guides for deploying Dyrected to Docker, Railway, or Vercel with ease."
-            href="/docs/deployment/docker"
-            icon={<Cloud size={20} />}
+            description="Deploy Cloud-backed sites and self-hosted runtimes with the right boundary in mind."
+            href={getRuntimePageUrl('deployment-and-operations/production/deployment', DOCS_PRODUCT_RUNTIME)}
+            icon={<Rocket size={20} />}
           />
         </div>
       </section>
 
-      <section className="container mx-auto px-4 max-w-4xl text-center">
-        <div className="rounded-3xl border bg-linear-to-b from-muted/50 to-transparent p-12">
-          <h2 className="text-2xl font-bold mb-4">Source Available & Transparent</h2>
-          <p className="text-muted-foreground mb-8">
-            Dyrected is source-available and built for the community. 
-            Join our Discord to contribute or get help with your project.
-          </p>
-          <div className="flex justify-center gap-4">
-             <a href="#" className="text-sm font-medium hover:underline text-primary">Discord</a>
-             <span className="text-muted-foreground">•</span>
-             <a href="#" className="text-sm font-medium hover:underline text-primary">GitHub Discussions</a>
+      {/* Thin community strip */}
+      <section className="container mx-auto max-w-4xl px-4">
+        <div className="proof-section flex flex-col items-center gap-3 rounded-xl p-8 text-center sm:flex-row sm:justify-between sm:text-left">
+          <div>
+            <h2 className="text-base font-medium text-foreground">Source-available and community-built</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Contribute, ask questions, or follow along as Dyrected grows.
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-6 text-sm font-medium">
+            <a
+              href="https://github.com/Dyrected/dyrected/discussions"
+              target="_blank"
+              rel="noreferrer"
+              className="link-violet"
+            >
+              Ask a question
+            </a>
+            <span className="proof-divider">•</span>
+            <a
+              href="https://github.com/Dyrected/dyrected"
+              target="_blank"
+              rel="noreferrer"
+              className="link-violet"
+            >
+              GitHub
+            </a>
           </div>
         </div>
       </section>

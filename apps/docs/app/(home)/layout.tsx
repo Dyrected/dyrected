@@ -7,20 +7,38 @@ export default function Layout({ children }: { children: ReactNode }) {
     <HomeLayout
       nav={{
         title: (
-          <Image
-            src="/dyrected.svg"
-            alt="Dyrected"
-            width={120}
-            height={28}
-            priority
-          />
+          <span className="flex items-center">
+            <Image
+              className="dark:hidden"
+              src="/dyrected.svg"
+              alt="Dyrected"
+              width={110}
+              height={28}
+              priority
+            />
+            <Image
+              className="hidden dark:block"
+              src="/dyrected-dark.svg"
+              alt="Dyrected"
+              width={110}
+              height={28}
+              priority
+            />
+          </span>
         ),
       }}
     >
       <div className="flex min-h-screen flex-col relative overflow-hidden">
-        <div className="absolute inset-0 -z-10 h-full w-full bg-background bg-[linear-gradient(to_right,#8080800a_1px,transparent_1px),linear-gradient(to_bottom,#8080800a_1px,transparent_1px)] bg-size-[14px_24px]">
-          <div className="absolute left-0 right-0 top-0 -z-10 m-auto h-[310px] w-[310px] rounded-full bg-primary/5 blur-[100px]" />
-        </div>
+        {/* Directed-paths atmosphere: thin orthogonal connectors at very low opacity */}
+        <div className="docs-atmosphere absolute inset-0 -z-10 h-full w-full" />
+        {/* Lime glow — top center, ties to action color */}
+        <div
+          className="docs-glow-lime absolute left-1/2 -translate-x-1/2 top-0 -z-10 h-[400px] w-[600px] rounded-full blur-[120px]"
+        />
+        {/* Violet glow — offset right, intelligence color */}
+        <div
+          className="docs-glow-violet absolute right-0 top-40 -z-10 h-[300px] w-[400px] rounded-full blur-[100px]"
+        />
         {children}
       </div>
     </HomeLayout>

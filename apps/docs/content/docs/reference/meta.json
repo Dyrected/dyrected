@@ -1,4 +1,8 @@
 {
-  "title": "API Reference",
-  "pages": ["introduction", "rest-api", "sdk", "openapi", "configuration"]
+  "title": "Reference",
+  "runtimeDefault": "shared",
+  "pages": [
+    "cli",
+    "typescript"
+  ]
 }

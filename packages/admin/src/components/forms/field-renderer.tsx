@@ -1,24 +1,77 @@
-import type { Field as FieldSchema } from "@dyrected/sdk"
+import type {
+  EmailField,
+  DateField,
+  DateTimeField,
+  Field as FieldSchema,
+  IconField,
+  MoneyField as MoneyFieldSchema,
+  NumberField,
+  TextField as TextFieldSchema,
+  TextareaField as TextareaFieldSchema,
+  UrlField as UrlFieldSchema,
+  RelationshipField as RelationFieldSchema,
+  RichTextField as RichTextFieldSchema,
+} from "@dyrected/core"
+import * as React from "react"
 import { TextField } from "./fields/text-field"
+import { MoneyField } from "./fields/money-field"
 import { TextAreaField } from "./fields/text-area-field"
 import { SwitchField } from "./fields/switch-field"
+import { CheckboxField } from "./fields/checkbox-field"
 import { SelectField } from "./fields/select-field"
 import { RadioField } from "./fields/radio-field"
 import { MultiSelect } from "./fields/multi-select"
-import { MediaPicker } from "./fields/media-picker"
-import { RichTextEditor } from "./fields/rich-text-editor"
 import { JsonEditor } from "./fields/json-editor"
-import { DatePicker } from "./fields/date-picker"
+import { DatePicker, DateRangePicker } from "./fields/date-picker"
+import { TimePicker } from "./fields/time-picker"
 import { RelationshipPicker } from "./fields/relationship-picker"
 import { IconPicker } from "./fields/icon-picker"
-import { UrlField } from "./fields/url-field"
+import { UrlField as UrlFieldComponent } from "./fields/url-field"
+import { Suspense } from "react"
+import { isDevelopment } from "../../lib/env"
 import jexl from 'jexl'
+import { useDyrected } from "../../providers/dyrected-context"
+import { ErrorBoundary } from "../error-boundary"
+import { AdminComponentFallback, AdminMissingComponentPlaceholder, warnMissingComponent } from "../admin-component-slot"
+import { DyrectedFieldPathProvider } from "../../providers/dyrected-form-context"
+import type { AdminFieldComponentContext, AdminFieldComponentProps } from "../../types/admin-components"
+
+const RichTextEditor = React.lazy(async () => {
+  const module = await import("./fields/rich-text-editor")
+  return { default: module.RichTextEditor }
+})
+
+const MediaPicker = React.lazy(async () => {
+  const module = await import("./fields/media-picker")
+  return { default: module.MediaPicker }
+})
+
+const EmailTemplateEditor = React.lazy(async () => {
+  const module = await import("./fields/email-template-editor")
+  return { default: module.EmailTemplateEditor }
+})
+
+type DefaultTextInputSchema = TextFieldSchema | EmailField | NumberField
+type TextAreaSchema = TextareaFieldSchema
+type AdminUrlFieldSchema = UrlFieldSchema
+type AdminIconFieldSchema = IconField
 
 interface FieldRendererProps {
   schema: FieldSchema
-  field: any
+  field: {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    value: any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    onChange: (...event: any[]) => void
+    onBlur?: () => void
+    name: string
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ref: any
+    id?: string
+  }
+  id?: string
   collection: string
-  context?: { user: any, schemas?: any, siblingData: any }
+  context?: AdminFieldComponentContext
 }
 
 /**
@@ -30,13 +83,19 @@ interface FieldRendererProps {
  * It receives standard props (field, schema, collection, context) and ensures 
  * they are passed down to the specialized field implementation.
  */
-export function FieldRenderer({ schema, field, collection, context }: FieldRendererProps) {
+export function FieldRenderer({ schema, field, id, collection, context }: FieldRendererProps) {
   void collection
 
+  const fieldWithId = React.useMemo(() => {
+    const effectiveId = id || field.id
+    if (!effectiveId) return field
+    return { ...field, id: effectiveId }
+  }, [field, id])
+
   // Evaluate Update Access
-  const updateAccess = (schema.access as any)?.update
+  const updateAccess = schema.access?.update
   let canUpdate = true
-  if (updateAccess === false) {
+  if ((updateAccess as unknown) === false) {
     canUpdate = false
   } else if (typeof updateAccess === 'string' && context) {
     try {
@@ -48,74 +107,173 @@ export function FieldRenderer({ schema, field, collection, context }: FieldRende
 
   const disabled = schema.admin?.readOnly || !canUpdate
 
-  switch (schema.type) {
-    case "textarea":
-      return <TextAreaField schema={schema} field={field} disabled={disabled} />
-    case "boolean":
-      return <SwitchField field={field} disabled={disabled} />
-    case "select":
-      if (schema.admin?.layout === "radio") {
-        return <RadioField schema={schema} field={field} disabled={disabled} />
+  const { components } = useDyrected()
+  const customComponentKey = schema.admin?.component
+  if (customComponentKey) {
+    if (components?.fields?.[customComponentKey]) {
+      const CustomComponent = components.fields[customComponentKey]
+      const customProps: AdminFieldComponentProps & Record<string, unknown> = {
+        value: fieldWithId.value,
+        onChange: fieldWithId.onChange,
+        field: schema,
+        path: fieldWithId.name,
+        disabled,
+        collection,
+        context,
+        doc: context?.doc ?? (context?.siblingData as any),
+        data: (context?.data as any) ?? context?.doc ?? (context?.siblingData as any),
+        record: (context?.record as any) ?? context?.doc ?? (context?.siblingData as any),
+        row: (context?.row as any) ?? context?.doc ?? (context?.siblingData as any),
       }
-      return <SelectField schema={schema} field={field} disabled={disabled} />
+      return (
+        <DyrectedFieldPathProvider path={fieldWithId.name}>
+          <ErrorBoundary fieldName={schema.name ?? customComponentKey}>
+            <Suspense fallback={<AdminComponentFallback />}>
+              <CustomComponent {...customProps} />
+            </Suspense>
+          </ErrorBoundary>
+        </DyrectedFieldPathProvider>
+      )
+    }
+
+    warnMissingComponent("fields", customComponentKey)
+    if (isDevelopment()) {
+      return (
+        <AdminMissingComponentPlaceholder
+          slot="fields"
+          componentKey={customComponentKey}
+        />
+      )
+    }
+  }
+
+
+  const relSchema = schema as RelationFieldSchema
+
+  switch (schema.type as string) {
+    case "money":
+      return (
+        <MoneyField
+          schema={schema as MoneyFieldSchema}
+          field={fieldWithId}
+          siblingData={context?.siblingData as Record<string, unknown> | undefined}
+          disabled={disabled}
+        />
+      )
+    case "textarea":
+      if (
+        (schema.admin as any)?.editor === "email-template" ||
+        schema.name === "rawHtml" ||
+        (collection === "__email_templates" && schema.name === "rawHtml")
+      ) {
+        return (
+          <React.Suspense fallback={<div className="dy-h-48 dy-rounded-md dy-border dy-border-dashed dy-border-border/70 dy-bg-muted/20" />}>
+            <EmailTemplateEditor
+              value={fieldWithId.value}
+              onChange={fieldWithId.onChange}
+              disabled={disabled}
+              siblingData={context?.siblingData as Record<string, unknown> | undefined}
+            />
+          </React.Suspense>
+        )
+      }
+      return <TextAreaField schema={schema as TextAreaSchema} field={fieldWithId} disabled={disabled} />
+    case "boolean":
+      return (schema.admin as { layout?: string })?.layout === "switch"
+        ? <SwitchField field={fieldWithId} disabled={disabled} />
+        : <CheckboxField field={fieldWithId} disabled={disabled} />
+    case "select":
+      return <SelectField schema={schema} field={fieldWithId} disabled={disabled} collection={collection} siblingValues={context?.siblingData as Record<string, string | number | boolean>} />
+    case "radio":
+      return <RadioField schema={schema} field={fieldWithId} disabled={disabled} collection={collection} siblingValues={context?.siblingData as Record<string, string | number | boolean>} />
     case "multiSelect":
       return (
         <MultiSelect
-          options={schema.options as any}
-          value={field.value || []}
-          onChange={field.onChange}
+          options={(Array.isArray(schema.options) ? schema.options : []) as Array<{ label: string; value: string }>}
+          value={fieldWithId.value || []}
+          onChange={fieldWithId.onChange}
           disabled={disabled}
+          collection={collection}
+          siblingValues={context?.siblingData as Record<string, string | number | boolean>}
+          schema={schema}
         />
       )
-    case "image" as any:
-      const imageMediaColl = (schema as any).relationTo || (context?.schemas?.collections?.find((c: any) => c.upload)?.slug) || "media"
+    case "image": {
+      const imageMediaColl = relSchema.relationTo || (context?.schemas?.collections?.find((c) => c.upload)?.slug) || "media"
       return (
-        <MediaPicker
-          collection={imageMediaColl}
-          value={field.value}
-          onChange={field.onChange}
-          disabled={disabled}
-          multiple={(schema as any).hasMany}
-        />
+        <React.Suspense fallback={<div className="dy-h-24 dy-rounded-md dy-border dy-border-dashed dy-border-border/70 dy-bg-muted/20" />}>
+          <MediaPicker
+            collection={imageMediaColl}
+            value={fieldWithId.value}
+            onChange={fieldWithId.onChange}
+            disabled={disabled}
+            multiple={relSchema.hasMany}
+          />
+        </React.Suspense>
       )
-    case "richText":
-      const richTextMediaColl = (context?.schemas?.collections?.find((c: any) => c.upload)?.slug) || "media"
-      return <RichTextEditor collection={richTextMediaColl} value={field.value} onChange={field.onChange} disabled={disabled} />
+    }
+    case "richText": {
+      const rtSchema = schema as RichTextFieldSchema
+      const richTextMediaColl =
+        rtSchema.uploadCollection || (context?.schemas?.collections?.find((c) => c.upload)?.slug) || "media"
+      return (
+        <React.Suspense fallback={<div className="dy-h-40 dy-rounded-md dy-border dy-border-dashed dy-border-border/70 dy-bg-muted/20" />}>
+          <RichTextEditor
+            collection={richTextMediaColl}
+            value={fieldWithId.value}
+            onChange={fieldWithId.onChange}
+            disabled={disabled}
+            features={rtSchema.features}
+            headingLevels={rtSchema.headingLevels}
+          />
+        </React.Suspense>
+      )
+    }
     case "json":
-      return <JsonEditor value={field.value} onChange={field.onChange} disabled={disabled} />
+      return <JsonEditor value={fieldWithId.value} onChange={fieldWithId.onChange} disabled={disabled} />
     case "date":
-      return <DatePicker value={field.value} onChange={field.onChange} disabled={disabled} />
+      return <DatePicker id={fieldWithId.id} value={fieldWithId.value} onChange={fieldWithId.onChange} disabled={disabled} fieldType="date" format={(schema as DateField).admin?.format} />
+    case "datetime":
+      return <DatePicker id={fieldWithId.id} value={fieldWithId.value} onChange={fieldWithId.onChange} disabled={disabled} withTime fieldType="datetime" format={(schema as DateTimeField).admin?.format} />
+    case "daterange":
+      return <DateRangePicker id={fieldWithId.id} value={fieldWithId.value} onChange={fieldWithId.onChange} disabled={disabled} />
+    case "time":
+      return <TimePicker id={fieldWithId.id} value={fieldWithId.value} onChange={fieldWithId.onChange} disabled={disabled} />
     case "icon":
-      return <IconPicker schema={schema} field={field} disabled={disabled} />
+      return <IconPicker schema={schema as AdminIconFieldSchema} field={fieldWithId} disabled={disabled} />
     case "url":
-      return <UrlField schema={schema} field={field} disabled={disabled} context={context} />
-    case "relationship":
-      const defaultMediaColl = (context?.schemas?.collections?.find((c: any) => c.upload)?.slug) || "media"
-      const isMediaRel = (schema as any).relationTo === "media" ||
-        (context?.schemas?.collections?.find((c: any) => c.slug === (schema as any).relationTo)?.upload)
+      return <UrlFieldComponent schema={schema as AdminUrlFieldSchema} field={fieldWithId} disabled={disabled} context={context} />
+    case "relationship": {
+      const defaultMediaColl = (context?.schemas?.collections?.find((c) => c.upload)?.slug) || "media"
+      const isMediaRel = relSchema.relationTo === "media" ||
+        !!(context?.schemas?.collections?.find((c) => c.slug === relSchema.relationTo)?.upload)
 
       if (isMediaRel) {
         return (
-          <MediaPicker
-            collection={(schema as any).relationTo || defaultMediaColl}
-            value={field.value}
-            onChange={field.onChange}
-            multiple={(schema as any).hasMany}
-            disabled={disabled}
-          />
+          <React.Suspense fallback={<div className="dy-h-24 dy-rounded-md dy-border dy-border-dashed dy-border-border/70 dy-bg-muted/20" />}>
+            <MediaPicker
+              collection={relSchema.relationTo || defaultMediaColl}
+              value={fieldWithId.value}
+              onChange={fieldWithId.onChange}
+              multiple={relSchema.hasMany}
+              disabled={disabled}
+            />
+          </React.Suspense>
         )
       }
 
       return (
         <RelationshipPicker
-          value={field.value}
-          onChange={field.onChange}
-          relationTo={(schema as any).relationTo || (schema as any).collection}
-          multiple={(schema as any).hasMany}
+          id={fieldWithId.id}
+          value={fieldWithId.value}
+          onChange={fieldWithId.onChange}
+          relationTo={relSchema.relationTo || relSchema.collection || ""}
+          multiple={relSchema.hasMany}
           disabled={disabled}
         />
       )
+    }
     default:
-      return <TextField schema={schema} field={field} disabled={disabled} />
+      return <TextField schema={schema as DefaultTextInputSchema} field={fieldWithId} disabled={disabled} />
   }
 }

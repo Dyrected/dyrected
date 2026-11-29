@@ -17,14 +17,14 @@ export function MediaGrid({ items, baseUrl, onDelete, slug }: MediaGridProps) {
   }
 
   return (
-    <div className="dy-grid dy-grid-cols-2 sm:dy-grid-cols-3 md:dy-grid-cols-4 lg:dy-grid-cols-6 dy-gap-6">
+    <div className="dy-grid dy-grid-cols-[repeat(auto-fill,minmax(180px,1fr))] dy-gap-4 lg:dy-gap-6">
       {items.map((item) => (
         <MediaCard
           key={item.id}
           item={item}
           baseUrl={baseUrl}
           onDelete={onDelete}
-          editPath={`/collections/${slug}/edit/${item.id}`}
+          editPath={`/collections/${slug}/${item.id}/edit`}
         />
       ))}
     </div>

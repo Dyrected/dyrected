@@ -3,25 +3,28 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "nuxt build",
+    "build": "NODE_OPTIONS=--max-old-space-size=4096 nuxt build",
+    "dyrected:sync-schema": "node ./scripts/run-dyrected-sync.mjs",
     "dev": "nuxt dev",
-    "generate": "nuxt generate",
+    "generate": "NODE_OPTIONS=--max-old-space-size=4096 nuxt generate",
+    "postbuild": "node ./scripts/run-dyrected-sync.mjs --skip-on-error --skip-types",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "node -e \"if (!process.env.CI) { require('child_process').spawnSync('nuxt', ['prepare'], { stdio: 'inherit', shell: true }); }\""
   },
   "dependencies": {
     "@dyrected/core": "workspace:^",
     "@dyrected/db-postgres": "workspace:^",
-    "@dyrected/db-sqlite": "workspace:^",
     "@dyrected/nuxt": "workspace:^",
-    "@dyrected/storage-local": "workspace:^",
+    "@dyrected/sdk": "workspace:^",
     "chart.js": "^4.4.4",
     "nuxt": "^4.4.5",
     "vue": "^3.5.34",
     "vue-router": "^5.0.6"
   },
   "devDependencies": {
+    "@tailwindcss/typography": "^0.5.15",
     "@tailwindcss/vite": "^4.1.0",
+    "dyrected": "workspace:^",
     "tailwindcss": "^4.1.0"
   }
 }

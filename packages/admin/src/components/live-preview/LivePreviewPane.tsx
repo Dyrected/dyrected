@@ -1,21 +1,102 @@
 import { useEffect, useRef, useState } from 'react';
+import { PREVIEW_TOKEN_PARAM } from '@dyrected/sdk';
 import { Button } from '../ui/button';
-import { ExternalLink, Smartphone, Monitor, RotateCcw } from 'lucide-react';
+import { ExternalLink, Smartphone, Monitor, RotateCcw, MousePointer2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useDyrected } from '../../providers/dyrected-context';
 
 interface LivePreviewPaneProps {
   previewUrl: string;
   data: any;
   mode?: 'postMessage' | 'token';
+  /** Collection slug, required to mint a preview token in `token` mode. */
+  collectionSlug?: string;
+  /** Current document id (omitted for new/unsaved documents). */
+  documentId?: string;
   onFieldFocus?: (path: string) => void;
 }
 
-export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', onFieldFocus }: LivePreviewPaneProps) {
+/** Append the preview token to a resolved (absolute) preview URL. */
+function withPreviewToken(url: string, token: string): string {
+  try {
+    const u = new URL(url);
+    u.searchParams.set(PREVIEW_TOKEN_PARAM, token);
+    return u.toString();
+  } catch {
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}${PREVIEW_TOKEN_PARAM}=${encodeURIComponent(token)}`;
+  }
+}
+
+function safeStringify(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collectionSlug, documentId, onFieldFocus }: LivePreviewPaneProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const latestDataRef = useRef(data);
+  const { client } = useDyrected();
   const [isReady, setIsReady] = useState(false);
   const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop');
-  const [zoom, setZoom] = useState(0.50);
-  const [editMode, setEditMode] = useState(false);
+  const [zoom, setZoom] = useState(0.75);
+  const [editMode, setEditMode] = useState(true);
+
+  // Token mode: mint a short-lived token carrying the draft and load the iframe
+  // at `previewUrl?dyPreview=<token>`, so a server-rendered frontend can fetch
+  // the draft during its render. Refresh-based (a mint + reload per change),
+  // debounced so we don't mint on every keystroke.
+  const [tokenSrc, setTokenSrc] = useState<string | null>(null);
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  const lastDataKeyRef = useRef<string | null>(null);
+
+  // Serialize the draft to a stable primitive so this effect only re-runs when
+  // the data actually changes — not on every parent render. Depending on the
+  // `data` object directly made the effect thrash: each render cancelled the
+  // in-flight mint (via the cleanup below), so a token that minted successfully
+  // was discarded before it could reach the iframe, and the debounce timer kept
+  // getting cleared. `dataKey` changes only on a real edit, so cancellation now
+  // means "the draft changed again", which is exactly when we want to discard a
+  // stale mint.
+  const dataKey = safeStringify(data);
+
+  useEffect(() => {
+    latestDataRef.current = data;
+  }, [data]);
+
+  useEffect(() => {
+    if (mode !== 'token' || !client || !collectionSlug) return;
+    if (dataKey === lastDataKeyRef.current) return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const { token } = await client.createPreviewToken({ collectionSlug, documentId, data });
+        if (cancelled) return;
+        lastDataKeyRef.current = dataKey;
+        setTokenSrc(withPreviewToken(previewUrl, token));
+        setTokenError(null);
+      } catch (err) {
+        if (cancelled) return;
+        setTokenError(err instanceof Error ? err.message : 'Failed to create preview token.');
+      }
+    }, 800);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // `data` is intentionally read from the closure; `dataKey` is its stable
+    // primitive proxy and drives re-runs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, client, collectionSlug, documentId, previewUrl, dataKey]);
+
+  // The URL actually loaded into the iframe. In token mode we wait for the first
+  // token before adding it; until then the frame shows published content.
+  const iframeSrc = mode === 'token' ? tokenSrc ?? previewUrl : previewUrl;
 
   // Handle postMessage communication
   useEffect(() => {
@@ -25,7 +106,7 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', onFiel
       if (event.data?.type === 'dyrected-live-preview-ready') {
         setIsReady(true);
         iframeRef.current?.contentWindow?.postMessage(
-          { type: 'dyrected-live-preview', data },
+          { type: 'dyrected-live-preview', data: latestDataRef.current },
           '*'
         );
       }
@@ -37,7 +118,7 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', onFiel
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [mode, data, onFieldFocus]);
+  }, [mode, onFieldFocus]);
 
   // Sync data whenever it changes
   useEffect(() => {
@@ -60,9 +141,10 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', onFiel
 
   const reload = () => {
     if (iframeRef.current) {
-      iframeRef.current.src = previewUrl;
+      iframeRef.current.src = 'about:blank';
+      iframeRef.current.src = iframeSrc;
       setIsReady(false);
-      setEditMode(false);
+      // Keep edit mode on across reloads — it re-arms once the iframe is ready.
     }
   };
 
@@ -104,8 +186,8 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', onFiel
             </div>
           )}
 
-          {/* Edit Mode toggle hidden for now */}
-          {/* <div className="dy-ml-2 dy-pl-2 dy-border-l dy-border-border/40">
+          {/* Edit Mode toggle — enables click-to-edit in the preview iframe */}
+          <div className="dy-ml-2 dy-pl-2 dy-border-l dy-border-border/40">
             <Button
               variant="ghost"
               size="sm"
@@ -119,12 +201,20 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', onFiel
               onClick={() => setEditMode(v => !v)}
             >
               <MousePointer2 className="dy-h-3.5 dy-w-3.5" />
-              {editMode ? 'Editing' : 'Edit'}
+              <span className='sm:dy-hidden'> {editMode ? 'Editing' : 'Edit'}</span>
             </Button>
-          </div> */}
+          </div>
         </div>
 
         <div className="dy-flex dy-items-center dy-gap-2">
+          {mode === 'token' && tokenError && (
+            <span
+              className="dy-text-[11px] dy-font-medium dy-text-destructive dy-truncate dy-max-w-[220px]"
+              title={tokenError}
+            >
+              Preview token failed
+            </span>
+          )}
           <Button variant="ghost" size="icon" className="dy-h-8 dy-w-8" onClick={reload}>
             <RotateCcw className="dy-h-3.5 dy-w-3.5" />
           </Button>
@@ -143,7 +233,7 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', onFiel
         >
           <iframe
             ref={iframeRef}
-            src={previewUrl}
+            src={iframeSrc}
             className={cn(
               'dy-border-none dy-transition-transform dy-duration-300',
               editMode && 'dy-cursor-crosshair'

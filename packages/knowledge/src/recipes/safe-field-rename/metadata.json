@@ -1,0 +1,18 @@
+{
+  "id": "safe-field-rename",
+  "title": "Rename a field without orphaning existing data",
+  "description": "Use renameTo and a safe default while documents migrate lazily to a new field name.",
+  "problem": "You need to change a field name on a live schema without breaking the documents that already exist.",
+  "summary": "Use renameTo and a safe default so old data keeps working while the schema evolves toward the new field name.",
+  "category": "data-lifecycle",
+  "runtime": "shared",
+  "runtimeNotes": "Schema evolution pattern is runtime-independent.",
+  "intents": ["rename a field safely", "change a field name without losing data", "migrate an existing schema", "keep old documents working after a rename"],
+  "concepts": ["renameTo", "defaultValue", "schema evolution"],
+  "canonicalDocs": [
+    "/docs/examples-and-recipes/application-patterns/data-lifecycle",
+    "/docs/model-content/configuration/collections",
+    "/docs/deployment-and-operations/infrastructure/database/migrations"
+  ],
+  "requires": []
+}

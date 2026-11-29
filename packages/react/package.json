@@ -1,9 +1,19 @@
 {
   "name": "@dyrected/react",
-  "version": "2.5.9",
+  "version": "2.26.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./admin": {
+      "types": "./dist/components/DyrectedAdmin.d.ts",
+      "import": "./dist/components/DyrectedAdmin.js"
+    }
+  },
   "files": [
     "dist"
   ],
@@ -16,7 +26,10 @@
     "react-dom": ">=18.0.0"
   },
   "dependencies": {
-    "@dyrected/sdk": "workspace:*"
+    "@dyrected/admin": "workspace:*",
+    "@dyrected/core": "workspace:*",
+    "@dyrected/sdk": "workspace:*",
+    "lucide-react": "^1.14.0"
   },
   "devDependencies": {
     "@types/node": "^20.12.12",

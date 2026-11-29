@@ -1,5 +1,673 @@
 # @dyrected/storage-b2
 
+## 2.26.0
+
+### Patch Changes
+
+- Updated dependencies [4f0c3e6]
+  - @dyrected/core@2.26.0
+
+## 2.25.0
+
+### Patch Changes
+
+- Updated dependencies [d5ce626]
+  - @dyrected/core@2.25.0
+
+## 2.24.3
+
+### Patch Changes
+
+- @dyrected/core@2.24.3
+
+## 2.24.2
+
+### Patch Changes
+
+- @dyrected/core@2.24.2
+
+## 2.24.1
+
+### Patch Changes
+
+- Updated dependencies [0f6cd54]
+  - @dyrected/core@2.24.1
+
+## 2.24.0
+
+### Patch Changes
+
+- Updated dependencies [c8df2c9]
+  - @dyrected/core@2.24.0
+
+## 2.23.0
+
+### Patch Changes
+
+- Updated dependencies [8c8c654]
+- Updated dependencies [6d67088]
+- Updated dependencies [2dd2276]
+  - @dyrected/core@2.23.0
+
+## 2.22.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.22.0
+
+## 2.21.0
+
+### Patch Changes
+
+- Updated dependencies [cfc9cf9]
+  - @dyrected/core@2.21.0
+
+## 2.20.1
+
+### Patch Changes
+
+- Updated dependencies [c63f9c9]
+  - @dyrected/core@2.20.1
+
+## 2.20.0
+
+### Patch Changes
+
+- Updated dependencies [282b113]
+  - @dyrected/core@2.20.0
+
+## 2.19.0
+
+### Patch Changes
+
+- Updated dependencies [4ec4767]
+  - @dyrected/core@2.19.0
+
+## 2.18.1
+
+### Patch Changes
+
+- Updated dependencies [6db29db]
+  - @dyrected/core@2.18.1
+
+## 2.18.0
+
+### Patch Changes
+
+- Updated dependencies [5ab8e4f]
+- Updated dependencies [b3eefea]
+- Updated dependencies [1f0979c]
+- Updated dependencies [c9f015d]
+- Updated dependencies [6e18768]
+- Updated dependencies [97f4d7b]
+- Updated dependencies [02f1757]
+  - @dyrected/core@2.18.0
+
+## 2.17.0
+
+### Patch Changes
+
+- Updated dependencies [604a872]
+  - @dyrected/core@2.17.0
+
+## 2.16.0
+
+### Patch Changes
+
+- Updated dependencies [89a696c]
+  - @dyrected/core@2.16.0
+
+## 2.15.0
+
+### Patch Changes
+
+- Updated dependencies [ff5c357]
+- Updated dependencies [85a2ec4]
+  - @dyrected/core@2.15.0
+
+## 2.14.0
+
+### Patch Changes
+
+- Updated dependencies [53569d2]
+  - @dyrected/core@2.14.0
+
+## 2.13.6
+
+### Patch Changes
+
+- Updated dependencies [fc52534]
+  - @dyrected/core@2.13.6
+
+## 2.13.5
+
+### Patch Changes
+
+- Updated dependencies [9edddd0]
+  - @dyrected/core@2.13.5
+
+## 2.13.4
+
+### Patch Changes
+
+- Updated dependencies [7bff5af]
+  - @dyrected/core@2.13.4
+
+## 2.13.3
+
+### Patch Changes
+
+- Updated dependencies [8b23653]
+  - @dyrected/core@2.13.3
+
+## 2.13.1
+
+### Patch Changes
+
+- Updated dependencies [0b4d4cb]
+  - @dyrected/core@2.13.1
+
+## 2.13.0
+
+### Patch Changes
+
+- Updated dependencies [e950c6e]
+- Updated dependencies [d96440d]
+  - @dyrected/core@2.13.0
+
+## 2.12.0
+
+### Patch Changes
+
+- Updated dependencies [cdc2abe]
+- Updated dependencies [e601008]
+  - @dyrected/core@2.12.0
+
+## 2.11.0
+
+### Patch Changes
+
+- Updated dependencies [e0246ed]
+  - @dyrected/core@2.11.0
+
+## 2.10.1
+
+### Patch Changes
+
+- Updated dependencies [558341d]
+- Updated dependencies [2720377]
+  - @dyrected/core@2.10.1
+
+## 2.10.0
+
+### Patch Changes
+
+- Updated dependencies [55d71f7]
+- Updated dependencies [7cbb3cd]
+  - @dyrected/core@2.10.0
+
+## 2.9.0
+
+### Patch Changes
+
+- Updated dependencies [a484857]
+- Updated dependencies [019a890]
+  - @dyrected/core@2.9.0
+
+## 2.8.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.8.3
+
+## 2.8.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.8.2
+
+## 2.8.1
+
+### Patch Changes
+
+- Updated dependencies [38548a4]
+  - @dyrected/core@2.8.1
+
+## 2.8.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.8.0
+
+## 2.7.1
+
+### Patch Changes
+
+- Updated dependencies [93b38db]
+- Updated dependencies
+  - @dyrected/core@2.7.1
+
+## 2.7.0
+
+### Patch Changes
+
+- @dyrected/core@2.7.0
+
+## 2.6.4
+
+### Patch Changes
+
+- Updated dependencies [be3da3f]
+- Updated dependencies [b84943e]
+  - @dyrected/core@2.6.4
+
+## 2.6.3
+
+### Patch Changes
+
+- @dyrected/core@2.6.3
+
+## 2.6.2
+
+### Patch Changes
+
+- @dyrected/core@2.6.2
+
+## 2.6.1
+
+### Patch Changes
+
+- Updated dependencies [b011a89]
+  - @dyrected/core@2.6.1
+
+## 2.6.0
+
+### Patch Changes
+
+- Updated dependencies [42f007b]
+  - @dyrected/core@2.6.0
+
+## 2.5.65
+
+### Patch Changes
+
+- Updated dependencies [812fef0]
+  - @dyrected/core@2.5.65
+
+## 2.5.64
+
+### Patch Changes
+
+- @dyrected/core@2.5.64
+
+## 2.5.63
+
+### Patch Changes
+
+- Updated dependencies [42f92d0]
+  - @dyrected/core@2.5.63
+
+## 2.5.62
+
+### Patch Changes
+
+- Updated dependencies [a1b867e]
+- Updated dependencies [16592a3]
+- Updated dependencies [ee0e566]
+- Updated dependencies [ee0e566]
+- Updated dependencies [b3cccd2]
+  - @dyrected/core@2.5.62
+
+## 2.5.61
+
+### Patch Changes
+
+- Updated dependencies [b4a06ff]
+- Updated dependencies [b9b900b]
+- Updated dependencies [b9b900b]
+  - @dyrected/core@2.5.61
+
+## 2.5.60
+
+### Patch Changes
+
+- Updated dependencies [1c13fc0]
+  - @dyrected/core@2.5.60
+
+## 2.5.59
+
+### Patch Changes
+
+- Updated dependencies [8fe08dc]
+  - @dyrected/core@2.5.59
+
+## 2.5.58
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.5.58
+
+## 2.5.57
+
+### Patch Changes
+
+- Updated dependencies [8e03174]
+  - @dyrected/core@2.5.57
+
+## 2.5.56
+
+### Patch Changes
+
+- Updated dependencies [9cb41d8]
+  - @dyrected/core@2.5.56
+
+## 2.5.55
+
+### Patch Changes
+
+- @dyrected/core@2.5.55
+
+## 2.5.54
+
+### Patch Changes
+
+- @dyrected/core@2.5.54
+
+## 2.5.53
+
+### Patch Changes
+
+- Updated dependencies [8e391a5]
+  - @dyrected/core@2.5.53
+
+## 2.5.52
+
+### Patch Changes
+
+- Updated dependencies [ea1d99d]
+- Updated dependencies [ea1d99d]
+  - @dyrected/core@2.5.52
+
+## 2.5.51
+
+### Patch Changes
+
+- @dyrected/core@2.5.51
+
+## 2.5.50
+
+### Patch Changes
+
+- Updated dependencies [08b7839]
+  - @dyrected/core@2.5.50
+
+## 2.5.49
+
+### Patch Changes
+
+- @dyrected/core@2.5.49
+
+## 2.5.48
+
+### Patch Changes
+
+- Updated dependencies [7cdfb01]
+  - @dyrected/core@2.5.48
+
+## 2.5.47
+
+### Patch Changes
+
+- @dyrected/core@2.5.47
+
+## 2.5.46
+
+### Patch Changes
+
+- @dyrected/core@2.5.46
+
+## 2.5.45
+
+### Patch Changes
+
+- Updated dependencies [e94ec78]
+  - @dyrected/core@2.5.45
+
+## 2.5.44
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.5.44
+
+## 2.5.43
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.5.43
+
+## 2.5.42
+
+### Patch Changes
+
+- Updated dependencies [afa1ae0]
+  - @dyrected/core@2.5.42
+
+## 2.5.41
+
+### Patch Changes
+
+- Updated dependencies [8f9d96d]
+  - @dyrected/core@2.5.41
+
+## 2.5.40
+
+### Patch Changes
+
+- Updated dependencies [d5aa016]
+  - @dyrected/core@2.5.40
+
+## 2.5.39
+
+### Patch Changes
+
+- @dyrected/core@2.5.39
+
+## 2.5.38
+
+### Patch Changes
+
+- @dyrected/core@2.5.38
+
+## 2.5.37
+
+### Patch Changes
+
+- Updated dependencies [0b13e96]
+  - @dyrected/core@2.5.37
+
+## 2.5.36
+
+### Patch Changes
+
+- @dyrected/core@2.5.36
+
+## 2.5.35
+
+### Patch Changes
+
+- @dyrected/core@2.5.35
+
+## 2.5.34
+
+### Patch Changes
+
+- @dyrected/core@2.5.34
+
+## 2.5.33
+
+### Patch Changes
+
+- @dyrected/core@2.5.33
+
+## 2.5.32
+
+### Patch Changes
+
+- Updated dependencies [9fcf1e2]
+  - @dyrected/core@2.5.32
+
+## 2.5.31
+
+### Patch Changes
+
+- Updated dependencies [fa1ad68]
+  - @dyrected/core@2.5.31
+
+## 2.5.30
+
+### Patch Changes
+
+- Updated dependencies [1a2e552]
+  - @dyrected/core@2.5.30
+
+## 2.5.29
+
+### Patch Changes
+
+- @dyrected/core@2.5.29
+
+## 2.5.28
+
+### Patch Changes
+
+- Updated dependencies [fd36dfd]
+  - @dyrected/core@2.5.28
+
+## 2.5.27
+
+### Patch Changes
+
+- @dyrected/core@2.5.27
+
+## 2.5.26
+
+### Patch Changes
+
+- Updated dependencies [7db84cc]
+  - @dyrected/core@2.5.26
+
+## 2.5.25
+
+### Patch Changes
+
+- Updated dependencies [ed94c3a]
+  - @dyrected/core@2.5.25
+
+## 2.5.24
+
+### Patch Changes
+
+- @dyrected/core@2.5.24
+
+## 2.5.23
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.5.23
+
+## 2.5.22
+
+### Patch Changes
+
+- @dyrected/core@2.5.22
+
+## 2.5.21
+
+### Patch Changes
+
+- @dyrected/core@2.5.21
+
+## 2.5.20
+
+### Patch Changes
+
+- @dyrected/core@2.5.20
+
+## 2.5.19
+
+### Patch Changes
+
+- @dyrected/core@2.5.19
+
+## 2.5.18
+
+### Patch Changes
+
+- Updated dependencies [09d6e92]
+  - @dyrected/core@2.5.18
+
+## 2.5.17
+
+### Patch Changes
+
+- Updated dependencies [bd0d9a3]
+  - @dyrected/core@2.5.17
+
+## 2.5.16
+
+### Patch Changes
+
+- Updated dependencies [414b005]
+  - @dyrected/core@2.5.16
+
+## 2.5.15
+
+### Patch Changes
+
+- Updated dependencies [356a7a5]
+  - @dyrected/core@2.5.15
+
+## 2.5.14
+
+### Patch Changes
+
+- @dyrected/core@2.5.14
+
+## 2.5.13
+
+### Patch Changes
+
+- Updated dependencies [2961a9d]
+  - @dyrected/core@2.5.13
+
+## 2.5.12
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.5.12
+
+## 2.5.11
+
+### Patch Changes
+
+- @dyrected/core@2.5.11
+
+## 2.5.10
+
+### Patch Changes
+
+- Updated dependencies [4a6881b]
+  - @dyrected/core@2.5.10
+
 ## 2.5.9
 
 ### Patch Changes

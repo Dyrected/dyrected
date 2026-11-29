@@ -1,15 +1,14 @@
 {
   "title": "Docs",
   "pages": [
-    "getting-started",
+    "start-here",
+    "model-content",
+    "deliver-content",
+    "editor-experience",
     "guides",
-    "concepts",
-    "features",
-    "admin",
-    "adapters",
-    "integrations",
-    "deployment",
+    "examples-and-recipes",
+    "deployment-and-operations",
     "reference",
-    "cloud"
+    "troubleshooting"
   ]
 }

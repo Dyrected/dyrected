@@ -1,0 +1,2556 @@
+{
+  "generatedBy": "@dyrected/knowledge",
+  "recipes": [
+    {
+      "id": "archive-instead-of-delete",
+      "title": "Archive records instead of deleting them",
+      "description": "Add an archive flag, hide archived rows from normal readers, and disable destructive deletion.",
+      "problem": "Content should disappear from normal views without being permanently deleted from the database.",
+      "summary": "Use an `archived` flag plus read and delete rules so records can be retired safely instead of destroyed.",
+      "docsPath": "/docs/examples-and-recipes/library/archive-instead-of-delete",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/data-lifecycle",
+        "/docs/model-content/content-rules/access-control/collections",
+        "/docs/model-content/configuration/collections"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "archive content instead of deleting it",
+        "hide old records from normal queries",
+        "soft delete documents",
+        "retire entries without removing them"
+      ]
+    },
+    {
+      "id": "auto-slug",
+      "title": "Generate a slug from a title",
+      "description": "Generate stable URL slugs on the server while showing editors the value live in the Admin UI.",
+      "problem": "You want readable URLs without asking editors to hand-author slugs for every document.",
+      "summary": "Generate the slug on the server and optionally mirror it live in Admin so titles and URL fields stay aligned.",
+      "docsPath": "/docs/examples-and-recipes/library/auto-slug",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/data-lifecycle",
+        "/docs/model-content/configuration/collections",
+        "/docs/deployment-and-operations/server-runtime/hooks/collections"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "make the URL follow the title",
+        "automatically generate a slug",
+        "create friendly URLs from titles",
+        "keep a slug synchronized with a title"
+      ]
+    },
+    {
+      "id": "calendar-schedule-view",
+      "title": "Set up a Calendar schedule view",
+      "description": "Render appointment and booking documents in interactive monthly, weekly, and daily calendar views.",
+      "problem": "Event coordinators need to schedule tasting sessions and inspection bookings across calendar slots without overlapping dates.",
+      "summary": "Configure a Calendar operational view using defineView with layout: 'calendar' and dateField pointed to an ISO datetime field.",
+      "docsPath": "/docs/examples-and-recipes/library/calendar-schedule-view",
+      "canonicalDocs": [
+        "/docs/model-content/operational-views/overview",
+        "/docs/model-content/operational-views/define-view",
+        "/docs/model-content/operational-views/layouts/calendar"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "create a calendar view",
+        "display bookings on a calendar",
+        "schedule appointments on monthly/weekly view",
+        "map dateField to an event calendar"
+      ]
+    },
+    {
+      "id": "category-taxonomy",
+      "title": "Create a category taxonomy for content",
+      "description": "Use a reusable categories collection and a has-many relationship from content entries that need tagging.",
+      "problem": "Entries need reusable categories so editors can organize content and build filtered listing pages.",
+      "summary": "Store taxonomy entries in their own collection and connect content to them with a has-many relationship field.",
+      "docsPath": "/docs/examples-and-recipes/library/category-taxonomy",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/content-modeling",
+        "/docs/model-content/fields/relationship",
+        "/docs/model-content/configuration/collections"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "add categories to posts",
+        "model reusable taxonomy entries",
+        "tag content with multiple categories",
+        "build filtered content listings"
+      ]
+    },
+    {
+      "id": "chat-to-order-proposal",
+      "title": "Chat-to-order AI proposals",
+      "description": "Convert unstructured customer conversations from WhatsApp or Telegram into structured, schema-validated database orders with human-in-the-loop review.",
+      "problem": "Customer orders arrive inside unstructured chat transcripts and require manual data entry and price calculation.",
+      "summary": "Instruct Dyrected AI to extract customer details, query live pricing rules, calculate deposits, and generate an order proposal for approval.",
+      "docsPath": "/docs/examples-and-recipes/library/chat-to-order-proposal",
+      "canonicalDocs": [
+        "/docs/model-content/configuration/ai",
+        "/docs/editor-experience/ai-assistant",
+        "/docs/deliver-content/ai-agent-api"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "convert chat to order",
+        "parse whatsapp conversation to quote",
+        "telegram bot order creation",
+        "automate deposit calculation from chat"
+      ]
+    },
+    {
+      "id": "computed-fields-and-totals",
+      "title": "Compute fields and calculate totals live",
+      "description": "Automatically compute field values, totals, and balances with server-side guarantees and instant Admin UI reactivity.",
+      "problem": "You want multi-field calculations (like price totals and remaining balances) to calculate live in the Admin UI while guaranteeing consistency in the database.",
+      "summary": "Use beforeChange for server-side persistence guarantees combined with admin.hooks.onChange for instant live reactivity as editors type.",
+      "docsPath": "/docs/examples-and-recipes/library/computed-fields-and-totals",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/data-lifecycle",
+        "/docs/model-content/content-rules/hooks",
+        "/docs/deployment-and-operations/server-runtime/hooks/fields"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "calculate order totals from sibling inputs",
+        "compute remaining balances automatically",
+        "update field values live as an editor types",
+        "guarantee computed values in the database"
+      ]
+    },
+    {
+      "id": "conditional-admin-field",
+      "title": "Show an Admin field only when it is relevant",
+      "description": "Use a serializable Admin condition to reveal a field from the editor's current form values.",
+      "problem": "Some fields only make sense after an editor has made an earlier choice.",
+      "summary": "Use an Admin condition to hide irrelevant fields until the current form state makes them useful.",
+      "docsPath": "/docs/examples-and-recipes/library/conditional-admin-field",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/admin-experience",
+        "/docs/editor-experience/overview",
+        "/docs/model-content/configuration/collections"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "show a field conditionally",
+        "hide irrelevant form fields",
+        "show discount only with a coupon",
+        "make the admin form react to another field"
+      ]
+    },
+    {
+      "id": "cross-field-validation",
+      "title": "Validate related fields before saving",
+      "description": "Reject invalid combinations of field values before they reach the database.",
+      "problem": "A field value is only valid in relation to another field, such as a start date and an end date.",
+      "summary": "Use a collection hook to reject invalid combinations before the document reaches the database.",
+      "docsPath": "/docs/examples-and-recipes/library/cross-field-validation",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/data-lifecycle",
+        "/docs/deployment-and-operations/server-runtime/hooks/collections",
+        "/docs/model-content/fields/datetime"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "validate fields before saving",
+        "make sure an end date is after the start date",
+        "reject invalid form submissions",
+        "validate multiple fields together"
+      ]
+    },
+    {
+      "id": "custom-ai-tools",
+      "title": "Custom business logic AI tools",
+      "description": "Extend Dyrected AI with custom server-side functions and Zod schemas for booking calendars, pricing engines, and external APIs.",
+      "problem": "The AI assistant needs to invoke custom server logic beyond basic collection CRUD operations.",
+      "summary": "Register custom tools in config.ai.tools with Zod parameter validation and server execution handlers.",
+      "docsPath": "/docs/examples-and-recipes/library/custom-ai-tools",
+      "canonicalDocs": [
+        "/docs/model-content/configuration/ai",
+        "/docs/deliver-content/ai-agent-api"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "add custom tool to ai assistant",
+        "connect external api to ai",
+        "custom server functions for ai",
+        "zod schema ai tools"
+      ]
+    },
+    {
+      "id": "custom-page-field-editor",
+      "title": "Build a field editor directly into a page",
+      "description": "Let a signed-in customer edit a complaint draft on their dashboard without rebuilding document state or nested field paths.",
+      "problem": "A customer dashboard needs to edit customer-owned complaint draft fields and nested order details without recreating form state, validation, and path handling.",
+      "summary": "Create one form controller for the signed-in customer record, then use the public form and field APIs in smaller dashboard components so complaint editing stays consistent.",
+      "docsPath": "/docs/examples-and-recipes/library/custom-page-field-editor",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/custom-app-surfaces",
+        "/docs/editor-experience/form-and-field-hooks"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "build a custom field editor in my app",
+        "edit a dyrected document inside a customer dashboard",
+        "mount dyrected form state in a customer route",
+        "edit nested customer complaint fields without the admin page"
+      ]
+    },
+    {
+      "id": "custom-page-media-picker",
+      "title": "Build a media picker directly into a page",
+      "description": "Let a signed-in customer attach screenshots or receipts while submitting an order complaint from a dashboard page.",
+      "problem": "Customers need to upload screenshots, import a proof URL, and choose an existing attachment without leaving the complaint form in the app.",
+      "summary": "Use the public media APIs together on a customer dashboard page so complaint attachments, uploads, and library selection all share Dyrected's media pipeline.",
+      "docsPath": "/docs/examples-and-recipes/library/custom-page-media-picker",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/custom-app-surfaces",
+        "/docs/editor-experience/media-hooks",
+        "/docs/model-content/media/overview"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "build a media picker in my app",
+        "add upload and media selection to a customer dashboard page",
+        "let customers attach screenshots without using the admin modal",
+        "create a complaint attachment picker"
+      ]
+    },
+    {
+      "id": "custom-theme-shell",
+      "title": "Build a theme-aware shell around Dyrected UI",
+      "description": "Mount one Dyrected theme boundary at the app shell and keep page-level UI aligned with the resolved theme.",
+      "problem": "The page, layout shell, and Dyrected-powered UI all need to agree on the same light and dark mode.",
+      "summary": "Use the public theme provider and hook near the app root so custom shells, dashboards, and Dyrected UI share one resolved theme state.",
+      "docsPath": "/docs/examples-and-recipes/library/custom-theme-shell",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/custom-app-surfaces",
+        "/docs/editor-experience/theme-hooks"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "build a theme aware shell around dyrected ui",
+        "share dyrected theme state across a dashboard",
+        "add a dyrected theme switcher to my app shell",
+        "keep my product page and dyrected ui on the same theme"
+      ]
+    },
+    {
+      "id": "declarative-reactive-hooks",
+      "title": "Calculate field values and format strings live",
+      "description": "Automatically calculate prices, format reference codes, and transform field values in real time without custom JavaScript functions.",
+      "problem": "You want live form calculations, dynamic pricing, or auto-slug generation that syncs across environments and works in Dyrected Cloud without server-side function code.",
+      "summary": "Use the when fluent builder to produce declarative, sandboxed JEXL expressions that calculate values live as editors type.",
+      "docsPath": "/docs/examples-and-recipes/library/declarative-reactive-hooks",
+      "canonicalDocs": [
+        "/docs/model-content/content-rules/declarative-expressions",
+        "/docs/model-content/content-rules/cloud-safe-hooks",
+        "/docs/deployment-and-operations/server-runtime/hooks/fields"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "build reactive form transforms that survive Cloud schema sync",
+        "compute field values without writing raw JavaScript functions",
+        "calculate status-based pricing or conditional totals declaratively",
+        "format reference codes or IDs from sibling inputs in real-time"
+      ]
+    },
+    {
+      "id": "dependent-dropdown",
+      "title": "Update a dropdown from another field",
+      "description": "Change available Admin UI options immediately when an editor changes a related field.",
+      "problem": "The valid options for one field depend on what the editor picked in another field.",
+      "summary": "Update select options from sibling field data so the next choice stays constrained by the current form state.",
+      "docsPath": "/docs/examples-and-recipes/library/dependent-dropdown",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/admin-experience",
+        "/docs/editor-experience/overview",
+        "/docs/model-content/fields/select"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "make one dropdown depend on another",
+        "show states based on the selected country",
+        "create a cascading dropdown",
+        "update select options while editing"
+      ]
+    },
+    {
+      "id": "document-download-library",
+      "title": "Create a document download library",
+      "description": "Use an upload collection for PDFs and office documents that need shared metadata and reuse across the site.",
+      "problem": "Editors need a dedicated place to manage downloadable files instead of attaching them ad hoc in many records.",
+      "summary": "Create an upload-enabled collection for documents so downloads stay reusable, searchable, and consistently described.",
+      "docsPath": "/docs/examples-and-recipes/library/document-download-library",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/integrations",
+        "/docs/model-content/media/overview",
+        "/docs/model-content/media/storage-adapters"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "store downloadable documents",
+        "create a pdf library",
+        "manage shared downloads",
+        "add a documents upload collection"
+      ]
+    },
+    {
+      "id": "editorial-publishing-workflow",
+      "title": "Add draft, review, and publishing states",
+      "description": "Attach Dyrected's standard editorial workflow and its capability-aware transitions to a collection.",
+      "problem": "Content should move through draft and review before the right person is allowed to publish it.",
+      "summary": "Attach Dyrected's editorial workflow so documents move through named states instead of going live immediately.",
+      "docsPath": "/docs/examples-and-recipes/library/editorial-publishing-workflow",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/workflows",
+        "/docs/editor-experience/publishing/overview",
+        "/docs/editor-experience/publishing/custom-workflows"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "add draft and publish states",
+        "require review before publishing",
+        "create an editorial workflow",
+        "let editors submit content for approval"
+      ]
+    },
+    {
+      "id": "kanban-pipeline-view",
+      "title": "Build a Kanban pipeline board",
+      "description": "Transform status-driven workflows into an interactive drag-and-drop Kanban board grouped by a select field.",
+      "problem": "Fulfillment teams need to see orders progress across stages (Requested → Paid → Collected) and drag cards between columns to update status.",
+      "summary": "Configure a Kanban operational view using defineView with layout: 'kanban', groupBy: 'statusField', and quick status actions.",
+      "docsPath": "/docs/examples-and-recipes/library/kanban-pipeline-view",
+      "canonicalDocs": [
+        "/docs/model-content/operational-views/overview",
+        "/docs/model-content/operational-views/define-view",
+        "/docs/model-content/operational-views/layouts/kanban"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "create a kanban board view",
+        "group records into status columns",
+        "build an order fulfillment pipeline",
+        "drag cards to change document status"
+      ]
+    },
+    {
+      "id": "kyc-review-workspace",
+      "title": "Build a KYC review workspace",
+      "description": "Give compliance reviewers a dedicated sidebar workspace with a pending queue, a live badge, and approve or reject actions.",
+      "problem": "Compliance reviewers need a focused queue of investors awaiting identity verification, with a visible count of pending work and one-click decisions, instead of searching a full investors collection.",
+      "summary": "Define a standalone workspace with defineWorkspace that groups pending, approved, and rejected views over one collection, shows a live pending badge, and restricts access to reviewer roles.",
+      "docsPath": "/docs/examples-and-recipes/library/kyc-review-workspace",
+      "canonicalDocs": [
+        "/docs/model-content/operational-views/workspaces-and-navigation",
+        "/docs/model-content/operational-views/actions",
+        "/docs/model-content/operational-views/layouts/table"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "build a KYC review queue",
+        "add a compliance workspace to the admin sidebar",
+        "show a pending count badge in navigation",
+        "approve or reject records with one click"
+      ]
+    },
+    {
+      "id": "navigation-global-links",
+      "title": "Create a navigation global with nested links",
+      "description": "Model reusable navigation links in one global, including one level of child links for grouped menus.",
+      "problem": "Editors need to manage shared site navigation without hardcoding links into the frontend.",
+      "summary": "Use a global with repeatable link rows so navigation stays editable, structured, and reused across pages.",
+      "docsPath": "/docs/examples-and-recipes/library/navigation-global-links",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/content-modeling",
+        "/docs/model-content/configuration/globals",
+        "/docs/model-content/fields/array",
+        "/docs/model-content/fields/url"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "create editable navigation",
+        "store menu links in the cms",
+        "manage a navbar global",
+        "add nested navigation links"
+      ]
+    },
+    {
+      "id": "operational-metrics",
+      "title": "Add KPI metric cards above a view",
+      "description": "Compute database counts, sums, revenue totals, period trends, and ratios displayed as hero metric cards above operational views.",
+      "problem": "Event managers need real-time summary indicators (total attendees, check-in percentage, collected revenue, and period-over-period growth) without manual counting or slow table scanning.",
+      "summary": "Attach metric cards to a view with native database aggregate queries, JEXL transform math, period-over-period trends, and sub-metric breakdowns.",
+      "docsPath": "/docs/examples-and-recipes/library/operational-metrics",
+      "canonicalDocs": [
+        "/docs/model-content/operational-views/overview",
+        "/docs/model-content/operational-views/metrics",
+        "/docs/model-content/operational-views/define-view"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "add summary cards above a table view",
+        "calculate total revenue from quantity and unit price",
+        "display door check-in attendance percentage",
+        "track period-over-period trend deltas against previous intervals",
+        "configure aggregate, trend, and subMetrics on a view"
+      ]
+    },
+    {
+      "id": "operational-table-view",
+      "title": "Configure an operational table view",
+      "description": "Create a task-focused table workspace with filtered records, custom columns, and one-click row actions.",
+      "problem": "Front-of-house staff need a fast list of confirmed attendees with a single-click check-in button, without wading through full collection fields.",
+      "summary": "Define a dedicated table view using defineView, filtering confirmed records and attaching a declarative checkIn row action.",
+      "docsPath": "/docs/examples-and-recipes/library/operational-table-view",
+      "canonicalDocs": [
+        "/docs/model-content/operational-views/overview",
+        "/docs/model-content/operational-views/define-view",
+        "/docs/model-content/operational-views/layouts/table",
+        "/docs/model-content/operational-views/actions"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "create a filtered table view",
+        "add a check-in button to table rows",
+        "customize visible columns on an operational table",
+        "define an operational view for staff"
+      ]
+    },
+    {
+      "id": "order-fulfillment-workspace",
+      "title": "Build an order fulfillment workspace",
+      "description": "Combine a kanban pipeline, a payment queue, and revenue metrics into one sidebar workspace for the fulfillment team.",
+      "problem": "A fulfillment team needs to move orders from requested to paid to shipped, see which orders still need payment, and watch revenue, without jumping between collection pages.",
+      "summary": "Define a workspace with defineWorkspace that pairs a kanban pipeline with a filtered payment queue, metric cards, and a badge counting unpaid orders.",
+      "docsPath": "/docs/examples-and-recipes/library/order-fulfillment-workspace",
+      "canonicalDocs": [
+        "/docs/model-content/operational-views/workspaces-and-navigation",
+        "/docs/model-content/operational-views/layouts/kanban",
+        "/docs/model-content/operational-views/metrics"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "build an order fulfillment dashboard",
+        "combine kanban and table views in one workspace",
+        "show unpaid orders count in the sidebar",
+        "add revenue metrics to an operations workspace"
+      ]
+    },
+    {
+      "id": "owner-or-admin-access",
+      "title": "Let owners edit records while admins manage everything",
+      "description": "Combine ownership rules with an admin override so ordinary users stay scoped while administrators can intervene.",
+      "problem": "Records should belong to one user, but administrators still need a way to review or fix any entry.",
+      "summary": "Scope writes to the owner by default and return `true` for admin users when they need broader access.",
+      "docsPath": "/docs/examples-and-recipes/library/owner-or-admin-access",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/access-control",
+        "/docs/model-content/content-rules/access-control/collections",
+        "/docs/editor-experience/editor-accounts"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "let users edit their own records",
+        "allow admins to manage every document",
+        "combine ownership with admin overrides",
+        "restrict records to owners unless admin"
+      ]
+    },
+    {
+      "id": "owner-scoped-access",
+      "title": "Limit documents to their owner",
+      "description": "Return a where constraint from access control so authenticated users only read their own records.",
+      "problem": "Signed-in users should only see or manage the records they own.",
+      "summary": "Scope reads and writes to the current user in access control, then stamp ownership when records are created.",
+      "docsPath": "/docs/examples-and-recipes/library/owner-scoped-access",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/access-control",
+        "/docs/model-content/content-rules/access-control/collections",
+        "/docs/deployment-and-operations/server-runtime/hooks/collections"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "users should only see their own records",
+        "add row level access",
+        "scope documents by owner",
+        "prevent users reading another user's data"
+      ]
+    },
+    {
+      "id": "page-builder-blocks",
+      "title": "Build flexible pages from reusable blocks",
+      "description": "Define labeled hero, rich-text, and call-to-action blocks for an editor-controlled page layout.",
+      "problem": "Editors need to build or rearrange page sections without turning every page into one giant content object.",
+      "summary": "Use blocks to model reusable page sections inside a page layout so pages stay flexible without becoming unstructured.",
+      "docsPath": "/docs/examples-and-recipes/library/page-builder-blocks",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/content-modeling",
+        "/docs/model-content/fields/blocks",
+        "/docs/model-content/configuration/collections"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "build a page builder",
+        "let editors arrange page sections",
+        "create reusable content blocks",
+        "model flexible landing pages"
+      ]
+    },
+    {
+      "id": "preview-url-token-mode",
+      "title": "Configure preview URLs with postMessage live preview",
+      "description": "Set a preview URL expression and postMessage live preview mode for routable frontend content.",
+      "problem": "Editors need to preview draft content on the real route before it is published.",
+      "summary": "Set a relative `previewUrl`, prefer `previewMode: 'postMessage'`, and reserve token mode for routes that cannot receive browser messages.",
+      "docsPath": "/docs/examples-and-recipes/library/preview-url-token-mode",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/workflows",
+        "/docs/editor-experience/preview",
+        "/docs/editor-experience/publishing/live-preview/overview"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "preview draft content privately",
+        "open live preview on the real route",
+        "use postmessage preview",
+        "configure preview urls for a collection"
+      ]
+    },
+    {
+      "id": "relationship-and-reverse-join",
+      "title": "Model a relationship and its reverse lookup",
+      "description": "Store an author relationship on posts and expose the author's posts through a virtual join field.",
+      "problem": "One record should point to another record, and you also want the reverse view without storing duplicate data.",
+      "summary": "Store the owning relationship on one side and use a join field for the reverse lookup when you need one-to-many content structures.",
+      "docsPath": "/docs/examples-and-recipes/library/relationship-and-reverse-join",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/content-modeling",
+        "/docs/model-content/fields/relationship",
+        "/docs/model-content/fields/join"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "connect posts to authors",
+        "show every post written by a user",
+        "create a reverse relationship",
+        "model one-to-many content"
+      ]
+    },
+    {
+      "id": "responsive-image-library",
+      "title": "Create a responsive image library",
+      "description": "Define reusable image sizes and a thumbnail preset on an upload collection for media-driven projects.",
+      "problem": "Editors need a reusable image library with predictable generated sizes for cards, hero sections, and thumbnails.",
+      "summary": "Use upload image sizes so one source image can serve multiple frontend layouts without custom per-page handling.",
+      "docsPath": "/docs/examples-and-recipes/library/responsive-image-library",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/integrations",
+        "/docs/model-content/media/overview",
+        "/docs/model-content/media/storage-adapters"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "create responsive image sizes",
+        "add generated media thumbnails",
+        "build a reusable image library",
+        "configure upload image presets"
+      ]
+    },
+    {
+      "id": "role-based-access",
+      "title": "Restrict content operations by user role",
+      "description": "Allow public reads, editor writes, and administrator deletion with collection access rules.",
+      "problem": "Different roles should have different permissions for reading, editing, publishing, or deleting content.",
+      "summary": "Check user roles in collection access control so each operation matches the responsibilities of the current user.",
+      "docsPath": "/docs/examples-and-recipes/library/role-based-access",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/access-control",
+        "/docs/model-content/content-rules/access-control/collections",
+        "/docs/editor-experience/editor-accounts"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "only editors can update content",
+        "restrict deletion to admins",
+        "make content publicly readable",
+        "add role based access"
+      ]
+    },
+    {
+      "id": "safe-field-rename",
+      "title": "Rename a field without orphaning existing data",
+      "description": "Use renameTo and a safe default while documents migrate lazily to a new field name.",
+      "problem": "You need to change a field name on a live schema without breaking the documents that already exist.",
+      "summary": "Use renameTo and a safe default so old data keeps working while the schema evolves toward the new field name.",
+      "docsPath": "/docs/examples-and-recipes/library/safe-field-rename",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/data-lifecycle",
+        "/docs/model-content/configuration/collections",
+        "/docs/deployment-and-operations/infrastructure/database/migrations"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "rename a field safely",
+        "change a field name without losing data",
+        "migrate an existing schema",
+        "keep old documents working after a rename"
+      ]
+    },
+    {
+      "id": "seo-tab-fields",
+      "title": "Group SEO fields into an Admin tab",
+      "description": "Keep secondary metadata together under an SEO tab so the main editing form stays focused.",
+      "problem": "SEO fields are useful, but they clutter the main content form when they sit beside every primary field.",
+      "summary": "Use `defineTab` to keep SEO metadata grouped in the Admin without changing the stored document shape.",
+      "docsPath": "/docs/examples-and-recipes/library/seo-tab-fields",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/admin-experience",
+        "/docs/editor-experience/overview",
+        "/docs/model-content/configuration/collections"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "group seo fields in the admin",
+        "move metadata into a separate tab",
+        "keep forms cleaner with tabs",
+        "add an seo tab to a collection"
+      ]
+    },
+    {
+      "id": "site-settings-global",
+      "title": "Create a site settings global",
+      "description": "Keep shared site-wide values in a single global instead of scattering them across collections.",
+      "problem": "You need one shared place for site name, support details, and other site-wide settings.",
+      "summary": "Use a global for singleton content that should be edited once and reused across the site or app.",
+      "docsPath": "/docs/examples-and-recipes/library/site-settings-global",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/content-modeling",
+        "/docs/model-content/configuration/globals",
+        "/docs/model-content/fields/url"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "create site settings",
+        "store one shared settings document",
+        "make a singleton config record",
+        "manage site-wide content in one place"
+      ]
+    },
+    {
+      "id": "support-desk-workspace",
+      "title": "Build a support desk workspace",
+      "description": "Set up a support inbox with an open-tickets queue, an urgent view, and one-click resolution.",
+      "problem": "Support agents need a shared queue of open tickets, a fast way to spot urgent ones, and their own assigned tickets, without every agent seeing the same unfiltered list.",
+      "summary": "Define a workspace with defineWorkspace containing open, urgent, and resolved views, a badge counting open tickets, and a resolve action.",
+      "docsPath": "/docs/examples-and-recipes/library/support-desk-workspace",
+      "canonicalDocs": [
+        "/docs/model-content/operational-views/workspaces-and-navigation",
+        "/docs/model-content/operational-views/actions",
+        "/docs/model-content/operational-views/define-view"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "build a support ticket queue",
+        "add an urgent tickets view",
+        "resolve tickets with one click",
+        "show open ticket count in navigation"
+      ]
+    },
+    {
+      "id": "tenant-scoped-access",
+      "title": "Scope content to the current workspace",
+      "description": "Stamp a workspace identifier onto new records and filter reads and writes to that tenant boundary.",
+      "problem": "Users should only see or manage records that belong to their current workspace or organization.",
+      "summary": "Use collection access rules and a create-time hook to keep each tenant's data isolated from the others.",
+      "docsPath": "/docs/examples-and-recipes/library/tenant-scoped-access",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/access-control",
+        "/docs/model-content/content-rules/access-control/collections",
+        "/docs/deployment-and-operations/server-runtime/hooks/collections"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "add multi-tenant access control",
+        "scope records to a workspace",
+        "keep organizations isolated",
+        "limit data by tenant"
+      ]
+    },
+    {
+      "id": "upload-collection",
+      "title": "Create a media upload collection",
+      "description": "Enable file uploads and capture accessible metadata in a dedicated media collection.",
+      "problem": "Editors need a proper place to upload and reuse files instead of scattering media fields across unrelated documents.",
+      "summary": "Create a dedicated upload collection with file rules and metadata fields so media can be managed and reused cleanly.",
+      "docsPath": "/docs/examples-and-recipes/library/upload-collection",
+      "canonicalDocs": [
+        "/docs/examples-and-recipes/application-patterns/integrations",
+        "/docs/model-content/media/overview",
+        "/docs/model-content/media/storage-adapters"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "let editors upload images",
+        "create a media library",
+        "store uploaded files",
+        "add image uploads to my project"
+      ]
+    },
+    {
+      "id": "walk-in-check-in-form",
+      "title": "Build a walk-in check-in form",
+      "description": "Replace a collection's create screen with a small desk form that saves a guest as attending and checked in, through the normal create path.",
+      "problem": "A guest arrives at the door without an RSVP. The desk needs three inputs and one button, but the record must still go through validation, access rules, and hooks.",
+      "summary": "Point createForm at a registered component, render a few built-in inputs with DyrectedField, and call submit with overrides for the values the editor never types.",
+      "docsPath": "/docs/examples-and-recipes/library/walk-in-check-in-form",
+      "canonicalDocs": [
+        "/docs/editor-experience/custom-components/custom-document-forms",
+        "/docs/editor-experience/custom-components/overview"
+      ],
+      "snippetStatus": "validated",
+      "intents": [
+        "replace the create form with my own component",
+        "build a custom create screen for a collection",
+        "check in a guest from a custom admin form",
+        "save a record with values the editor does not type",
+        "use built-in field inputs inside a custom form"
+      ]
+    }
+  ],
+  "references": [
+    {
+      "id": "@dyrected/core:ActionConfig",
+      "name": "ActionConfig",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ActionContext",
+      "name": "ActionContext",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ActionType",
+      "name": "ActionType",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:AdminConfig",
+      "name": "AdminConfig",
+      "category": "configuration",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:AggregateArgs",
+      "name": "AggregateArgs",
+      "category": "configuration",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:AggregateOperation",
+      "name": "AggregateOperation",
+      "category": "configuration",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:AggregateResult",
+      "name": "AggregateResult",
+      "category": "configuration",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ArrayField",
+      "name": "ArrayField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:AuthDocFields",
+      "name": "AuthDocFields",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:AuthenticatedUser",
+      "name": "AuthenticatedUser",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:availableWorkflowTransitions",
+      "name": "availableWorkflowTransitions",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:BaseFieldAdmin",
+      "name": "BaseFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:Block",
+      "name": "Block",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:BlocksField",
+      "name": "BlocksField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:BlockVariant",
+      "name": "BlockVariant",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:BooleanField",
+      "name": "BooleanField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:BooleanFieldAdmin",
+      "name": "BooleanFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:BooleanFormat",
+      "name": "BooleanFormat",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:canViewWorkflowDraft",
+      "name": "canViewWorkflowDraft",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CharacterLimitFieldAdmin",
+      "name": "CharacterLimitFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CharacterLimitFieldConfig",
+      "name": "CharacterLimitFieldConfig",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionAfterChangeHook",
+      "name": "CollectionAfterChangeHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionAfterDeleteHook",
+      "name": "CollectionAfterDeleteHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionAfterReadHook",
+      "name": "CollectionAfterReadHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionAfterReadHookEntry",
+      "name": "CollectionAfterReadHookEntry",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionAfterRestoreHook",
+      "name": "CollectionAfterRestoreHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionAfterTrashHook",
+      "name": "CollectionAfterTrashHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionBeforeChangeHook",
+      "name": "CollectionBeforeChangeHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionBeforeChangeHookEntry",
+      "name": "CollectionBeforeChangeHookEntry",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionBeforeCommitHook",
+      "name": "CollectionBeforeCommitHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionBeforeDeleteHook",
+      "name": "CollectionBeforeDeleteHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionBeforeReadHook",
+      "name": "CollectionBeforeReadHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionBeforeReadHookEntry",
+      "name": "CollectionBeforeReadHookEntry",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionBeforeRestoreHook",
+      "name": "CollectionBeforeRestoreHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionBeforeTrashHook",
+      "name": "CollectionBeforeTrashHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:CollectionConfig",
+      "name": "CollectionConfig",
+      "category": "configuration",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ComputedHandler",
+      "name": "ComputedHandler",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:createLifecycleEvent",
+      "name": "createLifecycleEvent",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:createWorkflowDocument",
+      "name": "createWorkflowDocument",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DatabaseAdapter",
+      "name": "DatabaseAdapter",
+      "category": "adapters",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DateField",
+      "name": "DateField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DateFieldAdmin",
+      "name": "DateFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DateFormat",
+      "name": "DateFormat",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DateTimeField",
+      "name": "DateTimeField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DeclarativeHookExpression",
+      "name": "DeclarativeHookExpression",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:defineAction",
+      "name": "defineAction",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DefineActionOptions",
+      "name": "DefineActionOptions",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:definePublishingWorkflow",
+      "name": "definePublishingWorkflow",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:defineView",
+      "name": "defineView",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:defineView",
+      "name": "defineView",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:defineView",
+      "name": "defineView",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:defineView",
+      "name": "defineView",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:defineView",
+      "name": "defineView",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:defineView",
+      "name": "defineView",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:defineView",
+      "name": "defineView",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:defineView",
+      "name": "defineView",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DefineViewOptions",
+      "name": "DefineViewOptions",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailAction",
+      "name": "DetailAction",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailActionOptions",
+      "name": "DetailActionOptions",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailComputed",
+      "name": "DetailComputed",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailComputedOptions",
+      "name": "DetailComputedOptions",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailCustom",
+      "name": "DetailCustom",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailCustomOptions",
+      "name": "DetailCustomOptions",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailDivider",
+      "name": "DetailDivider",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailDividerOptions",
+      "name": "DetailDividerOptions",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailField",
+      "name": "DetailField",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailGrid",
+      "name": "DetailGrid",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailGridOptions",
+      "name": "DetailGridOptions",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailItem",
+      "name": "DetailItem",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailRepeat",
+      "name": "DetailRepeat",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailRepeatOptions",
+      "name": "DetailRepeatOptions",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailSchema",
+      "name": "DetailSchema",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailSection",
+      "name": "DetailSection",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailSectionOptions",
+      "name": "DetailSectionOptions",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailSpan",
+      "name": "DetailSpan",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailTab",
+      "name": "DetailTab",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailTabOptions",
+      "name": "DetailTabOptions",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailTabs",
+      "name": "DetailTabs",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailTabsOptions",
+      "name": "DetailTabsOptions",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailText",
+      "name": "DetailText",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DetailTextOptions",
+      "name": "DetailTextOptions",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:dispatchLifecycleEvent",
+      "name": "dispatchLifecycleEvent",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:dispatchPendingLifecycleEvents",
+      "name": "dispatchPendingLifecycleEvents",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:displayAction",
+      "name": "displayAction",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:displayComputed",
+      "name": "displayComputed",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:displayCustom",
+      "name": "displayCustom",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:displayCustomComponent",
+      "name": "displayCustomComponent",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:displayDivider",
+      "name": "displayDivider",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:displayField",
+      "name": "displayField",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DisplayFieldOptions",
+      "name": "DisplayFieldOptions",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:displayGrid",
+      "name": "displayGrid",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:displayRepeat",
+      "name": "displayRepeat",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:displaySection",
+      "name": "displaySection",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:displayTab",
+      "name": "displayTab",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:displayTabs",
+      "name": "displayTabs",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:displayText",
+      "name": "displayText",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DisplayTone",
+      "name": "DisplayTone",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DisplayVariant",
+      "name": "DisplayVariant",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DynamicOptionItem",
+      "name": "DynamicOptionItem",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DynamicOptionsConfig",
+      "name": "DynamicOptionsConfig",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DynamicOptionsResolver",
+      "name": "DynamicOptionsResolver",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DynamicOptionsResolverArgs",
+      "name": "DynamicOptionsResolverArgs",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:DyrectedConfig",
+      "name": "DyrectedConfig",
+      "category": "configuration",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:EmailField",
+      "name": "EmailField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:EmailFieldAdmin",
+      "name": "EmailFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:evaluateDetailComputed",
+      "name": "evaluateDetailComputed",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:Field",
+      "name": "Field",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldAdminHooks",
+      "name": "FieldAdminHooks",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldAdminOnChangeHook",
+      "name": "FieldAdminOnChangeHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldAdminOnChangeHookArgs",
+      "name": "FieldAdminOnChangeHookArgs",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldAdminOptionsHook",
+      "name": "FieldAdminOptionsHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldAdminOptionsHookArgs",
+      "name": "FieldAdminOptionsHookArgs",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldAdminOptionsHookResult",
+      "name": "FieldAdminOptionsHookResult",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldAfterReadHook",
+      "name": "FieldAfterReadHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldAfterReadHookArgs",
+      "name": "FieldAfterReadHookArgs",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldBase",
+      "name": "FieldBase",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldBeforeChangeHook",
+      "name": "FieldBeforeChangeHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldBeforeChangeHookArgs",
+      "name": "FieldBeforeChangeHookArgs",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldHook",
+      "name": "FieldHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldHooks",
+      "name": "FieldHooks",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FieldType",
+      "name": "FieldType",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:FileData",
+      "name": "FileData",
+      "category": "adapters",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:generateDefaultDetailSchema",
+      "name": "generateDefaultDetailSchema",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:GlobalAfterChangeHook",
+      "name": "GlobalAfterChangeHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:GlobalAfterReadHook",
+      "name": "GlobalAfterReadHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:GlobalAfterReadHookEntry",
+      "name": "GlobalAfterReadHookEntry",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:GlobalBeforeChangeHook",
+      "name": "GlobalBeforeChangeHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:GlobalBeforeChangeHookEntry",
+      "name": "GlobalBeforeChangeHookEntry",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:GlobalBeforeReadHook",
+      "name": "GlobalBeforeReadHook",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:GlobalBeforeReadHookEntry",
+      "name": "GlobalBeforeReadHookEntry",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:GlobalConfig",
+      "name": "GlobalConfig",
+      "category": "configuration",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:HookFunction",
+      "name": "HookFunction",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:HookRequestContext",
+      "name": "HookRequestContext",
+      "category": "hooks",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:IconField",
+      "name": "IconField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:IconFieldAdmin",
+      "name": "IconFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ImageField",
+      "name": "ImageField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ImageService",
+      "name": "ImageService",
+      "category": "adapters",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:InferDocShape",
+      "name": "InferDocShape",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:initializeWorkflowDocument",
+      "name": "initializeWorkflowDocument",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:isDetailItemVisible",
+      "name": "isDetailItemVisible",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:JoinField",
+      "name": "JoinField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:JsonField",
+      "name": "JsonField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:JsonFieldAdmin",
+      "name": "JsonFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:JsonFormat",
+      "name": "JsonFormat",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:LIFECYCLE_EVENTS_COLLECTION",
+      "name": "LIFECYCLE_EVENTS_COLLECTION",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:LifecycleEvent",
+      "name": "LifecycleEvent",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:LifecycleEventHandler",
+      "name": "LifecycleEventHandler",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:LifecycleEventName",
+      "name": "LifecycleEventName",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:LinkFormat",
+      "name": "LinkFormat",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:materializeWorkflowDocument",
+      "name": "materializeWorkflowDocument",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:MetricColor",
+      "name": "MetricColor",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:MultiSelectField",
+      "name": "MultiSelectField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:MultiSelectFieldAdmin",
+      "name": "MultiSelectFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:normalizeDetailItem",
+      "name": "normalizeDetailItem",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:NumberField",
+      "name": "NumberField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:NumberFieldAdmin",
+      "name": "NumberFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:NumberFormat",
+      "name": "NumberFormat",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:NumberLimitFieldAdmin",
+      "name": "NumberLimitFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:NumberLimitFieldConfig",
+      "name": "NumberLimitFieldConfig",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ObjectField",
+      "name": "ObjectField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:OptionFormat",
+      "name": "OptionFormat",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:PaginatedResult",
+      "name": "PaginatedResult",
+      "category": "adapters",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:publishedStateName",
+      "name": "publishedStateName",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:publishingWorkflow",
+      "name": "publishingWorkflow",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:PublishingWorkflowOptions",
+      "name": "PublishingWorkflowOptions",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:RadioField",
+      "name": "RadioField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:RadioFieldAdmin",
+      "name": "RadioFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ReadonlyDatabaseAdapter",
+      "name": "ReadonlyDatabaseAdapter",
+      "category": "adapters",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:RelationshipField",
+      "name": "RelationshipField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:RichTextField",
+      "name": "RichTextField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:RowField",
+      "name": "RowField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:saveWorkflowDraft",
+      "name": "saveWorkflowDraft",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:SelectField",
+      "name": "SelectField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:SelectFieldAdmin",
+      "name": "SelectFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:simplePublishingWorkflow",
+      "name": "simplePublishingWorkflow",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:StorageAdapter",
+      "name": "StorageAdapter",
+      "category": "adapters",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:SystemDocFields",
+      "name": "SystemDocFields",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:TextareaField",
+      "name": "TextareaField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:TextareaFieldAdmin",
+      "name": "TextareaFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:TextField",
+      "name": "TextField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:TextFieldAdmin",
+      "name": "TextFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:TextFormat",
+      "name": "TextFormat",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:TimeField",
+      "name": "TimeField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:transitionWorkflow",
+      "name": "transitionWorkflow",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:TypedField",
+      "name": "TypedField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:UploadDocFields",
+      "name": "UploadDocFields",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:UrlField",
+      "name": "UrlField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:UrlFieldAdmin",
+      "name": "UrlFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:UrlLinkValue",
+      "name": "UrlLinkValue",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ViewActionFeatures",
+      "name": "ViewActionFeatures",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ViewConfig",
+      "name": "ViewConfig",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ViewLayout",
+      "name": "ViewLayout",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ViewMetric",
+      "name": "ViewMetric",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ViewSubMetric",
+      "name": "ViewSubMetric",
+      "category": "operational-views",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:WordLimitFieldAdmin",
+      "name": "WordLimitFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:WordLimitFieldConfig",
+      "name": "WordLimitFieldConfig",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:WORKFLOW_HISTORY_COLLECTION",
+      "name": "WORKFLOW_HISTORY_COLLECTION",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:workflowCapabilities",
+      "name": "workflowCapabilities",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:WorkflowConfig",
+      "name": "WorkflowConfig",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:WorkflowMetadata",
+      "name": "WorkflowMetadata",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:WorkflowOnTransitionContext",
+      "name": "WorkflowOnTransitionContext",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:WorkflowOnTransitionHook",
+      "name": "WorkflowOnTransitionHook",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:WorkflowRole",
+      "name": "WorkflowRole",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:WorkflowState",
+      "name": "WorkflowState",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:WorkflowTransition",
+      "name": "WorkflowTransition",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:WorkflowTransitionContext",
+      "name": "WorkflowTransitionContext",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/sdk:AuditEntry",
+      "name": "AuditEntry",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:BaseSchema",
+      "name": "BaseSchema",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:createClient",
+      "name": "createClient",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:DyrectedClient",
+      "name": "DyrectedClient",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:DyrectedClientConfig",
+      "name": "DyrectedClientConfig",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:DyrectedError",
+      "name": "DyrectedError",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:getPreviewToken",
+      "name": "getPreviewToken",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:InferSchema",
+      "name": "InferSchema",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:InviteOptions",
+      "name": "InviteOptions",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:InviteResult",
+      "name": "InviteResult",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:MediaFolder",
+      "name": "MediaFolder",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:PasswordResetOptions",
+      "name": "PasswordResetOptions",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:PasswordResetResult",
+      "name": "PasswordResetResult",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:PREVIEW_TOKEN_PARAM",
+      "name": "PREVIEW_TOKEN_PARAM",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:Register",
+      "name": "Register",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:RegisteredComponentKeys",
+      "name": "RegisteredComponentKeys",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:RegisteredSchema",
+      "name": "RegisteredSchema",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:RunActionArgs",
+      "name": "RunActionArgs",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:SchemaResponse",
+      "name": "SchemaResponse",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:SchemaShape",
+      "name": "SchemaShape",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:SerializedCollectionConfig",
+      "name": "SerializedCollectionConfig",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:SerializedField",
+      "name": "SerializedField",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:SerializedGlobalConfig",
+      "name": "SerializedGlobalConfig",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:SerializedSchemaAIConfig",
+      "name": "SerializedSchemaAIConfig",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:TokenVerificationResult",
+      "name": "TokenVerificationResult",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:TransitionOptions",
+      "name": "TransitionOptions",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:TrashClient",
+      "name": "TrashClient",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:TrashEmptyOptions",
+      "name": "TrashEmptyOptions",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:TrashEntry",
+      "name": "TrashEntry",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:TrashKeepOptions",
+      "name": "TrashKeepOptions",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:TrashListArgs",
+      "name": "TrashListArgs",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:TrashOperations",
+      "name": "TrashOperations",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:TrashRestoreOptions",
+      "name": "TrashRestoreOptions",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:UploadOptions",
+      "name": "UploadOptions",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:WorkflowDocument",
+      "name": "WorkflowDocument",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:WorkflowHistoryEntry",
+      "name": "WorkflowHistoryEntry",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/ai/actions/{actionId}",
+      "summary": "Get an AI mutation action proposal"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/actions/{actionId}/execute",
+      "summary": "Approve and execute an AI mutation proposal"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/actions/{actionId}/reject",
+      "summary": "Reject an AI mutation proposal"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/chat",
+      "summary": "Send prompt and stream AI assistant response"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/rag/reindex",
+      "summary": "Trigger vector reindexing for semantic search"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/rag/search",
+      "summary": "Perform semantic vector search against indexed content"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/ai/threads",
+      "summary": "Clear all conversation threads"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/threads",
+      "summary": "List conversation threads"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/threads",
+      "summary": "Create a new conversation thread"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/ai/threads/{threadId}",
+      "summary": "Delete a specific conversation thread"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/threads/{threadId}",
+      "summary": "Get conversation thread and historical messages"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/threads/{threadId}/messages",
+      "summary": "Post a message to an existing thread and stream reply"
+    },
+    {
+      "method": "GET",
+      "path": "/api/audit",
+      "summary": "Get audit entries across all readable audited collections"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/guest-responses",
+      "summary": "Find Guest Responses"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/guest-responses",
+      "summary": "Create Guest response"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/collections/guest-responses/{id}",
+      "summary": "Delete Guest response"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/guest-responses/{id}",
+      "summary": "Get a single Guest response"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/collections/guest-responses/{id}",
+      "summary": "Update Guest response"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/guest-responses/aggregate",
+      "summary": "Aggregate Guest Responses"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/collections/guest-responses/delete-many",
+      "summary": "Delete multiple Guest Responses"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/media",
+      "summary": "Find Media"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/media",
+      "summary": "Create Media item"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/collections/media/{id}",
+      "summary": "Delete Media item"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/media/{id}",
+      "summary": "Get a single Media item"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/collections/media/{id}",
+      "summary": "Update Media item"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/media/aggregate",
+      "summary": "Aggregate Media"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/collections/media/delete-many",
+      "summary": "Delete multiple Media"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/media/media",
+      "summary": "List Media"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/media/media",
+      "summary": "Upload Media item"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/media/media/{filename}",
+      "summary": "Serve Media item bytes"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/posts",
+      "summary": "Find Posts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/posts",
+      "summary": "Create Post"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/posts/__audit",
+      "summary": "Get Post audit entries"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/collections/posts/{id}",
+      "summary": "Delete Post"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/posts/{id}",
+      "summary": "Get a single Post"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/collections/posts/{id}",
+      "summary": "Update Post"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/posts/{id}/transitions/{transition}",
+      "summary": "Transition Post workflow"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/posts/{id}/workflow-history",
+      "summary": "Get Post workflow history"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/posts/aggregate",
+      "summary": "Aggregate Posts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/collections/posts/delete-many",
+      "summary": "Delete multiple Posts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/users",
+      "summary": "Find Users"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/users",
+      "summary": "Create User"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/collections/users/{id}",
+      "summary": "Delete User"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/users/{id}",
+      "summary": "Get a single User"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/collections/users/{id}",
+      "summary": "Update User"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/users/{id}/change-password",
+      "summary": "Change a User password"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/users/accept-invite",
+      "summary": "Accept an invitation"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/users/aggregate",
+      "summary": "Aggregate Users"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/collections/users/delete-many",
+      "summary": "Delete multiple Users"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/users/first-user",
+      "summary": "Register the first User"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/users/forgot-password",
+      "summary": "Request a password reset"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/users/init",
+      "summary": "Get Users initialization state"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/users/invite",
+      "summary": "Invite a User"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/users/login",
+      "summary": "Log in to Users"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/users/logout",
+      "summary": "Log out of Users"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/users/me",
+      "summary": "Get the current User"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/users/refresh-token",
+      "summary": "Refresh an authentication token"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/users/reset-password",
+      "summary": "Reset a password"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/users/tokens/verify",
+      "summary": "Verify an invite or password reset token"
+    },
+    {
+      "method": "GET",
+      "path": "/api/docs",
+      "summary": "Open interactive API documentation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/dyrected/options/{collection}/{field}",
+      "summary": "Resolve dynamic field options"
+    },
+    {
+      "method": "GET",
+      "path": "/api/globals/settings",
+      "summary": "Get Site settings"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/globals/settings",
+      "summary": "Update Site settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/media/{filename}",
+      "summary": "Serve a stored file"
+    },
+    {
+      "method": "GET",
+      "path": "/api/openapi.json",
+      "summary": "Get the OpenAPI specification"
+    },
+    {
+      "method": "GET",
+      "path": "/api/preferences/{key}",
+      "summary": "Get an authenticated user preference"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/preferences/{key}",
+      "summary": "Set an authenticated user preference"
+    },
+    {
+      "method": "GET",
+      "path": "/api/preview-data",
+      "summary": "Resolve preview data from a token"
+    },
+    {
+      "method": "POST",
+      "path": "/api/preview-token",
+      "summary": "Create a preview token"
+    },
+    {
+      "method": "GET",
+      "path": "/api/schemas",
+      "summary": "Get the serialized schema"
+    }
+  ],
+  "fieldTypes": [
+    "text",
+    "textarea",
+    "richText",
+    "number",
+    "money",
+    "boolean",
+    "date",
+    "datetime",
+    "time",
+    "select",
+    "multiSelect",
+    "radio",
+    "relationship",
+    "array",
+    "object",
+    "json",
+    "blocks",
+    "image",
+    "email",
+    "url",
+    "icon",
+    "join",
+    "row"
+  ]
+}

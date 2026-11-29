@@ -1,6 +1,6 @@
 import * as React from "react"
-import { useQuery } from "@tanstack/react-query"
-import { useDyrected } from "../../../providers/dyrected-provider"
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useDyrected } from "../../../providers/dyrected-context"
 import { Button } from "../../ui/button"
 import { Badge } from "../../ui/badge"
 import {
@@ -16,56 +16,168 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "../../ui/popover"
-import { Check, ChevronsUpDown } from "lucide-react"
+import { Check, ChevronsUpDown, Loader2, Plus } from "lucide-react"
 import { cn, getMediaUrl } from "../../../lib/utils"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "../../ui/dialog"
+import type { FieldSchema } from "../form-engine"
+
+import { DrawerDocumentForm } from "../drawer-document-form"
+import { saveDrawerDocument } from "../../../lib/drawer-save-pipeline"
+
+const PAGE_SIZE = 50
 
 interface RelationshipPickerProps {
+  id?: string
   value?: string | string[]
   onChange: (value: string | string[]) => void
   label?: string
-  relationTo: string // The collection slug this field relates to
+  relationTo: string
   multiple?: boolean
   disabled?: boolean
 }
 
-export function RelationshipPicker({ value, onChange, label, relationTo, multiple, disabled }: RelationshipPickerProps) {
+interface DBCollection {
+  slug: string
+  upload?: boolean
+  labels?: { singular?: string; plural?: string }
+  label?: string
+  admin?: { useAsTitle?: string }
+  fields: FieldSchema[]
+}
+
+export function RelationshipPicker({ id, value, onChange, label, relationTo, multiple, disabled }: RelationshipPickerProps) {
   const { client, schemas } = useDyrected()
+  const queryClient = useQueryClient()
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
+  const [createDialogOpen, setCreateDialogOpen] = React.useState(false)
 
-  const relatedCollection = schemas?.collections.find((c: any) => c.slug === relationTo)
+  const collections = schemas?.collections as DBCollection[] | undefined
+  const relatedCollection = collections?.find((c) => c.slug === relationTo)
   if (!relationTo) console.warn("[RelationshipPicker] No relationTo/collection defined for field:", label)
   const isUpload = !!relatedCollection?.upload
   const displayField = relatedCollection?.admin?.useAsTitle || "title"
 
-  // Fetch the related collection documents
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetchingNextPage, fetchNextPage, hasNextPage } = useInfiniteQuery({
     queryKey: ["collection", relationTo, "picker", search],
-    queryFn: () => {
-      let qb = client!.collection(relationTo).find({ limit: 20 })
+    queryFn: async ({ pageParam }) => {
+      const page = typeof pageParam === "number" ? pageParam : 1
+      let qb = client!.collection(relationTo).find({ limit: PAGE_SIZE, page })
       if (search) {
         qb = qb.where({ [displayField]: { like: `%${search}%` } })
       }
-      return qb.exec().then((res: any) => res.docs)
+      return qb.exec()
+    },
+    initialPageParam: 1,
+    getNextPageParam: (lastPage: { hasNextPage?: boolean; page?: number; docs?: unknown[] }) => {
+      if (lastPage.hasNextPage) return lastPage.page + 1
+      if (lastPage.docs?.length === PAGE_SIZE) return (lastPage.page ?? 1) + 1
+      return undefined
     },
     enabled: !!client && !!relationTo,
   })
 
-  // Determine a display label for an item. 
-  // We'll fallback to ID if no title or name exists.
-  const getDisplayLabel = (item: any) => {
-    return item[displayField] || item.name || item.slug || item.id
+  const allDocs = (data?.pages.flatMap((page) => (page as { docs?: unknown[] }).docs || []) ?? []) as Array<Record<string, unknown>>
+
+  const values = React.useMemo(
+    () => (Array.isArray(value) ? value.map(String) : value ? [String(value)] : []),
+    [value],
+  )
+
+  // Dedicated hydration query for selected items:
+  // Guarantees existing selected values ALWAYS resolve, even if they're on page 50 of the database
+  const { data: hydratedDocs = [] } = useQuery({
+    queryKey: ["collection", relationTo, "hydrated", values],
+    queryFn: async () => {
+      if (!client || !relationTo || values.length === 0) return []
+      try {
+        const res = await (client as any).collection(relationTo).find({
+          where: { id: { in: values } },
+          limit: Math.max(values.length, 10),
+        })
+        return (res?.docs ?? []) as Array<Record<string, unknown>>
+      } catch {
+        return []
+      }
+    },
+    enabled: Boolean(client && relationTo && values.length > 0),
+    staleTime: 60_000,
+  })
+
+  const docMap = React.useMemo(() => {
+    const map = new Map<string, Record<string, unknown>>()
+    for (const item of hydratedDocs) {
+      if (item?.id) map.set(String(item.id), item)
+    }
+    for (const item of allDocs) {
+      if (item?.id && !map.has(String(item.id))) map.set(String(item.id), item)
+    }
+    return map
+  }, [hydratedDocs, allDocs])
+
+  const getDisplayLabel = (item: Record<string, unknown>) => {
+    return String(item[displayField] || item.name || item.slug || item.id || "")
   }
 
-  const values = Array.isArray(value) ? value : value ? [value] : []
-  const selectedItems = values.map(v => data?.find((item: any) => item.id === v)).filter(Boolean)
+  const selectedItems = values.map((v) => docMap.get(v) || { id: v, [displayField]: v })
+
+  const combinedDocs = React.useMemo(() => {
+    const map = new Map<string, Record<string, unknown>>()
+    for (const doc of hydratedDocs) {
+      if (doc?.id) map.set(String(doc.id), doc)
+    }
+    for (const doc of allDocs) {
+      if (doc?.id && !map.has(String(doc.id))) map.set(String(doc.id), doc)
+    }
+    return Array.from(map.values())
+  }, [hydratedDocs, allDocs])
+
+  const trimmedSearch = search.trim()
+  const hasExactMatch = combinedDocs.some(
+    (item) => getDisplayLabel(item).toLowerCase() === trimmedSearch.toLowerCase()
+  )
+  const showCreateOption = trimmedSearch !== "" && !hasExactMatch && relatedCollection
+
+  const defaultValues = { [displayField]: trimmedSearch }
+
+  // Goes through the same pipeline as the relationship drawer, so a failure shows
+  // a toast and a custom `createForm`'s `submit()` reports it as `{ ok: false }`.
+  const handleCreateSubmit = async (formData: Record<string, unknown>) => {
+    const { doc } = await saveDrawerDocument(
+      {
+        client,
+        queryClient,
+        targetCollection: relationTo,
+        singularLabel: relatedCollection?.labels?.singular || relatedCollection?.label || relationTo,
+      },
+      formData,
+      { isCreating: true },
+    )
+    const created = doc as { id: string }
+    setCreateDialogOpen(false)
+    if (multiple) {
+      onChange([...values, created.id])
+    } else {
+      onChange(created.id)
+      setOpen(false)
+    }
+    setSearch("")
+    queryClient.invalidateQueries({ queryKey: ["collection", relationTo] })
+    return doc
+  }
 
   return (
     <div className="dy-flex dy-flex-col dy-gap-2">
-      {label && <label className="dy-text-sm dy-font-medium dy-leading-none">{label}</label>}
+      {label && <span className="dy-text-sm dy-font-medium dy-leading-none">{label}</span>}
       <Popover open={disabled ? false : open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            id={id}
             variant="outline"
             role="combobox"
             aria-expanded={open}
@@ -76,8 +188,8 @@ export function RelationshipPicker({ value, onChange, label, relationTo, multipl
               "Loading..."
             ) : selectedItems.length > 0 ? (
               <div className="dy-flex dy-flex-wrap dy-gap-1">
-                {selectedItems.map((item: any) => (
-                  <Badge key={item.id} variant="secondary" className="dy-text-[10px] dy-h-5 dy-px-1.5">
+                {selectedItems.map((item) => (
+                  <Badge key={String(item.id || "")} variant="secondary" className="dy-text-[10px] dy-h-5 dy-px-1.5">
                     {getDisplayLabel(item)}
                   </Badge>
                 ))}
@@ -88,27 +200,42 @@ export function RelationshipPicker({ value, onChange, label, relationTo, multipl
             <ChevronsUpDown className="dy-ml-2 dy-h-4 dy-w-4 dy-shrink-0 dy-opacity-50" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="dy-w-[400px] dy-p-0" align="start">
+        <PopoverContent className="dy-w-[calc(100vw-2rem)] sm:dy-w-[400px] dy-p-0" align="start">
           <Command>
-            <CommandInput 
-              placeholder={`Search ${relationTo}...`} 
+            <CommandInput
+              placeholder={`Search ${relationTo}...`}
               onValueChange={setSearch}
             />
             <CommandList>
+              {showCreateOption && (
+                <CommandGroup heading="Custom Option">
+                  <CommandItem
+                    value={search}
+                    onSelect={() => {
+                      setCreateDialogOpen(true)
+                      setOpen(false)
+                    }}
+                    className="dy-rounded-lg dy-py-2.5 dy-text-primary dy-font-medium"
+                  >
+                    <Plus className="dy-mr-2 dy-h-4 dy-w-4" />
+                    <span>Create new "{trimmedSearch}"</span>
+                  </CommandItem>
+                </CommandGroup>
+              )}
               <CommandEmpty>{isLoading ? "Searching..." : "No item found."}</CommandEmpty>
               <CommandGroup>
-                {data?.map((item: any) => (
+                {combinedDocs.map((item) => (
                   <CommandItem
-                    key={item.id}
-                    value={item.id}
+                    key={String(item.id || "")}
+                    value={String(item.id || "")}
                     onSelect={() => {
                       if (multiple) {
-                        const newValues = values.includes(item.id)
-                          ? values.filter(v => v !== item.id)
-                          : [...values, item.id]
+                        const newValues = values.includes(String(item.id || ""))
+                          ? values.filter(v => v !== String(item.id || ""))
+                          : [...values, String(item.id || "")]
                         onChange(newValues)
                       } else {
-                        onChange(item.id === value ? "" : item.id)
+                        onChange(String(item.id || "") === value ? "" : String(item.id || ""))
                         setOpen(false)
                       }
                     }}
@@ -116,10 +243,11 @@ export function RelationshipPicker({ value, onChange, label, relationTo, multipl
                     <div className="dy-flex dy-items-center dy-gap-3 dy-flex-1">
                       {isUpload && (
                         <div className="dy-h-6 dy-w-6 dy-rounded dy-border dy-bg-muted dy-overflow-hidden dy-flex-shrink-0">
-                          <img 
-                            src={getMediaUrl(item, client?.getBaseUrl() || "")} 
-                            className="dy-h-full dy-w-full dy-object-cover" 
-                            alt="" 
+                          <img
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            src={getMediaUrl(item as any, client?.getBaseUrl() || "")}
+                            className="dy-h-full dy-w-full dy-object-cover"
+                            alt=""
                           />
                         </div>
                       )}
@@ -127,17 +255,53 @@ export function RelationshipPicker({ value, onChange, label, relationTo, multipl
                       <Check
                         className={cn(
                           "dy-h-4 dy-w-4",
-                          values.includes(item.id) ? "dy-opacity-100" : "dy-opacity-0"
+                          values.includes(String(item.id || "")) ? "dy-opacity-100" : "dy-opacity-0"
                         )}
                       />
                     </div>
                   </CommandItem>
                 ))}
               </CommandGroup>
+              {hasNextPage && (
+                <div className="dy-p-1 dy-border-t dy-border-border/50">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="dy-w-full dy-text-xs dy-text-muted-foreground"
+                    onClick={() => fetchNextPage()}
+                    disabled={isFetchingNextPage}
+                  >
+                    {isFetchingNextPage ? (
+                      <><Loader2 className="dy-h-3 dy-w-3 dy-animate-spin dy-mr-1" /> Loading more...</>
+                    ) : (
+                      "Load more"
+                    )}
+                  </Button>
+                </div>
+              )}
             </CommandList>
           </Command>
         </PopoverContent>
       </Popover>
+
+      {relatedCollection && (
+        <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+          <DialogContent className="dy-max-w-xl dy-overflow-y-auto dy-max-h-[90vh]">
+            <DialogHeader>
+              <DialogTitle>Create New {relatedCollection.labels?.singular || relatedCollection.label || relationTo}</DialogTitle>
+            </DialogHeader>
+            <div className="dy-pt-4">
+              <DrawerDocumentForm
+                collection={relationTo}
+                schema={relatedCollection}
+                defaultValues={defaultValues}
+                onSubmit={handleCreateSubmit}
+                submitLabel="Create"
+              />
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }

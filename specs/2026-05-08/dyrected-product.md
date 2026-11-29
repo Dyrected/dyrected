@@ -144,7 +144,7 @@ The fastest way to get started. Dyrected runs on managed infrastructure. You con
 **What you get:**
 
 - Hosted API at `api.dyrected.com`
-- Hosted admin dashboard at `app.dyrected.com`
+- Hosted admin dashboard at `cloud.dyrected.com`
 - Automatic SSL, backups, and uptime monitoring
 - CDN-cached content delivery globally
 - Managed PostgreSQL and Redis
@@ -266,7 +266,10 @@ npm install @dyrected/next
 
 ```ts
 // app/dyrected/[...route]/route.ts
-export { GET, POST, PUT, PATCH, DELETE } from "@dyrected/next";
+import { dyrectedNextHandler } from "@dyrected/next";
+import config from "../../../dyrected.config";
+
+export const { GET, POST, PUT, PATCH, DELETE, OPTIONS } = dyrectedNextHandler(config);
 ```
 
 Your CMS API is now available at `/dyrected`. Your Next.js app and your CMS share one deployment on Vercel, Railway, or any Node host.
@@ -366,7 +369,7 @@ In self-hosted mode, the admin opens directly to the content editor. There is no
 
 The admin is available as:
 
-- Hosted at `app.dyrected.com` (cloud)
+- Hosted at `cloud.dyrected.com` (cloud)
 - Self-hosted as a standalone web app
 - Embedded in your Next.js or Nuxt app at `/admin`
 
@@ -404,7 +407,7 @@ The SDK exposes a simple `useForm()` hook for React and Vue that handles submiss
 | `@dyrected/next`  | Next.js adapter and hooks            |
 | `@dyrected/nuxt`  | Nuxt module and composables          |
 | `@dyrected/admin` | Standalone React admin UI            |
-| `@dyrected/cli`   | Setup, migration, and management CLI |
+| `dyrected`   | Setup, migration, and management CLI |
 
 ---
 

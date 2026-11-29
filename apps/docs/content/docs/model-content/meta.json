@@ -1,0 +1,12 @@
+{
+  "title": "Model Content",
+  "runtimeDefault": "shared",
+  "pages": [
+    "concepts",
+    "configuration",
+    "fields",
+    "content-rules",
+    "operational-views",
+    "media"
+  ]
+}

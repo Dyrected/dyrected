@@ -1,0 +1,8 @@
+{
+  "title": "Displaying Content",
+  "runtimeDefault": "shared",
+  "pages": [
+    "overview",
+    "rendering-media"
+  ]
+}

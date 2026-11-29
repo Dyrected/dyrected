@@ -1,0 +1,1021 @@
+---
+title: Overview
+description: The typed SDK is the fastest way to read and write Dyrected content from JavaScript and TypeScript.
+---
+
+The Dyrected SDK (`@dyrected/sdk`) is a small typed client for talking to your Dyrected API. It gives you fully typed collection and global access, query building, uploads, and workflow transitions without hand-writing `fetch` calls.
+
+If you are working in JavaScript or TypeScript, reach for the SDK first. Drop down to the [REST API](/docs/deliver-content/rest-api/overview) only when you need a language the SDK does not cover.
+
+## Creating a client
+
+Create one client and reuse it. Point it at the origin of your Dyrected app — the SDK adds the `/api` prefix itself.
+
+There are two normal ways to type that client:
+
+- use `InferSchema` when the app can import exported collection and global constants directly from `dyrected.config.ts`
+- use generated `DyrectedSchema` when the app should read from `dyrected-types.ts` instead of importing schema code
+
+If you already generated `dyrected-types.ts`, you do not need to infer the schema again by hand. Use `DyrectedSchema` directly:
+
+```ts
+import { createClient } from "@dyrected/sdk";
+import type { DyrectedSchema } from "./dyrected-types";
+
+const client = createClient<DyrectedSchema>({
+  baseUrl: "https://example.com",
+  apiKey: process.env.DYRECTED_API_KEY,
+});
+
+const { docs: posts } = await client.collection("posts").find({
+  where: { status: { equals: "published" } },
+  sort: "-createdAt",
+  depth: 1,
+});
+```
+
+Because the client is generic over your schema, `find`, `create`, and `update` return typed documents and reject unknown fields at compile time.
+
+If your app and schema live in the same codebase and you prefer not to generate a file, the TypeScript docs show the `InferSchema` path in [TypeScript Overview](/docs/reference/typescript/overview) and [InferSchema](/docs/reference/typescript/infer-schema).
+
+## What you can do
+
+- Read and write collections through `client.collection('slug')`.
+- Read and update singletons through `client.global('slug')`.
+- Shape reads with [sort](/docs/deliver-content/sdk-api/sort), [filter](/docs/deliver-content/sdk-api/filter), [depth](/docs/deliver-content/sdk-api/depth), [pagination](/docs/deliver-content/sdk-api/pagination), and free-text `search`.
+- Compute fast statistics and counts with [aggregate](/docs/deliver-content/sdk-api/aggregate).
+- Upload files and run workflow transitions on documents that support them.
+
+For example, collection search is now first-class in the SDK:
+
+```ts
+const { docs } = await client.collection("posts").find({
+  search: "grace hopper",
+  where: { status: { equals: "published" } },
+})
+```
+
+Use `search` when you want the collection's configured backend search behavior. The server merges it with your `where` clause using `AND`, so free-text search and structured filters work together.
+
+## Managing media & folders
+
+Organize upload collections, manipulate folders, and replace asset files in-place:
+
+```ts
+// 1. Create a media folder
+const folder = await client.createFolder("media", {
+  name: "Summer Campaign",
+  color: "#3b82f6",
+});
+
+// 2. List all folders in a collection
+const { docs: folders } = await client.listFolders("media");
+
+// 3. Upload a file directly into a folder
+const asset = await client.collection("media").upload(myFile, {
+  folderId: folder.id,
+  alt: "Summer campaign banner",
+});
+
+// 4. Replace an existing file in-place (keeps the same document ID)
+const updatedAsset = await client.replaceMedia(asset.id, newFile);
+
+// 5. Delete multiple assets in batch
+await client.deleteMany("media", {
+  ids: ["asset-1", "asset-2"],
+});
+```
+
+## Managing authentication & invitations
+
+When a collection has `auth: true` or an auth config, `client.collection(slug)` exposes full auth lifecycle methods:
+
+```ts
+// 1. Invite a user with initial role data and custom action URL
+const invite = await client.collection("users").invite("alex@example.com", {
+  inviteUrl: "https://myapp.com/accept-invite",
+  data: { roles: ["editor"], name: "Alex" },
+});
+console.log(`Invite sent: ${invite.emailSent}, token: ${invite.token}`);
+
+// 2. Mint a headless invite token without sending an email (for SMS, custom delivery)
+const headless = await client.collection("users").createInviteToken({
+  email: "partner@example.com",
+  inviteUrl: "https://myapp.com/onboarding",
+});
+
+// 3. Verify an invite or reset token when your frontend component mounts
+const check = await client.collection("users").verifyToken(tokenFromUrl, "invite");
+if (check.valid) {
+  console.log(`Token verified for ${check.email}`);
+} else {
+  console.error(`Token invalid or expired: ${check.error}`);
+}
+
+// 4. Complete invite acceptance with a user-chosen password
+const { token, user } = await client.collection("users").acceptInvite(
+  tokenFromUrl,
+  "secure-password-123",
+  { department: "Design" },
+);
+client.setToken(token);
+
+// 5. Send a password reset or mint a headless reset token
+await client.collection("users").sendPasswordReset("alex@example.com", {
+  resetUrl: "https://myapp.com/reset-password",
+});
+const resetToken = await client.collection("users").createPasswordResetToken("alex@example.com");
+```
+
+For the endpoint-by-endpoint details and server behavior, read [Authentication Operations](/docs/deployment-and-operations/authentication/operations).
+
+## Handling errors
+
+SDK calls throw a typed `DyrectedError` when the API returns a non-success status, so you can branch on status codes and surface server validation messages safely.
+
+## Generated reference
+
+The contracts below are generated from the public `@dyrected/sdk` exports by `@dyrected/knowledge`, so the client, factory, options, and error types stay in sync with the package. Query-shaping details live on the [sort](/docs/deliver-content/sdk-api/sort), [filter](/docs/deliver-content/sdk-api/filter), [depth](/docs/deliver-content/sdk-api/depth), and [pagination](/docs/deliver-content/sdk-api/pagination) pages.
+
+{/* GENERATED:REFERENCE-SDK:START */}
+## AuditEntry
+
+A single audit entry returned by `client.audit()` or `client.collection(slug).audit()`.
+
+```ts
+export interface AuditEntry {
+  id: string;
+  collection: string;
+  documentId: string | null;
+  operation: string;
+  user: string | null;
+  timestamp: string;
+  changes?: string | Record<string, unknown> | null;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>id</code> (required) |  |
+| <code>collection</code> (required) |  |
+| <code>documentId</code> (required) |  |
+| <code>operation</code> (required) |  |
+| <code>user</code> (required) |  |
+| <code>timestamp</code> (required) |  |
+| <code>changes</code> (optional) |  |
+
+
+## BaseSchema
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface BaseSchema {
+  collections: Record<string, UnknownRecord>;
+  globals: Record<string, UnknownRecord>;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>collections</code> (required) |  |
+| <code>globals</code> (required) |  |
+
+
+## createClient
+
+Exported function from @dyrected/sdk.
+
+```ts
+export function createClient<TSchema extends SchemaShape = RegisteredSchema>(
+  config: DyrectedClientConfig,
+): DyrectedClient<TSchema>
+```
+
+
+## DyrectedClient
+
+Exported class from @dyrected/sdk.
+
+```ts
+export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>setToken</code> (required) | Update the Authorization header with a Bearer token. Call this after a successful login. |
+| <code>clearToken</code> (required) | Remove the Authorization header. Call this after logout. |
+| <code>getAuthHeaders</code> (required) | Returns the headers needed to authenticate raw &#96;fetch()&#96; calls made outside the SDK client (e.g. streaming endpoints, dynamic options).  Includes the Authorization bearer token (if set), x-api-key, and x-site-id. |
+| <code>getBaseUrl</code> (required) |  |
+| <code>getSchemas</code> (required) |  |
+| <code>getAdminAuthConfig</code> (required) |  |
+| <code>exchangeAdminAuth</code> (required) |  |
+| <code>getPreference</code> (optional) |  |
+| <code>setPreference</code> (optional) |  |
+| <code>deletePreference</code> (optional) |  |
+| <code>getNavigation</code> (optional) | Fetches the dynamic runtime navigation tree compiled for the current user.  The tree is already pruned by &#96;access&#96; and narrowed by the role menu policy. When &#96;locked&#96; is true an administrator has enforced the menu for the user's role and it must not be extended from personal preferences.  Administrators can pass &#96;asRole&#96; to preview the menu another role receives (read-only). With &#96;raw: true&#96; the role policy is skipped, which lists every item the role could be given. Non-administrators get a 403 for &#96;asRole&#96;. |
+| <code>getNavigationBadges</code> (optional) | Fetches real-time badge counts and status for navigation items. |
+| <code>getPreviewData</code> (required) | Fetch draft data for a specific preview token. Used in "token" preview mode. |
+| <code>createPreviewToken</code> (optional) | Mint a short-lived preview token that carries the current (unsaved) draft data. Used by the Admin in &#96;previewMode: "token"&#96; to hand draft content to a server-rendered frontend that cannot receive it over &#96;postMessage&#96;.  Requires an authenticated request (the Admin is logged in). |
+| <code>ai</code> (optional) | AI Assistant methods for managing threads, messaging, human-in-the-loop action approvals, semantic RAG search, and AI chat. |
+| <code>find</code> (required) |  |
+| <code>collection</code> (required) | Returns a fluent query builder for a collection. |
+| <code>global</code> (required) | Access a global by its slug with a fluent builder. |
+| <code>trash</code> (optional) | Access trash operations, either collection-scoped or globally. |
+| <code>findOne</code> (optional) |  |
+| <code>create</code> (required) |  |
+| <code>update</code> (required) |  |
+| <code>delete</code> (optional) |  |
+| <code>transition</code> (required) | Perform a workflow transition on a document.  Sends &#96;POST /api/collections/:collection/:id/transitions/:transition&#96;. Requires the client to have a valid bearer token set via &#96;setToken()&#96;. |
+| <code>workflowHistory</code> (optional) | Fetch the workflow history for a document.  Sends &#96;GET /api/collections/:collection/:id/workflow-history&#96;. |
+| <code>audit</code> (required) | Fetch audit entries across every audited collection the current caller can read.  Sends &#96;GET /api/audit&#96;. |
+| <code>collectionAudit</code> (required) | Fetch audit entries for a single collection.  Sends &#96;GET /api/collections/:collection/__audit&#96;. |
+| <code>deleteMany</code> (optional) |  |
+| <code>getGlobal</code> (optional) |  |
+| <code>updateGlobal</code> (required) |  |
+| <code>listMedia</code> (required) |  |
+| <code>listFolders</code> (required) | List all media folders in an upload-enabled collection. |
+| <code>createFolder</code> (optional) | Create a new media folder in an upload-enabled collection. |
+| <code>updateFolder</code> (optional) | Update an existing media folder in an upload-enabled collection. |
+| <code>deleteFolder</code> (required) | Delete a media folder from an upload-enabled collection. |
+| <code>uploadMedia</code> (required) |  |
+| <code>replaceMedia</code> (required) | Replace the underlying file of an existing media document in-place without creating a duplicate record. |
+| <code>deleteMedia</code> (required) |  |
+
+
+## DyrectedClientConfig
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface DyrectedClientConfig {
+  baseUrl: string;
+  apiKey?: string;
+  siteId?: string;
+  headers?: Record<string, string>;
+  fetch?: typeof fetch;
+  /**
+   * Callback invoked when a 401 Unauthorized response is returned from an authenticated endpoint.
+   */
+  onAuthError?: (error: DyrectedError) => void;
+  /**
+   * Default relationship population depth applied to document reads
+   * (`find`, `findOne`, `global().get()`, and media listing) when a call
+   * does not pass its own `depth`. Defaults to `1`.
+   */
+  defaultDepth?: number;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>baseUrl</code> (required) |  |
+| <code>apiKey</code> (optional) |  |
+| <code>siteId</code> (optional) |  |
+| <code>headers</code> (optional) |  |
+| <code>fetch</code> (optional) |  |
+| <code>onAuthError</code> (optional) | Callback invoked when a 401 Unauthorized response is returned from an authenticated endpoint. |
+| <code>defaultDepth</code> (optional) | Default relationship population depth applied to document reads (&#96;find&#96;, &#96;findOne&#96;, &#96;global().get()&#96;, and media listing) when a call does not pass its own &#96;depth&#96;. Defaults to &#96;1&#96;. |
+
+
+## DyrectedError
+
+Structured error thrown by the SDK when the server returns a non-2xx response.
+
+```ts
+export class DyrectedError extends Error {
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>statusCode</code> (required) |  |
+| <code>errors</code> (optional) |  |
+
+
+## getPreviewToken
+
+Extract the preview token from a request's query string. Accepts a raw query
+string, a `URLSearchParams`, or a plain params object (e.g. Nuxt's
+`route.query` or Next's `searchParams`). Returns `null` when absent.
+
+```ts
+export function getPreviewToken(
+  search: string | URLSearchParams | Record<string, unknown> | undefined | null,
+): string | null
+```
+
+
+## InferSchema
+
+Derives a typed `TSchema` from your exported collection and global config constants.
+
+Pass it to `createClient<Schema>()` so every `find`, `findOne`, `create`,
+`update`, `global().get()` call returns the inferred document shape — no
+manual interfaces required.
+
+```ts
+export type InferSchema<
+  TCollections extends Record<string, CollectionConfig<UnknownRecord>>,
+  TGlobals extends Record<string, GlobalConfig<UnknownRecord>> = Record<
+    never,
+    never
+  >,
+> = {
+  collections: { [K in keyof TCollections]: ExtractDoc<TCollections[K]> };
+  globals: { [K in keyof TGlobals]: ExtractDoc<TGlobals[K]> };
+};
+```
+
+
+## InviteOptions
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface InviteOptions {
+  inviteUrl?: string;
+  sendEmail?: boolean;
+  data?: UnknownRecord;
+  [key: string]: unknown;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>inviteUrl</code> (optional) |  |
+| <code>sendEmail</code> (optional) |  |
+| <code>data</code> (optional) |  |
+
+
+## InviteResult
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface InviteResult {
+  success: boolean;
+  message: string;
+  token: string;
+  inviteUrl: string;
+  emailSent: boolean;
+  emailError?: string;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>success</code> (required) |  |
+| <code>message</code> (required) |  |
+| <code>token</code> (required) |  |
+| <code>inviteUrl</code> (required) |  |
+| <code>emailSent</code> (required) |  |
+| <code>emailError</code> (optional) |  |
+
+
+## MediaFolder
+
+Shape of a media folder document in the DAM system.
+
+```ts
+export interface MediaFolder {
+  id: string;
+  name: string;
+  slug: string;
+  collection: string;
+  parentId: string | null;
+  path: string;
+  color?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>id</code> (required) |  |
+| <code>name</code> (required) |  |
+| <code>slug</code> (required) |  |
+| <code>collection</code> (required) |  |
+| <code>parentId</code> (required) |  |
+| <code>path</code> (required) |  |
+| <code>color</code> (optional) |  |
+| <code>createdAt</code> (optional) |  |
+| <code>updatedAt</code> (optional) |  |
+
+
+## PasswordResetOptions
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface PasswordResetOptions {
+  resetUrl?: string;
+  sendEmail?: boolean;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>resetUrl</code> (optional) |  |
+| <code>sendEmail</code> (optional) |  |
+
+
+## PasswordResetResult
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface PasswordResetResult {
+  success: boolean;
+  message: string;
+  emailSent: boolean;
+  emailError?: string;
+  token?: string;
+  resetUrl?: string;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>success</code> (required) |  |
+| <code>message</code> (required) |  |
+| <code>emailSent</code> (required) |  |
+| <code>emailError</code> (optional) |  |
+| <code>token</code> (optional) |  |
+| <code>resetUrl</code> (optional) |  |
+
+
+## PREVIEW_TOKEN_PARAM
+
+The query-string parameter the Admin appends to a preview URL in
+`previewMode: "token"`. Read it on your frontend to decide whether to fetch
+draft data instead of published content.
+
+```ts
+export const PREVIEW_TOKEN_PARAM = "dyPreview";
+```
+
+
+## Register
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface Register {}
+```
+
+
+## RegisteredComponentKeys
+
+Component keys registered via CLI type generation on `Register['componentKeys']`.
+Falls back to loose string records when types have not been generated.
+
+```ts
+export type RegisteredComponentKeys = Register extends { componentKeys: infer K }
+  ? K
+  : {
+      fields?: string;
+      dashboard?: string;
+      collectionList?: string;
+      collectionView?: string;
+      forms?: string;
+      viewLayouts?: string;
+      pages?: string;
+      customComponents?: string;
+    };
+```
+
+
+## RegisteredSchema
+
+Exported type from @dyrected/sdk.
+
+```ts
+export type RegisteredSchema = Register extends { schema: infer S }
+  ? S extends SchemaShape
+    ? S
+    : BaseSchema
+  : BaseSchema;
+```
+
+
+## RunActionArgs
+
+Arguments accepted by `client.collection(slug).runAction()`.
+
+```ts
+export interface RunActionArgs {
+  /** Target a single document (row action). */
+  id?: string;
+  /** Target multiple documents (bulk action). */
+  ids?: string[];
+  /** Values collected from the action's input form dialog. */
+  input?: Record<string, unknown>;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>id</code> (optional) | Target a single document (row action). |
+| <code>ids</code> (optional) | Target multiple documents (bulk action). |
+| <code>input</code> (optional) | Values collected from the action's input form dialog. |
+
+
+## SchemaResponse
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface SchemaResponse {
+  blocks?: Block[];
+  collections: CollectionConfig[];
+  globals: GlobalConfig[];
+  admin?: AdminConfig;
+  adminAuth?: PublicAdminAuthConfig;
+  hasStorage?: boolean;
+  configDiagnostics?: ConfigDiagnostic[];
+  ai?: SerializedSchemaAIConfig;
+  trash?: {
+    enabled?: boolean;
+    retentionDays?: number | null;
+    allowPermanentDelete?: boolean;
+  };
+  adminHealth?: {
+    emailConfigured?: boolean;
+    secureAuthSecretConfigured?: boolean;
+    authCollectionConfigured?: boolean;
+    uploadCollectionConfigured?: boolean;
+    trashPurgeOverdue?: boolean;
+  };
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>blocks</code> (optional) |  |
+| <code>collections</code> (required) |  |
+| <code>globals</code> (required) |  |
+| <code>admin</code> (optional) |  |
+| <code>adminAuth</code> (optional) |  |
+| <code>hasStorage</code> (optional) |  |
+| <code>configDiagnostics</code> (optional) |  |
+| <code>ai</code> (optional) |  |
+| <code>trash</code> (optional) |  |
+| <code>adminHealth</code> (optional) |  |
+
+
+## SchemaShape
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface SchemaShape {
+  collections: Record<string, object>;
+  globals: Record<string, object>;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>collections</code> (required) |  |
+| <code>globals</code> (required) |  |
+
+
+## SerializedCollectionConfig
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface SerializedCollectionConfig {
+  slug: string;
+  labels?: { singular?: string; plural?: string };
+  shared?: boolean;
+  siteId?: string;
+  ai?: unknown;
+  access?: {
+    read?: boolean | string;
+    create?: boolean | string;
+    update?: boolean | string;
+    delete?: boolean | string;
+  };
+  fields: SerializedField[];
+  upload?: boolean;
+  auth?: boolean;
+  audit?: boolean;
+  drafts?: boolean;
+  defaultView?: string;
+  views?: unknown[];
+  admin?: Record<string, unknown>;
+  detail?: unknown;
+  workflow?: unknown;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>slug</code> (required) |  |
+| <code>labels</code> (optional) |  |
+| <code>shared</code> (optional) |  |
+| <code>siteId</code> (optional) |  |
+| <code>ai</code> (optional) |  |
+| <code>access</code> (optional) |  |
+| <code>fields</code> (required) |  |
+| <code>upload</code> (optional) |  |
+| <code>auth</code> (optional) |  |
+| <code>audit</code> (optional) |  |
+| <code>drafts</code> (optional) |  |
+| <code>defaultView</code> (optional) |  |
+| <code>views</code> (optional) |  |
+| <code>admin</code> (optional) |  |
+| <code>detail</code> (optional) |  |
+| <code>workflow</code> (optional) |  |
+
+
+## SerializedField
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface SerializedField {
+  name: string;
+  type: string;
+  label?: string;
+  required?: boolean;
+  unique?: boolean;
+  min?: number;
+  max?: number;
+  step?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  allowedTypes?: string[];
+  maxSize?: number;
+  virtual?: boolean;
+  promoted?: boolean;
+  ai?: {
+    exclude?: boolean;
+    redact?: boolean | "mask";
+    allowRaw?: boolean;
+  };
+  defaultValue?: unknown;
+  options?: unknown;
+  relationTo?: string;
+  hasMany?: boolean;
+  fields?: SerializedField[];
+  blocks?: unknown[];
+  blockReferences?: string[];
+  collection?: string;
+  on?: string;
+  limit?: number;
+  admin?: Record<string, unknown>;
+  access?: {
+    read?: boolean | string;
+    create?: boolean | string;
+    update?: boolean | string;
+  };
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>name</code> (required) |  |
+| <code>type</code> (required) |  |
+| <code>label</code> (optional) |  |
+| <code>required</code> (optional) |  |
+| <code>unique</code> (optional) |  |
+| <code>min</code> (optional) |  |
+| <code>max</code> (optional) |  |
+| <code>step</code> (optional) |  |
+| <code>minLength</code> (optional) |  |
+| <code>maxLength</code> (optional) |  |
+| <code>pattern</code> (optional) |  |
+| <code>allowedTypes</code> (optional) |  |
+| <code>maxSize</code> (optional) |  |
+| <code>virtual</code> (optional) |  |
+| <code>promoted</code> (optional) |  |
+| <code>ai</code> (optional) |  |
+| <code>defaultValue</code> (optional) |  |
+| <code>options</code> (optional) |  |
+| <code>relationTo</code> (optional) |  |
+| <code>hasMany</code> (optional) |  |
+| <code>fields</code> (optional) |  |
+| <code>blocks</code> (optional) |  |
+| <code>blockReferences</code> (optional) |  |
+| <code>collection</code> (optional) |  |
+| <code>on</code> (optional) |  |
+| <code>limit</code> (optional) |  |
+| <code>admin</code> (optional) |  |
+| <code>access</code> (optional) |  |
+
+
+## SerializedGlobalConfig
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface SerializedGlobalConfig {
+  slug: string;
+  label?: string;
+  shared?: boolean;
+  siteId?: string;
+  access?: {
+    read?: boolean | string;
+    update?: boolean | string;
+  };
+  fields: SerializedField[];
+  admin?: Record<string, unknown>;
+  detail?: unknown;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>slug</code> (required) |  |
+| <code>label</code> (optional) |  |
+| <code>shared</code> (optional) |  |
+| <code>siteId</code> (optional) |  |
+| <code>access</code> (optional) |  |
+| <code>fields</code> (required) |  |
+| <code>admin</code> (optional) |  |
+| <code>detail</code> (optional) |  |
+
+
+## SerializedSchemaAIConfig
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface SerializedSchemaAIConfig {
+  enabled: boolean;
+  provider?: string;
+  model?: string;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>enabled</code> (required) |  |
+| <code>provider</code> (optional) |  |
+| <code>model</code> (optional) |  |
+
+
+## TokenVerificationResult
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface TokenVerificationResult {
+  valid: boolean;
+  email?: string;
+  collection?: string;
+  code?: string;
+  message?: string;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>valid</code> (required) |  |
+| <code>email</code> (optional) |  |
+| <code>collection</code> (optional) |  |
+| <code>code</code> (optional) |  |
+| <code>message</code> (optional) |  |
+
+
+## TransitionOptions
+
+Options accepted by `client.transition()`.
+
+```ts
+export interface TransitionOptions {
+  /**
+   * The revision number currently shown to the user. When provided, the server
+   * rejects the transition if the document has changed since it was loaded,
+   * preventing lost-update races.
+   */
+  expectedRevision?: number;
+  /** Required for transitions that have `requireComment: true` (e.g. `reject`). */
+  comment?: string;
+  /**
+   * Extra data passed to the transition's server-side `onTransition` handler,
+   * for example an amount the handler needs to act on.
+   */
+  input?: Record<string, unknown>;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>expectedRevision</code> (optional) | The revision number currently shown to the user. When provided, the server rejects the transition if the document has changed since it was loaded, preventing lost-update races. |
+| <code>comment</code> (optional) | Required for transitions that have &#96;requireComment: true&#96; (e.g. &#96;reject&#96;). |
+| <code>input</code> (optional) | Extra data passed to the transition's server-side &#96;onTransition&#96; handler, for example an amount the handler needs to act on. |
+
+
+## TrashClient
+
+Exported type from @dyrected/sdk.
+
+```ts
+export type TrashClient = ((collectionSlug?: string) => TrashOperations) & TrashOperations;
+```
+
+
+## TrashEmptyOptions
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface TrashEmptyOptions {
+  confirm?: string;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>confirm</code> (optional) |  |
+
+
+## TrashEntry
+
+A single trash entry representing a soft-deleted document snapshot.
+
+```ts
+export interface TrashEntry {
+  id: string;
+  collection: string;
+  docId: string;
+  deletedAt: number;
+  purgeAt: number | null;
+  deletedBy?: string;
+  title?: string;
+  snapshot: Record<string, unknown>;
+  createdAt?: string;
+  updatedAt?: string;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>id</code> (required) |  |
+| <code>collection</code> (required) |  |
+| <code>docId</code> (required) |  |
+| <code>deletedAt</code> (required) |  |
+| <code>purgeAt</code> (required) |  |
+| <code>deletedBy</code> (optional) |  |
+| <code>title</code> (optional) |  |
+| <code>snapshot</code> (required) |  |
+| <code>createdAt</code> (optional) |  |
+| <code>updatedAt</code> (optional) |  |
+
+
+## TrashKeepOptions
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface TrashKeepOptions {
+  purgeAt?: Date | string | number | null;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>purgeAt</code> (optional) |  |
+
+
+## TrashListArgs
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface TrashListArgs {
+  page?: number;
+  limit?: number;
+  search?: string;
+  [key: string]: unknown;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>page</code> (optional) |  |
+| <code>limit</code> (optional) |  |
+| <code>search</code> (optional) |  |
+
+
+## TrashOperations
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface TrashOperations {
+  list: (args?: TrashListArgs) => Promise<PaginatedResult<TrashEntry>>;
+  get: (trashId: string) => Promise<TrashEntry>;
+  restore: (trashId: string, options?: TrashRestoreOptions) => Promise<UnknownRecord>;
+  restoreMany: (trashIds: string[]) => Promise<{ restored: string[]; failed: unknown[]; count: number }>;
+  keep: (trashId: string, options?: TrashKeepOptions | boolean) => Promise<{ message: string; purgeAt: number | null }>;
+  purge: (trashId: string) => Promise<{ message: string }>;
+  empty: (options?: TrashEmptyOptions | string) => Promise<{ message: string; count: number }>;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>list</code> (optional) |  |
+| <code>get</code> (required) |  |
+| <code>restore</code> (optional) |  |
+| <code>restoreMany</code> (required) |  |
+| <code>keep</code> (optional) |  |
+| <code>purge</code> (required) |  |
+| <code>empty</code> (optional) |  |
+
+
+## TrashRestoreOptions
+
+Exported interface from @dyrected/sdk.
+
+```ts
+export interface TrashRestoreOptions {
+  overrides?: Record<string, unknown>;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>overrides</code> (optional) |  |
+
+
+## UploadOptions
+
+Options for file uploads.
+When `onProgress` is provided and the runtime supports XMLHttpRequest (browsers),
+the upload reports real byte-level progress. In other environments (SSR, custom
+fetch) the callback is ignored and the standard fetch path is used.
+
+```ts
+export interface UploadOptions {
+  /** Called with an integer 0–100 as the file bytes are sent. */
+  onProgress?: (percent: number) => void;
+  /** Abort the in-flight upload. */
+  signal?: AbortSignal;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>onProgress</code> (optional) | Called with an integer 0–100 as the file bytes are sent. |
+| <code>signal</code> (optional) | Abort the in-flight upload. |
+
+
+## WorkflowDocument
+
+Shape of a document returned from a workflow-enabled collection.
+
+```ts
+export interface WorkflowDocument {
+  id: string;
+  _workflow: WorkflowMetadata;
+  [key: string]: unknown;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>id</code> (required) |  |
+| <code>_workflow</code> (required) |  |
+
+
+## WorkflowHistoryEntry
+
+A single workflow history entry returned by `client.workflowHistory()`.
+
+```ts
+export interface WorkflowHistoryEntry {
+  id: string;
+  collection: string;
+  documentId: string;
+  transition: string;
+  from: string;
+  to: string;
+  revision: number;
+  comment: string | null;
+  actorId: string | null;
+  createdAt: string;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>id</code> (required) |  |
+| <code>collection</code> (required) |  |
+| <code>documentId</code> (required) |  |
+| <code>transition</code> (required) |  |
+| <code>from</code> (required) |  |
+| <code>to</code> (required) |  |
+| <code>revision</code> (required) |  |
+| <code>comment</code> (required) |  |
+| <code>actorId</code> (required) |  |
+| <code>createdAt</code> (required) |  |
+{/* GENERATED:REFERENCE-SDK:END */}

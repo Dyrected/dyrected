@@ -1,5 +1,807 @@
 # @dyrected/db-postgres
 
+## 2.26.0
+
+### Patch Changes
+
+- Updated dependencies [4f0c3e6]
+  - @dyrected/core@2.26.0
+
+## 2.25.0
+
+### Patch Changes
+
+- Updated dependencies [d5ce626]
+  - @dyrected/core@2.25.0
+
+## 2.24.3
+
+### Patch Changes
+
+- @dyrected/core@2.24.3
+
+## 2.24.2
+
+### Patch Changes
+
+- @dyrected/core@2.24.2
+
+## 2.24.1
+
+### Patch Changes
+
+- Updated dependencies [0f6cd54]
+  - @dyrected/core@2.24.1
+
+## 2.24.0
+
+### Patch Changes
+
+- Updated dependencies [c8df2c9]
+  - @dyrected/core@2.24.0
+
+## 2.23.0
+
+### Patch Changes
+
+- Updated dependencies [8c8c654]
+- Updated dependencies [6d67088]
+- Updated dependencies [2dd2276]
+  - @dyrected/core@2.23.0
+
+## 2.22.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.22.0
+
+## 2.21.0
+
+### Patch Changes
+
+- Updated dependencies [cfc9cf9]
+  - @dyrected/core@2.21.0
+
+## 2.20.1
+
+### Patch Changes
+
+- Updated dependencies [c63f9c9]
+  - @dyrected/core@2.20.1
+
+## 2.20.0
+
+### Patch Changes
+
+- Updated dependencies [282b113]
+  - @dyrected/core@2.20.0
+
+## 2.19.0
+
+### Patch Changes
+
+- 4ec4767: Add built-in Trash & Retention system and audit/roles field helpers across core, admin, SDK, and framework integrations:
+
+  - **Core Trash & Retention**: Move deleted documents to internal `__trash` collection with deterministic IDs, freeing unique keys and keeping read paths clean. Configurable retention periods with automatic `dyrected:trash-purge` task runner integration.
+  - **Audit & Schema Field Helpers**: Add `defineCreatedAtField`, `defineUpdatedAtField`, `defineCreatedByField`, `defineUpdatedByField`, and `defineRolesField` (with customizable `adminRole` authorization).
+  - **Admin UI**: Add collection-level and global `/trash` views, 8-second undo toast on delete, media library trash support, empty trash confirmation dialog, and conflict drawer for "Restore with changes".
+  - **Ecosystem**: Add `client.trash()` in `@dyrected/sdk`, `useTrash` in `@dyrected/react` and `@dyrected/vue`, `dyrected doctor` trash & retention diagnostics in `@dyrected/cli`, and secret-protected cron endpoints in `@dyrected/next`.
+
+- Updated dependencies [4ec4767]
+  - @dyrected/core@2.19.0
+
+## 2.18.1
+
+### Patch Changes
+
+- Updated dependencies [6db29db]
+  - @dyrected/core@2.18.1
+
+## 2.18.0
+
+### Patch Changes
+
+- b3eefea: Make boolean filters behave the same on every adapter. The strings `"true"`/`"false"` are now coerced to booleans for fields declared as boolean (`coerceBooleanWhere`), where they previously matched nothing on SQLite and MongoDB and returned the wrong rows on Postgres for promoted columns. The shorthand `{ flag: false }` form also works on SQLite now.
+- 1f0979c: Make `groupBy` aggregates return the same keys and values on every adapter. Group keys are normalized by field type (`"true"`/`"false"` for booleans, `"1"` for numbers, ISO strings for dates, `__unassigned__` for null), MySQL treats JSON null as SQL NULL and `avg` returns double precision, and Postgres and MySQL return promoted date columns as ISO strings. MySQL now accepts ISO timestamps written to promoted date and datetime columns, which previously failed.
+- c9f015d: Fix bugs found by running the adapter contract suite against live databases. Postgres atomic `increment`/`decrement` no longer fails with "multiple assignments to same column data", and conditional `where` updates by id no longer collide on parameter numbers. MySQL and Postgres unique and compound indexes on collections with long names are now created (over-long index names are shortened with a stable hash instead of being silently rejected, which left `unique` unenforced). MongoDB compound indexes no longer fail when `sparse` is unset. The `money` field also gets its numeric list filter in the Admin.
+- 6e18768: Close the remaining P0 integrity gaps. `findOne` now accepts a `where` filter (with `lock: "for-update"`) in addition to an `id`. The MongoDB adapter now generates string IDs like the SQL adapters, enforces `unique` fields and collection `indexes`, throws `DuplicateKeyError` on duplicate keys, and supports atomic `increment`/`decrement` and conditional `where` updates. MySQL promoted `select`, `radio`, `relationship` and `email` columns use bounded `VARCHAR` types. The adapter contract suite gains concurrency tests for unique inserts and conditional debits.
+- 97f4d7b: Add transactional write hooks and exact money handling. Collections can define `hooks.beforeCommit`, which runs inside the write transaction with a writable `tx` so secondary writes commit or roll back with the document. Workflow transitions can define `onTransition`, run inside the transition transaction and given an optional request `input`. Fields accept `immutable: true`, which rejects any update that changes the value. The new `money` field (`defineMoneyField`) stores integer minor units, validates them on write, maps to `BIGINT` in SQL adapters, and is edited and displayed in major units in the Admin.
+- Updated dependencies [5ab8e4f]
+- Updated dependencies [b3eefea]
+- Updated dependencies [1f0979c]
+- Updated dependencies [c9f015d]
+- Updated dependencies [6e18768]
+- Updated dependencies [97f4d7b]
+- Updated dependencies [02f1757]
+  - @dyrected/core@2.18.0
+
+## 2.17.0
+
+### Minor Changes
+
+- 604a872: Operational views and dynamic navigation
+
+  - **Workspaces:** add `defineWorkspace` and `DefineWorkspaceOptions` for standalone operational workspaces, collection placement, groups, ordering (`order`, `position`, `before`, `after`), `addToCollection`, and role-based `access`. Reserved route slugs are validated at config load.
+  - **Navigation APIs:** serve `/api/admin/navigation` (compiled tree, pruned per user role) and `/api/admin/navigation/badges` (batched aggregates, invalidated on mutations).
+  - **Badges:** support static text badges, aggregate count badges with variants, and per-view badges. Metrics gain `countDistinct` and string-based aggregates, with improved Postgres casting.
+  - **Admin:** add an inline navigation customizer with auto-generated slugs, a Lucide icon picker, and permanent view deletion. Pinned items now sit under the dashboard, and preference events no longer dispatch during render.
+  - **Database adapters:** add collection database indexes and the aggregate improvements above to the SQLite, MySQL, and Postgres adapters.
+  - **CLI:** add `dyrected nav pull` and `dyrected nav push` to sync UI-configured navigation with `dyrected.config.ts`, and keep navigation in sync during `sync:schema`.
+  - **SDK:** resolve relative base URLs server-side.
+  - **Knowledge:** add KYC review, order fulfillment, and support desk workspace recipes.
+  - **Docs:** add the "Workspaces and navigation" guide and remove legacy `list-view-v1` content.
+
+### Patch Changes
+
+- Updated dependencies [604a872]
+  - @dyrected/core@2.17.0
+
+## 2.16.0
+
+### Minor Changes
+
+- 89a696c: Schema Integrity, Physical Indexes & Atomic Concurrency
+
+  - add duplicate key error handling, auto-migration for index creation, and expanded column lengths.
+  - add production concurrency and fintech readiness specification with database adapter and documentation updates.
+
+### Patch Changes
+
+- Updated dependencies [89a696c]
+  - @dyrected/core@2.16.0
+
+## 2.15.0
+
+### Patch Changes
+
+- Updated dependencies [ff5c357]
+- Updated dependencies [85a2ec4]
+  - @dyrected/core@2.15.0
+
+## 2.14.0
+
+### Patch Changes
+
+- Updated dependencies [53569d2]
+  - @dyrected/core@2.14.0
+
+## 2.13.6
+
+### Patch Changes
+
+- Updated dependencies [fc52534]
+  - @dyrected/core@2.13.6
+
+## 2.13.5
+
+### Patch Changes
+
+- Updated dependencies [9edddd0]
+  - @dyrected/core@2.13.5
+
+## 2.13.4
+
+### Patch Changes
+
+- Updated dependencies [7bff5af]
+  - @dyrected/core@2.13.4
+
+## 2.13.3
+
+### Patch Changes
+
+- Updated dependencies [8b23653]
+  - @dyrected/core@2.13.3
+
+## 2.13.1
+
+### Patch Changes
+
+- Updated dependencies [0b4d4cb]
+  - @dyrected/core@2.13.1
+
+## 2.13.0
+
+### Patch Changes
+
+- Updated dependencies [e950c6e]
+- Updated dependencies [d96440d]
+  - @dyrected/core@2.13.0
+
+## 2.12.0
+
+### Patch Changes
+
+- Updated dependencies [cdc2abe]
+- Updated dependencies [e601008]
+  - @dyrected/core@2.12.0
+
+## 2.11.0
+
+### Patch Changes
+
+- Updated dependencies [e0246ed]
+  - @dyrected/core@2.11.0
+
+## 2.10.1
+
+### Patch Changes
+
+- Updated dependencies [558341d]
+- Updated dependencies [2720377]
+  - @dyrected/core@2.10.1
+
+## 2.10.0
+
+### Minor Changes
+
+- 55d71f7: - **Aggregate Engine Expansion (`countDistinct`, `distinct`, `groupBy`)**:
+  - Added support for `countDistinct` (`{ countDistinct: "fieldName" }`) to count unique non-null values in a single database query.
+  - Added support for `distinct` (`{ distinct: "fieldName" }`) to extract unique non-null values without loading full documents.
+  - Added grouped aggregation support via `groupBy` parameter (`?groupBy=<field>` or `{ groupBy: "field", aggregates: { ... } }`) returning per-group metric breakdowns with automatic `"__unassigned__"` sentinel handling for missing/null values.
+  - Implemented cross-adapter parity for all aggregation operations across PostgreSQL, SQLite, MySQL, and MongoDB.
+  - Updated live OpenAPI specification (`/api/openapi.json`) and Swagger documentation with complete aggregate schemas and response types.
+
+  - **Grouped Views & Admin UI Performance Optimization**:
+    - Replaced client-side document group extraction with native single-query database aggregations in grouped Table, Kanban, and Spreadsheet views, eliminating $N+1$ query waterfalls and reducing database roundtrips.
+    - Deduplicated schema queries across `AdminShell`, `OperationalViewRoute`, and dashboard pages by utilizing cached context schemas.
+    - Added `defaultView` collection configuration support with automated route redirection and clean sidebar submenu rendering.
+
+### Patch Changes
+
+- Updated dependencies [55d71f7]
+- Updated dependencies [7cbb3cd]
+  - @dyrected/core@2.10.0
+
+## 2.9.0
+
+### Patch Changes
+
+- Updated dependencies [a484857]
+- Updated dependencies [019a890]
+  - @dyrected/core@2.9.0
+
+## 2.8.3
+
+### Patch Changes
+
+- - **Lazy Database Connections**: Removed eager initialization in constructors for `@dyrected/db-postgres`, `@dyrected/db-mysql`, and `@dyrected/db-mongodb`. Network sockets, connection pools, and database creation queries are now deferred until the first actual query or explicit lifecycle call, preventing hanging sockets and timers when loading `dyrected.config.ts` during static builds (`nuxt build`, `next build`, type-generation, or CI pipelines).
+  - **Graceful Disconnect & Teardown**: Added `disconnect(): Promise<void>` to `DatabaseAdapter` interface across all database adapters (`@dyrected/db-postgres`, `@dyrected/db-mysql`, `@dyrected/db-mongodb`, `@dyrected/db-sqlite`) and exported `closeAllPostgresClients()` from `@dyrected/db-postgres`.
+  - **Nuxt Lifecycle Teardown**: Added a `close` hook in `@dyrected/nuxt` to automatically call `disconnect()` on active database adapters and flush cached client connection pools when Nuxt finishes building or shuts down.
+- Updated dependencies
+  - @dyrected/core@2.8.3
+
+## 2.8.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.8.2
+
+## 2.8.1
+
+### Patch Changes
+
+- Updated dependencies [38548a4]
+  - @dyrected/core@2.8.1
+
+## 2.8.0
+
+### Minor Changes
+
+- ### Added
+  - **Detail View System**:
+    - Added read-only Detail View pages and configurable layout renderers for collections (`/collections/:slug/:id`) and globals (`/globals/:slug`).
+    - Added layout configuration helpers in `@dyrected/core`: `defineDetailView`, `defineSection`, `defineFieldCard`, `defineRepeatCard`, `defineTab`, `defineTabs`, `defineComputedCard`, `defineDivider`, `defineInfoText`, and `defineFieldGrid`.
+    - Added support for dynamic conditional visibility on detail cards, sections, and tabs using boolean values or JEXL expressions evaluated against `{ doc, user }`.
+    - Added type-aware formatters and display variants including currency, percentages, progress bars, star ratings, tags, avatars, color swatches, and relations.
+    - Added custom component slot support for detail views in both React and Vue runtimes.
+
+  - **Collection Aggregations System**:
+    - Added `POST /api/collections/:slug/aggregate` endpoint to `@dyrected/core` and integrated it into the OpenAPI specification generator.
+    - Added collection `aggregate()` method to `@dyrected/sdk`.
+    - Implemented database aggregation queries across all adapters: `@dyrected/db-postgres`, `@dyrected/db-mysql` (with `IF()` conditional aggregation), `@dyrected/db-mongodb`, and `@dyrected/db-sqlite`.
+    - Added comprehensive security checks and access control gates for collection aggregations.
+
+  - **Knowledge & Documentation Runtime**:
+    - Added runtime-aware documentation manifest generator in `@dyrected/knowledge`.
+    - Synchronized OpenAPI endpoints, recipes, and LLM reference indexes.
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.8.0
+
+## 2.7.1
+
+### Patch Changes
+
+- Updated dependencies [93b38db]
+- Updated dependencies
+  - @dyrected/core@2.7.1
+
+## 2.7.0
+
+### Patch Changes
+
+- @dyrected/core@2.7.0
+
+## 2.6.4
+
+### Patch Changes
+
+- Updated dependencies [be3da3f]
+- Updated dependencies [b84943e]
+  - @dyrected/core@2.6.4
+
+## 2.6.3
+
+### Patch Changes
+
+- @dyrected/core@2.6.3
+
+## 2.6.2
+
+### Patch Changes
+
+- @dyrected/core@2.6.2
+
+## 2.6.1
+
+### Patch Changes
+
+- Updated dependencies [b011a89]
+  - @dyrected/core@2.6.1
+
+## 2.6.0
+
+### Patch Changes
+
+- Updated dependencies [42f007b]
+  - @dyrected/core@2.6.0
+
+## 2.5.65
+
+### Patch Changes
+
+- 812fef0: - Keep the edit-form change-password section inside the default tab when a collection has multiple tabs.
+  - Populate nested join fields when the requested depth budget allows it, while leaving them unpopulated when depth is exhausted.
+  - Reuse a shared Postgres client per connection URL so repeated adapter construction in dev servers does not exhaust database connections.
+- Updated dependencies [812fef0]
+  - @dyrected/core@2.5.65
+
+## 2.5.64
+
+### Patch Changes
+
+- @dyrected/core@2.5.64
+
+## 2.5.63
+
+### Patch Changes
+
+- Updated dependencies [42f92d0]
+  - @dyrected/core@2.5.63
+
+## 2.5.62
+
+### Patch Changes
+
+- Updated dependencies [a1b867e]
+- Updated dependencies [16592a3]
+- Updated dependencies [ee0e566]
+- Updated dependencies [ee0e566]
+- Updated dependencies [b3cccd2]
+  - @dyrected/core@2.5.62
+
+## 2.5.61
+
+### Patch Changes
+
+- Updated dependencies [b4a06ff]
+- Updated dependencies [b9b900b]
+- Updated dependencies [b9b900b]
+  - @dyrected/core@2.5.61
+
+## 2.5.60
+
+### Patch Changes
+
+- Updated dependencies [1c13fc0]
+  - @dyrected/core@2.5.60
+
+## 2.5.59
+
+### Patch Changes
+
+- Updated dependencies [8fe08dc]
+  - @dyrected/core@2.5.59
+
+## 2.5.58
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.5.58
+
+## 2.5.57
+
+### Patch Changes
+
+- Updated dependencies [8e03174]
+  - @dyrected/core@2.5.57
+
+## 2.5.56
+
+### Patch Changes
+
+- Updated dependencies [9cb41d8]
+  - @dyrected/core@2.5.56
+
+## 2.5.55
+
+### Patch Changes
+
+- @dyrected/core@2.5.55
+
+## 2.5.54
+
+### Patch Changes
+
+- @dyrected/core@2.5.54
+
+## 2.5.53
+
+### Patch Changes
+
+- Updated dependencies [8e391a5]
+  - @dyrected/core@2.5.53
+
+## 2.5.52
+
+### Patch Changes
+
+- Updated dependencies [ea1d99d]
+- Updated dependencies [ea1d99d]
+  - @dyrected/core@2.5.52
+
+## 2.5.51
+
+### Patch Changes
+
+- @dyrected/core@2.5.51
+
+## 2.5.50
+
+### Patch Changes
+
+- Updated dependencies [08b7839]
+  - @dyrected/core@2.5.50
+
+## 2.5.49
+
+### Patch Changes
+
+- @dyrected/core@2.5.49
+
+## 2.5.48
+
+### Patch Changes
+
+- Updated dependencies [7cdfb01]
+  - @dyrected/core@2.5.48
+
+## 2.5.47
+
+### Patch Changes
+
+- @dyrected/core@2.5.47
+
+## 2.5.46
+
+### Patch Changes
+
+- @dyrected/core@2.5.46
+
+## 2.5.45
+
+### Patch Changes
+
+- e94ec78: feat: add enterprise guide and implement table auto-initialization with improved admin authentication checks
+- Updated dependencies [e94ec78]
+  - @dyrected/core@2.5.45
+
+## 2.5.44
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.5.44
+
+## 2.5.43
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.5.43
+
+## 2.5.42
+
+### Patch Changes
+
+- Updated dependencies [afa1ae0]
+  - @dyrected/core@2.5.42
+
+## 2.5.41
+
+### Patch Changes
+
+- Updated dependencies [8f9d96d]
+  - @dyrected/core@2.5.41
+
+## 2.5.40
+
+### Patch Changes
+
+- Updated dependencies [d5aa016]
+  - @dyrected/core@2.5.40
+
+## 2.5.39
+
+### Patch Changes
+
+- @dyrected/core@2.5.39
+
+## 2.5.38
+
+### Patch Changes
+
+- @dyrected/core@2.5.38
+
+## 2.5.37
+
+### Patch Changes
+
+- Updated dependencies [0b13e96]
+  - @dyrected/core@2.5.37
+
+## 2.5.36
+
+### Patch Changes
+
+- @dyrected/core@2.5.36
+
+## 2.5.35
+
+### Patch Changes
+
+- @dyrected/core@2.5.35
+
+## 2.5.34
+
+### Patch Changes
+
+- @dyrected/core@2.5.34
+
+## 2.5.33
+
+### Patch Changes
+
+- @dyrected/core@2.5.33
+
+## 2.5.32
+
+### Patch Changes
+
+- 9fcf1e2: @dyrected/knowledge — minor
+
+  Add @dyrected/knowledge package: compiled recipe library with behavioral tests, intent-indexed search, and a content generator that produces hybrid documentation pages (authored prose + generated TypeScript contracts in marked regions). Includes auto-slug, cross-field validation, dependent dropdown, owner-scoped access, role-based access, editorial workflow, page builder, upload collection, relationship/join, safe field rename, and conditional admin field recipes.
+
+  @dyrected/core — patch
+
+  Expand public type exports (CollectionConfig, GlobalConfig, Field, UploadConfig, workflow types) and extend the OpenAPI generator to include all auth, workflow, schema, and dynamic-option routes.
+
+  @dyrected/sdk — patch
+
+  Remove internal setup-prompt utility (superseded by CLI). Expand public API surface with fluent collection/global builders, authentication helpers, and complete TypeScript generics.
+
+  dyrected — minor
+
+  Add generate-ai-rules command. Extend init with framework/adapter detection. Add type generator and config templates.
+
+  @dyrected/db-postgres, @dyrected/db-mongodb — patch
+
+  Align adapter implementations with updated DatabaseAdapter contract (transactions, typed return shapes, ReadonlyDatabaseAdapter).
+
+  @dyrected/docs — patch
+
+  Rewrite reference, adapter, recipe, and guide pages as hybrid documents: authored mental models and examples preserved, TypeScript contracts generated into marked regions. Fix MDX region markers from HTML comments to JSX comments ({/\* \*/}) so fumadocs can compile them. Add check-contract.mjs validation: required heading manifests, authored word-count floor, and marker integrity checks.
+
+  skills/dyrected — patch
+
+  Restore full SKILL.md with schema migration procedure, access-control principles, intent-to-pattern table, and generated field/recipe inventories.
+
+- Updated dependencies [9fcf1e2]
+  - @dyrected/core@2.5.32
+
+## 2.5.31
+
+### Patch Changes
+
+- fa1ad68: feat: add workflow reference generation scripts, improve admin documentation, and implement dashboard testing utilities
+- Updated dependencies [fa1ad68]
+  - @dyrected/core@2.5.31
+
+## 2.5.30
+
+### Patch Changes
+
+- Updated dependencies [1a2e552]
+  - @dyrected/core@2.5.30
+
+## 2.5.29
+
+### Patch Changes
+
+- @dyrected/core@2.5.29
+
+## 2.5.28
+
+### Patch Changes
+
+- fd36dfd: **Add universal sort parsing, admin CSS isolation, initial token support, and updated branding theme**
+  - Added universal sort parsing in `@dyrected/core`:
+    - New `parseSort` utility
+    - New regression test for `sort=-updatedAt`
+    - Exported parser from core
+  - Integrated normalized sort handling across all DB adapters:
+    - MongoDB
+    - SQLite
+    - Postgres
+    - MySQL
+  - Added admin/Dyrected Cloud initial token support:
+    - Internal `initialToken` auth bypass path for Cloud-hosted dashboard bootstrapping
+  - Added `defaultTechStack` support:
+    - Setup prompt/provider context now supports default tech stack configuration
+  - Added admin CSS isolation work:
+    - Custom PostCSS plugin for scoping Tailwind styles
+    - Prefixed/scoped admin animations
+    - Disabled global Tailwind preflight
+    - Scoped resets under `.dy-admin-ui`
+    - Scoped prose and CSS variables away from `:root`
+  - Updated branding/theme system:
+    - Theme-aware logo support
+    - Light/dark logo variants
+    - Signal Lime / Violet semantic tokens
+    - Typography and semantic CSS variable cleanup
+  - Updated docs UI:
+    - Docs layout/component structure refactors
+    - Global docs styling update
+    - Lighter lime background styling
+
+- Updated dependencies [fd36dfd]
+  - @dyrected/core@2.5.28
+
+## 2.5.27
+
+### Patch Changes
+
+- @dyrected/core@2.5.27
+
+## 2.5.26
+
+### Patch Changes
+
+- Updated dependencies [7db84cc]
+  - @dyrected/core@2.5.26
+
+## 2.5.25
+
+### Patch Changes
+
+- Updated dependencies [ed94c3a]
+  - @dyrected/core@2.5.25
+
+## 2.5.24
+
+### Patch Changes
+
+- @dyrected/core@2.5.24
+
+## 2.5.23
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.5.23
+
+## 2.5.22
+
+### Patch Changes
+
+- @dyrected/core@2.5.22
+
+## 2.5.21
+
+### Patch Changes
+
+- @dyrected/core@2.5.21
+
+## 2.5.20
+
+### Patch Changes
+
+- @dyrected/core@2.5.20
+
+## 2.5.19
+
+### Patch Changes
+
+- 3ae7315: feat: implement lazy database initialization with auto-creation support and update config loading template strategy
+  - @dyrected/core@2.5.19
+
+## 2.5.18
+
+### Patch Changes
+
+- Updated dependencies [09d6e92]
+  - @dyrected/core@2.5.18
+
+## 2.5.17
+
+### Patch Changes
+
+- Updated dependencies [bd0d9a3]
+  - @dyrected/core@2.5.17
+
+## 2.5.16
+
+### Patch Changes
+
+- Updated dependencies [414b005]
+  - @dyrected/core@2.5.16
+
+## 2.5.15
+
+### Patch Changes
+
+- Updated dependencies [356a7a5]
+  - @dyrected/core@2.5.15
+
+## 2.5.14
+
+### Patch Changes
+
+- @dyrected/core@2.5.14
+
+## 2.5.13
+
+### Patch Changes
+
+- Updated dependencies [2961a9d]
+  - @dyrected/core@2.5.13
+
+## 2.5.12
+
+### Patch Changes
+
+- Updated dependencies
+  - @dyrected/core@2.5.12
+
+## 2.5.11
+
+### Patch Changes
+
+- @dyrected/core@2.5.11
+
+## 2.5.10
+
+### Patch Changes
+
+- Updated dependencies [4a6881b]
+  - @dyrected/core@2.5.10
+
 ## 2.5.9
 
 ### Patch Changes

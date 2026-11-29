@@ -1,5 +1,9 @@
+"use client";
+
+import Link from "fumadocs-core/link";
 import { cn } from '@/lib/utils'
 import { ReactNode } from 'react'
+import { useRuntimeAwareHref } from "@/components/runtime-link-scope";
 
 interface CardProps {
   title: string
@@ -10,26 +14,27 @@ interface CardProps {
 }
 
 export function Card({ title, description, href, icon, className }: CardProps) {
+  const resolvedHref = useRuntimeAwareHref(href) ?? href;
+
   return (
-    <a
-      href={href}
-      className={cn(
-        'group relative flex flex-col gap-3 rounded-xl border bg-card p-6 text-card-foreground transition-all hover:bg-muted/50 hover:shadow-lg dark:hover:shadow-primary/5',
-        className
-      )}
-    >
+    <Link href={resolvedHref} className={cn('doc-card group relative flex flex-col gap-3 rounded-xl p-6', className)}>
       <div className="flex items-center gap-3">
         {icon && (
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+          <div className="doc-card-icon flex h-10 w-10 items-center justify-center rounded-lg">
             {icon}
           </div>
         )}
-        <h3 className="font-semibold tracking-tight text-lg">{title}</h3>
+        <h3
+          className="doc-card-title font-medium tracking-normal text-lg"
+          style={{ fontFamily: 'var(--font-display, serif)' }}
+        >
+          {title}
+        </h3>
       </div>
-      <p className="text-sm text-muted-foreground leading-relaxed">
+      <p className="doc-card-copy text-sm leading-relaxed">
         {description}
       </p>
-      <div className="mt-auto flex items-center text-xs font-medium text-primary opacity-0 transition-opacity group-hover:opacity-100">
+      <div className="doc-card-learn mt-auto flex items-center text-xs font-medium">
         Learn more
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -47,6 +52,6 @@ export function Card({ title, description, href, icon, className }: CardProps) {
           <path d="m12 5 7 7-7 7" />
         </svg>
       </div>
-    </a>
+    </Link>
   )
 }

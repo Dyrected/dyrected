@@ -3,9 +3,26 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, nextTick, watch, computed } from "vue";
-import "@dyrected/admin/styles";
+import { ref, onMounted, onUnmounted, nextTick, watch, computed, getCurrentInstance } from "vue";
+import * as React from "react";
+import * as ReactDOM from "react-dom";
 import { wrapComponents } from "../bridge/react-in-vue";
+import type { AdminThemeController, AdminThemePreference, ResolvedAdminTheme } from "@dyrected/admin/public";
+import { createAdminThemeController } from "@dyrected/admin/public";
+
+// Ensure a fallback `window.require` shim exists in browser ESM environments (e.g. Nuxt, Vite)
+// so that any third-party packages with legacy CommonJS require("react") calls resolve gracefully.
+if (typeof window !== "undefined") {
+  const g = window as any;
+  if (typeof g.require === "undefined") {
+    const modules: Record<string, any> = {
+      react: React,
+      "react-dom": ReactDOM,
+    };
+    g.require = (id: string) => modules[id] || undefined;
+  }
+}
+
 
 const props = defineProps<{
   /**
@@ -17,22 +34,60 @@ const props = defineProps<{
     baseUrl: string;
   };
   /**
-   * The base path where the admin is mounted.
-   * @default "/admin"
-   */
-  basename?: string;
-  /**
    * Custom components to inject into the Admin UI.
    * Can be raw Vue components; they will be automatically wrapped.
    */
   components?: any;
+  /**
+   * In development, warn once for each registered component the schema never
+   * references. Set to `false` to silence it.
+   * @default true
+   */
+  warnUnusedComponents?: boolean;
+  /** Optional externally managed admin theme controller. */
+  themeController?: AdminThemeController;
+  /** Preferred theme when the wrapper should control the admin theme. */
+  theme?: AdminThemePreference;
+  /** Current resolved system theme when the wrapper should control the admin theme. */
+  systemTheme?: ResolvedAdminTheme;
+  /** Called when the admin UI changes the preferred theme. */
+  onThemeChange?: (theme: AdminThemePreference) => void;
 }>();
 
 const container = ref<HTMLElement | null>(null);
 let unmount: (() => void) | null = null;
 
+// Capture the host app's context so wrapped Vue components (custom fields and
+// slots) share its plugins, provide/inject, Pinia, and i18n instead of each
+// mounting an isolated app.
+const appContext = getCurrentInstance()?.appContext ?? null;
+
 // Wrap components for React
-const wrappedComponents = computed(() => wrapComponents(props.components));
+const wrappedComponents = computed(() => wrapComponents(props.components, appContext));
+const internalThemeController = createAdminThemeController({
+  theme: props.theme,
+  systemTheme: props.systemTheme,
+  onThemeChange: props.onThemeChange,
+});
+const activeThemeController = computed(() => props.themeController ?? internalThemeController);
+
+watch(
+  () => props.theme,
+  (theme) => {
+    if (!props.themeController && theme) {
+      internalThemeController.setTheme(theme);
+    }
+  },
+);
+
+watch(
+  () => props.systemTheme,
+  (systemTheme) => {
+    if (!props.themeController && systemTheme) {
+      internalThemeController.setSystemTheme(systemTheme);
+    }
+  },
+);
 
 const mountAdmin = async () => {
   if (unmount) {
@@ -41,17 +96,17 @@ const mountAdmin = async () => {
 
   if (container.value) {
     try {
-      // 1. Dynamically import to ensure isolation
       const { renderAdminUI } = await import("@dyrected/admin");
 
       unmount = renderAdminUI(container.value, {
         apiKey: props.config.apiKey,
         siteId: props.config.siteId,
         baseUrl: props.config.baseUrl,
-        basename: props.basename || "/admin",
         isEmbedded: false,
         components: wrappedComponents.value,
-      });
+        warnUnusedComponents: props.warnUnusedComponents,
+        themeController: activeThemeController.value,
+      } as any);
     } catch (err) {
       console.error("[DyrectedAdmin] Failed to mount admin UI:", err);
     }
@@ -63,8 +118,8 @@ onMounted(async () => {
   await mountAdmin();
 });
 
-// Watch for config or components changes and remount if necessary
-watch(() => [props.config, props.components], mountAdmin, { deep: true });
+// Watch for config, injected components, or controller changes and remount if necessary.
+watch(() => [props.config, props.components, props.themeController], mountAdmin, { deep: true });
 
 onUnmounted(() => {
   if (unmount) {

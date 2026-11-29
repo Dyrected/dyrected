@@ -1,0 +1,18 @@
+{
+  "id": "editorial-publishing-workflow",
+  "title": "Add draft, review, and publishing states",
+  "description": "Attach Dyrected's standard editorial workflow and its capability-aware transitions to a collection.",
+  "problem": "Content should move through draft and review before the right person is allowed to publish it.",
+  "summary": "Attach Dyrected's editorial workflow so documents move through named states instead of going live immediately.",
+  "category": "workflows",
+  "runtime": "shared",
+  "runtimeNotes": "Uses the standard editorial workflow rather than arbitrary runtime code.",
+  "intents": ["add draft and publish states", "require review before publishing", "create an editorial workflow", "let editors submit content for approval"],
+  "concepts": ["publishingWorkflow", "workflow transitions", "capabilities"],
+  "canonicalDocs": [
+    "/docs/examples-and-recipes/application-patterns/workflows",
+    "/docs/editor-experience/publishing/overview",
+    "/docs/editor-experience/publishing/custom-workflows"
+  ],
+  "requires": []
+}

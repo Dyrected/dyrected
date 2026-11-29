@@ -1,76 +1,296 @@
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..600&family=Geist:wght@400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  /* Design Tokens — Light Foundation, Amber Accent */
-  :root {
+  /*
+   * Everything below that styles bare elements (the Preflight clone, heading,
+   * button and field defaults) goes in a native cascade layer: `postcss.config.js`
+   * turns this marker into `@layer base`. Unlayered CSS always beats layered CSS,
+   * so a host app on Tailwind v4 would otherwise lose every utility class
+   * (`border`, `bg-*`, `font-bold`, `mb-4`, `ring`) on its own components inside the
+   * admin. Layered, these defaults still beat the browser's, and still lose to the
+   * admin's own `dy-*` classes, which are unlayered.
+   */
+  @media dy-native-layer-base {
+    /* Scoped Preflight resets for .dy-admin-ui to prevent global style leakage */
+    .dy-admin-ui,
+    .dy-admin-ui *::before,
+    .dy-admin-ui *::after,
+    .dy-admin-ui * {
+      box-sizing: border-box;
+      border-width: 0;
+      border-style: solid;
+      border-color: currentColor;
+    }
+
+    .dy-admin-ui :where(a) {
+      color: inherit;
+      text-decoration: inherit;
+    }
+
+    .dy-admin-ui :where(blockquote, dl, dd, h1, h2, h3, h4, h5, h6, hr, figure, p, pre) {
+      margin: 0;
+    }
+
+    .dy-admin-ui :where(h1, h2, h3, h4, h5, h6) {
+      font-size: inherit;
+      font-weight: inherit;
+    }
+
+    .dy-admin-ui :where(ol, ul) {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dy-admin-ui :where(button, input, optgroup, select, textarea) {
+      font-family: inherit;
+      font-size: 100%;
+      font-weight: inherit;
+      line-height: inherit;
+      color: inherit;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dy-admin-ui :where(button, select) {
+      text-transform: none;
+    }
+
+    .dy-admin-ui :where(button, [type='button'], [type='reset'], [type='submit']) {
+      -webkit-appearance: button;
+      appearance: button;
+      background-color: transparent;
+      background-image: none;
+    }
+
+    .dy-admin-ui :where(input, textarea, select) {
+      background-color: transparent;
+    }
+
+    .dy-admin-ui ::-moz-focus-inner {
+      border-style: none;
+      padding: 0;
+    }
+
+    .dy-admin-ui :-moz-focusring {
+      outline: 1px dotted ButtonText;
+    }
+
+    .dy-admin-ui :-moz-ui-invalid {
+      box-shadow: none;
+    }
+
+    .dy-admin-ui :where(textarea) {
+      resize: vertical;
+    }
+
+    .dy-admin-ui :where(img, svg, video, canvas, audio, iframe, embed, object) {
+      display: block;
+    }
+
+    .dy-admin-ui :where(img, video) {
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Sexy scrollbars — thin, rounded, muted */
+    .dy-admin-ui * {
+      scrollbar-width: thin;
+      scrollbar-color: hsl(var(--border)) transparent;
+    }
+
+    .dy-admin-ui *::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    .dy-admin-ui *::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .dy-admin-ui *::-webkit-scrollbar-thumb {
+      background-color: hsl(var(--muted-foreground) / 0.2);
+      border-radius: 9999px;
+      border: 1px solid transparent;
+      background-clip: padding-box;
+    }
+
+    .dy-admin-ui *::-webkit-scrollbar-thumb:hover {
+      background-color: hsl(var(--muted-foreground) / 0.35);
+    }
+
+    .dy-admin-ui *::-webkit-scrollbar-thumb:active {
+      background-color: hsl(var(--muted-foreground) / 0.5);
+    }
+
+    .dy-admin-ui *::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
+  }
+
+  /* Dyrected defaults: Lime Paper, Signal Lime, and Violet. */
+  .dy-admin-ui {
     /* Fonts */
-    --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-    --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+    --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --font-serif: "Fraunces", ui-serif, Georgia, serif;
 
     /* Backgrounds */
-    --background: 60 17% 97%;          /* #FAFAF8 warm white */
-    --foreground: 60 3% 6%;            /* #111110 near-black, warm undertone */
+    --background: 77.14 100% 98.97%;         /* #FEFFFA Lime Paper */
+    --foreground: 60 3% 6%;            /* #111110 near-black */
 
-    --card: 60 10% 95%;                /* #F2F2EF soft grey surface */
+    --card: 0 0% 100%;                 /* #FFFFFF Plain White */
     --card-foreground: 60 3% 6%;
 
-    --popover: 60 17% 97%;
+    --popover: 0 0% 100%;
     --popover-foreground: 60 3% 6%;
 
-    /* Primary — Amber (overridable via branding.primaryColor) */
-    --primary: 38 92% 50%;             /* #F59E0B amber */
-    --primary-foreground: 60 3% 6%;   /* dark text on amber */
+    /* Signal Lime is action; Violet is navigation and intelligence. */
+    --primary: 81 100% 59%;            /* #B6FF2E Signal Lime */
+    --primary-foreground: 60 3% 6%;
+    --intelligence: 259 100% 62%;      /* #7C3DFF Violet */
+    --intelligence-foreground: 0 0% 100%;
+    /* Colour for links and accent text. BrandingProvider replaces it with a brand colour that is
+       readable on the background; this default keeps unbranded installs on the violet accent. */
+    --link: 259 100% 62%;
 
-    /* Secondary — surface tones */
-    --secondary: 60 10% 95%;           /* #F2F2EF */
+    /* Secondary and muted surfaces */
+    --secondary: 259 100% 96%;         /* #F0E9FF Violet Tint */
     --secondary-foreground: 60 3% 6%;
 
-    /* Muted — for placeholders, subtle labels */
-    --muted: 60 10% 95%;
-    --muted-foreground: 60 4% 40%;    /* #6B6B63 brown-grey */
+    --muted: 81 100% 93%;              /* #F2FFD9 Lime Tint */
+    --muted-foreground: 254 6% 40%;    /* #625F6C violet-grey */
 
-    /* Accent — very subtle hover tint */
-    --accent: 60 10% 95%;
-    --accent-foreground: 60 3% 6%;
+    --accent: 259 100% 96%;            /* #F0E9FF Violet Tint */
+    --accent-foreground: 259 100% 62%;
 
     /* Destructive */
     --destructive: 0 84% 60%;
-    --destructive-foreground: 60 17% 97%;
+    --destructive-foreground: 0 0% 100%;
 
     /* Borders & inputs */
-    --border: 60 7% 89%;               /* #E4E4E0 */
-    --input: 60 7% 89%;
-    --ring: 38 92% 50% / 0.15;        /* amber ring */
+    --border: 256 51% 90%;             /* #DED7F2 Chromatic Mist */
+    --input: 256 51% 90%;
+    --ring: 259 100% 62% / 0.24;       /* Violet focus */
 
     --radius: 0.5rem;
 
     /* Sidebar */
-    --sidebar-background: 60 17% 97%;
+    --sidebar-background: 77.14 100% 98.97%;
     --sidebar-foreground: 60 3% 6%;
-    --sidebar-primary: 38 92% 50%;
+    --sidebar-primary: 81 100% 59%;
     --sidebar-primary-foreground: 60 3% 6%;
-    --sidebar-accent: 60 10% 95%;
-    --sidebar-accent-foreground: 38 92% 50%;  /* amber for active items */
-    --sidebar-border: 60 7% 89%;
-    --sidebar-ring: 38 92% 50%;
+    --sidebar-accent: 259 100% 96%;
+    --sidebar-accent-foreground: 259 100% 62%;
+    --sidebar-border: 256 51% 90%;
+    --sidebar-ring: 259 100% 62%;
+  }
+
+  .dy-admin-ui.dark,
+  .dy-admin-ui.dy-dark,
+  .dy-admin-ui[data-theme="dark"] {
+    --background: 240 10% 4%;          /* #09090B charcoal */
+    --foreground: 78 38% 95%;          /* warm lime-white */
+
+    --card: 240 8% 7%;                 /* #111114 */
+    --card-foreground: 78 38% 95%;
+
+    --popover: 240 8% 7%;
+    --popover-foreground: 78 38% 95%;
+
+    --primary: 81 100% 59%;            /* Signal Lime */
+    --primary-foreground: 60 3% 6%;
+    --intelligence: 259 100% 70%;      /* Brighter Violet */
+    --intelligence-foreground: 0 0% 100%;
+    --link: 259 100% 70%;
+
+    --secondary: 259 45% 15%;
+    --secondary-foreground: 266 82% 92%;
+
+    --muted: 240 7% 13%;
+    --muted-foreground: 252 9% 68%;
+
+    --accent: 259 44% 16%;
+    --accent-foreground: 266 82% 88%;
+
+    --destructive: 0 72% 58%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 256 18% 28%;
+    --input: 256 18% 28%;
+    --ring: 259 100% 70% / 0.34;
+
+    --sidebar-background: 240 10% 4%;
+    --sidebar-foreground: 78 38% 95%;
+    --sidebar-primary: 81 100% 59%;
+    --sidebar-primary-foreground: 60 3% 6%;
+    --sidebar-accent: 259 44% 16%;
+    --sidebar-accent-foreground: 266 82% 88%;
+    --sidebar-border: 256 20% 21%;
+    --sidebar-ring: 259 100% 70%;
   }
 
   .dy-admin-ui {
     color-scheme: light;
+    /* Tailwind v4-style theme color variables referenced by the ReUI event
+       calendar (event color presets, slot-line tint, default event color).
+       v3 does not emit these, so they are defined here, mapped to the theme. */
+    --color-border: hsl(var(--border));
+    --color-primary: hsl(var(--primary));
+    --color-blue-500: #3b82f6;
+    --color-emerald-500: #10b981;
+    --color-violet-500: #8b5cf6;
+    --color-rose-500: #f43f5e;
+    --color-amber-500: #f59e0b;
+    --color-cyan-500: #06b6d4;
+    --color-orange-500: #f97316;
+    --color-pink-500: #ec4899;
+    --color-teal-500: #14b8a6;
+    --color-indigo-500: #6366f1;
+
+    /* Base text/background so elements without an explicit color utility (raw
+       inputs via `color: inherit`, ghost/outline buttons, plain text) resolve
+       to the themed foreground instead of the browser default black — which is
+       invisible in dark mode. Resolves per-theme via the --foreground var. */
+    color: hsl(var(--foreground));
+    background-color: hsl(var(--background));
     @apply dy-font-sans;
   }
 
-  .dy-admin-ui h1,
-  .dy-admin-ui h2,
-  .dy-admin-ui h3,
-  .dy-admin-ui h4,
-  .dy-admin-ui h5,
-  .dy-admin-ui h6 {
-    @apply dy-font-serif;
+  .dy-admin-ui.dark,
+  .dy-admin-ui[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  @media dy-native-layer-base {
+    .dy-admin-ui :where(h1, h2, h3, h4, h5, h6) {
+      @apply dy-font-serif;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+  }
+
+  .dy-admin-ui .dy-font-bold,
+  .dy-admin-ui .dy-font-extrabold,
+  .dy-admin-ui .dy-font-black {
+    font-weight: 600;
+  }
+
+  @media dy-native-layer-base {
+    .dy-admin-ui :where(button, label) {
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+  }
+
+  /* Keep text accents legible: the primary fills actions, and links and accent text use the
+     readable link colour (the accent when it has enough contrast, otherwise an adjusted brand colour). */
+  .dy-admin-ui .dy-text-primary {
+    color: hsl(var(--link));
   }
 }
 
@@ -97,19 +317,190 @@
 }
 
 @layer components {
-  .dy-admin-ui input,
-  .dy-admin-ui select,
-  .dy-admin-ui textarea {
-    @apply focus-visible:dy-ring-0 focus-visible:dy-ring-offset-0 focus-visible:dy-outline-none focus:dy-outline-none dy-border-border/60 dy-bg-transparent dy-transition-all;
-  }
+  /* Defaults for bare fields; layered so a host's own classes on its fields win. */
+  @media dy-native-layer-base {
+    .dy-admin-ui :where(input, select, textarea) {
+      @apply focus-visible:dy-ring-0 focus-visible:dy-ring-offset-0 focus-visible:dy-outline-none focus:dy-outline-none dy-border-border/60 dy-bg-transparent dy-transition-all;
+    }
 
-  .dy-admin-ui input:focus,
-  .dy-admin-ui select:focus,
-  .dy-admin-ui textarea:focus {
-    @apply dy-border-primary/50;
+    .dy-admin-ui :where(input, select, textarea):focus {
+      border-color: hsl(var(--intelligence) / 0.5);
+    }
   }
 }
+.dy-admin-ui [data-dy-path]:hover {
+  @apply dy-border dy-border-dashed dy-border-primary/10;
+}
 
-.media-preview-dialod-details-form div[style="min-width: 100%;display: table;"] {
+.dy-admin-ui .media-preview-dialod-details-form div[style="min-width: 100%;display: table;"] {
   display: flex !important;
+}
+
+/* TipTap Editor Tables */
+.dy-admin-ui .dy-prose {
+  --tw-prose-body: hsl(var(--foreground) / 0.92);
+  --tw-prose-headings: hsl(var(--foreground));
+  --tw-prose-lead: hsl(var(--muted-foreground));
+  --tw-prose-links: hsl(var(--link));
+  --tw-prose-bold: hsl(var(--foreground));
+  --tw-prose-counters: hsl(var(--muted-foreground));
+  --tw-prose-bullets: hsl(var(--border));
+  --tw-prose-hr: hsl(var(--border));
+  --tw-prose-quotes: hsl(var(--foreground));
+  --tw-prose-quote-borders: hsl(var(--border));
+  --tw-prose-captions: hsl(var(--muted-foreground));
+  --tw-prose-code: hsl(var(--foreground));
+  --tw-prose-pre-code: hsl(var(--foreground));
+  --tw-prose-pre-bg: hsl(var(--muted) / 0.55);
+  --tw-prose-th-borders: hsl(var(--border));
+  --tw-prose-td-borders: hsl(var(--border));
+}
+
+.dy-admin-ui.dark .dy-prose {
+  --tw-prose-body: hsl(var(--foreground) / 0.9);
+  --tw-prose-headings: hsl(var(--foreground));
+  --tw-prose-lead: hsl(var(--muted-foreground));
+  --tw-prose-links: hsl(var(--link));
+  --tw-prose-bold: hsl(var(--foreground));
+  --tw-prose-counters: hsl(var(--muted-foreground));
+  --tw-prose-bullets: hsl(var(--border));
+  --tw-prose-hr: hsl(var(--border));
+  --tw-prose-quotes: hsl(var(--foreground));
+  --tw-prose-quote-borders: hsl(var(--border));
+  --tw-prose-captions: hsl(var(--muted-foreground));
+  --tw-prose-code: hsl(var(--foreground));
+  --tw-prose-pre-code: hsl(var(--foreground));
+  --tw-prose-pre-bg: hsl(var(--muted) / 0.45);
+  --tw-prose-th-borders: hsl(var(--border));
+  --tw-prose-td-borders: hsl(var(--border));
+  --tw-prose-invert-body: hsl(var(--foreground) / 0.9);
+  --tw-prose-invert-headings: hsl(var(--foreground));
+  --tw-prose-invert-lead: hsl(var(--muted-foreground));
+  --tw-prose-invert-links: hsl(var(--link));
+  --tw-prose-invert-bold: hsl(var(--foreground));
+  --tw-prose-invert-counters: hsl(var(--muted-foreground));
+  --tw-prose-invert-bullets: hsl(var(--border));
+  --tw-prose-invert-hr: hsl(var(--border));
+  --tw-prose-invert-quotes: hsl(var(--foreground));
+  --tw-prose-invert-quote-borders: hsl(var(--border));
+  --tw-prose-invert-captions: hsl(var(--muted-foreground));
+  --tw-prose-invert-code: hsl(var(--foreground));
+  --tw-prose-invert-pre-code: hsl(var(--foreground));
+  --tw-prose-invert-pre-bg: hsl(var(--muted) / 0.45);
+  --tw-prose-invert-th-borders: hsl(var(--border));
+  --tw-prose-invert-td-borders: hsl(var(--border));
+}
+
+.dy-admin-ui .dy-prose table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 1.5rem 0;
+  overflow: hidden;
+}
+
+.dy-admin-ui .dy-prose table td,
+.dy-admin-ui .dy-prose table th {
+  min-width: 1em;
+  border: 1px solid hsl(var(--border));
+  padding: calc(8px * var(--dy-density, 1)) 12px;
+  vertical-align: top;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.dy-admin-ui .dy-prose table th {
+  font-weight: 500;
+  text-align: left;
+  background-color: hsl(var(--muted) / 0.5);
+}
+
+.dy-admin-ui .dy-prose table .selectedCell:after {
+  z-index: 2;
+  position: absolute;
+  content: "";
+  left: 0; right: 0; top: 0; bottom: 0;
+  background: hsl(var(--intelligence) / 0.18);
+  pointer-events: none;
+}
+
+/* React Datasheet Grid custom design system variables integration */
+.dy-admin-ui .dsg-container {
+  --dsg-border-color: hsl(var(--border) / 0.8) !important;
+  --dsg-selection-border-color: hsl(var(--intelligence)) !important;
+  --dsg-selection-border-radius: var(--radius) !important;
+  --dsg-selection-border-width: 2px !important;
+  --dsg-selection-background-color: hsl(var(--intelligence) / 0.04) !important;
+  --dsg-selection-disabled-border-color: hsl(var(--muted-foreground) / 0.5) !important;
+  --dsg-selection-disabled-background-color: hsl(var(--muted) / 0.2) !important;
+  --dsg-corner-indicator-width: 8px !important;
+  --dsg-header-text-color: hsl(var(--muted-foreground)) !important;
+  --dsg-header-active-text-color: hsl(var(--foreground)) !important;
+  --dsg-cell-background-color: hsl(var(--card)) !important;
+  --dsg-cell-disabled-background-color: hsl(var(--muted) / 0.1) !important;
+  --dsg-transition-duration: .15s !important;
+  --dsg-expand-rows-indicator-width: 10px !important;
+  --dsg-scroll-shadow-width: 8px !important;
+  --dsg-scroll-shadow-color: rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--dsg-border-color);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: none;
+  font-family: var(--font-sans) !important;
+}
+
+.dy-admin-ui .dsg-row-header,
+.dy-admin-ui .dsg-corner-header {
+  background-color: hsl(var(--muted) / 0.3) !important;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.dy-admin-ui .dsg-cell {
+  font-size: 13px !important;
+  color: hsl(var(--foreground)) !important;
+}
+
+.dy-admin-ui .dsg-input {
+  font-family: var(--font-sans) !important;
+  font-size: 13px !important;
+  color: hsl(var(--foreground)) !important;
+  padding: 0 8px !important;
+}
+
+.dy-admin-ui .dsg-container {
+  border: solid 1px hsl(var(--border) / 0.8) !important;
+  border-top: none !important;
+  border-left: none !important;
+  cursor: cell !important;
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+  user-select: none !important;
+  box-sizing: border-box !important;
+  color: hsl(var(--foreground)) !important;
+  background: hsl(var(--card)) !important;
+  position: relative !important;
+  width: 100% !important;
+  overflow: auto !important;
+  will-change: transform !important;
+  direction: ltr !important;
+}
+
+
+
+.dy-admin-ui .dsg-container .dsg-add-row {
+  background: hsl(var(--card)) !important;
+}
+
+/* Bootstrap splash animations (see AdminSplash). */
+@keyframes dy-splash-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes dy-splash-slide {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(340%); }
 }

@@ -7,6 +7,7 @@ dist
 .turbo
 build
 out
+.next
 
 # Local development
 .env
@@ -28,3 +29,4 @@ apps/public/uploads
 
 # Types
 dyrected-types.d.ts
+.vercel

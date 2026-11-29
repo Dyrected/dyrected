@@ -1,0 +1,23 @@
+{
+  "id": "tenant-scoped-access",
+  "title": "Scope content to the current workspace",
+  "description": "Stamp a workspace identifier onto new records and filter reads and writes to that tenant boundary.",
+  "problem": "Users should only see or manage records that belong to their current workspace or organization.",
+  "summary": "Use collection access rules and a create-time hook to keep each tenant's data isolated from the others.",
+  "category": "access-control",
+  "runtime": "self-hosted",
+  "runtimeNotes": "Uses function-based access rules and beforeChange tenant stamping for app-user workspaces.",
+  "intents": [
+    "add multi-tenant access control",
+    "scope records to a workspace",
+    "keep organizations isolated",
+    "limit data by tenant"
+  ],
+  "concepts": ["access", "beforeChange", "tenant isolation"],
+  "canonicalDocs": [
+    "/docs/examples-and-recipes/application-patterns/access-control",
+    "/docs/model-content/content-rules/access-control/collections",
+    "/docs/deployment-and-operations/server-runtime/hooks/collections"
+  ],
+  "requires": []
+}

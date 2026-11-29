@@ -1,0 +1,615 @@
+---
+title: Overview
+description: Learn what lives in `dyrected.config.ts` and how the root config shapes your content model, admin, and runtime.
+---
+
+Your `dyrected.config.ts` is the source of truth for a Dyrected project. It defines the content model, the admin shape, the infrastructure adapters, and the runtime rules Dyrected uses to generate APIs and editing surfaces.
+
+If you only remember one thing from this section, make it this: most Dyrected setup decisions flow from one typed config object.
+
+## What the config controls
+
+The root config brings together a few major areas:
+
+- `collections` for repeatable content
+- `globals` for singleton content
+- `db`, `storage`, and `image` for self-hosted infrastructure
+- `admin` and `adminAuth` for dashboard behavior
+- `logger` for the root Pino logger
+- `observability` for request logging, redaction, sampling, tracing, metrics, and transports
+- `email`, `redis`, `events`, and `cors` for runtime services
+- `tasks` for recurring [background tasks](/docs/deployment-and-operations/server-runtime/tasks)
+
+In self-hosted projects, you usually provide adapters and secrets yourself. In Dyrected Cloud, Dyrected provides the backend infrastructure for you, including the database, storage, and API hosting. Your content model still starts from the same config shape.
+
+## A minimal config
+
+Start with the smallest useful shape and grow from there:
+
+```ts
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
+
+export default defineConfig({
+  db: postgresAdapter({ url: process.env.DATABASE_URL! }),
+  collections: [],
+  globals: [],
+})
+```
+
+This file is typed, so your editor can guide you while you add collections, globals, hooks, and admin options.
+
+As your project grows, you can keep collections and globals in separate files and import them into `dyrected.config.ts`. The root config stays the place where everything is assembled.
+
+## Collections and globals come first
+
+Most Dyrected projects begin by deciding what belongs in `collections` and what belongs in `globals`.
+
+- Use a collection when the content has many entries, like posts, products, users, or submissions.
+- Use a global when the content has one shared document, like navigation, site settings, or footer content.
+
+That content model then drives the generated admin UI, the REST API, and the SDK types.
+
+## Common top-level keys
+
+### `collections`
+
+Collections define repeatable documents with shared fields, hooks, access rules, and admin options.
+
+See [Collections](/docs/model-content/configuration/collections).
+
+### `globals`
+
+Globals define singleton documents such as navigation, SEO defaults, or theme settings.
+
+See [Globals](/docs/model-content/configuration/globals).
+
+### `db`
+
+The `db` key connects Dyrected to a database adapter in self-hosted projects. The adapter you choose depends on your deployment target and infrastructure.
+
+### `storage`
+
+Use `storage` when you have upload-enabled collections and need Dyrected to persist files.
+
+### `admin`
+
+The top-level `admin` config controls branding and metadata for the dashboard. Collection- and global-level `admin` options control sidebar behavior, labels, previews, and list presentation.
+
+### `adminAuth`
+
+Use `adminAuth` when you need to control how people log in to the dashboard itself. This is separate from collection-level `auth: true`, which powers application authentication.
+
+### `email`
+
+The `email` config wires transactional messages such as invites, password resets, and password-changed security notifications to your provider. In practice, treat it as required before any production handoff that depends on auth email.
+
+### `logger`
+
+Use `logger` when you want to control the root Pino logger Dyrected writes into.
+
+See [Logging and Observability](/docs/deployment-and-operations/infrastructure/logging).
+
+### `observability`
+
+Use `observability` for request logs, request-body capture, redaction, sampling, tracing, metrics, and Dyrected-managed transports.
+
+See [Logging and Observability](/docs/deployment-and-operations/infrastructure/logging).
+
+### `cors`
+
+Use `cors` to allow browser requests from the origins that should be able to call your Dyrected API.
+
+## Practical rules
+
+- Keep collection slugs, global slugs, and persisted field names stable once content exists.
+- Keep provider credentials in environment variables, not in the config source.
+- Treat config changes like application changes, because they affect data shape, API behavior, and editor workflows.
+- Prefer small, reviewable config edits instead of large schema rewrites.
+
+## Where to go next
+
+- Read [Collections](/docs/model-content/configuration/collections) when the content has many entries.
+- Read [Globals](/docs/model-content/configuration/globals) when the content should exist once.
+- Read [Environment Variables](/docs/deployment-and-operations/infrastructure/environment-variables) before wiring secrets and framework-specific URLs.
+- Go back to [Concepts](/docs/model-content/concepts) if you want the high-level mental model first.
+
+## Generated reference
+
+The contracts below are generated from the public `@dyrected/core` exports by `@dyrected/knowledge`, so their signatures stay in sync with the package you install. Use the prose above to learn how the config works, and use this region as the exact source of truth for `DyrectedConfig` and admin options. The `CollectionConfig` and `GlobalConfig` contracts live on their own pages.
+
+{/* GENERATED:REFERENCE-CONFIGURATION:START */}
+## AdminConfig
+
+Branding and metadata options for the Dyrected Admin UI.
+
+```ts
+export interface AdminConfig {
+  /**
+   * Custom navigation layout for the admin sidebar.
+   * If omitted, all collections and globals appear in default sections.
+   */
+  navigation?: DefineWorkspaceOptions[];
+  /** Optional custom landing page slug replacing the dashboard as the root view. */
+  homePage?: string;
+  /** Custom component slots around the built-in dashboard. */
+  components?: AdminDashboardComponentSlots;
+  branding?: {
+    /**
+     * The name editors know your product by, for example `"Acme Studio"`.
+     *
+     * This is the one place to set it. It is used in the browser tab title, the
+     * sign-in screens, the sidebar (when no logo is set), transactional emails,
+     * the API documentation page and the AI assistant. When omitted, Dyrected
+     * falls back to {@link logoText}, then to the name in `meta.titleSuffix`, and
+     * finally shows no product name at all. It never falls back to "Dyrected".
+     * @example 'Acme Studio'
+     */
+    appName?: string;
+    /** Full logo image shown in the expanded sidebar. URL or imported image asset. */
+    logo?: string;
+    /**
+     * Logo variant for dark mode, used wherever {@link logo} is shown (sidebar and
+     * sign-in screens). When omitted, {@link logo} is used in both themes.
+     */
+    logoDark?: string;
+    /**
+     * Accessible description of the logo image (its `alt` text). Defaults to the
+     * resolved app name.
+     */
+    logoAlt?: string;
+    /**
+     * Hide the "Dyrected CMS" credit shown at the bottom of the sign-in and
+     * first-user screens.
+     * @default false
+     */
+    hidePoweredBy?: boolean;
+    /** Compact logo mark used in the collapsed sidebar state. */
+    logoMark?: string;
+    /** Text alternative or addition to the logo image. */
+    logoText?: string;
+    /**
+     * Brand colour used for committed, filled actions — Save, Create, Upload —
+     * and active/selected states. Accepts a hex string, a named colour
+     * (`amber`, `lime`, `violet`, `green`, `blue`, `red`, `purple`, `orange`),
+     * or a raw HSL triplet (`"217 91% 60%"`). Applied in both light and dark mode.
+     *
+     * This is one half of the two-colour brand model. Use {@link accentColor}
+     * for links and navigation accents. If you only set `primaryColor`, it is
+     * reused for accents too, matching the single-brand-colour look.
+     * @example '#6366f1'
+     * @example 'blue'
+     * @example 'hsl(240 50% 60%)'
+     */
+    primaryColor?: string;
+    /**
+     * Brand colour used for links, active navigation details, hover text, and
+     * focus rings — the "accent" half of the two-colour brand model, mapped to
+     * the admin's `--intelligence` token. Accepts the same formats as
+     * {@link primaryColor} and applies in both light and dark mode.
+     *
+     * Set this when your brand has a distinct link/accent colour separate from
+     * your primary action colour. When omitted, accents fall back to
+     * `primaryColor` (if set) or the built-in default.
+     * @example '#8b5cf6'
+     * @example 'violet'
+     */
+    accentColor?: string;
+    /**
+     * Colour for links and accent text, for brands that want a specific one. Accepts the same
+     * formats as {@link primaryColor}.
+     *
+     * You usually do not need this. By default the admin picks the first of the accent and
+     * primary colours that is readable as text on the theme's background, and darkens or lightens
+     * it slightly (keeping its hue) when neither is, so a neon brand colour still gives legible links.
+     * A colour set here is used the same way: as it is when readable, adjusted when not.
+     * @example '#0057d9'
+     */
+    linkColor?: string;
+    /**
+     * How the sidebar uses your brand colour.
+     *
+     * - `"neutral"` (default): a plain card-coloured sidebar.
+     * - `"tinted"`: a pale tint of your accent colour, with normal dark text.
+     * - `"brand"`: your accent colour as the sidebar background, with white or near-black text
+     *   chosen automatically so it stays readable. The active item keeps the primary colour, so the
+     *   page reads as a neutral content area, a branded sidebar, and a primary colour for actions.
+     *
+     * When the primary and accent are the same colour, the active item switches to the sidebar's text
+     * colour so it still stands out.
+     * @default 'neutral'
+     */
+    sidebar?: "neutral" | "tinted" | "brand";
+    /**
+     * Corner roundness of cards, inputs and buttons. A preset (`"none"`, `"sm"`, `"md"`, `"lg"`,
+     * `"xl"`) or any CSS length such as `"6px"` or `"0.4rem"`. Presets are 0, 0.25, 0.5, 0.75 and 1rem.
+     * An invalid value is ignored and shown as a configuration warning.
+     * @default 'md'
+     */
+    radius?: "none" | "sm" | "md" | "lg" | "xl" | (string & {});
+    /**
+     * How much room the admin gives its content: `"compact"` (about 15% tighter), `"comfortable"`
+     * (default) or `"spacious"` (about 15% roomier). It scales the padding of table rows, sidebar
+     * items and cards. Type size is not affected.
+     * @default 'comfortable'
+     */
+    density?: "compact" | "comfortable" | "spacious";
+    /** Browser tab favicon URL. */
+    favicon?: string;
+    /** Font family for body and UI text. Must be loaded separately. */
+    fontSans?: string;
+    /** Font family for headings. Must be loaded separately. */
+    fontSerif?: string;
+  };
+  meta?: {
+    /**
+     * String appended to every Admin page's `<title>`, for example `'- Acme Studio'`.
+     *
+     * When omitted it is derived from `branding.appName` (as `- <appName>`), so most
+     * projects only need to set the app name. If no name is configured anywhere the
+     * title has no suffix.
+     */
+    titleSuffix?: string;
+  };
+  /**
+   * Switches for parts of the admin that are aimed at developers rather than editors.
+   * Turn them off when you ship the admin to clients under your own brand.
+   */
+  features?: {
+    /**
+     * Show the "System Info & Updates" panel (version, update notices, upgrade command).
+     * The panel is only ever shown to administrators.
+     * @default true
+     */
+    systemInfo?: boolean;
+    /**
+     * Show the "Set up" screen that generates an AI prompt for wiring a website to this CMS.
+     * @default true
+     */
+    setupPrompt?: boolean;
+  };
+  /**
+   * Where help links in the admin point.
+   */
+  links?: {
+    /**
+     * Documentation URL used by "Help" and "Docs" links. Set to `false` to hide them.
+     * @default 'https://docs.dyrected.com'
+     */
+    docs?: string | false;
+  };
+  /**
+   * Overrides for the user-facing wording of the admin. Every key is optional; missing
+   * keys use the built-in text. `{appName}` in a value is replaced with the resolved app name.
+   *
+   * @example
+   * strings: {
+   *   'auth.signIn.title': 'Welcome to {appName}',
+   *   'auth.signIn.subtitle': 'Sign in to manage your content.',
+   * }
+   */
+  strings?: AdminStrings;
+  /**
+   * The canonical/base URL of the frontend website for links and iframe live previews.
+   */
+  siteUrl?: string;
+  /**
+   * Public URL of the Admin UI, used for links in invite and password-reset emails.
+   * Falls back to the `DYRECTED_ADMIN_URL` env var, then the page the admin is running on,
+   * then `/admin` (resolved against the request origin).
+   */
+  adminUrl?: string;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>navigation</code> (optional) | Custom navigation layout for the admin sidebar. If omitted, all collections and globals appear in default sections. |
+| <code>homePage</code> (optional) | Optional custom landing page slug replacing the dashboard as the root view. |
+| <code>components</code> (optional) | Custom component slots around the built-in dashboard. |
+| <code>branding</code> (optional) |  |
+| <code>meta</code> (optional) |  |
+| <code>features</code> (optional) | Switches for parts of the admin that are aimed at developers rather than editors. Turn them off when you ship the admin to clients under your own brand. |
+| <code>links</code> (optional) | Where help links in the admin point. |
+| <code>strings</code> (optional) | Overrides for the user-facing wording of the admin. Every key is optional; missing keys use the built-in text. &#96;&#123;appName&#125;&#96; in a value is replaced with the resolved app name. |
+| <code>siteUrl</code> (optional) | The canonical/base URL of the frontend website for links and iframe live previews. |
+| <code>adminUrl</code> (optional) | Public URL of the Admin UI, used for links in invite and password-reset emails. Falls back to the &#96;DYRECTED_ADMIN_URL&#96; env var, then the page the admin is running on, then &#96;/admin&#96; (resolved against the request origin). |
+
+
+## AggregateArgs
+
+The arguments passed to `DatabaseAdapter.aggregate`.
+
+```ts
+export interface AggregateArgs {
+  /** Collection slug. */
+  collection: string;
+  /** Named aggregate operations to compute. */
+  aggregates: AggregateInput;
+  /** Optional field to group the aggregates by. */
+  groupBy?: string;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>collection</code> (required) | Collection slug. |
+| <code>aggregates</code> (required) | Named aggregate operations to compute. |
+| <code>groupBy</code> (optional) | Optional field to group the aggregates by. |
+
+
+## AggregateOperation
+
+A single named aggregate request — either a count, distinct count, distinct values, or numeric operation.
+
+```ts
+export type AggregateOperation =
+  | CountOperation
+  | DistinctCountOperation
+  | DistinctValuesOperation
+  | NumericOperation;
+```
+
+
+## AggregateResult
+
+The result returned by `DatabaseAdapter.aggregate`.
+
+For scalar aggregates, every named key maps to a `number | null` or `any[]` (for distinct).
+When `groupBy` is used, returns a breakdown per group.
+
+```ts
+export type AggregateResult = Record<string, any>;
+```
+
+
+## DyrectedConfig
+
+The root configuration object passed to `createDyrectedApp`.
+
+This is the single source of truth for your entire Dyrected instance —
+collections, globals, database adapter, storage, email, and more.
+
+```ts
+export interface DyrectedConfig<
+  TUser extends AuthenticatedUser = AuthenticatedUser,
+> {
+  /**
+   * Reusable block definitions that `blocks` fields can reference by slug via
+   * `blockReferences`.
+   */
+  blocks?: Block[];
+
+  /** Collection definitions. Each collection maps to a database table/collection. */
+  collections: CollectionConfig<any>[];
+
+  /** Global (singleton) definitions. Each global maps to a single document. */
+  globals: GlobalConfig<any>[];
+
+  /**
+   * The database adapter. Required for all data operations.
+   * @see DatabaseAdapter
+   */
+  db?: DatabaseAdapter;
+
+  /**
+   * The storage adapter for file uploads.
+   * Required when any collection has `upload: true`.
+   * @see StorageAdapter
+   */
+  storage?: StorageAdapter;
+
+  /**
+   * The image processing service. Required when any upload collection
+   * defines `imageSizes`.
+   * @see ImageService
+   */
+  image?: ImageService;
+
+  /**
+   * Media management, dynamic transformations, and transformation preset configurations.
+   */
+  media?: {
+    /** Whether to restrict dynamic transformations to registered preset keys in production. */
+    restrictTransforms?: boolean;
+    /** Named transformation presets available via `?key=name`. */
+    presets?: Record<string, ImageTransformOptions>;
+  };
+
+  /**
+   * Runtime logger configuration. Accepts either logger options/destination or
+   * a fully-instantiated Pino logger.
+   */
+  logger?: DyrectedLoggerConfig;
+
+  /**
+   * Request logging, redaction, sampling, tracing, metrics, and transport
+   * configuration for the Dyrected server runtime.
+   */
+  observability?: DyrectedObservabilityConfig;
+
+  /** Admin UI branding and metadata. */
+  admin?: AdminConfig;
+
+  /**
+   * Deployment-level authentication strategy for the CMS dashboard (`/admin`).
+   * This is separate from collection-level `auth: true`, which continues to
+   * power application/customer auth independently.
+   */
+  adminAuth?: AdminAuthConfig;
+
+  /**
+   * Named access policies available to collection, global, and field access
+   * rules via `{ policy: 'name' }`.
+   *
+   * A policy can be a **function** (full server logic, evaluated to a static
+   * boolean when serialized for the admin panel) or a **Jexl string** (or
+   * boolean). String policies are inlined when the schema is sent to the admin,
+   * so the admin panel evaluates them live against the current form — the same
+   * way it evaluates inline Jexl rules.
+   */
+  accessPolicies?: Record<
+    string,
+    AccessPolicyResolver<Record<string, unknown>, TUser> | string | boolean
+  >;
+
+  /**
+   * Email transport configuration. Required for welcome emails, password
+   * resets, and invite links.
+   *
+   * @example
+   * email: {
+   *   from: 'no-reply@myapp.com',
+   *   send: async ({ to, subject, html }) => {
+   *     await resend.emails.send({ from, to, subject, html })
+   *   },
+   * }
+   */
+  email?: {
+    /** The `From` address for all outbound emails. */
+    from: string;
+
+    /**
+     * Whether admins can edit email templates via the Admin UI.
+     * Defaults to true.
+     */
+    adminEditable?: boolean;
+
+    /** The send function. Wire in any email provider (Resend, SendGrid, SES, Seamailer, Postmark, etc.). */
+    send: (args: OutboundEmail) => Promise<void>;
+
+    /** Global default email templates. */
+    templates?: {
+      welcome?: (args: EmailTemplateArgs<{ email: string }>) => EmailTemplateResult;
+      invite?: (args: EmailTemplateArgs<{
+        token: string;
+        invitedByEmail?: string;
+        url?: string;
+        data?: Record<string, unknown>;
+      }>) => EmailTemplateResult;
+      resetPassword?: (
+        args: EmailTemplateArgs<{ token: string; url?: string }>
+      ) => EmailTemplateResult;
+      passwordChanged?: (
+        args: EmailTemplateArgs<{ email: string }>
+      ) => EmailTemplateResult;
+    };
+
+    /**
+     * Additional transactional email purposes beyond the built-in auth lifecycle events.
+     * Each entry appears as a selectable option in the Admin UI email template editor,
+     * allowing admins to manage and test templates for business domain events
+     * (e.g. order confirmations, booking reminders, webhook notifications).
+     *
+     * @example
+     * email: {
+     *   purposes: [
+     *     { label: "Order Confirmation", value: "order_confirmation" },
+     *     { label: "Booking Reminder", value: "booking_reminder" },
+     *   ],
+     * }
+     */
+    purposes?: Array<{ label: string; value: string }>;
+  };
+
+  /**
+   * Redis connection URL. Required for distributed caching of dynamic option
+   * resolvers and other server-side caches in multi-instance deployments.
+   *
+   * @example
+   * redis: { url: process.env.REDIS_URL }
+   */
+  redis?: {
+    url: string;
+  };
+
+  /**
+   * Background tasks. Define each with `defineTask`, then run them with
+   * `createTaskRunner(config)`.
+   */
+  tasks?: TaskConfig[];
+
+  /** Durable lifecycle-event delivery configuration. */
+  events?: {
+    handlers: LifecycleEventHandler[];
+
+    /** Maximum delivery attempts before an event remains failed. Defaults to 8. */
+    maxAttempts?: number;
+
+    /** Initial exponential-backoff delay in milliseconds. Defaults to 1000. */
+    retryDelayMs?: number;
+  };
+
+  /**
+   * Cross-Origin Resource Sharing (CORS) configuration.
+   * List all origins that are allowed to call the Dyrected API.
+   *
+   * @example
+   * cors: { origins: ['https://myapp.com', 'https://www.myapp.com'] }
+   */
+  cors?: {
+    origins: string[];
+  };
+
+  /**
+   * App-level HTTP request rate limiting.
+   *
+   * Similar to Payload's `rateLimit` option, this counts requests by client IP
+   * over a rolling time window and returns `429` responses once the limit is
+   * exhausted.
+   */
+  rateLimit?: RateLimitConfig;
+
+  /**
+   * Callback to dynamically fetch additional collections and globals for a
+   * given site ID at request time. Used in multi-tenant deployments where each
+   * site has its own schema stored in the database.
+   */
+  onSchemaFetch?: (siteId: string) => Promise<{
+    blocks?: Block[];
+    collections?: CollectionConfig<any>[];
+    globals?: GlobalConfig<any>[];
+    accessPolicies?: Record<
+      string,
+      AccessPolicyResolver<Record<string, unknown>, TUser> | string | boolean
+    >;
+    admin?: AdminConfig;
+    adminAuth?: AdminAuthConfig;
+  }>;
+
+  /**
+   * AI Assistant and LLM tools configuration.
+   */
+  ai?: AIConfig;
+
+  /**
+   * App-wide trash & retention configuration.
+   */
+  trash?: AppTrashConfig;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>blocks</code> (optional) | Reusable block definitions that &#96;blocks&#96; fields can reference by slug via &#96;blockReferences&#96;. |
+| <code>collections</code> (required) | Collection definitions. Each collection maps to a database table/collection. |
+| <code>globals</code> (required) | Global (singleton) definitions. Each global maps to a single document. |
+| <code>db</code> (optional) | The database adapter. Required for all data operations.  See: DatabaseAdapter |
+| <code>storage</code> (optional) | The storage adapter for file uploads. Required when any collection has &#96;upload: true&#96;.  See: StorageAdapter |
+| <code>image</code> (optional) | The image processing service. Required when any upload collection defines &#96;imageSizes&#96;.  See: ImageService |
+| <code>media</code> (optional) | Media management, dynamic transformations, and transformation preset configurations. |
+| <code>logger</code> (optional) | Runtime logger configuration. Accepts either logger options/destination or a fully-instantiated Pino logger. |
+| <code>observability</code> (optional) | Request logging, redaction, sampling, tracing, metrics, and transport configuration for the Dyrected server runtime. |
+| <code>admin</code> (optional) | Admin UI branding and metadata. |
+| <code>adminAuth</code> (optional) | Deployment-level authentication strategy for the CMS dashboard (&#96;/admin&#96;). This is separate from collection-level &#96;auth: true&#96;, which continues to power application/customer auth independently. |
+| <code>accessPolicies</code> (optional) | Named access policies available to collection, global, and field access rules via &#96;&#123; policy: 'name' &#125;&#96;.  A policy can be a **function** (full server logic, evaluated to a static boolean when serialized for the admin panel) or a **Jexl string** (or boolean). String policies are inlined when the schema is sent to the admin, so the admin panel evaluates them live against the current form — the same way it evaluates inline Jexl rules. |
+| <code>email</code> (optional) | Email transport configuration. Required for welcome emails, password resets, and invite links. |
+| <code>redis</code> (optional) | Redis connection URL. Required for distributed caching of dynamic option resolvers and other server-side caches in multi-instance deployments. |
+| <code>tasks</code> (optional) | Background tasks. Define each with &#96;defineTask&#96;, then run them with &#96;createTaskRunner(config)&#96;. |
+| <code>events</code> (optional) | Durable lifecycle-event delivery configuration. |
+| <code>cors</code> (optional) | Cross-Origin Resource Sharing (CORS) configuration. List all origins that are allowed to call the Dyrected API. |
+| <code>rateLimit</code> (optional) | App-level HTTP request rate limiting.  Similar to Payload's &#96;rateLimit&#96; option, this counts requests by client IP over a rolling time window and returns &#96;429&#96; responses once the limit is exhausted. |
+| <code>onSchemaFetch</code> (optional) | Callback to dynamically fetch additional collections and globals for a given site ID at request time. Used in multi-tenant deployments where each site has its own schema stored in the database. |
+| <code>ai</code> (optional) | AI Assistant and LLM tools configuration. |
+| <code>trash</code> (optional) | App-wide trash &amp; retention configuration. |
+{/* GENERATED:REFERENCE-CONFIGURATION:END */}

@@ -4,20 +4,27 @@ import { createDyrectedApp } from "@dyrected/core/server";
 import { useRuntimeConfig } from "#imports";
 
 let app: any;
+let lastVersion = 0;
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig().dyrected;
-  if (!app) {
+  const currentVersion = (globalThis as any).__dyrected_config_version || 0;
+
+  if (!app || currentVersion !== lastVersion) {
+    lastVersion = currentVersion;
     let dyrectedConfig = { ...config };
-    
+
     // Merge from global config if available
     if ((globalThis as any).__dyrected_config) {
       const gConfig = (globalThis as any).__dyrected_config;
-      console.log("[dyrected/nuxt] raw __dyrected_config:", gConfig);
-      console.log("[dyrected/nuxt] raw __dyrected_config keys:", Object.keys(gConfig || {}));
-      console.log("[dyrected/nuxt] raw __dyrected_config default keys:", Object.keys(gConfig?.default || {}));
-      const configObj = (gConfig.default && (gConfig.default.collections || gConfig.default.globals || gConfig.default.db)) ? gConfig.default : gConfig;
-      console.log("[dyrected/nuxt] chosen configObj keys:", Object.keys(configObj || {}));
+      // console.log("[dyrected/nuxt] raw __dyrected_config:", gConfig);
+      // console.log("[dyrected/nuxt] raw __dyrected_config keys:", Object.keys(gConfig || {}));
+      // console.log("[dyrected/nuxt] raw __dyrected_config default keys:", Object.keys(gConfig?.default || {}));
+      const configObj =
+        gConfig.default && (gConfig.default.collections || gConfig.default.globals || gConfig.default.db)
+          ? gConfig.default
+          : gConfig;
+      // console.log("[dyrected/nuxt] chosen configObj keys:", Object.keys(configObj || {}));
       dyrectedConfig = { ...dyrectedConfig, ...configObj };
     }
 
@@ -28,8 +35,8 @@ export default defineEventHandler(async (event) => {
     if (!dyrectedConfig.storage || typeof (dyrectedConfig.storage as any).upload !== "function") {
       dyrectedConfig.storage = (globalThis as any).__dyrected_storage;
     }
-    console.log("[dyrected/nuxt] Final dyrectedConfig keys:", Object.keys(dyrectedConfig));
-    console.log("[dyrected/nuxt] Initializing app. DB:", !!dyrectedConfig.db, "Storage:", !!dyrectedConfig.storage);
+    // console.log("[dyrected/nuxt] Final dyrectedConfig keys:", Object.keys(dyrectedConfig));
+    // console.log("[dyrected/nuxt] Initializing app. DB:", !!dyrectedConfig.db, "Storage:", !!dyrectedConfig.storage);
     app = await createDyrectedApp(dyrectedConfig);
   }
 
@@ -84,8 +91,11 @@ export default defineEventHandler(async (event) => {
   });
 
   const response = await app.fetch(request);
-  const responseData = await response.clone().json().catch(() => null);
-  
+  const responseData = await response
+    .clone()
+    .json()
+    .catch(() => null);
+
   if (process.env.DEBUG_DYRECTED) {
     console.log(`[dyrected/api] ${method} ${path} ${response.status}`);
     if (responseData) {

@@ -1,9 +1,53 @@
-import type { Context } from 'hono';
-import type { CollectionConfig } from '../types/index.js';
-import type { DyrectedContext } from '../app.js';
-import { PopulationService } from '../services/population.service.js';
-import { DefaultsService } from '../services/defaults.service.js';
-import { AuditService } from '../services/audit.service.js';
+import type { Context } from "hono";
+import type { ActionConfig, AuthenticatedUser, BaseDocument, CollectionConfig, DatabaseAdapter } from "../types/index.js";
+import type { DyrectedContext } from "../app.js";
+import type { HookRequestContext } from "../types/request.js";
+import { PopulationService } from "../services/population.service.js";
+import { DefaultsService } from "../services/defaults.service.js";
+import { AuditService } from "../services/audit.service.js";
+import { hashPassword, verifyPassword } from "../auth/password.js";
+import { revokeAllAuthSessions } from "../auth/sessions.js";
+import {
+  runCollectionHooks,
+  executeFieldBeforeChange,
+  executeFieldAfterRead,
+} from "../utils/hooks.js";
+import { createReadonlyDb } from "../utils/readonly-db.js";
+import { assertImmutableFieldsUnchanged, normalizeMoneyFields } from "../utils/field-integrity.js";
+import {
+  validateUpload,
+  generateUniqueUploadFilename,
+} from "../utils/upload-validation.js";
+import { resolveAccess } from "../auth/access.js";
+import { getAdminAuthCollection, isUserAdmin } from "../utils/admin-auth.js";
+import { buildCollectionSearchWhere } from "../utils/collection-search.js";
+import { resolveAllCollectionViews } from "../utils/navigation.js";
+import {
+  applyFieldReadAccess,
+  applyFieldWriteAccess,
+  mergeWhereConstraint,
+  resolveBooleanAccess,
+  resolveCollectionAccess,
+  toHookRequestContext,
+} from "../utils/access-control.js";
+import { resolveActionMutation } from "../utils/action-mutation.js";
+import { generateDocumentId } from "../utils/id.js";
+import { TRASH_COLLECTION, getTrashEntryId, resolveDocumentTitle, resolveTrashConfig } from "../trash.js";
+import {
+  WORKFLOW_HISTORY_COLLECTION,
+  createWorkflowDocument,
+  canViewWorkflowDraft,
+  initializeWorkflowDocument,
+  materializeWorkflowDocument,
+  publishedStateName,
+  saveWorkflowDraft,
+  transitionWorkflow,
+} from "../workflows.js";
+import { getRequestLogger } from "../observability.js";
+import { evaluateDetailComputed } from "../detail.js";
+import { RAGService } from "../services/rag/rag.service.js";
+import { HTTPException } from "hono/http-exception";
+import { getAllowedSitesForUser, resolveAuthorizedSiteId } from "../utils/tenant.js";
 
 export class CollectionController {
   private collection: CollectionConfig;
@@ -12,18 +56,178 @@ export class CollectionController {
     this.collection = collection;
   }
 
-  async find(c: Context<DyrectedContext>) {
-    const config = c.get('config');
-    const db = config.db;
-    if (!db) return c.json({ message: 'Database not configured' }, 500);
+  private checkTenantAccess(c: Context<DyrectedContext>): { ok: boolean; response?: any } {
+    let siteId: string | undefined;
+    try {
+      const hasSiteHeader = Boolean(c.req.header("X-Site-Id") || c.get("siteId"));
+      const allowedSites = getAllowedSitesForUser(c.get("user"), c.get("authTokenPayload"));
+      if (hasSiteHeader || (allowedSites && allowedSites.length > 0)) {
+        siteId = resolveAuthorizedSiteId(c);
+      }
+    } catch (err: any) {
+      if (err instanceof HTTPException) {
+        return {
+          ok: false,
+          response: c.json({ error: true, message: err.message }, err.status as any),
+        };
+      }
+      throw err;
+    }
 
-    const limit = Number(c.req.query('limit')) || 10;
-    const page = Number(c.req.query('page')) || 1;
-    const depth = c.req.query('depth') !== undefined ? Number(c.req.query('depth')) : 2;
-    const sort = c.req.query('sort') || undefined;
+    if (this.collection.siteId && !this.collection.shared) {
+      if (!siteId || this.collection.siteId !== siteId) {
+        return {
+          ok: false,
+          response: c.json(
+            { error: true, message: `Collection "${this.collection.slug}" not found in project.` },
+            404,
+          ),
+        };
+      }
+    }
+
+    return { ok: true };
+  }
+
+  private getDelegatedProvider(c: Context<DyrectedContext>) {
+    const config = c.get("config");
+    const authCollection = getAdminAuthCollection(config);
+    if (!authCollection || this.collection.slug !== authCollection.slug) {
+      return null;
+    }
+    return config.adminAuth?.providers?.find((p: any) => p.members) || null;
+  }
+
+  private toHookRequestContext(
+    c: Context<DyrectedContext>,
+  ): HookRequestContext {
+    return toHookRequestContext(c.req);
+  }
+
+  private sanitizeDoc(doc: any): any {
+    if (!doc || typeof doc !== "object") return doc;
+    if (this.collection.auth) {
+      const {
+        password: _p,
+        salt: _s,
+        resetPasswordToken: _rpt,
+        resetPasswordExpires: _rpe,
+        loginAttempts: _la,
+        lockUntil: _lu,
+        ...safeDoc
+      } = doc;
+      return safeDoc;
+    }
+    return doc;
+  }
+
+  private async evaluateAccess(
+    c: Context<DyrectedContext>,
+    action: "read" | "create" | "update" | "delete" | "restore",
+    options: {
+      id?: string;
+      doc?: Record<string, unknown> | null;
+      data?: Record<string, unknown>;
+    } = {},
+  ) {
+    const config = c.get("config");
+    const rule =
+      action === "restore"
+        ? (this.collection.access as any)?.restore ?? this.collection.access?.delete
+        : this.collection.access?.[action];
+    return resolveCollectionAccess(
+      config,
+      this.collection.slug,
+      action as any,
+      rule,
+      {
+        id: options.id,
+        user: c.get("user"),
+        req: this.toHookRequestContext(c),
+        doc: options.doc ?? undefined,
+        data: options.data,
+      },
+    );
+  }
+
+  async find(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    const provider = this.getDelegatedProvider(c);
+    if (provider && provider.members?.list) {
+      const hookReq = this.toHookRequestContext(c);
+      const limit = Number(c.req.query("limit")) || 10;
+      const page = Number(c.req.query("page")) || 1;
+      const sort = c.req.query("sort") || undefined;
+      const search = c.req.query("search") || undefined;
+      let where: any = undefined;
+      const whereRaw = c.req.query("where");
+      if (whereRaw) {
+        try {
+          where = JSON.parse(decodeURIComponent(whereRaw));
+        } catch {}
+      }
+
+      const searchWhere = await buildCollectionSearchWhere({
+        collection: this.collection,
+        search,
+        db: createReadonlyDb(db),
+        collections: config.collections,
+      });
+      if (searchWhere) {
+        where = mergeWhereConstraint(where, searchWhere);
+      }
+
+      const paginatedResult = await provider.members.list({
+        limit,
+        page,
+        sort,
+        where,
+        req: hookReq,
+      });
+      const mappedDocs = [];
+      for (const m of paginatedResult.docs) {
+        let localId = m.id;
+        const localDoc = await db.find({
+          collection: this.collection.slug,
+          where: m.id
+            ? { externalSubject: { equals: m.id } }
+            : { email: { equals: m.email } },
+          limit: 1,
+        });
+        if (localDoc.docs[0]) {
+          localId = localDoc.docs[0].id;
+        }
+        mappedDocs.push({
+          ...m,
+          id: localId,
+          externalSubject: m.id,
+        });
+      }
+      return c.json({
+        ...paginatedResult,
+        docs: mappedDocs,
+      });
+    }
+
+    const readonlyDb = createReadonlyDb(db);
+    // Cap the page size so a caller can't request an unbounded result set.
+    const limit = Math.min(Number(c.req.query("limit")) || 10, 100);
+    const page = Number(c.req.query("page")) || 1;
+    // Default relationship depth is 1, matching the SDK default.
+    const depth =
+      c.req.query("depth") !== undefined ? Number(c.req.query("depth")) : 1;
+    const sort = c.req.query("sort") || undefined;
+    const search = c.req.query("search") || undefined;
+    const user = c.get("user");
 
     let where: any = undefined;
-    const whereRaw = c.req.query('where');
+    const whereRaw = c.req.query("where");
     if (whereRaw) {
       try {
         where = JSON.parse(decodeURIComponent(whereRaw));
@@ -32,17 +236,111 @@ export class CollectionController {
       }
     }
 
+    if (where) {
+      if (this.collection.admin?.filterable === false) {
+        where = undefined;
+      } else {
+        const { sanitizeWhereClause } =
+          await import("../utils/where-sanitizer.js");
+        where = sanitizeWhereClause(where, this.collection.fields);
+        // If where ends up being an empty object after sanitization, drop it
+        if (Object.keys(where).length === 0) {
+          where = undefined;
+        }
+      }
+    }
+
+    const searchWhere = await buildCollectionSearchWhere({
+      collection: this.collection,
+      search,
+      db: readonlyDb,
+      collections: config.collections,
+    });
+    if (searchWhere) {
+      where = mergeWhereConstraint(where, searchWhere);
+    }
+
+    // Run beforeRead collection hook
+    const beforeReadResult = await runCollectionHooks(
+      this.collection.hooks?.beforeRead,
+      {
+        req: c.req,
+        query: where,
+        user,
+        db: readonlyDb,
+      },
+      {
+        surface: "collection.beforeRead",
+        path: `collection:${this.collection.slug}.hooks.beforeRead`,
+      },
+    );
+    if (beforeReadResult !== undefined) {
+      where = beforeReadResult;
+    }
+
+    // Workflow drafts are never visible to unauthenticated readers. The public
+    // response is materialized from the last promoted snapshot below.
+    if (
+      this.collection.workflow &&
+      !canViewWorkflowDraft(this.collection.workflow, user)
+    ) {
+      const publicWorkflowState = publishedStateName(this.collection.workflow);
+      where = where
+        ? {
+            AND: [
+              where,
+              {
+                OR: [
+                  { __published: { exists: true } },
+                  { __workflow: { exists: false } },
+                  { "__workflow.state": { equals: publicWorkflowState } },
+                ],
+              },
+            ],
+          }
+        : {
+            OR: [
+              { __published: { exists: true } },
+              { __workflow: { exists: false } },
+              { "__workflow.state": { equals: publicWorkflowState } },
+            ],
+          };
+    }
+
+    const access = await this.evaluateAccess(c, "read");
+    if (!access.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: read on ${this.collection.slug}`,
+        },
+        403,
+      );
+    }
+    if (access.constraint) {
+      where = mergeWhereConstraint(where, access.constraint);
+    }
+
     let result = await db!.find({
       collection: this.collection.slug,
       limit,
       page,
       sort,
       where,
+      fields: this.collection.fields,
     });
 
     // Auto-seeding if empty and initialData is provided
-    if (result.total === 0 && this.collection.initialData && !where && page === 1) {
-      console.log(`[dyrected/core] Auto-seeding collection "${this.collection.slug}" from config.initialData`);
+    if (
+      result.total === 0 &&
+      this.collection.initialData &&
+      !where &&
+      page === 1
+    ) {
+      getRequestLogger(c, "collection").info({
+        msg: "Auto-seeding collection from config.initialData",
+        collection: this.collection.slug,
+      });
       for (const data of this.collection.initialData) {
         await db!.create({ collection: this.collection.slug, data });
       }
@@ -53,63 +351,246 @@ export class CollectionController {
         page,
         sort,
         where,
+        fields: this.collection.fields,
       });
     }
 
-    result.docs = result.docs.map(doc => DefaultsService.apply(this.collection.fields, doc));
+    result.docs = result.docs
+      .map((doc) =>
+        this.collection.workflow
+          ? materializeWorkflowDocument(
+              doc as any,
+              this.collection.workflow,
+              user,
+            )
+          : doc,
+      )
+      .filter((doc): doc is NonNullable<typeof doc> => doc !== null);
+
+    // Run afterRead hooks (both collection and field levels)
+    const processedDocs = [];
+    for (const doc of result.docs) {
+      const docWithDefaults = DefaultsService.apply(
+        this.collection.fields,
+        doc,
+      );
+      const docWithCollectionHooks = await runCollectionHooks(
+        this.collection.hooks?.afterRead,
+        {
+          doc: docWithDefaults,
+          req: c.req,
+          user,
+          db: readonlyDb,
+        },
+      );
+      const docWithFieldHooks = await executeFieldAfterRead(
+        this.collection.fields,
+        docWithCollectionHooks,
+        user,
+        readonlyDb,
+      );
+      const docWithFieldAccess = await applyFieldReadAccess(
+        {
+          config,
+          fields: this.collection.fields,
+          user,
+          req: this.toHookRequestContext(c),
+          doc: docWithFieldHooks,
+        },
+        docWithFieldHooks,
+      );
+      processedDocs.push(docWithFieldAccess);
+    }
+    result.docs = processedDocs;
 
     if (depth > 0) {
       const populationService = new PopulationService(db!, config.collections);
-      result = await populationService.populateResult(result, this.collection.fields, depth);
+      result = await populationService.populateResult(
+        result,
+        this.collection.fields,
+        depth,
+      );
+    }
+
+    if (this.collection.auth && result.docs && Array.isArray(result.docs)) {
+      result.docs = result.docs.map((d: any) => this.sanitizeDoc(d));
     }
 
     return c.json(result);
   }
 
   async findOne(c: Context<DyrectedContext>) {
-    const config = c.get('config');
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
     const db = config.db;
-    if (!db) return c.json({ message: 'Database not configured' }, 500);
+    if (!db) return c.json({ message: "Database not configured" }, 500);
 
-    const id = c.req.param('id');
-    const depth = c.req.query('depth') !== undefined ? Number(c.req.query('depth')) : 10;
+    const provider = this.getDelegatedProvider(c);
+    if (provider && (provider.members?.get || provider.members?.list)) {
+      const hookReq = this.toHookRequestContext(c);
+      const id = c.req.param("id");
+      if (!id) return c.json({ message: "Missing ID" }, 400);
 
-    if (!id) return c.json({ message: 'Missing ID' }, 400);
-    const doc = await db!.findOne({ collection: this.collection.slug, id });
-    if (!doc) return c.json({ message: 'Not Found' }, 404);
+      const localDoc = await db.findOne({
+        collection: this.collection.slug,
+        id,
+      });
+      const externalSubject = localDoc?.externalSubject || id;
+      if (provider.members.get) {
+        const member = await provider.members.get({
+          externalSubject,
+          req: hookReq,
+        });
+        if (member) {
+          return c.json({
+            ...member,
+            id: localDoc ? localDoc.id : member.id,
+            externalSubject: member.id,
+          });
+        }
+      } else if (provider.members.list) {
+        const listResult = await provider.members.list({ req: hookReq });
+        const matched = listResult.docs.find((m: any) => m.id === externalSubject || m.id === id);
+        if (matched) {
+          return c.json({
+            ...matched,
+            id: localDoc ? localDoc.id : matched.id,
+            externalSubject: matched.id,
+          });
+        }
+      }
+    }
 
-    const docWithDefaults = DefaultsService.apply(this.collection.fields, doc);
+    const id = c.req.param("id");
+    if (!id) return c.json({ message: "Missing ID" }, 400);
 
-    if (depth > 0 && docWithDefaults) {
+    const depth = Number.parseInt(c.req.query("depth") || "0", 10);
+    const user = c.get("user");
+
+    const doc = await db.findOne({
+      collection: this.collection.slug,
+      id,
+    });
+
+    if (!doc) {
+      return c.json({ message: "Document not found" }, 404);
+    }
+
+    let effectiveDoc: any = doc;
+    if (this.collection.workflow) {
+      effectiveDoc = materializeWorkflowDocument(
+        doc as any,
+        this.collection.workflow,
+        user,
+      );
+      if (!effectiveDoc) return c.json({ message: "Document not found" }, 404);
+    }
+
+    const access = await this.evaluateAccess(c, "read", { id, doc: effectiveDoc });
+    if (!access.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: read on ${this.collection.slug}`,
+        },
+        403,
+      );
+    }
+
+    const docWithDefaults = DefaultsService.apply(
+      this.collection.fields,
+      effectiveDoc,
+    );
+    const readonlyDb = createReadonlyDb(db);
+    const docWithCollectionHooks = await runCollectionHooks(
+      this.collection.hooks?.afterRead,
+      {
+        doc: docWithDefaults,
+        req: c.req,
+        user,
+        db: readonlyDb,
+      },
+    );
+    const docWithFieldHooks = await executeFieldAfterRead(
+      this.collection.fields,
+      docWithCollectionHooks,
+      user,
+      readonlyDb,
+    );
+    const docWithFieldAccess = await applyFieldReadAccess(
+      {
+        config,
+        fields: this.collection.fields,
+        user,
+        req: this.toHookRequestContext(c),
+        doc: docWithFieldHooks,
+      },
+      docWithFieldHooks,
+    );
+
+    let finalDoc = docWithFieldAccess;
+
+    if (depth > 0 && docWithFieldAccess) {
       const populationService = new PopulationService(db!, config.collections);
-      const populatedDoc = await populationService.populate({
-        data: docWithDefaults,
+      finalDoc = await populationService.populate({
+        data: docWithFieldAccess,
         fields: this.collection.fields,
         currentDepth: 0,
         maxDepth: depth,
       });
-      return c.json(populatedDoc);
     }
 
-    return c.json(docWithDefaults);
+    if (finalDoc && this.collection.detail) {
+      finalDoc = await evaluateDetailComputed(this.collection.detail, finalDoc, user, readonlyDb);
+    }
+
+    return c.json(this.sanitizeDoc(finalDoc));
   }
 
   async create(c: Context<DyrectedContext>) {
-    const config = c.get('config');
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
     const db = config.db;
-    if (!db) return c.json({ message: 'Database not configured' }, 500);
+    if (!db) return c.json({ message: "Database not configured" }, 500);
 
-    const contentType = c.req.header('Content-Type') || '';
+    const provider = this.getDelegatedProvider(c);
+    if (provider && provider.members?.create) {
+      const hookReq = this.toHookRequestContext(c);
+      const contentType = c.req.header("Content-Type") || "";
+      if (contentType.toLowerCase().includes("multipart/form-data")) {
+        return this.upload(c);
+      }
+      const body = await c.req.json();
+      const member = await provider.members.create({
+        data: body,
+        req: hookReq,
+      });
+      return c.json(
+        {
+          ...member,
+          id: member.id,
+          externalSubject: member.id,
+        },
+        201,
+      );
+    }
 
-    if (contentType.toLowerCase().includes('multipart/form-data')) {
+    const readonlyDb = createReadonlyDb(db);
+    const contentType = c.req.header("Content-Type") || "";
+
+    if (contentType.toLowerCase().includes("multipart/form-data")) {
       return this.upload(c);
     }
 
     const body = await c.req.json();
-    const user = c.get('user');
+    const user = c.get("user");
     const now = new Date().toISOString();
 
-    const data = {
+    let data = {
       ...body,
       createdAt: now,
       updatedAt: now,
@@ -117,38 +598,188 @@ export class CollectionController {
       updatedBy: user?.sub ?? null,
     };
 
-    const doc = await db!.create({ collection: this.collection.slug, data });
+    data = DefaultsService.apply(this.collection.fields, data);
+    data = normalizeMoneyFields(this.collection.fields, data);
+
+    if (this.collection.workflow) {
+      data = initializeWorkflowDocument(data, this.collection.workflow);
+    }
+
+    const createAccess = await this.evaluateAccess(c, "create", { data });
+    if (!createAccess.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: create on ${this.collection.slug}`,
+        },
+        403,
+      );
+    }
+
+    if (this.collection.auth && data.password) {
+      data.password = await hashPassword(data.password);
+    }
+
+    data = await applyFieldWriteAccess(
+      {
+        config,
+        fields: this.collection.fields,
+        user,
+        req: this.toHookRequestContext(c),
+        data,
+        operation: "create",
+      },
+      data,
+    );
+
+    // Run beforeChange hooks (field-level then collection-level)
+    data = await executeFieldBeforeChange(
+      this.collection.fields,
+      data,
+      null,
+      user,
+      readonlyDb,
+    );
+    data = await runCollectionHooks(this.collection.hooks?.beforeChange, {
+      data,
+      req: c.req,
+      user,
+      operation: "create",
+      db: readonlyDb,
+    }, {
+      surface: "collection.beforeChange",
+      path: `collection:${this.collection.slug}.hooks.beforeChange`,
+    });
+
+    if (!data.id) {
+      data = { ...data, id: generateDocumentId(this.collection) };
+    }
+
+    const beforeCommit = this.buildBeforeCommit(c, "create", user);
+    const doc = this.collection.workflow
+      ? (
+          await createWorkflowDocument({
+            config,
+            collection: this.collection,
+            data,
+            user,
+            beforeCommit,
+          })
+        ).doc
+      : await this.persistInTransaction(db!, beforeCommit, (writer) =>
+          writer.create({ collection: this.collection.slug, data }),
+        );
 
     if (this.collection.audit && db) {
       AuditService.log(db, {
-        operation: 'create',
+        operation: "create",
         collection: this.collection.slug,
         documentId: doc.id,
-        user: user ? { id: user.sub, collection: user.collection, email: user.email } : undefined,
+        user: user
+          ? { id: user.sub, collection: user.collection, email: user.email }
+          : undefined,
         before: null,
         after: doc,
-      });
+      }, config);
     }
 
-    return c.json(doc, 201);
+    // Run afterChange collection hooks (full db access)
+    await runCollectionHooks(
+      this.collection.hooks?.afterChange,
+      {
+        doc,
+        user,
+        req: c.req,
+        operation: "create",
+        db,
+      },
+      { isolated: true },
+    );
+
+    // Auto-index into RAG vector store in background
+    if (db && config) {
+      const siteId = resolveAuthorizedSiteId(c);
+      RAGService.indexDocument({
+        db,
+        config,
+        collection: this.collection.slug,
+        doc,
+        projectId: siteId,
+      }).catch((err) => console.error(`[dyrected/rag] Auto-index create failed:`, err?.message || err));
+    }
+
+    // Run afterRead hooks on the returned doc
+    const responseDoc = this.collection.workflow
+      ? materializeWorkflowDocument(doc, this.collection.workflow, user)!
+      : doc;
+    const readDoc = await runCollectionHooks(this.collection.hooks?.afterRead, {
+      doc: responseDoc,
+      req: c.req,
+      user,
+      db: readonlyDb,
+    }, {
+      surface: "collection.afterRead",
+      path: `collection:${this.collection.slug}.hooks.afterRead`,
+    });
+    const finalDoc = await executeFieldAfterRead(
+      this.collection.fields,
+      readDoc,
+      user,
+      readonlyDb,
+    );
+    const accessibleDoc = await applyFieldReadAccess(
+      {
+        config,
+        fields: this.collection.fields,
+        user,
+        req: this.toHookRequestContext(c),
+        doc: finalDoc,
+      },
+      finalDoc,
+    );
+
+    return c.json(accessibleDoc, 201);
   }
 
   async upload(c: Context<DyrectedContext>) {
-    const config = c.get('config');
-    const storage = config.storage;
-    if (!storage) return c.json({ message: 'Storage not configured' }, 500);
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
 
+    const config = c.get("config");
+    const storage = config.storage;
+    if (!storage) return c.json({ message: "Storage not configured" }, 500);
+
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    const readonlyDb = createReadonlyDb(db);
     const formData = await c.req.formData();
-    const file = formData.get('file') as any;
-    if (!file) return c.json({ message: 'No file uploaded' }, 400);
+    const file = formData.get("file") as any;
+    if (!file) return c.json({ message: "No file uploaded" }, 400);
+
+    // Enforce the collection's upload restrictions (allowedMimeTypes / maxFileSize)
+    // before buffering the file into memory.
+    const uploadConfig =
+      typeof this.collection.upload === "object"
+        ? this.collection.upload
+        : undefined;
+    const validationError = validateUpload(file, uploadConfig);
+    if (validationError) {
+      return c.json(
+        { message: validationError.message },
+        validationError.status,
+      );
+    }
 
     const buffer = new Uint8Array(await file.arrayBuffer());
-    const siteId = c.get('siteId');
-    const workspaceId = c.get('workspaceId');
+    const siteId = c.get("siteId");
+    const workspaceId = c.get("workspaceId");
     const prefix = workspaceId ? `${workspaceId}/${siteId}` : siteId;
 
+    const uniqueFilename = generateUniqueUploadFilename(file.name);
+
     const fileData = await storage.upload({
-      filename: file.name,
+      filename: uniqueFilename,
       buffer,
       mimeType: file.type,
       prefix,
@@ -156,182 +787,2204 @@ export class CollectionController {
 
     const otherData: any = {};
     formData.forEach((value, key) => {
-      if (key !== 'file' && typeof value === 'string') {
+      if (key !== "file" && typeof value === "string") {
         otherData[key] = value;
       }
     });
 
-    const user = c.get('user');
+    const user = c.get("user");
     const now = new Date().toISOString();
 
-    const doc = await config.db!.create({
-      collection: this.collection.slug,
-      data: {
-        ...otherData,
-        ...fileData,
-        createdAt: now,
-        updatedAt: now,
-        createdBy: user?.sub ?? null,
-        updatedBy: user?.sub ?? null,
-      },
-    });
-
-    return c.json(doc, 201);
-  }
-
-  async update(c: Context<DyrectedContext>) {
-    const config = c.get('config');
-    const db = config.db;
-    if (!db) return c.json({ message: 'Database not configured' }, 500);
-
-    const id = c.req.param('id');
-    if (!id) return c.json({ message: 'Missing ID' }, 400);
-
-    const body = await c.req.json();
-    const user = c.get('user');
-
-    const data = {
-      ...body,
-      updatedAt: new Date().toISOString(),
+    let data = {
+      ...otherData,
+      ...fileData,
+      createdAt: now,
+      updatedAt: now,
+      createdBy: user?.sub ?? null,
       updatedBy: user?.sub ?? null,
     };
 
-    let before: any = null;
-    if (this.collection.audit) {
-      before = await db!.findOne({ collection: this.collection.slug, id });
+    const createAccess = await this.evaluateAccess(c, "create", { data });
+    if (!createAccess.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: create on ${this.collection.slug}`,
+        },
+        403,
+      );
     }
 
-    const doc = await db!.update({ collection: this.collection.slug, id, data });
+    data = await applyFieldWriteAccess(
+      {
+        config,
+        fields: this.collection.fields,
+        user,
+        req: this.toHookRequestContext(c),
+        data,
+        operation: "create",
+      },
+      data,
+    );
 
-    if (this.collection.audit && db) {
-      AuditService.log(db, {
-        operation: 'update',
+    // Run beforeChange hooks for upload too
+    data = await executeFieldBeforeChange(
+      this.collection.fields,
+      data,
+      null,
+      user,
+      readonlyDb,
+    );
+    data = await runCollectionHooks(this.collection.hooks?.beforeChange, {
+      data,
+      req: c.req,
+      user,
+      operation: "create",
+      db: readonlyDb,
+    }, {
+      surface: "collection.beforeChange",
+      path: `collection:${this.collection.slug}.hooks.beforeChange`,
+    });
+
+    if (!data.id) {
+      data = { ...data, id: generateDocumentId(this.collection) };
+    }
+
+    const doc = await db.create({
+      collection: this.collection.slug,
+      data,
+    });
+
+    // Run afterChange hooks for uploads (full db access)
+    await runCollectionHooks(
+      this.collection.hooks?.afterChange,
+      {
+        doc,
+        user,
+        req: c.req,
+        operation: "create",
+        db,
+      },
+      { isolated: true },
+    );
+
+    // Auto-index into RAG vector store in background
+    if (db && config) {
+      const siteId = resolveAuthorizedSiteId(c);
+      RAGService.indexDocument({
+        db,
+        config,
         collection: this.collection.slug,
-        documentId: id,
-        user: user ? { id: user.sub, collection: user.collection, email: user.email } : undefined,
-        before,
-        after: doc,
+        doc,
+        projectId: siteId,
+      }).catch((err) => console.error(`[dyrected/rag] Auto-index upload failed:`, err?.message || err));
+    }
+
+    // Run afterRead hooks
+    const responseDoc = this.collection.workflow
+      ? materializeWorkflowDocument(doc, this.collection.workflow, user)!
+      : doc;
+    const readDoc = await runCollectionHooks(this.collection.hooks?.afterRead, {
+      doc: responseDoc,
+      req: c.req,
+      user,
+      db: readonlyDb,
+    }, {
+      surface: "collection.afterRead",
+      path: `collection:${this.collection.slug}.hooks.afterRead`,
+    });
+    const finalDoc = await executeFieldAfterRead(
+      this.collection.fields,
+      readDoc,
+      user,
+      readonlyDb,
+    );
+    const accessibleDoc = await applyFieldReadAccess(
+      {
+        config,
+        fields: this.collection.fields,
+        user,
+        req: this.toHookRequestContext(c),
+        doc: finalDoc,
+      },
+      finalDoc,
+    );
+
+    return c.json(accessibleDoc, 201);
+  }
+
+  async update(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    const provider = this.getDelegatedProvider(c);
+    if (provider && provider.members?.update) {
+      const hookReq = this.toHookRequestContext(c);
+      const id = c.req.param("id");
+      if (!id) return c.json({ message: "Missing ID" }, 400);
+      const body = await c.req.json();
+
+      const localDoc = await db.findOne({
+        collection: this.collection.slug,
+        id,
+      });
+      const externalSubject = localDoc?.externalSubject || id;
+
+      const member = await provider.members.update({
+        externalSubject,
+        data: body,
+        req: hookReq,
+      });
+      return c.json({
+        ...member,
+        id: localDoc ? localDoc.id : member.id,
+        externalSubject: member.id,
       });
     }
 
-    return c.json(doc);
+    const id = c.req.param("id");
+    if (!id) return c.json({ message: "Missing ID" }, 400);
+
+    const body = await c.req.json();
+    return this.performUpdate(c, id, body);
   }
 
-  async delete(c: Context<DyrectedContext>) {
-    const config = c.get('config');
+  /**
+   * Builds the callback that runs the collection's `beforeCommit` hooks inside
+   * the write transaction, or `undefined` when the collection has none.
+   */
+  private buildBeforeCommit(
+    c: Context<DyrectedContext>,
+    operation: "create" | "update",
+    user: AuthenticatedUser | undefined,
+    previousDoc?: BaseDocument,
+  ): ((tx: DatabaseAdapter, doc: BaseDocument) => Promise<void>) | undefined {
+    const hooks = this.collection.hooks?.beforeCommit;
+    if (!hooks?.length) return undefined;
+    return async (tx, doc) => {
+      for (const hook of hooks) {
+        await hook({ doc, previousDoc, req: this.toHookRequestContext(c), user, operation, tx });
+      }
+    };
+  }
+
+  /**
+   * Runs a single write. When `beforeCommit` hooks exist the write and the
+   * hooks share one transaction, so a throwing hook rolls the write back.
+   */
+  private async persistInTransaction(
+    db: DatabaseAdapter,
+    beforeCommit: ((tx: DatabaseAdapter, doc: BaseDocument) => Promise<void>) | undefined,
+    write: (writer: DatabaseAdapter) => Promise<BaseDocument>,
+  ): Promise<BaseDocument> {
+    if (!beforeCommit) return write(db);
+    if (!db.transaction) {
+      throw new Error(
+        `Collection "${this.collection.slug}" defines beforeCommit hooks but the configured database adapter does not support transactions.`,
+      );
+    }
+    return db.transaction(async (tx) => {
+      const doc = await write(tx);
+      await beforeCommit(tx, doc);
+      return doc;
+    });
+  }
+
+  /**
+   * Core update pipeline shared by PATCH requests and operational actions:
+   * auth-field stripping, timestamps, access enforcement, field write access,
+   * beforeChange hooks, persistence (or workflow draft), audit logging,
+   * afterChange/afterRead hooks, and field read access on the response.
+   */
+  private async performUpdate(
+    c: Context<DyrectedContext>,
+    id: string,
+    rawData: Record<string, unknown>,
+  ): Promise<Response> {
+    const config = c.get("config");
     const db = config.db;
-    if (!db) return c.json({ message: 'Database not configured' }, 500);
+    if (!db) return c.json({ message: "Database not configured" }, 500);
 
-    const id = c.req.param('id');
-    if (!id) return c.json({ message: 'Missing ID' }, 400);
+    const readonlyDb = createReadonlyDb(db);
+    const user = c.get("user");
 
-    const user = c.get('user');
+    // Strip auth-only fields from general updates — use /change-password for that
+    let data = { ...rawData };
+    if (this.collection.auth) {
+      delete data.password;
+      delete data.oldPassword;
+      delete data.confirmPassword;
+    }
+
+    Object.assign(data, {
+      updatedAt: new Date().toISOString(),
+      updatedBy: user?.sub ?? null,
+    });
+
+    const originalDoc = await db!.findOne({
+      collection: this.collection.slug,
+      id,
+    });
+    if (!originalDoc) return c.json({ message: "Not Found" }, 404);
+
+    const updateAccess = await this.evaluateAccess(c, "update", {
+      id,
+      doc: originalDoc,
+      data,
+    });
+    if (!updateAccess.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: update on ${this.collection.slug}`,
+        },
+        403,
+      );
+    }
+
+    data = normalizeMoneyFields(this.collection.fields, data);
 
     let before: any = null;
     if (this.collection.audit) {
-      before = await db!.findOne({ collection: this.collection.slug, id });
+      before = originalDoc;
+    }
+
+    data = await applyFieldWriteAccess(
+      {
+        config,
+        fields: this.collection.fields,
+        user,
+        req: this.toHookRequestContext(c),
+        doc: originalDoc,
+        data,
+      },
+      data,
+    );
+
+    // Run beforeChange hooks (field-level then collection-level)
+    data = await executeFieldBeforeChange(
+      this.collection.fields,
+      data,
+      originalDoc,
+      user,
+      readonlyDb,
+    );
+    data = await runCollectionHooks(this.collection.hooks?.beforeChange, {
+      data,
+      doc: originalDoc,
+      req: c.req,
+      user,
+      operation: "update",
+      db: readonlyDb,
+    }, {
+      surface: "collection.beforeChange",
+      path: `collection:${this.collection.slug}.hooks.beforeChange`,
+    });
+
+    // Checked on the final payload so hooks cannot bypass immutability either.
+    assertImmutableFieldsUnchanged(this.collection.fields, data, originalDoc);
+
+    const beforeCommit = this.buildBeforeCommit(c, "update", user, originalDoc);
+    const doc = this.collection.workflow
+      ? (
+          await saveWorkflowDraft({
+            config,
+            collection: this.collection,
+            id,
+            originalDoc,
+            data,
+            user,
+            beforeCommit,
+          })
+        ).doc
+      : await this.persistInTransaction(db!, beforeCommit, (writer) =>
+          writer.update({ collection: this.collection.slug, id, data }),
+        );
+
+    if (this.collection.audit && db) {
+      AuditService.log(db, {
+        operation: "update",
+        collection: this.collection.slug,
+        documentId: id,
+        user: user
+          ? { id: user.sub, collection: user.collection, email: user.email }
+          : undefined,
+        before,
+        after: doc,
+      }, config);
+    }
+
+    // Run afterChange collection hooks (full db access)
+    await runCollectionHooks(
+      this.collection.hooks?.afterChange,
+      {
+        doc,
+        previousDoc: originalDoc,
+        user,
+        req: c.req,
+        operation: "update",
+        db,
+      },
+      { isolated: true },
+    );
+
+    // Auto-index into RAG vector store in background
+    if (db && config) {
+      const siteId = resolveAuthorizedSiteId(c);
+      RAGService.indexDocument({
+        db,
+        config,
+        collection: this.collection.slug,
+        doc,
+        projectId: siteId,
+      }).catch((err) => console.error(`[dyrected/rag] Auto-index update failed:`, err?.message || err));
+    }
+
+    const responseDoc = this.collection.workflow
+      ? materializeWorkflowDocument(doc, this.collection.workflow, user)!
+      : doc;
+
+    // Run afterRead hooks
+    const readDoc = await runCollectionHooks(this.collection.hooks?.afterRead, {
+      doc: responseDoc,
+      req: c.req,
+      user,
+      db: readonlyDb,
+    }, {
+      surface: "collection.afterRead",
+      path: `collection:${this.collection.slug}.hooks.afterRead`,
+    });
+    const finalDoc = await executeFieldAfterRead(
+      this.collection.fields,
+      readDoc,
+      user,
+      readonlyDb,
+    );
+    const accessibleDoc = await applyFieldReadAccess(
+      {
+        config,
+        fields: this.collection.fields,
+        user,
+        req: this.toHookRequestContext(c),
+        doc: finalDoc,
+      },
+      finalDoc,
+    );
+
+    return c.json(accessibleDoc);
+  }
+
+  /**
+   * Runs an operational view action (`defineAction`) against one or more documents.
+   * Declarative mutations are resolved server-side (`now()`, `input.*`, `doc.*`)
+   * and every write flows through the standard update pipeline so the
+   * collection's lifecycle hooks and audit trail still apply.
+   */
+  async runViewAction(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+    const allViews = resolveAllCollectionViews(this.collection, config);
+    if (!allViews.length && !this.collection.actions?.length) {
+      return c.json({ error: true, message: `Collection ${this.collection.slug} has no views or actions` }, 404);
+    }
+
+    const actionName = c.req.param("action");
+    const viewSlugParam = c.req.param("viewSlug");
+    let action: ActionConfig | undefined;
+    for (const view of allViews) {
+      if (viewSlugParam && view.slug !== viewSlugParam) continue;
+      const match = view.actions?.find((candidate) => candidate.name === actionName);
+      if (match) {
+        action = match;
+        break;
+      }
+    }
+    // Root-level (view-less) collection actions are only considered when the
+    // request itself is view-less — a request scoped to a specific view should
+    // only ever resolve that view's own actions.
+    if (!action && !viewSlugParam) {
+      action = this.collection.actions?.find((candidate) => candidate.name === actionName);
+    }
+    if (!action) {
+      return c.json(
+        { error: true, message: `Action "${actionName}" was not found${viewSlugParam ? ` in view "${viewSlugParam}"` : ""}` },
+        404,
+      );
+    }
+
+    const body = await c.req.json().catch(() => ({}));
+    const requestedIds: string[] = Array.isArray(body?.ids)
+      ? body.ids.filter((value: unknown): value is string => typeof value === "string")
+      : typeof body?.id === "string"
+        ? [body.id]
+        : [];
+    const isHeaderAction = action.type === "header";
+    if (!requestedIds.length && !isHeaderAction) {
+      return c.json(
+        { error: true, message: "Provide an `id` or an `ids` array of documents to act on." },
+        400,
+      );
+    }
+
+    const input = (body?.input ?? {}) as Record<string, unknown>;
+    const user = c.get("user");
+    const accessArgs = { user, req: this.toHookRequestContext(c) };
+
+    // View-level visibility gate.
+    const view = viewSlugParam
+      ? allViews.find((candidate) => candidate.slug === viewSlugParam)
+      : undefined;
+    if (view?.access) {
+      const allowed = await resolveBooleanAccess(config, view.access.update ?? view.access.read ?? true, {
+        ...accessArgs,
+        data: input,
+      } as any);
+      if (!allowed) {
+        return c.json({ error: true, message: `Access denied: view "${view.slug}"` }, 403);
+      }
+    }
+
+    // Action-level gate — actions mutate, so they default to update permission.
+    if (action.access) {
+      const actionAccess = await resolveBooleanAccess(config, action.access.update ?? true, {
+        ...accessArgs,
+        data: input,
+      } as any);
+      if (!actionAccess) {
+        return c.json({ error: true, message: `Access denied: action "${action.name}"` }, 403);
+      }
+    }
+
+    if (isHeaderAction && !requestedIds.length) {
+      if (typeof action.handler === "function") {
+        try {
+          const handlerResult = await action.handler({
+            doc: null,
+            docs: [],
+            user: (user as unknown as Record<string, unknown>) ?? null,
+            input,
+            collection: {
+              slug: this.collection.slug,
+              label: this.collection.labels?.singular ?? this.collection.slug,
+            },
+          });
+          return c.json((handlerResult ?? { success: true }) as any);
+        } catch (error) {
+          const status =
+            typeof (error as { statusCode?: unknown }).statusCode === "number"
+              ? (error as { statusCode: number }).statusCode
+              : 500;
+          return c.json(
+            { error: true, message: error instanceof Error ? error.message : String(error) },
+            status as any,
+          );
+        }
+      }
+      return c.json({ success: true });
+    }
+
+    // Bulk runs sequentially so per-document hooks observe a consistent state.
+    const results: Array<{ id: string; ok: boolean; status?: number; doc?: unknown; error?: unknown }> = [];
+    for (const id of requestedIds) {
+      const targetDoc = await db.findOne({ collection: this.collection.slug, id });
+      if (!targetDoc) {
+        results.push({ id, ok: false, status: 404, error: "Not Found" });
+        continue;
+      }
+
+      let resolvedData: Record<string, unknown>;
+      if (typeof action.handler === "function") {
+        try {
+          const handlerResult = await action.handler({
+            doc: targetDoc as Record<string, unknown>,
+            docs: [targetDoc as Record<string, unknown>],
+            user: (user as unknown as Record<string, unknown>) ?? null,
+            input,
+            collection: { slug: this.collection.slug, label: this.collection.labels?.singular ?? this.collection.slug },
+          });
+          resolvedData = (handlerResult ?? {}) as Record<string, unknown>;
+        } catch (error) {
+          const status =
+            typeof (error as { statusCode?: unknown }).statusCode === "number"
+              ? (error as { statusCode: number }).statusCode
+              : 500;
+          results.push({ id, ok: false, status, error: error instanceof Error ? error.message : String(error) });
+          continue;
+        }
+      } else {
+        resolvedData = resolveActionMutation(action.mutation, {
+          doc: targetDoc as Record<string, unknown>,
+          input,
+          user: (user as unknown as Record<string, unknown>) ?? null,
+        });
+      }
+
+      const response = await this.performUpdate(c, id, resolvedData);
+      const ok = response.ok;
+      let payload: unknown;
+      try {
+        payload = await response.clone().json();
+      } catch {
+        payload = undefined;
+      }
+      results.push({ id, ok, status: response.status, ...(ok ? { doc: payload } : { error: payload }) });
+    }
+
+    if (requestedIds.length === 1) {
+      const single = results[0];
+      if (!single.ok) {
+        const body =
+          typeof single.error === "string"
+            ? { error: true, message: single.error }
+            : (single.error ?? { error: true, message: "Action failed" });
+        return c.json(body, (single.status ?? 500) as any);
+      }
+      return c.json(single.doc);
+    }
+
+    const failed = results.filter((result) => !result.ok).length;
+    return c.json({
+      updated: results.length - failed,
+      failed,
+      results,
+    });
+  }
+
+  async transition(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    if (!config.db) return c.json({ message: "Database not configured" }, 500);
+    if (!this.collection.workflow)
+      return c.json(
+        { message: "Workflows are not enabled for this collection" },
+        404,
+      );
+
+    const id = c.req.param("id");
+    const transitionName = c.req.param("transition");
+    const body = (await c.req.json().catch(() => ({}))) as {
+      expectedRevision?: number;
+      comment?: string;
+      input?: Record<string, unknown>;
+    };
+    try {
+      const doc = await transitionWorkflow({
+        config,
+        collection: this.collection,
+        id: id as string,
+        transitionName: transitionName as string,
+        expectedRevision: body.expectedRevision,
+        comment: body.comment,
+        input: body.input,
+        user: c.get("user"),
+        req: { query: c.req.query(), headers: c.req.header(), raw: c.req.raw },
+      });
+      return c.json(
+        materializeWorkflowDocument(
+          doc as any,
+          this.collection.workflow,
+          c.get("user"),
+        ),
+      );
+    } catch (error) {
+      const status =
+        typeof (error as { statusCode?: unknown }).statusCode === "number"
+          ? (error as { statusCode: number }).statusCode
+          : 500;
+      return c.json(
+        {
+          error: true,
+          message: error instanceof Error ? error.message : String(error),
+        },
+        status as 400,
+      );
+    }
+  }
+
+  async workflowHistory(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    if (!config.db) return c.json({ message: "Database not configured" }, 500);
+    if (!this.collection.workflow)
+      return c.json(
+        { message: "Workflows are not enabled for this collection" },
+        404,
+      );
+    const documentId = c.req.param("id");
+    if (!documentId) return c.json({ message: "Missing ID" }, 400);
+    const document = await config.db.findOne({
+      collection: this.collection.slug,
+      id: documentId,
+    });
+    if (!document) return c.json({ message: "Not Found" }, 404);
+    const readAccess = this.collection.access?.read;
+    if (readAccess !== undefined && readAccess !== null) {
+      const args = { user: c.get("user"), req: c.req as any, doc: document };
+      const result = await resolveAccess(config, readAccess, args);
+      let allowed = result === true;
+      if (result && typeof result === "object") {
+        const match = await config.db.find({
+          collection: this.collection.slug,
+          where: { AND: [{ id: { equals: documentId } }, result] },
+          limit: 1,
+        });
+        allowed = match.total > 0;
+      }
+      if (!allowed)
+        return c.json(
+          {
+            error: true,
+            message: `Access denied: read on ${this.collection.slug}`,
+          },
+          403,
+        );
+    }
+    const result = await config.db.find({
+      collection: WORKFLOW_HISTORY_COLLECTION,
+      where: {
+        collection: { equals: this.collection.slug },
+        documentId: { equals: documentId },
+      },
+      sort: "-createdAt",
+      limit: Math.min(Number(c.req.query("limit")) || 50, 100),
+    });
+    return c.json(result);
+  }
+
+  /**
+   * POST /api/collections/:slug/:id/change-password
+   *
+   * Dedicated endpoint for password changes. Requires the caller to supply:
+   *   { oldPassword, newPassword, confirmPassword }
+   *
+   * Rules:
+   *  - Only the account owner or an admin may change the password.
+   *  - Non-admin callers MUST provide a valid oldPassword.
+   *  - newPassword and confirmPassword must match.
+   */
+  async changePassword(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    if (!this.collection.auth) {
+      return c.json(
+        { message: "This collection does not support authentication" },
+        400,
+      );
+    }
+
+    const id = c.req.param("id");
+    if (!id) return c.json({ message: "Missing ID" }, 400);
+
+    const user = c.get("user");
+    if (!user) return c.json({ message: "Authentication required" }, 401);
+
+    const body = await c.req.json().catch(() => null);
+    const { oldPassword, newPassword, confirmPassword } = body ?? {};
+
+    if (!newPassword) {
+      return c.json({ message: "newPassword is required" }, 400);
+    }
+    if (newPassword !== confirmPassword) {
+      return c.json({ message: "Passwords do not match" }, 400);
+    }
+    if (newPassword.length < 8) {
+      return c.json({ message: "Password must be at least 8 characters" }, 400);
+    }
+
+    const isAdmin = isUserAdmin(user, this.collection);
+    const isSelf = user.sub === id;
+
+    if (!isAdmin && !isSelf) {
+      return c.json(
+        { message: "You are not authorised to change this password" },
+        403,
+      );
+    }
+
+    // Non-admins must verify their current password
+    if (!isAdmin) {
+      if (!oldPassword) {
+        return c.json({ message: "Current password is required" }, 400);
+      }
+      const existing = await db!.findOne({
+        collection: this.collection.slug,
+        id,
+      });
+      if (!existing) return c.json({ message: "User not found" }, 404);
+
+      const valid = await verifyPassword(
+        oldPassword,
+        existing.password as string,
+      );
+      if (!valid) {
+        return c.json({ message: "Invalid current password" }, 400);
+      }
+    }
+
+    const hashed = await hashPassword(newPassword);
+
+    await db!.update({
+      collection: this.collection.slug,
+      id,
+      data: {
+        password: hashed,
+        loginAttempts: 0,
+        lockedUntil: null,
+        updatedAt: new Date().toISOString(),
+        updatedBy: user.sub,
+      },
+    });
+    await revokeAllAuthSessions(config, {
+      userId: id,
+      collection: this.collection.slug,
+    });
+
+    if (this.collection.audit) {
+      AuditService.log(db, {
+        operation: "update",
+        collection: this.collection.slug,
+        documentId: id,
+        user: { id: user.sub, collection: user.collection, email: user.email },
+        before: null,
+        after: { id },
+      }, config);
+    }
+
+    return c.json({ success: true, message: "Password updated successfully" });
+  }
+
+  async delete(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    const provider = this.getDelegatedProvider(c);
+    if (provider && provider.members?.delete) {
+      const hookReq = this.toHookRequestContext(c);
+      const id = c.req.param("id");
+      if (!id) return c.json({ message: "Missing ID" }, 400);
+
+      const localDoc = await db.findOne({
+        collection: this.collection.slug,
+        id,
+      });
+      const externalSubject = localDoc?.externalSubject || id;
+
+      await provider.members.delete({ externalSubject, req: hookReq });
+      return c.json({ message: "Deleted" });
+    }
+
+    const readonlyDb = createReadonlyDb(db);
+    const id = c.req.param("id");
+    if (!id) return c.json({ message: "Missing ID" }, 400);
+
+    const user = c.get("user");
+
+    const doc = await db!.findOne({ collection: this.collection.slug, id });
+    if (!doc) return c.json({ message: "Not Found" }, 404);
+
+    const isPermanent = c.req.query("permanent") === "true" || c.req.query("permanent") === "1";
+    const resolvedTrash = resolveTrashConfig(this.collection, config);
+
+    if (resolvedTrash.enabled && !isPermanent) {
+      const deleteAccess = await this.evaluateAccess(c, "delete", { id, doc });
+      if (!deleteAccess.allowed) {
+        return c.json(
+          {
+            error: true,
+            message: `Access denied: delete on ${this.collection.slug}`,
+          },
+          403,
+        );
+      }
+
+      // Run beforeDelete collection hook with mode: "trash"
+      await runCollectionHooks(this.collection.hooks?.beforeDelete, {
+        id,
+        doc,
+        user,
+        req: c.req,
+        db: readonlyDb,
+        mode: "trash",
+      });
+
+      // Run beforeTrash collection hook
+      await runCollectionHooks(this.collection.hooks?.beforeTrash, {
+        id,
+        doc,
+        user,
+        req: c.req,
+        db: readonlyDb,
+      });
+
+      const deletedAt = Date.now();
+      const purgeAt =
+        resolvedTrash.retentionDays !== null && resolvedTrash.retentionDays !== undefined
+          ? deletedAt + resolvedTrash.retentionDays * 86_400_000
+          : null;
+      const title = resolveDocumentTitle(this.collection, doc);
+      const trashId = getTrashEntryId(this.collection.slug, id);
+      const deletedBy = user?.sub ?? (user as any)?.id ?? null;
+
+      const trashData = {
+        id: trashId,
+        collection: this.collection.slug,
+        docId: id,
+        deletedAt,
+        purgeAt,
+        deletedBy,
+        title,
+        snapshot: doc,
+        createdAt: doc.createdAt ?? new Date(deletedAt).toISOString(),
+      };
+
+      if (db.transaction) {
+        await db.transaction(async (tx) => {
+          await tx.create({ collection: TRASH_COLLECTION, data: trashData });
+          await tx.delete({ collection: this.collection.slug, id });
+        });
+      } else {
+        await db.create({ collection: TRASH_COLLECTION, data: trashData });
+        await db.delete({ collection: this.collection.slug, id });
+      }
+
+      if (this.collection.audit && db) {
+        AuditService.log(
+          db,
+          {
+            operation: "trash",
+            collection: this.collection.slug,
+            documentId: id,
+            user: user
+              ? { id: user.sub, collection: user.collection, email: user.email }
+              : undefined,
+            before: doc,
+            after: null,
+          },
+          config,
+        );
+      }
+
+      // Run afterTrash collection hook
+      await runCollectionHooks(
+        this.collection.hooks?.afterTrash,
+        {
+          id,
+          doc,
+          user,
+          req: c.req,
+          db,
+        },
+        { isolated: true },
+      );
+
+      // Remove vector chunks for deleted document in background
+      if (db) {
+        const siteId = resolveAuthorizedSiteId(c);
+        RAGService.deleteDocumentChunks({
+          db,
+          collection: this.collection.slug,
+          documentId: id,
+          projectId: siteId,
+        }).catch((err) => console.error(`[dyrected/rag] Auto-delete chunks failed:`, err?.message || err));
+      }
+
+      return c.json({ message: "Trashed", trashed: true, trashId, purgeAt });
+    }
+
+    // Permanent deletion path
+    if (resolvedTrash.enabled && resolvedTrash.allowPermanentDelete === false) {
+      return c.json(
+        {
+          error: true,
+          message: `Permanent deletion is not allowed for collection "${this.collection.slug}"`,
+        },
+        403,
+      );
+    }
+
+    const deleteAccess = await this.evaluateAccess(c, "delete", { id, doc });
+    if (!deleteAccess.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: delete on ${this.collection.slug}`,
+        },
+        403,
+      );
+    }
+
+    let before: any = null;
+    if (this.collection.audit) {
+      before = doc;
+    }
+
+    // Run beforeDelete collection hook with mode: "permanent"
+    await runCollectionHooks(this.collection.hooks?.beforeDelete, {
+      id,
+      doc,
+      user,
+      req: c.req,
+      db: readonlyDb,
+      mode: "permanent",
+    });
+
+    if (this.collection.upload && config.storage && doc.filename) {
+      try {
+        await config.storage.delete({ filename: doc.filename as string });
+        if (doc.sizes && typeof doc.sizes === "object") {
+          for (const size of Object.values(doc.sizes) as any[]) {
+            if (size?.filename) {
+              await config.storage.delete({ filename: size.filename });
+            }
+          }
+        }
+      } catch (err: any) {
+        console.error(`[dyrected/media] Failed to delete file on hard delete:`, err?.message || err);
+      }
     }
 
     await db!.delete({ collection: this.collection.slug, id });
 
     if (this.collection.audit && db) {
-      AuditService.log(db, {
-        operation: 'delete',
-        collection: this.collection.slug,
-        documentId: id,
-        user: user ? { id: user.sub, collection: user.collection, email: user.email } : undefined,
-        before,
-        after: null,
-      });
+      AuditService.log(
+        db,
+        {
+          operation: "delete",
+          collection: this.collection.slug,
+          documentId: id,
+          user: user
+            ? { id: user.sub, collection: user.collection, email: user.email }
+            : undefined,
+          before,
+          after: null,
+        },
+        config,
+      );
     }
 
-    return c.json({ message: 'Deleted' });
+    // Run afterDelete collection hook (full db access)
+    await runCollectionHooks(
+      this.collection.hooks?.afterDelete,
+      {
+        id,
+        doc,
+        user,
+        req: c.req,
+        db,
+        mode: "permanent",
+      },
+      { isolated: true },
+    );
+
+    // Remove vector chunks for deleted document in background
+    if (db) {
+      const siteId = resolveAuthorizedSiteId(c);
+      RAGService.deleteDocumentChunks({
+        db,
+        collection: this.collection.slug,
+        documentId: id,
+        projectId: siteId,
+      }).catch((err) => console.error(`[dyrected/rag] Auto-delete chunks failed:`, err?.message || err));
+    }
+
+    return c.json({ message: "Deleted", permanent: isPermanent });
   }
 
   async deleteMany(c: Context<DyrectedContext>) {
-    const config = c.get('config');
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
     const db = config.db;
-    if (!db) return c.json({ message: 'Database not configured' }, 500);
+    if (!db) return c.json({ message: "Database not configured" }, 500);
 
-    const user = c.get('user');
+    const readonlyDb = createReadonlyDb(db);
+    const user = c.get("user");
 
-    // ids may arrive as a query-string array (?ids[]=a&ids[]=b) or JSON body
     let ids: string[] = [];
+    let bodyObj: any = null;
     try {
       const body = await c.req.json().catch(() => null);
+      bodyObj = body;
       if (body?.ids && Array.isArray(body.ids)) {
         ids = body.ids;
+      } else if (Array.isArray(body)) {
+        ids = body;
       }
     } catch {
-      // fall through to query-string
+      // fall through to parseBody / query-string
     }
 
     if (!ids.length) {
-      const raw = c.req.queries('ids') ?? c.req.queries('ids[]') ?? [];
+      try {
+        const parsed = await c.req.parseBody().catch(() => null);
+        if (parsed) {
+          if (Array.isArray(parsed.ids)) {
+            ids = parsed.ids.filter((x): x is string => typeof x === "string");
+          } else if (Array.isArray(parsed["ids[]"])) {
+            ids = parsed["ids[]"].filter((x): x is string => typeof x === "string");
+          } else if (typeof parsed.ids === "string") {
+            try {
+              const json = JSON.parse(parsed.ids);
+              if (Array.isArray(json)) ids = json;
+            } catch {
+              ids = [parsed.ids];
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    if (!ids.length) {
+      const raw = c.req.queries("ids") ?? c.req.queries("ids[]") ?? [];
       ids = raw.filter(Boolean);
     }
 
-    if (!ids.length) return c.json({ message: 'No IDs provided' }, 400);
+    if (!ids.length) return c.json({ message: "No IDs provided" }, 400);
+
+    const isPermanent =
+      c.req.query("permanent") === "true" ||
+      c.req.query("permanent") === "1" ||
+      bodyObj?.permanent === true;
+    const resolvedTrash = resolveTrashConfig(this.collection, config);
+
+    if (isPermanent && resolvedTrash.enabled && resolvedTrash.allowPermanentDelete === false) {
+      return c.json(
+        {
+          error: true,
+          message: `Permanent deletion is not allowed for collection "${this.collection.slug}"`,
+        },
+        403,
+      );
+    }
 
     const deleted: string[] = [];
+    const trashed: string[] = [];
     const failed: { id: string; error: string }[] = [];
 
     for (const id of ids) {
       try {
-        let before: any = null;
-        if (this.collection.audit) {
-          before = await db.findOne({ collection: this.collection.slug, id });
+        const doc = await db.findOne({ collection: this.collection.slug, id });
+        if (!doc) {
+          failed.push({ id, error: "Not Found" });
+          continue;
         }
 
-        await db.delete({ collection: this.collection.slug, id });
-        deleted.push(id);
+        const deleteAccess = await this.evaluateAccess(c, "delete", {
+          id,
+          doc,
+        });
+        if (!deleteAccess.allowed) {
+          failed.push({ id, error: "Access denied" });
+          continue;
+        }
 
-        if (this.collection.audit) {
-          AuditService.log(db, {
-            operation: 'delete',
-            collection: this.collection.slug,
-            documentId: id,
-            user: user ? { id: user.sub, collection: user.collection, email: user.email } : undefined,
-            before,
-            after: null,
+        if (resolvedTrash.enabled && !isPermanent) {
+          await runCollectionHooks(this.collection.hooks?.beforeDelete, {
+            id,
+            doc,
+            user,
+            req: c.req,
+            db: readonlyDb,
+            mode: "trash",
           });
+          await runCollectionHooks(this.collection.hooks?.beforeTrash, {
+            id,
+            doc,
+            user,
+            req: c.req,
+            db: readonlyDb,
+          });
+
+          const deletedAt = Date.now();
+          const purgeAt =
+            resolvedTrash.retentionDays !== null && resolvedTrash.retentionDays !== undefined
+              ? deletedAt + resolvedTrash.retentionDays * 86_400_000
+              : null;
+          const title = resolveDocumentTitle(this.collection, doc);
+          const trashId = getTrashEntryId(this.collection.slug, id);
+          const deletedBy = user?.sub ?? (user as any)?.id ?? null;
+
+          const trashData = {
+            id: trashId,
+            collection: this.collection.slug,
+            docId: id,
+            deletedAt,
+            purgeAt,
+            deletedBy,
+            title,
+            snapshot: doc,
+            createdAt: doc.createdAt ?? new Date(deletedAt).toISOString(),
+          };
+
+          if (db.transaction) {
+            await db.transaction(async (tx) => {
+              await tx.create({ collection: TRASH_COLLECTION, data: trashData });
+              await tx.delete({ collection: this.collection.slug, id });
+            });
+          } else {
+            await db.create({ collection: TRASH_COLLECTION, data: trashData });
+            await db.delete({ collection: this.collection.slug, id });
+          }
+
+          trashed.push(id);
+
+          if (this.collection.audit) {
+            AuditService.log(
+              db,
+              {
+                operation: "trash",
+                collection: this.collection.slug,
+                documentId: id,
+                user: user
+                  ? { id: user.sub, collection: user.collection, email: user.email }
+                  : undefined,
+                before: doc,
+                after: null,
+              },
+              config,
+            );
+          }
+
+          await runCollectionHooks(
+            this.collection.hooks?.afterTrash,
+            {
+              id,
+              doc,
+              user,
+              req: c.req,
+              db,
+            },
+            { isolated: true },
+          );
+        } else {
+          let before: any = null;
+          if (this.collection.audit) {
+            before = doc;
+          }
+
+          // Run beforeDelete hooks (mode: "permanent")
+          await runCollectionHooks(this.collection.hooks?.beforeDelete, {
+            id,
+            doc,
+            user,
+            req: c.req,
+            db: readonlyDb,
+            mode: "permanent",
+          });
+
+          if (this.collection.upload && config.storage && doc.filename) {
+            try {
+              await config.storage.delete({ filename: doc.filename as string });
+              if (doc.sizes && typeof doc.sizes === "object") {
+                for (const size of Object.values(doc.sizes) as any[]) {
+                  if (size?.filename) {
+                    await config.storage.delete({ filename: size.filename });
+                  }
+                }
+              }
+            } catch (err: any) {
+              console.error(`[dyrected/media] Failed to delete file on hard delete:`, err?.message || err);
+            }
+          }
+
+          await db.delete({ collection: this.collection.slug, id });
+          deleted.push(id);
+
+          if (this.collection.audit) {
+            AuditService.log(
+              db,
+              {
+                operation: "delete",
+                collection: this.collection.slug,
+                documentId: id,
+                user: user
+                  ? { id: user.sub, collection: user.collection, email: user.email }
+                  : undefined,
+                before,
+                after: null,
+              },
+              config,
+            );
+          }
+
+          // Run afterDelete hooks (full db access)
+          await runCollectionHooks(
+            this.collection.hooks?.afterDelete,
+            {
+              id,
+              doc,
+              user,
+              req: c.req,
+              db,
+              mode: "permanent",
+            },
+            { isolated: true },
+          );
         }
       } catch (err: any) {
-        failed.push({ id, error: err?.message ?? 'Unknown error' });
+        failed.push({ id, error: err?.message ?? "Unknown error" });
+      }
+    }
+
+    const allAffected = [...deleted, ...trashed];
+    if (db && allAffected.length > 0) {
+      const siteId = resolveAuthorizedSiteId(c);
+      for (const delId of allAffected) {
+        RAGService.deleteDocumentChunks({
+          db,
+          collection: this.collection.slug,
+          documentId: delId,
+          projectId: siteId,
+        }).catch((err) => console.error(`[dyrected/rag] Auto-delete chunks failed for ${delId}:`, err?.message || err));
       }
     }
 
     return c.json({
-      message: `Deleted ${deleted.length} document(s)`,
-      deleted,
+      message: `Deleted ${deleted.length} document(s), trashed ${trashed.length} document(s)`,
+      deleted: isPermanent ? deleted : allAffected,
+      trashed,
       ...(failed.length ? { failed } : {}),
     });
   }
 
-  async seed(c: Context<DyrectedContext>) {
-    const config = c.get('config');
+  async listTrash(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const access = await this.evaluateAccess(c, "delete", {});
+    if (!access.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: delete on ${this.collection.slug}`,
+        },
+        403,
+      );
+    }
+
+    const config = c.get("config");
     const db = config.db;
-    if (!db) return c.json({ message: 'Database not configured' }, 500);
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    const limit = Math.min(Number(c.req.query("limit")) || 50, 100);
+    const page = Math.max(Number(c.req.query("page")) || 1, 1);
+    const sort = c.req.query("sort") || "-deletedAt";
+    const search = c.req.query("search");
+
+    const where: Record<string, unknown> = { collection: this.collection.slug };
+    if (search && search.trim()) {
+      where.title = { contains: search.trim() };
+    }
+
+    const result = await db.find({
+      collection: TRASH_COLLECTION,
+      where,
+      limit,
+      page,
+      sort,
+    });
+
+    const user = c.get("user");
+    const hookReq = this.toHookRequestContext(c);
+    const accessibleDocs = [];
+
+    for (const entry of result.docs) {
+      const snapshot = typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot;
+      const access = await this.evaluateAccess(c, "delete", {
+        id: entry.docId as string,
+        doc: snapshot,
+      });
+
+      if (!access.allowed) continue;
+
+      const serialized = await applyFieldReadAccess(
+        {
+          config,
+          fields: this.collection.fields,
+          user,
+          req: hookReq,
+          doc: snapshot,
+        },
+        snapshot,
+      );
+
+      accessibleDocs.push({
+        ...entry,
+        snapshot: this.sanitizeDoc(serialized),
+      });
+    }
+
+    return c.json({
+      docs: accessibleDocs,
+      total: result.total,
+      limit,
+      page,
+      totalPages: result.totalPages,
+      hasNextPage: result.hasNextPage,
+      hasPrevPage: result.hasPrevPage,
+    });
+  }
+
+  async getTrashEntry(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    const param = c.req.param("trashId") || c.req.param("id");
+    if (!param) return c.json({ message: "Missing trash ID" }, 400);
+
+    const trashId = param.includes(":") ? param : getTrashEntryId(this.collection.slug, param);
+    const entry =
+      (await db.findOne({ collection: TRASH_COLLECTION, id: trashId })) ||
+      (await db.findOne({ collection: TRASH_COLLECTION, id: param }));
+
+    if (!entry || entry.collection !== this.collection.slug) {
+      return c.json({ message: "Not Found" }, 404);
+    }
+
+    const snapshot = typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot;
+    const access = await this.evaluateAccess(c, "delete", {
+      id: entry.docId as string,
+      doc: snapshot,
+    });
+
+    if (!access.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: delete on ${this.collection.slug}`,
+        },
+        403,
+      );
+    }
+
+    const user = c.get("user");
+    const hookReq = this.toHookRequestContext(c);
+    const serialized = await applyFieldReadAccess(
+      {
+        config,
+        fields: this.collection.fields,
+        user,
+        req: hookReq,
+        doc: snapshot,
+      },
+      snapshot,
+    );
+
+    return c.json({
+      ...entry,
+      snapshot: this.sanitizeDoc(serialized),
+    });
+  }
+
+  async restore(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    const readonlyDb = createReadonlyDb(db);
+    const param = c.req.param("trashId") || c.req.param("id");
+    if (!param) return c.json({ message: "Missing trash ID" }, 400);
+
+    const trashId = param.includes(":") ? param : getTrashEntryId(this.collection.slug, param);
+    const entry =
+      (await db.findOne({ collection: TRASH_COLLECTION, id: trashId })) ||
+      (await db.findOne({ collection: TRASH_COLLECTION, id: param }));
+
+    if (!entry || entry.collection !== this.collection.slug) {
+      return c.json({ message: "Not Found" }, 404);
+    }
+
+    const snapshot = typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot;
+    const restoreAccess = await this.evaluateAccess(c, "restore", {
+      id: entry.docId as string,
+      doc: snapshot,
+    });
+
+    if (!restoreAccess.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: restore on ${this.collection.slug}`,
+        },
+        403,
+      );
+    }
+
+    let body: any = {};
+    try {
+      body = await c.req.json().catch(() => ({}));
+    } catch {
+      // empty body
+    }
+
+    const overrides = body?.overrides && typeof body.overrides === "object" ? { ...body.overrides } : {};
+    const user = c.get("user");
+
+    if (Object.keys(overrides).length > 0) {
+      const allowedOverrides = await applyFieldWriteAccess(
+        {
+          config,
+          fields: this.collection.fields,
+          user,
+          req: this.toHookRequestContext(c),
+          doc: snapshot,
+        },
+        overrides,
+      );
+      Object.assign(overrides, allowedOverrides);
+    }
+
+    const now = new Date().toISOString();
+    const docToRestore: Record<string, any> = {
+      ...snapshot,
+      ...overrides,
+      id: entry.docId,
+      createdAt: snapshot.createdAt ?? entry.createdAt ?? now,
+      updatedAt: now,
+    };
+
+    // Conflict detection (Spec §7)
+    const conflicts: Array<{ field: string; value: any; existingDocId?: string }> = [];
+
+    // 1. Same id already exists
+    const existingById = await db.findOne({ collection: this.collection.slug, id: entry.docId as string });
+    if (existingById) {
+      conflicts.push({ field: "id", value: entry.docId, existingDocId: existingById.id });
+    }
+
+    // 2. Unique fields conflict
+    const uniqueFields = this.collection.fields.filter((f) => (f as any).unique && f.name);
+    for (const f of uniqueFields) {
+      const fieldName = f.name!;
+      const val = docToRestore[fieldName];
+      if (val !== undefined && val !== null) {
+        const conflictDoc = await db.findOne({
+          collection: this.collection.slug,
+          where: { [fieldName]: { equals: val } },
+        });
+        if (conflictDoc && conflictDoc.id !== entry.docId) {
+          conflicts.push({ field: fieldName, value: val, existingDocId: conflictDoc.id });
+        }
+      }
+    }
+
+    if (conflicts.length > 0) {
+      return c.json(
+        {
+          code: "restore-conflict",
+          message: "Restore conflict",
+          conflicts,
+        },
+        409,
+      );
+    }
+
+    const hookReq = this.toHookRequestContext(c);
+    // Run beforeRestore hook (can veto by throwing)
+    await runCollectionHooks(this.collection.hooks?.beforeRestore, {
+      id: entry.docId as string,
+      doc: docToRestore,
+      snapshot: docToRestore,
+      user,
+      req: hookReq,
+      db: readonlyDb,
+    });
+
+    if (db.transaction) {
+      await db.transaction(async (tx) => {
+        await tx.create({ collection: this.collection.slug, data: docToRestore });
+        await tx.delete({ collection: TRASH_COLLECTION, id: entry.id });
+      });
+    } else {
+      await db.create({ collection: this.collection.slug, data: docToRestore });
+      await db.delete({ collection: TRASH_COLLECTION, id: entry.id });
+    }
+
+    if (this.collection.audit && db) {
+      AuditService.log(
+        db,
+        {
+          operation: "restore",
+          collection: this.collection.slug,
+          documentId: entry.docId as string,
+          user: user
+            ? { id: user.sub, collection: user.collection, email: user.email }
+            : undefined,
+          before: null,
+          after: docToRestore,
+        },
+        config,
+      );
+    }
+
+    // Run afterRestore hook
+    await runCollectionHooks(
+      this.collection.hooks?.afterRestore,
+      {
+        id: entry.docId as string,
+        doc: docToRestore,
+        user,
+        req: c.req,
+        db,
+      },
+      { isolated: true },
+    );
+
+    // Re-index RAG in background
+    if (db) {
+      const siteId = resolveAuthorizedSiteId(c);
+      RAGService.indexDocument({
+        db,
+        config,
+        collection: this.collection.slug,
+        doc: docToRestore,
+        projectId: siteId,
+      }).catch((err) => console.error(`[dyrected/rag] Auto-index chunks failed on restore:`, err?.message || err));
+    }
+
+    return c.json(this.sanitizeDoc(docToRestore));
+  }
+
+  async restoreMany(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    const body = await c.req.json().catch(() => ({}));
+    const ids: string[] = Array.isArray(body?.ids) ? body.ids : [];
+    if (!ids.length) return c.json({ message: "No IDs provided" }, 400);
+
+    const restored: string[] = [];
+    const failed: Array<{ id: string; error: string; conflicts?: any }> = [];
+
+    for (const id of ids) {
+      try {
+        const trashId = id.includes(":") ? id : getTrashEntryId(this.collection.slug, id);
+        const entry =
+          (await db.findOne({ collection: TRASH_COLLECTION, id: trashId })) ||
+          (await db.findOne({ collection: TRASH_COLLECTION, id }));
+
+        if (!entry || entry.collection !== this.collection.slug) {
+          failed.push({ id, error: "Not Found" });
+          continue;
+        }
+
+        const snapshot = typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot;
+        const restoreAccess = await this.evaluateAccess(c, "restore", {
+          id: entry.docId as string,
+          doc: snapshot,
+        });
+
+        if (!restoreAccess.allowed) {
+          failed.push({ id, error: "Access denied" });
+          continue;
+        }
+
+        const now = new Date().toISOString();
+        const docToRestore: Record<string, any> = {
+          ...snapshot,
+          id: entry.docId,
+          createdAt: snapshot.createdAt ?? entry.createdAt ?? now,
+          updatedAt: now,
+        };
+
+        const existingById = await db.findOne({ collection: this.collection.slug, id: entry.docId as string });
+        if (existingById) {
+          failed.push({ id, error: "Restore conflict", conflicts: [{ field: "id", value: entry.docId, existingDocId: existingById.id }] });
+          continue;
+        }
+
+        const uniqueFields = this.collection.fields.filter((f) => (f as any).unique && f.name);
+        let hasConflict = false;
+        const conflicts: Array<{ field: string; value: any; existingDocId?: string }> = [];
+        for (const f of uniqueFields) {
+          const fieldName = f.name!;
+          const val = docToRestore[fieldName];
+          if (val !== undefined && val !== null) {
+            const conflictDoc = await db.findOne({
+              collection: this.collection.slug,
+              where: { [fieldName]: { equals: val } },
+            });
+            if (conflictDoc && conflictDoc.id !== entry.docId) {
+              conflicts.push({ field: fieldName, value: val, existingDocId: conflictDoc.id });
+              hasConflict = true;
+            }
+          }
+        }
+        if (hasConflict) {
+          failed.push({ id, error: "Restore conflict", conflicts });
+          continue;
+        }
+
+        const readonlyDb = createReadonlyDb(db);
+        await runCollectionHooks(this.collection.hooks?.beforeRestore, {
+          id: entry.docId as string,
+          doc: docToRestore,
+          snapshot: docToRestore,
+          user: c.get("user"),
+          req: c.req,
+          db: readonlyDb,
+        });
+
+        if (db.transaction) {
+          await db.transaction(async (tx) => {
+            await tx.create({ collection: this.collection.slug, data: docToRestore });
+            await tx.delete({ collection: TRASH_COLLECTION, id: entry.id });
+          });
+        } else {
+          await db.create({ collection: this.collection.slug, data: docToRestore });
+          await db.delete({ collection: TRASH_COLLECTION, id: entry.id });
+        }
+
+        if (this.collection.audit && db) {
+          const user = c.get("user");
+          AuditService.log(
+            db,
+            {
+              operation: "restore",
+              collection: this.collection.slug,
+              documentId: entry.docId as string,
+              user: user
+                ? { id: user.sub, collection: user.collection, email: user.email }
+                : undefined,
+              before: null,
+              after: docToRestore,
+            },
+            config,
+          );
+        }
+
+        await runCollectionHooks(
+          this.collection.hooks?.afterRestore,
+          {
+            id: entry.docId as string,
+            doc: docToRestore,
+            snapshot: docToRestore,
+            user: c.get("user"),
+            req: c.req,
+            db,
+          },
+          { isolated: true },
+        );
+
+        restored.push(entry.docId as string);
+      } catch (err: any) {
+        failed.push({ id, error: err?.message || "Unknown error" });
+      }
+    }
+
+    return c.json({ restored, failed });
+  }
+
+  async keep(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    const param = c.req.param("trashId") || c.req.param("id");
+    if (!param) return c.json({ message: "Missing trash ID" }, 400);
+
+    const trashId = param.includes(":") ? param : getTrashEntryId(this.collection.slug, param);
+    const entry =
+      (await db.findOne({ collection: TRASH_COLLECTION, id: trashId })) ||
+      (await db.findOne({ collection: TRASH_COLLECTION, id: param }));
+
+    if (!entry || entry.collection !== this.collection.slug) {
+      return c.json({ message: "Not Found" }, 404);
+    }
+
+    const snapshot = typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot;
+    const access = await this.evaluateAccess(c, "delete", {
+      id: entry.docId as string,
+      doc: snapshot,
+    });
+
+    if (!access.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: keep on ${this.collection.slug}`,
+        },
+        403,
+      );
+    }
+
+    const body = await c.req.json().catch(() => ({}));
+    let numericPurgeAt: number | null = null;
+    if (body.purgeAt === null) {
+      numericPurgeAt = null;
+    } else if (typeof body.purgeAt === "number") {
+      numericPurgeAt = body.purgeAt;
+    } else if (typeof body.purgeAt === "string" && body.purgeAt.trim().length > 0) {
+      numericPurgeAt = new Date(body.purgeAt).getTime();
+    }
+
+    await db.update({
+      collection: TRASH_COLLECTION,
+      id: entry.id,
+      data: { purgeAt: numericPurgeAt },
+    });
+
+    return c.json({ message: "Updated", purgeAt: numericPurgeAt });
+  }
+
+  async purgeTrashEntry(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    const resolvedTrash = resolveTrashConfig(this.collection, config);
+    if (resolvedTrash.enabled && resolvedTrash.allowPermanentDelete === false) {
+      return c.json(
+        {
+          error: true,
+          message: `Permanent deletion is not allowed for collection "${this.collection.slug}"`,
+        },
+        403,
+      );
+    }
+
+    const param = c.req.param("trashId") || c.req.param("id");
+    if (!param) return c.json({ message: "Missing trash ID" }, 400);
+
+    const trashId = param.includes(":") ? param : getTrashEntryId(this.collection.slug, param);
+    const entry =
+      (await db.findOne({ collection: TRASH_COLLECTION, id: trashId })) ||
+      (await db.findOne({ collection: TRASH_COLLECTION, id: param }));
+
+    if (!entry || entry.collection !== this.collection.slug) {
+      return c.json({ message: "Not Found" }, 404);
+    }
+
+    const snapshot = typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot;
+    const access = await this.evaluateAccess(c, "delete", {
+      id: entry.docId as string,
+      doc: snapshot,
+    });
+
+    if (!access.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: delete on ${this.collection.slug}`,
+        },
+        403,
+      );
+    }
+
+    if (this.collection.upload && config.storage && snapshot?.filename) {
+      try {
+        await config.storage.delete({ filename: snapshot.filename as string });
+        if (snapshot.sizes && typeof snapshot.sizes === "object") {
+          for (const size of Object.values(snapshot.sizes) as any[]) {
+            if (size?.filename) {
+              await config.storage.delete({ filename: size.filename });
+            }
+          }
+        }
+      } catch (err: any) {
+        console.error(`[dyrected/media] Failed to delete file on purge:`, err?.message || err);
+      }
+    }
+
+    await db.delete({ collection: TRASH_COLLECTION, id: entry.id });
+
+    if (this.collection.audit && db) {
+      const user = c.get("user");
+      AuditService.log(
+        db,
+        {
+          operation: "purge",
+          collection: this.collection.slug,
+          documentId: entry.docId as string,
+          user: user
+            ? { id: user.sub, collection: user.collection, email: user.email }
+            : undefined,
+          before: snapshot,
+          after: null,
+        },
+        config,
+      );
+    }
+
+    await runCollectionHooks(
+      this.collection.hooks?.afterDelete,
+      {
+        id: entry.docId as string,
+        doc: snapshot,
+        user: c.get("user"),
+        req: c.req,
+        db,
+        mode: "permanent",
+      },
+      { isolated: true },
+    );
+
+    return c.json({ message: "Purged" });
+  }
+
+  async emptyTrash(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    const confirm = c.req.query("confirm");
+    if (confirm !== this.collection.slug) {
+      return c.json(
+        {
+          error: true,
+          message: `Confirmation required: query param confirm must equal "${this.collection.slug}"`,
+        },
+        400,
+      );
+    }
+
+    const resolvedTrash = resolveTrashConfig(this.collection, config);
+    if (resolvedTrash.enabled && resolvedTrash.allowPermanentDelete === false) {
+      return c.json(
+        {
+          error: true,
+          message: `Permanent deletion is not allowed for collection "${this.collection.slug}"`,
+        },
+        403,
+      );
+    }
+
+    const access = await this.evaluateAccess(c, "delete", {});
+    if (!access.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: delete on ${this.collection.slug}`,
+        },
+        403,
+      );
+    }
+
+    const all = await db.find({
+      collection: TRASH_COLLECTION,
+      where: { collection: this.collection.slug },
+      limit: 10000,
+    });
+
+    const user = c.get("user");
+    for (const entry of all.docs) {
+      const snapshot = typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot;
+      if (this.collection.upload && config.storage && snapshot?.filename) {
+        try {
+          await config.storage.delete({ filename: snapshot.filename as string });
+          if (snapshot.sizes && typeof snapshot.sizes === "object") {
+            for (const size of Object.values(snapshot.sizes) as any[]) {
+              if (size?.filename) {
+                await config.storage.delete({ filename: size.filename });
+              }
+            }
+          }
+        } catch {
+          // ignore storage error
+        }
+      }
+
+      await runCollectionHooks(
+        this.collection.hooks?.afterDelete,
+        {
+          id: entry.docId as string,
+          doc: snapshot,
+          user,
+          req: c.req,
+          db,
+          mode: "permanent",
+        },
+        { isolated: true },
+      );
+
+      await db.delete({ collection: TRASH_COLLECTION, id: entry.id });
+    }
+
+    if (this.collection.audit && db) {
+      AuditService.log(
+        db,
+        {
+          operation: "trash-empty",
+          collection: this.collection.slug,
+          user: user
+            ? { id: user.sub, collection: user.collection, email: user.email }
+            : undefined,
+        },
+        config,
+      );
+    }
+
+    return c.json({ message: "Trash emptied", count: all.docs.length });
+  }
+
+  static async listAllTrash(c: Context<DyrectedContext>) {
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    const limit = Math.min(Number(c.req.query("limit")) || 50, 100);
+    const page = Math.max(Number(c.req.query("page")) || 1, 1);
+    const sort = c.req.query("sort") || "-deletedAt";
+    const search = c.req.query("search");
+    const user = c.get("user");
+
+    const accessibleSlugs: string[] = [];
+    for (const col of config.collections) {
+      const access = await resolveCollectionAccess(
+        config,
+        col.slug,
+        "delete",
+        col.access?.delete,
+        {
+          user,
+          req: toHookRequestContext(c.req),
+        },
+      );
+      if (access.allowed) {
+        accessibleSlugs.push(col.slug);
+      }
+    }
+
+    if (!accessibleSlugs.length) {
+      return c.json({
+        docs: [],
+        total: 0,
+        limit,
+        page,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
+    }
+
+    const where: Record<string, unknown> = {
+      collection: { in: accessibleSlugs },
+    };
+    if (search && search.trim()) {
+      where.title = { contains: search.trim() };
+    }
+
+    const result = await db.find({
+      collection: TRASH_COLLECTION,
+      where,
+      limit,
+      page,
+      sort,
+    });
+
+    const hookReq = toHookRequestContext(c.req);
+    const docs = [];
+    for (const entry of result.docs) {
+      const col = config.collections.find((x) => x.slug === entry.collection);
+      if (!col) continue;
+
+      const snapshot = typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot;
+      const serialized = await applyFieldReadAccess(
+        {
+          config,
+          fields: col.fields,
+          user,
+          req: hookReq,
+          doc: snapshot,
+        },
+        snapshot,
+      );
+
+      const controller = new CollectionController(col);
+      docs.push({
+        ...entry,
+        snapshot: controller.sanitizeDoc(serialized),
+      });
+    }
+
+    return c.json({
+      docs,
+      total: result.total,
+      limit,
+      page,
+      totalPages: result.totalPages,
+      hasNextPage: result.hasNextPage,
+      hasPrevPage: result.hasPrevPage,
+    });
+  }
+
+  async seed(c: Context<DyrectedContext>) {
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
 
     const body = await c.req.json();
     const initialData = body.data;
 
     if (!initialData || !Array.isArray(initialData)) {
-      return c.json({ message: 'Invalid initial data' }, 400);
+      return c.json({ message: "Invalid initial data" }, 400);
     }
 
-    const result = await db.find({ collection: this.collection.slug, limit: 1 });
+    const result = await db.find({
+      collection: this.collection.slug,
+      limit: 1,
+    });
     if (result.total > 0) {
-      return c.json({ message: 'Collection is not empty, skipping seed' });
+      return c.json({ message: "Collection is not empty, skipping seed" });
     }
 
-    console.log(`[dyrected/core] Auto-seeding collection: ${this.collection.slug}`);
+    getRequestLogger(c, "collection").info({
+      msg: "Auto-seeding collection",
+      collection: this.collection.slug,
+    });
     const createdDocs = [];
     for (const data of initialData) {
       const doc = await db.create({ collection: this.collection.slug, data });
       createdDocs.push(doc);
     }
 
-    return c.json({ message: 'Seed successful', count: createdDocs.length }, 201);
+    return c.json(
+      { message: "Seed successful", count: createdDocs.length },
+      201,
+    );
+  }
+
+  async aggregate(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
+    const config = c.get("config");
+    const db = config.db;
+    if (!db) return c.json({ message: "Database not configured" }, 500);
+
+    // Gate on read access and obtain any row-level constraint.
+    const access = await this.evaluateAccess(c, "read");
+    if (!access.allowed) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: read on ${this.collection.slug}`,
+        },
+        403,
+      );
+    }
+
+    let body: Record<string, unknown>;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ message: "Invalid JSON body" }, 400);
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return c.json(
+        { message: "Aggregate request body must be a JSON object" },
+        400,
+      );
+    }
+
+    // Support both wrapped { aggregates: { ... }, groupBy: "field" } and flat { op1: { ... }, op2: { ... } } body shapes.
+    let rawAggregates: Record<string, unknown>;
+    let groupBy: string | undefined;
+
+    if ("aggregates" in body && typeof body.aggregates === "object" && body.aggregates !== null && !Array.isArray(body.aggregates)) {
+      rawAggregates = body.aggregates as Record<string, unknown>;
+      if (typeof body.groupBy === "string" && body.groupBy.trim()) {
+        groupBy = body.groupBy.trim();
+      }
+    } else {
+      rawAggregates = body;
+      const queryGroupBy = c.req.query("groupBy");
+      if (typeof queryGroupBy === "string" && queryGroupBy.trim()) {
+        groupBy = queryGroupBy.trim();
+      }
+    }
+
+    // Sanitize each per-aggregate where clause using the same sanitizer as find().
+    const { sanitizeWhereClause } = await import(
+      "../utils/where-sanitizer.js"
+    );
+
+    const sanitizedAggregates: Record<string, unknown> = {};
+    for (const [key, op] of Object.entries(rawAggregates)) {
+      if (!op || typeof op !== "object" || Array.isArray(op)) {
+        return c.json(
+          {
+            message: `Aggregate operation "${key}" must be an object`,
+          },
+          400,
+        );
+      }
+      const operation = op as Record<string, unknown>;
+
+      // Merge access constraint and sanitize the per-aggregate where.
+      let opWhere: Record<string, unknown> | undefined =
+        operation.where && typeof operation.where === "object"
+          ? (operation.where as Record<string, unknown>)
+          : undefined;
+
+      if (opWhere) {
+        opWhere = sanitizeWhereClause(opWhere, this.collection.fields);
+        if (Object.keys(opWhere).length === 0) opWhere = undefined;
+      }
+
+      if (access.constraint) {
+        opWhere = opWhere
+          ? mergeWhereConstraint(opWhere, access.constraint)
+          : (access.constraint as Record<string, unknown>);
+      }
+
+      sanitizedAggregates[key] = {
+        ...operation,
+        ...(opWhere !== undefined ? { where: opWhere } : { where: undefined }),
+      };
+    }
+
+    const result = await db.aggregate({
+      collection: this.collection.slug,
+      aggregates: sanitizedAggregates as any,
+      ...(groupBy ? { groupBy } : {}),
+    });
+
+    return c.json(result);
   }
 }

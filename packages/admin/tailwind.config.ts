@@ -4,8 +4,14 @@ import typography from "@tailwindcss/typography";
 
 const config: Config = {
   prefix: "dy-",
-  darkMode: ["class"],
+  darkMode: ["variant", [
+    "&:is([class~=dy-admin-ui][class~=dark] *, [class~=dy-admin-ui][class~=dy-dark] *, [class~=dy-admin-ui][data-theme=dark] *)",
+    "&:is([class~=dy-admin-ui][class~=dark], [class~=dy-admin-ui][class~=dy-dark], [class~=dy-admin-ui][data-theme=dark])",
+  ]],
   content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
+  corePlugins: {
+    preflight: false,
+  },
   theme: {
     container: {
       center: true,
@@ -64,10 +70,16 @@ const config: Config = {
           ring: "hsl(var(--sidebar-ring))",
         },
       },
+      // Every rounded size follows the configured `--radius` (admin.branding.radius), so setting it to
+      // "none" squares the whole admin, not only the smaller sizes. At the default radius (0.5rem)
+      // these resolve to Tailwind's own values: xl 0.75rem, 2xl 1rem, 3xl 1.5rem.
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+        md: "calc(var(--radius) - 2px)",
+        lg: "var(--radius)",
+        xl: "calc(var(--radius) * 1.5)",
+        "2xl": "calc(var(--radius) * 2)",
+        "3xl": "calc(var(--radius) * 3)",
       },
       keyframes: {
         "accordion-down": {

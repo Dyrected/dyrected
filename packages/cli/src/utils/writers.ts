@@ -1,6 +1,7 @@
 import chalk from "chalk";
 import fs from "fs-extra";
 import path from "path";
+import type { BackendMode } from "./config-templates.js";
 
 export async function writeReactFiles(cwd: string, adminPath: string) {
   const hasSrc = await fs.pathExists(path.join(cwd, "src"));
@@ -45,7 +46,6 @@ export async function writeVueFiles(cwd: string, adminPath: string) {
       apiKey: dyrectedApiKey,
       siteId: dyrectedSiteId,
     }"
-    basename="/${adminPath}"
   />
 </template>
 
@@ -64,7 +64,7 @@ const dyrectedSiteId = import.meta.env.VITE_DYRECTED_SITE_ID
   console.log(chalk.yellow(`\n  Add a route for /${adminPath} pointing to AdminView in your router config.\n`));
 }
 
-export async function writeNextFiles(cwd: string, adminPath: string) {
+export async function writeNextFiles(cwd: string, adminPath: string, backend: BackendMode) {
   const hasSrc = await fs.pathExists(path.join(cwd, "src"));
   const appDir = hasSrc ? path.join(cwd, "src/app") : path.join(cwd, "app");
   const pagesDir = hasSrc ? path.join(cwd, "src/pages") : path.join(cwd, "pages");
@@ -72,31 +72,27 @@ export async function writeNextFiles(cwd: string, adminPath: string) {
   const hasPagesRouter = await fs.pathExists(pagesDir);
 
   if (hasPagesRouter && !hasAppRouter) {
-    const rel = hasSrc ? "src/pages" : "pages";
-    const apiRoutePath = path.join(pagesDir, "api/dyrected/[...route].ts");
-    if (!(await fs.pathExists(apiRoutePath))) {
-      await fs.outputFile(apiRoutePath, `export { default } from '@dyrected/next'\n`);
-      console.log(chalk.green(`✔  ${rel}/api/dyrected/[...route].ts written`));
-    }
-    const adminPagePath = path.join(pagesDir, `${adminPath}.tsx`);
-    if (!(await fs.pathExists(adminPagePath))) {
-      await fs.outputFile(
-        adminPagePath,
-        `import { DyrectedAdmin } from '@dyrected/next/admin'
-
-export default function AdminPage() {
-  return <DyrectedAdmin apiPath="/api/dyrected" />
-}
-`,
-      );
-      console.log(chalk.green(`✔  ${rel}/${adminPath}.tsx written`));
-    }
+    throw new Error(
+      "@dyrected/next requires the Next.js App Router. Add an app/ directory before running init.",
+    );
   } else {
     const rel = hasSrc ? "src/app" : "app";
-    const apiRoutePath = path.join(appDir, "dyrected/[...route]/route.ts");
-    if (!(await fs.pathExists(apiRoutePath))) {
-      await fs.outputFile(apiRoutePath, `export { GET, POST, PUT, PATCH, DELETE } from '@dyrected/next'\n`);
-      console.log(chalk.green(`✔  ${rel}/dyrected/[...route]/route.ts written`));
+    if (backend === "self-hosted") {
+      const apiRoutePath = path.join(appDir, "dyrected/[...route]/route.ts");
+      if (!(await fs.pathExists(apiRoutePath))) {
+        const configImport = hasSrc
+          ? "../../../../dyrected.config"
+          : "../../../dyrected.config";
+        await fs.outputFile(
+          apiRoutePath,
+          `import { dyrectedNextHandler } from '@dyrected/next/server'
+import config from '${configImport}'
+
+export const { GET, POST, PUT, PATCH, DELETE, OPTIONS } = dyrectedNextHandler(config)
+`,
+        );
+        console.log(chalk.green(`✔  ${rel}/dyrected/[...route]/route.ts written`));
+      }
     }
     const adminPagePath = path.join(appDir, `${adminPath}/page.tsx`);
     if (!(await fs.pathExists(adminPagePath))) {
@@ -105,7 +101,7 @@ export default function AdminPage() {
         `import { DyrectedAdmin } from '@dyrected/next/admin'
 
 export default function AdminPage() {
-  return <DyrectedAdmin apiPath="/dyrected" />
+  return <DyrectedAdmin />
 }
 `,
       );
@@ -117,14 +113,18 @@ export default function AdminPage() {
   const instrumentationDir = hasSrc ? path.join(cwd, "src") : cwd;
   const instrumentationPath = path.join(instrumentationDir, "instrumentation.ts");
   if (!(await fs.pathExists(instrumentationPath))) {
-    const apiPath = hasPagesRouter && !hasAppRouter ? "/api/dyrected" : "/dyrected";
+    const apiLogLine =
+      backend === "cloud"
+        ? "    const api = process.env.NEXT_PUBLIC_DYRECTED_URL || process.env.DYRECTED_URL || 'https://cloud.dyrected.com'\n    console.log(`  ➜  Dyrected API:    ${api}`)"
+        : "    console.log(`  ➜  Dyrected API:    ${base}/dyrected`)";
     await fs.outputFile(
       instrumentationPath,
       `export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     const base = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\\/$/, '')
     console.log(\`\\n  ➜  Dyrected admin:  \${base}/${adminPath}\`)
-    console.log(\`  ➜  Dyrected API:    \${base}${apiPath}\\n\`)
+${apiLogLine}
+    console.log('')
   }
 }
 `,
@@ -134,7 +134,7 @@ export default function AdminPage() {
   }
 }
 
-export async function writeNuxtFiles(cwd: string, adminPath: string) {
+export async function writeNuxtFiles(cwd: string, adminPath: string, backend: BackendMode) {
   const hasAppDir = await fs.pathExists(path.join(cwd, "app"));
   const pagesBase = hasAppDir ? "app/pages" : "pages";
 
@@ -144,7 +144,7 @@ export async function writeNuxtFiles(cwd: string, adminPath: string) {
       adminPagePath,
       `<template>
   <ClientOnly>
-    <DyrectedAdmin basename="/${adminPath}" />
+    <DyrectedAdmin />
   </ClientOnly>
 </template>
 
@@ -158,17 +158,17 @@ definePageMeta({
     console.log(chalk.green(`✔  ${pagesBase}/${adminPath}/index.vue written`));
   }
 
-  await patchNuxtConfig(cwd, adminPath);
+  await patchNuxtConfig(cwd, adminPath, backend);
 }
 
-export async function patchNuxtConfig(cwd: string, adminPath?: string) {
+export async function patchNuxtConfig(cwd: string, adminPath?: string, backend: BackendMode = "self-hosted") {
   const tsConfig = path.join(cwd, "nuxt.config.ts");
   const jsConfig = path.join(cwd, "nuxt.config.js");
   const configPath = (await fs.pathExists(tsConfig)) ? tsConfig : (await fs.pathExists(jsConfig)) ? jsConfig : null;
 
   if (!configPath) {
     console.log(chalk.yellow("\n⚠  No nuxt.config.ts found. Add the module manually:"));
-    console.log(chalk.dim(`  modules: [['@dyrected/nuxt', { adminPath: '${adminPath || "cms"}' }]]`));
+    console.log(chalk.dim(`  modules: [['@dyrected/nuxt', { adminPath: '${adminPath || "admin"}' }]]`));
     return;
   }
 
@@ -179,9 +179,13 @@ export async function patchNuxtConfig(cwd: string, adminPath?: string) {
     return;
   }
 
-  const moduleEntry = adminPath
-    ? `['@dyrected/nuxt', { adminPath: '${adminPath}' }]`
-    : `'@dyrected/nuxt'`;
+  const moduleOptions = [`adminPath: '${adminPath || "admin"}'`];
+  if (backend === "cloud") {
+    moduleOptions.push(
+      "apiBase: process.env.NUXT_PUBLIC_DYRECTED_URL || process.env.DYRECTED_URL || 'https://cloud.dyrected.com'",
+    );
+  }
+  const moduleEntry = `['@dyrected/nuxt', { ${moduleOptions.join(", ")} }]`;
 
   if (/modules\s*:\s*\[/.test(content)) {
     content = content.replace(/modules\s*:\s*\[/, `modules: [${moduleEntry}, `);
