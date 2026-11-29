@@ -1,4 +1,4 @@
-# Dyrected: white-label gaps in the Admin UI
+# Dyrected: white-label gaps in the Admin UI (implemented)
 
 Feedback for the Dyrected maintainers. Observed on `@dyrected/admin` 2.24.1 / `@dyrected/core` 2.24.x / `@dyrected/nuxt` 2.24.x,
 embedded in a Nuxt app (`adminPath: 'admin'`) with `admin.branding` configured. Line numbers refer to `@dyrected/admin/dist`.
