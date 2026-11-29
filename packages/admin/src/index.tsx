@@ -51,6 +51,7 @@ import { useAdminFeatures } from "./hooks/use-admin-features";
 import { ErrorBoundary } from "./components/error-boundary";
 import { DocumentMeta } from "./components/document-meta";
 import { AuthGate } from "./components/auth/auth-gate";
+import { BrandingProvider } from "./components/layout/branding-provider";
 import { AdminSplash } from "./components/layout/admin-splash";
 import { AdminNotFound, AdminNotFoundSkeleton } from "./components/layout/admin-not-found";
 import { Toaster } from "./components/ui/sonner";
@@ -355,7 +356,8 @@ function RootLandingRoute() {
 
 function AdminRoutes({ onNavigate, isEmbedded = false }: { onNavigate?: (path: string) => void, isEmbedded?: boolean }) {
   return (
-    <>
+    // The brand colours wrap the sign-in screens as well as the admin itself.
+    <BrandingProvider>
     <DocumentMeta />
     <AuthGate>
       <AdminShell isEmbedded={isEmbedded}>
@@ -389,7 +391,7 @@ function AdminRoutes({ onNavigate, isEmbedded = false }: { onNavigate?: (path: s
         </ErrorBoundary>
       </AdminShell>
     </AuthGate>
-    </>
+    </BrandingProvider>
   );
 }
 

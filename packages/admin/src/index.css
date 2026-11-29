@@ -154,6 +154,9 @@
     --primary-foreground: 60 3% 6%;
     --intelligence: 259 100% 62%;      /* #7C3DFF Violet */
     --intelligence-foreground: 0 0% 100%;
+    /* Colour for links and accent text. BrandingProvider replaces it with a brand colour that is
+       readable on the background; this default keeps unbranded installs on the violet accent. */
+    --link: 259 100% 62%;
 
     /* Secondary and muted surfaces */
     --secondary: 259 100% 96%;         /* #F0E9FF Violet Tint */
@@ -203,6 +206,7 @@
     --primary-foreground: 60 3% 6%;
     --intelligence: 259 100% 70%;      /* Brighter Violet */
     --intelligence-foreground: 0 0% 100%;
+    --link: 259 100% 70%;
 
     --secondary: 259 45% 15%;
     --secondary-foreground: 266 82% 92%;
@@ -283,9 +287,10 @@
     }
   }
 
-  /* Keep text accents legible: lime fills actions, violet carries links. */
+  /* Keep text accents legible: the primary fills actions, and links and accent text use the
+     readable link colour (the accent when it has enough contrast, otherwise an adjusted brand colour). */
   .dy-admin-ui .dy-text-primary {
-    color: hsl(var(--intelligence));
+    color: hsl(var(--link));
   }
 }
 
@@ -336,7 +341,7 @@
   --tw-prose-body: hsl(var(--foreground) / 0.92);
   --tw-prose-headings: hsl(var(--foreground));
   --tw-prose-lead: hsl(var(--muted-foreground));
-  --tw-prose-links: hsl(var(--primary));
+  --tw-prose-links: hsl(var(--link));
   --tw-prose-bold: hsl(var(--foreground));
   --tw-prose-counters: hsl(var(--muted-foreground));
   --tw-prose-bullets: hsl(var(--border));
@@ -355,7 +360,7 @@
   --tw-prose-body: hsl(var(--foreground) / 0.9);
   --tw-prose-headings: hsl(var(--foreground));
   --tw-prose-lead: hsl(var(--muted-foreground));
-  --tw-prose-links: hsl(var(--primary));
+  --tw-prose-links: hsl(var(--link));
   --tw-prose-bold: hsl(var(--foreground));
   --tw-prose-counters: hsl(var(--muted-foreground));
   --tw-prose-bullets: hsl(var(--border));
@@ -371,7 +376,7 @@
   --tw-prose-invert-body: hsl(var(--foreground) / 0.9);
   --tw-prose-invert-headings: hsl(var(--foreground));
   --tw-prose-invert-lead: hsl(var(--muted-foreground));
-  --tw-prose-invert-links: hsl(var(--primary));
+  --tw-prose-invert-links: hsl(var(--link));
   --tw-prose-invert-bold: hsl(var(--foreground));
   --tw-prose-invert-counters: hsl(var(--muted-foreground));
   --tw-prose-invert-bullets: hsl(var(--border));
@@ -398,7 +403,7 @@
 .dy-admin-ui .dy-prose table th {
   min-width: 1em;
   border: 1px solid hsl(var(--border));
-  padding: 8px 12px;
+  padding: calc(8px * var(--dy-density, 1)) 12px;
   vertical-align: top;
   box-sizing: border-box;
   position: relative;
@@ -415,7 +420,7 @@
   position: absolute;
   content: "";
   left: 0; right: 0; top: 0; bottom: 0;
-  background: rgba(175, 190, 253, 0.4);
+  background: hsl(var(--intelligence) / 0.18);
   pointer-events: none;
 }
 

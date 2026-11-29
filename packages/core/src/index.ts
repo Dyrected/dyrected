@@ -1096,3 +1096,5 @@ export * from "./services/email-template.js";
 export * from "./types/ai.js";
 export { z } from "zod";
 export * from "./utils/app-name.js";
+export * from "./utils/brand-colors.js";
+export * from "./utils/brand-diagnostics.js";

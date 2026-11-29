@@ -171,6 +171,45 @@ export interface AdminConfig {
      * @example 'violet'
      */
     accentColor?: string;
+    /**
+     * Colour for links and accent text, for brands that want a specific one. Accepts the same
+     * formats as {@link primaryColor}.
+     *
+     * You usually do not need this. By default the admin picks the first of the accent and
+     * primary colours that is readable as text on the theme's background, and darkens or lightens
+     * it slightly (keeping its hue) when neither is, so a neon brand colour still gives legible links.
+     * A colour set here is used the same way: as it is when readable, adjusted when not.
+     * @example '#0057d9'
+     */
+    linkColor?: string;
+    /**
+     * How the sidebar uses your brand colour.
+     *
+     * - `"neutral"` (default): a plain card-coloured sidebar.
+     * - `"tinted"`: a pale tint of your accent colour, with normal dark text.
+     * - `"brand"`: your accent colour as the sidebar background, with white or near-black text
+     *   chosen automatically so it stays readable. The active item keeps the primary colour, so the
+     *   page reads as a neutral content area, a branded sidebar, and a primary colour for actions.
+     *
+     * When the primary and accent are the same colour, the active item switches to the sidebar's text
+     * colour so it still stands out.
+     * @default 'neutral'
+     */
+    sidebar?: "neutral" | "tinted" | "brand";
+    /**
+     * Corner roundness of cards, inputs and buttons. A preset (`"none"`, `"sm"`, `"md"`, `"lg"`,
+     * `"xl"`) or any CSS length such as `"6px"` or `"0.4rem"`. Presets are 0, 0.25, 0.5, 0.75 and 1rem.
+     * An invalid value is ignored and shown as a configuration warning.
+     * @default 'md'
+     */
+    radius?: "none" | "sm" | "md" | "lg" | "xl" | (string & {});
+    /**
+     * How much room the admin gives its content: `"compact"` (about 15% tighter), `"comfortable"`
+     * (default) or `"spacious"` (about 15% roomier). It scales the padding of table rows, sidebar
+     * items and cards. Type size is not affected.
+     * @default 'comfortable'
+     */
+    density?: "compact" | "comfortable" | "spacious";
     /** Browser tab favicon URL. */
     favicon?: string;
     /** Font family for body and UI text. Must be loaded separately. */

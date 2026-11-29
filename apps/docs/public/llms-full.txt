@@ -3665,6 +3665,86 @@ The admin uses two brand colors, and you can set them independently:
 
 Both accept a hex value, a named color (`blue`, `violet`, `green`, and so on), or a raw HSL triplet, and both apply in light and dark mode. If you only have one brand color, set `primaryColor` alone — `accentColor` falls back to it, giving the single-color look. Set `accentColor` when your links and accents should be a different color from your primary action buttons.
 
+### How the brand colors spread through the admin
+
+You only set two colors, and the admin builds the rest of its look from them, so nothing falls back to Dyrected's own violet and lime:
+
+- **Hover and selected backgrounds, and secondary buttons** take their tint from your accent.
+- **The page, cards, pop-ups and text** carry only a whisper of your primary hue: very low saturation, so the content area stays neutral and easy to read. In light mode only the page behind the white cards is tinted. In dark mode the page, cards and pop-ups share a deep tone of your hue, and text becomes a soft off-white of it instead of Dyrected's lime-white.
+- **Muted panels, borders, input outlines and helper text** take a quiet tint from your primary, kept low in saturation so a vivid brand color does not flood the screen.
+- **Links and accent text** use your accent when it is readable as text on the background. If it is not (a neon green on white, for example), the admin tries your primary, and if that is not readable either it darkens (or, in dark mode, lightens) the first one just enough to pass, keeping its hue. Your brand color is never swapped for a different one.
+
+If you leave both colors unset, none of this applies and the admin keeps its default look.
+
+You can set the link color yourself with `linkColor`. It follows the same readability rule, so a color that is too faint is nudged rather than used as-is:
+
+```ts
+export default defineConfig({
+  collections: [],
+  admin: {
+    branding: {
+      primaryColor: "#b6ff2e",
+      accentColor: "#1d4ed8",
+      linkColor: "#0057d9",
+    },
+  },
+});
+```
+
+### Let the sidebar carry your brand
+
+Most branded admin tools split their color roughly 60 / 30 / 10: a neutral page for content, a branded middle layer, and a small accent for actions. The content area has to stay neutral, because people read dense tables and forms there for hours. The sidebar is the natural home for your second color, so you can opt in with `branding.sidebar`:
+
+```ts
+export default defineConfig({
+  collections: [],
+  admin: {
+    branding: {
+      primaryColor: "#ea580c", // actions: Save, Create, the active menu item
+      accentColor: "#1e3a8a",  // brand: links, and the sidebar when it is set to "brand"
+      sidebar: "brand",
+    },
+  },
+});
+```
+
+| Value | What you get |
+| --- | --- |
+| `"neutral"` (default) | A plain sidebar, the same as before. |
+| `"tinted"` | A pale tint of your accent with normal dark text. Quiet, and works with almost any color. |
+| `"brand"` | Your accent as the sidebar background. White or near-black text is chosen automatically, and the shade is nudged just enough to keep text readable. |
+
+With `"brand"`, the active menu item keeps the **primary** color, so the sidebar reads as your brand and the primary shows where the action is. If your primary and accent are the same color, the active item switches to the text color so it does not disappear. In dark mode the sidebar uses a deep tone of the same hue, so it does not glare.
+
+### Corners and density
+
+Two more options change the feel of the whole admin without any CSS:
+
+```ts
+export default defineConfig({
+  collections: [],
+  admin: {
+    branding: {
+      radius: "lg",
+      density: "compact",
+    },
+  },
+});
+```
+
+- **`radius`** sets how round cards, inputs and buttons are. Use `"none"`, `"sm"`, `"md"` (default), `"lg"`, `"xl"`, or any length such as `"6px"` or `"0.4rem"`.
+- **`density`** sets how much room content gets: `"compact"` is about 15% tighter, `"comfortable"` is the default, and `"spacious"` is about 15% roomier. It scales the padding of table rows, sidebar items and cards. Text size does not change.
+
+### Warnings for colors that will not work
+
+The admin checks your branding and shows a warning in **Needs attention** on the dashboard when something would make it hard to use:
+
+- a color it cannot read, such as a misspelled name
+- a primary color that is almost the same as the page background, so buttons and the active menu item would disappear
+- a `radius`, `density` or `sidebar` value it does not know, which it ignores
+
+Button labels never need a warning: the admin picks white when it reads clearly on your primary and near-black when it does not, so a bright orange or lime gets dark text instead of a hard-to-read white label. (If you would rather keep white text on a bright primary, use a slightly deeper shade of the same color.) Neon and very light colors do not trigger a warning, because the admin already adjusts text and links made from them so they stay legible.
+
 For the browser tab title and favicon, see [Metadata](https://docs.dyrected.com/docs/cloud/editor-experience/metadata) — those live alongside branding but control the page itself rather than the theme.
 
 ### Loading fonts
@@ -3734,7 +3814,8 @@ You don't need to set every variable — override only what you're changing, and
 | `--background` / `--foreground` | Page surface and default text            |
 | `--card` / `--card-foreground`  | Panel and card surfaces                   |
 | `--primary` / `--primary-foreground` | Committed actions (Save, Create), active states |
-| `--intelligence`         | Links and navigation accents                   |
+| `--intelligence`         | Navigation accents and your accent color       |
+| `--link`                 | Links and accent text, kept readable on the background |
 | `--muted` / `--muted-foreground` | Placeholders, helper text, disabled states |
 | `--border` / `--input`   | Field borders and dividers                     |
 | `--ring`                 | Focus ring color                               |
@@ -20285,6 +20366,45 @@ export interface AdminConfig {
      * @example 'violet'
      */
     accentColor?: string;
+    /**
+     * Colour for links and accent text, for brands that want a specific one. Accepts the same
+     * formats as {@link primaryColor}.
+     *
+     * You usually do not need this. By default the admin picks the first of the accent and
+     * primary colours that is readable as text on the theme's background, and darkens or lightens
+     * it slightly (keeping its hue) when neither is, so a neon brand colour still gives legible links.
+     * A colour set here is used the same way: as it is when readable, adjusted when not.
+     * @example '#0057d9'
+     */
+    linkColor?: string;
+    /**
+     * How the sidebar uses your brand colour.
+     *
+     * - `"neutral"` (default): a plain card-coloured sidebar.
+     * - `"tinted"`: a pale tint of your accent colour, with normal dark text.
+     * - `"brand"`: your accent colour as the sidebar background, with white or near-black text
+     *   chosen automatically so it stays readable. The active item keeps the primary colour, so the
+     *   page reads as a neutral content area, a branded sidebar, and a primary colour for actions.
+     *
+     * When the primary and accent are the same colour, the active item switches to the sidebar's text
+     * colour so it still stands out.
+     * @default 'neutral'
+     */
+    sidebar?: "neutral" | "tinted" | "brand";
+    /**
+     * Corner roundness of cards, inputs and buttons. A preset (`"none"`, `"sm"`, `"md"`, `"lg"`,
+     * `"xl"`) or any CSS length such as `"6px"` or `"0.4rem"`. Presets are 0, 0.25, 0.5, 0.75 and 1rem.
+     * An invalid value is ignored and shown as a configuration warning.
+     * @default 'md'
+     */
+    radius?: "none" | "sm" | "md" | "lg" | "xl" | (string & {});
+    /**
+     * How much room the admin gives its content: `"compact"` (about 15% tighter), `"comfortable"`
+     * (default) or `"spacious"` (about 15% roomier). It scales the padding of table rows, sidebar
+     * items and cards. Type size is not affected.
+     * @default 'comfortable'
+     */
+    density?: "compact" | "comfortable" | "spacious";
     /** Browser tab favicon URL. */
     favicon?: string;
     /** Font family for body and UI text. Must be loaded separately. */
@@ -43482,6 +43602,86 @@ The admin uses two brand colors, and you can set them independently:
 
 Both accept a hex value, a named color (`blue`, `violet`, `green`, and so on), or a raw HSL triplet, and both apply in light and dark mode. If you only have one brand color, set `primaryColor` alone — `accentColor` falls back to it, giving the single-color look. Set `accentColor` when your links and accents should be a different color from your primary action buttons.
 
+### How the brand colors spread through the admin
+
+You only set two colors, and the admin builds the rest of its look from them, so nothing falls back to Dyrected's own violet and lime:
+
+- **Hover and selected backgrounds, and secondary buttons** take their tint from your accent.
+- **The page, cards, pop-ups and text** carry only a whisper of your primary hue: very low saturation, so the content area stays neutral and easy to read. In light mode only the page behind the white cards is tinted. In dark mode the page, cards and pop-ups share a deep tone of your hue, and text becomes a soft off-white of it instead of Dyrected's lime-white.
+- **Muted panels, borders, input outlines and helper text** take a quiet tint from your primary, kept low in saturation so a vivid brand color does not flood the screen.
+- **Links and accent text** use your accent when it is readable as text on the background. If it is not (a neon green on white, for example), the admin tries your primary, and if that is not readable either it darkens (or, in dark mode, lightens) the first one just enough to pass, keeping its hue. Your brand color is never swapped for a different one.
+
+If you leave both colors unset, none of this applies and the admin keeps its default look.
+
+You can set the link color yourself with `linkColor`. It follows the same readability rule, so a color that is too faint is nudged rather than used as-is:
+
+```ts
+export default defineConfig({
+  collections: [],
+  admin: {
+    branding: {
+      primaryColor: "#b6ff2e",
+      accentColor: "#1d4ed8",
+      linkColor: "#0057d9",
+    },
+  },
+});
+```
+
+### Let the sidebar carry your brand
+
+Most branded admin tools split their color roughly 60 / 30 / 10: a neutral page for content, a branded middle layer, and a small accent for actions. The content area has to stay neutral, because people read dense tables and forms there for hours. The sidebar is the natural home for your second color, so you can opt in with `branding.sidebar`:
+
+```ts
+export default defineConfig({
+  collections: [],
+  admin: {
+    branding: {
+      primaryColor: "#ea580c", // actions: Save, Create, the active menu item
+      accentColor: "#1e3a8a",  // brand: links, and the sidebar when it is set to "brand"
+      sidebar: "brand",
+    },
+  },
+});
+```
+
+| Value | What you get |
+| --- | --- |
+| `"neutral"` (default) | A plain sidebar, the same as before. |
+| `"tinted"` | A pale tint of your accent with normal dark text. Quiet, and works with almost any color. |
+| `"brand"` | Your accent as the sidebar background. White or near-black text is chosen automatically, and the shade is nudged just enough to keep text readable. |
+
+With `"brand"`, the active menu item keeps the **primary** color, so the sidebar reads as your brand and the primary shows where the action is. If your primary and accent are the same color, the active item switches to the text color so it does not disappear. In dark mode the sidebar uses a deep tone of the same hue, so it does not glare.
+
+### Corners and density
+
+Two more options change the feel of the whole admin without any CSS:
+
+```ts
+export default defineConfig({
+  collections: [],
+  admin: {
+    branding: {
+      radius: "lg",
+      density: "compact",
+    },
+  },
+});
+```
+
+- **`radius`** sets how round cards, inputs and buttons are. Use `"none"`, `"sm"`, `"md"` (default), `"lg"`, `"xl"`, or any length such as `"6px"` or `"0.4rem"`.
+- **`density`** sets how much room content gets: `"compact"` is about 15% tighter, `"comfortable"` is the default, and `"spacious"` is about 15% roomier. It scales the padding of table rows, sidebar items and cards. Text size does not change.
+
+### Warnings for colors that will not work
+
+The admin checks your branding and shows a warning in **Needs attention** on the dashboard when something would make it hard to use:
+
+- a color it cannot read, such as a misspelled name
+- a primary color that is almost the same as the page background, so buttons and the active menu item would disappear
+- a `radius`, `density` or `sidebar` value it does not know, which it ignores
+
+Button labels never need a warning: the admin picks white when it reads clearly on your primary and near-black when it does not, so a bright orange or lime gets dark text instead of a hard-to-read white label. (If you would rather keep white text on a bright primary, use a slightly deeper shade of the same color.) Neon and very light colors do not trigger a warning, because the admin already adjusts text and links made from them so they stay legible.
+
 For the browser tab title and favicon, see [Metadata](https://docs.dyrected.com/docs/self-hosted/editor-experience/metadata) — those live alongside branding but control the page itself rather than the theme.
 
 ### Loading fonts
@@ -43551,7 +43751,8 @@ You don't need to set every variable — override only what you're changing, and
 | `--background` / `--foreground` | Page surface and default text            |
 | `--card` / `--card-foreground`  | Panel and card surfaces                   |
 | `--primary` / `--primary-foreground` | Committed actions (Save, Create), active states |
-| `--intelligence`         | Links and navigation accents                   |
+| `--intelligence`         | Navigation accents and your accent color       |
+| `--link`                 | Links and accent text, kept readable on the background |
 | `--muted` / `--muted-foreground` | Placeholders, helper text, disabled states |
 | `--border` / `--input`   | Field borders and dividers                     |
 | `--ring`                 | Focus ring color                               |
@@ -56031,6 +56232,45 @@ export interface AdminConfig {
      * @example 'violet'
      */
     accentColor?: string;
+    /**
+     * Colour for links and accent text, for brands that want a specific one. Accepts the same
+     * formats as {@link primaryColor}.
+     *
+     * You usually do not need this. By default the admin picks the first of the accent and
+     * primary colours that is readable as text on the theme's background, and darkens or lightens
+     * it slightly (keeping its hue) when neither is, so a neon brand colour still gives legible links.
+     * A colour set here is used the same way: as it is when readable, adjusted when not.
+     * @example '#0057d9'
+     */
+    linkColor?: string;
+    /**
+     * How the sidebar uses your brand colour.
+     *
+     * - `"neutral"` (default): a plain card-coloured sidebar.
+     * - `"tinted"`: a pale tint of your accent colour, with normal dark text.
+     * - `"brand"`: your accent colour as the sidebar background, with white or near-black text
+     *   chosen automatically so it stays readable. The active item keeps the primary colour, so the
+     *   page reads as a neutral content area, a branded sidebar, and a primary colour for actions.
+     *
+     * When the primary and accent are the same colour, the active item switches to the sidebar's text
+     * colour so it still stands out.
+     * @default 'neutral'
+     */
+    sidebar?: "neutral" | "tinted" | "brand";
+    /**
+     * Corner roundness of cards, inputs and buttons. A preset (`"none"`, `"sm"`, `"md"`, `"lg"`,
+     * `"xl"`) or any CSS length such as `"6px"` or `"0.4rem"`. Presets are 0, 0.25, 0.5, 0.75 and 1rem.
+     * An invalid value is ignored and shown as a configuration warning.
+     * @default 'md'
+     */
+    radius?: "none" | "sm" | "md" | "lg" | "xl" | (string & {});
+    /**
+     * How much room the admin gives its content: `"compact"` (about 15% tighter), `"comfortable"`
+     * (default) or `"spacious"` (about 15% roomier). It scales the padding of table rows, sidebar
+     * items and cards. Type size is not affected.
+     * @default 'comfortable'
+     */
+    density?: "compact" | "comfortable" | "spacious";
     /** Browser tab favicon URL. */
     favicon?: string;
     /** Font family for body and UI text. Must be loaded separately. */

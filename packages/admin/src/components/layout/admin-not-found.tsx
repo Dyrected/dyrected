@@ -17,7 +17,7 @@ export function AdminNotFound({
 }) {
   return (
     <div className="dy-flex dy-min-h-[60vh] dy-items-center dy-justify-center dy-px-4">
-      <div className="dy-w-full dy-max-w-2xl dy-rounded-[28px] dy-border dy-border-border/60 dy-bg-card/80 dy-p-8 dy-shadow-sm sm:dy-p-10">
+      <div className="dy-w-full dy-max-w-2xl dy-rounded-3xl dy-border dy-border-border/60 dy-bg-card/80 dy-p-8 dy-shadow-sm sm:dy-p-10">
         <div className="dy-flex dy-items-start dy-gap-4">
           <div className="dy-flex dy-h-14 dy-w-14 dy-shrink-0 dy-items-center dy-justify-center dy-rounded-2xl dy-bg-primary/10 dy-text-primary">
             <Compass className="dy-h-6 dy-w-6" />
@@ -59,7 +59,7 @@ export function AdminNotFound({
 export function AdminNotFoundSkeleton({ className }: { className?: string }) {
   return (
     <div className={cn("dy-flex dy-min-h-[60vh] dy-items-center dy-justify-center dy-px-4", className)}>
-      <div className="dy-w-full dy-max-w-2xl dy-rounded-[28px] dy-border dy-border-border/60 dy-bg-card/80 dy-p-8 sm:dy-p-10">
+      <div className="dy-w-full dy-max-w-2xl dy-rounded-3xl dy-border dy-border-border/60 dy-bg-card/80 dy-p-8 sm:dy-p-10">
         <div className="dy-flex dy-items-start dy-gap-4">
           <Skeleton className="dy-h-14 dy-w-14 dy-rounded-2xl" />
           <div className="dy-flex-1 dy-space-y-3">
