@@ -2571,12 +2571,19 @@
   {
     "id": "/editor-experience/custom-components/view-layouts#example-6",
     "page": "/editor-experience/custom-components/view-layouts",
-    "language": "tsx",
+    "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/editor-experience/custom-components/view-layouts#example-7",
+    "page": "/editor-experience/custom-components/view-layouts",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/custom-components/view-layouts#example-8",
     "page": "/editor-experience/custom-components/view-layouts",
     "language": "vue",
     "classification": "syntax-checked",
@@ -3897,6 +3904,13 @@
     "language": "",
     "classification": "illustrative",
     "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/examples-and-recipes/examples/chat-to-order#example-6",
+    "page": "/examples-and-recipes/examples/chat-to-order",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/examples-and-recipes/library/archive-instead-of-delete#example-1",

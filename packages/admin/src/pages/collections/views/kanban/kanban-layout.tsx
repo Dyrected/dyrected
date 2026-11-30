@@ -297,10 +297,9 @@ export function KanbanLayout({
 
       if (sourceValue === targetGroup.value) return
 
-      // Optimistic cross-column move.
+      // Optimistic cross-column move. Unassigned persists too: the group value
+      // coerces to null, which clears the field.
       setMoves((prev) => ({ ...prev, [activeId]: targetGroup.value }))
-
-      if (targetGroup.value === UNASSIGNED) return
 
       try {
         if (view.moveMode === "action") {

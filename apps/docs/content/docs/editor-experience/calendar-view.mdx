@@ -1,0 +1,56 @@
+---
+title: Calendar View
+description: See dated records on a month, week, or day grid, reschedule by dragging, and open any event to review it and run actions.
+---
+
+A calendar view places each record on the date it belongs to — appointments, tastings, bookings, content releases. When the question is "what's happening on Thursday?" or "is anything double-booked?", a calendar answers it at a glance. You can also reschedule a record by dragging it to a new time.
+
+By the end of this page you'll know how to move around the calendar, reschedule events, open an event to see its details, and what the calendar does and doesn't load.
+
+<Callout>
+  Calendars are set up by your developer with `layout: "calendar"` and a `dateField` on a view. If you're the
+  developer, the [Calendar layout](/docs/model-content/operational-views/layouts/calendar) page covers the configuration.
+</Callout>
+
+## Moving around
+
+Open the view from the sidebar under its collection. The bar along the top of the calendar has everything you need to get around:
+
+- **Today** jumps back to the current date.
+- The **view switcher** changes how much time you see: **Month**, **Week**, **Day**, a few days side by side, or **Agenda** — a scrolling list of upcoming events.
+- The **previous** and **next** arrows move back or forward by one period, such as one month in Month view.
+
+The title next to the arrows shows the period you're looking at. Hover over an event to see a quick summary of it.
+
+You can also switch views from the keyboard while the calendar has focus — click anywhere in it first. Press `M` for Month, `W` for Week, `D` for Day, `5` for five days, `A` for Agenda, and `G` for Time Grid when it's available. The view switcher shows the same letters next to each option. Shortcuts don't fire while you're typing in a field.
+
+### Time Grid for rooms, people, or equipment
+
+If the view groups events by something like a room, a staff member, or a piece of equipment, the view switcher also offers **Time Grid**. It shows one column per room or person, so you can see who is free at a given time. Each column has its own colour, and its events use the same colour in the other views too.
+
+## Rescheduling an event
+
+Drag an event to a new day or time slot to move it. The calendar updates straight away, saves the new date in the background, and shows **Rescheduled** when the save succeeds.
+
+If the view tracks an end time, you can also drag an event's edge to make it longer or shorter. In **Time Grid**, dragging an event into another column reassigns it to that room or person as well as changing its time.
+
+If the save fails — you don't have permission to edit that record, a validation rule rejects the new date, or the connection drops — you'll see **Reschedule failed** and the event returns to where it was.
+
+## Seeing an event's details
+
+Click an event to open its details in a side panel (a bottom sheet on phones). The panel shows:
+
+- the record's title — the field your project uses as each record's title — and its scheduled date and time,
+- the fields your developer chose for this view,
+- an **Actions** section with the view's row actions, such as **Assign Table**,
+- an **Open Full Record** button that takes you to the record itself.
+
+Running an action from the panel updates the calendar when it finishes.
+
+## What the calendar shows
+
+The calendar loads every record whose date falls within roughly one month either side of the period you're viewing, so moving to the next or previous month feels instant. Busy periods are loaded in batches until nothing is left out. Records without a date in the calendar's date field don't appear at all — find those in the collection's [table](/docs/editor-experience/list-view) instead.
+
+## Recommended path
+
+Use the calendar to plan and adjust timing: check the week ahead, drag events to fix clashes, and click an event when you need to run an action on it. For bulk changes, exports, or records that have no date yet, switch to the collection's [table](/docs/editor-experience/list-view).

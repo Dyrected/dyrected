@@ -1,5 +1,7 @@
 # Dyrected AI — Day 2 Specification
 
+> **Status (audited 2026-11-30): Implemented.** All six inspection tools (`listCollections`, `getCollectionSchema`, `listGlobals`, `getGlobalSchema`, `queryCollection`, `getDocument`) are in `services/ai-tools.ts`, custom tool registration is typed in `types/ai.ts`, and tool calls are visualised in `DyrectedAILipTrigger.tsx`.
+
 This document details the complete Day 2 implementation specification for **Project Inspection & Developer-Extensible Tools** in Dyrected AI.
 
 ---
