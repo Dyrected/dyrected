@@ -133,6 +133,10 @@ For the endpoint-by-endpoint details and server behavior, read [Authentication O
 
 SDK calls throw a typed `DyrectedError` when the API returns a non-success status, so you can branch on status codes and surface server validation messages safely.
 
+## Operational views use the same building blocks
+
+The admin's operational views — tables, boards, calendars, and galleries — are built on the same query pieces as the SDK. A view's `filter`, `sort`, and `metrics` mirror [filter](/docs/deliver-content/sdk-api/filter), [sort](/docs/deliver-content/sdk-api/sort), and [aggregate](/docs/deliver-content/sdk-api/aggregate), and its buttons run actions you can also trigger from code with [`runAction`](/docs/deliver-content/sdk-api/run-action). Start with [Operational views](/docs/model-content/operational-views/overview).
+
 ## Generated reference
 
 The contracts below are generated from the public `@dyrected/sdk` exports by `@dyrected/knowledge`, so the client, factory, options, and error types stay in sync with the package. Query-shaping details live on the [sort](/docs/deliver-content/sdk-api/sort), [filter](/docs/deliver-content/sdk-api/filter), [depth](/docs/deliver-content/sdk-api/depth), and [pagination](/docs/deliver-content/sdk-api/pagination) pages.

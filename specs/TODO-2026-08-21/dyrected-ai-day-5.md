@@ -1,5 +1,10 @@
 # Dyrected AI — Day 5 Specification
 
+> **Status (audited 2026-11-30): Mostly implemented.** `_dyrected_ai_actions` and `_dyrected_ai_audit`, all four `propose*` tools, the `execute` and `reject` endpoints (with a `pending` → `executing` guard against double execution), and the action/diff card in `DyrectedAILipTrigger.tsx` are in place. Audit records store `snapshotBefore` / `snapshotAfter` / `rollbackPayload`.
+>
+> **Still open:**
+> - §5.3: the `POST /api/ai/actions/:actionId/rollback` endpoint does not exist. The rollback payload is recorded, but nothing applies it.
+
 This document details the complete Day 5 implementation specification for **Human-in-the-Loop (HITL) Content Mutations & Safe Action Approval** (Draft Proposals, Diff Previews, Permission Enforcement, Execution Lifecycle, and Audit Logging) in Dyrected AI.
 
 ---

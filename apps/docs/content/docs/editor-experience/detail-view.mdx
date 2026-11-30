@@ -16,6 +16,8 @@ Collection records and globals have two complementary modes in the admin:
 
 When a collection or global does not define `detail`, Dyrected automatically generates a sensible layout from its `fields`. That default layout skips sensitive credentials (passwords, salts, reset tokens, API keys) and positions metadata (statuses, booleans, dates) into a tidy summary.
 
+Editors usually reach the Detail View from a collection's views. In the table, on kanban cards, on gallery cards, and in the calendar's event panel, the built-in **View** action opens the Detail View and **Edit** opens the form. Each view controls those buttons: set `features: { view: false }` or `features: { edit: false }` to hide one, and use `actionOrder` to change where they sit among your own actions. See [Button placement and ordering](/docs/model-content/operational-views/actions#button-placement-and-ordering).
+
 If a document does not need a read-first screen, set `detail: false`. Editors will navigate straight to the edit form instead.
 
 ```ts

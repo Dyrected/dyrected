@@ -1,5 +1,7 @@
 # Dyrected AI — Day 4 Specification
 
+> **Status (audited 2026-11-30): Implemented.** The `aggregateCollection` tool and a similarity cutoff (configured in `types/ai.ts` and applied in `ai.controller.ts`) are in place. Routing guidance ships as §4 "Data retrieval & grounding" of `buildDyrectedSystemPrompt`, a short version of the routing directive in §7. Uncertainty handling (§6.2–6.3) is prompt-driven and was not tested in this audit.
+
 This document details the complete Day 4 implementation specification for **Hybrid Intent Routing & Multi-Source Intelligence** (Structured Database Queries vs Unstructured Semantic Search, Multi-Tool Chaining, and Uncertainty Handling) in Dyrected AI.
 
 ---

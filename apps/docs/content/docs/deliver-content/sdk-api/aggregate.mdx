@@ -167,6 +167,12 @@ Collection aggregations respect your collection's `access.read` rule:
 
 ---
 
+## KPI cards in the admin
+
+If you want these numbers in front of editors rather than in your own app, you don't need to call `.aggregate()` yourself. Operational views have `metrics` — KPI cards above the view that run the same database aggregations and follow the same access rules. See [Metrics](/docs/model-content/operational-views/metrics).
+
+---
+
 ## REST API endpoint
 
 If you are calling Dyrected outside of TypeScript or the SDK, send a `POST` request to `/api/collections/:slug/aggregate`:

@@ -71,3 +71,7 @@ const post = result.docs[0]
 If you already have the document's ID, skip pagination entirely and use [`findOne`](/docs/deliver-content/sdk-api/overview), which returns a single document directly instead of a page.
 
 Pagination sits at the end of the query pipeline: [filter](/docs/deliver-content/sdk-api/filter) chooses the documents, [sort](/docs/deliver-content/sdk-api/sort) orders them, and `limit`/`page` decide how many of that ordered set you receive at a time.
+
+## Pagination in the admin
+
+You don't configure paging for operational views — each layout pages its records for editors in the way that suits it. Tables and card galleries show numbered pages, and kanban columns load more cards on demand. See [Operational views](/docs/model-content/operational-views/overview).

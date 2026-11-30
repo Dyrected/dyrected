@@ -1,3 +1,12 @@
+# Multi-Tenancy in Dyrected — Notes
+
+> **Status (audited 2026-11-30): Done, with one design change.**
+> - **Both recommended next steps shipped.** The multi-tenant guide is now four pages under `deployment-and-operations/plugins-and-extensions/multi-tenant/` (overview, row-level, header-scoped, dynamic-schemas). `ai.controller.ts` no longer reads `X-Site-Id` directly; every route uses `resolveAuthorizedSiteId` (`utils/tenant.ts`), which checks the header against the user's `allowedSites` / `siteIds` / `siteAccess` / `siteId`.
+> - **Design change:** the proposed declarative `multiTenant: { header, validateAccess }` config was not built. Tenant membership is read from those user properties instead.
+> - **Admin UI follow-up:** see `admin-ui-multitenancy-gaps.md`.
+
+---
+
 Searched for "x-site-id"
 Viewed router.ts:235-260
 Viewed router.ts:840-930
