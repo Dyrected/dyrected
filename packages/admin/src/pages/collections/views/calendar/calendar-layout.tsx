@@ -203,7 +203,10 @@ export function CalendarLayout({
     viewSlug: view.slug,
     filter: serverWhere,
     sort: view.sort ? resolveViewSort(view.sort) : dateField,
+    // The date window bounds the set, so load every page of it: a busy month
+    // must never silently drop events. 100 is the server's page-size cap.
     limit: 100,
+    allPages: true,
     enabled: Boolean(dateField),
   })
 
@@ -214,7 +217,7 @@ export function CalendarLayout({
       isLoading: isPending,
       isFetching: false,
       isTruncated: false,
-      pagination: { page: 1, pageSize: 100, totalPages: 1 },
+      pagination: { page: 1, pageSize: docs?.length ?? 0, totalPages: 1 },
       sort: view.sort,
       where: serverWhere,
     }),
@@ -326,6 +329,7 @@ export function CalendarLayout({
         client={client}
         schemas={schemas}
         columns={view.columns}
+        titleField={titleField}
         dateField={dateField}
         endDateField={view.endDateField}
         actions={actions}

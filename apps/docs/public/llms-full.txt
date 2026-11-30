@@ -3488,6 +3488,8 @@ Open the view from the sidebar under its collection. The bar along the top of th
 
 The title next to the arrows shows the period you're looking at. Hover over an event to see a quick summary of it.
 
+You can also switch views from the keyboard while the calendar has focus — click anywhere in it first. Press `M` for Month, `W` for Week, `D` for Day, `5` for five days, `A` for Agenda, and `G` for Time Grid when it's available. The view switcher shows the same letters next to each option. Shortcuts don't fire while you're typing in a field.
+
 ### Time Grid for rooms, people, or equipment
 
 If the view groups events by something like a room, a staff member, or a piece of equipment, the view switcher also offers **Time Grid**. It shows one column per room or person, so you can see who is free at a given time. Each column has its own colour, and its events use the same colour in the other views too.
@@ -3504,7 +3506,7 @@ If the save fails — you don't have permission to edit that record, a validatio
 
 Click an event to open its details in a side panel (a bottom sheet on phones). The panel shows:
 
-- the event's title and scheduled date and time,
+- the record's title — the field your project uses as each record's title — and its scheduled date and time,
 - the fields your developer chose for this view,
 - an **Actions** section with the view's row actions, such as **Assign Table**,
 - an **Open Full Record** button that takes you to the record itself.
@@ -3513,12 +3515,7 @@ Running an action from the panel updates the calendar when it finishes.
 
 ## What the calendar shows
 
-The calendar loads records whose date falls within roughly one month either side of the period you're viewing, so moving to the next or previous month feels instant. Records without a date in the calendar's date field don't appear at all — find those in the collection's [table](https://docs.dyrected.com/docs/cloud/editor-experience/list-view) instead.
-
-<Callout type="warn">
-  The calendar loads up to 100 records for the period around the date you're viewing. If a busy stretch looks
-  emptier than you expect, use the table with a date filter to see every record.
-</Callout>
+The calendar loads every record whose date falls within roughly one month either side of the period you're viewing, so moving to the next or previous month feels instant. Busy periods are loaded in batches until nothing is left out. Records without a date in the calendar's date field don't appear at all — find those in the collection's [table](https://docs.dyrected.com/docs/cloud/editor-experience/list-view) instead.
 
 ## Recommended path
 
@@ -6246,10 +6243,9 @@ Depending on how the view is set up, a drop either updates the status field dire
 
 If the save fails — you don't have permission to change that record, a validation rule rejects it, or the connection drops — you'll see a **Move failed** message and the card returns to its original column. Nothing changes on the record.
 
-A few moves are display-only and aren't saved:
+Dragging a card into **Unassigned** clears the record's status. If the field is required, the save is rejected and the card returns to its column.
 
-- **Reordering cards inside one column.** The new order lasts until the board reloads. Cards don't have a saved position within a column.
-- **Dragging a card into Unassigned.** This doesn't clear the record's status. To clear it, open the record and edit the field.
+Reordering cards inside one column is display-only: the new order lasts until the board reloads, because cards don't have a saved position within a column.
 
 ## Finding cards
 
@@ -41243,6 +41239,8 @@ Open the view from the sidebar under its collection. The bar along the top of th
 
 The title next to the arrows shows the period you're looking at. Hover over an event to see a quick summary of it.
 
+You can also switch views from the keyboard while the calendar has focus — click anywhere in it first. Press `M` for Month, `W` for Week, `D` for Day, `5` for five days, `A` for Agenda, and `G` for Time Grid when it's available. The view switcher shows the same letters next to each option. Shortcuts don't fire while you're typing in a field.
+
 ### Time Grid for rooms, people, or equipment
 
 If the view groups events by something like a room, a staff member, or a piece of equipment, the view switcher also offers **Time Grid**. It shows one column per room or person, so you can see who is free at a given time. Each column has its own colour, and its events use the same colour in the other views too.
@@ -41259,7 +41257,7 @@ If the save fails — you don't have permission to edit that record, a validatio
 
 Click an event to open its details in a side panel (a bottom sheet on phones). The panel shows:
 
-- the event's title and scheduled date and time,
+- the record's title — the field your project uses as each record's title — and its scheduled date and time,
 - the fields your developer chose for this view,
 - an **Actions** section with the view's row actions, such as **Assign Table**,
 - an **Open Full Record** button that takes you to the record itself.
@@ -41268,12 +41266,7 @@ Running an action from the panel updates the calendar when it finishes.
 
 ## What the calendar shows
 
-The calendar loads records whose date falls within roughly one month either side of the period you're viewing, so moving to the next or previous month feels instant. Records without a date in the calendar's date field don't appear at all — find those in the collection's [table](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view) instead.
-
-<Callout type="warn">
-  The calendar loads up to 100 records for the period around the date you're viewing. If a busy stretch looks
-  emptier than you expect, use the table with a date filter to see every record.
-</Callout>
+The calendar loads every record whose date falls within roughly one month either side of the period you're viewing, so moving to the next or previous month feels instant. Busy periods are loaded in batches until nothing is left out. Records without a date in the calendar's date field don't appear at all — find those in the collection's [table](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view) instead.
 
 ## Recommended path
 
@@ -46361,10 +46354,9 @@ Depending on how the view is set up, a drop either updates the status field dire
 
 If the save fails — you don't have permission to change that record, a validation rule rejects it, or the connection drops — you'll see a **Move failed** message and the card returns to its original column. Nothing changes on the record.
 
-A few moves are display-only and aren't saved:
+Dragging a card into **Unassigned** clears the record's status. If the field is required, the save is rejected and the card returns to its column.
 
-- **Reordering cards inside one column.** The new order lasts until the board reloads. Cards don't have a saved position within a column.
-- **Dragging a card into Unassigned.** This doesn't clear the record's status. To clear it, open the record and edit the field.
+Reordering cards inside one column is display-only: the new order lasts until the board reloads, because cards don't have a saved position within a column.
 
 ## Finding cards
 
