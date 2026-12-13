@@ -340,7 +340,13 @@ export interface PasswordResetOptions {
 export interface PasswordResetResult {
   success: boolean;
   message: string;
-  emailSent: boolean;
+  /**
+   * Whether the reset email was sent. Present only for a signed-in
+   * administrator: reporting it to anyone else would reveal which addresses
+   * have an account.
+   */
+  emailSent?: boolean;
+  /** Why the email was not sent, for example that email is not configured. Administrators only. */
   emailError?: string;
   /** Present only when an administrator requested it with `sendEmail: false`. */
   token?: string;
@@ -974,12 +980,26 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
         this.request(`/api/collections/${slug}/refresh-token`, {
           method: "POST",
         }),
-      /** Check if this auth collection has any users (initialized). */
-      isInitialized: (): Promise<{ initialized: boolean }> =>
-        this.request(`/api/collections/${slug}/init`),
-      /** Register the very first user in an empty auth collection. */
+      /**
+       * Check if this auth collection has any users (initialized).
+       *
+       * `setupTokenRequired` is `true` while the collection is empty and the
+       * server has `DYRECTED_SETUP_TOKEN` set, meaning `registerFirstUser`
+       * must include `setupToken`.
+       */
+      isInitialized: (): Promise<{
+        initialized: boolean;
+        setupTokenRequired?: boolean;
+      }> => this.request(`/api/collections/${slug}/init`),
+      /**
+       * Register the very first user in an empty auth collection.
+       *
+       * When the server has `DYRECTED_SETUP_TOKEN` set, include the same value
+       * as `setupToken` in `data`; otherwise the call fails with
+       * `403 SETUP_TOKEN_INVALID`. The token is not saved on the user.
+       */
       registerFirstUser: (
-        data: UnknownRecord,
+        data: UnknownRecord & { setupToken?: string },
       ): Promise<{ token: string; user: TSchema["collections"][K] }> =>
         this.request(`/api/collections/${slug}/first-user`, {
           method: "POST",
@@ -1123,7 +1143,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
       sendResetLink: (
         email: string,
         resetUrl?: string,
-      ): Promise<{ success: boolean; message: string }> =>
+      ): Promise<PasswordResetResult> =>
         this.collection(slug).sendPasswordReset(email, resetUrl),
       /**
        * Reset password using a reset token.

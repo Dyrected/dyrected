@@ -9,6 +9,7 @@ import { registerRoutes } from './router.js';
 import { normalizeConfig } from './utils/config.js';
 import { optionalAuth } from './middleware/auth.js';
 import { createRateLimitMiddleware } from './middleware/rate-limit.js';
+import { warnAboutOpenAccess } from './utils/access-audit.js';
 import {
   attachRequestMetrics,
   bindObservabilityRuntime,
@@ -60,6 +61,7 @@ export async function createDyrectedApp(rawConfig: DyrectedConfig | any) {
   const observability = createObservabilityRuntime(config);
   bindObservabilityRuntime(config, observability);
   config.logger = observability.logger;
+  warnAboutOpenAccess(config);
   const app = new Hono<DyrectedContext>();
 
   // 0. Sync Database Schema if adapter supports it

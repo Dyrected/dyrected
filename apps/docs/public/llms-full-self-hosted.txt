@@ -1887,15 +1887,28 @@ Exported interface from @dyrected/sdk.
 
 ```ts
 export interface PasswordResetOptions {
+  /**
+   * Where the emailed reset link should point. The link's origin must be the
+   * server's own origin, `admin.adminUrl` / `admin.siteUrl`, an origin in
+   * `cors.origins`, or one listed in the collection's
+   * `auth.allowedActionOrigins`. Any other origin is rejected with
+   * `400 INVALID_ACTION_URL`.
+   */
   resetUrl?: string;
+  /**
+   * Set to `false` to receive the reset token and link in the response instead
+   * of emailing them. Only a signed-in administrator may do this; any other
+   * caller gets `403 ADMIN_REQUIRED`. Omit it (or leave it `true`) to send the
+   * email, which anyone may request.
+   */
   sendEmail?: boolean;
 }
 ```
 
 | Option | Description |
 | --- | --- |
-| <code>resetUrl</code> (optional) |  |
-| <code>sendEmail</code> (optional) |  |
+| <code>resetUrl</code> (optional) | Where the emailed reset link should point. The link's origin must be the server's own origin, &#96;admin.adminUrl&#96; / &#96;admin.siteUrl&#96;, an origin in &#96;cors.origins&#96;, or one listed in the collection's &#96;auth.allowedActionOrigins&#96;. Any other origin is rejected with &#96;400 INVALID_ACTION_URL&#96;. |
+| <code>sendEmail</code> (optional) | Set to &#96;false&#96; to receive the reset token and link in the response instead of emailing them. Only a signed-in administrator may do this; any other caller gets &#96;403 ADMIN_REQUIRED&#96;. Omit it (or leave it &#96;true&#96;) to send the email, which anyone may request. |
 
 
 ## PasswordResetResult
@@ -1906,9 +1919,17 @@ Exported interface from @dyrected/sdk.
 export interface PasswordResetResult {
   success: boolean;
   message: string;
-  emailSent: boolean;
+  /**
+   * Whether the reset email was sent. Present only for a signed-in
+   * administrator: reporting it to anyone else would reveal which addresses
+   * have an account.
+   */
+  emailSent?: boolean;
+  /** Why the email was not sent, for example that email is not configured. Administrators only. */
   emailError?: string;
+  /** Present only when an administrator requested it with `sendEmail: false`. */
   token?: string;
+  /** Present only when an administrator requested it with `sendEmail: false`. */
   resetUrl?: string;
 }
 ```
@@ -1917,10 +1938,10 @@ export interface PasswordResetResult {
 | --- | --- |
 | <code>success</code> (required) |  |
 | <code>message</code> (required) |  |
-| <code>emailSent</code> (required) |  |
-| <code>emailError</code> (optional) |  |
-| <code>token</code> (optional) |  |
-| <code>resetUrl</code> (optional) |  |
+| <code>emailSent</code> (optional) | Whether the reset email was sent. Present only for a signed-in administrator: reporting it to anyone else would reveal which addresses have an account. |
+| <code>emailError</code> (optional) | Why the email was not sent, for example that email is not configured. Administrators only. |
+| <code>token</code> (optional) | Present only when an administrator requested it with &#96;sendEmail: false&#96;. |
+| <code>resetUrl</code> (optional) | Present only when an administrator requested it with &#96;sendEmail: false&#96;. |
 
 
 ## PREVIEW_TOKEN_PARAM
@@ -3425,7 +3446,12 @@ These endpoints are available for application-user auth collections on both Dyre
 | `POST` | `/{slug}/accept-invite`        | Public | `acceptInvite(token, password, extra?)` | `{ token, user }`      |
 | `GET`  | `/{slug}/tokens/verify`        | Public | `verifyToken(token, type)`              | `{ valid, purpose, email, expired?, error? }` |
 
-"Bearer" means the request must include a valid `Authorization: Bearer <token>` header. The rest are public. The `password` field is stripped from every user object these endpoints return.
+"Bearer" means the request must include a valid `Authorization: Bearer <token>` header. The rest are public. Passwords, salts and lockout state are stripped from every user object these endpoints return, and from the create, update and workflow-transition responses of an auth collection.
+
+Two requests need more than the table shows:
+
+- `forgot-password` with `sendEmail: false` returns the reset token in the response, so it only works for a signed-in administrator. See [Headless password reset tokens](#headless-password-reset-tokens).
+- `invite` is checked against the collection's access rules, not just "is signed in". See [Who can invite](#who-can-invite).
 
 The examples below use the SDK, since that is how most apps call these. Every method maps 1:1 to the REST route in the table, so you can call the raw endpoint directly if you prefer.
 
@@ -3453,6 +3479,34 @@ client.setToken(token);
 ```
 
 Any extra fields you include (like `name` above) are saved onto the new document.
+
+### Protecting the first account with a setup token
+
+`first-user` is public by design: it has to work before anyone can sign in. The catch is that on a freshly deployed site, whoever reaches the admin first can create the administrator. Set a setup token to close that gap.
+
+Pick a secret and set it on the server as `DYRECTED_SETUP_TOKEN`:
+
+```bash
+# .env
+DYRECTED_SETUP_TOKEN=3f0c9a6e1d7b4a58b2c1e9f04a7d6b13
+```
+
+While the collection is empty, `init` now tells your frontend that the token is needed, and the admin's setup screen shows a **Setup token** field:
+
+```ts
+const { initialized, setupTokenRequired } = await client.collection("users").isInitialized();
+// GET /api/collections/users/init → { "initialized": false, "setupTokenRequired": true }
+
+const { token } = await client.collection("users").registerFirstUser({
+  email: "owner@example.com",
+  password: "a-strong-password",
+  setupToken: "3f0c9a6e1d7b4a58b2c1e9f04a7d6b13",
+});
+```
+
+A request with a missing or wrong token gets `403` with `code: "SETUP_TOKEN_INVALID"` and creates nothing. The token is not saved on the account. You can send it in the `x-dyrected-setup-token` header instead of the body if you call the REST endpoint directly. Once the first account exists, `setupTokenRequired` is no longer returned and the token has no further use.
+
+If you deploy to production without a setup token, Dyrected logs one warning the first time the admin checks an empty collection. The simplest alternative is to create the first admin yourself right after you deploy, before you share the URL.
 
 ## Logging in and out
 
@@ -3548,13 +3602,21 @@ await client.collection("users").sendPasswordReset("jane@example.com", {
 
 It **always** returns `200` with the same message whether or not the email belongs to a real account, so it can never be used to probe which emails are registered.
 
+<Note>
+The response does not say whether an email was sent, because that would only be true for real accounts. A signed-in administrator does get `emailSent`, and `emailError` when something went wrong. If your server has no `email` transport in production, an administrator sees `emailSent: false` with an `emailError` saying that email is not configured, instead of a false success. See [Email](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/infrastructure/email#production-without-a-transport).
+</Note>
+
 When you pass a `resetUrl`, Dyrected builds a clickable link by appending `token=<token>` to it, and the email links there. If omitted, Dyrected uses `auth.urls.resetPassword` from your collection config or the default admin reset URL.
+
+The `resetUrl` has to point at a site you have told Dyrected to trust. If your reset page lives on a different origin than your API, see [Where emailed links may point](#where-emailed-links-may-point) before you ship, or the request fails with `400`.
 
 ### Headless password reset tokens
 
-If you send password reset links through your own transactional pipeline (such as SMS, WhatsApp, or an internal customer service tool), you can mint the reset token without triggering Dyrected's email dispatch:
+If you send password reset links through your own transactional pipeline (such as SMS, WhatsApp, or an internal customer service tool), you can mint the reset token without triggering Dyrected's email dispatch. This needs a signed-in **administrator**, because whoever holds the token can set a new password for that account. Set the administrator's token on the client first:
 
 ```ts
+client.setToken(adminToken);
+
 const { token, resetUrl } = await client.collection("users").createPasswordResetToken(
   "jane@example.com",
   { resetUrl: "https://mysite.com/reset-password" },
@@ -3569,6 +3631,12 @@ const result = await client.collection("users").sendPasswordReset("jane@example.
 });
 // result.token contains the minted token, result.emailSent is false
 ```
+
+If the caller is anonymous or signed in as a non-administrator, Dyrected answers `403` with `code: "ADMIN_REQUIRED"` and sends nothing. It gives the same answer whether or not the email belongs to an account. "Administrator" means the signed-in user holds the admin role of the collection they signed in from, which is `admin` unless you changed `auth.adminRole`.
+
+<Warning>
+Do not call `createPasswordResetToken` from a browser or from code that holds no administrator session. A server-side job should sign in as an administrator, or send the normal email instead by leaving `sendEmail` out.
+</Warning>
 
 Second, `reset-password` sets the new password using the token:
 
@@ -3616,14 +3684,54 @@ await client.collection("users").invite("newteammate@example.com", {
 // → { success: true, message, token, inviteUrl, emailSent: true }
 ```
 
-When you pass `inviteUrl`, Dyrected builds a clickable acceptance link with `token=<token>`. If omitted, it resolves `auth.urls.invite` on the collection config, falling back to the admin invite URL.
+When you pass `inviteUrl`, Dyrected builds a clickable acceptance link by appending `inviteToken=<token>` to it. If omitted, it resolves `auth.urls.invite` on the collection config, falling back to the admin invite URL. As with password reset, the `inviteUrl` must point at a trusted origin: see [Where emailed links may point](#where-emailed-links-may-point).
+
+### Who can invite
+
+An invite creates an account, so Dyrected holds it to the same rules as creating that account directly. Being signed in is not enough:
+
+- The collection's `access.create` rule must allow the caller. When the email belongs to an existing pending account, `access.update` applies instead. A refused caller gets `403` with `code: "ACCESS_DENIED"`.
+- Each field in `data` is checked against that field's own `access.create` (or `access.update`) rule. A field the caller may not write is dropped, and the invite continues without it. This is what stops an editor from inviting someone as an `admin`.
+- `password`, `id`, and server-managed keys such as lockout state are ignored if they appear in the body.
+
+To keep editors from granting privileges, limit write access on the field that carries them:
+
+```ts
+
+
+const isAdmin = ({ user }: { user?: { roles?: string[] } }) =>
+  Boolean(user?.roles?.includes("admin"));
+
+export const Users = defineCollection({
+  slug: "users",
+  auth: true,
+  access: {
+    create: ({ user }) => Boolean(user),
+  },
+  fields: [
+    defineTextField({ name: "name" }),
+    defineSelectField({
+      name: "roles",
+      hasMany: true,
+      options: ["admin", "editor"],
+      access: { create: isAdmin, update: isAdmin },
+    }),
+  ],
+});
+```
+
+With this setup any signed-in user can invite a teammate, but only an administrator's `roles` value is saved. An editor's invite still goes out, and the new account gets no admin role.
+
+<Note>
+A collection with no `access` rules stays open, like every other collection. If you have editors, add the rules above before you let them invite people.
+</Note>
 
 ### Pre-created and pending accounts
 
 Calling `invite` creates a **pending** user record:
 
 - Invited users appear in the admin list immediately with their pending status.
-- Any initial fields passed in `data` (such as `roles`, `name`, or custom attributes) are saved directly onto the pending record.
+- Any initial fields passed in `data` (such as `roles`, `name`, or custom attributes) are saved directly onto the pending record, subject to the field access rules above.
 - If a user record was already pre-created in the database (for example, imported from an external system with `password: null`), calling `invite()` does **not** fail with 409. Dyrected identifies the pending account, refreshes `invitedAt`, saves any updated data, and dispatches a fresh invite token.
 - Re-inviting an unaccepted user refreshes their expiration window and supersedes older invite tokens.
 
@@ -3653,6 +3761,40 @@ client.setToken(token);
 ```
 
 An invite token defaults to 7 days (configurable via `auth.inviteExpiration`). Accepting an already-used or superseded invite returns `409`.
+
+## Where emailed links may point
+
+Invite and reset emails contain a link, and anyone who clicks it hands the token in that link to the page it opens. So Dyrected only builds links that point at a site you trust. If a request names any other site in `resetUrl` or `inviteUrl`, it fails with `400` and `code: "INVALID_ACTION_URL"`, and nothing is sent or created.
+
+A link is accepted when its origin (scheme, host and port) is one of these:
+
+- the origin the request arrived on, which is what the admin's own forms send
+- `admin.adminUrl`, or the `DYRECTED_ADMIN_URL` environment variable
+- `admin.siteUrl`
+- an entry in `cors.origins` (a `"*"` entry is ignored here)
+- an entry in the collection's `auth.allowedActionOrigins`
+
+Relative values such as `/reset-password` resolve against the request origin, so they always pass. If your reset or invite page lives on a different site than your API, the simplest fix is to list that site on the collection:
+
+```ts
+
+
+export const Customers = defineCollection({
+  slug: "customers",
+  auth: {
+    allowedActionOrigins: ["https://store.myapp.com"],
+  },
+  fields: [defineTextField({ name: "name", required: true })],
+});
+```
+
+After this, `sendPasswordReset("jane@example.com", { resetUrl: "https://store.myapp.com/reset-password" })` works, and a `resetUrl` on any other site still returns `400`.
+
+Links you write yourself in `auth.urls` are not checked, because only you can set them. If you would rather not pass `resetUrl` at all, set `auth.urls.resetPassword` and `auth.urls.invite` and leave the request bodies out.
+
+<Note>
+The request origin is read from the incoming URL. In production, set `admin.adminUrl` and put the app behind a proxy that only forwards your own hostnames, so a forged `Host` header cannot become a trusted origin.
+</Note>
 
 ## Validating tokens on frontend mount
 
@@ -3715,6 +3857,17 @@ try {
   }
 }
 ```
+
+Some failures also carry a `code` you can branch on without parsing the message:
+
+| Status | `code` | When |
+| ------ | ------ | ---- |
+| `400` | `INVALID_ACTION_URL` | `resetUrl` or `inviteUrl` points at an origin that is not trusted, is not `http(s)`, or is not a string. See [Where emailed links may point](#where-emailed-links-may-point). |
+| `403` | `ADMIN_REQUIRED` | `forgot-password` was called with `sendEmail: false` by someone who is not a signed-in administrator. |
+| `403` | `SETUP_TOKEN_INVALID` | `first-user` was called without the right `DYRECTED_SETUP_TOKEN`. See [Protecting the first account](#protecting-the-first-account-with-a-setup-token). |
+| `400` | `EMAIL_NOT_CONFIGURED` | The email template **Send Test** was used in production with no `email` transport. |
+| `403` | `ACCESS_DENIED` | `invite` was refused by the collection's `access.create` (or `access.update`) rule. |
+| `401` | `PASSWORD_NOT_SET` | A pending or pre-created account tried to log in before accepting its invite. |
 
 ## Where to go next
 
@@ -4907,7 +5060,7 @@ Configure `email` when your project uses any flow that sends mail to the user:
 - first-account or invited-account welcome emails
 - password-changed notifications
 
-If you are not using those flows yet, you can leave `email` unset while you are still building locally. In development, Dyrected falls back to an Ethereal preview inbox when `nodemailer` is available, so you can still test the flow without a real provider.
+If you are not using those flows yet, you can leave `email` unset while you are still building locally. In development, Dyrected prints each email to your terminal instead of sending it, including the links it contains, so you can still test the flow without a real provider.
 
 For production, treat email as required anywhere those flows are part of the real user journey. Password reset, invites, and account-notification flows should use a real provider before you ship.
 
@@ -5035,17 +5188,23 @@ export default defineConfig({
 
 ## Development fallback
 
-If `email` is not configured and `NODE_ENV` is not `production`, Dyrected tries to send through Ethereal using `nodemailer`.
-
-On first send, it logs:
-
-- that it is using Ethereal for development preview
-- the Ethereal login details
-- a preview URL for the rendered message
+If `email` is not configured and `NODE_ENV` is not `production`, Dyrected does not send anything. It writes one log line per email with the recipient, the subject, and every link in the message, so you can copy a reset or invite link straight from the terminal. Nothing leaves your machine.
 
 That gives you a safe way to test invite and reset flows before you connect a real provider.
 
-If `nodemailer` is not available, Dyrected logs a warning and skips sending in development.
+### Previewing in an inbox with Ethereal
+
+If you would rather see the rendered message in a browser, set `DYRECTED_EMAIL_DEV=ethereal` and install `nodemailer`. Dyrected then sends each development email through a throwaway [Ethereal](https://ethereal.email) account and logs the login details and a preview URL.
+
+<Warning>
+Ethereal is a third-party service. The whole message, including reset tokens and recipient addresses, is uploaded to it. That is why it is opt-in and never the default. Do not use it with real customer data.
+</Warning>
+
+If `nodemailer` is not installed, Dyrected falls back to the terminal output above.
+
+### Production without a transport
+
+In production, an email that cannot be sent is reported as not sent. `invite` returns `emailSent: false` and an `emailError` saying that email is not configured, and so does `forgot-password` when a signed-in administrator calls it (anonymous callers get no delivery details, so the endpoint cannot be used to find registered addresses), and the admin's invite dialog shows a warning with the invite link to copy and share by hand. Before this, those flows looked successful while nothing was delivered. The **Send Test** button in the template editor fails the same way.
 
 ## The built-in emails Dyrected sends
 
@@ -5062,8 +5221,8 @@ All four are best-effort. The API flow still completes if sending fails, and the
 
 Four details matter here:
 
-- `forgot-password` resolves the action URL using the collection's `auth.urls.resetPassword`, the request's `resetUrl`, or falls back to the default admin reset URL; the template receives both the raw token and the full link
-- `invite` resolves the action URL using the collection's `auth.urls.invite`, the request's `inviteUrl`, or falls back to the default admin invite URL; the template receives both the raw token and the full link
+- `forgot-password` resolves the action URL using the request's `resetUrl`, then the collection's `auth.urls.resetPassword`, then the default admin reset URL; the template receives both the raw token and the full link. A `resetUrl` from the request must point at a trusted origin, or the request fails with `400 INVALID_ACTION_URL` (see [Where emailed links may point](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/authentication/operations#where-emailed-links-may-point))
+- `invite` resolves the action URL using the request's `inviteUrl`, then the collection's `auth.urls.invite`, then the default admin invite URL, under the same origin rule; the template receives both the raw token and the full link
 - invite tokens default to 7 days (configurable via `auth.inviteExpiration`), and reset tokens default to 1 hour (configurable via `auth.resetPasswordExpiration`)
 - a successful password reset also sends the password-changed notification as a security alert
 
@@ -5182,7 +5341,7 @@ In the Admin UI, administrators can:
 - **Live Preview:** See real-time iframe rendering with instant mock variable interpolation for both desktop and mobile (375px) screens.
 - **Variable Chips:** Click dynamic chips (`{{url}}`, `{{token}}`, `{{email}}`, `{{invitedByEmail}}`, `{{siteName}}`) to insert placeholders at the cursor.
 - **External Template Mode:** Switch a template type to `external` to specify a provider template ID (e.g. Postmark numeric ID or SendGrid `d-` template ID) instead of HTML.
-- **Test Delivery:** Click **Send Test** to dispatch a test email directly to any inbox before saving. In production, this delivers through your configured email provider; in development without a configured provider, Dyrected dispatches to an Ethereal preview inbox and provides a click-to-open preview link in the toast.
+- **Test Delivery:** Click **Send Test** to dispatch a test email directly to any inbox before saving. In production, this delivers through your configured email provider; in development without a configured provider, Dyrected prints the message to the terminal (or, with `DYRECTED_EMAIL_DEV=ethereal`, sends it to an Ethereal preview inbox and shows a click-to-open preview link in the toast).
 - **Revert to Defaults:** Restore the built-in system template anytime.
 
 ## Collection-specific action URLs and templates
@@ -5406,9 +5565,9 @@ Common examples:
 - `NUXT_PUBLIC_DYRECTED_URL`
 - `DYRECTED_URL`
 
-In Next.js, `@dyrected/next` reads `NEXT_PUBLIC_DYRECTED_URL` and falls back to `DYRECTED_URL` or `http://localhost:3000`.
+In Next.js, `@dyrected/next` reads `NEXT_PUBLIC_DYRECTED_URL` and falls back to `DYRECTED_URL` or `http://localhost:3000`. Next uses the value exactly as written, so on a self-hosted project it must include the mount path: `http://localhost:3000/dyrected`.
 
-In Nuxt, `@dyrected/nuxt` reads `NUXT_PUBLIC_DYRECTED_URL` and falls back to `DYRECTED_URL`.
+In Nuxt, `@dyrected/nuxt` reads `NUXT_PUBLIC_DYRECTED_URL` and falls back to `DYRECTED_URL`. When the value is an absolute URL, Nuxt adds the `/dyrected` mount path for you, so on a self-hosted project the origin alone (`http://localhost:3000`) is correct.
 
 ### API keys
 
@@ -5442,6 +5601,18 @@ Self-hosted projects also need infrastructure variables such as:
 - provider-specific secrets for email, revalidation, or admin SSO
 
 The exact list depends on your database adapter, storage adapter, and auth setup.
+
+### Self-hosted safety variables
+
+These three are optional, and you will usually want the first two on any site that other people can reach:
+
+| Variable | What it does |
+| -------- | ------------ |
+| `DYRECTED_SETUP_TOKEN` | A secret that guards creating the first admin account. While no admin exists, the setup screen asks for it and `first-user` refuses requests without it. Without it, whoever reaches `/admin` first can claim the account. See [Bootstrapping the first account](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/authentication/operations#bootstrapping-the-first-account). |
+| `DYRECTED_ADMIN_URL` | The public address of your admin, such as `https://cms.example.com/admin`. Invite and password-reset emails link here, and it counts as a trusted origin for those links. |
+| `DYRECTED_EMAIL_DEV` | Set to `ethereal` to send development emails to a throwaway Ethereal inbox. By default, development emails are printed to the terminal and nothing leaves your machine. See [Email](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/infrastructure/email). |
+
+Generate a setup token the same way you would a secret key, for example with `openssl rand -hex 24`.
 
 ## Next.js example
 
@@ -23909,8 +24080,9 @@ export const Customers = defineCollection({
 });
 ```
 
-- `urls.invite`: base URL used to construct invite acceptance links (`${url}?token=<token>`).
+- `urls.invite`: base URL used to construct invite acceptance links (`${url}?inviteToken=<token>`).
 - `urls.resetPassword`: base URL used to construct password reset links (`${url}?token=<token>`).
+- `allowedActionOrigins`: extra origins that a request may name in `resetUrl` or `inviteUrl`, for example `['https://store.myapp.com']`. By default a link may only point at the request's own origin, `admin.adminUrl`, `admin.siteUrl` or an entry in `cors.origins`; any other origin is rejected with `400 INVALID_ACTION_URL`. URLs you set in `urls` are not checked. See [Where emailed links may point](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/authentication/operations#where-emailed-links-may-point).
 - `inviteExpiration`: lifetime of the invitation token (e.g. `'7d'`, `'24h'`, or milliseconds).
 - `resetPasswordExpiration`: lifetime of the reset token (e.g. `'1h'`, `'30m'`, or milliseconds).
 - `email.templates`: collection-specific template overrides that take precedence over global templates.
@@ -25588,6 +25760,8 @@ Any operation without a rule is **open**. A collection with no `access` block at
 <Warning>
 Access is open by default. Set explicit rules on every collection that holds data you would not publish publicly. To turn an operation off entirely, set it to `false` rather than omitting it.
 </Warning>
+
+Dyrected tells you when this applies to you. When the app starts, it logs one warning that lists every collection and global with no `access` block, and every auth collection with no `read` rule (an open auth collection lets anyone list its accounts). Writing any `access` block, even `{ read: true }`, counts as a decision and silences the warning for that collection. The `dyrected init` starter already does this: it makes `__admins` administrator-only, lets the public read `pages`, `posts` and `media`, and limits writes to signed-in users.
 
 ## Related pages
 
@@ -34103,7 +34277,7 @@ Next.js can either connect to **Dyrected Cloud** or run the full backend inside 
 
 On the **self-hosted** path, `init` also writes `app/dyrected/[...route]/route.ts` and mounts the content API under `/dyrected`.
 
-Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and their `NEXT_PUBLIC_*` equivalents. Self-hosted installs use `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY` for the local runtime.
+Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and their `NEXT_PUBLIC_*` equivalents. Self-hosted installs use `DATABASE_URL` and `DYRECTED_JWT_SECRET` for the local runtime, plus `NEXT_PUBLIC_DYRECTED_URL` pointing at your own `/dyrected` route.
 
 </Tab>
 <Tab value="Nuxt">
@@ -34124,7 +34298,7 @@ Nuxt can also connect to **Dyrected Cloud** or run the full backend inside your 
 - **`pages/admin/index.vue`** — the admin panel (written under `app/pages/` if you use an `app/` directory).
 - **`nuxt.config.ts`** — `init` adds `@dyrected/nuxt` to your `modules`. On self-hosted installs it mounts the content API; on Cloud installs it points the admin at your Cloud site.
 
-Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and their `NUXT_PUBLIC_*` equivalents. Self-hosted installs use `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY` for the local runtime.
+Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and their `NUXT_PUBLIC_*` equivalents. Self-hosted installs use `DATABASE_URL` and `DYRECTED_JWT_SECRET` for the local runtime.
 
 </Tab>
 <Tab value="React">
@@ -34279,7 +34453,7 @@ The reserved `__admins` collection is the login gateway for the dashboard — em
 
 ## Launch the app
 
-1. Copy `.env.example` to `.env` and fill in the values. At minimum, set `DYRECTED_JWT_SECRET` and `ENCRYPTION_KEY` to your own secrets. Also set `DATABASE_URL` when you're not using SQLite, plus any storage credentials for S3, B2, or Cloudinary.
+1. Copy `.env.example` to `.env` and fill in the values. At minimum, set `DYRECTED_JWT_SECRET` to your own secret. Before you deploy, also set `DYRECTED_SETUP_TOKEN` so nobody else can claim the first admin account (see [environment variables](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/infrastructure/environment-variables#self-hosted-safety-variables)). Also set `DATABASE_URL` when you're not using SQLite, plus any storage credentials for S3, B2, or Cloudinary.
 2. Start your dev server, for example `pnpm dev`.
 3. Open the admin URL printed in your console — by default `http://localhost:3000/admin` — and create your first admin account.
 
@@ -34720,15 +34894,16 @@ If password reset, invite, welcome, or password-changed flows complete but no em
 
 The important split is:
 
-- in development, Dyrected can fall back to Ethereal through `nodemailer`
+- in development, with no provider, Dyrected prints the email and its links to the terminal and sends nothing
 - in production, you should treat a real email provider as required for any auth flow that depends on mail
 
 That means the first checks are:
 
 - confirm you configured the top-level `email` transport
 - confirm the provider credentials you added are valid
-- if you are in development with no provider, check the server logs for the Ethereal preview URL
-- if `nodemailer` is not installed in that development setup, Dyrected logs a warning and skips sending
+- if you are in development with no provider, check the server logs for a "Development email" line: it lists the recipient, subject and links
+- if you set `DYRECTED_EMAIL_DEV=ethereal`, check the logs for the Ethereal preview URL; without `nodemailer` installed, Dyrected falls back to the terminal output
+- if the response has `emailSent: false` with an `emailError` saying email is not configured, add the top-level `email` transport; production never sends without one
 - if you are testing the self-hosted admin, check the dashboard's **Needs attention** panel for the "Email delivery is not configured" warning
 
 Two behavior details matter here:

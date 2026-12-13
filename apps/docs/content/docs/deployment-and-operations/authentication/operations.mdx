@@ -63,6 +63,34 @@ client.setToken(token);
 
 Any extra fields you include (like `name` above) are saved onto the new document.
 
+### Protecting the first account with a setup token
+
+`first-user` is public by design: it has to work before anyone can sign in. The catch is that on a freshly deployed site, whoever reaches the admin first can create the administrator. Set a setup token to close that gap.
+
+Pick a secret and set it on the server as `DYRECTED_SETUP_TOKEN`:
+
+```bash
+# .env
+DYRECTED_SETUP_TOKEN=3f0c9a6e1d7b4a58b2c1e9f04a7d6b13
+```
+
+While the collection is empty, `init` now tells your frontend that the token is needed, and the admin's setup screen shows a **Setup token** field:
+
+```ts
+const { initialized, setupTokenRequired } = await client.collection("users").isInitialized();
+// GET /api/collections/users/init → { "initialized": false, "setupTokenRequired": true }
+
+const { token } = await client.collection("users").registerFirstUser({
+  email: "owner@example.com",
+  password: "a-strong-password",
+  setupToken: "3f0c9a6e1d7b4a58b2c1e9f04a7d6b13",
+});
+```
+
+A request with a missing or wrong token gets `403` with `code: "SETUP_TOKEN_INVALID"` and creates nothing. The token is not saved on the account. You can send it in the `x-dyrected-setup-token` header instead of the body if you call the REST endpoint directly. Once the first account exists, `setupTokenRequired` is no longer returned and the token has no further use.
+
+If you deploy to production without a setup token, Dyrected logs one warning the first time the admin checks an empty collection. The simplest alternative is to create the first admin yourself right after you deploy, before you share the URL.
+
 ## Logging in and out
 
 `login` exchanges an email and password for a token and the user record. A wrong email and a wrong password return the same `401` with the message `"Invalid email or password."`, so the endpoint never reveals which accounts exist during normal failures:
@@ -156,6 +184,10 @@ await client.collection("users").sendPasswordReset("jane@example.com", {
 ```
 
 It **always** returns `200` with the same message whether or not the email belongs to a real account, so it can never be used to probe which emails are registered.
+
+<Note>
+The response does not say whether an email was sent, because that would only be true for real accounts. A signed-in administrator does get `emailSent`, and `emailError` when something went wrong. If your server has no `email` transport in production, an administrator sees `emailSent: false` with an `emailError` saying that email is not configured, instead of a false success. See [Email](/docs/deployment-and-operations/infrastructure/email#production-without-a-transport).
+</Note>
 
 When you pass a `resetUrl`, Dyrected builds a clickable link by appending `token=<token>` to it, and the email links there. If omitted, Dyrected uses `auth.urls.resetPassword` from your collection config or the default admin reset URL.
 
@@ -415,6 +447,8 @@ Some failures also carry a `code` you can branch on without parsing the message:
 | ------ | ------ | ---- |
 | `400` | `INVALID_ACTION_URL` | `resetUrl` or `inviteUrl` points at an origin that is not trusted, is not `http(s)`, or is not a string. See [Where emailed links may point](#where-emailed-links-may-point). |
 | `403` | `ADMIN_REQUIRED` | `forgot-password` was called with `sendEmail: false` by someone who is not a signed-in administrator. |
+| `403` | `SETUP_TOKEN_INVALID` | `first-user` was called without the right `DYRECTED_SETUP_TOKEN`. See [Protecting the first account](#protecting-the-first-account-with-a-setup-token). |
+| `400` | `EMAIL_NOT_CONFIGURED` | The email template **Send Test** was used in production with no `email` transport. |
 | `403` | `ACCESS_DENIED` | `invite` was refused by the collection's `access.create` (or `access.update`) rule. |
 | `401` | `PASSWORD_NOT_SET` | A pending or pre-created account tried to log in before accepting its invite. |
 

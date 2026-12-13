@@ -933,44 +933,44 @@
   {
     "id": "/deployment-and-operations/authentication/operations#example-3",
     "page": "/deployment-and-operations/authentication/operations",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-4",
     "page": "/deployment-and-operations/authentication/operations",
-    "language": "json",
-    "classification": "parsed",
-    "validation": "Parsed as JSON"
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-5",
     "page": "/deployment-and-operations/authentication/operations",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/authentication/operations#example-6",
+    "page": "/deployment-and-operations/authentication/operations",
     "language": "json",
     "classification": "parsed",
     "validation": "Parsed as JSON"
   },
   {
-    "id": "/deployment-and-operations/authentication/operations#example-6",
-    "page": "/deployment-and-operations/authentication/operations",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
     "id": "/deployment-and-operations/authentication/operations#example-7",
     "page": "/deployment-and-operations/authentication/operations",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-8",
     "page": "/deployment-and-operations/authentication/operations",
     "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-9",
@@ -983,8 +983,8 @@
     "id": "/deployment-and-operations/authentication/operations#example-10",
     "page": "/deployment-and-operations/authentication/operations",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-11",
@@ -1045,26 +1045,54 @@
   {
     "id": "/deployment-and-operations/authentication/operations#example-19",
     "page": "/deployment-and-operations/authentication/operations",
-    "language": "json",
-    "classification": "parsed",
-    "validation": "Parsed as JSON"
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-20",
     "page": "/deployment-and-operations/authentication/operations",
-    "language": "json",
-    "classification": "parsed",
-    "validation": "Parsed as JSON"
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-21",
+    "page": "/deployment-and-operations/authentication/operations",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/authentication/operations#example-22",
+    "page": "/deployment-and-operations/authentication/operations",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/authentication/operations#example-23",
     "page": "/deployment-and-operations/authentication/operations",
     "language": "json",
     "classification": "parsed",
     "validation": "Parsed as JSON"
   },
   {
-    "id": "/deployment-and-operations/authentication/operations#example-22",
+    "id": "/deployment-and-operations/authentication/operations#example-24",
+    "page": "/deployment-and-operations/authentication/operations",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deployment-and-operations/authentication/operations#example-25",
+    "page": "/deployment-and-operations/authentication/operations",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deployment-and-operations/authentication/operations#example-26",
     "page": "/deployment-and-operations/authentication/operations",
     "language": "ts",
     "classification": "syntax-checked",

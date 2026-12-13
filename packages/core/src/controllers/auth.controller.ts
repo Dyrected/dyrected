@@ -26,12 +26,20 @@ import {
   revokeAuthSession,
 } from "../auth/sessions.js";
 import {
+  EMAIL_NOT_CONFIGURED_MESSAGE,
   sendEmail,
   resolveEmailTemplate,
   toOutboundEmail,
 } from "../services/email.service.js";
 import { getRequestLogger } from "../observability.js";
+import {
+  SETUP_TOKEN_HEADER,
+  getConfiguredSetupToken,
+  matchesSetupToken,
+  shouldWarnAboutOpenSetup,
+} from "../utils/setup-token.js";
 import { getAdminRoleForCollection, isUserAdmin } from "../utils/admin-auth.js";
+import { resolveUserRoles } from "../utils/user-roles.js";
 
 /** Keys an invite body may never set; they are managed by the server. */
 const INVITE_PROTECTED_KEYS = [
@@ -76,11 +84,7 @@ export class AuthController {
       ...safeUser
     } = user;
 
-    const roles = Array.isArray(safeUser.roles)
-      ? safeUser.roles
-      : typeof safeUser.role === "string"
-        ? [safeUser.role]
-        : [];
+    const roles = resolveUserRoles(safeUser);
     const role =
       typeof safeUser.role === "string" ? safeUser.role : roles[0];
 
@@ -256,8 +260,20 @@ export class AuthController {
       limit: 1,
     });
 
+    const initialized = result.total > 0;
+    const setupTokenRequired = !initialized && Boolean(getConfiguredSetupToken());
+
+    if (!initialized && shouldWarnAboutOpenSetup()) {
+      getRequestLogger(c, "auth").warn({
+        msg:
+          "No admin account exists yet and DYRECTED_SETUP_TOKEN is not set: the first visitor to the admin can create the administrator. Create it now, or set DYRECTED_SETUP_TOKEN.",
+        collection: this.collection.slug,
+      });
+    }
+
     return c.json({
-      initialized: result.total > 0,
+      initialized,
+      ...(setupTokenRequired ? { setupTokenRequired: true } : {}),
     });
   }
 
@@ -284,14 +300,33 @@ export class AuthController {
     }
 
     const body = await c.req.json().catch(() => null);
+
+    // 2. When a setup token is configured, only someone who holds it may claim
+    // the first account. The token is not part of the user record.
+    const expectedSetupToken = getConfiguredSetupToken();
+    if (expectedSetupToken) {
+      const provided = body?.setupToken ?? c.req.header(SETUP_TOKEN_HEADER);
+      if (!matchesSetupToken(provided, expectedSetupToken)) {
+        return c.json(
+          {
+            error: true,
+            code: "SETUP_TOKEN_INVALID",
+            message: "The setup token is missing or incorrect.",
+          },
+          403,
+        );
+      }
+    }
+
     if (!body?.email || !body?.password) {
       return c.json(
         { error: true, message: "email and password are required." },
         400,
       );
     }
+    const { setupToken: _setupToken, ...firstUserFields } = body;
 
-    // 2. Create the user with resolved admin role
+    // 3. Create the user with resolved admin role
     let initialRole = getAdminRoleForCollection(this.collection);
     const rolesField = this.collection.fields?.find((f: any) => f.name === "roles");
     if (rolesField && Array.isArray((rolesField as any).options) && (rolesField as any).options.length > 0) {
@@ -319,7 +354,7 @@ export class AuthController {
     const user = await db.create({
       collection: this.collection.slug,
       data: {
-        ...body,
+        ...firstUserFields,
         password: hashedPassword,
         ...rolePayload,
       },
@@ -327,7 +362,7 @@ export class AuthController {
 
     const safeUser = this.sanitizeUser(user);
 
-    // 3. Log them in immediately
+    // 4. Log them in immediately
     const token = await issueAuthSessionToken({
       config,
       userId: user.id,
@@ -676,7 +711,7 @@ export class AuthController {
             },
             db,
           });
-          await sendEmail(
+          const delivery = await sendEmail(
             config,
             toOutboundEmail(user.email as string, emailResult, {
               collection: this.collection.slug,
@@ -684,7 +719,8 @@ export class AuthController {
               user,
             }),
           );
-          emailSent = true;
+          emailSent = delivery.success;
+          if (!delivery.success) emailError = EMAIL_NOT_CONFIGURED_MESSAGE;
         } catch (err: any) {
           emailSent = false;
           emailError = err?.message ?? "Email delivery failed";
@@ -697,6 +733,11 @@ export class AuthController {
       }
     }
 
+    // Whether an email went out is only known when the account exists, so
+    // reporting it would tell an anonymous caller which addresses are
+    // registered. Only an administrator sees the delivery result.
+    const showDelivery = this.isCallerAdmin(c);
+
     return c.json({
       success: true,
       message:
@@ -704,8 +745,9 @@ export class AuthController {
       ...(returnTokenInResponse && resetToken
         ? { token: resetToken, resetUrl: url }
         : {}),
-      emailSent,
-      ...(emailError ? { emailError } : {}),
+      ...(showDelivery
+        ? { emailSent, ...(emailError ? { emailError } : {}) }
+        : {}),
     });
   }
 
@@ -968,7 +1010,7 @@ export class AuthController {
           },
           db,
         });
-        await sendEmail(
+        const delivery = await sendEmail(
           config,
           toOutboundEmail(email, emailResult, {
             collection: this.collection.slug,
@@ -976,7 +1018,8 @@ export class AuthController {
             user: targetUser,
           }),
         );
-        emailSent = true;
+        emailSent = delivery.success;
+        if (!delivery.success) emailError = EMAIL_NOT_CONFIGURED_MESSAGE;
       } catch (err: any) {
         emailSent = false;
         emailError = err?.message ?? "Email delivery failed";

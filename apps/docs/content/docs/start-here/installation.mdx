@@ -106,7 +106,7 @@ Next.js can either connect to **Dyrected Cloud** or run the full backend inside 
 
 On the **self-hosted** path, `init` also writes `app/dyrected/[...route]/route.ts` and mounts the content API under `/dyrected`.
 
-Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and their `NEXT_PUBLIC_*` equivalents. Self-hosted installs use `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY` for the local runtime.
+Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and their `NEXT_PUBLIC_*` equivalents. Self-hosted installs use `DATABASE_URL` and `DYRECTED_JWT_SECRET` for the local runtime, plus `NEXT_PUBLIC_DYRECTED_URL` pointing at your own `/dyrected` route.
 
 </Tab>
 <Tab value="Nuxt">
@@ -127,7 +127,7 @@ Nuxt can also connect to **Dyrected Cloud** or run the full backend inside your 
 - **`pages/admin/index.vue`** — the admin panel (written under `app/pages/` if you use an `app/` directory).
 - **`nuxt.config.ts`** — `init` adds `@dyrected/nuxt` to your `modules`. On self-hosted installs it mounts the content API; on Cloud installs it points the admin at your Cloud site.
 
-Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and their `NUXT_PUBLIC_*` equivalents. Self-hosted installs use `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY` for the local runtime.
+Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and their `NUXT_PUBLIC_*` equivalents. Self-hosted installs use `DATABASE_URL` and `DYRECTED_JWT_SECRET` for the local runtime.
 
 </Tab>
 <Tab value="React">
@@ -282,7 +282,7 @@ The reserved `__admins` collection is the login gateway for the dashboard — em
 
 ## Launch the app
 
-1. Copy `.env.example` to `.env` and fill in the values. At minimum, set `DYRECTED_JWT_SECRET` and `ENCRYPTION_KEY` to your own secrets. Also set `DATABASE_URL` when you're not using SQLite, plus any storage credentials for S3, B2, or Cloudinary.
+1. Copy `.env.example` to `.env` and fill in the values. At minimum, set `DYRECTED_JWT_SECRET` to your own secret. Before you deploy, also set `DYRECTED_SETUP_TOKEN` so nobody else can claim the first admin account (see [environment variables](/docs/deployment-and-operations/infrastructure/environment-variables#self-hosted-safety-variables)). Also set `DATABASE_URL` when you're not using SQLite, plus any storage credentials for S3, B2, or Cloudinary.
 2. Start your dev server, for example `pnpm dev`.
 3. Open the admin URL printed in your console — by default `http://localhost:3000/admin` — and create your first admin account.
 

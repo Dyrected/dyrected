@@ -4649,17 +4649,17 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "",
-    "signature": "export interface PasswordResetOptions {\n  resetUrl?: string;\n  sendEmail?: boolean;\n}",
+    "signature": "export interface PasswordResetOptions {\n  /**\n   * Where the emailed reset link should point. The link's origin must be the\n   * server's own origin, `admin.adminUrl` / `admin.siteUrl`, an origin in\n   * `cors.origins`, or one listed in the collection's\n   * `auth.allowedActionOrigins`. Any other origin is rejected with\n   * `400 INVALID_ACTION_URL`.\n   */\n  resetUrl?: string;\n  /**\n   * Set to `false` to receive the reset token and link in the response instead\n   * of emailing them. Only a signed-in administrator may do this; any other\n   * caller gets `403 ADMIN_REQUIRED`. Omit it (or leave it `true`) to send the\n   * email, which anyone may request.\n   */\n  sendEmail?: boolean;\n}",
     "members": [
       {
         "name": "resetUrl",
         "signature": "resetUrl?: string",
-        "description": ""
+        "description": "Where the emailed reset link should point. The link's origin must be the\nserver's own origin, `admin.adminUrl` / `admin.siteUrl`, an origin in\n`cors.origins`, or one listed in the collection's\n`auth.allowedActionOrigins`. Any other origin is rejected with\n`400 INVALID_ACTION_URL`."
       },
       {
         "name": "sendEmail",
         "signature": "sendEmail?: boolean",
-        "description": ""
+        "description": "Set to `false` to receive the reset token and link in the response instead\nof emailing them. Only a signed-in administrator may do this; any other\ncaller gets `403 ADMIN_REQUIRED`. Omit it (or leave it `true`) to send the\nemail, which anyone may request."
       }
     ]
   },
@@ -4670,7 +4670,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "",
-    "signature": "export interface PasswordResetResult {\n  success: boolean;\n  message: string;\n  emailSent: boolean;\n  emailError?: string;\n  token?: string;\n  resetUrl?: string;\n}",
+    "signature": "export interface PasswordResetResult {\n  success: boolean;\n  message: string;\n  /**\n   * Whether the reset email was sent. Present only for a signed-in\n   * administrator: reporting it to anyone else would reveal which addresses\n   * have an account.\n   */\n  emailSent?: boolean;\n  /** Why the email was not sent, for example that email is not configured. Administrators only. */\n  emailError?: string;\n  /** Present only when an administrator requested it with `sendEmail: false`. */\n  token?: string;\n  /** Present only when an administrator requested it with `sendEmail: false`. */\n  resetUrl?: string;\n}",
     "members": [
       {
         "name": "success",
@@ -4684,23 +4684,23 @@ export const references: readonly ReferenceEntry[] = [
       },
       {
         "name": "emailSent",
-        "signature": "emailSent: boolean",
-        "description": ""
+        "signature": "emailSent?: boolean",
+        "description": "Whether the reset email was sent. Present only for a signed-in\nadministrator: reporting it to anyone else would reveal which addresses\nhave an account."
       },
       {
         "name": "emailError",
         "signature": "emailError?: string",
-        "description": ""
+        "description": "Why the email was not sent, for example that email is not configured. Administrators only."
       },
       {
         "name": "token",
         "signature": "token?: string",
-        "description": ""
+        "description": "Present only when an administrator requested it with `sendEmail: false`."
       },
       {
         "name": "resetUrl",
         "signature": "resetUrl?: string",
-        "description": ""
+        "description": "Present only when an administrator requested it with `sendEmail: false`."
       }
     ]
   },

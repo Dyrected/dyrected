@@ -63,10 +63,18 @@ export function buildEnvTemplate(
           : "postgres://user:pass@localhost:5432/dyrected"
     }`,
     `DYRECTED_JWT_SECRET=change-me-32-characters-minimum`,
-    `ENCRYPTION_KEY=change-me-aes-256-key`,
-    `DYRECTED_URL=https://cloud.dyrected.com`,
-    `DYRECTED_API_KEY=`,
-    `DYRECTED_SITE_ID=`,
+    ``,
+    `# The public address of your admin. Invite and password-reset emails link here.`,
+    `# DYRECTED_ADMIN_URL=http://localhost:3000/admin`,
+    ``,
+    `# Protects creating the first admin account. Set it on any deployed site, then`,
+    `# enter the same value on the admin's setup screen. Without it, whoever reaches`,
+    `# /admin first can claim the account.`,
+    `# DYRECTED_SETUP_TOKEN=`,
+    ``,
+    `# Development emails are printed to the terminal. Set this to send them to a`,
+    `# throwaway Ethereal inbox instead (the message leaves your machine).`,
+    `# DYRECTED_EMAIL_DEV=ethereal`,
     ``,
   ];
 
@@ -80,8 +88,14 @@ export function buildEnvTemplate(
 
   if (db === "mongodb") lines.push(`MONGODB_DB_NAME=dyrected`);
 
-  const prefix = framework === "next" ? "NEXT_PUBLIC_" : "NUXT_PUBLIC_";
-  lines.push(``, `${prefix}DYRECTED_URL=http://localhost:3000`, `${prefix}DYRECTED_API_KEY=local-dev`);
+  // Where the app reaches its own Dyrected API. Next uses this value as given, so
+  // it includes the `/dyrected` mount path. Nuxt adds the mount path itself.
+  lines.push(
+    ``,
+    framework === "next"
+      ? `NEXT_PUBLIC_DYRECTED_URL=http://localhost:3000/dyrected`
+      : `NUXT_PUBLIC_DYRECTED_URL=http://localhost:3000`,
+  );
   return lines.join("\n") + "\n";
 }
 

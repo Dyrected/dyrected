@@ -88,11 +88,17 @@ Not from the report but needed: the `.env.example` and starter `access` problems
 
 Remaining gap, closed by §4.2 (Phase 2): a collection with **no** `access` rules is still open, so on such a collection any signed-in user can still invite with `roles: 'admin'`. The starter's `__admins` must ship with `roles` write access limited to admins.
 
-**First-user window.** Add `DYRECTED_SETUP_TOKEN`. When set, `GET /init` still reports "no users yet" but `POST /first-user` requires header `x-dyrected-setup-token` or body `setupToken` to match (constant-time compare). When unset and `NODE_ENV === 'production'`, log one startup warning. The admin first-user screen shows a token field only when `init` reports `setupTokenRequired: true`.
+**First-user window.** *(Implemented, Phase 2.)* Add `DYRECTED_SETUP_TOKEN`. When set, `GET /init` still reports "no users yet" but `POST /first-user` requires header `x-dyrected-setup-token` or body `setupToken` to match (constant-time compare). When unset and `NODE_ENV === 'production'`, log one warning (implemented as once per process, the first time `init` reports an empty collection, so it does not need a database query at boot). Mismatch returns `403 SETUP_TOKEN_INVALID`; the token is stripped from the body before the account is created. The admin first-user screen shows a token field only when `init` reports `setupTokenRequired: true`.
 
-**Silent email success.** `sendEmail` returns `{ success: false, reason: 'not-configured' }` when no transport exists in production. `forgotPassword` / `invite` set `emailSent: false` with `emailError: 'Email is not configured'`. The admin invite UI already renders `emailError` and the copyable link.
+**Silent email success.** *(Implemented, Phase 2.)* `sendEmail` returns `{ success: false, reason: 'not-configured' }` when no transport exists in production. `forgotPassword` / `invite` set `emailSent: false` with `emailError: 'Email is not configured'`. The admin invite dialog already shows a warning and the copyable link for `emailSent === false`; the admin's "Send reset link" button was updated to warn instead of always toasting success, and the template **Send Test** route returns `400 EMAIL_NOT_CONFIGURED`.
+
+*Found while implementing:* `forgot-password` returned `emailSent` only when the account existed, so any anonymous caller could tell registered addresses from unregistered ones, contradicting the docs. `emailSent` and `emailError` are now returned only to a signed-in administrator, and `PasswordResetResult.emailSent` is optional in the SDK.
 
 ### 4.2 Starter and default access (issue 2)
+
+*(Implemented, Phase 2.)* Deviations from the list below: rules are Jexl strings, so the starter is portable to Cloud; `__admins` is administrator-only for all four operations rather than "self or admin" (the Jexl context has no reliable `id` for list reads, and editors can still change their own password through `change-password`); the starter's `roles` default changes from `admin` to `editor` so a dropped role never becomes an admin; the startup warning is `warnAboutOpenAccess` in `createDyrectedApp`, deduplicated per distinct report, and treats any `access` block as a decision (auth collections must also set `read`).
+
+*Found while implementing (core bug, fixed):* a `select` field named `roles` stores a string, and both request hydration and `/me` turned a string into `[]`, so `'admin' in user.roles` was false for accounts created through the role dropdown. `resolveUserRoles` now normalizes string, array and singular `role`. Without this the starter's own rules would have locked such administrators out.
 
 - `init` writes `access` on `__admins`: `read`/`update`: self or admin; `create`/`delete`: admin; `roles` and `status` fields `access.create/update: admin`.
 - Starter content collections and globals get `read: true`, writes `authenticated`, as an explicit, visible block, so the reader sees where to loosen it.
@@ -105,11 +111,11 @@ Remaining gap, closed by §4.2 (Phase 2): a collection with **no** `access` rule
 
 ### 4.4 Email in development (issue 7)
 
-Default to a console transport that prints `to`, `subject`, and the action URL. Ethereal becomes opt-in via `email: { dev: 'ethereal' }` or `DYRECTED_EMAIL_DEV=ethereal`. Docs note the change in the changelog.
+*(Implemented, Phase 2.)* Default to a console transport that prints `to`, `subject`, and every link in the message. Ethereal becomes opt-in via `DYRECTED_EMAIL_DEV=ethereal` only (a config option was dropped: `config.email` already means a real transport). Without `nodemailer` the opt-in falls back to the console.
 
 ### 4.5 Self-hosted env and clients (issues 8, 9, 10)
 
-- `buildEnvTemplate` self-hosted branch emits only variables the code reads: `DATABASE_URL`, `DYRECTED_JWT_SECRET`, storage keys, optional `DYRECTED_ADMIN_URL`, `CRON_SECRET`, and `NEXT_PUBLIC_DYRECTED_URL=http://localhost:3000/dyrected`. Before removing `ENCRYPTION_KEY`, `DYRECTED_SITE_ID`, `DYRECTED_API_KEY`, grep every package (including `dyrected-pro`) and the docs. Keep any that are read.
+- *(Implemented, Phase 2; clients and rate limit remain for Phase 4.)* `buildEnvTemplate` self-hosted branch emits only variables the code reads. Verified by grep: `ENCRYPTION_KEY` is read nowhere in `packages/*`; `DYRECTED_SITE_ID` / `DYRECTED_API_KEY` are read only by the Cloud paths (CLI sync, Nuxt public config, Next client). Next needs the `/dyrected` mount path in `NEXT_PUBLIC_DYRECTED_URL`, but Nuxt appends it itself, so the Nuxt template carries the origin only. Docs that listed `ENCRYPTION_KEY` as required (`installation.mdx`, the Nuxt guide) were corrected. Original text: `DATABASE_URL`, `DYRECTED_JWT_SECRET`, storage keys, optional `DYRECTED_ADMIN_URL`, `CRON_SECRET`, and `NEXT_PUBLIC_DYRECTED_URL=http://localhost:3000/dyrected`. Before removing `ENCRYPTION_KEY`, `DYRECTED_SITE_ID`, `DYRECTED_API_KEY`, grep every package (including `dyrected-pro`) and the docs. Keep any that are read.
 - `getDyrectedClient()`: precedence becomes `DYRECTED_URL` (server) → `NEXT_PUBLIC_DYRECTED_URL`; fix the comment; append the mount path when the value has no path.
 - New `getLocalClient(config)` in `@dyrected/next` (server-only): `createClient({ baseUrl, fetch: (u, i) => app.request(u, i) })`, memoized. Documented as the way to read content in Server Components and during `next build`.
 - Rate limit: `app.request` calls with no client IP skip the limiter (the IP is `unknown`/empty). Document `rateLimit.skip` for the rest.

@@ -38,7 +38,7 @@ import {
 import { getConfigLogger, getRequestLogger } from "./observability.js";
 import { HTTPException } from "hono/http-exception";
 import { getAllowedSitesForUser, resolveAuthorizedSiteId } from "./utils/tenant.js";
-import { sendEmail } from "./services/email.service.js";
+import { EMAIL_NOT_CONFIGURED_MESSAGE, sendEmail } from "./services/email.service.js";
 
 const SERIALIZED_ADMIN_HOOK_PREFIX = "__dyrected_fn__:";
 
@@ -1569,6 +1569,13 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
           purpose,
           collection: collectionSlug,
         });
+      }
+
+      if (!result?.success) {
+        return c.json(
+          { error: true, code: "EMAIL_NOT_CONFIGURED", message: EMAIL_NOT_CONFIGURED_MESSAGE },
+          400,
+        );
       }
 
       return c.json({

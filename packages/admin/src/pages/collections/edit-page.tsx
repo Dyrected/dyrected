@@ -1049,10 +1049,16 @@ export function EditEntryPage() {
     if (!entry?.email) return
     setSendingReset(true)
     try {
-      await client!.collection(slug!).sendResetLink(entry.email as string)
-      toast.success("Reset link sent", {
-        description: `A password reset email has been sent to ${entry.email}.`,
-      })
+      const result = await client!.collection(slug!).sendResetLink(entry.email as string)
+      if (result.emailSent === false) {
+        toast.warning("Reset email was not sent", {
+          description: result.emailError ?? `The reset email to ${entry.email} could not be sent.`,
+        })
+      } else {
+        toast.success("Reset link sent", {
+          description: `A password reset email has been sent to ${entry.email}.`,
+        })
+      }
     } catch (err: unknown) {
       toast.error("Failed to send reset link", {
         description: err instanceof Error ? err.message : "An unexpected error occurred.",
