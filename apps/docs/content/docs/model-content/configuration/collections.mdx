@@ -885,8 +885,9 @@ export const Customers = defineCollection({
 });
 ```
 
-- `urls.invite`: base URL used to construct invite acceptance links (`${url}?token=<token>`).
+- `urls.invite`: base URL used to construct invite acceptance links (`${url}?inviteToken=<token>`).
 - `urls.resetPassword`: base URL used to construct password reset links (`${url}?token=<token>`).
+- `allowedActionOrigins`: extra origins that a request may name in `resetUrl` or `inviteUrl`, for example `['https://store.myapp.com']`. By default a link may only point at the request's own origin, `admin.adminUrl`, `admin.siteUrl` or an entry in `cors.origins`; any other origin is rejected with `400 INVALID_ACTION_URL`. URLs you set in `urls` are not checked. See [Where emailed links may point](/docs/deployment-and-operations/authentication/operations#where-emailed-links-may-point).
 - `inviteExpiration`: lifetime of the invitation token (e.g. `'7d'`, `'24h'`, or milliseconds).
 - `resetPasswordExpiration`: lifetime of the reset token (e.g. `'1h'`, `'30m'`, or milliseconds).
 - `email.templates`: collection-specific template overrides that take precedence over global templates.

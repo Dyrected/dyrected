@@ -320,7 +320,20 @@ export interface InviteResult {
 }
 
 export interface PasswordResetOptions {
+  /**
+   * Where the emailed reset link should point. The link's origin must be the
+   * server's own origin, `admin.adminUrl` / `admin.siteUrl`, an origin in
+   * `cors.origins`, or one listed in the collection's
+   * `auth.allowedActionOrigins`. Any other origin is rejected with
+   * `400 INVALID_ACTION_URL`.
+   */
   resetUrl?: string;
+  /**
+   * Set to `false` to receive the reset token and link in the response instead
+   * of emailing them. Only a signed-in administrator may do this; any other
+   * caller gets `403 ADMIN_REQUIRED`. Omit it (or leave it `true`) to send the
+   * email, which anyone may request.
+   */
   sendEmail?: boolean;
 }
 
@@ -329,7 +342,9 @@ export interface PasswordResetResult {
   message: string;
   emailSent: boolean;
   emailError?: string;
+  /** Present only when an administrator requested it with `sendEmail: false`. */
   token?: string;
+  /** Present only when an administrator requested it with `sendEmail: false`. */
   resetUrl?: string;
 }
 
@@ -1083,6 +1098,10 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
       },
       /**
        * Generate a password reset token headlessly without sending an email.
+       *
+       * Requires a signed-in administrator: the token lets whoever holds it set
+       * a new password for that account. Other callers receive
+       * `403 ADMIN_REQUIRED`.
        */
       createPasswordResetToken: async (
         email: string,

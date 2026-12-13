@@ -104,16 +104,24 @@ export class CollectionController {
     return toHookRequestContext(c.req);
   }
 
+  /**
+   * Removes credentials and lockout state from an auth collection's document.
+   * Every response that returns a stored document (create, read, update,
+   * transitions, restore) goes through this, so a new route cannot hand out a
+   * password hash by forgetting to strip it.
+   */
   private sanitizeDoc(doc: any): any {
     if (!doc || typeof doc !== "object") return doc;
     if (this.collection.auth) {
       const {
         password: _p,
         salt: _s,
+        hash: _h,
         resetPasswordToken: _rpt,
         resetPasswordExpires: _rpe,
         loginAttempts: _la,
         lockUntil: _lu,
+        lockedUntil: _lku,
         ...safeDoc
       } = doc;
       return safeDoc;
@@ -738,7 +746,7 @@ export class CollectionController {
       finalDoc,
     );
 
-    return c.json(accessibleDoc, 201);
+    return c.json(this.sanitizeDoc(accessibleDoc), 201);
   }
 
   async upload(c: Context<DyrectedContext>) {
@@ -910,7 +918,7 @@ export class CollectionController {
       finalDoc,
     );
 
-    return c.json(accessibleDoc, 201);
+    return c.json(this.sanitizeDoc(accessibleDoc), 201);
   }
 
   async update(c: Context<DyrectedContext>) {
@@ -1175,7 +1183,7 @@ export class CollectionController {
       finalDoc,
     );
 
-    return c.json(accessibleDoc);
+    return c.json(this.sanitizeDoc(accessibleDoc));
   }
 
   /**
@@ -1347,7 +1355,7 @@ export class CollectionController {
             : (single.error ?? { error: true, message: "Action failed" });
         return c.json(body, (single.status ?? 500) as any);
       }
-      return c.json(single.doc);
+      return c.json(this.sanitizeDoc(single.doc));
     }
 
     const failed = results.filter((result) => !result.ok).length;
@@ -1390,10 +1398,12 @@ export class CollectionController {
         req: { query: c.req.query(), headers: c.req.header(), raw: c.req.raw },
       });
       return c.json(
-        materializeWorkflowDocument(
-          doc as any,
-          this.collection.workflow,
-          c.get("user"),
+        this.sanitizeDoc(
+          materializeWorkflowDocument(
+            doc as any,
+            this.collection.workflow,
+            c.get("user"),
+          ),
         ),
       );
     } catch (error) {

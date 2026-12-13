@@ -1,5 +1,14 @@
 import type { Context } from "hono";
-import { appendQueryParam, resolveActionUrl } from "../utils/admin-url.js";
+import {
+  InvalidActionUrlError,
+  appendQueryParam,
+  resolveActionUrl,
+} from "../utils/admin-url.js";
+import {
+  applyFieldWriteAccess,
+  resolveCollectionAccess,
+  toHookRequestContext,
+} from "../utils/access-control.js";
 import type { DyrectedContext } from "../app.js";
 import type { CollectionConfig } from "../types/index.js";
 import { getLockedUntilMs, resolveAuthLockoutConfig } from "../auth/lockout.js";
@@ -22,7 +31,22 @@ import {
   toOutboundEmail,
 } from "../services/email.service.js";
 import { getRequestLogger } from "../observability.js";
-import { getAdminRoleForCollection } from "../utils/admin-auth.js";
+import { getAdminRoleForCollection, isUserAdmin } from "../utils/admin-auth.js";
+
+/** Keys an invite body may never set; they are managed by the server. */
+const INVITE_PROTECTED_KEYS = [
+  "id",
+  "email",
+  "password",
+  "salt",
+  "hash",
+  "invitedAt",
+  "resetPasswordToken",
+  "resetPasswordExpires",
+  "loginAttempts",
+  "lockUntil",
+  "lockedUntil",
+] as const;
 
 /**
  * Handles auth endpoints for collections with `auth: true`.
@@ -67,6 +91,53 @@ export class AuthController {
       ...(role !== undefined ? { role } : {}),
       roles,
     };
+  }
+
+  /**
+   * True when the signed-in caller holds an administrative role in the
+   * collection they signed in from. Used to gate responses that hand out
+   * credentials (reset and invite tokens) instead of emailing them.
+   */
+  private isCallerAdmin(c: Context<DyrectedContext>): boolean {
+    const user = c.get("user") as (Record<string, unknown> & { collection?: string }) | undefined;
+    if (!user) return false;
+    const config = c.get("config");
+    const home =
+      config.collections.find((collection) => collection.slug === user.collection) ??
+      this.collection;
+    return isUserAdmin(user, home);
+  }
+
+  /**
+   * Resolves the link placed in an invite or reset email. A URL named in the
+   * request body must point at an allowed origin; a URL from `auth.urls` is
+   * developer config and is trusted. Returns a 400 response for a rejected URL.
+   */
+  private resolveEmailLink(
+    c: Context<DyrectedContext>,
+    requested: unknown,
+    purpose: "invite" | "resetPassword",
+  ): { url: string } | { response: Response } {
+    const auth = typeof this.collection.auth === "object" ? this.collection.auth : undefined;
+    try {
+      return {
+        url: resolveActionUrl(c, c.get("config"), {
+          requested,
+          configured: auth?.urls?.[purpose],
+          allowedOrigins: auth?.allowedActionOrigins,
+        }),
+      };
+    } catch (err) {
+      if (err instanceof InvalidActionUrlError) {
+        return {
+          response: c.json(
+            { error: true, code: err.code, message: err.message },
+            400,
+          ),
+        };
+      }
+      throw err;
+    }
   }
 
   private hasField(name: string) {
@@ -543,6 +614,27 @@ export class AuthController {
       return c.json({ error: true, message: "email is required." }, 400);
     }
 
+    // `sendEmail: false` hands the reset token back in the response instead of
+    // emailing it. That is only safe for an administrator; anyone else could
+    // take over any account whose email they know.
+    const returnTokenInResponse = body.sendEmail === false;
+    if (returnTokenInResponse && !this.isCallerAdmin(c)) {
+      return c.json(
+        {
+          error: true,
+          code: "ADMIN_REQUIRED",
+          message:
+            "Only an administrator can request a reset token without sending the email.",
+        },
+        403,
+      );
+    }
+
+    // Validate the link before looking the account up, so a rejected URL looks
+    // the same whether or not the email exists.
+    const link = this.resolveEmailLink(c, body.resetUrl, "resetPassword");
+    if ("response" in link) return link.response;
+
     const result = await db.find({
       collection: this.collection.slug,
       where: { email: body.email },
@@ -569,18 +661,9 @@ export class AuthController {
         resolveResetPasswordTokenExpiry(this.collection),
       );
 
-      const customResetUrl =
-        body?.resetUrl ??
-        (typeof this.collection.auth === "object"
-          ? this.collection.auth.urls?.resetPassword
-          : undefined);
-      url = appendQueryParam(
-        resolveActionUrl(c, config, customResetUrl),
-        "token",
-        resetToken,
-      );
+      url = appendQueryParam(link.url, "token", resetToken);
 
-      if (body?.sendEmail !== false) {
+      if (!returnTokenInResponse) {
         try {
           const emailResult = await resolveEmailTemplate({
             config,
@@ -618,7 +701,7 @@ export class AuthController {
       success: true,
       message:
         "If an account with that email exists, a reset link has been sent.",
-      ...(body?.sendEmail === false && resetToken
+      ...(returnTokenInResponse && resetToken
         ? { token: resetToken, resetUrl: url }
         : {}),
       emailSent,
@@ -749,14 +832,19 @@ export class AuthController {
       data: nestedData,
       ...topLevelFields
     } = body;
-    const inviteData = {
+    // Reject a link that points at an untrusted origin before touching any data.
+    const link = this.resolveEmailLink(c, inviteUrl, "invite");
+    if ("response" in link) return link.response;
+
+    const requestedData = {
       ...topLevelFields,
       ...(nestedData && typeof nestedData === "object" && !Array.isArray(nestedData)
         ? nestedData
         : {}),
     };
+    // Credentials, lockout state and server-managed keys are never set by an invite.
+    for (const key of INVITE_PROTECTED_KEYS) delete requestedData[key];
 
-    // Prevent inviting an email that already has an active account with a set password.
     const existing = await db.find({
       collection: this.collection.slug,
       where: { email },
@@ -764,6 +852,52 @@ export class AuthController {
     });
     const existingUser = existing.docs[0] as Record<string, unknown> | undefined;
     const existingIsPending = existingUser?.status === "pending";
+
+    // An invite creates (or completes) an account, so it is held to the same
+    // rules as writing that account directly: the collection's `create` (or
+    // `update`) access, then each field's own write access. Without this, any
+    // signed-in user could invite an account with `roles: 'admin'`.
+    const accessOperation = existingUser ? "update" : "create";
+    const accessRule = this.collection.access?.[accessOperation];
+    const req = toHookRequestContext(c.req);
+    const access = await resolveCollectionAccess(
+      config,
+      this.collection.slug,
+      accessOperation,
+      accessRule,
+      {
+        id: existingUser ? String(existingUser.id) : undefined,
+        user: requestUser,
+        req,
+        doc: existingUser,
+        data: { ...requestedData, email },
+      },
+    );
+    if (!access.allowed) {
+      return c.json(
+        {
+          error: true,
+          code: "ACCESS_DENIED",
+          message: `Access denied: you cannot invite users to ${this.collection.slug}.`,
+        },
+        403,
+      );
+    }
+    const inviteData = await applyFieldWriteAccess(
+      {
+        config,
+        fields: this.collection.fields,
+        user: requestUser,
+        req,
+        doc: existingUser,
+        data: requestedData,
+        id: existingUser ? String(existingUser.id) : undefined,
+        operation: accessOperation,
+      },
+      requestedData,
+    );
+
+    // Prevent inviting an email that already has an active account with a set password.
 
     if (existingUser && !existingIsPending && hasUsablePassword(existingUser.password)) {
       return c.json(
@@ -814,16 +948,7 @@ export class AuthController {
       resolveInviteTokenExpiry(this.collection),
     );
 
-    const customInviteUrl =
-      inviteUrl ??
-      (typeof this.collection.auth === "object"
-        ? this.collection.auth.urls?.invite
-        : undefined);
-    const url = appendQueryParam(
-      resolveActionUrl(c, config, customInviteUrl),
-      "inviteToken",
-      inviteToken,
-    );
+    const url = appendQueryParam(link.url, "inviteToken", inviteToken);
 
     let emailSent = false;
     let emailError: string | undefined;

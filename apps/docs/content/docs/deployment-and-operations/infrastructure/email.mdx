@@ -184,8 +184,8 @@ All four are best-effort. The API flow still completes if sending fails, and the
 
 Four details matter here:
 
-- `forgot-password` resolves the action URL using the collection's `auth.urls.resetPassword`, the request's `resetUrl`, or falls back to the default admin reset URL; the template receives both the raw token and the full link
-- `invite` resolves the action URL using the collection's `auth.urls.invite`, the request's `inviteUrl`, or falls back to the default admin invite URL; the template receives both the raw token and the full link
+- `forgot-password` resolves the action URL using the request's `resetUrl`, then the collection's `auth.urls.resetPassword`, then the default admin reset URL; the template receives both the raw token and the full link. A `resetUrl` from the request must point at a trusted origin, or the request fails with `400 INVALID_ACTION_URL` (see [Where emailed links may point](/docs/deployment-and-operations/authentication/operations#where-emailed-links-may-point))
+- `invite` resolves the action URL using the request's `inviteUrl`, then the collection's `auth.urls.invite`, then the default admin invite URL, under the same origin rule; the template receives both the raw token and the full link
 - invite tokens default to 7 days (configurable via `auth.inviteExpiration`), and reset tokens default to 1 hour (configurable via `auth.resetPasswordExpiration`)
 - a successful password reset also sends the password-changed notification as a security alert
 

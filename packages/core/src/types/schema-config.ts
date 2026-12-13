@@ -107,6 +107,25 @@ export interface AuthConfig {
   };
 
   /**
+   * Extra origins that callers may name in `resetUrl` / `inviteUrl` when they
+   * request an invite or password reset.
+   *
+   * By default a link may only point at the origin the request arrived on,
+   * `admin.adminUrl` / `DYRECTED_ADMIN_URL`, `admin.siteUrl`, or an origin in
+   * `cors.origins`. Add an origin here when your public site (for example
+   * `https://www.example.com`) hosts the reset or invite page but is not
+   * listed in `cors`. Requests naming any other origin are rejected with
+   * `400 INVALID_ACTION_URL`, so a caller cannot send your users a genuine
+   * email whose link goes to a site they control.
+   *
+   * URLs set in `urls` above are written by you and are not checked.
+   *
+   * @example
+   * allowedActionOrigins: ['https://www.example.com']
+   */
+  allowedActionOrigins?: string[];
+
+  /**
    * Collection-specific email templates and sender overrides.
    */
   email?: CollectionEmailConfig;
