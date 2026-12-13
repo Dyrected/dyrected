@@ -1806,6 +1806,65 @@ function splitOptions<TData>(props: Record<string, unknown>): {
   }
 }
 
+/** True when a key event belongs to a text field or an editable region. */
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  const tag = target.tagName
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT"
+}
+
+/**
+ * Wires the view-switch shortcuts the view menu advertises: the letters in
+ * `i18n.labels.viewShortcuts` select their view, and the digits in
+ * `dayCountPresets` select the N-day view. With the default
+ * `shortcutsScope: "dy-focus-within"` keys only count while focus is inside
+ * the calendar, so they never steal typing from the rest of the page.
+ */
+function EventCalendarShortcuts() {
+  const instance = useEventCalendar()
+  const viewConfig = useEventCalendarViewConfig()
+  const { enableShortcuts, shortcutsScope, dayCountPresets } = viewConfig
+
+  useEffect(() => {
+    if (!enableShortcuts) return
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (isEditableTarget(event.target)) return
+      if (shortcutsScope !== "global") {
+        const root = instance.internals.getRootEl()
+        if (!root || !(event.target instanceof Node) || !root.contains(event.target)) return
+      }
+
+      const key = event.key.toLowerCase()
+      const { views, i18n } = instance.settings
+
+      if (views.includes("days")) {
+        const count = Number(key)
+        if (Number.isInteger(count) && dayCountPresets.includes(count)) {
+          event.preventDefault()
+          instance.api.setView("days", { dayCount: count })
+          return
+        }
+      }
+
+      const match = views.find(
+        (view) => view !== "days" && i18n.labels.viewShortcuts[view]?.toLowerCase() === key
+      )
+      if (!match) return
+      event.preventDefault()
+      instance.api.setView(match)
+    }
+
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [instance, enableShortcuts, shortcutsScope, dayCountPresets])
+
+  return null
+}
+
 /**
  * Root provider + container. Composition contract:
  * <EventCalendar><EventCalendarNav/><EventCalendarToolbar/><EventCalendarContent/></EventCalendar>
@@ -1864,6 +1923,7 @@ function EventCalendar<TData = unknown>({
           {/* Slottable keeps the announcer sibling legal when asChild slots
               the consumer element (Slot allows one non-Slottable child). */}
           <Slottable>{children}</Slottable>
+          <EventCalendarShortcuts />
           <div
             data-slot="event-calendar-announcer"
             aria-live="polite"

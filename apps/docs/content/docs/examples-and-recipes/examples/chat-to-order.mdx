@@ -144,6 +144,75 @@ Agent: "Hello Grace! We can definitely help with that. Let me prepare your quote
 
 ---
 
+## 5. Track orders on a board
+
+Once orders arrive, the team needs to see where each one stands. The `status` field already describes the pipeline — quote, deposit, production, completed — so a kanban view turns it into a board with one column per status. Staff drag an order forward as it progresses, and a **Start Production** button moves a paid order with one click.
+
+Add a `views` array to the `Orders` collection from step 1:
+
+```ts
+// src/collections/Orders.ts
+import {
+  defineCollection,
+  defineTextField,
+  defineNumberField,
+  defineSelectField,
+  defineView,
+  defineAction,
+} from "@dyrected/core";
+
+const startProduction = defineAction({
+  name: "startProduction",
+  label: "Start Production",
+  icon: "Printer",
+  type: "row",
+  mutation: { status: "inProduction" },
+});
+
+export const Orders = defineCollection({
+  slug: "orders",
+  labels: { singular: "Customer Order", plural: "Customer Orders" },
+  fields: [
+    defineTextField({ name: "orderNumber", label: "Reference #", required: true }),
+    defineTextField({ name: "customerName", label: "Customer Name", required: true }),
+    defineTextField({ name: "customerContact", label: "Phone / Handle", required: true }),
+    defineTextField({ name: "itemDescription", label: "Item Details", required: true }),
+    defineNumberField({ name: "quantity", label: "Quantity", required: true }),
+    defineNumberField({ name: "subtotal", label: "Subtotal (NGN)", required: true }),
+    defineNumberField({ name: "depositPaid", label: "Deposit Paid (NGN)", defaultValue: 0 }),
+    defineNumberField({ name: "balanceDue", label: "Balance Due (NGN)", required: true }),
+    defineSelectField({
+      name: "status",
+      label: "Order Status",
+      options: [
+        { label: "Quote Sent", value: "quote" },
+        { label: "Deposit Confirmed", value: "depositPaid" },
+        { label: "In Production", value: "inProduction" },
+        { label: "Completed", value: "completed" },
+      ],
+      defaultValue: "quote",
+    }),
+  ],
+  views: [
+    defineView({
+      slug: "order-pipeline",
+      label: "Order Pipeline",
+      icon: "Kanban",
+      layout: "kanban",
+      groupBy: "status",
+      columns: ["orderNumber", "customerName", "balanceDue"],
+      actions: [startProduction],
+    }),
+  ],
+});
+```
+
+**Order Pipeline** now appears in the sidebar under Customer Orders. Each column is one status, each card shows the order reference, customer, and balance due, and dragging a card writes the new `status`. Orders the assistant creates land in **Quote Sent**, so new work shows up on the board as soon as a manager approves it.
+
+For the editor's side of the board, see [Kanban View](/docs/editor-experience/kanban-view). To combine this board with a payment queue and revenue totals, follow [Build an order fulfillment workspace](/docs/examples-and-recipes/library/order-fulfillment-workspace).
+
+---
+
 ## Related docs
 
 - [AI Configuration Guide](/docs/model-content/configuration/ai)

@@ -1,5 +1,7 @@
 # Dyrected AI — Day 1 Specification
 
+> **Status (audited 2026-11-30): Implemented.** Threads and messages are persisted, the thread endpoints stream responses, and the right-side lip trigger and chat drawer are in the admin. The system prompt (`buildDyrectedSystemPrompt` in `services/ai.service.ts`) ships as a condensed version of §4.2: a grounding guard, banned filler and editorial standards rather than the full seven-section copywriting engine.
+
 This document details the complete Day 1 implementation specification for embedding native Gemini-powered AI into Dyrected.
 
 ---

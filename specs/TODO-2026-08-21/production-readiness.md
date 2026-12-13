@@ -1,3 +1,16 @@
+# AI Production Readiness — Week 2 Plan
+
+> **Status (audited 2026-11-30): Done, with one variation.**
+> - **Phase 1:** `resolveAuthorizedSiteId` (`utils/tenant.ts`) on all AI routes, `<untrusted_content>` delimiters, and access checks at execution time.
+> - **Phase 2:** RAG indexing and cleanup on create, update and delete, with fallbacks around embedding calls.
+> - **Phase 3:** `withTimeout` tool wrapper and `formatAIErrorMessage`.
+> - **Phase 4:** rate limiting with a pluggable `AIRateLimitStore`, audit telemetry, and history summarisation of older turns in `ai.service.ts`.
+> - **Phase 5:** a 42-case eval dataset in `__tests__/eval/`.
+>
+> **Variation:** loop prevention is a step cap (`ai.maxSteps`, default 5, via `stopWhen: stepCountIs`) rather than detecting the same tool failing with the same arguments. There is no dedicated `pnpm test:ai-eval` script; the eval runs inside the normal `vitest` suite.
+
+---
+
 Searched for "ai"
 Listed directory dyrected-pro
 Listed directory apps

@@ -57,8 +57,12 @@ export function deriveGroups(groupField: string, schema: any): Array<{ value: st
   )
 }
 
-/** Coerces a normalized group id back to the field's storage type. */
+/**
+ * Coerces a normalized group id back to the field's storage type. The
+ * Unassigned column maps to `null`, so dropping a card there clears the field.
+ */
 export function coerceGroupValue(value: string, groupField: string, schema: any): unknown {
+  if (value === UNASSIGNED) return null
   const field = (schema?.fields ?? []).find((candidate: any) => candidate.name === groupField)
   if (field?.type === "boolean") return value === "true"
   if (field?.type === "number") {

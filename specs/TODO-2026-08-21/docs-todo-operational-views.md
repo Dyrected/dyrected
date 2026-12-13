@@ -1,5 +1,17 @@
 # Docs TODO — Operational Views Branch
 
+> **Status (2026-11-30): Complete.** The open items below were finished on branch `docs/operational-views-followups`: `list-view.mdx` retitled "Table View" with an updated actions section; new `editor-experience/{kanban,calendar,cards}-view.mdx`; a `features` / `actionOrder` note in `detail-view.mdx`; "in the admin" links on the SDK overview/filter/sort/pagination/aggregate pages; operational-views links in the example pages, plus an order-pipeline step in `chat-to-order.mdx`. `spreadsheet-view.mdx` also still described the removed "Layout Mode" menu, and now points to the Table / Sheet toggle.
+>
+> **Audit before that (2026-11-30): Mostly done.** All P0 items have shipped: the `model-content/operational-views/` section (overview, define-view, ux-guidelines, routing-and-preferences, workspaces-and-navigation, actions, metrics, and `layouts/{table,kanban,calendar,cards,spreadsheet}`), the `## Operational views` section in `collections.mdx`, `sdk-api/run-action.mdx`, the knowledge generator (`views.ts`/`aggregate.ts` in `coreTypePaths`, plus the operational recipes), the regenerated `llms-full.txt`, and a docs `CHANGELOG.md` entry. Checkboxes below were not ticked individually.
+>
+> **Still open:**
+> - §4.1 `editor-experience/list-view.mdx`: the lead paragraph is updated, but the title is still "The Collection List" and the heading is still "Shaping the table".
+> - §4.3: the editor-facing `calendar-view.mdx`, `kanban-view.mdx` and `cards-view.mdx` pages don't exist.
+> - §4.5: `detail-view.mdx` doesn't mention `features` / `actionOrder`.
+> - §5.1: `sdk-api` overview/aggregate/filter/sort/pagination pages have no "operational views build on these primitives" link.
+> - §7: `examples-and-recipes/examples/*.mdx` (ecommerce, booking, etc.) have no operational-views callouts. The `library/` recipes are done.
+> - §9: only `start-here/changelog.mdx` still mentions `list-view-v1`, so no deprecation callouts are needed elsewhere.
+
 **Branch:** `feat/operational-views-2` → `main` (129 files, +21k/−160) · **Date:** 2026-08-21
 **Scope:** Everything in `@dyrected/docs` (`apps/docs`) that is now stale, missing, or misleading after the operational views work.
 **How to use this file:** Each item is a standalone docs task. `P0` = ship-blocker (new concepts with no page), `P1` = correctness fix (existing page now wrong), `P2` = polish / follow-up. Do P0 → P1 → P2. Verify every code sample against the source file listed.

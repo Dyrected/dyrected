@@ -1235,6 +1235,12 @@ Collection aggregations respect your collection's `access.read` rule:
 
 ---
 
+## KPI cards in the admin
+
+If you want these numbers in front of editors rather than in your own app, you don't need to call `.aggregate()` yourself. Operational views have `metrics` — KPI cards above the view that run the same database aggregations and follow the same access rules. See [Metrics](https://docs.dyrected.com/docs/cloud/model-content/operational-views/metrics).
+
+---
+
 ## REST API endpoint
 
 If you are calling Dyrected outside of TypeScript or the SDK, send a `POST` request to `/api/collections/:slug/aggregate`:
@@ -1461,6 +1467,10 @@ If a filter seems to be ignored, check that the field exists and isn't one of th
 
 Once you've selected the right documents, [sort](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/sort) puts them in order and [pagination](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/pagination) controls how many you get back at a time.
 
+## The same filters in the admin
+
+Operational views use this `where` shape too. A view's `filter` takes the same operator object — `{ attending: { equals: true } }` — and whatever editors pick in the view's toolbar is combined with it, so a view can never show records outside its own filter. See [Define a view](https://docs.dyrected.com/docs/cloud/model-content/operational-views/define-view).
+
 ---
 
 ## Overview
@@ -1596,6 +1606,10 @@ For the endpoint-by-endpoint details and server behavior, read [Authentication O
 ## Handling errors
 
 SDK calls throw a typed `DyrectedError` when the API returns a non-success status, so you can branch on status codes and surface server validation messages safely.
+
+## Operational views use the same building blocks
+
+The admin's operational views — tables, boards, calendars, and galleries — are built on the same query pieces as the SDK. A view's `filter`, `sort`, and `metrics` mirror [filter](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/filter), [sort](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/sort), and [aggregate](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/aggregate), and its buttons run actions you can also trigger from code with [`runAction`](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/run-action). Start with [Operational views](https://docs.dyrected.com/docs/cloud/model-content/operational-views/overview).
 
 ## Generated reference
 
@@ -2558,6 +2572,10 @@ If you already have the document's ID, skip pagination entirely and use [`findOn
 
 Pagination sits at the end of the query pipeline: [filter](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/filter) chooses the documents, [sort](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/sort) orders them, and `limit`/`page` decide how many of that ordered set you receive at a time.
 
+## Pagination in the admin
+
+You don't configure paging for operational views — each layout pages its records for editors in the way that suits it. Tables and card galleries show numbered pages, and kanban columns load more cards on demand. See [Operational views](https://docs.dyrected.com/docs/cloud/model-content/operational-views/overview).
+
 ---
 
 ## Run an action
@@ -2753,6 +2771,10 @@ Sorting happens in the database, on a single stored field at a time:
 - You can't sort on a nested path like `address.city` or on a related document's fields. A `sort` value only accepts a flat field name; anything with a dot in it is ignored and Dyrected falls back to the default `createdAt` order.
 
 If an order matters for how a page reads — a blog index, a leaderboard, a price list — set `sort` explicitly rather than relying on the default. To narrow *which* documents come back before you order them, reach for [filter](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/filter); to control how many you get per request, see [pagination](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/pagination).
+
+## Sorting in the admin
+
+Operational views set their opening order with `sort` too, but in object form rather than the string shown above: `sort: { field: "publishedAt", direction: "desc" }`. The same single-field rule applies. See [Define a view](https://docs.dyrected.com/docs/cloud/model-content/operational-views/define-view).
 
 ---
 
@@ -3443,6 +3465,115 @@ export const Orders = defineCollection({
 
 ---
 
+## Calendar View
+
+Canonical URL: https://docs.dyrected.com/docs/cloud/editor-experience/calendar-view
+
+A calendar view places each record on the date it belongs to — appointments, tastings, bookings, content releases. When the question is "what's happening on Thursday?" or "is anything double-booked?", a calendar answers it at a glance. You can also reschedule a record by dragging it to a new time.
+
+By the end of this page you'll know how to move around the calendar, reschedule events, open an event to see its details, and what the calendar does and doesn't load.
+
+<Callout>
+  Calendars are set up by your developer with `layout: "calendar"` and a `dateField` on a view. If you're the
+  developer, the [Calendar layout](https://docs.dyrected.com/docs/cloud/model-content/operational-views/layouts/calendar) page covers the configuration.
+</Callout>
+
+## Moving around
+
+Open the view from the sidebar under its collection. The bar along the top of the calendar has everything you need to get around:
+
+- **Today** jumps back to the current date.
+- The **view switcher** changes how much time you see: **Month**, **Week**, **Day**, a few days side by side, or **Agenda** — a scrolling list of upcoming events.
+- The **previous** and **next** arrows move back or forward by one period, such as one month in Month view.
+
+The title next to the arrows shows the period you're looking at. Hover over an event to see a quick summary of it.
+
+You can also switch views from the keyboard while the calendar has focus — click anywhere in it first. Press `M` for Month, `W` for Week, `D` for Day, `5` for five days, `A` for Agenda, and `G` for Time Grid when it's available. The view switcher shows the same letters next to each option. Shortcuts don't fire while you're typing in a field.
+
+### Time Grid for rooms, people, or equipment
+
+If the view groups events by something like a room, a staff member, or a piece of equipment, the view switcher also offers **Time Grid**. It shows one column per room or person, so you can see who is free at a given time. Each column has its own colour, and its events use the same colour in the other views too.
+
+## Rescheduling an event
+
+Drag an event to a new day or time slot to move it. The calendar updates straight away, saves the new date in the background, and shows **Rescheduled** when the save succeeds.
+
+If the view tracks an end time, you can also drag an event's edge to make it longer or shorter. In **Time Grid**, dragging an event into another column reassigns it to that room or person as well as changing its time.
+
+If the save fails — you don't have permission to edit that record, a validation rule rejects the new date, or the connection drops — you'll see **Reschedule failed** and the event returns to where it was.
+
+## Seeing an event's details
+
+Click an event to open its details in a side panel (a bottom sheet on phones). The panel shows:
+
+- the record's title — the field your project uses as each record's title — and its scheduled date and time,
+- the fields your developer chose for this view,
+- an **Actions** section with the view's row actions, such as **Assign Table**,
+- an **Open Full Record** button that takes you to the record itself.
+
+Running an action from the panel updates the calendar when it finishes.
+
+## What the calendar shows
+
+The calendar loads every record whose date falls within roughly one month either side of the period you're viewing, so moving to the next or previous month feels instant. Busy periods are loaded in batches until nothing is left out. Records without a date in the calendar's date field don't appear at all — find those in the collection's [table](https://docs.dyrected.com/docs/cloud/editor-experience/list-view) instead.
+
+## Recommended path
+
+Use the calendar to plan and adjust timing: check the week ahead, drag events to fix clashes, and click an event when you need to run an action on it. For bulk changes, exports, or records that have no date yet, switch to the collection's [table](https://docs.dyrected.com/docs/cloud/editor-experience/list-view).
+
+---
+
+## Cards View
+
+Canonical URL: https://docs.dyrected.com/docs/cloud/editor-experience/cards-view
+
+A cards view shows records as a gallery instead of rows. It's the natural fit when you recognise a record by its picture faster than by its name — team profiles, product listings, venues, portfolio pieces. Each card shows a cover image, a few key fields, and buttons for the actions you use most.
+
+By the end of this page you'll know how to find records in the gallery, group them into sections, choose what each card shows, and act on a record from its card.
+
+<Callout>
+  Galleries are set up by your developer with `layout: "cards"` on a view. If you're the developer, the
+  [Cards layout](https://docs.dyrected.com/docs/cloud/model-content/operational-views/layouts/cards) page covers the configuration.
+</Callout>
+
+## Reading a card
+
+Open the view from the sidebar under its collection. Each card has three parts:
+
+- **A cover image** at the top, taken from the record's image or media field. When a record has several images, arrows on the cover let you step through them. Records without an image simply have no cover.
+- **The record's fields.** The first one is the card's title, and clicking it opens the record's [Detail View](https://docs.dyrected.com/docs/cloud/editor-experience/detail-view).
+- **Action buttons** along the bottom. Up to two show as buttons, and any others sit in a menu beside them.
+
+The gallery shows 24 cards per page. When there are more, use **Previous** and **Next** below the grid — the footer shows which page you're on and the total number of records.
+
+## Finding records
+
+The toolbar has a search box and filters, the same as the [table](https://docs.dyrected.com/docs/cloud/editor-experience/list-view). Search runs on the server, so it covers every record in the view, not only the page you're looking at. Changing the search or filters takes you back to the first page.
+
+If nothing matches, the gallery says **No cards match your search or filters.** Clear the search or remove a filter to see records again.
+
+## Grouping cards into sections
+
+Use the **Group** button in the toolbar to split the gallery into sections, for example by department or category. It reads **Group: None** until you pick a field. Each section has a header with its name and record count. Click a header to collapse or expand that section.
+
+Your developer may set a default grouping for the view. You can change it, or choose **None (flat list)** to turn grouping off. The choice is kept in the page address, so you can share or bookmark a grouped gallery.
+
+## Choosing what cards show
+
+Open the **Fields** menu in the toolbar to decide what each card displays:
+
+- Turn fields on or off, or use **Show all** and **Hide all**.
+- Drag fields to reorder them. The first field becomes the card title.
+- Use the tag icon next to a field to show its label beside the value.
+
+These choices apply to you only. Click **Save for Me** to keep them, or **Reset to Default** to go back to the view's setup. Admins also see **Save for Everyone**, which makes the current choices the starting point for the whole team — see [Preferences](https://docs.dyrected.com/docs/cloud/editor-experience/preferences).
+
+## Recommended path
+
+Use the gallery to browse and recognise records quickly, keep cards short by showing only two or three fields, and use the card buttons for quick, frequent actions. To select several records and act on them at once, or to export them, switch to the collection's [table](https://docs.dyrected.com/docs/cloud/editor-experience/list-view).
+
+---
+
 ## CSV Import & Export
 
 Canonical URL: https://docs.dyrected.com/docs/cloud/editor-experience/csv-import-export
@@ -3511,7 +3642,7 @@ Complex values are flattened for the file: media becomes the file's storage URL,
 <Callout type="warn">
   **Export CSV** ignores the current search and filters — it always returns the **whole** collection. For a subset, you
   have two options: select the rows you want and use **Export Selected** from the bulk-actions bar (see
-  [The Collection List](https://docs.dyrected.com/docs/cloud/editor-experience/list-view)), or for a query-driven export, fetch the collection with
+  [Table View](https://docs.dyrected.com/docs/cloud/editor-experience/list-view)), or for a query-driven export, fetch the collection with
   the [SDK](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/overview) and build the CSV from the result.
 </Callout>
 
@@ -3902,6 +4033,8 @@ Collection records and globals have two complementary modes in the admin:
 - The **Edit View** is for deep editing and modifying the complete form.
 
 When a collection or global does not define `detail`, Dyrected automatically generates a sensible layout from its `fields`. That default layout skips sensitive credentials (passwords, salts, reset tokens, API keys) and positions metadata (statuses, booleans, dates) into a tidy summary.
+
+Editors usually reach the Detail View from a collection's views. In the table, on kanban cards, on gallery cards, and in the calendar's event panel, the built-in **View** action opens the Detail View and **Edit** opens the form. Each view controls those buttons: set `features: { view: false }` or `features: { edit: false }` to hide one, and use `actionOrder` to change where they sit among your own actions. See [Button placement and ordering](https://docs.dyrected.com/docs/cloud/model-content/operational-views/actions#button-placement-and-ordering).
 
 If a document does not need a read-first screen, set `detail: false`. Editors will navigate straight to the edit form instead.
 
@@ -6070,13 +6203,79 @@ Before a real client handoff:
 
 ---
 
-## The Collection List
+## Kanban View
+
+Canonical URL: https://docs.dyrected.com/docs/cloud/editor-experience/kanban-view
+
+A kanban view shows records as cards on a board. Each column is one value of a single field, usually a status such as **Requested**, **Paid**, and **Collected**. Moving a record to the next stage is one drag: pick up the card, drop it in the next column, and Dyrected saves the new value.
+
+By the end of this page you'll know how to read the board, move cards with a mouse or keyboard, choose what each card shows, and what happens when a move can't be saved.
+
+<Callout>
+  Boards are set up by your developer with `layout: "kanban"` on a view. If you're the developer, the
+  [Kanban layout](https://docs.dyrected.com/docs/cloud/model-content/operational-views/layouts/kanban) page covers the configuration.
+</Callout>
+
+## Reading the board
+
+Open the view from the sidebar — views appear nested under their collection. The board has one column per status, and each column header shows its name and the number of records in it.
+
+Each card shows a few fields from its record. The first field is the card's title, and clicking it opens the record's [Detail View](https://docs.dyrected.com/docs/cloud/editor-experience/detail-view). The first of the view's row actions appears as a button on the card, and the rest sit in a menu beside it.
+
+Long columns load in pages. When a column has more records than it shows, a **Load more** button at the bottom tells you how many are loaded out of the total — for example, `Load more (20 of 45)`.
+
+If some records have no value for the board's field, they collect in an **Unassigned** column at the end, so nothing goes missing. That column only appears when it has cards in it.
+
+## Moving a card
+
+Drag a card into another column to change its status. The card moves straight away and Dyrected saves the change in the background. Dropping a card into an empty column works too — the column shows **Drop items here** when it has no cards.
+
+You can also move cards without a mouse:
+
+1. Press `Tab` until the card you want is focused.
+2. Press `Space` or `Enter` to pick it up.
+3. Use the arrow keys to move it to another column.
+4. Press `Space` or `Enter` to drop it, or `Escape` to cancel.
+
+Depending on how the view is set up, a drop either updates the status field directly or runs one of the project's actions, such as **Mark Paid**. An action can change more than the status — for example, it can also record the time payment arrived — so the result may include changes you can see when you open the record.
+
+### When a move doesn't save
+
+If the save fails — you don't have permission to change that record, a validation rule rejects it, or the connection drops — you'll see a **Move failed** message and the card returns to its original column. Nothing changes on the record.
+
+Dragging a card into **Unassigned** clears the record's status. If the field is required, the save is rejected and the card returns to its column.
+
+Reordering cards inside one column is display-only: the new order lasts until the board reloads, because cards don't have a saved position within a column.
+
+## Finding cards
+
+The toolbar above the board has a search box and filters, the same as the [table](https://docs.dyrected.com/docs/cloud/editor-experience/list-view). Search and filters apply to every column at once, and the column counts update to match.
+
+## Choosing what cards show
+
+Open the **Fields** menu in the toolbar to decide what each card displays:
+
+- Turn fields on or off, or use **Show all** and **Hide all**.
+- Drag fields to reorder them. The first field becomes the card title.
+- Use the tag icon next to a field to show its label beside the value, which helps when two fields hold similar-looking values.
+
+These choices apply to you only. Click **Save for Me** to keep them, or **Reset to Default** to go back to the view's setup. Admins also see **Save for Everyone**, which makes the current choices the starting point for the whole team — see [Preferences](https://docs.dyrected.com/docs/cloud/editor-experience/preferences).
+
+## Recommended path
+
+Use the board for day-to-day progress: scan the column counts to see where work is piling up, then drag cards forward as they move along. When you need to change several records at once or export them, switch to the collection's [table](https://docs.dyrected.com/docs/cloud/editor-experience/list-view), which supports selecting rows and bulk actions.
+
+---
+
+## Table View
 
 Canonical URL: https://docs.dyrected.com/docs/cloud/editor-experience/list-view
 
-Every collection gets a list page: a searchable, sortable table of its records and the starting point for most editing work. This list is now the `table` operational view — see [Operational Views](https://docs.dyrected.com/docs/cloud/model-content/operational-views/overview) and [Table layout](https://docs.dyrected.com/docs/cloud/model-content/operational-views/layouts/table) for the `defineView` counterpart that generates it. Collections without `views` still synthesize a `list` view so `/collections/:slug` never breaks.
+Every collection opens on a table: a searchable, sortable list of its records and the starting point for most editing work. If the collection defines no `views`, Dyrected builds this table for you, so `/collections/:slug` always has something to show. If it does define views, the table is one of the layouts you can choose — see [Operational Views](https://docs.dyrected.com/docs/cloud/model-content/operational-views/overview) and the [Table layout](https://docs.dyrected.com/docs/cloud/model-content/operational-views/layouts/table) for the `defineView` side.
 
-This page covers what editors can do there day to day — find records, shape the table, act on a row, and act on many rows at once — and points you to the two faster ways to edit in bulk.
+Your project may also give editors boards, calendars, or galleries for the same records. Those have their own guides: [Kanban View](https://docs.dyrected.com/docs/cloud/editor-experience/kanban-view), [Calendar View](https://docs.dyrected.com/docs/cloud/editor-experience/calendar-view), and [Cards View](https://docs.dyrected.com/docs/cloud/editor-experience/cards-view).
+
+This page covers what editors can do in the table day to day — find records, shape the view, act on a row, and act on many rows at once — and points you to the two faster ways to edit in bulk.
 
 By the end you should know how editors navigate the list, how to control what it shows, and how bulk selection and deletion work.
 
@@ -6090,7 +6289,7 @@ For narrowing rather than searching, the **filter builder** lets editors add rul
 
 If a collection has a `status` field, a status column is added automatically so editors can see draft/published state at a glance.
 
-## Shaping the table
+## Shaping the view
 
 The columns an editor sees come from `admin.defaultColumns` on the collection, falling back to the first few fields — or from the view's `columns` when you're in an operational view (`defineView({ columns: [...] })`). Editors can then reorder columns or toggle them on and off with the **View** button — and those choices are remembered per person via `layout:collections:${slug}:view:${viewSlug}` (see [Routing and preferences](https://docs.dyrected.com/docs/cloud/model-content/operational-views/routing-and-preferences) for legacy `view-columns:` fallback). Because this is personal (with a team-wide default admins can publish), it has its own page: see [Preferences](https://docs.dyrected.com/docs/cloud/editor-experience/preferences) for the full cascade and how to set defaults.
 
@@ -6130,16 +6329,20 @@ The same `admin` block shapes the default list before editors touch it: `filter`
 
 ## Acting on a row
 
-Each row has actions for the record it represents:
+Each row has actions for the record it represents. By default they appear in this order:
 
+- **View** — opens the record's [Detail View](https://docs.dyrected.com/docs/cloud/editor-experience/detail-view), a read-first summary.
 - **Edit** — opens the record's edit form.
 - **Delete** — removes the record, with a confirmation step.
+- **Duplicate** — creates a copy of the record.
 
-Both respect access control. Delete is disabled for a record the current editor can't delete, and — on an auth collection — editors can't delete their own account. If a whole action is missing for someone, that's their [access rules](https://docs.dyrected.com/docs/cloud/model-content/content-rules/access-control/overview) at work, not a bug.
+Your project can add its own buttons between these, such as **Check In** or **Mark Paid**, and can hide or reorder the built-in ones. Those are set up per view with `actions`, `features`, and `actionOrder` — see [Actions](https://docs.dyrected.com/docs/cloud/model-content/operational-views/actions).
+
+Every action respects access control. Delete is disabled for a record the current editor can't delete, and — on an auth collection — editors can't delete their own account. If a whole action is missing for someone, that's their [access rules](https://docs.dyrected.com/docs/cloud/model-content/content-rules/access-control/overview) or the view's settings at work, not a bug.
 
 ## Acting on many rows at once
 
-To act on several records in one step, editors select rows using the checkboxes (including a **Select all** checkbox in the header), then run a bulk action on the selection. Two are built in:
+To act on several records in one step, editors select rows using the checkboxes (including a **Select all** checkbox in the header), then run a bulk action from the bar that appears. Projects can add their own bulk actions there, and two are built in:
 
 - **Export Selected** — download just the selected rows as a CSV, using the same format as a full [CSV export](https://docs.dyrected.com/docs/cloud/editor-experience/csv-import-export). This is the quick way to pull an ad-hoc subset without exporting the whole collection.
 - **Delete Selected** — remove the selected records.
@@ -6520,7 +6723,7 @@ Use these theme props when your site already has a shared dark and light mode pr
 The generated admin is a small, opinionated set of screens:
 
 - **Dashboard** — a lightweight editorial home with quick "New" actions, recent edits, and a "needs attention" panel that flags setup gaps like a missing `admin.useAsTitle` or missing media alt text.
-- **Collection list** — a sortable, searchable table, and the starting point for most editing. It also supports bulk selection, an inline spreadsheet mode, and CSV import/export. See [The Collection List](https://docs.dyrected.com/docs/cloud/editor-experience/list-view).
+- **Collection list** — a sortable, searchable table, and the starting point for most editing. It also supports bulk selection, an inline spreadsheet mode, and CSV import/export. See [Table View](https://docs.dyrected.com/docs/cloud/editor-experience/list-view). Projects can also give editors [boards](https://docs.dyrected.com/docs/cloud/editor-experience/kanban-view), [calendars](https://docs.dyrected.com/docs/cloud/editor-experience/calendar-view), and [galleries](https://docs.dyrected.com/docs/cloud/editor-experience/cards-view) for the same records.
 - **Detail view** — a read-first summary for a collection record or global, generated from your fields or shaped with a custom `detail` layout. See [Detail Views](https://docs.dyrected.com/docs/cloud/editor-experience/detail-view).
 - **Collection edit / create** — the main form. Fields render in the order of your `fields` array. The sidebar shows the document ID, timestamps, and a publishing panel when a `status` field exists. If `admin.previewUrl` is set, a live preview pane can open beside the form.
 - **Media** — shown automatically for any `upload: true` collection: a thumbnail grid, drag-and-drop upload zone, and a file-detail dialog.
@@ -8549,9 +8752,9 @@ By the end of this page you should know how to switch into the grid, how differe
 
 ## Two views of the same list
 
-Every collection list has two layout modes. The default **List View** is for browsing and filtering (see [The Collection List](https://docs.dyrected.com/docs/cloud/editor-experience/list-view)); **Spreadsheet View** is for bulk editing. Open the **View** button in the top-right of any list and choose **Spreadsheet** under Layout Mode.
+Table views have two modes. **Table** is for browsing and filtering (see [Table View](https://docs.dyrected.com/docs/cloud/editor-experience/list-view)); **Sheet** is for bulk editing. Switch between them with the **Table** / **Sheet** toggle in the page header, next to the view's other buttons. Boards, calendars, and galleries don't have this toggle — it only appears on table and spreadsheet views.
 
-The choice is saved per editor and per collection, so switching is non-destructive — an editor can flip to the grid, make changes, and flip back. The grid shows the collection's fields in definition order, respecting the same column visibility and ordering as List View.
+The choice is saved per editor and per view, so switching is non-destructive — an editor can flip to the grid, make changes, and flip back. A developer can also make a view open as a spreadsheet by default with `layout: "spreadsheet"` — see the [Spreadsheet layout](https://docs.dyrected.com/docs/cloud/model-content/operational-views/layouts/spreadsheet). The grid shows the collection's fields in definition order, respecting the same column visibility and ordering as List View.
 
 ## Editing cells
 
@@ -9814,6 +10017,7 @@ Because the full example is still in progress, treat this as the planned coverag
 - [Update a dropdown from another field](https://docs.dyrected.com/docs/cloud/editor-experience/overview)
 - [Show an Admin field only when it is relevant](https://docs.dyrected.com/docs/cloud/editor-experience/overview)
 - [Model a relationship and its reverse lookup](https://docs.dyrected.com/docs/cloud/model-content/fields/relationship)
+- [Show bookings on a calendar staff can reschedule from](https://docs.dyrected.com/docs/cloud/examples-and-recipes/library/calendar-schedule-view)
 
 ## Related docs
 
@@ -9822,6 +10026,7 @@ Because the full example is still in progress, treat this as the planned coverag
 - [Access control](https://docs.dyrected.com/docs/cloud/model-content/content-rules/access-control/collections)
 - [Relationship fields](https://docs.dyrected.com/docs/cloud/model-content/fields/relationship)
 - [Admin overview](https://docs.dyrected.com/docs/cloud/editor-experience/overview)
+- [Calendar layout](https://docs.dyrected.com/docs/cloud/model-content/operational-views/layouts/calendar)
 
 ---
 
@@ -9970,6 +10175,75 @@ Agent: "Hello Grace! We can definitely help with that. Let me prepare your quote
 
 ---
 
+## 5. Track orders on a board
+
+Once orders arrive, the team needs to see where each one stands. The `status` field already describes the pipeline — quote, deposit, production, completed — so a kanban view turns it into a board with one column per status. Staff drag an order forward as it progresses, and a **Start Production** button moves a paid order with one click.
+
+Add a `views` array to the `Orders` collection from step 1:
+
+```ts
+// src/collections/Orders.ts
+
+  defineCollection,
+  defineTextField,
+  defineNumberField,
+  defineSelectField,
+  defineView,
+  defineAction,
+} from "@dyrected/core";
+
+const startProduction = defineAction({
+  name: "startProduction",
+  label: "Start Production",
+  icon: "Printer",
+  type: "row",
+  mutation: { status: "inProduction" },
+});
+
+export const Orders = defineCollection({
+  slug: "orders",
+  labels: { singular: "Customer Order", plural: "Customer Orders" },
+  fields: [
+    defineTextField({ name: "orderNumber", label: "Reference #", required: true }),
+    defineTextField({ name: "customerName", label: "Customer Name", required: true }),
+    defineTextField({ name: "customerContact", label: "Phone / Handle", required: true }),
+    defineTextField({ name: "itemDescription", label: "Item Details", required: true }),
+    defineNumberField({ name: "quantity", label: "Quantity", required: true }),
+    defineNumberField({ name: "subtotal", label: "Subtotal (NGN)", required: true }),
+    defineNumberField({ name: "depositPaid", label: "Deposit Paid (NGN)", defaultValue: 0 }),
+    defineNumberField({ name: "balanceDue", label: "Balance Due (NGN)", required: true }),
+    defineSelectField({
+      name: "status",
+      label: "Order Status",
+      options: [
+        { label: "Quote Sent", value: "quote" },
+        { label: "Deposit Confirmed", value: "depositPaid" },
+        { label: "In Production", value: "inProduction" },
+        { label: "Completed", value: "completed" },
+      ],
+      defaultValue: "quote",
+    }),
+  ],
+  views: [
+    defineView({
+      slug: "order-pipeline",
+      label: "Order Pipeline",
+      icon: "Kanban",
+      layout: "kanban",
+      groupBy: "status",
+      columns: ["orderNumber", "customerName", "balanceDue"],
+      actions: [startProduction],
+    }),
+  ],
+});
+```
+
+**Order Pipeline** now appears in the sidebar under Customer Orders. Each column is one status, each card shows the order reference, customer, and balance due, and dragging a card writes the new `status`. Orders the assistant creates land in **Quote Sent**, so new work shows up on the board as soon as a manager approves it.
+
+For the editor's side of the board, see [Kanban View](https://docs.dyrected.com/docs/cloud/editor-experience/kanban-view). To combine this board with a payment queue and revenue totals, follow [Build an order fulfillment workspace](https://docs.dyrected.com/docs/cloud/examples-and-recipes/library/order-fulfillment-workspace).
+
+---
+
 ## Related docs
 
 - [AI Configuration Guide](https://docs.dyrected.com/docs/cloud/model-content/configuration/ai)
@@ -10008,6 +10282,7 @@ Because the full example is still in progress, treat this as the planned coverag
 - [Create a media upload collection](https://docs.dyrected.com/docs/cloud/model-content/media/overview)
 - [Add draft, review, and publishing states](https://docs.dyrected.com/docs/cloud/editor-experience/publishing/overview)
 - [Validate related fields before saving](https://docs.dyrected.com/docs/cloud/start-here/what-is-dyrected)
+- [Browse products as a gallery of cover images](https://docs.dyrected.com/docs/cloud/model-content/operational-views/layouts/cards)
 
 ## Related docs
 
@@ -10017,6 +10292,7 @@ Because the full example is still in progress, treat this as the planned coverag
 - [Access control](https://docs.dyrected.com/docs/cloud/model-content/content-rules/access-control/collections)
 - [Upload](https://docs.dyrected.com/docs/cloud/model-content/media/overview)
 - [Workflows](https://docs.dyrected.com/docs/cloud/editor-experience/publishing/overview)
+- [Operational views](https://docs.dyrected.com/docs/cloud/model-content/operational-views/overview)
 
 ---
 
@@ -10050,6 +10326,7 @@ Because the full example is still in progress, treat this as the planned coverag
 - [Add draft, review, and publishing states](https://docs.dyrected.com/docs/cloud/editor-experience/publishing/overview)
 - [Restrict content operations by user role](https://docs.dyrected.com/docs/cloud/model-content/content-rules/access-control/collections)
 - [Create a media upload collection](https://docs.dyrected.com/docs/cloud/model-content/media/overview)
+- [Track articles through review on a kanban board](https://docs.dyrected.com/docs/cloud/examples-and-recipes/library/kanban-pipeline-view)
 
 ## Related docs
 
@@ -10059,6 +10336,7 @@ Because the full example is still in progress, treat this as the planned coverag
 - [Access control](https://docs.dyrected.com/docs/cloud/model-content/content-rules/access-control/collections)
 - [Upload](https://docs.dyrected.com/docs/cloud/model-content/media/overview)
 - [Workflows](https://docs.dyrected.com/docs/cloud/editor-experience/publishing/overview)
+- [Operational views](https://docs.dyrected.com/docs/cloud/model-content/operational-views/overview)
 
 ---
 
@@ -33136,6 +33414,12 @@ Collection aggregations respect your collection's `access.read` rule:
 
 ---
 
+## KPI cards in the admin
+
+If you want these numbers in front of editors rather than in your own app, you don't need to call `.aggregate()` yourself. Operational views have `metrics` — KPI cards above the view that run the same database aggregations and follow the same access rules. See [Metrics](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/metrics).
+
+---
+
 ## REST API endpoint
 
 If you are calling Dyrected outside of TypeScript or the SDK, send a `POST` request to `/api/collections/:slug/aggregate`:
@@ -33362,6 +33646,10 @@ If a filter seems to be ignored, check that the field exists and isn't one of th
 
 Once you've selected the right documents, [sort](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/sort) puts them in order and [pagination](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/pagination) controls how many you get back at a time.
 
+## The same filters in the admin
+
+Operational views use this `where` shape too. A view's `filter` takes the same operator object — `{ attending: { equals: true } }` — and whatever editors pick in the view's toolbar is combined with it, so a view can never show records outside its own filter. See [Define a view](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/define-view).
+
 ---
 
 ## Overview
@@ -33497,6 +33785,10 @@ For the endpoint-by-endpoint details and server behavior, read [Authentication O
 ## Handling errors
 
 SDK calls throw a typed `DyrectedError` when the API returns a non-success status, so you can branch on status codes and surface server validation messages safely.
+
+## Operational views use the same building blocks
+
+The admin's operational views — tables, boards, calendars, and galleries — are built on the same query pieces as the SDK. A view's `filter`, `sort`, and `metrics` mirror [filter](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/filter), [sort](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/sort), and [aggregate](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/aggregate), and its buttons run actions you can also trigger from code with [`runAction`](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/run-action). Start with [Operational views](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/overview).
 
 ## Generated reference
 
@@ -34459,6 +34751,10 @@ If you already have the document's ID, skip pagination entirely and use [`findOn
 
 Pagination sits at the end of the query pipeline: [filter](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/filter) chooses the documents, [sort](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/sort) orders them, and `limit`/`page` decide how many of that ordered set you receive at a time.
 
+## Pagination in the admin
+
+You don't configure paging for operational views — each layout pages its records for editors in the way that suits it. Tables and card galleries show numbered pages, and kanban columns load more cards on demand. See [Operational views](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/overview).
+
 ---
 
 ## Run an action
@@ -34654,6 +34950,10 @@ Sorting happens in the database, on a single stored field at a time:
 - You can't sort on a nested path like `address.city` or on a related document's fields. A `sort` value only accepts a flat field name; anything with a dot in it is ignored and Dyrected falls back to the default `createdAt` order.
 
 If an order matters for how a page reads — a blog index, a leaderboard, a price list — set `sort` explicitly rather than relying on the default. To narrow *which* documents come back before you order them, reach for [filter](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/filter); to control how many you get per request, see [pagination](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/pagination).
+
+## Sorting in the admin
+
+Operational views set their opening order with `sort` too, but in object form rather than the string shown above: `sort: { field: "publishedAt", direction: "desc" }`. The same single-field rule applies. See [Define a view](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/define-view).
 
 ---
 
@@ -40916,6 +41216,115 @@ Every conversation is automatically stored in your database under the `_dyrected
 
 ---
 
+## Calendar View
+
+Canonical URL: https://docs.dyrected.com/docs/self-hosted/editor-experience/calendar-view
+
+A calendar view places each record on the date it belongs to — appointments, tastings, bookings, content releases. When the question is "what's happening on Thursday?" or "is anything double-booked?", a calendar answers it at a glance. You can also reschedule a record by dragging it to a new time.
+
+By the end of this page you'll know how to move around the calendar, reschedule events, open an event to see its details, and what the calendar does and doesn't load.
+
+<Callout>
+  Calendars are set up by your developer with `layout: "calendar"` and a `dateField` on a view. If you're the
+  developer, the [Calendar layout](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/layouts/calendar) page covers the configuration.
+</Callout>
+
+## Moving around
+
+Open the view from the sidebar under its collection. The bar along the top of the calendar has everything you need to get around:
+
+- **Today** jumps back to the current date.
+- The **view switcher** changes how much time you see: **Month**, **Week**, **Day**, a few days side by side, or **Agenda** — a scrolling list of upcoming events.
+- The **previous** and **next** arrows move back or forward by one period, such as one month in Month view.
+
+The title next to the arrows shows the period you're looking at. Hover over an event to see a quick summary of it.
+
+You can also switch views from the keyboard while the calendar has focus — click anywhere in it first. Press `M` for Month, `W` for Week, `D` for Day, `5` for five days, `A` for Agenda, and `G` for Time Grid when it's available. The view switcher shows the same letters next to each option. Shortcuts don't fire while you're typing in a field.
+
+### Time Grid for rooms, people, or equipment
+
+If the view groups events by something like a room, a staff member, or a piece of equipment, the view switcher also offers **Time Grid**. It shows one column per room or person, so you can see who is free at a given time. Each column has its own colour, and its events use the same colour in the other views too.
+
+## Rescheduling an event
+
+Drag an event to a new day or time slot to move it. The calendar updates straight away, saves the new date in the background, and shows **Rescheduled** when the save succeeds.
+
+If the view tracks an end time, you can also drag an event's edge to make it longer or shorter. In **Time Grid**, dragging an event into another column reassigns it to that room or person as well as changing its time.
+
+If the save fails — you don't have permission to edit that record, a validation rule rejects the new date, or the connection drops — you'll see **Reschedule failed** and the event returns to where it was.
+
+## Seeing an event's details
+
+Click an event to open its details in a side panel (a bottom sheet on phones). The panel shows:
+
+- the record's title — the field your project uses as each record's title — and its scheduled date and time,
+- the fields your developer chose for this view,
+- an **Actions** section with the view's row actions, such as **Assign Table**,
+- an **Open Full Record** button that takes you to the record itself.
+
+Running an action from the panel updates the calendar when it finishes.
+
+## What the calendar shows
+
+The calendar loads every record whose date falls within roughly one month either side of the period you're viewing, so moving to the next or previous month feels instant. Busy periods are loaded in batches until nothing is left out. Records without a date in the calendar's date field don't appear at all — find those in the collection's [table](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view) instead.
+
+## Recommended path
+
+Use the calendar to plan and adjust timing: check the week ahead, drag events to fix clashes, and click an event when you need to run an action on it. For bulk changes, exports, or records that have no date yet, switch to the collection's [table](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view).
+
+---
+
+## Cards View
+
+Canonical URL: https://docs.dyrected.com/docs/self-hosted/editor-experience/cards-view
+
+A cards view shows records as a gallery instead of rows. It's the natural fit when you recognise a record by its picture faster than by its name — team profiles, product listings, venues, portfolio pieces. Each card shows a cover image, a few key fields, and buttons for the actions you use most.
+
+By the end of this page you'll know how to find records in the gallery, group them into sections, choose what each card shows, and act on a record from its card.
+
+<Callout>
+  Galleries are set up by your developer with `layout: "cards"` on a view. If you're the developer, the
+  [Cards layout](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/layouts/cards) page covers the configuration.
+</Callout>
+
+## Reading a card
+
+Open the view from the sidebar under its collection. Each card has three parts:
+
+- **A cover image** at the top, taken from the record's image or media field. When a record has several images, arrows on the cover let you step through them. Records without an image simply have no cover.
+- **The record's fields.** The first one is the card's title, and clicking it opens the record's [Detail View](https://docs.dyrected.com/docs/self-hosted/editor-experience/detail-view).
+- **Action buttons** along the bottom. Up to two show as buttons, and any others sit in a menu beside them.
+
+The gallery shows 24 cards per page. When there are more, use **Previous** and **Next** below the grid — the footer shows which page you're on and the total number of records.
+
+## Finding records
+
+The toolbar has a search box and filters, the same as the [table](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view). Search runs on the server, so it covers every record in the view, not only the page you're looking at. Changing the search or filters takes you back to the first page.
+
+If nothing matches, the gallery says **No cards match your search or filters.** Clear the search or remove a filter to see records again.
+
+## Grouping cards into sections
+
+Use the **Group** button in the toolbar to split the gallery into sections, for example by department or category. It reads **Group: None** until you pick a field. Each section has a header with its name and record count. Click a header to collapse or expand that section.
+
+Your developer may set a default grouping for the view. You can change it, or choose **None (flat list)** to turn grouping off. The choice is kept in the page address, so you can share or bookmark a grouped gallery.
+
+## Choosing what cards show
+
+Open the **Fields** menu in the toolbar to decide what each card displays:
+
+- Turn fields on or off, or use **Show all** and **Hide all**.
+- Drag fields to reorder them. The first field becomes the card title.
+- Use the tag icon next to a field to show its label beside the value.
+
+These choices apply to you only. Click **Save for Me** to keep them, or **Reset to Default** to go back to the view's setup. Admins also see **Save for Everyone**, which makes the current choices the starting point for the whole team — see [Preferences](https://docs.dyrected.com/docs/self-hosted/editor-experience/preferences).
+
+## Recommended path
+
+Use the gallery to browse and recognise records quickly, keep cards short by showing only two or three fields, and use the card buttons for quick, frequent actions. To select several records and act on them at once, or to export them, switch to the collection's [table](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view).
+
+---
+
 ## CSV Import & Export
 
 Canonical URL: https://docs.dyrected.com/docs/self-hosted/editor-experience/csv-import-export
@@ -40984,7 +41393,7 @@ Complex values are flattened for the file: media becomes the file's storage URL,
 <Callout type="warn">
   **Export CSV** ignores the current search and filters — it always returns the **whole** collection. For a subset, you
   have two options: select the rows you want and use **Export Selected** from the bulk-actions bar (see
-  [The Collection List](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view)), or for a query-driven export, fetch the collection with
+  [Table View](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view)), or for a query-driven export, fetch the collection with
   the [SDK](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/overview) and build the CSV from the result.
 </Callout>
 
@@ -42517,7 +42926,7 @@ app/
             └── reports.vue
 ```
 
-Those two files register a field component under the key `orders.statusPill` and a page component under the key `reports`. Dots in the file name are fine, so you can keep the `collection.component` style of key used elsewhere in these docs.
+Those two files register a field component under the key `orders.statusPill` and a page component under the key `reports`. The file name (without `.vue`) is used **verbatim** as the registry key, so dots, hyphens, and underscores in the file name must match the `component` string in your config character-for-character.
 
 The groups you can use are the same as in the `components` prop: `fields`, `dashboard`, `collectionList`, `collectionView`, `forms`, `viewLayouts`, `pages`, and `customComponents`. Folders with any other name are ignored, and so are files that are not `.vue`.
 
@@ -42583,7 +42992,8 @@ That is a handy way to override one component for a single admin page.
 
 ## Good to know
 
-- **Nuxt also auto-imports these files as components.** You will see names such as `DyrectedFieldsOrdersStatusPill` in your editor's component hints. That is Nuxt's normal behaviour for any file under `components/`. It is harmless, and you do not use those names.
+- **Nuxt also auto-imports these files as components.** You will see names such as `DyrectedFieldsOrdersStatusPill` in your editor's component hints. That is Nuxt's normal behaviour for any file under `components/`. It is harmless, and you do not use those names — **but** avoid creating two files whose names only differ by hyphens vs. underscores (for example `orders-list.vue` and `orders_list.vue` in the same group), because Nuxt normalizes both to the same PascalCase auto-import name and will report a duplicate component conflict.
+- **Explicit overrides go inside `:components`.** When overriding or registering a view layout explicitly on `<DyrectedAdmin>`, pass it inside `:components="{ viewLayouts: { 'orders.board': OrdersBoard } }"` rather than as a top-level `:viewLayouts` prop.
 - **Typed keys still work.** Auto-registration does not change what the generator reads from your config, so the keys in your config are still checked. Add [typed keys](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/typed-keys) if you want a compile error for a key that has no file.
 - **Unused and missing keys are still flagged.** A file nobody references triggers the [unused-component warning](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/registration-warnings), and a key with no file shows the missing-key placeholder.
 
@@ -43299,7 +43709,7 @@ Because the shell is shared, every custom view gets the same toolbar the table h
 
 ## Step 1: define the view
 
-Declare the view on the collection like any other, with `layout: "custom"` and a `component` key that you will register in step 3. The key is yours to name.
+Declare the view on the collection using `defineView` (or the `defineCustomView` helper) with `layout: "custom"` and a `component` key that you will register in step 3. The key is yours to name.
 
 ```ts
 
@@ -43311,7 +43721,7 @@ const checkInAction = defineAction({
   mutation: { checkedIn: true },
 });
 
-export const seatingChart = defineView({
+export const seatingChart = defineCustomView({
   slug: "seating-chart",
   label: "Seating Chart",
   icon: "Armchair",
@@ -43325,7 +43735,10 @@ export const seatingChart = defineView({
 
 Add `seatingChart` to the collection's `views` array, and to a workspace if you use [navigation workspaces](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/workspaces-and-navigation). `filter`, `sort`, `metrics`, `actions`, `access`, and `badge` work exactly as they do on any other view.
 
-`component` is required. If you leave it out, `defineView` throws when your config loads, so you find out immediately rather than in the admin.
+Keep two details in mind when defining the view:
+
+- **`layout: "custom"` and `component` are both required.** Even when using `defineCustomView`, you still pass `layout: "custom"` explicitly. If `component` is missing, `defineView` / `defineCustomView` throws when your config loads.
+- **Declare `actions` explicitly on the view.** Custom views do not automatically inherit actions from other views; include any action you want exposed via `useViewActions()` in the view's `actions` array.
 
 The `data: { fetchAll: true }` line asks Dyrected to load every matching record instead of one page, which a seating chart needs. More on that in [Choosing how records load](#choosing-how-records-load).
 
@@ -43457,7 +43870,20 @@ State and operations for the view your component is mounted in.
 
 Pass `{ silent: true }` to `updateDocument` if you report failures yourself and do not want the default error toast.
 
-`filters.where` is the full filter Dyrected is sending to the server. `filters.set(where)` adds a filter that belongs to your layout, such as "only unseated guests". It is combined with the toolbar's filters, and `filters.set(undefined)` clears it.
+`filters.where` is the combined filter Dyrected sends to the server. Dyrected runs a two-tier filter pipeline: the toolbar search and column dropdowns produce a toolbar filter, and `filters.set(where)` sets a separate **layout filter** that is automatically AND-merged with the toolbar (`{ AND: [toolbarWhere, layoutWhere] }`).
+
+Pass an operator-based `where` object to `filters.set(...)`, or `undefined` to clear only your layout filter without wiping out the editor's active toolbar search:
+
+```ts
+// Filter to pending records while preserving toolbar search
+filters.set({ status: { equals: "pending" } });
+
+// Match multiple values
+filters.set({ status: { in: ["pending", "investigating"] } });
+
+// Clear the layout filter (keeps active toolbar filters)
+filters.set(undefined);
+```
 
 <Callout type="info">
   `permissions` and the `useAccess()` hook are hints for showing or hiding controls. They are not security. The server
@@ -43514,33 +43940,55 @@ Options travel from your server to the admin as JSON, so keep functions and clas
 
 ## In Vue and Nuxt
 
-Register the component the same way. The Vue integration wraps it, and the same three composables work with no setup. State comes back as refs. In `<script>` read them through `.value`; templates unwrap them for you:
+Register the component the same way (or drop a `.vue` file in `components/dyrected/viewLayouts/` when using [Nuxt auto-registration](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/nuxt-auto-registration)). The Vue integration wraps it, and the same three composables work with no setup.
+
+Unlike React, `@dyrected/vue` wraps all reactive state properties (`documents`, `total`, `filters`, `pagination`, `permissions`, etc.) in Vue `ComputedRef`s. In `<script>`, read them through `.value` — including `filters.value.set(...)` — while templates unwrap them for you:
 
 ```vue
 <script setup lang="ts">
 
 
-const { permissions, updateDocument } = useCollectionView();
+const { documents, filters, permissions, updateDocument } = useCollectionView();
 const grouped = useGroupedDocuments("tableNumber");
+
+function showUncheckedOnly() {
+  filters.value.set({ checkedIn: { equals: false } });
+}
+
+function clearLayoutFilter() {
+  filters.value.set(undefined);
+}
 </script>
 
 <template>
-  <section v-for="group in grouped.groups" :key="group.key">
-    <h3>Table {{ group.label }}</h3>
-    <ul>
-      <li v-for="guest in group.docs" :key="guest.id">
-        {{ guest.name }}
-        <button
-          v-if="permissions.canUpdate"
-          @click="updateDocument(guest.id, { tableNumber: null })"
-        >
-          Unseat
-        </button>
-      </li>
-    </ul>
-  </section>
+  <div>
+    <button type="button" @click="showUncheckedOnly">Unchecked only</button>
+    <button type="button" @click="clearLayoutFilter">Show all</button>
+
+    <p v-if="documents.length === 0">No matching guests.</p>
+
+    <section v-for="group in grouped.groups" :key="group.key">
+      <h3>Table {{ group.label }}</h3>
+      <ul>
+        <li v-for="guest in group.docs" :key="guest.id">
+          {{ guest.name }}
+          <button
+            v-if="permissions.canUpdate"
+            @click="updateDocument(guest.id, { tableNumber: null })"
+          >
+            Unseat
+          </button>
+        </li>
+      </ul>
+    </section>
+  </div>
 </template>
 ```
+
+Keep two Vue details in mind:
+
+- **Avoid guarding state updates with `if (documents.value.length > 0)`.** When a filter narrows results to zero matches, `documents.value` transitions to `[]`; let your template render an empty state rather than skipping updates.
+- **Manage your own scroll container for split-pane layouts.** Your component renders inside the view shell directly below the header and filter toolbar. If you build a fixed-height split view (such as an inbox list alongside a detail pane), set an explicit height and `overflow-hidden` on your outer wrapper with scrollable inner panes.
 
 ## When something is wrong
 
@@ -43839,6 +44287,8 @@ Collection records and globals have two complementary modes in the admin:
 - The **Edit View** is for deep editing and modifying the complete form.
 
 When a collection or global does not define `detail`, Dyrected automatically generates a sensible layout from its `fields`. That default layout skips sensitive credentials (passwords, salts, reset tokens, API keys) and positions metadata (statuses, booleans, dates) into a tidy summary.
+
+Editors usually reach the Detail View from a collection's views. In the table, on kanban cards, on gallery cards, and in the calendar's event panel, the built-in **View** action opens the Detail View and **Edit** opens the form. Each view controls those buttons: set `features: { view: false }` or `features: { edit: false }` to hide one, and use `actionOrder` to change where they sit among your own actions. See [Button placement and ordering](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/actions#button-placement-and-ordering).
 
 If a document does not need a read-first screen, set `detail: false`. Editors will navigate straight to the edit form instead.
 
@@ -45864,13 +46314,79 @@ Import them from `@dyrected/react` or `@dyrected/vue`, wire the one-time form bo
 
 ---
 
-## The Collection List
+## Kanban View
+
+Canonical URL: https://docs.dyrected.com/docs/self-hosted/editor-experience/kanban-view
+
+A kanban view shows records as cards on a board. Each column is one value of a single field, usually a status such as **Requested**, **Paid**, and **Collected**. Moving a record to the next stage is one drag: pick up the card, drop it in the next column, and Dyrected saves the new value.
+
+By the end of this page you'll know how to read the board, move cards with a mouse or keyboard, choose what each card shows, and what happens when a move can't be saved.
+
+<Callout>
+  Boards are set up by your developer with `layout: "kanban"` on a view. If you're the developer, the
+  [Kanban layout](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/layouts/kanban) page covers the configuration.
+</Callout>
+
+## Reading the board
+
+Open the view from the sidebar — views appear nested under their collection. The board has one column per status, and each column header shows its name and the number of records in it.
+
+Each card shows a few fields from its record. The first field is the card's title, and clicking it opens the record's [Detail View](https://docs.dyrected.com/docs/self-hosted/editor-experience/detail-view). The first of the view's row actions appears as a button on the card, and the rest sit in a menu beside it.
+
+Long columns load in pages. When a column has more records than it shows, a **Load more** button at the bottom tells you how many are loaded out of the total — for example, `Load more (20 of 45)`.
+
+If some records have no value for the board's field, they collect in an **Unassigned** column at the end, so nothing goes missing. That column only appears when it has cards in it.
+
+## Moving a card
+
+Drag a card into another column to change its status. The card moves straight away and Dyrected saves the change in the background. Dropping a card into an empty column works too — the column shows **Drop items here** when it has no cards.
+
+You can also move cards without a mouse:
+
+1. Press `Tab` until the card you want is focused.
+2. Press `Space` or `Enter` to pick it up.
+3. Use the arrow keys to move it to another column.
+4. Press `Space` or `Enter` to drop it, or `Escape` to cancel.
+
+Depending on how the view is set up, a drop either updates the status field directly or runs one of the project's actions, such as **Mark Paid**. An action can change more than the status — for example, it can also record the time payment arrived — so the result may include changes you can see when you open the record.
+
+### When a move doesn't save
+
+If the save fails — you don't have permission to change that record, a validation rule rejects it, or the connection drops — you'll see a **Move failed** message and the card returns to its original column. Nothing changes on the record.
+
+Dragging a card into **Unassigned** clears the record's status. If the field is required, the save is rejected and the card returns to its column.
+
+Reordering cards inside one column is display-only: the new order lasts until the board reloads, because cards don't have a saved position within a column.
+
+## Finding cards
+
+The toolbar above the board has a search box and filters, the same as the [table](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view). Search and filters apply to every column at once, and the column counts update to match.
+
+## Choosing what cards show
+
+Open the **Fields** menu in the toolbar to decide what each card displays:
+
+- Turn fields on or off, or use **Show all** and **Hide all**.
+- Drag fields to reorder them. The first field becomes the card title.
+- Use the tag icon next to a field to show its label beside the value, which helps when two fields hold similar-looking values.
+
+These choices apply to you only. Click **Save for Me** to keep them, or **Reset to Default** to go back to the view's setup. Admins also see **Save for Everyone**, which makes the current choices the starting point for the whole team — see [Preferences](https://docs.dyrected.com/docs/self-hosted/editor-experience/preferences).
+
+## Recommended path
+
+Use the board for day-to-day progress: scan the column counts to see where work is piling up, then drag cards forward as they move along. When you need to change several records at once or export them, switch to the collection's [table](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view), which supports selecting rows and bulk actions.
+
+---
+
+## Table View
 
 Canonical URL: https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view
 
-Every collection gets a list page: a searchable, sortable table of its records and the starting point for most editing work. This list is now the `table` operational view — see [Operational Views](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/overview) and [Table layout](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/layouts/table) for the `defineView` counterpart that generates it. Collections without `views` still synthesize a `list` view so `/collections/:slug` never breaks.
+Every collection opens on a table: a searchable, sortable list of its records and the starting point for most editing work. If the collection defines no `views`, Dyrected builds this table for you, so `/collections/:slug` always has something to show. If it does define views, the table is one of the layouts you can choose — see [Operational Views](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/overview) and the [Table layout](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/layouts/table) for the `defineView` side.
 
-This page covers what editors can do there day to day — find records, shape the table, act on a row, and act on many rows at once — and points you to the two faster ways to edit in bulk.
+Your project may also give editors boards, calendars, or galleries for the same records. Those have their own guides: [Kanban View](https://docs.dyrected.com/docs/self-hosted/editor-experience/kanban-view), [Calendar View](https://docs.dyrected.com/docs/self-hosted/editor-experience/calendar-view), and [Cards View](https://docs.dyrected.com/docs/self-hosted/editor-experience/cards-view).
+
+This page covers what editors can do in the table day to day — find records, shape the view, act on a row, and act on many rows at once — and points you to the two faster ways to edit in bulk.
 
 By the end you should know how editors navigate the list, how to control what it shows, and how bulk selection and deletion work.
 
@@ -45884,7 +46400,7 @@ For narrowing rather than searching, the **filter builder** lets editors add rul
 
 If a collection has a `status` field, a status column is added automatically so editors can see draft/published state at a glance.
 
-## Shaping the table
+## Shaping the view
 
 The columns an editor sees come from `admin.defaultColumns` on the collection, falling back to the first few fields — or from the view's `columns` when you're in an operational view (`defineView({ columns: [...] })`). Editors can then reorder columns or toggle them on and off with the **View** button — and those choices are remembered per person via `layout:collections:${slug}:view:${viewSlug}` (see [Routing and preferences](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/routing-and-preferences) for legacy `view-columns:` fallback). Because this is personal (with a team-wide default admins can publish), it has its own page: see [Preferences](https://docs.dyrected.com/docs/self-hosted/editor-experience/preferences) for the full cascade and how to set defaults.
 
@@ -45924,16 +46440,20 @@ The same `admin` block shapes the default list before editors touch it: `filter`
 
 ## Acting on a row
 
-Each row has actions for the record it represents:
+Each row has actions for the record it represents. By default they appear in this order:
 
+- **View** — opens the record's [Detail View](https://docs.dyrected.com/docs/self-hosted/editor-experience/detail-view), a read-first summary.
 - **Edit** — opens the record's edit form.
 - **Delete** — removes the record, with a confirmation step.
+- **Duplicate** — creates a copy of the record.
 
-Both respect access control. Delete is disabled for a record the current editor can't delete, and — on an auth collection — editors can't delete their own account. If a whole action is missing for someone, that's their [access rules](https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/overview) at work, not a bug.
+Your project can add its own buttons between these, such as **Check In** or **Mark Paid**, and can hide or reorder the built-in ones. Those are set up per view with `actions`, `features`, and `actionOrder` — see [Actions](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/actions).
+
+Every action respects access control. Delete is disabled for a record the current editor can't delete, and — on an auth collection — editors can't delete their own account. If a whole action is missing for someone, that's their [access rules](https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/overview) or the view's settings at work, not a bug.
 
 ## Acting on many rows at once
 
-To act on several records in one step, editors select rows using the checkboxes (including a **Select all** checkbox in the header), then run a bulk action on the selection. Two are built in:
+To act on several records in one step, editors select rows using the checkboxes (including a **Select all** checkbox in the header), then run a bulk action from the bar that appears. Projects can add their own bulk actions there, and two are built in:
 
 - **Export Selected** — download just the selected rows as a CSV, using the same format as a full [CSV export](https://docs.dyrected.com/docs/self-hosted/editor-experience/csv-import-export). This is the quick way to pull an ad-hoc subset without exporting the whole collection.
 - **Delete Selected** — remove the selected records.
@@ -46314,7 +46834,7 @@ Use these theme props when your site already has a shared dark and light mode pr
 The generated admin is a small, opinionated set of screens:
 
 - **Dashboard** — a lightweight editorial home with quick "New" actions, recent edits, and a "needs attention" panel that flags setup gaps like a missing `admin.useAsTitle` or missing media alt text.
-- **Collection list** — a sortable, searchable table, and the starting point for most editing. It also supports bulk selection, an inline spreadsheet mode, and CSV import/export. See [The Collection List](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view).
+- **Collection list** — a sortable, searchable table, and the starting point for most editing. It also supports bulk selection, an inline spreadsheet mode, and CSV import/export. See [Table View](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view). Projects can also give editors [boards](https://docs.dyrected.com/docs/self-hosted/editor-experience/kanban-view), [calendars](https://docs.dyrected.com/docs/self-hosted/editor-experience/calendar-view), and [galleries](https://docs.dyrected.com/docs/self-hosted/editor-experience/cards-view) for the same records.
 - **Detail view** — a read-first summary for a collection record or global, generated from your fields or shaped with a custom `detail` layout. See [Detail Views](https://docs.dyrected.com/docs/self-hosted/editor-experience/detail-view).
 - **Collection edit / create** — the main form. Fields render in the order of your `fields` array. The sidebar shows the document ID, timestamps, and a publishing panel when a `status` field exists. If `admin.previewUrl` is set, a live preview pane can open beside the form.
 - **Media** — shown automatically for any `upload: true` collection: a thumbnail grid, drag-and-drop upload zone, and a file-detail dialog.
@@ -48464,9 +48984,9 @@ By the end of this page you should know how to switch into the grid, how differe
 
 ## Two views of the same list
 
-Every collection list has two layout modes. The default **List View** is for browsing and filtering (see [The Collection List](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view)); **Spreadsheet View** is for bulk editing. Open the **View** button in the top-right of any list and choose **Spreadsheet** under Layout Mode.
+Table views have two modes. **Table** is for browsing and filtering (see [Table View](https://docs.dyrected.com/docs/self-hosted/editor-experience/list-view)); **Sheet** is for bulk editing. Switch between them with the **Table** / **Sheet** toggle in the page header, next to the view's other buttons. Boards, calendars, and galleries don't have this toggle — it only appears on table and spreadsheet views.
 
-The choice is saved per editor and per collection, so switching is non-destructive — an editor can flip to the grid, make changes, and flip back. The grid shows the collection's fields in definition order, respecting the same column visibility and ordering as List View.
+The choice is saved per editor and per view, so switching is non-destructive — an editor can flip to the grid, make changes, and flip back. A developer can also make a view open as a spreadsheet by default with `layout: "spreadsheet"` — see the [Spreadsheet layout](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/layouts/spreadsheet). The grid shows the collection's fields in definition order, respecting the same column visibility and ordering as List View.
 
 ## Editing cells
 
@@ -49737,6 +50257,7 @@ Because the full example is still in progress, treat this as the planned coverag
 - [Update a dropdown from another field](https://docs.dyrected.com/docs/self-hosted/editor-experience/overview)
 - [Show an Admin field only when it is relevant](https://docs.dyrected.com/docs/self-hosted/editor-experience/overview)
 - [Model a relationship and its reverse lookup](https://docs.dyrected.com/docs/self-hosted/model-content/fields/relationship)
+- [Show bookings on a calendar staff can reschedule from](https://docs.dyrected.com/docs/self-hosted/start-here/what-is-dyrected)
 
 ## Related docs
 
@@ -49745,6 +50266,7 @@ Because the full example is still in progress, treat this as the planned coverag
 - [Access control](https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/collections)
 - [Relationship fields](https://docs.dyrected.com/docs/self-hosted/model-content/fields/relationship)
 - [Admin overview](https://docs.dyrected.com/docs/self-hosted/editor-experience/overview)
+- [Calendar layout](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/layouts/calendar)
 
 ---
 
@@ -49893,6 +50415,75 @@ Agent: "Hello Grace! We can definitely help with that. Let me prepare your quote
 
 ---
 
+## 5. Track orders on a board
+
+Once orders arrive, the team needs to see where each one stands. The `status` field already describes the pipeline — quote, deposit, production, completed — so a kanban view turns it into a board with one column per status. Staff drag an order forward as it progresses, and a **Start Production** button moves a paid order with one click.
+
+Add a `views` array to the `Orders` collection from step 1:
+
+```ts
+// src/collections/Orders.ts
+
+  defineCollection,
+  defineTextField,
+  defineNumberField,
+  defineSelectField,
+  defineView,
+  defineAction,
+} from "@dyrected/core";
+
+const startProduction = defineAction({
+  name: "startProduction",
+  label: "Start Production",
+  icon: "Printer",
+  type: "row",
+  mutation: { status: "inProduction" },
+});
+
+export const Orders = defineCollection({
+  slug: "orders",
+  labels: { singular: "Customer Order", plural: "Customer Orders" },
+  fields: [
+    defineTextField({ name: "orderNumber", label: "Reference #", required: true }),
+    defineTextField({ name: "customerName", label: "Customer Name", required: true }),
+    defineTextField({ name: "customerContact", label: "Phone / Handle", required: true }),
+    defineTextField({ name: "itemDescription", label: "Item Details", required: true }),
+    defineNumberField({ name: "quantity", label: "Quantity", required: true }),
+    defineNumberField({ name: "subtotal", label: "Subtotal (NGN)", required: true }),
+    defineNumberField({ name: "depositPaid", label: "Deposit Paid (NGN)", defaultValue: 0 }),
+    defineNumberField({ name: "balanceDue", label: "Balance Due (NGN)", required: true }),
+    defineSelectField({
+      name: "status",
+      label: "Order Status",
+      options: [
+        { label: "Quote Sent", value: "quote" },
+        { label: "Deposit Confirmed", value: "depositPaid" },
+        { label: "In Production", value: "inProduction" },
+        { label: "Completed", value: "completed" },
+      ],
+      defaultValue: "quote",
+    }),
+  ],
+  views: [
+    defineView({
+      slug: "order-pipeline",
+      label: "Order Pipeline",
+      icon: "Kanban",
+      layout: "kanban",
+      groupBy: "status",
+      columns: ["orderNumber", "customerName", "balanceDue"],
+      actions: [startProduction],
+    }),
+  ],
+});
+```
+
+**Order Pipeline** now appears in the sidebar under Customer Orders. Each column is one status, each card shows the order reference, customer, and balance due, and dragging a card writes the new `status`. Orders the assistant creates land in **Quote Sent**, so new work shows up on the board as soon as a manager approves it.
+
+For the editor's side of the board, see [Kanban View](https://docs.dyrected.com/docs/self-hosted/editor-experience/kanban-view). To combine this board with a payment queue and revenue totals, follow [Build an order fulfillment workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/order-fulfillment-workspace).
+
+---
+
 ## Related docs
 
 - [AI Configuration Guide](https://docs.dyrected.com/docs/self-hosted/model-content/configuration/ai)
@@ -49931,6 +50522,7 @@ Because the full example is still in progress, treat this as the planned coverag
 - [Create a media upload collection](https://docs.dyrected.com/docs/self-hosted/model-content/media/overview)
 - [Add draft, review, and publishing states](https://docs.dyrected.com/docs/self-hosted/editor-experience/publishing/overview)
 - [Validate related fields before saving](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/server-runtime/hooks/collections)
+- [Browse products as a gallery of cover images](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/layouts/cards)
 
 ## Related docs
 
@@ -49940,6 +50532,7 @@ Because the full example is still in progress, treat this as the planned coverag
 - [Access control](https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/collections)
 - [Upload](https://docs.dyrected.com/docs/self-hosted/model-content/media/overview)
 - [Workflows](https://docs.dyrected.com/docs/self-hosted/editor-experience/publishing/overview)
+- [Operational views](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/overview)
 
 ---
 
@@ -49973,6 +50566,7 @@ Because the full example is still in progress, treat this as the planned coverag
 - [Add draft, review, and publishing states](https://docs.dyrected.com/docs/self-hosted/editor-experience/publishing/overview)
 - [Restrict content operations by user role](https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/collections)
 - [Create a media upload collection](https://docs.dyrected.com/docs/self-hosted/model-content/media/overview)
+- [Track articles through review on a kanban board](https://docs.dyrected.com/docs/self-hosted/start-here/what-is-dyrected)
 
 ## Related docs
 
@@ -49982,6 +50576,7 @@ Because the full example is still in progress, treat this as the planned coverag
 - [Access control](https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/collections)
 - [Upload](https://docs.dyrected.com/docs/self-hosted/model-content/media/overview)
 - [Workflows](https://docs.dyrected.com/docs/self-hosted/editor-experience/publishing/overview)
+- [Operational views](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/overview)
 
 ---
 

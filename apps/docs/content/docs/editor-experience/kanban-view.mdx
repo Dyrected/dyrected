@@ -1,0 +1,62 @@
+---
+title: Kanban View
+description: Move records through a pipeline by dragging cards between columns — each column is one status, and dropping a card saves the change.
+---
+
+A kanban view shows records as cards on a board. Each column is one value of a single field, usually a status such as **Requested**, **Paid**, and **Collected**. Moving a record to the next stage is one drag: pick up the card, drop it in the next column, and Dyrected saves the new value.
+
+By the end of this page you'll know how to read the board, move cards with a mouse or keyboard, choose what each card shows, and what happens when a move can't be saved.
+
+<Callout>
+  Boards are set up by your developer with `layout: "kanban"` on a view. If you're the developer, the
+  [Kanban layout](/docs/model-content/operational-views/layouts/kanban) page covers the configuration.
+</Callout>
+
+## Reading the board
+
+Open the view from the sidebar — views appear nested under their collection. The board has one column per status, and each column header shows its name and the number of records in it.
+
+Each card shows a few fields from its record. The first field is the card's title, and clicking it opens the record's [Detail View](/docs/editor-experience/detail-view). The first of the view's row actions appears as a button on the card, and the rest sit in a menu beside it.
+
+Long columns load in pages. When a column has more records than it shows, a **Load more** button at the bottom tells you how many are loaded out of the total — for example, `Load more (20 of 45)`.
+
+If some records have no value for the board's field, they collect in an **Unassigned** column at the end, so nothing goes missing. That column only appears when it has cards in it.
+
+## Moving a card
+
+Drag a card into another column to change its status. The card moves straight away and Dyrected saves the change in the background. Dropping a card into an empty column works too — the column shows **Drop items here** when it has no cards.
+
+You can also move cards without a mouse:
+
+1. Press `Tab` until the card you want is focused.
+2. Press `Space` or `Enter` to pick it up.
+3. Use the arrow keys to move it to another column.
+4. Press `Space` or `Enter` to drop it, or `Escape` to cancel.
+
+Depending on how the view is set up, a drop either updates the status field directly or runs one of the project's actions, such as **Mark Paid**. An action can change more than the status — for example, it can also record the time payment arrived — so the result may include changes you can see when you open the record.
+
+### When a move doesn't save
+
+If the save fails — you don't have permission to change that record, a validation rule rejects it, or the connection drops — you'll see a **Move failed** message and the card returns to its original column. Nothing changes on the record.
+
+Dragging a card into **Unassigned** clears the record's status. If the field is required, the save is rejected and the card returns to its column.
+
+Reordering cards inside one column is display-only: the new order lasts until the board reloads, because cards don't have a saved position within a column.
+
+## Finding cards
+
+The toolbar above the board has a search box and filters, the same as the [table](/docs/editor-experience/list-view). Search and filters apply to every column at once, and the column counts update to match.
+
+## Choosing what cards show
+
+Open the **Fields** menu in the toolbar to decide what each card displays:
+
+- Turn fields on or off, or use **Show all** and **Hide all**.
+- Drag fields to reorder them. The first field becomes the card title.
+- Use the tag icon next to a field to show its label beside the value, which helps when two fields hold similar-looking values.
+
+These choices apply to you only. Click **Save for Me** to keep them, or **Reset to Default** to go back to the view's setup. Admins also see **Save for Everyone**, which makes the current choices the starting point for the whole team — see [Preferences](/docs/editor-experience/preferences).
+
+## Recommended path
+
+Use the board for day-to-day progress: scan the column counts to see where work is piling up, then drag cards forward as they move along. When you need to change several records at once or export them, switch to the collection's [table](/docs/editor-experience/list-view), which supports selecting rows and bulk actions.

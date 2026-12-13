@@ -1,7 +1,26 @@
 # Admin UI Multi-Tenancy Gap Analysis & Roadmap
 
-> **Status:** Out of scope for current iteration (Backend + AI + Docs completed).  
+> **Status:** Partially implemented. Phase 1 (site/workspace switcher) is done; Phases 2 and 3 are mostly open. Code audited 2026-11-30.  
 > **Document Purpose:** Detailed audit of Admin UI capabilities and missing features across the three Dyrected multi-tenancy patterns.
+
+---
+
+## Implementation Status (audited 2026-11-30)
+
+| Item | Status | Where / notes |
+| :--- | :--- | :--- |
+| Site/workspace switcher | ✅ Done | `components/layout/workspace-switcher.tsx`, mounted in `admin-shell.tsx` sidebar header (hidden when embedded). Reads `user.allowedSites` / `siteIds` / `siteAccess` / `siteId`, `admin.sites`, and records from a `workspaces` / `sites` / `tenants` collection (or `admin.workspaceCollection`). Restricted users only see their allowed sites. Hidden in single-site apps. |
+| Create workspace from switcher | ✅ Done | Dialog with `FormEngine` for the workspace collection; free-text "Switch site ID…" when no workspace collection exists. |
+| Reactive site switching | ✅ Done | `setSiteId` in `providers/dyrected-provider.tsx` updates state, persists `localStorage("dyrected_site_id")`, and calls `queryClient.invalidateQueries()`. Schema, navigation and badge query keys include `siteId`, so the sidebar re-renders without a reload. |
+| Cache purge on switch | ✅ Done | Covered by the global `invalidateQueries()` above (tables, media, audit log). |
+| Site badges in sidebar | 🟡 Partial | Shared collections show a `Share2` icon (`admin-shell.tsx`). No `[Site A]` label for site-specific collections. |
+| AI thread re-scoping | 🟡 Partial | Threads refetch on switch via the global invalidation, but the query key is still `['ai', 'threads']` without `siteId` (`components/ai/DyrectedAILipTrigger.tsx`), so the previous site's threads can show briefly. |
+| Per-tenant branding | 🟡 Unverified | The shell reads `schemas.admin.branding`, and the schemas query is keyed by `siteId`. Likely works if the server returns tenant-specific branding; not confirmed that `onSchemaFetch` can change `admin.branding`. |
+| Tenant field auto-population | ❌ Not started | No `tenantId` detection, hiding or locking on create forms. |
+| Superadmin tenant filter pill | ❌ Not started | |
+| Bulk-action tenant safety indicator | ❌ Not started | |
+| Sync Schema button / live schema refresh | ❌ Not started | `["schemas"]` is only invalidated on login/logout. |
+| In-admin schema builder | ❌ Not started | |
 
 ---
 
@@ -57,20 +76,20 @@ Specifically:
 
 When Admin UI multi-tenancy support is prioritized in a future milestone, the following components should be implemented:
 
-### Phase 1: Site & Workspace Switcher Component
+### ✅ Phase 1: Site & Workspace Switcher Component (Done — shipped as `WorkspaceSwitcher` in `components/layout/workspace-switcher.tsx`)
 1. **`TenantSwitcher.tsx` in `admin-shell.tsx`:**
    - Read `user.allowedSites` or `user.workspaces` from auth state.
    - Render a combobox in the sidebar header displaying the active site/workspace.
    - On change: update `siteId` state in `DyrectedProvider`, persist to `localStorage("dyrected_site_id")`, and call `queryClient.invalidateQueries()`.
 
-### Phase 2: Form & Table Enhancements
+### Phase 2: Form & Table Enhancements (Not started)
 1. **Automatic Tenant Field Handling:**
    - Detect `tenantId` fields in collection schemas.
    - Automatically hide or lock `tenantId` fields on create forms and default the value to the authenticated user's active tenant.
 2. **Superadmin Cross-Tenant View:**
    - Add a quick-filter pill above collection tables to filter by tenant when user has superadmin privileges.
 
-### Phase 3: Dynamic Schema & AI Sync
+### Phase 3: Dynamic Schema & AI Sync (Not started — AI threads only refetch via the global invalidation)
 1. **Schema Sync Button:**
    - Add a "Sync Schema" button in Admin Settings or developer drawer to invalidate `["schemas"]` query cache.
 2. **AI Drawer Invalidation:**

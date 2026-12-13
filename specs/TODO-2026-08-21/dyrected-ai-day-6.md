@@ -1,5 +1,15 @@
 # Dyrected AI — Day 6 Specification
 
+> **Status (audited 2026-11-30): Implemented.** The code includes:
+> - trace IDs (`observability.ts`, `app.ts`) and a structured `ai-logger`
+> - user-safe error codes (`types/ai-errors.ts`, `formatAIErrorMessage`)
+> - tenant isolation via `resolveAuthorizedSiteId` on every AI route
+> - action idempotency through the `pending` → `executing` status guard
+> - client-disconnect abort propagation (`c.req.raw.signal` → `abortSignal`)
+> - rate limiting (`middleware/ai-rate-limit.ts`)
+>
+> Tool self-healing (§5) was not verified individually.
+
 This document details the complete Day 6 implementation specification for **Production Engineering, Reliability, Observability & LLM Resilience** in Dyrected AI.
 
 ---

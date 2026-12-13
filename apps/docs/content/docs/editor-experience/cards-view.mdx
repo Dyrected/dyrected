@@ -1,0 +1,49 @@
+---
+title: Cards View
+description: Browse records as a gallery of cards with cover images — search, filter, group, and run quick actions from each card.
+---
+
+A cards view shows records as a gallery instead of rows. It's the natural fit when you recognise a record by its picture faster than by its name — team profiles, product listings, venues, portfolio pieces. Each card shows a cover image, a few key fields, and buttons for the actions you use most.
+
+By the end of this page you'll know how to find records in the gallery, group them into sections, choose what each card shows, and act on a record from its card.
+
+<Callout>
+  Galleries are set up by your developer with `layout: "cards"` on a view. If you're the developer, the
+  [Cards layout](/docs/model-content/operational-views/layouts/cards) page covers the configuration.
+</Callout>
+
+## Reading a card
+
+Open the view from the sidebar under its collection. Each card has three parts:
+
+- **A cover image** at the top, taken from the record's image or media field. When a record has several images, arrows on the cover let you step through them. Records without an image simply have no cover.
+- **The record's fields.** The first one is the card's title, and clicking it opens the record's [Detail View](/docs/editor-experience/detail-view).
+- **Action buttons** along the bottom. Up to two show as buttons, and any others sit in a menu beside them.
+
+The gallery shows 24 cards per page. When there are more, use **Previous** and **Next** below the grid — the footer shows which page you're on and the total number of records.
+
+## Finding records
+
+The toolbar has a search box and filters, the same as the [table](/docs/editor-experience/list-view). Search runs on the server, so it covers every record in the view, not only the page you're looking at. Changing the search or filters takes you back to the first page.
+
+If nothing matches, the gallery says **No cards match your search or filters.** Clear the search or remove a filter to see records again.
+
+## Grouping cards into sections
+
+Use the **Group** button in the toolbar to split the gallery into sections, for example by department or category. It reads **Group: None** until you pick a field. Each section has a header with its name and record count. Click a header to collapse or expand that section.
+
+Your developer may set a default grouping for the view. You can change it, or choose **None (flat list)** to turn grouping off. The choice is kept in the page address, so you can share or bookmark a grouped gallery.
+
+## Choosing what cards show
+
+Open the **Fields** menu in the toolbar to decide what each card displays:
+
+- Turn fields on or off, or use **Show all** and **Hide all**.
+- Drag fields to reorder them. The first field becomes the card title.
+- Use the tag icon next to a field to show its label beside the value.
+
+These choices apply to you only. Click **Save for Me** to keep them, or **Reset to Default** to go back to the view's setup. Admins also see **Save for Everyone**, which makes the current choices the starting point for the whole team — see [Preferences](/docs/editor-experience/preferences).
+
+## Recommended path
+
+Use the gallery to browse and recognise records quickly, keep cards short by showing only two or three fields, and use the card buttons for quick, frequent actions. To select several records and act on them at once, or to export them, switch to the collection's [table](/docs/editor-experience/list-view).

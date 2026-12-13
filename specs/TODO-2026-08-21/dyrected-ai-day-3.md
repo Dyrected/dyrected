@@ -1,5 +1,11 @@
 # Dyrected AI — Day 3 Specification
 
+> **Status (audited 2026-11-30): Mostly implemented.** The `_dyrected_ai_chunks` collection, chunker (`services/rag/chunker.ts`), embeddings, cosine search, the `searchContent` tool, the `ai.rag` config, and indexing on create/update plus chunk removal on delete in `collection.controller.ts` are all in place, and `POST /api/ai/rag/reindex` exists.
+>
+> **Still open:**
+> - §8.2: there is no CLI reindex command; only the HTTP endpoint exists.
+> - §8.3: there is no "Sync Knowledge" button in the admin UI.
+
 This document details the complete Day 3 implementation specification for **RAG over Dyrected Content** (Unstructured Content Ingestion, Embeddings, Vector Search, Grounded Citations, and Developer Customization) in Dyrected AI.
 
 ---

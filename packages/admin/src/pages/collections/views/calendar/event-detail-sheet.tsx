@@ -14,6 +14,7 @@ import {
   SheetTitle,
 } from "../../../../components/ui/sheet"
 import type { SerializedAction } from "../types"
+import { resolveEventTitle } from "./calendar-utils"
 
 interface EventDetailSheetProps {
   doc: Record<string, any> | null
@@ -21,6 +22,8 @@ interface EventDetailSheetProps {
   client: unknown
   schemas: unknown
   columns?: string[]
+  /** Field the calendar uses for event titles; used when the schema has no `admin.useAsTitle`. */
+  titleField?: string
   dateField?: string
   endDateField?: string
   actions: SerializedAction[]
@@ -41,6 +44,7 @@ export function EventDetailSheet({
   client,
   schemas,
   columns,
+  titleField,
   dateField,
   endDateField,
   actions,
@@ -88,6 +92,8 @@ export function EventDetailSheet({
 
   if (!doc) return null
 
+  const title = resolveEventTitle(doc, schema?.admin?.useAsTitle, titleField)
+
   return (
     <Sheet open onOpenChange={(next) => (!next ? onClose() : undefined)}>
       <SheetContent
@@ -107,7 +113,7 @@ export function EventDetailSheet({
           <div className="dy-flex dy-items-start dy-gap-3">
             <div className="dy-min-w-0 dy-flex-1 dy-space-y-1.5">
               <SheetTitle className="dy-truncate dy-text-base dy-font-semibold dy-tracking-tight">
-                {String(doc.title ?? doc.name ?? "Event Details")}
+                {title}
               </SheetTitle>
               {formattedDateTime ? (
                 <div className="dy-flex dy-items-center dy-justify-center md:dy-justify-start dy-gap-1.5 dy-text-xs dy-font-medium dy-text-primary">

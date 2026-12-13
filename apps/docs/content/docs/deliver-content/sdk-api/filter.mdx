@@ -105,3 +105,7 @@ Dyrected quietly drops conditions it can't safely run, so a bad filter narrows n
 If a filter seems to be ignored, check that the field exists and isn't one of these types.
 
 Once you've selected the right documents, [sort](/docs/deliver-content/sdk-api/sort) puts them in order and [pagination](/docs/deliver-content/sdk-api/pagination) controls how many you get back at a time.
+
+## The same filters in the admin
+
+Operational views use this `where` shape too. A view's `filter` takes the same operator object — `{ attending: { equals: true } }` — and whatever editors pick in the view's toolbar is combined with it, so a view can never show records outside its own filter. See [Define a view](/docs/model-content/operational-views/define-view).

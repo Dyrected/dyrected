@@ -1,5 +1,7 @@
 # Dyrected AI — Day 1 Implementation Plan
 
+> **Status (audited 2026-11-30): Implemented.** `types/ai.ts` defines the `_dyrected_ai_threads` / `_dyrected_ai_messages` collections, `services/ai.service.ts` holds the agent, the `/api/ai/threads` routes are registered in `router.ts`, and `DyrectedAILipTrigger` is mounted in `admin-shell.tsx` with the `Cmd/Ctrl+J` toggle. The three acceptance checkboxes are manual checks and were not re-run in this audit.
+
 This document breaks the Day 1 specification into phased, executable work packages. Each phase is independently verifiable and builds toward the final acceptance criteria.
 
 ---
