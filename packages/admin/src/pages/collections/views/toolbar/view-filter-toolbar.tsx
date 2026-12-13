@@ -86,6 +86,7 @@ export function ViewFilterToolbar({
       onGroupByChange={onGroupByChange}
       joinOperator={joinOperator}
       onJoinOperatorChange={setJoinOperator}
+      workspaceScope={state.workspaceScope}
     >
       {children}
     </DataTableToolbar>

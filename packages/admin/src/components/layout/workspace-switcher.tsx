@@ -1,6 +1,6 @@
 import React, { useState, lazy, Suspense } from "react";
-import { Building2, Check, ChevronsUpDown, Plus } from "lucide-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Building2, Check, ChevronsUpDown, Plus, RefreshCw } from "lucide-react";
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDyrected } from "../../providers/dyrected-context";
 import {
   DropdownMenu,
@@ -26,6 +26,7 @@ interface WorkspaceSwitcherProps {
 export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
   const { config, setSiteId, user, schemas, client } = useDyrected();
   const queryClient = useQueryClient();
+  const isSyncingSchema = useIsFetching({ queryKey: ["schemas"] }) > 0;
   const currentSiteId = config.siteId || "default";
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -70,6 +71,7 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
   // Determine if multi-tenancy is active
   const isExplicitMultitenant = Boolean(
     (schemas?.admin as Record<string, unknown> | undefined)?.multitenant ||
+    schemas?.admin?.multiTenant ||
     configuredWorkspaceSlug ||
     workspaceCollection ||
     (userAllowedSites && userAllowedSites.length > 0) ||
@@ -224,6 +226,21 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
               </DropdownMenuItem>
             );
           })}
+
+          <DropdownMenuSeparator />
+          {/* Refetches this workspace's schema, so collections and navigation
+              that changed on the server show up without a full reload. */}
+          <DropdownMenuItem
+            disabled={isSyncingSchema}
+            onClick={(e) => {
+              e.preventDefault();
+              void queryClient.invalidateQueries({ queryKey: ["schemas"] });
+            }}
+            className="dy-flex dy-items-center dy-gap-2 dy-cursor-pointer dy-text-muted-foreground hover:dy-text-foreground"
+          >
+            <RefreshCw className={cn("dy-h-3.5 dy-w-3.5", isSyncingSchema && "dy-animate-spin")} />
+            <span>{isSyncingSchema ? "Syncing schema..." : "Sync schema"}</span>
+          </DropdownMenuItem>
 
           {!isRestricted && (
             <>
