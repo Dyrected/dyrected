@@ -122,6 +122,15 @@ describe("site access on the REST API", () => {
     expect((await t.list(await t.nobody())).status).not.toBe(403);
   });
 
+  it("enforces the project assignment through X-Project-Id the same as X-Site-Id", async () => {
+    const t = await setup(strict);
+    const auth = (await t.nobody()).Authorization;
+    expect((await t.list({ Authorization: auth, "X-Project-Id": "brand-us" })).status).toBe(403);
+    expect((await t.list({ Authorization: auth, "X-Site-Id": "brand-us" })).status).toBe(403);
+    const us = (await t.us()).Authorization;
+    expect((await t.list({ Authorization: us, "X-Project-Id": "brand-eu" })).status).toBe(403);
+  });
+
   it("leaves anonymous requests to the collection's access rules", async () => {
     const t = await setup(strict);
     const res = await t.list({ "X-Site-Id": "brand-us" });

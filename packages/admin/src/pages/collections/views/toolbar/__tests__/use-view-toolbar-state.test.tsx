@@ -79,7 +79,7 @@ describe("useViewToolbarState", () => {
     expect(result.current.toolbar.joinOperator).toBe("or")
   })
 
-  describe("workspace scope (admin.multiTenant)", () => {
+  describe("tenant scope (admin.multiTenant)", () => {
     const tenantSchema = { slug: "notes", fields: [{ name: "title", type: "text" }, { name: "tenantId", type: "text" }] }
     const admin = { multiTenant: { tenantField: "tenantId", crossTenantRoles: ["superadmin"] } }
 
@@ -87,7 +87,7 @@ describe("useViewToolbarState", () => {
       const value = {
         schemas: { admin, collections: [tenantSchema], globals: [] },
         user: { role: opts.role },
-        config: { siteId: opts.siteId },
+        config: { tenantId: opts.siteId },
       } as never
       const wrapper = ({ children }: { children: ReactNode }) => (
         <DyrectedContext.Provider value={value}>
@@ -103,13 +103,13 @@ describe("useViewToolbarState", () => {
       )
     }
 
-    it("filters a cross-tenant role to the selected workspace", () => {
+    it("filters a cross-tenant role to the selected tenant", () => {
       const { result } = setupScoped({ role: "superadmin", siteId: "acme" })
-      expect(result.current.toolbar.workspaceScope).toMatchObject({ field: "tenantId", workspace: "acme", allWorkspaces: false })
+      expect(result.current.toolbar.tenantScope).toMatchObject({ field: "tenantId", tenant: "acme", allTenants: false })
       expect(result.current.toolbar.serverWhere).toEqual({ tenantId: { equals: "acme" } })
     })
 
-    it("combines the workspace filter with the other filters", () => {
+    it("combines the tenant filter with the other filters", () => {
       const filters = encodeURIComponent(JSON.stringify([{ id: "title", value: "x" }]))
       const { result } = setupScoped({ role: "superadmin", siteId: "acme", entry: `/?filters=${filters}` })
       expect(result.current.toolbar.serverWhere).toMatchObject({
@@ -117,18 +117,18 @@ describe("useViewToolbarState", () => {
       })
     })
 
-    it("drops the filter for All workspaces, and keeps the choice in the URL", () => {
+    it("drops the filter for All tenants, and keeps the choice in the URL", () => {
       const { result } = setupScoped({ role: "superadmin", siteId: "acme" })
-      act(() => result.current.toolbar.workspaceScope!.setAllWorkspaces(true))
+      act(() => result.current.toolbar.tenantScope!.setAllTenants(true))
 
-      expect(new URLSearchParams(result.current.location.search).get("workspace")).toBe("all")
-      expect(result.current.toolbar.workspaceScope?.allWorkspaces).toBe(true)
+      expect(new URLSearchParams(result.current.location.search).get("tenant")).toBe("all")
+      expect(result.current.toolbar.tenantScope?.allTenants).toBe(true)
       expect(result.current.toolbar.serverWhere).toBeUndefined()
     })
 
-    it("does not apply to people confined to a tenant, or when no workspace is selected", () => {
-      expect(setupScoped({ role: "editor", siteId: "acme" }).result.current.toolbar.workspaceScope).toBeNull()
-      expect(setupScoped({ role: "superadmin" }).result.current.toolbar.workspaceScope).toBeNull()
+    it("does not apply to people confined to a tenant, or when no tenant is selected", () => {
+      expect(setupScoped({ role: "editor", siteId: "acme" }).result.current.toolbar.tenantScope).toBeNull()
+      expect(setupScoped({ role: "superadmin" }).result.current.toolbar.tenantScope).toBeNull()
     })
   })
 })

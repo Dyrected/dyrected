@@ -31,7 +31,7 @@ done
 | `brand-sidebar-radius-density` | core, admin | minor | #23 | `branding.sidebar`, `radius`, `density`; branding diagnostics; brand tint on surfaces; colour helpers exported |
 | `metric-hint-sheet-layout` | admin | patch | #23 | Metric description sheet polish on touch screens |
 | `operational-view-fixes` | admin | patch | #26 | Kanban Unassigned drop saves; calendar title uses `useAsTitle`; calendar shortcuts; calendar loads every record |
-| `admin-multi-tenancy` | core, admin | minor | #27 | `admin.multiTenant`: server stamps and guards the tenant on writes; admin hides the field, adds the workspace filter, bulk warning, Sync schema; fixes AI approve/reject for users with `allowedSites` |
+| `admin-multi-tenancy` | core, admin | minor | #27 | `admin.multiTenant`: server stamps and guards the tenant on writes; admin hides the field, adds the tenant filter, bulk warning, Sync schema; fixes AI approve/reject for users with `allowedSites` |
 | `populate-respects-read-access` | core | patch | #29 | Populated relationships follow the related collection's `access.read` and field read rules |
 | `site-access-require-assignment` | core | minor | #30 | `projectAssignment.requireAssignment`: users with no site list are refused once a request names a site; the audit view checks `X-Site-Id` |
 | `ai-proposals-respect-tenant-access` | core, db-sqlite | patch | #31 | Approved AI proposals can no longer edit or delete another tenant's record; SQLite binds dates as ISO strings |
@@ -117,11 +117,11 @@ The server rules are covered by the automated suite above. These are the parts o
 
 - [ ] The tenant field is hidden on create forms and read-only on edit for a normal user
 - [ ] A cross-tenant role keeps the tenant field editable
-- [ ] Cross-tenant roles get a workspace filter above tables, defaulting to the selected workspace, with an "All" option
-- [ ] The workspace filter pill clears and the URL (`?workspace=all`) round-trips
-- [ ] Bulk actions warn when the selection spans tenants or leaves the active workspace
+- [ ] Cross-tenant roles get a tenant filter above tables, defaulting to the selected tenant, with an "All" option
+- [ ] The tenant filter pill clears and the URL (`?tenant=all`) round-trips
+- [ ] Bulk actions warn when the selection spans tenants or leaves the selected tenant
 - [ ] The "Sync schema" button refetches the schema
-- [ ] AI threads reload per site after switching workspace
+- [ ] AI threads reload per site after switching tenant
 - [ ] Site-specific collections show a site label in the sidebar
 - [ ] A rejected create shows the server's 403 message in the form, not a blank error
 - [ ] A rejected media upload leaves no orphan file in storage
@@ -153,7 +153,7 @@ With `projectAssignment: { requireAssignment: true, unrestrictedRoles: ["superad
 - `event-calendar.tsx` has 2 `react-hooks/refs` lint errors that predate this work.
 - The tenant guard covers writes only. Read, update and delete scoping stays with `access` rules. `initialData` seeding, `/seed`, delegated-provider members, globals and workflow `transition` are not covered by it.
 - Unique fields are global across tenants, so two tenants cannot both use the same slug.
-- The workspace filter is missing from the calendar and spreadsheet layouts.
+- The tenant filter is missing from the calendar and spreadsheet layouts.
 - The trash matches a tenant filter against the stored snapshot with `equals`, `not_equals`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte` and `exists`; `contains`, `like` and `starts_with` are refused.
-- On Cloud, `X-Site-Id` means the project, not the customer's tenant, so `admin.multiTenant` workspace selection probably needs a separate tenant header there. Not tested.
+- On Cloud, `X-Project-Id` names the project and `X-Tenant-Id` names the tenant, so they no longer share a header. Cloud still needs a per-project `admin.multiTenant` setting and a Cloud pass: see `dyrected-pro/specs/cloud-row-level-multi-tenancy-spec.md`. Not tested.
 - Not covered by an integration test: `onSchemaFetch` on the audit view against a real database, and API-key binding (core has no API-key auth; Cloud binds a key to its site by lookup).

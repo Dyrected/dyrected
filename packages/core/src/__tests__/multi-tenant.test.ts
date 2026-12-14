@@ -71,8 +71,8 @@ describe("applyTenantOnCreate", () => {
     expect(result).toMatchObject({ ok: false, status: 403 });
   });
 
-  it("uses the selected workspace for a cross-tenant role", () => {
-    const result = applyTenantOnCreate({ policy, data: {}, user: root, selectedWorkspace: "globex" });
+  it("uses the selected tenant for a cross-tenant role", () => {
+    const result = applyTenantOnCreate({ policy, data: {}, user: root, selectedTenant: "globex" });
     expect(result).toEqual({ ok: true, data: { tenantId: "globex" } });
   });
 
@@ -81,14 +81,14 @@ describe("applyTenantOnCreate", () => {
       policy,
       data: { tenantId: "initech" },
       user: root,
-      selectedWorkspace: "globex",
+      selectedTenant: "globex",
     });
     expect(result).toEqual({ ok: true, data: { tenantId: "initech" } });
   });
 
-  it("returns 400 for a cross-tenant role with no workspace selected", () => {
-    for (const selectedWorkspace of [undefined, "default"]) {
-      const result = applyTenantOnCreate({ policy, data: {}, user: root, selectedWorkspace });
+  it("returns 400 for a cross-tenant role with no tenant selected", () => {
+    for (const selectedTenant of [undefined]) {
+      const result = applyTenantOnCreate({ policy, data: {}, user: root, selectedTenant });
       expect(result).toMatchObject({ ok: false, status: 400 });
     }
   });
@@ -167,7 +167,8 @@ describe("tenant guard on the REST API", () => {
       app,
       alice: await headersFor("u1", "alice@acme.test"),
       root: await headersFor("u2", "root@test.test"),
-      rootIn: (site: string) => headersFor("u2", "root@test.test", { "X-Site-Id": site }),
+      headersFor,
+      rootIn: (site: string) => headersFor("u2", "root@test.test", { "X-Tenant-Id": site }),
     };
   }
 
@@ -187,17 +188,26 @@ describe("tenant guard on the REST API", () => {
     expect(res.status).toBe(403);
   });
 
-  it("creates into the selected workspace for a cross-tenant role", async () => {
+  it("creates into the selected tenant for a cross-tenant role", async () => {
     const t = await setup();
     const res = await post(t.app, "notes", await t.rootIn("globex"), { title: "x" });
     expect(res.status).toBeLessThan(300);
     expect((await res.json()).tenantId).toBe("globex");
   });
 
-  it("returns 400 for a cross-tenant role with no workspace", async () => {
+  it("returns 400 for a cross-tenant role with no tenant", async () => {
     const t = await setup();
     const res = await post(t.app, "notes", t.root, { title: "x" });
     expect(res.status).toBe(400);
+  });
+
+  it("never reads the tenant from the project headers", async () => {
+    const t = await setup();
+    for (const header of ["X-Project-Id", "X-Site-Id"]) {
+      const headers = await t.headersFor("u2", "root@test.test", { [header]: "globex" });
+      const res = await post(t.app, "notes", headers, { title: "x" });
+      expect(res.status).toBe(400);
+    }
   });
 
   it("rejects moving a record to another tenant on PATCH", async () => {

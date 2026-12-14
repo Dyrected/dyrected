@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { applyTenantFieldPolicy, belongsToWorkspace, resolveTenantUi } from "../multi-tenant"
+import { applyTenantFieldPolicy, belongsToTenant, canActAcrossTenants, resolveTenantUi } from "../multi-tenant"
 
 const admin = { multiTenant: { tenantField: "tenantId", crossTenantRoles: ["superadmin"] } } as never
 interface TestField {
@@ -65,14 +65,33 @@ describe("applyTenantFieldPolicy", () => {
   })
 })
 
-describe("belongsToWorkspace", () => {
+describe("belongsToTenant", () => {
   it("compares ids as strings", () => {
-    expect(belongsToWorkspace({ tenantId: 7 }, "tenantId", "7")).toBe(true)
-    expect(belongsToWorkspace({ tenantId: "acme" }, "tenantId", "globex")).toBe(false)
+    expect(belongsToTenant({ tenantId: 7 }, "tenantId", "7")).toBe(true)
+    expect(belongsToTenant({ tenantId: "acme" }, "tenantId", "globex")).toBe(false)
   })
 
   it("is false when the record has no tenant", () => {
-    expect(belongsToWorkspace({}, "tenantId", "acme")).toBe(false)
-    expect(belongsToWorkspace({ tenantId: null }, "tenantId", "acme")).toBe(false)
+    expect(belongsToTenant({}, "tenantId", "acme")).toBe(false)
+    expect(belongsToTenant({ tenantId: null }, "tenantId", "acme")).toBe(false)
+  })
+})
+
+describe("canActAcrossTenants", () => {
+  const admin = { multiTenant: { tenantField: "tenantId", crossTenantRoles: ["superadmin"] } } as never
+
+  it("is true for a user holding a cross-tenant role", () => {
+    expect(canActAcrossTenants(admin, { role: "superadmin" })).toBe(true)
+    expect(canActAcrossTenants(admin, { roles: ["editor", "superadmin"] })).toBe(true)
+  })
+
+  it("is false for people confined to their own tenant", () => {
+    expect(canActAcrossTenants(admin, { role: "editor" })).toBe(false)
+    expect(canActAcrossTenants(admin, null)).toBe(false)
+  })
+
+  it("is false when admin.multiTenant is not set", () => {
+    expect(canActAcrossTenants(undefined, { role: "superadmin" })).toBe(false)
+    expect(canActAcrossTenants({} as never, { role: "superadmin" })).toBe(false)
   })
 })

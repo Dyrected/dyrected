@@ -18,7 +18,7 @@ import {
 import { getRequestLogger } from "../observability.js";
 import { evaluateDetailComputed } from "../detail.js";
 import { HTTPException } from "hono/http-exception";
-import { getAllowedSitesForUser, resolveAuthorizedSiteId } from "../utils/tenant.js";
+import { getAllowedSitesForUser, readProjectIdHeader, resolveAuthorizedSiteId } from "../utils/tenant.js";
 
 export class GlobalController {
   private global: GlobalConfig;
@@ -30,7 +30,7 @@ export class GlobalController {
   private checkTenantAccess(c: Context<DyrectedContext>): { ok: boolean; response?: any } {
     let siteId: string | undefined;
     try {
-      const hasSiteHeader = Boolean(c.req.header("X-Site-Id") || c.get("siteId"));
+      const hasSiteHeader = Boolean(readProjectIdHeader(c.req) || c.get("siteId"));
       const allowedSites = getAllowedSitesForUser(c.get("user"), c.get("authTokenPayload"));
       if (hasSiteHeader || (allowedSites && allowedSites.length > 0)) {
         siteId = resolveAuthorizedSiteId(c);

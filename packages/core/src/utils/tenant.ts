@@ -66,9 +66,40 @@ export function isSiteAuthorized(
   return allowedSites.includes(requestedSiteId);
 }
 
+/** Header that names the project (the isolated data set) a request is for. */
+export const PROJECT_ID_HEADER = "X-Project-Id";
+
+/** Original name for {@link PROJECT_ID_HEADER}. Both are accepted and mean the same thing. */
+export const LEGACY_SITE_ID_HEADER = "X-Site-Id";
+
+/**
+ * Header that names the tenant a cross-tenant role is acting as inside a
+ * project. It only matters when `admin.multiTenant` is set, and it is never
+ * read from the project header.
+ */
+export const TENANT_ID_HEADER = "X-Tenant-Id";
+
+type HeaderReader = { header(name: string): string | undefined } | undefined;
+
+/**
+ * Reads the project the client asked for: `X-Project-Id`, or `X-Site-Id` when
+ * only that is sent. When both are sent, `X-Project-Id` wins.
+ */
+export function readProjectIdHeader(req: HeaderReader): string | undefined {
+  if (typeof req?.header !== "function") return undefined;
+  return req.header(PROJECT_ID_HEADER) || req.header(LEGACY_SITE_ID_HEADER) || undefined;
+}
+
+/** Reads the tenant the client is acting as (`X-Tenant-Id`), or `undefined`. */
+export function readTenantIdHeader(req: HeaderReader): string | undefined {
+  if (typeof req?.header !== "function") return undefined;
+  return req.header(TENANT_ID_HEADER) || undefined;
+}
+
 /**
  * Resolves the authorized site ID for the current request.
- * Prioritizes `c.get("siteId")` (set upstream) and `X-Site-Id` header.
+ * Prioritizes `c.get("siteId")` (set upstream) and the `X-Project-Id` header
+ * (or its alias `X-Site-Id`).
  * Enforces that restricted users cannot spoof or access unauthorized site IDs.
  *
  * @throws HTTPException(403) if the user is not authorized for the requested site.
@@ -77,7 +108,7 @@ export function resolveAuthorizedSiteId(c: Context<DyrectedContext>): string {
   const user = typeof c.get === "function" ? (c.get("user") as Record<string, unknown> | undefined) : undefined;
   const tokenPayload = typeof c.get === "function" ? (c.get("authTokenPayload") as Record<string, unknown> | undefined) : undefined;
   const requestedSiteId =
-    (typeof c.req?.header === "function" ? c.req.header("X-Site-Id") : undefined) ||
+    readProjectIdHeader(c.req) ||
     (typeof c.get === "function" ? c.get("siteId") : undefined);
 
   const allowedSites = getAllowedSitesForUser(user, tokenPayload);

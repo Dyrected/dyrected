@@ -48,7 +48,7 @@ import { getRequestLogger } from "../observability.js";
 import { evaluateDetailComputed } from "../detail.js";
 import { RAGService } from "../services/rag/rag.service.js";
 import { HTTPException } from "hono/http-exception";
-import { getAllowedSitesForUser, resolveAuthorizedSiteId } from "../utils/tenant.js";
+import { getAllowedSitesForUser, readProjectIdHeader, readTenantIdHeader, resolveAuthorizedSiteId } from "../utils/tenant.js";
 import {
   applyTenantOnCreate as applyTenantPolicyOnCreate,
   checkTenantOnUpdate as checkTenantPolicyOnUpdate,
@@ -66,7 +66,7 @@ export class CollectionController {
   private checkTenantAccess(c: Context<DyrectedContext>): { ok: boolean; response?: any } {
     let siteId: string | undefined;
     try {
-      const hasSiteHeader = Boolean(c.req.header("X-Site-Id") || c.get("siteId"));
+      const hasSiteHeader = Boolean(readProjectIdHeader(c.req) || c.get("siteId"));
       const allowedSites = getAllowedSitesForUser(c.get("user"), c.get("authTokenPayload"));
       if (hasSiteHeader || (allowedSites && allowedSites.length > 0)) {
         siteId = resolveAuthorizedSiteId(c);
@@ -1011,7 +1011,7 @@ export class CollectionController {
       policy,
       data,
       user: c.get("user"),
-      selectedWorkspace: resolveAuthorizedSiteId(c),
+      selectedTenant: readTenantIdHeader(c.req),
     });
   }
 

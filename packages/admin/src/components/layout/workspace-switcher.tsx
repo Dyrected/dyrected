@@ -2,6 +2,7 @@ import React, { useState, lazy, Suspense } from "react";
 import { Building2, Check, ChevronsUpDown, Plus, RefreshCw } from "lucide-react";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDyrected } from "../../providers/dyrected-context";
+import { canActAcrossTenants } from "../../lib/multi-tenant";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,18 +25,26 @@ interface WorkspaceSwitcherProps {
 }
 
 export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
-  const { config, setSiteId, user, schemas, client } = useDyrected();
+  const { config, setSiteId, setTenantId, user, schemas, client } = useDyrected();
   const queryClient = useQueryClient();
   const isSyncingSchema = useIsFetching({ queryKey: ["schemas"] }) > 0;
-  const currentSiteId = config.siteId || "default";
+  // With `admin.multiTenant`, the switcher picks the tenant a cross-tenant
+  // role is acting as (sent as `X-Tenant-Id`). Without it, it picks the project
+  // (sent as `X-Project-Id`), as header-scoped apps always did.
+  const tenantMode = Boolean(schemas?.admin?.multiTenant);
+  const noun = tenantMode ? "Tenant" : "Project";
+  const selectedId = tenantMode ? config.tenantId : config.siteId;
+  const selectId = tenantMode ? setTenantId : setSiteId;
+  const currentSiteId = selectedId || "default";
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCustomInputOpen, setIsCustomInputOpen] = useState(false);
   const [customSiteInput, setCustomSiteInput] = useState("");
 
-  // Extract allowed sites from user object
-  const userAllowedSites: string[] | undefined = (() => {
+  // Extract allowed projects from the user object. A tenant is chosen by a
+  // cross-tenant role, so the project list does not apply in tenant mode.
+  const userAllowedSites: string[] | undefined = tenantMode ? undefined : (() => {
     const raw =
       (user as Record<string, unknown> | null)?.allowedSites ??
       (user as Record<string, unknown> | null)?.siteIds ??
@@ -95,7 +104,8 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
   });
 
   // If the app is single-tenant and has no multi-tenant indicators, hide the switcher entirely!
-  if (!isExplicitMultitenant) {
+  // People confined to one tenant have nothing to switch between.
+  if (!isExplicitMultitenant || (tenantMode && !canActAcrossTenants(schemas?.admin, user as Record<string, unknown> | null))) {
     return null;
   }
 
@@ -114,7 +124,7 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
       ...(userAllowedSites ?? []),
       ...configuredSites,
       ...dbSites.map((s) => s.id),
-      ...(config.siteId ? [config.siteId] : []),
+      ...(selectedId ? [selectedId] : []),
     ])
   );
 
@@ -122,7 +132,7 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
   const selectableSiteIds = isRestricted ? userAllowedSites! : allKnownSiteIds;
 
   const getSiteLabel = (site: string) => {
-    if (site === "default") return "Default Workspace";
+    if (site === "default") return tenantMode ? "No tenant selected" : "Default project";
     const found = dbSites.find((s) => s.id === site);
     if (found) return found.label;
     return site.charAt(0).toUpperCase() + site.slice(1);
@@ -131,13 +141,13 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
   const currentLabel = getSiteLabel(currentSiteId);
 
   const handleSelect = (site: string) => {
-    setSiteId(site === "default" ? undefined : site);
+    selectId(site === "default" ? undefined : site);
   };
 
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (customSiteInput.trim()) {
-      setSiteId(customSiteInput.trim());
+      selectId(customSiteInput.trim());
       setCustomSiteInput("");
       setIsCustomInputOpen(false);
     }
@@ -156,11 +166,11 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
       });
 
       if (newSiteId) {
-        setSiteId(newSiteId);
+        selectId(newSiteId);
       }
       setCreateDialogOpen(false);
     } catch (err: any) {
-      setCreateError(err?.message || "Failed to create workspace");
+      setCreateError(err?.message || `Failed to create ${noun.toLowerCase()}`);
     }
   };
 
@@ -172,7 +182,7 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
           ? "dy-flex dy-h-8 dy-w-8 dy-items-center dy-justify-center dy-rounded-md dy-border dy-border-border/60 dy-bg-muted/30 hover:dy-bg-accent hover:dy-text-accent-foreground dy-transition-colors"
           : "dy-flex dy-h-8 dy-w-full dy-items-center dy-justify-between dy-gap-2 dy-rounded-md dy-border dy-border-border/60 dy-bg-muted/30 dy-px-2.5 dy-py-1 dy-text-xs dy-font-medium hover:dy-bg-accent/60 dy-transition-colors"
       }
-      aria-label={`Workspace: ${currentLabel}`}
+      aria-label={`${noun}: ${currentLabel}`}
     >
       {collapsed ? (
         <Building2 className="dy-h-4 dy-w-4 dy-text-muted-foreground" />
@@ -197,7 +207,7 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
               <DropdownMenuTrigger asChild>{triggerButton}</DropdownMenuTrigger>
             </TooltipTrigger>
             <TooltipContent side="right" className="dy-text-xs">
-              Workspace: {currentLabel}
+              {noun}: {currentLabel}
             </TooltipContent>
           </Tooltip>
         ) : (
@@ -206,12 +216,12 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
 
         <DropdownMenuContent align="start" className="dy-w-56 dy-text-xs">
           <DropdownMenuLabel className="dy-text-[10px] dy-font-semibold dy-uppercase dy-tracking-wider dy-text-muted-foreground/70">
-            Workspaces
+            {noun}s
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
 
           {selectableSiteIds.map((site) => {
-            const isSelected = (site === "default" && !config.siteId) || site === config.siteId;
+            const isSelected = (site === "default" && !selectedId) || site === selectedId;
             return (
               <DropdownMenuItem
                 key={site}
@@ -228,7 +238,7 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
           })}
 
           <DropdownMenuSeparator />
-          {/* Refetches this workspace's schema, so collections and navigation
+          {/* Refetches the selected schema, so collections and navigation
               that changed on the server show up without a full reload. */}
           <DropdownMenuItem
             disabled={isSyncingSchema}
@@ -255,14 +265,14 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
                 >
                   <Plus className="dy-h-3.5 dy-w-3.5" />
                   <span>
-                    Add {workspaceCollection.labels?.singular || workspaceCollection.slug || "Workspace"}...
+                    Add {workspaceCollection.labels?.singular || workspaceCollection.slug || noun}...
                   </span>
                 </DropdownMenuItem>
               ) : isCustomInputOpen ? (
                 <form onSubmit={handleCustomSubmit} className="dy-p-1.5 dy-flex dy-items-center dy-gap-1">
                   <input
                     type="text"
-                    placeholder="site-id"
+                    placeholder={`${noun.toLowerCase()}-id`}
                     value={customSiteInput}
                     onChange={(e) => setCustomSiteInput(e.target.value)}
                     className="dy-h-7 dy-w-full dy-rounded dy-border dy-border-input dy-bg-background dy-px-2 dy-text-xs dy-outline-none focus:dy-ring-1 focus:dy-ring-primary"
@@ -284,7 +294,7 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
                   className="dy-flex dy-items-center dy-gap-2 dy-cursor-pointer dy-text-muted-foreground hover:dy-text-foreground"
                 >
                   <Plus className="dy-h-3.5 dy-w-3.5" />
-                  <span>Switch site ID...</span>
+                  <span>Switch {noun.toLowerCase()} ID...</span>
                 </DropdownMenuItem>
               )}
             </>
@@ -298,7 +308,7 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
           <DialogContent className="dy-max-w-xl dy-overflow-y-auto dy-max-h-[90vh]">
             <DialogHeader>
               <DialogTitle>
-                Create New {workspaceCollection.labels?.singular || workspaceCollection.slug || "Workspace"}
+                Create New {workspaceCollection.labels?.singular || workspaceCollection.slug || noun}
               </DialogTitle>
             </DialogHeader>
             {createError && (
@@ -316,7 +326,7 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
                   collection={workspaceCollection.slug}
                   fields={workspaceCollection.fields}
                   onSubmit={handleCreateWorkspace}
-                  submitLabel={`Create ${workspaceCollection.labels?.singular || "Workspace"}`}
+                  submitLabel={`Create ${workspaceCollection.labels?.singular || noun}`}
                 />
               </Suspense>
             </div>

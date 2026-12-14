@@ -4263,7 +4263,7 @@ export const references: readonly ReferenceEntry[] = [
       {
         "name": "getAuthHeaders",
         "signature": "getAuthHeaders(): Record<string, string>",
-        "description": "Returns the headers needed to authenticate raw `fetch()` calls made outside\nthe SDK client (e.g. streaming endpoints, dynamic options).  Includes the\nAuthorization bearer token (if set), x-api-key, and x-site-id."
+        "description": "Returns the headers needed to authenticate raw `fetch()` calls made outside\nthe SDK client (e.g. streaming endpoints, dynamic options).  Includes the\nAuthorization bearer token (if set), x-api-key, the project headers and x-tenant-id."
       },
       {
         "name": "getBaseUrl",
@@ -4449,7 +4449,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "",
-    "signature": "export interface DyrectedClientConfig {\n  baseUrl: string;\n  apiKey?: string;\n  siteId?: string;\n  headers?: Record<string, string>;\n  fetch?: typeof fetch;\n  /**\n   * Callback invoked when a 401 Unauthorized response is returned from an authenticated endpoint.\n   */\n  onAuthError?: (error: DyrectedError) => void;\n  /**\n   * Default relationship population depth applied to document reads\n   * (`find`, `findOne`, `global().get()`, and media listing) when a call\n   * does not pass its own `depth`. Defaults to `1`.\n   */\n  defaultDepth?: number;\n}",
+    "signature": "export interface DyrectedClientConfig {\n  baseUrl: string;\n  apiKey?: string;\n  /**\n   * The project (the isolated data set) every request is for. Sent as the\n   * `X-Project-Id` header. Leave it out when the API key or the address\n   * already identifies the project.\n   */\n  projectId?: string;\n  /**\n   * Alias for {@link DyrectedClientConfig.projectId}, kept so existing code\n   * keeps working. When both are set, `projectId` wins.\n   */\n  siteId?: string;\n  /**\n   * The tenant a cross-tenant role is acting as inside the project. Sent as\n   * the `X-Tenant-Id` header. Only used by apps that set `admin.multiTenant`;\n   * people confined to one tenant never need it.\n   */\n  tenantId?: string;\n  headers?: Record<string, string>;\n  fetch?: typeof fetch;\n  /**\n   * Callback invoked when a 401 Unauthorized response is returned from an authenticated endpoint.\n   */\n  onAuthError?: (error: DyrectedError) => void;\n  /**\n   * Default relationship population depth applied to document reads\n   * (`find`, `findOne`, `global().get()`, and media listing) when a call\n   * does not pass its own `depth`. Defaults to `1`.\n   */\n  defaultDepth?: number;\n}",
     "members": [
       {
         "name": "baseUrl",
@@ -4462,9 +4462,19 @@ export const references: readonly ReferenceEntry[] = [
         "description": ""
       },
       {
+        "name": "projectId",
+        "signature": "projectId?: string",
+        "description": "The project (the isolated data set) every request is for. Sent as the\n`X-Project-Id` header. Leave it out when the API key or the address\nalready identifies the project."
+      },
+      {
         "name": "siteId",
         "signature": "siteId?: string",
-        "description": ""
+        "description": "Alias for `DyrectedClientConfig.projectId`, kept so existing code\nkeeps working. When both are set, `projectId` wins."
+      },
+      {
+        "name": "tenantId",
+        "signature": "tenantId?: string",
+        "description": "The tenant a cross-tenant role is acting as inside the project. Sent as\nthe `X-Tenant-Id` header. Only used by apps that set `admin.multiTenant`;\npeople confined to one tenant never need it."
       },
       {
         "name": "headers",
