@@ -33,7 +33,7 @@ done
 | `operational-view-fixes` | admin | patch | #26 | Kanban Unassigned drop saves; calendar title uses `useAsTitle`; calendar shortcuts; calendar loads every record |
 | `admin-multi-tenancy` | core, admin | minor | #27 | `admin.multiTenant`: server stamps and guards the tenant on writes; admin hides the field, adds the workspace filter, bulk warning, Sync schema; fixes AI approve/reject for users with `allowedSites` |
 | `populate-respects-read-access` | core | patch | #29 | Populated relationships follow the related collection's `access.read` and field read rules |
-| `site-access-require-assignment` | core | minor | #30 | `siteAssignment.requireAssignment`: users with no site list are refused once a request names a site; the audit view checks `X-Site-Id` |
+| `site-access-require-assignment` | core | minor | #30 | `projectAssignment.requireAssignment`: users with no site list are refused once a request names a site; the audit view checks `X-Site-Id` |
 | `ai-proposals-respect-tenant-access` | core, db-sqlite | patch | #31 | Approved AI proposals can no longer edit or delete another tenant's record; SQLite binds dates as ISO strings |
 | `postgres-mysql-numbers-and-dates` | db-postgres, db-mysql | patch | #32 | Promoted `number` fields come back as numbers; MySQL `createdAt` and `updatedAt` come back as UTC |
 | `trash-works-with-tenant-filters` | core | patch | #33 | The trash works for collections whose `access.delete` is a tenant filter; empty trash purges only the caller's entries |
@@ -139,7 +139,7 @@ For a collection whose `access.delete` returns a tenant filter:
 
 ### Site access (`site-access-require-assignment`)
 
-With `siteAssignment: { requireAssignment: true, unrestrictedRoles: ["superadmin"] }`:
+With `projectAssignment: { requireAssignment: true, unrestrictedRoles: ["superadmin"] }`:
 
 - [ ] A user with no site list is refused (403) once a request names a site; the admin shows a clear message
 - [ ] A superadmin can still switch between sites

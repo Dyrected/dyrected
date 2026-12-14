@@ -174,11 +174,11 @@ If an unauthenticated request (or a consumer without access) tries to query `/ap
 
 By default, a signed-in user who has no site list (no `allowedSites`, `siteIds`, `siteAccess` or `siteId` on their record) is treated as a platform admin and can reach every site. That is handy for an owner account, but it also means that forgetting to fill in `allowedSites` for a new editor quietly gives them access to all of your sites.
 
-If you would rather grant that access on purpose, turn on `siteAssignment.requireAssignment`:
+If you would rather grant that access on purpose, turn on `projectAssignment.requireAssignment`:
 
 ```ts title="dyrected.config.ts"
 export default defineConfig({
-  siteAssignment: {
+  projectAssignment: {
     requireAssignment: true,
     // Roles that may still reach every site without a site list.
     unrestrictedRoles: ["superadmin"],

@@ -313,7 +313,7 @@ export class AIController {
       throw new HTTPException(403, { message: `Forbidden: Action "${actionId}" belongs to another site` });
     }
 
-    if (action.projectId && !isSiteAuthorized(user, tokenPayload, action.projectId, c.get("config").siteAssignment)) {
+    if (action.projectId && !isSiteAuthorized(user, tokenPayload, action.projectId, c.get("config").projectAssignment)) {
       throw new HTTPException(403, { message: `Forbidden: User is not authorized to execute actions for site "${action.projectId}"` });
     }
 
@@ -644,7 +644,7 @@ export class AIController {
       throw new HTTPException(403, { message: `Forbidden: Action "${actionId}" belongs to another site` });
     }
 
-    if (action.projectId && !isSiteAuthorized(user, tokenPayload, action.projectId, c.get("config").siteAssignment)) {
+    if (action.projectId && !isSiteAuthorized(user, tokenPayload, action.projectId, c.get("config").projectAssignment)) {
       throw new HTTPException(403, { message: `Forbidden: User is not authorized to reject actions for site "${action.projectId}"` });
     }
 

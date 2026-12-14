@@ -318,9 +318,9 @@ describe('Day 4 & Day 5 — Intent Routing, HITL Content Mutations & Audit Trail
         },
       );
 
-      describe('with siteAssignment.requireAssignment', () => {
+      describe('with projectAssignment.requireAssignment', () => {
         beforeEach(() => {
-          (mockConfig as any).siteAssignment = { requireAssignment: true, unrestrictedRoles: ['superadmin'] };
+          (mockConfig as any).projectAssignment = { requireAssignment: true, unrestrictedRoles: ['superadmin'] };
         });
 
         it.each(['executeAction', 'rejectAction'] as const)(
