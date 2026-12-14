@@ -5,6 +5,7 @@ import type {
   PaginatedResult,
 } from "../types/index.js";
 import { DefaultsService } from "./defaults.service.js";
+import { stripAuthSecrets } from "../utils/auth-secrets.js";
 import jexl from "jexl";
 
 export class PopulationService {
@@ -14,6 +15,15 @@ export class PopulationService {
   constructor(db: DatabaseAdapter, collections: CollectionConfig[]) {
     this.db = db;
     this.collections = collections;
+  }
+
+  /**
+   * A related document as it may be shown to a client. Auth collections hold
+   * credentials, so they are stripped here, in the one place every populated
+   * document passes through, rather than trusting each caller to remember.
+   */
+  private forClient<T>(collection: CollectionConfig, doc: T): T {
+    return collection.auth ? stripAuthSecrets(doc) : doc;
   }
 
   /**
@@ -64,7 +74,10 @@ export class PopulationService {
             // Join population consumes one depth level, matching relationship fields.
             const populatedDocs = await this.populate({
               data: result.docs.map((doc) =>
-                DefaultsService.apply(targetCollection.fields, doc),
+                DefaultsService.apply(
+                  targetCollection.fields,
+                  this.forClient(targetCollection, doc),
+                ),
               ),
               fields: targetCollection.fields,
               currentDepth: currentDepth + 1,
@@ -126,7 +139,7 @@ export class PopulationService {
 
               const docWithDefaults = DefaultsService.apply(
                 relatedCollection.fields,
-                doc,
+                this.forClient(relatedCollection, doc),
               );
               return this.populate({
                 data: docWithDefaults,
@@ -148,9 +161,9 @@ export class PopulationService {
 
           if (doc && typeof doc === "object") {
             const docWithDefaults = DefaultsService.apply(
-              relatedCollection.fields,
-              doc,
-            );
+                relatedCollection.fields,
+                this.forClient(relatedCollection, doc),
+              );
             populatedDoc[field.name] = await this.populate({
               data: docWithDefaults,
               fields: relatedCollection.fields,
@@ -180,9 +193,9 @@ export class PopulationService {
           });
           if (doc && typeof doc === "object") {
             const docWithDefaults = DefaultsService.apply(
-              relatedCollection.fields,
-              doc,
-            );
+                relatedCollection.fields,
+                this.forClient(relatedCollection, doc),
+              );
             const populatedDocValue = await this.populate({
               data: docWithDefaults,
               fields: relatedCollection.fields,

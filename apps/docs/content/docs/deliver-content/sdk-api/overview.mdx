@@ -215,33 +215,34 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 | <code>getSchemas</code> (required) |  |
 | <code>getAdminAuthConfig</code> (required) |  |
 | <code>exchangeAdminAuth</code> (required) |  |
-| <code>getPreference</code> (optional) |  |
-| <code>setPreference</code> (optional) |  |
-| <code>deletePreference</code> (optional) |  |
-| <code>getNavigation</code> (optional) | Fetches the dynamic runtime navigation tree compiled for the current user.  The tree is already pruned by &#96;access&#96; and narrowed by the role menu policy. When &#96;locked&#96; is true an administrator has enforced the menu for the user's role and it must not be extended from personal preferences.  Administrators can pass &#96;asRole&#96; to preview the menu another role receives (read-only). With &#96;raw: true&#96; the role policy is skipped, which lists every item the role could be given. Non-administrators get a 403 for &#96;asRole&#96;. |
-| <code>getNavigationBadges</code> (optional) | Fetches real-time badge counts and status for navigation items. |
+| <code>getPreference</code> (required) |  |
+| <code>setPreference</code> (required) |  |
+| <code>deletePreference</code> (required) |  |
+| <code>getNavigation</code> (required) | Fetches the dynamic runtime navigation tree compiled for the current user.  The tree is already pruned by &#96;access&#96; and narrowed by the role menu policy. When &#96;locked&#96; is true an administrator has enforced the menu for the user's role and it must not be extended from personal preferences.  Administrators can pass &#96;asRole&#96; to preview the menu another role receives (read-only). With &#96;raw: true&#96; the role policy is skipped, which lists every item the role could be given. Non-administrators get a 403 for &#96;asRole&#96;. |
+| <code>getNavigationBadges</code> (required) | Fetches real-time badge counts and status for navigation items. |
 | <code>getPreviewData</code> (required) | Fetch draft data for a specific preview token. Used in "token" preview mode. |
-| <code>createPreviewToken</code> (optional) | Mint a short-lived preview token that carries the current (unsaved) draft data. Used by the Admin in &#96;previewMode: "token"&#96; to hand draft content to a server-rendered frontend that cannot receive it over &#96;postMessage&#96;.  Requires an authenticated request (the Admin is logged in). |
-| <code>ai</code> (optional) | AI Assistant methods for managing threads, messaging, human-in-the-loop action approvals, semantic RAG search, and AI chat. |
+| <code>createPreviewToken</code> (required) | Mint a short-lived preview token that carries the current (unsaved) draft data. Used by the Admin in &#96;previewMode: "token"&#96; to hand draft content to a server-rendered frontend that cannot receive it over &#96;postMessage&#96;.  Requires an authenticated request (the Admin is logged in). |
+| <code>ai</code> (required) | AI Assistant methods for managing threads, messaging, human-in-the-loop action approvals, semantic RAG search, and AI chat. |
 | <code>find</code> (required) |  |
 | <code>collection</code> (required) | Returns a fluent query builder for a collection. |
 | <code>global</code> (required) | Access a global by its slug with a fluent builder. |
-| <code>trash</code> (optional) | Access trash operations, either collection-scoped or globally. |
-| <code>findOne</code> (optional) |  |
+| <code>trash</code> (required) | Access trash operations, either collection-scoped or globally. |
+| <code>findOne</code> (required) |  |
 | <code>create</code> (required) |  |
 | <code>update</code> (required) |  |
-| <code>delete</code> (optional) |  |
+| <code>delete</code> (required) |  |
 | <code>transition</code> (required) | Perform a workflow transition on a document.  Sends &#96;POST /api/collections/:collection/:id/transitions/:transition&#96;. Requires the client to have a valid bearer token set via &#96;setToken()&#96;. |
-| <code>workflowHistory</code> (optional) | Fetch the workflow history for a document.  Sends &#96;GET /api/collections/:collection/:id/workflow-history&#96;. |
+| <code>workflowHistory</code> (required) | Fetch the workflow history for a document.  Sends &#96;GET /api/collections/:collection/:id/workflow-history&#96;. |
 | <code>audit</code> (required) | Fetch audit entries across every audited collection the current caller can read.  Sends &#96;GET /api/audit&#96;. |
 | <code>collectionAudit</code> (required) | Fetch audit entries for a single collection.  Sends &#96;GET /api/collections/:collection/__audit&#96;. |
-| <code>deleteMany</code> (optional) |  |
-| <code>getGlobal</code> (optional) |  |
+| <code>deleteMany</code> (required) |  |
+| <code>getGlobal</code> (required) |  |
 | <code>updateGlobal</code> (required) |  |
+| <code>replaceGlobal</code> (required) |  |
 | <code>listMedia</code> (required) |  |
 | <code>listFolders</code> (required) | List all media folders in an upload-enabled collection. |
-| <code>createFolder</code> (optional) | Create a new media folder in an upload-enabled collection. |
-| <code>updateFolder</code> (optional) | Update an existing media folder in an upload-enabled collection. |
+| <code>createFolder</code> (required) | Create a new media folder in an upload-enabled collection. |
+| <code>updateFolder</code> (required) | Update an existing media folder in an upload-enabled collection. |
 | <code>deleteFolder</code> (required) | Delete a media folder from an upload-enabled collection. |
 | <code>uploadMedia</code> (required) |  |
 | <code>replaceMedia</code> (required) | Replace the underlying file of an existing media document in-place without creating a duplicate record. |
@@ -295,7 +296,7 @@ export class DyrectedError extends Error {
 | Option | Description |
 | --- | --- |
 | <code>statusCode</code> (required) |  |
-| <code>errors</code> (optional) |  |
+| <code>errors</code> (required) |  |
 
 
 ## getPreviewToken
@@ -948,13 +949,13 @@ export interface TrashOperations {
 
 | Option | Description |
 | --- | --- |
-| <code>list</code> (optional) |  |
+| <code>list</code> (required) |  |
 | <code>get</code> (required) |  |
-| <code>restore</code> (optional) |  |
+| <code>restore</code> (required) |  |
 | <code>restoreMany</code> (required) |  |
-| <code>keep</code> (optional) |  |
+| <code>keep</code> (required) |  |
 | <code>purge</code> (required) |  |
-| <code>empty</code> (optional) |  |
+| <code>empty</code> (required) |  |
 
 
 ## TrashRestoreOptions

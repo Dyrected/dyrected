@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { stripAuthSecrets } from "../utils/auth-secrets.js";
 import {
   InvalidActionUrlError,
   appendQueryParam,
@@ -77,12 +78,7 @@ export class AuthController {
   }
 
   private sanitizeUser(user: Record<string, unknown>) {
-    const {
-      password: _password,
-      loginAttempts: _loginAttempts,
-      lockedUntil: _lockedUntil,
-      ...safeUser
-    } = user;
+    const safeUser = stripAuthSecrets(user);
 
     const roles = resolveUserRoles(safeUser);
     const role =
@@ -344,11 +340,18 @@ export class AuthController {
       }
     }
 
-    const hasRoleField = this.collection.fields?.some((f) => f.name === "role");
-    const hasRolesField = this.collection.fields?.some((f) => f.name === "roles");
-    const rolePayload = hasRoleField && !hasRolesField
-      ? { role: initialRole }
-      : { roles: [initialRole] };
+    // Store the role in the shape the collection's own field expects: a
+    // `hasMany` select holds an array, a single-value select holds a string.
+    // (Access rules read both shapes, but the admin's select input shows an
+    // array value as empty.) With no roles field at all, keep the array.
+    const roleField = this.collection.fields?.find((f) => f.name === "role");
+    const rolesField2 = this.collection.fields?.find((f) => f.name === "roles");
+    const rolePayload =
+      roleField && !rolesField2
+        ? { role: initialRole }
+        : rolesField2 && !(rolesField2 as { hasMany?: boolean }).hasMany
+          ? { roles: initialRole }
+          : { roles: [initialRole] };
 
     const hashedPassword = await hashPassword(body.password);
     const user = await db.create({

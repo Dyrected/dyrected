@@ -1675,7 +1675,6 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
         (!res || isFunctionallyEmpty(res)) &&
         !isFunctionallyEmpty(initialData)
       ) {
-        console.log("[getGlobal] We are seeding", res);
         this.request(`/api/globals/${slug}/seed`, {
           method: "POST",
           body: JSON.stringify({ data: initialData }),
@@ -1709,12 +1708,55 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
     }
   }
 
+  /**
+   * Changes some fields of a global and leaves the rest alone.
+   *
+   * Sends `PATCH`. Fields you include are written (send `null` to clear one);
+   * fields you leave out keep their stored value. Use {@link replaceGlobal}
+   * when you want the whole document replaced.
+   *
+   * @example
+   * ```ts
+   * // Only the logo changes; siteName, tagline and the rest are kept.
+   * await client.updateGlobal("settings", { logo: "/media/new-logo.png" });
+   * ```
+   *
+   * @param slug The global's slug.
+   * @param data The fields to change.
+   * @returns The whole global after the update.
+   */
   async updateGlobal<T = UnknownRecord>(
     slug: string,
     data: Partial<T>,
   ): Promise<T> {
     return this.request(`/api/globals/${slug}`, {
       method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  /**
+   * Replaces a global's whole document.
+   *
+   * Sends `PUT`. Every field you leave out is removed, except fields your
+   * account is not allowed to write, which are kept. Use {@link updateGlobal}
+   * to change a few fields.
+   *
+   * @example
+   * ```ts
+   * await client.replaceGlobal("settings", { siteName: "Acme", tagline: "Hi" });
+   * ```
+   *
+   * @param slug The global's slug.
+   * @param data The complete new document.
+   * @returns The global after the replacement.
+   */
+  async replaceGlobal<T = UnknownRecord>(
+    slug: string,
+    data: T,
+  ): Promise<T> {
+    return this.request(`/api/globals/${slug}`, {
+      method: "PUT",
       body: JSON.stringify(data),
     });
   }

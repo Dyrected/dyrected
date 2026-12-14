@@ -486,9 +486,12 @@ export class AIController {
         snapshotAfter = restoreRes.restoredDoc;
         rollbackPayload = { id: snapshotAfter?.id };
       } else if (action.type === "updateGlobal") {
+        // The AI proposes only the fields it wants to change; `updateGlobal`
+        // replaces the document, so merge against the current one first.
+        const currentGlobal = await db.getGlobal({ slug: action.targetGlobal! });
         snapshotAfter = await db.updateGlobal({
           slug: action.targetGlobal!,
-          data: action.proposedData,
+          data: { ...currentGlobal, ...action.proposedData },
         });
         rollbackPayload = action.beforeSnapshot;
       }

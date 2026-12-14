@@ -31,7 +31,23 @@ function isNumericOp(val: any): val is { increment?: number; decrement?: number 
 }
 
 export interface PostgresAdapterConfig {
+  /** Connection string, e.g. `postgres://user:pass@host:5432/db`. */
   url: string;
+  /**
+   * Extra options passed to the underlying `postgres` client (pool size, SSL,
+   * `onnotice`, and so on). Dyrected silences server notices by default, such
+   * as "relation already exists, skipping" from `CREATE ... IF NOT EXISTS`
+   * during startup; pass your own `onnotice` to see them.
+   *
+   * @example
+   * ```ts
+   * postgresAdapter({
+   *   url: process.env.DATABASE_URL!,
+   *   postgres: { max: 5, ssl: "require" },
+   * })
+   * ```
+   */
+  postgres?: postgres.Options<Record<string, postgres.PostgresType>>;
 }
 
 type SharedPostgresClient = {
@@ -118,7 +134,11 @@ export class PostgresAdapter implements DatabaseAdapter {
 
     if (dbName && defaultUrl) {
       try {
-        const tempSql = postgres(defaultUrl, { max: 1 });
+        const tempSql = postgres(defaultUrl, {
+          onnotice: () => {},
+          ...this.config.postgres,
+          max: 1,
+        });
         const exists = await tempSql`
           SELECT 1 FROM pg_database WHERE datname = ${dbName}
         `;
@@ -140,7 +160,10 @@ export class PostgresAdapter implements DatabaseAdapter {
       }
     }
 
-      const sql = postgres(this.config.url);
+      const sql = postgres(this.config.url, {
+        onnotice: () => {},
+        ...this.config.postgres,
+      });
       await this.initInternalTables(sql);
       return sql;
     })();

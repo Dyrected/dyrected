@@ -8,6 +8,19 @@ export interface CloudinaryStorageConfig {
   folder?: string;
 }
 
+type CloudinaryResourceType = 'image' | 'video' | 'raw';
+const RESOURCE_TYPES: CloudinaryResourceType[] = ['image', 'video', 'raw'];
+
+/** Which Cloudinary bucket `resource_type: 'auto'` puts a file of this MIME type in. */
+function resourceTypeForMime(mimeType?: string): CloudinaryResourceType {
+  if (!mimeType) return 'image';
+  // Cloudinary treats PDFs as images (they can be rasterised), and audio as video.
+  if (mimeType === 'application/pdf') return 'image';
+  if (mimeType.startsWith('image/')) return 'image';
+  if (mimeType.startsWith('video/') || mimeType.startsWith('audio/')) return 'video';
+  return 'raw';
+}
+
 export class CloudinaryStorageAdapter implements StorageAdapter {
   constructor(private config: CloudinaryStorageConfig) {
     cloudinary.config({
@@ -72,8 +85,27 @@ export class CloudinaryStorageAdapter implements StorageAdapter {
     });
   }
 
-  async delete(args: { filename: string }): Promise<void> {
-    await cloudinary.uploader.destroy(args.filename);
+  /**
+   * Cloudinary stores images, videos and raw files separately, and `destroy`
+   * only looks in one of them (`image` by default). The stored MIME type picks
+   * the likely one first; if Cloudinary reports "not found" the others are
+   * tried, so a file is never left behind in a different bucket.
+   */
+  async delete(args: { filename: string; mimeType?: string }): Promise<void> {
+    const preferred = resourceTypeForMime(args.mimeType);
+    const order: CloudinaryResourceType[] = [
+      preferred,
+      ...RESOURCE_TYPES.filter((type) => type !== preferred),
+    ];
+
+    for (const resourceType of order) {
+      const response = await cloudinary.uploader.destroy(args.filename, {
+        resource_type: resourceType,
+        invalidate: true,
+      });
+      if (response?.result === 'ok') return;
+    }
+    // Every type answered "not found": the file is already gone.
   }
 
   getURL(args: { filename: string; transform?: ImageTransformOptions }): string {

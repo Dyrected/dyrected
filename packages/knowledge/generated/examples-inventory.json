@@ -247,16 +247,16 @@
   {
     "id": "/deliver-content/rest-api/overview#example-3",
     "page": "/deliver-content/rest-api/overview",
-    "language": "bash",
-    "classification": "command",
-    "validation": "Command example; package and CLI names are inventoried"
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
   },
   {
     "id": "/deliver-content/rest-api/overview#example-4",
     "page": "/deliver-content/rest-api/overview",
-    "language": "bash",
-    "classification": "command",
-    "validation": "Command example; package and CLI names are inventoried"
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
   },
   {
     "id": "/deliver-content/rest-api/overview#example-5",
@@ -302,6 +302,41 @@
   },
   {
     "id": "/deliver-content/rest-api/overview#example-11",
+    "page": "/deliver-content/rest-api/overview",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-12",
+    "page": "/deliver-content/rest-api/overview",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-13",
+    "page": "/deliver-content/rest-api/overview",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-14",
+    "page": "/deliver-content/rest-api/overview",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-15",
+    "page": "/deliver-content/rest-api/overview",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-16",
     "page": "/deliver-content/rest-api/overview",
     "language": "bash",
     "classification": "command",
@@ -1282,6 +1317,20 @@
   },
   {
     "id": "/deployment-and-operations/infrastructure/database/postgres#example-2",
+    "page": "/deployment-and-operations/infrastructure/database/postgres",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/infrastructure/database/postgres#example-3",
+    "page": "/deployment-and-operations/infrastructure/database/postgres",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/infrastructure/database/postgres#example-4",
     "page": "/deployment-and-operations/infrastructure/database/postgres",
     "language": "ts",
     "classification": "syntax-checked",
@@ -5059,6 +5108,13 @@
     "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/configuration/globals#example-5",
+    "page": "/model-content/configuration/globals",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/model-content/configuration/overview#example-1",

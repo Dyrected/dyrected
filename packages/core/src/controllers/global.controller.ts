@@ -93,11 +93,7 @@ export class GlobalController {
         msg: "Auto-seeding global from config.initialData",
         global: this.global.slug,
       });
-      await db.updateGlobal({
-        slug: this.global.slug,
-        data: this.global.initialData,
-      });
-      data = this.global.initialData as Record<string, unknown>;
+      data = await this.seedGlobal(c, this.global.initialData);
     }
 
     const canRead = await resolveBooleanAccess(
@@ -239,7 +235,37 @@ export class GlobalController {
       path: `global:${this.global.slug}.hooks.beforeChange`,
     });
 
-    const updated = await db.updateGlobal({ slug: this.global.slug, data });
+    // The adapter contract is "create or replace", so the controller decides
+    // what gets stored. PATCH (the default) merges the body into the stored
+    // document at the top level; PUT, or `patchMode: "replace"`, replaces it.
+    const replace =
+      c.req.method === "PUT" || this.global.patchMode === "replace";
+    let toStore: Record<string, unknown>;
+    if (replace) {
+      // A replace must not wipe fields this caller is not allowed to write.
+      const writable = await applyFieldWriteAccess(
+        {
+          config,
+          fields: this.global.fields,
+          user,
+          req: toHookRequestContext(c.req),
+          doc: originalDoc,
+          data: originalDoc,
+        },
+        originalDoc,
+      );
+      const protectedFields = Object.fromEntries(
+        Object.entries(originalDoc).filter(([key]) => !(key in writable)),
+      );
+      toStore = { ...data, ...protectedFields };
+    } else {
+      toStore = { ...originalDoc, ...data };
+    }
+
+    const updated = await db.updateGlobal({
+      slug: this.global.slug,
+      data: toStore,
+    });
 
     // Run afterChange global hooks (full db access)
     await runCollectionHooks(
@@ -285,31 +311,119 @@ export class GlobalController {
     return c.json(accessibleDoc);
   }
 
+  /**
+   * Stores `initialData` through the normal update pipeline, as the system:
+   * defaults, field and global `beforeChange` hooks, and `afterChange` hooks
+   * all run. Per-request access is NOT evaluated here; callers acting for a
+   * request must check `update` access first.
+   */
+  private async seedGlobal(
+    c: Context<DyrectedContext>,
+    initialData: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const config = c.get("config");
+    const db = config.db!;
+    const readonlyDb = createReadonlyDb(db);
+    const user = c.get("user");
+    const originalDoc = (await db.getGlobal({ slug: this.global.slug })) || {};
+
+    let data = DefaultsService.apply(this.global.fields, { ...initialData });
+    data = await executeFieldBeforeChange(
+      this.global.fields,
+      data,
+      originalDoc,
+      user,
+      readonlyDb,
+    );
+    data = await runCollectionHooks(
+      this.global.hooks?.beforeChange,
+      {
+        data,
+        doc: originalDoc,
+        req: c.req,
+        user,
+        operation: "update",
+        db: readonlyDb,
+      },
+      {
+        surface: "global.beforeChange",
+        path: `global:${this.global.slug}.hooks.beforeChange`,
+      },
+    );
+
+    const stored = await db.updateGlobal({ slug: this.global.slug, data });
+
+    await runCollectionHooks(
+      this.global.hooks?.afterChange,
+      {
+        doc: stored,
+        previousDoc: originalDoc,
+        user,
+        req: c.req,
+        operation: "update",
+        db,
+      },
+      { isolated: true },
+    );
+    return stored;
+  }
+
+  /**
+   * `POST /api/globals/:slug/seed` — stores the given document, but only when
+   * the global is still empty. Requires `update` access.
+   */
   async seed(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
     const config = c.get("config");
     const db = config.db;
     if (!db) return c.json({ message: "Database not configured" }, 500);
 
-    const body = await c.req.json();
-    const initialData = body.data;
-
-    if (!initialData) {
-      return c.json({ message: "Invalid initial data" }, 400);
+    const body = await c.req.json().catch(() => null);
+    const initialData = body?.data;
+    if (
+      initialData === null ||
+      typeof initialData !== "object" ||
+      Array.isArray(initialData)
+    ) {
+      return c.json(
+        { error: true, message: "`data` must be an object." },
+        400,
+      );
     }
 
-    // Check if functionally empty
-    const existing = await db.getGlobal({ slug: this.global.slug });
-    if (existing && !isFunctionallyEmpty(existing)) {
+    const existing = (await db.getGlobal({ slug: this.global.slug })) || {};
+    const canUpdate = await resolveBooleanAccess(
+      config,
+      this.global.access?.update,
+      {
+        user: c.get("user"),
+        req: toHookRequestContext(c.req),
+        doc: existing,
+        data: initialData,
+      },
+    );
+    if (!canUpdate) {
+      return c.json(
+        {
+          error: true,
+          message: `Access denied: update on ${this.global.slug}`,
+        },
+        403,
+      );
+    }
+
+    if (!isFunctionallyEmpty(existing)) {
       return c.json({ message: "Global is not empty, skipping seed" });
     }
 
     getRequestLogger(c, "global").info({
-      msg: "Auto-seeding global",
+      msg: "Seeding global",
       global: this.global.slug,
     });
-    await db.updateGlobal({ slug: this.global.slug, data: initialData });
-
-    return c.json({ message: "Seed successful", data: initialData }, 201);
+    const stored = await this.seedGlobal(c, initialData);
+    return c.json({ message: "Seed successful", data: stored }, 201);
   }
 }
 

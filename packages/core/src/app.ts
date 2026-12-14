@@ -10,6 +10,7 @@ import { normalizeConfig } from './utils/config.js';
 import { optionalAuth } from './middleware/auth.js';
 import { createRateLimitMiddleware } from './middleware/rate-limit.js';
 import { warnAboutOpenAccess } from './utils/access-audit.js';
+import { DuplicateKeyError } from './utils/errors.js';
 import {
   attachRequestMetrics,
   bindObservabilityRuntime,
@@ -229,6 +230,23 @@ export async function createDyrectedApp(rawConfig: DyrectedConfig | any) {
     // own HTTP status (see `DyrectedError` in utils/errors.js). Honor it so a
     // `throw new ValidationError(...)` in a beforeChange hook answers 400
     // instead of 500. Anything else stays a 500.
+    // A unique-constraint violation answers 409 with the field that collided,
+    // so clients can show it next to the input. The adapter's own message names
+    // tables and constraints, so it is replaced with one an editor can read.
+    if (err instanceof DuplicateKeyError) {
+      const field = err.field && !err.field.includes(",") ? err.field : undefined;
+      return c.json(
+        {
+          error: true,
+          code: "UNIQUE",
+          ...(field ? { field } : {}),
+          message: field
+            ? `Another document already uses this ${field}. Choose a different value.`
+            : "Another document already uses one of these values. Choose a different value.",
+        },
+        409,
+      );
+    }
     const statusCode = (err as { statusCode?: unknown }).statusCode;
     const status =
       typeof statusCode === "number" && Number.isInteger(statusCode) && statusCode >= 400 && statusCode <= 599

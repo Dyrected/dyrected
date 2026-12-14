@@ -872,7 +872,34 @@ const response = await fetch(`/api/collections/posts?${query}`)
 
 `search` runs on the backend against the collection's configured searchable fields, then combines with `where` using `AND`. That keeps free-text search aligned with access control, pagination, and any structured filters you already apply.
 
-Operators include `equals`, `not_equals`, `contains`, `starts_with`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, and `exists`. List responses use a shared pagination envelope with `docs`, `total`, `limit`, `page`, `totalPages`, `hasNextPage`, and `hasPrevPage`. Note that the `limit` parameter is capped at `100` for list operations to ensure performance and reliability.
+Operators include `equals`, `not_equals`, `contains`, `starts_with`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, and `exists`.
+
+### Writing `where` in the URL
+
+If you are calling the API by hand, or from a tool that builds query strings for you, the bracket form is easier to type than encoded JSON. These two requests ask for the same thing:
+
+```text
+GET /api/collections/pages?where={"slug":{"equals":"home"}}
+GET /api/collections/pages?where[slug][equals]=home
+```
+
+Combine conditions by adding more keys, and write `or` and `and` as numbered lists:
+
+```text
+GET /api/collections/pages?where[status][equals]=published&where[or][0][slug][equals]=home&where[or][1][slug][equals]=about
+```
+
+A few details about the bracket form:
+
+- Every value arrives as text. Dyrected turns `exists` values into `true` or `false`, and turns `gt`, `gte`, `lt`, and `lte` values into numbers when they look like numbers. For any other type, use the JSON form.
+- `in` and `not_in` take a comma-separated list (`where[status][in]=draft,live`) or repeated brackets (`where[status][in][]=draft&where[status][in][]=live`).
+- Use one spelling per request. Mixing `where=...` with `where[...]` is rejected.
+
+If the filter can't be read at all, such as broken JSON or an unbalanced bracket, the API answers `400` with `code: "INVALID_WHERE"` instead of ignoring the filter and returning every document. A filter on a field that doesn't exist, or that is marked `admin.filterable: false`, is dropped rather than rejected, so if a list comes back longer than you expected, check the field name first.
+
+### Pagination
+
+List responses use a shared pagination envelope with `docs`, `total`, `limit`, `page`, `totalPages`, `hasNextPage`, and `hasPrevPage`. Note that the `limit` parameter is capped at `100` for list operations to ensure performance and reliability.
 
 ## Collection aggregations
 
@@ -962,9 +989,56 @@ curl -X DELETE https://example.com/api/collections/media/delete-many \
   }'
 ```
 
+## Updating and seeding globals
+
+A global is a single document, and there are two ways to write it. Pick by whether you want to change a few fields or send the whole thing:
+
+| Request | What it does |
+|---|---|
+| `PATCH /api/globals/:slug` | Merges the body into the stored document. Fields you leave out keep their value. Send `null` to clear one. |
+| `PUT /api/globals/:slug` | Replaces the whole document. Fields you leave out are removed. |
+
+```bash
+# Changes the logo only; siteName, tagline, and the rest stay as they were.
+curl -X PATCH https://example.com/api/globals/settings \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: your-api-key" \
+  -d '{ "logo": "/media/new-logo.png" }'
+```
+
+Both respect the global's `access.update` rule. Fields the caller isn't allowed to write (a field-level `access.update` rule) are never changed or removed, not even by `PUT`.
+
+If an older integration relied on `PATCH` replacing the document, set `patchMode: "replace"` on that global to keep the old behavior while you move it to `PUT`. See [Globals](https://docs.dyrected.com/docs/self-hosted/model-content/configuration/globals).
+
+### Seeding
+
+To fill an empty collection or global from a script, post the starting content to its `seed` route. It needs the same access as creating (collections) or updating (globals), and it does nothing once content exists:
+
+```bash
+curl -X POST https://example.com/api/collections/categories/seed \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: your-api-key" \
+  -d '{ "data": [{ "name": "News", "slug": "news" }, { "name": "Guides", "slug": "guides" }] }'
+```
+
+Collections take an array in `data`; globals take an object: `POST /api/globals/:slug/seed` with `{ "data": { "siteName": "My site" } }`. A successful seed answers `201`. If the collection or global already has content you get `200` and nothing is changed. Seeded documents go through the normal create pipeline, so defaults and hooks run.
+
 ## Error responses
 
 Use HTTP status codes as the primary error category: invalid input (`400`), missing credentials (`401`), denied access (`403`), missing resources (`404`), conflicts (`409`), oversized uploads (`413`), and unexpected failures (`500`). Do not blindly retry validation or authorization failures.
+
+A `409` caused by a value that must be unique carries the field that collided, so you can show the message next to the right input:
+
+```json
+{
+  "error": true,
+  "code": "UNIQUE",
+  "field": "slug",
+  "message": "Another document already uses this slug. Choose a different value."
+}
+```
+
+`field` is left out when the database doesn't say which field collided, for example with a multi-field index. The message never includes database or table names.
 
 ## OpenAPI schema access
 
@@ -1015,6 +1089,7 @@ The table below is generated from a representative maximal configuration so it c
 | PATCH | `/api/collections/guest-responses/{id}` | Update Guest response | Required |
 | POST | `/api/collections/guest-responses/aggregate` | Aggregate Guest Responses | Required |
 | DELETE | `/api/collections/guest-responses/delete-many` | Delete multiple Guest Responses | Required |
+| POST | `/api/collections/guest-responses/seed` | Seed Guest Responses | Required |
 | GET | `/api/collections/media` | Find Media | Required |
 | POST | `/api/collections/media` | Create Media item | Required |
 | DELETE | `/api/collections/media/{id}` | Delete Media item | Required |
@@ -1025,6 +1100,7 @@ The table below is generated from a representative maximal configuration so it c
 | GET | `/api/collections/media/media` | List Media | Required |
 | POST | `/api/collections/media/media` | Upload Media item | Required |
 | GET | `/api/collections/media/media/{filename}` | Serve Media item bytes | Public |
+| POST | `/api/collections/media/seed` | Seed Media | Required |
 | GET | `/api/collections/posts` | Find Posts | Required |
 | POST | `/api/collections/posts` | Create Post | Required |
 | GET | `/api/collections/posts/__audit` | Get Post audit entries | Required |
@@ -1035,6 +1111,7 @@ The table below is generated from a representative maximal configuration so it c
 | GET | `/api/collections/posts/{id}/workflow-history` | Get Post workflow history | Required |
 | POST | `/api/collections/posts/aggregate` | Aggregate Posts | Required |
 | DELETE | `/api/collections/posts/delete-many` | Delete multiple Posts | Required |
+| POST | `/api/collections/posts/seed` | Seed Posts | Required |
 | GET | `/api/collections/users` | Find Users | Required |
 | POST | `/api/collections/users` | Create User | Required |
 | DELETE | `/api/collections/users/{id}` | Delete User | Required |
@@ -1053,11 +1130,14 @@ The table below is generated from a representative maximal configuration so it c
 | GET | `/api/collections/users/me` | Get the current User | Required |
 | POST | `/api/collections/users/refresh-token` | Refresh an authentication token | Required |
 | POST | `/api/collections/users/reset-password` | Reset a password | Public |
+| POST | `/api/collections/users/seed` | Seed Users | Required |
 | GET | `/api/collections/users/tokens/verify` | Verify an invite or password reset token | Required |
 | GET | `/api/docs` | Open interactive API documentation | Public |
 | GET | `/api/dyrected/options/{collection}/{field}` | Resolve dynamic field options | Required |
 | GET | `/api/globals/settings` | Get Site settings | Required |
 | PATCH | `/api/globals/settings` | Update Site settings | Required |
+| PUT | `/api/globals/settings` | Replace Site settings | Required |
+| POST | `/api/globals/settings/seed` | Seed Site settings | Required |
 | GET | `/api/media/{filename}` | Serve a stored file | Public |
 | GET | `/api/openapi.json` | Get the OpenAPI specification | Public |
 | GET | `/api/preferences/{key}` | Get an authenticated user preference | Required |
@@ -1687,33 +1767,34 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 | <code>getSchemas</code> (required) |  |
 | <code>getAdminAuthConfig</code> (required) |  |
 | <code>exchangeAdminAuth</code> (required) |  |
-| <code>getPreference</code> (optional) |  |
-| <code>setPreference</code> (optional) |  |
-| <code>deletePreference</code> (optional) |  |
-| <code>getNavigation</code> (optional) | Fetches the dynamic runtime navigation tree compiled for the current user.  The tree is already pruned by &#96;access&#96; and narrowed by the role menu policy. When &#96;locked&#96; is true an administrator has enforced the menu for the user's role and it must not be extended from personal preferences.  Administrators can pass &#96;asRole&#96; to preview the menu another role receives (read-only). With &#96;raw: true&#96; the role policy is skipped, which lists every item the role could be given. Non-administrators get a 403 for &#96;asRole&#96;. |
-| <code>getNavigationBadges</code> (optional) | Fetches real-time badge counts and status for navigation items. |
+| <code>getPreference</code> (required) |  |
+| <code>setPreference</code> (required) |  |
+| <code>deletePreference</code> (required) |  |
+| <code>getNavigation</code> (required) | Fetches the dynamic runtime navigation tree compiled for the current user.  The tree is already pruned by &#96;access&#96; and narrowed by the role menu policy. When &#96;locked&#96; is true an administrator has enforced the menu for the user's role and it must not be extended from personal preferences.  Administrators can pass &#96;asRole&#96; to preview the menu another role receives (read-only). With &#96;raw: true&#96; the role policy is skipped, which lists every item the role could be given. Non-administrators get a 403 for &#96;asRole&#96;. |
+| <code>getNavigationBadges</code> (required) | Fetches real-time badge counts and status for navigation items. |
 | <code>getPreviewData</code> (required) | Fetch draft data for a specific preview token. Used in "token" preview mode. |
-| <code>createPreviewToken</code> (optional) | Mint a short-lived preview token that carries the current (unsaved) draft data. Used by the Admin in &#96;previewMode: "token"&#96; to hand draft content to a server-rendered frontend that cannot receive it over &#96;postMessage&#96;.  Requires an authenticated request (the Admin is logged in). |
-| <code>ai</code> (optional) | AI Assistant methods for managing threads, messaging, human-in-the-loop action approvals, semantic RAG search, and AI chat. |
+| <code>createPreviewToken</code> (required) | Mint a short-lived preview token that carries the current (unsaved) draft data. Used by the Admin in &#96;previewMode: "token"&#96; to hand draft content to a server-rendered frontend that cannot receive it over &#96;postMessage&#96;.  Requires an authenticated request (the Admin is logged in). |
+| <code>ai</code> (required) | AI Assistant methods for managing threads, messaging, human-in-the-loop action approvals, semantic RAG search, and AI chat. |
 | <code>find</code> (required) |  |
 | <code>collection</code> (required) | Returns a fluent query builder for a collection. |
 | <code>global</code> (required) | Access a global by its slug with a fluent builder. |
-| <code>trash</code> (optional) | Access trash operations, either collection-scoped or globally. |
-| <code>findOne</code> (optional) |  |
+| <code>trash</code> (required) | Access trash operations, either collection-scoped or globally. |
+| <code>findOne</code> (required) |  |
 | <code>create</code> (required) |  |
 | <code>update</code> (required) |  |
-| <code>delete</code> (optional) |  |
+| <code>delete</code> (required) |  |
 | <code>transition</code> (required) | Perform a workflow transition on a document.  Sends &#96;POST /api/collections/:collection/:id/transitions/:transition&#96;. Requires the client to have a valid bearer token set via &#96;setToken()&#96;. |
-| <code>workflowHistory</code> (optional) | Fetch the workflow history for a document.  Sends &#96;GET /api/collections/:collection/:id/workflow-history&#96;. |
+| <code>workflowHistory</code> (required) | Fetch the workflow history for a document.  Sends &#96;GET /api/collections/:collection/:id/workflow-history&#96;. |
 | <code>audit</code> (required) | Fetch audit entries across every audited collection the current caller can read.  Sends &#96;GET /api/audit&#96;. |
 | <code>collectionAudit</code> (required) | Fetch audit entries for a single collection.  Sends &#96;GET /api/collections/:collection/__audit&#96;. |
-| <code>deleteMany</code> (optional) |  |
-| <code>getGlobal</code> (optional) |  |
+| <code>deleteMany</code> (required) |  |
+| <code>getGlobal</code> (required) |  |
 | <code>updateGlobal</code> (required) |  |
+| <code>replaceGlobal</code> (required) |  |
 | <code>listMedia</code> (required) |  |
 | <code>listFolders</code> (required) | List all media folders in an upload-enabled collection. |
-| <code>createFolder</code> (optional) | Create a new media folder in an upload-enabled collection. |
-| <code>updateFolder</code> (optional) | Update an existing media folder in an upload-enabled collection. |
+| <code>createFolder</code> (required) | Create a new media folder in an upload-enabled collection. |
+| <code>updateFolder</code> (required) | Update an existing media folder in an upload-enabled collection. |
 | <code>deleteFolder</code> (required) | Delete a media folder from an upload-enabled collection. |
 | <code>uploadMedia</code> (required) |  |
 | <code>replaceMedia</code> (required) | Replace the underlying file of an existing media document in-place without creating a duplicate record. |
@@ -1767,7 +1848,7 @@ export class DyrectedError extends Error {
 | Option | Description |
 | --- | --- |
 | <code>statusCode</code> (required) |  |
-| <code>errors</code> (optional) |  |
+| <code>errors</code> (required) |  |
 
 
 ## getPreviewToken
@@ -2420,13 +2501,13 @@ export interface TrashOperations {
 
 | Option | Description |
 | --- | --- |
-| <code>list</code> (optional) |  |
+| <code>list</code> (required) |  |
 | <code>get</code> (required) |  |
-| <code>restore</code> (optional) |  |
+| <code>restore</code> (required) |  |
 | <code>restoreMany</code> (required) |  |
-| <code>keep</code> (optional) |  |
+| <code>keep</code> (required) |  |
 | <code>purge</code> (required) |  |
-| <code>empty</code> (optional) |  |
+| <code>empty</code> (required) |  |
 
 
 ## TrashRestoreOptions
@@ -4720,16 +4801,16 @@ export interface DatabaseAdapter {
 
 | Option | Description |
 | --- | --- |
-| <code>find</code> (optional) | Find a paginated list of documents in a collection. |
-| <code>findOne</code> (optional) | Find a single document by its ID or by a &#96;where&#96; filter (the first match is returned). Returns &#96;null&#96; if not found. Provide &#96;id&#96; or &#96;where&#96;. |
+| <code>find</code> (required) | Find a paginated list of documents in a collection. |
+| <code>findOne</code> (required) | Find a single document by its ID or by a &#96;where&#96; filter (the first match is returned). Returns &#96;null&#96; if not found. Provide &#96;id&#96; or &#96;where&#96;. |
 | <code>create</code> (required) | Insert a new document and return it with its generated &#96;id&#96;. |
-| <code>update</code> (optional) | Update a document by ID or conditional filter and return the updated document. |
+| <code>update</code> (required) | Update a document by ID or conditional filter and return the updated document. |
 | <code>delete</code> (required) | Delete a document by ID. Return value is intentionally untyped — callers do not use it. |
 | <code>aggregate</code> (required) | Compute aggregate statistics across a collection without returning documents.  Each named key in &#96;args.aggregates&#96; maps to a &#96;count&#96;, &#96;sum&#96;, &#96;avg&#96;, &#96;min&#96;, or &#96;max&#96; operation, with optional &#96;where&#96; filtering and &#96;cast&#96; conversion. The result is a flat object of the same named keys mapped to &#96;number &#124; null&#96;. |
 | <code>getGlobal</code> (required) | Fetch the singleton document for a global. Returns an empty object if not yet initialised. |
 | <code>updateGlobal</code> (required) | Create or replace the singleton document for a global. |
 | <code>sync</code> (required) | Sync the database schema with the current collection and global configs. Called on startup to create tables/collections that don't exist yet. Not all adapters implement this (e.g. MongoDB is schema-less). |
-| <code>execute</code> (optional) | Execute a raw SQL query or database command. Optional — not all adapters support raw access. |
+| <code>execute</code> (required) | Execute a raw SQL query or database command. Optional — not all adapters support raw access. |
 | <code>transaction</code> (required) | Run all adapter operations in &#96;callback&#96; as one atomic transaction. Shipped adapters implement this; workflow transitions require it. |
 | <code>disconnect</code> (required) | Close any open connection pools, sockets, or background timers. Called during server teardown or build lifecycle cleanup. |
 
@@ -4801,13 +4882,31 @@ Set `DATABASE_URL` to a standard Postgres connection string, for example `postgr
 
 ## Configuration
 
-The Postgres adapter takes a single `url` option:
+The only option you need is `url`:
 
 ```ts
 postgresAdapter({ url: process.env.DATABASE_URL! })
 ```
 
-That is the whole documented surface. Connection pooling, SSL, and timeouts are controlled by your provider and the connection string itself, so tune those where your database is hosted rather than adding constructor options.
+Most connection settings belong in the connection string or at your provider, such as SSL mode and pooling. When you do need to tune the underlying [`postgres`](https://github.com/porsager/postgres) client itself, pass its options through `postgres`:
+
+```ts
+postgresAdapter({
+  url: process.env.DATABASE_URL!,
+  postgres: { max: 5, ssl: 'require' },
+})
+```
+
+### Server notices are silenced by default
+
+On startup Dyrected runs `CREATE ... IF NOT EXISTS` statements, and Postgres answers each one that already exists with a notice such as `relation "..." already exists, skipping`. These are harmless, so the adapter hides them to keep your logs readable. If you want to see them, pass your own handler:
+
+```ts
+postgresAdapter({
+  url: process.env.DATABASE_URL!,
+  postgres: { onnotice: (notice) => console.log(notice.message) },
+})
+```
 
 ## What happens on startup
 
@@ -8655,7 +8754,7 @@ export interface FieldAdminOnChangeHookArgs<TValue = unknown> {
 | <code>doc</code> (optional) | The targeted record / document when available. |
 | <code>docs</code> (optional) | Array of targeted records for bulk action operations. |
 | <code>user</code> (optional) | Current authenticated user. |
-| <code>setValue</code> (optional) | Imperative setter for current field or sibling fields. |
+| <code>setValue</code> (required) | Imperative setter for current field or sibling fields. |
 
 
 ## FieldAdminOptionsHook
@@ -24127,6 +24226,10 @@ This is handy for reference data most projects need on day one, such as categori
 
 Seeding only happens while the collection is still empty. Once any document exists, `initialData` no longer applies, so editors can add, edit, or delete records without Dyrected re-seeding them. Treat it as a starting point, not an ongoing sync.
 
+Seeded documents are created the same way an editor's would be. Field defaults apply, `beforeChange` hooks run (so a hook that generates a `slug` works here too), `afterChange` hooks fire, passwords on auth collections are hashed, and in a workflow collection each document starts in the workflow's `initialState`. The one thing that doesn't run is the per-request access check, because the data comes from your config rather than from a user.
+
+You can also seed from a script by calling the collection's `seed` route. See [Updating and seeding globals](https://docs.dyrected.com/docs/self-hosted/deliver-content/rest-api/overview#updating-and-seeding-globals).
+
 ## `workflow`
 
 Set `workflow` when a collection needs editorial review or staged publishing. A workflow-enabled collection keeps an editable working revision separate from the public snapshot, so editing a document never changes live content until you transition it to a published state.
@@ -24425,6 +24528,8 @@ export const SiteSettings = defineGlobal({
 
 After that first fetch, editors own the value and `initialData` no longer applies.
 
+The starting value is saved the same way an editor's save would be: field `defaultValue`s fill in anything you left out, and your `beforeChange` and `afterChange` hooks run. The per-request access check is skipped, because the data comes from your config rather than from a user.
+
 ### Scope with `siteId` and `shared`
 
 Skip these unless you run a multi-site deployment. `siteId` restricts a global to one site, and `shared: true` makes one global common to every site. In a single-site project, leave both unset.
@@ -24469,6 +24574,21 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
     read?: AccessRule<TDoc>;
     update?: AccessRule<TDoc>;
   };
+
+  /**
+   * What `PATCH /api/globals/:slug` does with fields that are not in the body.
+   *
+   * - `"merge"` (default): the body is merged into the stored document at the
+   *   top level, so `PATCH { logo }` changes the logo and leaves every other
+   *   field alone.
+   * - `"replace"`: the body replaces the stored document. This is what
+   *   SQL databases did before merge became the default; set it only if your
+   *   integration relies on it.
+   *
+   * `PUT /api/globals/:slug` always replaces. Fields the caller cannot write
+   * (field-level `access.update`) are kept in both modes.
+   */
+  patchMode?: "merge" | "replace";
 
   /**
    * Global-level lifecycle hooks.
@@ -24542,6 +24662,7 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
 | <code>label</code> (optional) | Human-readable label shown in the Admin UI sidebar. |
 | <code>fields</code> (required) | Field definitions for this global's document schema. |
 | <code>access</code> (optional) | Access control for reading and updating this global. |
+| <code>patchMode</code> (optional) | What &#96;PATCH /api/globals/:slug&#96; does with fields that are not in the body.  - &#96;"merge"&#96; (default): the body is merged into the stored document at the   top level, so &#96;PATCH &#123; logo &#125;&#96; changes the logo and leaves every other   field alone. - &#96;"replace"&#96;: the body replaces the stored document. This is what   SQL databases did before merge became the default; set it only if your   integration relies on it.  &#96;PUT /api/globals/:slug&#96; always replaces. Fields the caller cannot write (field-level &#96;access.update&#96;) are kept in both modes. |
 | <code>hooks</code> (optional) | Global-level lifecycle hooks. Globals support &#96;beforeRead&#96;, &#96;afterRead&#96;, &#96;beforeChange&#96;, and &#96;afterChange&#96;. There are no delete hooks since globals cannot be deleted. |
 | <code>admin</code> (optional) | Admin UI configuration for this global. |
 | <code>ai</code> (optional) | Optional custom AI assistant instructions for this global singleton. |
@@ -24558,6 +24679,20 @@ The generated contract above lists every option. A few carry more nuance than a 
 Global access rules run on the server and decide who can read or update the singleton. Because there is nothing to create or delete, a global only has `read` and `update`.
 
 Use `update` to keep shared settings in trusted hands, for example letting any signed-in user read navigation while only editors change it. See [Access Control](https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/overview) for the full model.
+
+### `patchMode`
+
+Controls what `PATCH /api/globals/:slug` does with fields that aren't in the request. The default, `"merge"`, changes only the fields you send, so `PATCH { logo }` updates the logo and leaves everything else alone. That is what most people expect, and it is what the SDK's `updateGlobal` relies on.
+
+```ts
+export const SiteSettings = defineGlobal({
+  slug: "site-settings",
+  fields: [/* ... */],
+  patchMode: "replace", // only if an existing integration needs the old behavior
+});
+```
+
+Set `"replace"` only when an integration you can't change today depends on `PATCH` replacing the whole document. `PUT /api/globals/:slug` and the SDK's `replaceGlobal` always replace, in either mode. In both modes, fields the caller isn't allowed to write are kept.
 
 ### `hooks`
 
@@ -29802,7 +29937,7 @@ export interface ImageService {
 
 | Option | Description |
 | --- | --- |
-| <code>process</code> (optional) |  |
+| <code>process</code> (required) |  |
 
 
 ## StorageAdapter
@@ -29821,8 +29956,14 @@ export interface StorageAdapter {
    */
   upload(args: { filename: string; buffer: Uint8Array; mimeType: string; prefix?: string }): Promise<FileData>;
 
-  /** Delete a file by its stored filename. */
-  delete(args: { filename: string }): Promise<void>;
+  /**
+   * Delete a file by its stored filename.
+   *
+   * `mimeType` is the file's stored MIME type, passed when known. Providers that
+   * address files by type (Cloudinary keeps images, videos and raw files apart)
+   * use it to find the right object; others can ignore it.
+   */
+  delete(args: { filename: string; mimeType?: string }): Promise<void>;
 
   /** Return the public URL for a stored file, with optional dynamic transformations. */
   getURL(args: { filename: string; transform?: ImageTransformOptions }): string;
@@ -29839,9 +29980,9 @@ export interface StorageAdapter {
 
 | Option | Description |
 | --- | --- |
-| <code>upload</code> (optional) | Upload a file and return its metadata (URL, dimensions, etc.). The &#96;prefix&#96; is a path prefix used for multi-tenant setups. |
-| <code>delete</code> (required) | Delete a file by its stored filename. |
-| <code>getURL</code> (optional) | Return the public URL for a stored file, with optional dynamic transformations. |
+| <code>upload</code> (required) | Upload a file and return its metadata (URL, dimensions, etc.). The &#96;prefix&#96; is a path prefix used for multi-tenant setups. |
+| <code>delete</code> (required) | Delete a file by its stored filename.  &#96;mimeType&#96; is the file's stored MIME type, passed when known. Providers that address files by type (Cloudinary keeps images, videos and raw files apart) use it to find the right object; others can ignore it. |
+| <code>getURL</code> (required) | Return the public URL for a stored file, with optional dynamic transformations. |
 | <code>resolve</code> (required) | Retrieve the file's raw bytes and MIME type for serving via the API. Only needed by adapters that serve files through the Dyrected API (e.g. &#96;LocalStorage&#96;). Cloud adapters return &#96;null&#96; here and rely on direct CDN URLs instead. |
 
 

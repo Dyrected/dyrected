@@ -1406,6 +1406,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     // delete-many and aggregate must be registered before /:id to avoid the wildcard swallowing them
     app.delete(`${path}/delete-many`, (c) => controller.deleteMany(c));
     app.post(`${path}/aggregate`, (c) => controller.aggregate(c));
+    app.post(`${path}/seed`, (c) => controller.seed(c));
     // Trash routes — registered before /:id wildcard
     app.get(`${path}/trash`, (c) => controller.listTrash(c));
     app.delete(`${path}/trash`, (c) => controller.emptyTrash(c));
@@ -1446,6 +1447,8 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
 
     app.get(path, (c) => controller.get(c));
     app.patch(path, (c) => controller.update(c));
+    app.put(path, (c) => controller.update(c));
+    app.post(`${path}/seed`, (c) => controller.seed(c));
   }
 
   // In-memory rate-limiter for test email dispatch: 5 sends per user per 60 seconds.
@@ -1892,6 +1895,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
           if (method === "DELETE" && id === "delete-many") return controller.deleteMany(c);
           if (method === "DELETE") return controller.delete(c);
           if (method === "POST" && id === "media") return controller.create(c);
+          if (method === "POST" && id === "seed") return controller.seed(c);
         } else {
           if (method === "GET") return controller.find(c);
           if (method === "POST") return controller.create(c);
@@ -1923,7 +1927,9 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
         const method = c.req.method;
         if (!id) {
           if (method === "GET") return controller.get(c);
-          if (method === "PATCH") return controller.update(c);
+          if (method === "PATCH" || method === "PUT") return controller.update(c);
+        } else if (method === "POST" && id === "seed") {
+          return controller.seed(c);
         }
       }
     }

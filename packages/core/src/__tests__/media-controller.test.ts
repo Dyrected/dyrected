@@ -177,4 +177,38 @@ describe("MediaController - Dynamic Transforms & DAM Ingestion", () => {
     );
     expect(mockDb.create).not.toHaveBeenCalled();
   });
+
+  it("reads width and height from the file when neither storage nor an image service reports them", async () => {
+    // Storage such as S3, B2 or local disk returns no dimensions.
+    (mockStorage.upload as any).mockImplementationOnce(async ({ filename, mimeType }: any) => ({
+      filename,
+      filesize: 64,
+      mimeType,
+      url: `https://cdn.example.com/${filename}`,
+    }));
+
+    // PNG signature + IHDR for a 640×480 image.
+    const header = Buffer.from(
+      "89504e470d0a1a0a0000000d4948445200000280000001e008020000000000000000",
+      "hex",
+    );
+    const formData = new FormData();
+    formData.append("file", new File([header], "photo.png", { type: "image/png" }));
+
+    const res = await createTestApp().request("/api/media", {
+      method: "POST",
+      body: formData,
+    });
+
+    expect(res.status).toBe(201);
+    expect(mockDb.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          width: 640,
+          height: 480,
+          aspectRatio: 640 / 480,
+        }),
+      }),
+    );
+  });
 });

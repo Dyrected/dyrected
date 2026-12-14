@@ -932,6 +932,10 @@ This is handy for reference data most projects need on day one, such as categori
 
 Seeding only happens while the collection is still empty. Once any document exists, `initialData` no longer applies, so editors can add, edit, or delete records without Dyrected re-seeding them. Treat it as a starting point, not an ongoing sync.
 
+Seeded documents are created the same way an editor's would be. Field defaults apply, `beforeChange` hooks run (so a hook that generates a `slug` works here too), `afterChange` hooks fire, passwords on auth collections are hashed, and in a workflow collection each document starts in the workflow's `initialState`. The one thing that doesn't run is the per-request access check, because the data comes from your config rather than from a user.
+
+You can also seed from a script by calling the collection's `seed` route. See [Updating and seeding globals](/docs/deliver-content/rest-api/overview#updating-and-seeding-globals).
+
 ## `workflow`
 
 Set `workflow` when a collection needs editorial review or staged publishing. A workflow-enabled collection keeps an editable working revision separate from the public snapshot, so editing a document never changes live content until you transition it to a published state.
