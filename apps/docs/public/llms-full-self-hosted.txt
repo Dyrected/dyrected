@@ -6911,7 +6911,8 @@ Be aware of these before relying on it:
 
 - **Reads, updates and deletes** are scoped by your `access` rules, not by `admin.multiTenant`.
 - **Seed data:** records from `initialData` and `/seed` are not stamped.
-- **Restoring from trash**, **delegated-provider members**, **globals** and **workflow status transitions** are not checked.
+- **Trash:** if a collection's `access.delete` rule returns a tenant filter (the pattern on this page), nobody can list, restore or empty that collection's trash through the API, not even the tenant that deleted the record. Dyrected refuses rather than guess, because a filter has to be matched against a stored record and a trashed record is no longer stored in the collection. Nobody can see or restore another tenant's deleted records. If you need the trash on a tenant-scoped collection, turn it off for that collection with `trash: false` (deletes then remove the record for good), or make `access.delete` a plain `true` or `false` based on the user's role.
+- **Delegated-provider members**, **globals** and **workflow status transitions** are not checked.
 - **Anonymous requests** have no tenant to derive, so they are left to your `access.create` rule.
 - **Existing records** with no tenant are not migrated. They stay hidden from users whose `read` rule filters by tenant.
 
