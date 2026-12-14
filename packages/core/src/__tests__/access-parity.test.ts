@@ -354,6 +354,7 @@ describe("access-control parity", () => {
 
   it("collapses document-scoped schema access to false", async () => {
     const app = await createDyrectedApp(defineConfig({
+      exposeSchemaPublicly: true,
       db: new InMemoryAdapter(),
       collections: [
         defineCollection({

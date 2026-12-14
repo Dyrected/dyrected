@@ -24,6 +24,8 @@ describe("auth invite flow", () => {
         ],
         globals: [],
         db,
+        // Invite links may only point at a configured origin.
+        admin: { adminUrl: "https://cms.example.com/admin" },
         email: {
           from: "test@example.com",
           send: emailSend,
@@ -398,10 +400,13 @@ describe("auth invite flow", () => {
     expect(inviteBody.token).toBeDefined();
     expect(emailSend).not.toHaveBeenCalled();
 
-    // Headless password reset
+    // Headless password reset: only an administrator may receive the token.
     const resetRes = await app.request("/api/collections/users/forgot-password", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${adminToken}`,
+      },
       body: JSON.stringify({
         email: "admin@example.com",
         sendEmail: false,

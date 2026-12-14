@@ -21,11 +21,35 @@ import { resolveAppName } from "../utils/app-name.js";
 
 type SendFn = (args: { to: string; subject: string; html: string }) => Promise<{ previewUrl?: string } | void>;
 
-// Lazy Ethereal singleton — created once on first send in dev
+/** Message shown when an email was requested but no transport exists to send it. */
+export const EMAIL_NOT_CONFIGURED_MESSAGE =
+  "Email is not configured, so nothing was sent. Set `email` in your Dyrected config.";
+
+/**
+ * Development emails are printed to the log instead of being sent. Set
+ * `DYRECTED_EMAIL_DEV=ethereal` to send them to a throwaway Ethereal inbox
+ * with a preview link. That uploads the message (reset tokens and addresses
+ * included) to a third-party service, so it is never the default.
+ */
+function useEtherealInDev(): boolean {
+  return process.env.DYRECTED_EMAIL_DEV?.trim().toLowerCase() === "ethereal";
+}
+
+/** Pulls the links out of an email body so a developer can open them from the log. */
+export function extractEmailLinks(html: string): string[] {
+  const links = new Set<string>();
+  for (const match of html.matchAll(/href=["']([^"']+)["']/gi)) {
+    const href = match[1].replace(/&amp;/g, "&");
+    if (/^https?:\/\//i.test(href)) links.add(href);
+  }
+  return [...links];
+}
+
+// Lazy Ethereal singleton — created once on first send, only when opted in
 let _devSend: SendFn | null = null;
 let _devSendPromise: Promise<SendFn | null> | null = null;
 
-async function getDevSend(): Promise<SendFn | null> {
+async function getEtherealSend(): Promise<SendFn | null> {
   if (_devSend) return _devSend;
   if (_devSendPromise) return _devSendPromise;
 
@@ -41,7 +65,7 @@ async function getDevSend(): Promise<SendFn | null> {
       });
 
       logger.info({
-        msg: "No email config; using Ethereal for development email preview",
+        msg: "DYRECTED_EMAIL_DEV=ethereal; sending development email through Ethereal",
       });
       logger.info({
         msg: "Ethereal credentials",
@@ -76,10 +100,20 @@ async function getDevSend(): Promise<SendFn | null> {
   return _devSendPromise;
 }
 
+/**
+ * Sends one email through the configured transport.
+ *
+ * - With `config.email`, the message goes through `email.send`; a failure throws.
+ * - Without it, outside production, the message is printed to the log (or sent
+ *   to Ethereal when `DYRECTED_EMAIL_DEV=ethereal`) and counts as sent.
+ * - Without it, in production, nothing can be sent. The result is
+ *   `{ success: false, reason: "not-configured" }` so callers can tell the user
+ *   instead of reporting a delivery that never happened.
+ */
 export async function sendEmail(
   config: DyrectedConfig,
   payload: OutboundEmail,
-): Promise<{ success: boolean; previewUrl?: string }> {
+): Promise<{ success: boolean; previewUrl?: string; reason?: "not-configured" }> {
   const logger = getConfigLogger(config, "email");
   const observability = getObservabilityRuntime(config);
   if (config.email) {
@@ -100,36 +134,58 @@ export async function sendEmail(
     }
     return { success: true };
   }
-  if (process.env.NODE_ENV !== "production") {
-    const devSend = await getDevSend();
-    if (devSend) {
-      if ("template" in payload && payload.template) {
-        const devHtml = `
-          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
-            <h3 style="margin-top:0; color: #1e293b;">External Template Email (Dev Preview)</h3>
-            <p><strong>To:</strong> ${payload.to}</p>
-            <p><strong>Template ID:</strong> <code>${payload.template}</code></p>
-            ${payload.subject ? `<p><strong>Subject:</strong> ${payload.subject}</p>` : ""}
-            <p><strong>Variables:</strong></p>
-            <pre style="background: #f8fafc; padding: 12px; border-radius: 6px; overflow-x: auto;">${JSON.stringify(payload.variables, null, 2)}</pre>
-          </div>
-        `;
-        const res = await devSend({
-          to: payload.to,
-          subject: payload.subject ?? `[Template: ${payload.template}] External Email`,
-          html: devHtml,
-        });
-        return { success: true, previewUrl: res?.previewUrl };
-      } else if ("html" in payload) {
-        const res = await devSend({
-          to: payload.to,
-          subject: payload.subject,
-          html: payload.html,
-        });
-        return { success: true, previewUrl: res?.previewUrl };
-      }
+
+  if (process.env.NODE_ENV === "production") {
+    logger.warn({
+      msg: "Email requested but no `email` transport is configured; nothing was sent",
+      to: payload.to,
+    });
+    return { success: false, reason: "not-configured" };
+  }
+
+  const etherealSend = useEtherealInDev() ? await getEtherealSend() : null;
+  if (etherealSend) {
+    if ("template" in payload && payload.template) {
+      const devHtml = `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <h3 style="margin-top:0; color: #1e293b;">External Template Email (Dev Preview)</h3>
+          <p><strong>To:</strong> ${payload.to}</p>
+          <p><strong>Template ID:</strong> <code>${payload.template}</code></p>
+          ${payload.subject ? `<p><strong>Subject:</strong> ${payload.subject}</p>` : ""}
+          <p><strong>Variables:</strong></p>
+          <pre style="background: #f8fafc; padding: 12px; border-radius: 6px; overflow-x: auto;">${JSON.stringify(payload.variables, null, 2)}</pre>
+        </div>
+      `;
+      const res = await etherealSend({
+        to: payload.to,
+        subject: payload.subject ?? `[Template: ${payload.template}] External Email`,
+        html: devHtml,
+      });
+      return { success: true, previewUrl: res?.previewUrl };
+    }
+    if ("html" in payload) {
+      const res = await etherealSend({
+        to: payload.to,
+        subject: payload.subject,
+        html: payload.html,
+      });
+      return { success: true, previewUrl: res?.previewUrl };
     }
   }
+
+  // Default for development: nothing leaves the machine. Print the message and
+  // its links so the developer can follow a reset or invite link.
+  const subject = "subject" in payload ? payload.subject : undefined;
+  const html = "html" in payload ? payload.html : undefined;
+  logger.info({
+    msg: "Development email (not sent; no `email` configured)",
+    to: payload.to,
+    subject,
+    ...("template" in payload && payload.template
+      ? { template: payload.template, variables: payload.variables }
+      : {}),
+    ...(html ? { links: extractEmailLinks(html) } : {}),
+  });
   return { success: true };
 }
 

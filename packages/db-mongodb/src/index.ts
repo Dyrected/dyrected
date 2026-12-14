@@ -231,9 +231,11 @@ export class MongoAdapter implements DatabaseAdapter {
   async updateGlobal(params: { slug: string; data: any }) {
     await this.ensureInitialized();
     const col = this.getGlobalCollection();
-    await col.updateOne(
+    // "Create or replace", like the SQL adapters. Callers that want a merge
+    // read the current document and send the merged result.
+    await col.replaceOne(
       { slug: params.slug },
-      { $set: params.data },
+      { slug: params.slug, ...params.data },
       { upsert: true, session: this.session },
     );
     return params.data;

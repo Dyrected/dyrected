@@ -14,7 +14,7 @@ import { requireAuth, optionalAuth } from "./middleware/auth.js";
 import { aiRateLimit } from "./middleware/ai-rate-limit.js";
 import { generateOpenApi } from "./utils/openapi.js";
 import { getSwaggerHtml } from "./utils/swagger.js";
-import { getPublicAdminAuthConfig, isUserAdmin } from "./utils/admin-auth.js";
+import { getPublicAdminAuthConfig, isUserAdmin, resolveAdminAuthCollection } from "./utils/admin-auth.js";
 import { compileNavigation, pruneNavigationByAccess, resolveAllCollectionViews } from "./utils/navigation.js";
 import { reconcileNavigation } from "./utils/navigation-reconciler.js";
 import {
@@ -38,7 +38,7 @@ import {
 import { getConfigLogger, getRequestLogger } from "./observability.js";
 import { HTTPException } from "hono/http-exception";
 import { getAllowedSitesForUser, resolveAuthorizedSiteId } from "./utils/tenant.js";
-import { sendEmail } from "./services/email.service.js";
+import { EMAIL_NOT_CONFIGURED_MESSAGE, sendEmail } from "./services/email.service.js";
 
 const SERIALIZED_ADMIN_HOOK_PREFIX = "__dyrected_fn__:";
 
@@ -301,6 +301,29 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     const globals = [...requestConfig.globals];
 
     const user = c.get("user");
+
+    // Signed-out callers only get what the sign-in screens need: branding, copy
+    // overrides and which collection holds the admins. The full schema (every
+    // collection, field, access rule and workflow) is for signed-in users.
+    if (!user && requestConfig.exposeSchemaPublicly !== true) {
+      const adminCollection = resolveAdminAuthCollection(collections, requestConfig.adminAuth?.collectionSlug);
+      const admin = requestConfig.admin;
+      return c.json({
+        partial: true,
+        blocks: [],
+        collections: adminCollection
+          ? [{ slug: adminCollection.slug, labels: adminCollection.labels, auth: true, fields: [] }]
+          : [],
+        globals: [],
+        admin: {
+          branding: admin?.branding,
+          strings: admin?.strings,
+          meta: admin?.meta,
+        },
+        adminAuth: getPublicAdminAuthConfig(requestConfig.adminAuth, collections),
+      });
+    }
+
     const accessArgs = { user, req: toHookRequestContext(c.req) };
 
     const serializeAccess = async (access: any): Promise<any> => {
@@ -362,6 +385,8 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
               step: f.step,
               minLength: f.minLength,
               maxLength: f.maxLength,
+              minRows: f.minRows,
+              maxRows: f.maxRows,
               pattern: f.pattern,
               allowedTypes: f.allowedTypes,
               maxSize: f.maxSize,
@@ -441,6 +466,8 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
               step: f.step,
               minLength: f.minLength,
               maxLength: f.maxLength,
+              minRows: f.minRows,
+              maxRows: f.maxRows,
               pattern: f.pattern,
               allowedTypes: f.allowedTypes,
               maxSize: f.maxSize,
@@ -1406,6 +1433,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     // delete-many and aggregate must be registered before /:id to avoid the wildcard swallowing them
     app.delete(`${path}/delete-many`, (c) => controller.deleteMany(c));
     app.post(`${path}/aggregate`, (c) => controller.aggregate(c));
+    app.post(`${path}/seed`, (c) => controller.seed(c));
     // Trash routes — registered before /:id wildcard
     app.get(`${path}/trash`, (c) => controller.listTrash(c));
     app.delete(`${path}/trash`, (c) => controller.emptyTrash(c));
@@ -1446,6 +1474,8 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
 
     app.get(path, (c) => controller.get(c));
     app.patch(path, (c) => controller.update(c));
+    app.put(path, (c) => controller.update(c));
+    app.post(`${path}/seed`, (c) => controller.seed(c));
   }
 
   // In-memory rate-limiter for test email dispatch: 5 sends per user per 60 seconds.
@@ -1569,6 +1599,13 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
           purpose,
           collection: collectionSlug,
         });
+      }
+
+      if (!result?.success) {
+        return c.json(
+          { error: true, code: "EMAIL_NOT_CONFIGURED", message: EMAIL_NOT_CONFIGURED_MESSAGE },
+          400,
+        );
       }
 
       return c.json({
@@ -1885,6 +1922,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
           if (method === "DELETE" && id === "delete-many") return controller.deleteMany(c);
           if (method === "DELETE") return controller.delete(c);
           if (method === "POST" && id === "media") return controller.create(c);
+          if (method === "POST" && id === "seed") return controller.seed(c);
         } else {
           if (method === "GET") return controller.find(c);
           if (method === "POST") return controller.create(c);
@@ -1916,7 +1954,9 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
         const method = c.req.method;
         if (!id) {
           if (method === "GET") return controller.get(c);
-          if (method === "PATCH") return controller.update(c);
+          if (method === "PATCH" || method === "PUT") return controller.update(c);
+        } else if (method === "POST" && id === "seed") {
+          return controller.seed(c);
         }
       }
     }

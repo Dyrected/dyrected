@@ -174,23 +174,47 @@ export function setValueAtPath<T>(value: T, path: string, nextValue: unknown): T
   return root as T
 }
 
-function findFieldSchema(fields: FieldSchema[], path: string): FieldSchema | null {
-  const segments = normalizeFieldPath(path).filter((segment) => !/^\d+$/.test(segment))
+/**
+ * Resolves the schema for a dotted field path.
+ *
+ * A `blocks` field holds several block types whose fields can share a name
+ * (two blocks can both have `title`, with different labels or types). The path
+ * alone cannot say which block a row is, so when the walk passes a row index
+ * of a blocks field, the row's stored `blockType` in `values` selects that
+ * block's fields. Without `values`, or before the row has a `blockType`, every
+ * block's fields are searched and the first match wins.
+ */
+function findFieldSchema(fields: FieldSchema[], path: string, values?: unknown): FieldSchema | null {
+  const segments = normalizeFieldPath(path)
   if (segments.length === 0) return null
 
   let currentFields = fields
   let currentField: FieldSchema | null = null
+  let cursor: unknown = values
 
   for (const segment of segments) {
-    currentField = currentFields.find((field) => field.name === segment) ?? null
-    if (!currentField) return null
-
-    if (currentField.type === "blocks") {
-      currentFields = currentField.blocks?.flatMap((block) => block.fields ?? []) ?? []
+    if (/^\d+$/.test(segment)) {
+      cursor = Array.isArray(cursor) ? cursor[Number(segment)] : undefined
+      if (currentField?.type === "blocks") {
+        const blockType = (cursor as { blockType?: unknown } | undefined)?.blockType
+        const block =
+          typeof blockType === "string"
+            ? currentField.blocks?.find((candidate) => candidate.slug === blockType)
+            : undefined
+        if (block) currentFields = block.fields ?? []
+      }
       continue
     }
 
-    currentFields = currentField.fields ?? []
+    currentField = currentFields.find((field) => field.name === segment) ?? null
+    if (!currentField) return null
+    cursor =
+      cursor && typeof cursor === "object" ? (cursor as Record<string, unknown>)[segment] : undefined
+
+    currentFields =
+      currentField.type === "blocks"
+        ? (currentField.blocks?.flatMap((block) => block.fields ?? []) ?? [])
+        : (currentField.fields ?? [])
   }
 
   return currentField
@@ -273,12 +297,12 @@ export function createDyrectedFormController({
       }
       emit()
     },
-    getFieldSchema: (path) => findFieldSchema(state.fields, path),
+    getFieldSchema: (path) => findFieldSchema(state.fields, path, state.values),
     getFieldState: (path) => {
       const error = state.errors[path]
       return {
         path,
-        schema: findFieldSchema(state.fields, path),
+        schema: findFieldSchema(state.fields, path, state.values),
         value: getValueAtPath(state.values, path),
         error,
         isDirty: Boolean(state.dirtyFields[path]),

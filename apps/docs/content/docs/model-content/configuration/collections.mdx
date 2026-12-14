@@ -885,8 +885,9 @@ export const Customers = defineCollection({
 });
 ```
 
-- `urls.invite`: base URL used to construct invite acceptance links (`${url}?token=<token>`).
+- `urls.invite`: base URL used to construct invite acceptance links (`${url}?inviteToken=<token>`).
 - `urls.resetPassword`: base URL used to construct password reset links (`${url}?token=<token>`).
+- `allowedActionOrigins`: extra origins that a request may name in `resetUrl` or `inviteUrl`, for example `['https://store.myapp.com']`. By default a link may only point at the request's own origin, `admin.adminUrl`, `admin.siteUrl` or an entry in `cors.origins`; any other origin is rejected with `400 INVALID_ACTION_URL`. URLs you set in `urls` are not checked. See [Where emailed links may point](/docs/deployment-and-operations/authentication/operations#where-emailed-links-may-point).
 - `inviteExpiration`: lifetime of the invitation token (e.g. `'7d'`, `'24h'`, or milliseconds).
 - `resetPasswordExpiration`: lifetime of the reset token (e.g. `'1h'`, `'30m'`, or milliseconds).
 - `email.templates`: collection-specific template overrides that take precedence over global templates.
@@ -930,6 +931,10 @@ export const Categories = defineCollection({
 This is handy for reference data most projects need on day one, such as categories, tags, default pages, or demo content you want visible before an editor creates anything.
 
 Seeding only happens while the collection is still empty. Once any document exists, `initialData` no longer applies, so editors can add, edit, or delete records without Dyrected re-seeding them. Treat it as a starting point, not an ongoing sync.
+
+Seeded documents are created the same way an editor's would be. Field defaults apply, `beforeChange` hooks run (so a hook that generates a `slug` works here too), `afterChange` hooks fire, passwords on auth collections are hashed, and in a workflow collection each document starts in the workflow's `initialState`. The one thing that doesn't run is the per-request access check, because the data comes from your config rather than from a user.
+
+You can also seed from a script by calling the collection's `seed` route. See [Updating and seeding globals](/docs/deliver-content/rest-api/overview#updating-and-seeding-globals).
 
 ## `workflow`
 

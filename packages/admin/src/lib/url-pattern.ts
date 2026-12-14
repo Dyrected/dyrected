@@ -1,11 +1,5 @@
 /**
- * Replaces {fieldName} placeholders in a URL pattern with values from a document.
- * e.g. interpolateUrlPattern("/{slug}", { slug: "about" }) => "/about"
- * Missing fields are replaced with an empty string.
+ * URL patterns are filled the same way on the server and in the admin, so the
+ * helper lives in `@dyrected/core`. It accepts `{field}`, `{{field}}` and `:field`.
  */
-export function interpolateUrlPattern(pattern: string, doc: Record<string, any>): string {
-  return pattern.replace(/\{(\w+)\}/g, (_, key) => {
-    const val = doc[key]
-    return val != null ? String(val) : ""
-  })
-}
+export { interpolateUrlPattern } from "@dyrected/core"

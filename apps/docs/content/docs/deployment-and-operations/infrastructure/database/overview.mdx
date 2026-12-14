@@ -147,16 +147,16 @@ export interface DatabaseAdapter {
 
 | Option | Description |
 | --- | --- |
-| <code>find</code> (optional) | Find a paginated list of documents in a collection. |
-| <code>findOne</code> (optional) | Find a single document by its ID or by a &#96;where&#96; filter (the first match is returned). Returns &#96;null&#96; if not found. Provide &#96;id&#96; or &#96;where&#96;. |
+| <code>find</code> (required) | Find a paginated list of documents in a collection. |
+| <code>findOne</code> (required) | Find a single document by its ID or by a &#96;where&#96; filter (the first match is returned). Returns &#96;null&#96; if not found. Provide &#96;id&#96; or &#96;where&#96;. |
 | <code>create</code> (required) | Insert a new document and return it with its generated &#96;id&#96;. |
-| <code>update</code> (optional) | Update a document by ID or conditional filter and return the updated document. |
+| <code>update</code> (required) | Update a document by ID or conditional filter and return the updated document. |
 | <code>delete</code> (required) | Delete a document by ID. Return value is intentionally untyped — callers do not use it. |
 | <code>aggregate</code> (required) | Compute aggregate statistics across a collection without returning documents.  Each named key in &#96;args.aggregates&#96; maps to a &#96;count&#96;, &#96;sum&#96;, &#96;avg&#96;, &#96;min&#96;, or &#96;max&#96; operation, with optional &#96;where&#96; filtering and &#96;cast&#96; conversion. The result is a flat object of the same named keys mapped to &#96;number &#124; null&#96;. |
 | <code>getGlobal</code> (required) | Fetch the singleton document for a global. Returns an empty object if not yet initialised. |
 | <code>updateGlobal</code> (required) | Create or replace the singleton document for a global. |
 | <code>sync</code> (required) | Sync the database schema with the current collection and global configs. Called on startup to create tables/collections that don't exist yet. Not all adapters implement this (e.g. MongoDB is schema-less). |
-| <code>execute</code> (optional) | Execute a raw SQL query or database command. Optional — not all adapters support raw access. |
+| <code>execute</code> (required) | Execute a raw SQL query or database command. Optional — not all adapters support raw access. |
 | <code>transaction</code> (required) | Run all adapter operations in &#96;callback&#96; as one atomic transaction. Shipped adapters implement this; workflow transitions require it. |
 | <code>disconnect</code> (required) | Close any open connection pools, sockets, or background timers. Called during server teardown or build lifecycle cleanup. |
 

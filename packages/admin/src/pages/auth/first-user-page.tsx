@@ -8,13 +8,17 @@ import { AuthBrandMark, AuthPoweredBy, useAuthBranding } from "../../components/
 
 export function FirstUserPage({
   collectionSlug,
+  setupTokenRequired = false,
   onComplete
 }: {
   collectionSlug: string;
+  /** The server has `DYRECTED_SETUP_TOKEN` set, so the first account needs it. */
+  setupTokenRequired?: boolean;
   onComplete: (data: any) => void
 }) {
   const { client } = useDyrected();
   const { text } = useAuthBranding();
+  const [setupToken, setSetupToken] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -36,6 +40,7 @@ export function FirstUserPage({
       const data = await client!.collection(collectionSlug).registerFirstUser({
         email,
         password,
+        ...(setupTokenRequired ? { setupToken: setupToken.trim() } : {}),
       });
       toast.success("Admin account created successfully");
       onComplete(data);
@@ -62,6 +67,23 @@ export function FirstUserPage({
         </div>
 
         <form onSubmit={handleSubmit} className="dy-space-y-4">
+          {setupTokenRequired && (
+            <div className="dy-space-y-2">
+              <Label htmlFor="setup-token">Setup token</Label>
+              <Input
+                id="setup-token"
+                type="password"
+                autoComplete="off"
+                value={setupToken}
+                onChange={(e) => setSetupToken(e.target.value)}
+                required
+                className="dy-bg-transparent"
+              />
+              <p className="dy-text-xs dy-text-muted-foreground">
+                This is the value of <code>DYRECTED_SETUP_TOKEN</code> on your server.
+              </p>
+            </div>
+          )}
           <div className="dy-space-y-2">
             <Label htmlFor="email">Admin Email</Label>
             <Input

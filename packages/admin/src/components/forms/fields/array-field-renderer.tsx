@@ -539,8 +539,14 @@ export function ArrayFieldRenderer({ schema, basePath, control, renderField }: A
 
   const bulkCollection = (imageField?.type === "relationship" ? imageField.relationTo : "media") || "media"
 
+  // `maxRows` stops the list growing: Add is disabled once it is full, and
+  // bulk add only takes as many images as there is room for.
+  const maxRows = typeof schema.maxRows === "number" ? schema.maxRows : undefined
+  const isFull = maxRows !== undefined && fields.length >= maxRows
+
   const handleBulkAdd = (ids: string[]) => {
-    ids.forEach((id) => {
+    const room = maxRows === undefined ? ids.length : Math.max(0, maxRows - fields.length)
+    ids.slice(0, room).forEach((id) => {
       const newItem = buildDefaultValues(schema.fields || [], {})
       if (imageField) {
         newItem[imageField.name] = id
@@ -551,12 +557,13 @@ export function ArrayFieldRenderer({ schema, basePath, control, renderField }: A
   }
 
   const addItem = () => {
+    if (isFull) return
     append(buildDefaultValues(schema.fields || [], {}))
   }
 
   const duplicateItem = (index: number) => {
     const itemToCopy = watchedItems[index]
-    if (!itemToCopy) return
+    if (!itemToCopy || isFull) return
     const copy = JSON.parse(JSON.stringify(itemToCopy))
     delete copy.id
     insert(index + 1, copy)
@@ -662,6 +669,7 @@ export function ArrayFieldRenderer({ schema, basePath, control, renderField }: A
               size="sm"
               className="dy-h-9 dy-text-[11px] dy-font-bold dy-rounded-lg dy-border-primary/20 hover:dy-bg-primary/5 hover:dy-text-primary dy-transition-all dy-shadow-sm"
               onClick={() => setIsBulkOpen(true)}
+              disabled={isFull}
             >
               Bulk Add Images
             </Button>
@@ -672,6 +680,8 @@ export function ArrayFieldRenderer({ schema, basePath, control, renderField }: A
             size="sm"
             className="dy-h-9 dy-text-[11px] dy-font-bold dy-rounded-lg dy-border-primary/20 hover:dy-bg-primary/5 hover:dy-text-primary dy-transition-all dy-shadow-sm"
             onClick={addItem}
+            disabled={isFull}
+            title={isFull ? `This list allows at most ${maxRows} ${maxRows === 1 ? "row" : "rows"}` : undefined}
           >
             <Plus className="dy-w-3.5 dy-h-3.5 dy-mr-1.5" />
             Add {itemLabel}
@@ -736,6 +746,8 @@ export function ArrayFieldRenderer({ schema, basePath, control, renderField }: A
             size="sm"
             className="dy-w-full dy-h-10 dy-text-xs dy-font-bold dy-rounded-2xl dy-border-dashed dy-border-primary/20 hover:dy-bg-primary/5 hover:dy-text-primary dy-transition-all dy-shadow-sm"
             onClick={addItem}
+            disabled={isFull}
+            title={isFull ? `This list allows at most ${maxRows} ${maxRows === 1 ? "row" : "rows"}` : undefined}
           >
             <Plus className="dy-w-4 dy-h-4 dy-mr-2" />
             Add {itemLabel}

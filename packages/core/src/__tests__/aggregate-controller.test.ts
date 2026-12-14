@@ -121,38 +121,56 @@ describe("POST /api/collections/:slug/aggregate", () => {
     expect(data.totalYards).toBe(10);
   });
 
-  it("sanitizes where clauses and strips unknown fields from aggregate where clauses", async () => {
-    const config = defineConfig({
-      collections: [
-        defineCollection({
-          slug: "rsvp_records",
-          fields: [
-            { name: "status", type: "text" },
-          ],
-        }),
-      ],
-      globals: [],
-      db,
-    });
-    const app = await createDyrectedApp(config);
+  describe("a where clause naming a field that is not in the schema", () => {
+    const aggregateWithUnknownField = async (extra: Record<string, unknown> = {}) => {
+      const config = defineConfig({
+        collections: [
+          defineCollection({
+            slug: "rsvp_records",
+            fields: [
+              { name: "status", type: "text" },
+            ],
+          }),
+        ],
+        globals: [],
+        db,
+        ...extra,
+      });
+      const app = await createDyrectedApp(config);
 
-    const res = await app.request("/api/collections/rsvp_records/aggregate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        filtered: {
-          count: "*",
-          where: {
-            status: { equals: "attending" },
-            maliciousField: { equals: "hack" }, // Not in schema, should be stripped
+      return app.request("/api/collections/rsvp_records/aggregate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filtered: {
+            count: "*",
+            where: {
+              status: { equals: "attending" },
+              maliciousField: { equals: "hack" }, // Not in schema
+            },
           },
-        },
-      }),
+        }),
+      });
+    };
+
+    it("is rejected with 400 and never reaches the database", async () => {
+      const res = await aggregateWithUnknownField();
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        code: "INVALID_WHERE",
+        fields: ["maliciousField"],
+      });
     });
 
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data.filtered).toBe(3); // 3 attending records
+    it("is stripped, and reported in a header, with strictFilters: false", async () => {
+      const res = await aggregateWithUnknownField({ strictFilters: false });
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("x-dyrected-ignored-filters")).toBe("maliciousField");
+      const data = await res.json();
+      expect(data.filtered).toBe(3); // 3 attending records
+    });
   });
 
   it("returns 400 for invalid request bodies (array, invalid JSON, non-object operations)", async () => {

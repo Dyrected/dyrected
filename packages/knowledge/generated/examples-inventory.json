@@ -247,23 +247,23 @@
   {
     "id": "/deliver-content/rest-api/overview#example-3",
     "page": "/deliver-content/rest-api/overview",
-    "language": "bash",
-    "classification": "command",
-    "validation": "Command example; package and CLI names are inventoried"
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
   },
   {
     "id": "/deliver-content/rest-api/overview#example-4",
     "page": "/deliver-content/rest-api/overview",
-    "language": "bash",
-    "classification": "command",
-    "validation": "Command example; package and CLI names are inventoried"
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
   },
   {
     "id": "/deliver-content/rest-api/overview#example-5",
     "page": "/deliver-content/rest-api/overview",
-    "language": "bash",
-    "classification": "command",
-    "validation": "Command example; package and CLI names are inventoried"
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/deliver-content/rest-api/overview#example-6",
@@ -302,6 +302,55 @@
   },
   {
     "id": "/deliver-content/rest-api/overview#example-11",
+    "page": "/deliver-content/rest-api/overview",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-12",
+    "page": "/deliver-content/rest-api/overview",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-13",
+    "page": "/deliver-content/rest-api/overview",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-14",
+    "page": "/deliver-content/rest-api/overview",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-15",
+    "page": "/deliver-content/rest-api/overview",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-16",
+    "page": "/deliver-content/rest-api/overview",
+    "language": "http",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-17",
+    "page": "/deliver-content/rest-api/overview",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-18",
     "page": "/deliver-content/rest-api/overview",
     "language": "bash",
     "classification": "command",
@@ -714,6 +763,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/deliver-content/sdk-api/overview#example-42",
+    "page": "/deliver-content/sdk-api/overview",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/deliver-content/sdk-api/pagination#example-1",
     "page": "/deliver-content/sdk-api/pagination",
     "language": "ts",
@@ -940,44 +996,44 @@
   {
     "id": "/deployment-and-operations/authentication/operations#example-3",
     "page": "/deployment-and-operations/authentication/operations",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-4",
     "page": "/deployment-and-operations/authentication/operations",
-    "language": "json",
-    "classification": "parsed",
-    "validation": "Parsed as JSON"
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-5",
     "page": "/deployment-and-operations/authentication/operations",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/authentication/operations#example-6",
+    "page": "/deployment-and-operations/authentication/operations",
     "language": "json",
     "classification": "parsed",
     "validation": "Parsed as JSON"
   },
   {
-    "id": "/deployment-and-operations/authentication/operations#example-6",
-    "page": "/deployment-and-operations/authentication/operations",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
     "id": "/deployment-and-operations/authentication/operations#example-7",
     "page": "/deployment-and-operations/authentication/operations",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-8",
     "page": "/deployment-and-operations/authentication/operations",
     "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-9",
@@ -990,8 +1046,8 @@
     "id": "/deployment-and-operations/authentication/operations#example-10",
     "page": "/deployment-and-operations/authentication/operations",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-11",
@@ -1052,26 +1108,54 @@
   {
     "id": "/deployment-and-operations/authentication/operations#example-19",
     "page": "/deployment-and-operations/authentication/operations",
-    "language": "json",
-    "classification": "parsed",
-    "validation": "Parsed as JSON"
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-20",
     "page": "/deployment-and-operations/authentication/operations",
-    "language": "json",
-    "classification": "parsed",
-    "validation": "Parsed as JSON"
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-21",
+    "page": "/deployment-and-operations/authentication/operations",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/authentication/operations#example-22",
+    "page": "/deployment-and-operations/authentication/operations",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/authentication/operations#example-23",
     "page": "/deployment-and-operations/authentication/operations",
     "language": "json",
     "classification": "parsed",
     "validation": "Parsed as JSON"
   },
   {
-    "id": "/deployment-and-operations/authentication/operations#example-22",
+    "id": "/deployment-and-operations/authentication/operations#example-24",
+    "page": "/deployment-and-operations/authentication/operations",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deployment-and-operations/authentication/operations#example-25",
+    "page": "/deployment-and-operations/authentication/operations",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deployment-and-operations/authentication/operations#example-26",
     "page": "/deployment-and-operations/authentication/operations",
     "language": "ts",
     "classification": "syntax-checked",
@@ -1261,6 +1345,20 @@
   },
   {
     "id": "/deployment-and-operations/infrastructure/database/postgres#example-2",
+    "page": "/deployment-and-operations/infrastructure/database/postgres",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/infrastructure/database/postgres#example-3",
+    "page": "/deployment-and-operations/infrastructure/database/postgres",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/infrastructure/database/postgres#example-4",
     "page": "/deployment-and-operations/infrastructure/database/postgres",
     "language": "ts",
     "classification": "syntax-checked",
@@ -1585,11 +1683,18 @@
     "id": "/deployment-and-operations/production/preventing-abuse#example-2",
     "page": "/deployment-and-operations/production/preventing-abuse",
     "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/production/preventing-abuse#example-3",
+    "page": "/deployment-and-operations/production/preventing-abuse",
+    "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/deployment-and-operations/production/preventing-abuse#example-3",
+    "id": "/deployment-and-operations/production/preventing-abuse#example-4",
     "page": "/deployment-and-operations/production/preventing-abuse",
     "language": "ts",
     "classification": "syntax-checked",
@@ -5061,6 +5166,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/model-content/configuration/globals#example-5",
+    "page": "/model-content/configuration/globals",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
     "id": "/model-content/configuration/overview#example-1",
     "page": "/model-content/configuration/overview",
     "language": "ts",
@@ -5099,8 +5211,8 @@
     "id": "/model-content/configuration/overview#example-6",
     "page": "/model-content/configuration/overview",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/model-content/configuration/trash-and-retention#example-1",
@@ -5964,6 +6076,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/model-content/fields/array#example-4",
+    "page": "/model-content/fields/array",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/model-content/fields/blocks#example-1",
     "page": "/model-content/fields/blocks",
     "language": "ts",
@@ -6650,6 +6769,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/model-content/fields/rich-text#example-4",
+    "page": "/model-content/fields/rich-text",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/model-content/fields/row#example-1",
     "page": "/model-content/fields/row",
     "language": "ts",
@@ -6945,6 +7071,13 @@
   },
   {
     "id": "/model-content/media/digital-asset-management#example-1",
+    "page": "/model-content/media/digital-asset-management",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/model-content/media/digital-asset-management#example-2",
     "page": "/model-content/media/digital-asset-management",
     "language": "ts",
     "classification": "syntax-checked",
@@ -7770,6 +7903,13 @@
     "validation": "Command example; package and CLI names are inventoried"
   },
   {
+    "id": "/start-here/installation#example-6",
+    "page": "/start-here/installation",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
     "id": "/troubleshooting/overview#example-1",
     "page": "/troubleshooting/overview",
     "language": "bash",
@@ -7782,5 +7922,89 @@
     "language": "bash",
     "classification": "command",
     "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-1",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-2",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-3",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-4",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-5",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-6",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-7",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-8",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-9",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-10",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-11",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-12",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   }
 ]

@@ -33,7 +33,8 @@ describe("generated Dyrected schema types", () => {
       ],
     });
 
-    expect(output).toContain("content?: Record<string, unknown>");
+    // richText is stored and returned as an HTML string.
+    expect(output).toContain("content?: string");
     expect(output).toContain("metadata?: Record<string, unknown>");
     expect(output).toContain("publishedAt?: string");
     expect(output).toContain("tags?: string[]");
