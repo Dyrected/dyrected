@@ -23,9 +23,6 @@ export interface PopulationAccess {
   req: HookRequestContext;
 }
 
-/** Marks a list entry the reader may not see, so it can be removed afterwards. */
-const HIDDEN = Symbol("hidden");
-
 export class PopulationService {
   private db: DatabaseAdapter;
   private collections: CollectionConfig[];
@@ -217,9 +214,10 @@ export class PopulationService {
 
               if (!doc || typeof doc !== "object") return id;
 
-              // A record the reader cannot read is left out of the list.
+              // A record the reader cannot read stays as its stored ID, so the list keeps its
+              // length and order and nothing else about the record is revealed.
               const readable = await this.readableDoc(relatedCollection, doc);
-              if (!readable) return HIDDEN;
+              if (!readable) return typeof id === "string" ? id : (doc as { id?: unknown }).id ?? id;
 
               const docWithDefaults = DefaultsService.apply(
                 relatedCollection.fields,
@@ -233,7 +231,7 @@ export class PopulationService {
               });
             }),
           );
-          populatedDoc[field.name] = items.filter((item) => item !== HIDDEN);
+          populatedDoc[field.name] = items;
         } else if (value) {
           // Single relationship / Single upload
           let doc = value;
@@ -247,8 +245,9 @@ export class PopulationService {
           if (doc && typeof doc === "object") {
             const readable = await this.readableDoc(relatedCollection, doc);
             if (!readable) {
-              // The reader may not read it: no id, no data.
-              populatedDoc[field.name] = null;
+              // The reader may not read it: keep the stored ID and reveal nothing else.
+              populatedDoc[field.name] =
+                typeof value === "string" ? value : (doc as { id?: unknown }).id ?? value;
             } else {
               const docWithDefaults = DefaultsService.apply(
                 relatedCollection.fields,
