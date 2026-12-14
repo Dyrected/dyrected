@@ -70,7 +70,7 @@ export const references: readonly ReferenceEntry[] = [
       {
         "name": "multiTenant",
         "signature": "multiTenant?: MultiTenantConfig",
-        "description": ""
+        "description": "Row-level multi-tenancy: which field stores a record's tenant, and which\nroles may work across tenants. See `MultiTenantConfig`."
       },
       {
         "name": "navigation",
@@ -354,7 +354,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "interface",
     "category": "fields",
     "sourcePackage": "@dyrected/core",
-    "description": "",
+    "description": "A single presentation variant of a `Block`. Variants are a layout choice\nover a shared field set — for example a Hero rendered \"centered\" vs \"split\".",
     "signature": "export interface BlockVariant {\n  /** Stable identifier stored on the block row as `variant`. */\n  slug: string;\n  /** Human-readable label shown in the variant switcher. Defaults to `slug`. */\n  label?: string;\n  /** Lucide icon name shown beside the variant label. */\n  icon?: AdminIconName;\n  /** Short one-line summary of what this variant looks like. */\n  description?: string;\n}",
     "members": [
       {
@@ -944,7 +944,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "function",
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
-    "description": "",
+    "description": "Build a `draft → in review → published` editorial workflow, mapping your own\nrole values onto its capability tiers. Reach for this instead of\n`publishingWorkflow` when your roles aren't named\n`editor`/`publisher`/`admin`.",
     "signature": "export function definePublishingWorkflow(options: PublishingWorkflowOptions = {}): WorkflowConfig",
     "members": []
   },
@@ -2179,7 +2179,7 @@ export const references: readonly ReferenceEntry[] = [
       {
         "name": "siteAccess",
         "signature": "siteAccess?: SiteAccessConfig",
-        "description": ""
+        "description": "Who may reach a site when a request names one. Leave it out to keep the\ndefault, where a user with no site list can reach every site. See\n`SiteAccessConfig`."
       },
       {
         "name": "onSchemaFetch",
@@ -3281,7 +3281,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "function",
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
-    "description": "",
+    "description": "The default `draft → in review → published` editorial workflow, using the\nconventional role names `editor`, `publisher`, and `admin`. Shorthand for\n`definePublishingWorkflow()` — use `definePublishingWorkflow` to map\nyour own role names onto its capability tiers.",
     "signature": "export function publishingWorkflow(): WorkflowConfig",
     "members": []
   },
@@ -3291,7 +3291,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "interface",
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
-    "description": "",
+    "description": "Role mapping for `definePublishingWorkflow`. Map your app's own role\nvalues onto the publishing workflow's two capability tiers.",
     "signature": "export interface PublishingWorkflowOptions {\n  /** Role values allowed to edit and submit for review. Defaults to `[\"editor\"]`. */\n  editors?: string[];\n  /** Role values allowed to also publish and unpublish. Defaults to `[\"publisher\", \"admin\"]`. */\n  publishers?: string[];\n}",
     "members": [
       {
@@ -3332,7 +3332,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "type",
     "category": "adapters",
     "sourcePackage": "@dyrected/core",
-    "description": "",
+    "description": "Read-only view of the database adapter. Exposes only `find`, `findOne`,\n`getGlobal`, and `aggregate` — no write operations.\n\nPassed to `beforeChange`, `beforeDelete`, `beforeRead`, `afterRead`,\nand field-level hooks. Write operations are available in `afterChange`\nand `afterDelete` hooks where the full `DatabaseAdapter` is provided.",
     "signature": "export type ReadonlyDatabaseAdapter = Pick<DatabaseAdapter, \"find\" | \"findOne\" | \"getGlobal\" | \"aggregate\">;",
     "members": []
   },
@@ -4730,7 +4730,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "interface",
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
-    "description": "",
+    "description": "Global registration seam for your generated schema.\n\n`dyrected generate:types` emits a module augmentation that registers your\n`DyrectedSchema` here:\n\n```ts\ndeclare module \"@dyrected/sdk\" {\n  interface Register {\n    schema: DyrectedSchema;\n    componentKeys: {\n      fields: \"check_ins.checkInScanner\" | \"rsvp_records.sendWhatsApp\";\n      forms: \"check_ins.scanForm\";\n      viewLayouts: \"guests.seatingChart\";\n      pages: \"door-checkin\";\n    };\n  }\n}\n```\n\nOnce that generated file is part of your compilation, every client and\nframework hook is typed against your schema automatically — no per-call\ngenerics. Until then, this stays empty and everything falls back to the\nloosely-typed `BaseSchema`.",
     "signature": "export interface Register {}",
     "members": []
   },
@@ -4750,7 +4750,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "type",
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
-    "description": "",
+    "description": "The schema the SDK and framework hooks type themselves against. Resolves to\nyour registered `Register` schema when the generated types are present,\notherwise to `BaseSchema`. This is the default type parameter for\n`DyrectedClient` and `createClient`, so `client.collection(\"...\")`\nand the React/Vue hooks pick up your collections and document shapes with no\nexplicit generic.",
     "signature": "export type RegisteredSchema = Register extends { schema: infer S }\n  ? S extends SchemaShape\n    ? S\n    : BaseSchema\n  : BaseSchema;",
     "members": []
   },
@@ -4847,7 +4847,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "interface",
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
-    "description": "",
+    "description": "The structural bound used as the generic *constraint* for `DyrectedClient`\nand the framework hooks. Its map values are `object` rather than\n`Record<string, unknown>`.\n\nThis matters because a generated `DyrectedSchema` is built from named\n`interface`s (one per collection/global), and TypeScript interfaces have **no\nimplicit index signature** — so they are assignable to `object` but *not* to\n`Record<string, unknown>`. Constraining against `BaseSchema` would\nreject every real generated schema; constraining against `SchemaShape`\naccepts them while `BaseSchema` remains the rich fallback default.",
     "signature": "export interface SchemaShape {\n  collections: Record<string, object>;\n  globals: Record<string, object>;\n}",
     "members": [
       {

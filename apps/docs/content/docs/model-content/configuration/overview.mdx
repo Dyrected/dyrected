@@ -309,7 +309,7 @@ export interface AdminConfig {
 
 | Option | Description |
 | --- | --- |
-| <code>multiTenant</code> (optional) |  |
+| <code>multiTenant</code> (optional) | Row-level multi-tenancy: which field stores a record's tenant, and which roles may work across tenants. See &#96;MultiTenantConfig&#96;. |
 | <code>navigation</code> (optional) | Custom navigation layout for the admin sidebar. If omitted, all collections and globals appear in default sections. |
 | <code>homePage</code> (optional) | Optional custom landing page slug replacing the dashboard as the root view. |
 | <code>components</code> (optional) | Custom component slots around the built-in dashboard. |
@@ -629,7 +629,7 @@ export interface DyrectedConfig<
 | <code>events</code> (optional) | Durable lifecycle-event delivery configuration. |
 | <code>cors</code> (optional) | Cross-Origin Resource Sharing (CORS) configuration. List all origins that are allowed to call the Dyrected API. |
 | <code>rateLimit</code> (optional) | App-level HTTP request rate limiting.  Similar to Payload's &#96;rateLimit&#96; option, this counts requests by client IP over a rolling time window and returns &#96;429&#96; responses once the limit is exhausted. |
-| <code>siteAccess</code> (optional) |  |
+| <code>siteAccess</code> (optional) | Who may reach a site when a request names one. Leave it out to keep the default, where a user with no site list can reach every site. See &#96;SiteAccessConfig&#96;. |
 | <code>onSchemaFetch</code> (optional) | Callback to dynamically fetch additional collections and globals for a given site ID at request time. Used in multi-tenant deployments where each site has its own schema stored in the database.  &#96;siteId&#96; comes from the &#96;X-Site-Id&#96; header. On content and audit routes Dyrected has already checked it against the signed-in user's site list. On the sign-in routes (&#96;/api/admin-auth/*&#96;) nobody is signed in yet, so it is whatever the caller sent: return only what is safe to show on a login screen for an unknown site, and return nothing (or throw) for a site you do not serve. |
 | <code>ai</code> (optional) | AI Assistant and LLM tools configuration. |
 | <code>trash</code> (optional) | App-wide trash &amp; retention configuration. |
