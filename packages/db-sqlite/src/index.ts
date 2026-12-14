@@ -13,6 +13,9 @@ function handleSqliteError(err: any): never {
 function toSqliteBind(val: any): any {
   if (typeof val === 'boolean') return val ? 1 : 0;
   if (val === undefined) return null;
+  // SQLite has no date type and the driver refuses a Date, so store the ISO string
+  // the rest of the adapter already uses for timestamps.
+  if (val instanceof Date) return val.toISOString();
   return val;
 }
 

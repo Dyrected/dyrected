@@ -6,6 +6,7 @@ import { AIAgent } from "../services/ai.service.js";
 import { resolveAuthorizedSiteId, isSiteAuthorized } from "../utils/tenant.js";
 import { mergeDynamicConfig } from "../utils/block-references.js";
 import { resolveTrashConfig, softDeleteDocument, restoreDocument } from "../trash.js";
+import { resolveCollectionAccess } from "../utils/access-control.js";
 import { applyTenantOnCreate, checkTenantOnUpdate, resolveTenantPolicy } from "../utils/multi-tenant.js";
 
 export class AIController {
@@ -407,11 +408,26 @@ export class AIController {
       if (action.type === "createDocument") opAccess = col.access?.create;
       else if (action.type === "deleteDocument" || action.type === "restoreDocument") opAccess = col.access?.delete;
 
-      const allowed = await isAccessAllowed(activeConfig, opAccess, {
+      // Judge the live record, not the snapshot the proposal carries. A rule that
+      // is a query constraint (a tenant filter) is matched against the stored
+      // record by id: `isAccessAllowed` would read any such object as "allowed",
+      // which let an approved proposal edit or delete another tenant's record.
+      const accessAction =
+        action.type === "createDocument"
+          ? "create"
+          : action.type === "deleteDocument" || action.type === "restoreDocument"
+            ? "delete"
+            : "update";
+      const liveDoc =
+        action.documentId && action.type !== "restoreDocument"
+          ? await db.findOne({ collection: col.slug, id: action.documentId })
+          : null;
+      const { allowed } = await resolveCollectionAccess(activeConfig, col.slug, accessAction, opAccess, {
+        id: action.documentId,
         req: { user, siteId: projectId } as any,
         user: user as any,
         data: action.proposedData,
-        doc: action.beforeSnapshot,
+        doc: liveDoc ?? action.beforeSnapshot,
       });
 
       if (!allowed) {
