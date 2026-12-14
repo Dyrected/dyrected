@@ -216,7 +216,10 @@ export async function createWorkflowDocument(args: {
 
 ## definePublishingWorkflow
 
-Exported function from @dyrected/core.
+Build a `draft → in review → published` editorial workflow, mapping your own
+role values onto its capability tiers. Reach for this instead of
+`publishingWorkflow` when your roles aren't named
+`editor`/`publisher`/`admin`.
 
 ```ts
 export function definePublishingWorkflow(options: PublishingWorkflowOptions = {}): WorkflowConfig
@@ -352,7 +355,10 @@ export function publishedStateName(workflow: WorkflowConfig): string
 
 ## publishingWorkflow
 
-Exported function from @dyrected/core.
+The default `draft → in review → published` editorial workflow, using the
+conventional role names `editor`, `publisher`, and `admin`. Shorthand for
+`definePublishingWorkflow()` — use `definePublishingWorkflow` to map
+your own role names onto its capability tiers.
 
 ```ts
 export function publishingWorkflow(): WorkflowConfig
@@ -361,7 +367,8 @@ export function publishingWorkflow(): WorkflowConfig
 
 ## PublishingWorkflowOptions
 
-Exported interface from @dyrected/core.
+Role mapping for `definePublishingWorkflow`. Map your app's own role
+values onto the publishing workflow's two capability tiers.
 
 ```ts
 export interface PublishingWorkflowOptions {

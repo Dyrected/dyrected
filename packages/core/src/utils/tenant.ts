@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { DyrectedContext } from "../app.js";
+import type { SiteAccessConfig } from "../types/app-config.js";
 
 /**
  * Extracts the list of allowed site IDs for a given authenticated user or token payload.
@@ -26,17 +27,36 @@ export function getAllowedSitesForUser(
   return undefined;
 }
 
+const DEFAULT_SITE_ID = "default";
+
+function holdsAnyRole(user: Record<string, unknown> | null | undefined, roles: string[] | undefined): boolean {
+  if (!user || !roles || roles.length === 0) return false;
+  const held = new Set<string>();
+  if (typeof user.role === "string") held.add(user.role);
+  if (Array.isArray(user.roles)) {
+    for (const role of user.roles) if (typeof role === "string") held.add(role);
+  }
+  return roles.some((role) => held.has(role));
+}
+
 /**
  * Checks whether an authenticated user is permitted to access a given site ID.
- * If the user has no tenant restrictions configured, access is unrestricted (returns true).
+ *
+ * A user with a site list may reach only those sites. A user without one is
+ * unrestricted (a platform admin), unless `policy.requireAssignment` is on, in
+ * which case only a role in `policy.unrestrictedRoles` keeps that access.
  */
 export function isSiteAuthorized(
   user: Record<string, unknown> | null | undefined,
   payload: Record<string, unknown> | null | undefined,
   requestedSiteId: string | undefined,
+  policy?: SiteAccessConfig,
 ): boolean {
   const allowedSites = getAllowedSitesForUser(user, payload);
   if (!allowedSites || allowedSites.length === 0) {
+    if (policy?.requireAssignment && (user || payload)) {
+      return holdsAnyRole(user ?? payload, policy.unrestrictedRoles);
+    }
     // Unrestricted / platform admin
     return true;
   }
@@ -74,5 +94,16 @@ export function resolveAuthorizedSiteId(c: Context<DyrectedContext>): string {
     return requestedSiteId;
   }
 
-  return requestedSiteId || "default";
+  const policy = typeof c.get === "function" ? c.get("config")?.siteAccess : undefined;
+  // "default" is the implicit site every request starts on, so it is never a
+  // named site the policy needs to guard.
+  if (requestedSiteId && requestedSiteId !== DEFAULT_SITE_ID && policy?.requireAssignment && (user || tokenPayload)) {
+    if (!isSiteAuthorized(user, tokenPayload, requestedSiteId, policy)) {
+      throw new HTTPException(403, {
+        message: `Forbidden: User has no sites assigned, so cannot access site "${requestedSiteId}".`,
+      });
+    }
+  }
+
+  return requestedSiteId || DEFAULT_SITE_ID;
 }

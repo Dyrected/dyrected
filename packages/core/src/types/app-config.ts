@@ -118,6 +118,43 @@ export interface RateLimitConfig {
 }
 
 /**
+ * Controls what a signed-in user with no assigned sites may do when a request
+ * names a site (the `X-Site-Id` header).
+ *
+ * By default, a user with no site list (`allowedSites`, `siteIds`, `siteAccess`
+ * or `siteId` on the user record or token) is treated as a platform admin and
+ * can reach every site. That is convenient, but it also means a forgotten field
+ * silently grants full access. Turn on {@link SiteAccessConfig.requireAssignment}
+ * to make that access something you grant on purpose.
+ *
+ * @example
+ * export default defineConfig({
+ *   siteAccess: { requireAssignment: true, unrestrictedRoles: ["superadmin"] },
+ *   collections: [...],
+ * })
+ */
+export interface SiteAccessConfig {
+  /**
+   * When `true`, a signed-in user with no site list is refused with `403` as
+   * soon as a request names a site, unless one of their roles is listed in
+   * {@link SiteAccessConfig.unrestrictedRoles}. Users who do have a site list
+   * are checked against it exactly as before.
+   *
+   * Anonymous requests are not affected: what they can read is decided by each
+   * collection's `access` rules.
+   * @default false
+   */
+  requireAssignment?: boolean;
+  /**
+   * Roles that may reach every site even without a site list, for example
+   * `["superadmin"]`. Matched against the user's `role` or `roles`. Only used
+   * when {@link SiteAccessConfig.requireAssignment} is `true`.
+   * @default []
+   */
+  unrestrictedRoles?: string[];
+}
+
+/**
  * The root configuration object passed to `createDyrectedApp`.
  *
  * This is the single source of truth for your entire Dyrected instance —
@@ -323,9 +360,23 @@ export interface DyrectedConfig<
   rateLimit?: RateLimitConfig;
 
   /**
+   * Who may reach a site when a request names one. Leave it out to keep the
+   * default, where a user with no site list can reach every site. See
+   * {@link SiteAccessConfig}.
+   */
+  siteAccess?: SiteAccessConfig;
+
+  /**
    * Callback to dynamically fetch additional collections and globals for a
    * given site ID at request time. Used in multi-tenant deployments where each
    * site has its own schema stored in the database.
+   *
+   * `siteId` comes from the `X-Site-Id` header. On content and audit routes
+   * Dyrected has already checked it against the signed-in user's site list. On
+   * the sign-in routes (`/api/admin-auth/*`) nobody is signed in yet, so it is
+   * whatever the caller sent: return only what is safe to show on a login
+   * screen for an unknown site, and return nothing (or throw) for a site you
+   * do not serve.
    */
   onSchemaFetch?: (siteId: string) => Promise<{
     blocks?: Block[];

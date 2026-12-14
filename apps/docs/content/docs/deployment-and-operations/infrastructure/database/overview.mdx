@@ -197,7 +197,12 @@ export interface PaginatedResult<T = Record<string, any>> {
 
 ## ReadonlyDatabaseAdapter
 
-Exported type from @dyrected/core.
+Read-only view of the database adapter. Exposes only `find`, `findOne`,
+`getGlobal`, and `aggregate` — no write operations.
+
+Passed to `beforeChange`, `beforeDelete`, `beforeRead`, `afterRead`,
+and field-level hooks. Write operations are available in `afterChange`
+and `afterDelete` hooks where the full `DatabaseAdapter` is provided.
 
 ```ts
 export type ReadonlyDatabaseAdapter = Pick<DatabaseAdapter, "find" | "findOne" | "getGlobal" | "aggregate">;

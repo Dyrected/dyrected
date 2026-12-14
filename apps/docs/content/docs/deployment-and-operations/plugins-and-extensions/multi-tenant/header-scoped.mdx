@@ -170,6 +170,44 @@ If the same user attempts to send `X-Site-Id: brand-eu`:
 If an unauthenticated request (or a consumer without access) tries to query `/api/collections/articles` with `X-Site-Id: brand-eu`, but is only permitted for `brand-us`:
 - Dyrected returns `404 Not Found` rather than leaking information about collections belonging to other sites.
 
+### 4. Users With No Site List
+
+By default, a signed-in user who has no site list (no `allowedSites`, `siteIds`, `siteAccess` or `siteId` on their record) is treated as a platform admin and can reach every site. That is handy for an owner account, but it also means that forgetting to fill in `allowedSites` for a new editor quietly gives them access to all of your sites.
+
+If you would rather grant that access on purpose, turn on `siteAccess.requireAssignment`:
+
+```ts title="dyrected.config.ts"
+export default defineConfig({
+  siteAccess: {
+    requireAssignment: true,
+    // Roles that may still reach every site without a site list.
+    unrestrictedRoles: ["superadmin"],
+  },
+  // ...collections, globals
+})
+```
+
+With that on:
+
+- A user **with** a site list is checked against it, exactly as before.
+- A user **without** one is refused with `403` the moment a request names a site, unless one of their roles (`role` or `roles`) is in `unrestrictedRoles`.
+- A request that names no site stays on the implicit `default` site and is not blocked, so single-site apps keep working.
+- Anonymous requests are not affected. What they can read is still decided by each collection's `access` rules.
+
+The refusal looks like this:
+
+```json
+{
+  "error": true,
+  "message": "Forbidden: User has no sites assigned, so cannot access site \"brand-eu\"."
+}
+```
+
+<Callout type="info">
+  This option is off by default so existing projects keep working after an upgrade. Turn it on once every
+  non-admin user has an `allowedSites` list.
+</Callout>
+
 ---
 
 ## Client & SDK Integration
