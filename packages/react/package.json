@@ -4,10 +4,15 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./render": {
+      "types": "./dist/render.d.ts",
+      "import": "./dist/render.js"
     },
     "./admin": {
       "types": "./dist/components/DyrectedAdmin.d.ts",
@@ -19,7 +24,8 @@
   ],
   "scripts": {
     "build": "tsc",
-    "dev": "tsc --watch"
+    "dev": "tsc --watch",
+    "test": "pnpm run build && node --test test/*.test.mjs"
   },
   "peerDependencies": {
     "react": ">=18.0.0",

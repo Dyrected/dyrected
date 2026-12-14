@@ -1,3 +1,5 @@
+"use client";
+
 import {
   useTrash as useAdminTrash,
   type UseTrashOptions as AdminUseTrashOptions,
