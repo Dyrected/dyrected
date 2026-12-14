@@ -509,35 +509,82 @@ export function runMultiTenantE2E(
       });
     });
 
-    // A delete rule that is a query constraint (the tenant filter above) cannot be
-    // matched against a record that is already in the trash, so the trash views
-    // refuse these callers instead of guessing. That is a limitation, but it must
-    // fail closed: nobody may see or restore another tenant's deleted records.
+    // The delete rule above is a query constraint (the tenant filter). A record in
+    // the trash is no longer in its collection, so the rule is matched against the
+    // stored snapshot instead. Each tenant works with its own trash, and nobody
+    // sees, restores or purges another tenant's deleted records.
     describe("trash", () => {
+      type Setup = Awaited<ReturnType<typeof setup>>;
+      const trashRows = async (t: Setup) =>
+        ((await t.db.find({ collection: "__trash", limit: 100 })).docs as any[]).filter((r) => r.collection === "projects");
+
       // Moving a record to the trash runs in a transaction. A standalone MongoDB
       // has none (it needs a replica set), so those runs cannot exercise the trash.
-      const deleteIntoTrash = async (ctx: { skip: () => void }, t: Awaited<ReturnType<typeof setup>>, id: string) => {
-        const res = await t.call("gus", "DELETE", `/api/collections/projects/${id}`);
+      const deleteIntoTrash = async (ctx: { skip: () => void }, t: Setup, who: Caller, id: string) => {
+        const res = await t.call(who, "DELETE", `/api/collections/projects/${id}`);
         if (res.status === 500 && /replica set/i.test(res.text)) ctx.skip();
         expect(res.status, res.text).toBeLessThan(300);
       };
-      const trashRows = async (t: Awaited<ReturnType<typeof setup>>) =>
-        ((await t.db.find({ collection: "__trash", limit: 100 })).docs as any[]).filter((r) => r.collection === "projects");
+      const entriesOf = (res: { json: any }) => (res.json?.docs ?? []) as any[];
 
-      it("never shows another tenant's deleted records", async (ctx) => {
+      it("lists a tenant's own deleted records and nobody else's", async (ctx) => {
         const t = await setup();
-        await deleteIntoTrash(ctx, t, t.globex2.id);
-        expect(await trashRows(t)).toHaveLength(1);
+        await deleteIntoTrash(ctx, t, "gus", t.globex2.id);
+        await deleteIntoTrash(ctx, t, "alice", t.acme3.id);
 
         for (const path of ["/api/collections/projects/trash", "/api/trash"]) {
-          const res = await t.call("alice", "GET", path);
-          expect(res.text, path).not.toContain("Globex Audit");
+          const gus = await t.call("gus", "GET", path);
+          expect(gus.status, path).toBe(200);
+          expect(gus.text, path).toContain("Globex Audit");
+          expect(gus.text, path).not.toContain("Acme Data");
+
+          const alice = await t.call("alice", "GET", path);
+          expect(alice.text, path).toContain("Acme Data");
+          expect(alice.text, path).not.toContain("Globex Audit");
         }
+      });
+
+      it("lets a cross-tenant role see every tenant's trash", async (ctx) => {
+        const t = await setup();
+        await deleteIntoTrash(ctx, t, "gus", t.globex2.id);
+        await deleteIntoTrash(ctx, t, "alice", t.acme3.id);
+        const root = await t.call("root", "GET", "/api/collections/projects/trash");
+        expect(root.text).toContain("Globex Audit");
+        expect(root.text).toContain("Acme Data");
+      });
+
+      it("shows a user with no tenant an empty trash", async (ctx) => {
+        const t = await setup();
+        await deleteIntoTrash(ctx, t, "gus", t.globex2.id);
+        const nina = await t.call("nina", "GET", "/api/collections/projects/trash");
+        expect(entriesOf(nina)).toHaveLength(0);
+      });
+
+      it("reads one deleted record only for its own tenant", async (ctx) => {
+        const t = await setup();
+        await deleteIntoTrash(ctx, t, "gus", t.globex2.id);
+        const [entry] = await trashRows(t);
+        const own = await t.call("gus", "GET", `/api/collections/projects/trash/${entry.id}`);
+        expect(own.status).toBe(200);
+        const other = await t.call("alice", "GET", `/api/collections/projects/trash/${entry.id}`);
+        expect(other.status).toBeGreaterThanOrEqual(403);
+        expect(other.text).not.toContain("Globex Audit");
+      });
+
+      it("restores a tenant's own deleted record", async (ctx) => {
+        const t = await setup();
+        await deleteIntoTrash(ctx, t, "gus", t.globex2.id);
+        const [entry] = await trashRows(t);
+        const res = await t.call("gus", "POST", `/api/collections/projects/trash/${entry.id}/restore`);
+        expect(res.status, res.text).toBeLessThan(300);
+        const gus = await t.call("gus", "GET", "/api/collections/projects");
+        expect(t.names(gus)).toContain("Globex Audit");
+        expect(await trashRows(t)).toHaveLength(0);
       });
 
       it("refuses to restore another tenant's deleted record", async (ctx) => {
         const t = await setup();
-        await deleteIntoTrash(ctx, t, t.globex2.id);
+        await deleteIntoTrash(ctx, t, "gus", t.globex2.id);
         const [entry] = await trashRows(t);
 
         const res = await t.call("alice", "POST", `/api/collections/projects/trash/${entry.id}/restore`);
@@ -546,12 +593,39 @@ export function runMultiTenantE2E(
         expect(await trashRows(t)).toHaveLength(1);
       });
 
-      it("does not let another tenant empty the trash", async (ctx) => {
+      it("restores only the caller's own records in a restore-many", async (ctx) => {
         const t = await setup();
-        await deleteIntoTrash(ctx, t, t.globex2.id);
-        const res = await t.call("alice", "DELETE", "/api/collections/projects/trash");
-        expect(res.status).toBeGreaterThanOrEqual(400);
+        await deleteIntoTrash(ctx, t, "gus", t.globex2.id);
+        await deleteIntoTrash(ctx, t, "alice", t.acme3.id);
+        const entries = await trashRows(t);
+        await t.call("alice", "POST", "/api/collections/projects/trash/restore-many", { ids: entries.map((e) => e.id) });
+        const rows = await t.rows("projects");
+        expect(rows.some((r) => r.id === t.acme3.id)).toBe(true);
+        expect(rows.some((r) => r.id === t.globex2.id)).toBe(false);
+      });
+
+      it("permanently deletes only the caller's own trashed record", async (ctx) => {
+        const t = await setup();
+        await deleteIntoTrash(ctx, t, "gus", t.globex2.id);
+        const [entry] = await trashRows(t);
+        const other = await t.call("alice", "DELETE", `/api/collections/projects/trash/${entry.id}`);
+        expect(other.status).toBeGreaterThanOrEqual(400);
         expect(await trashRows(t)).toHaveLength(1);
+        const own = await t.call("gus", "DELETE", `/api/collections/projects/trash/${entry.id}`);
+        expect(own.status, own.text).toBeLessThan(300);
+        expect(await trashRows(t)).toHaveLength(0);
+      });
+
+      it("empties only the caller's own tenant's trash", async (ctx) => {
+        const t = await setup();
+        await deleteIntoTrash(ctx, t, "gus", t.globex2.id);
+        await deleteIntoTrash(ctx, t, "alice", t.acme3.id);
+        const res = await t.call("alice", "DELETE", "/api/collections/projects/trash?confirm=projects");
+        expect(res.status, res.text).toBeLessThan(300);
+        expect(res.json.count).toBe(1);
+        const left = await trashRows(t);
+        expect(left).toHaveLength(1);
+        expect(JSON.stringify(left[0].snapshot)).toContain("Globex Audit");
       });
     });
   });
