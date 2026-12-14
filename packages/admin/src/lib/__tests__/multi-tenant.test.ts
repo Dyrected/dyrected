@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest"
 import { applyTenantFieldPolicy, belongsToWorkspace, resolveTenantUi } from "../multi-tenant"
 
 const admin = { multiTenant: { tenantField: "tenantId", crossTenantRoles: ["superadmin"] } } as never
-const fields = [
+interface TestField {
+  name: string
+  required: boolean
+  admin?: { width?: string; hidden?: boolean; readOnly?: boolean }
+}
+
+const fields: TestField[] = [
   { name: "title", required: true },
   { name: "tenantId", required: true, admin: { width: "50%" } },
 ]
