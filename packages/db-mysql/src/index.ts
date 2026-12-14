@@ -625,20 +625,21 @@ FIX INSTRUCTIONS:
     );
 
     const dateCols = this.dateColumns(args.collection);
+    const numberCols = this.numberColumns(args.collection);
     const docs = rows.map((r: any) => {
       const parsedData = JSON.parse(typeof r.data === "string" ? r.data : JSON.stringify(r.data));
       const promotedOverlay: Record<string, any> = {};
       for (const col of existingCols) {
         if (!["id", "data", "created_at", "updated_at"].includes(col) && r[col] !== undefined && r[col] !== null) {
-          promotedOverlay[col] = dateCols.has(col) ? fromDatetimeColumn(r[col]) : r[col];
+          promotedOverlay[col] = this.readColumn(col, r[col], dateCols, numberCols);
         }
       }
       return {
         id: r.id,
         ...parsedData,
         ...promotedOverlay,
-        createdAt: r.created_at,
-        updatedAt: r.updated_at,
+        createdAt: fromDatetimeColumn(r.created_at),
+        updatedAt: fromDatetimeColumn(r.updated_at),
       };
     });
 
@@ -670,18 +671,19 @@ FIX INSTRUCTIONS:
     const parsedData = JSON.parse(typeof row.data === "string" ? row.data : JSON.stringify(row.data));
     const existingCols = await this.getTableColumns(tableName);
     const dateCols = this.dateColumns(params.collection);
+    const numberCols = this.numberColumns(params.collection);
     const promotedOverlay: Record<string, any> = {};
     for (const col of existingCols) {
       if (!["id", "data", "created_at", "updated_at"].includes(col) && row[col] !== undefined && row[col] !== null) {
-        promotedOverlay[col] = dateCols.has(col) ? fromDatetimeColumn(row[col]) : row[col];
+        promotedOverlay[col] = this.readColumn(col, row[col], dateCols, numberCols);
       }
     }
     return {
       id: row.id,
       ...parsedData,
       ...promotedOverlay,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
+      createdAt: fromDatetimeColumn(row.created_at),
+      updatedAt: fromDatetimeColumn(row.updated_at),
     };
   }
 
@@ -843,6 +845,29 @@ FIX INSTRUCTIONS:
     const out: Record<string, any> = {};
     for (const col of dateCols) if (col in values) out[col] = fromDatetimeColumn(values[col]);
     return out;
+  }
+
+  /**
+   * Names of `number` and `money` fields. MySQL returns a `DECIMAL` as a string
+   * (`"1797232848360.0000"`) to avoid losing precision, so these are converted
+   * back to JavaScript numbers when a row is read.
+   */
+  private numberColumns(collection: string): Set<string> {
+    return new Set<string>(
+      (this.collectionConfigs.get(collection)?.fields ?? [])
+        .filter((f: any) => (f.type === "number" || f.type === "money") && f.name)
+        .map((f: any) => f.name),
+    );
+  }
+
+  /** Converts one promoted column to the type its field declares. */
+  private readColumn(col: string, value: unknown, dateCols: Set<string>, numberCols: Set<string>): unknown {
+    if (dateCols.has(col)) return fromDatetimeColumn(value);
+    if (numberCols.has(col) && typeof value === "string") {
+      const parsed = Number(value);
+      return Number.isNaN(parsed) ? value : parsed;
+    }
+    return value;
   }
 
   private dateColumns(collection: string): Set<string> {
