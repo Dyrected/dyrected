@@ -133,6 +133,32 @@ For the endpoint-by-endpoint details and server behavior, read [Authentication O
 
 SDK calls throw a typed `DyrectedError` when the API returns a non-success status, so you can branch on status codes and surface server validation messages safely.
 
+A `DyrectedError` carries three things worth reading:
+
+- `statusCode`: the HTTP status, or `0` when the request never reached the server.
+- `code`: the server's machine-readable code when it sent one, such as `"UNIQUE"`, `"INVALID_WHERE"`, or `"ACCESS_DENIED"`. Branch on this rather than on the message text.
+- `errors`: problems tied to a specific input, as `{ field?, message }` entries. It is empty when the error is about the request as a whole.
+
+The common case is a duplicate value in a `unique` field. Catch it and show the message next to the input:
+
+```ts
+import { DyrectedError } from '@dyrected/sdk'
+
+try {
+  await client.create('pages', { title: 'Home', slug: 'home' })
+} catch (error) {
+  if (error instanceof DyrectedError && error.code === 'UNIQUE') {
+    const slugProblem = error.errors.find((entry) => entry.field === 'slug')
+    // "Another document already uses this slug. Choose a different value."
+    showFieldError('slug', slugProblem?.message ?? error.message)
+  } else {
+    throw error
+  }
+}
+```
+
+`errors` and `code` are filled from the response body, so they work the same for every method that talks to the API. Earlier versions left `errors` empty.
+
 ## Operational views use the same building blocks
 
 The admin's operational views — tables, boards, calendars, and galleries — are built on the same query pieces as the SDK. A view's `filter`, `sort`, and `metrics` mirror [filter](/docs/deliver-content/sdk-api/filter), [sort](/docs/deliver-content/sdk-api/sort), and [aggregate](/docs/deliver-content/sdk-api/aggregate), and its buttons run actions you can also trigger from code with [`runAction`](/docs/deliver-content/sdk-api/run-action). Start with [Operational views](/docs/model-content/operational-views/overview).
@@ -295,8 +321,9 @@ export class DyrectedError extends Error {
 
 | Option | Description |
 | --- | --- |
-| <code>statusCode</code> (required) |  |
-| <code>errors</code> (required) |  |
+| <code>statusCode</code> (required) | The HTTP status of the failed request, or &#96;0&#96; when it never reached the server. |
+| <code>errors</code> (required) | Problems tied to a specific input, when the server says which one. A duplicate value in a &#96;unique&#96; field gives &#96;[&#123; field: "slug", message &#125;]&#96;, so a form can show the message next to that field. Empty when the error is about the request as a whole. |
+| <code>code</code> (optional) | The server's machine-readable error code when it sent one, for example &#96;"UNIQUE"&#96;, &#96;"INVALID_WHERE"&#96; or &#96;"ACCESS_DENIED"&#96;. Branch on this rather than on the message text. |
 
 
 ## getPreviewToken

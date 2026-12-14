@@ -323,6 +323,22 @@ export interface DyrectedConfig<
   rateLimit?: RateLimitConfig;
 
   /**
+   * What list and aggregate requests do when their `where` filter names a field
+   * that does not exist or cannot be filtered.
+   *
+   * - `true` (default): the request fails with `400 INVALID_WHERE` and a message
+   *   naming the field. A typo such as `where[staus][equals]=live` is caught
+   *   instead of silently returning every document.
+   * - `false`: the condition is dropped and the rest of the filter still
+   *   applies. The response lists what was dropped in an
+   *   `x-dyrected-ignored-filters` header. Use this only to keep an older
+   *   client working while you fix its filters.
+   *
+   * @defaultValue true
+   */
+  strictFilters?: boolean;
+
+  /**
    * Callback to dynamically fetch additional collections and globals for a
    * given site ID at request time. Used in multi-tenant deployments where each
    * site has its own schema stored in the database.

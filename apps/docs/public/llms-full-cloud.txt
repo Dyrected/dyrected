@@ -895,7 +895,24 @@ A few details about the bracket form:
 - `in` and `not_in` take a comma-separated list (`where[status][in]=draft,live`) or repeated brackets (`where[status][in][]=draft&where[status][in][]=live`).
 - Use one spelling per request. Mixing `where=...` with `where[...]` is rejected.
 
-If the filter can't be read at all, such as broken JSON or an unbalanced bracket, the API answers `400` with `code: "INVALID_WHERE"` instead of ignoring the filter and returning every document. A filter on a field that doesn't exist, or that is marked `admin.filterable: false`, is dropped rather than rejected, so if a list comes back longer than you expected, check the field name first.
+If the filter can't be read at all, such as broken JSON or an unbalanced bracket, the API answers `400` with `code: "INVALID_WHERE"` instead of ignoring the filter and returning every document.
+
+The same happens when a filter names a field that doesn't exist, or one that can't be filtered (marked `admin.filterable: false`, or a type such as `password` or `richText`). Say you meant `status` and typed `staus`:
+
+```json
+{
+  "error": true,
+  "code": "INVALID_WHERE",
+  "message": "Cannot filter on \"staus\" (no such field).",
+  "fields": ["staus"]
+}
+```
+
+The message names every field it couldn't use, so a typo shows up on the first request instead of as a list that is mysteriously too long. Aggregate requests check each aggregate's `where` the same way.
+
+#### Keeping an older client working
+
+If an existing client sends filters on fields that no longer exist and you can't change it yet, set `strictFilters: false` in `dyrected.config.ts`. Unusable conditions are then dropped, the rest of the filter still applies, and the response lists what was dropped in an `x-dyrected-ignored-filters` header. Treat it as a bridge while you fix the client, because a dropped condition makes the list match more documents than the caller asked for.
 
 ### Pagination
 
@@ -1038,7 +1055,7 @@ A `409` caused by a value that must be unique carries the field that collided, s
 }
 ```
 
-`field` is left out when the database doesn't say which field collided, for example with a multi-field index. The message never includes database or table names.
+`field` is left out when the database doesn't say which field collided, for example with a multi-field index. The message never includes database or table names. The SDK turns this into `error.errors` and the Admin shows the message on the matching input, so editors see it next to the field they need to change.
 
 ## OpenAPI schema access
 
@@ -1685,6 +1702,32 @@ For the endpoint-by-endpoint details and server behavior, read [Authentication O
 
 SDK calls throw a typed `DyrectedError` when the API returns a non-success status, so you can branch on status codes and surface server validation messages safely.
 
+A `DyrectedError` carries three things worth reading:
+
+- `statusCode`: the HTTP status, or `0` when the request never reached the server.
+- `code`: the server's machine-readable code when it sent one, such as `"UNIQUE"`, `"INVALID_WHERE"`, or `"ACCESS_DENIED"`. Branch on this rather than on the message text.
+- `errors`: problems tied to a specific input, as `{ field?, message }` entries. It is empty when the error is about the request as a whole.
+
+The common case is a duplicate value in a `unique` field. Catch it and show the message next to the input:
+
+```ts
+
+
+try {
+  await client.create('pages', { title: 'Home', slug: 'home' })
+} catch (error) {
+  if (error instanceof DyrectedError && error.code === 'UNIQUE') {
+    const slugProblem = error.errors.find((entry) => entry.field === 'slug')
+    // "Another document already uses this slug. Choose a different value."
+    showFieldError('slug', slugProblem?.message ?? error.message)
+  } else {
+    throw error
+  }
+}
+```
+
+`errors` and `code` are filled from the response body, so they work the same for every method that talks to the API. Earlier versions left `errors` empty.
+
 ## Operational views use the same building blocks
 
 The admin's operational views — tables, boards, calendars, and galleries — are built on the same query pieces as the SDK. A view's `filter`, `sort`, and `metrics` mirror [filter](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/filter), [sort](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/sort), and [aggregate](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/aggregate), and its buttons run actions you can also trigger from code with [`runAction`](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/run-action). Start with [Operational views](https://docs.dyrected.com/docs/cloud/model-content/operational-views/overview).
@@ -1847,8 +1890,9 @@ export class DyrectedError extends Error {
 
 | Option | Description |
 | --- | --- |
-| <code>statusCode</code> (required) |  |
-| <code>errors</code> (required) |  |
+| <code>statusCode</code> (required) | The HTTP status of the failed request, or &#96;0&#96; when it never reached the server. |
+| <code>errors</code> (required) | Problems tied to a specific input, when the server says which one. A duplicate value in a &#96;unique&#96; field gives &#96;[&#123; field: "slug", message &#125;]&#96;, so a form can show the message next to that field. Empty when the error is about the request as a whole. |
+| <code>code</code> (optional) | The server's machine-readable error code when it sent one, for example &#96;"UNIQUE"&#96;, &#96;"INVALID_WHERE"&#96; or &#96;"ACCESS_DENIED"&#96;. Branch on this rather than on the message text. |
 
 
 ## getPreviewToken
@@ -21278,6 +21322,22 @@ export interface DyrectedConfig<
   rateLimit?: RateLimitConfig;
 
   /**
+   * What list and aggregate requests do when their `where` filter names a field
+   * that does not exist or cannot be filtered.
+   *
+   * - `true` (default): the request fails with `400 INVALID_WHERE` and a message
+   *   naming the field. A typo such as `where[staus][equals]=live` is caught
+   *   instead of silently returning every document.
+   * - `false`: the condition is dropped and the rest of the filter still
+   *   applies. The response lists what was dropped in an
+   *   `x-dyrected-ignored-filters` header. Use this only to keep an older
+   *   client working while you fix its filters.
+   *
+   * @defaultValue true
+   */
+  strictFilters?: boolean;
+
+  /**
    * Callback to dynamically fetch additional collections and globals for a
    * given site ID at request time. Used in multi-tenant deployments where each
    * site has its own schema stored in the database.
@@ -21326,6 +21386,7 @@ export interface DyrectedConfig<
 | <code>events</code> (optional) | Durable lifecycle-event delivery configuration. |
 | <code>cors</code> (optional) | Cross-Origin Resource Sharing (CORS) configuration. List all origins that are allowed to call the Dyrected API. |
 | <code>rateLimit</code> (optional) | App-level HTTP request rate limiting.  Similar to Payload's &#96;rateLimit&#96; option, this counts requests by client IP over a rolling time window and returns &#96;429&#96; responses once the limit is exhausted. |
+| <code>strictFilters</code> (optional) | What list and aggregate requests do when their &#96;where&#96; filter names a field that does not exist or cannot be filtered.  - &#96;true&#96; (default): the request fails with &#96;400 INVALID_WHERE&#96; and a message   naming the field. A typo such as &#96;where[staus][equals]=live&#96; is caught   instead of silently returning every document. - &#96;false&#96;: the condition is dropped and the rest of the filter still   applies. The response lists what was dropped in an   &#96;x-dyrected-ignored-filters&#96; header. Use this only to keep an older   client working while you fix its filters. |
 | <code>onSchemaFetch</code> (optional) | Callback to dynamically fetch additional collections and globals for a given site ID at request time. Used in multi-tenant deployments where each site has its own schema stored in the database. |
 | <code>ai</code> (optional) | AI Assistant and LLM tools configuration. |
 | <code>trash</code> (optional) | App-wide trash &amp; retention configuration. |
@@ -25883,6 +25944,18 @@ defineRelationshipField({
 ## What the API returns
 
 A relationship stores the related document's ID — a single ID, or an array of IDs when `hasMany` is set. How much of the related document you get back depends on the read depth. By default, reads use a depth of `1`, which hydrates the immediate related documents one level deep; request `depth: 0` for just the IDs, or a higher depth to follow relationships further. Set the depth when you read through the [SDK or REST API](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/overview) so a list view can stay lean while a detail view pulls in what it needs.
+
+### Related documents follow their own access rules
+
+When a read hydrates a related document, Dyrected checks that document's own collection first, exactly as if the visitor had asked for it directly. If the visitor may not read it, the field keeps its bare ID and nothing else is revealed. So a public `posts` collection that points at a members-only `people` collection returns `author: "per_123"` to a visitor and the full author document to a signed-in member.
+
+Three details are worth knowing:
+
+- **Field-level rules apply too.** A field in the related collection with its own `access.read` is left out for visitors who fail it, even though the rest of the document is shown.
+- **Row-level rules apply per document.** If the related collection's `access.read` returns a filter such as `{ status: { equals: "published" } }`, each related document is checked against it. In a `hasMany` field, the readable ones are hydrated and the others stay as IDs.
+- **Joins list only what the visitor can read.** The documents in a [Join](https://docs.dyrected.com/docs/cloud/model-content/fields/join) are filtered the same way.
+
+A collection with no `access.read` rule is open, so relationships to it hydrate for everyone, as before. If a related document disappeared from your public pages after upgrading, check that collection's `access.read` rule: it was never being enforced on this path before.
 
 To surface the reverse direction — the posts that point at an author, say — without storing the link on both sides, use a [Join](https://docs.dyrected.com/docs/cloud/model-content/fields/join).
 

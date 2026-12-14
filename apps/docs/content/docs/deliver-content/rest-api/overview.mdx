@@ -70,7 +70,24 @@ A few details about the bracket form:
 - `in` and `not_in` take a comma-separated list (`where[status][in]=draft,live`) or repeated brackets (`where[status][in][]=draft&where[status][in][]=live`).
 - Use one spelling per request. Mixing `where=...` with `where[...]` is rejected.
 
-If the filter can't be read at all, such as broken JSON or an unbalanced bracket, the API answers `400` with `code: "INVALID_WHERE"` instead of ignoring the filter and returning every document. A filter on a field that doesn't exist, or that is marked `admin.filterable: false`, is dropped rather than rejected, so if a list comes back longer than you expected, check the field name first.
+If the filter can't be read at all, such as broken JSON or an unbalanced bracket, the API answers `400` with `code: "INVALID_WHERE"` instead of ignoring the filter and returning every document.
+
+The same happens when a filter names a field that doesn't exist, or one that can't be filtered (marked `admin.filterable: false`, or a type such as `password` or `richText`). Say you meant `status` and typed `staus`:
+
+```json
+{
+  "error": true,
+  "code": "INVALID_WHERE",
+  "message": "Cannot filter on \"staus\" (no such field).",
+  "fields": ["staus"]
+}
+```
+
+The message names every field it couldn't use, so a typo shows up on the first request instead of as a list that is mysteriously too long. Aggregate requests check each aggregate's `where` the same way.
+
+#### Keeping an older client working
+
+If an existing client sends filters on fields that no longer exist and you can't change it yet, set `strictFilters: false` in `dyrected.config.ts`. Unusable conditions are then dropped, the rest of the filter still applies, and the response lists what was dropped in an `x-dyrected-ignored-filters` header. Treat it as a bridge while you fix the client, because a dropped condition makes the list match more documents than the caller asked for.
 
 ### Pagination
 
@@ -213,7 +230,7 @@ A `409` caused by a value that must be unique carries the field that collided, s
 }
 ```
 
-`field` is left out when the database doesn't say which field collided, for example with a multi-field index. The message never includes database or table names.
+`field` is left out when the database doesn't say which field collided, for example with a multi-field index. The message never includes database or table names. The SDK turns this into `error.errors` and the Admin shows the message on the matching input, so editors see it next to the field they need to change.
 
 ## OpenAPI schema access
 

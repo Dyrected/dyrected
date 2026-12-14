@@ -1,29 +1,125 @@
 import type {
+  AuthenticatedUser,
   CollectionConfig,
   DatabaseAdapter,
+  DyrectedConfig,
   Field,
+  HookRequestContext,
   PaginatedResult,
 } from "../types/index.js";
+import {
+  applyFieldReadAccess,
+  mergeWhereConstraint,
+  resolveCollectionAccess,
+} from "../utils/access-control.js";
 import { DefaultsService } from "./defaults.service.js";
 import { stripAuthSecrets } from "../utils/auth-secrets.js";
 import jexl from "jexl";
 
+/**
+ * Who is reading. When given, every related document is checked against its own
+ * collection's `access.read` and field-level read rules before it is shown.
+ * Leave it out only for trusted, server-side callers (indexing, exports).
+ */
+export interface PopulationViewer {
+  config: DyrectedConfig;
+  user: AuthenticatedUser | undefined;
+  req: HookRequestContext;
+}
+
 export class PopulationService {
   private db: DatabaseAdapter;
   private collections: CollectionConfig[];
+  private viewer?: PopulationViewer;
+  /** Read decisions for this request, so one author on ten posts is checked once. */
+  private readDecisions = new Map<string, Promise<boolean>>();
 
-  constructor(db: DatabaseAdapter, collections: CollectionConfig[]) {
+  constructor(
+    db: DatabaseAdapter,
+    collections: CollectionConfig[],
+    viewer?: PopulationViewer,
+  ) {
     this.db = db;
     this.collections = collections;
+    this.viewer = viewer;
+  }
+
+  /** May the current viewer read this related document? Trusted callers always may. */
+  private canRead(
+    collection: CollectionConfig,
+    doc: Record<string, unknown>,
+  ): Promise<boolean> {
+    const viewer = this.viewer;
+    if (!viewer) return Promise.resolve(true);
+
+    const id = typeof doc.id === "string" ? doc.id : undefined;
+    const key = id ? `${collection.slug}:${id}` : undefined;
+    const cached = key ? this.readDecisions.get(key) : undefined;
+    if (cached) return cached;
+
+    const decision = resolveCollectionAccess(
+      viewer.config,
+      collection.slug,
+      "read",
+      collection.access?.read,
+      { id, user: viewer.user, req: viewer.req, doc },
+    ).then((result) => result.allowed);
+    if (key) this.readDecisions.set(key, decision);
+    return decision;
   }
 
   /**
-   * A related document as it may be shown to a client. Auth collections hold
-   * credentials, so they are stripped here, in the one place every populated
-   * document passes through, rather than trusting each caller to remember.
+   * The list-level read rule of a collection for this viewer, evaluated the way
+   * the collection's own list route does: either denied outright, or allowed
+   * with an optional row filter to add to the query. Trusted callers (no
+   * viewer) always get everything.
    */
-  private forClient<T>(collection: CollectionConfig, doc: T): T {
-    return collection.auth ? stripAuthSecrets(doc) : doc;
+  private async readScope(
+    collection: CollectionConfig,
+  ): Promise<{ allowed: boolean; constraint?: Record<string, unknown> }> {
+    const viewer = this.viewer;
+    if (!viewer) return { allowed: true };
+    return resolveCollectionAccess(
+      viewer.config,
+      collection.slug,
+      "read",
+      collection.access?.read,
+      { user: viewer.user, req: viewer.req },
+    );
+  }
+
+  /**
+   * A related document as it may be shown to this viewer, or `null` when they
+   * may not read it (the caller then keeps the bare ID). This is the one place
+   * every populated document passes through, so it also strips credentials of
+   * auth collections and applies field-level read rules, rather than trusting
+   * each call site to remember.
+   *
+   * Defaults are applied before field rules so a hidden field's `defaultValue`
+   * cannot reappear.
+   */
+  private async visibleRelated(
+    collection: CollectionConfig,
+    raw: Record<string, unknown>,
+    options: { readChecked?: boolean } = {},
+  ): Promise<Record<string, unknown> | null> {
+    if (!options.readChecked && !(await this.canRead(collection, raw))) return null;
+
+    const safe = collection.auth ? stripAuthSecrets(raw) : raw;
+    const withDefaults = DefaultsService.apply(collection.fields, safe);
+    const viewer = this.viewer;
+    if (!viewer) return withDefaults;
+
+    return applyFieldReadAccess(
+      {
+        config: viewer.config,
+        fields: collection.fields,
+        user: viewer.user,
+        req: viewer.req,
+        doc: withDefaults,
+      },
+      withDefaults,
+    );
   }
 
   /**
@@ -63,7 +159,22 @@ export class PopulationService {
         if (targetCollection) {
           const docId = populatedDoc.id;
           if (docId) {
-            const where = { [field.on]: { equals: docId } };
+            // The join lists the target's documents, so it follows the target's
+            // list rule: refused outright, or narrowed by its row filter. The
+            // filter goes into the query so totals and paging stay accurate.
+            const scope = await this.readScope(targetCollection);
+            if (!scope.allowed) {
+              populatedDoc[field.name!] = {
+                docs: [],
+                hasNextPage: false,
+                totalDocs: 0,
+              };
+              continue;
+            }
+            const baseWhere = { [field.on]: { equals: docId } };
+            const where = scope.constraint
+              ? mergeWhereConstraint(baseWhere, scope.constraint)
+              : baseWhere;
             const joinLimit = field.limit ?? 10;
             const result = await this.db.find({
               collection: field.collection,
@@ -71,14 +182,20 @@ export class PopulationService {
               limit: joinLimit,
             });
 
+            // Row access is settled by the query; field rules still apply.
+            const visibleDocs = (
+              await Promise.all(
+                result.docs.map((doc) =>
+                  this.visibleRelated(targetCollection, doc, {
+                    readChecked: true,
+                  }),
+                ),
+              )
+            ).filter((doc): doc is Record<string, unknown> => doc !== null);
+
             // Join population consumes one depth level, matching relationship fields.
             const populatedDocs = await this.populate({
-              data: result.docs.map((doc) =>
-                DefaultsService.apply(
-                  targetCollection.fields,
-                  this.forClient(targetCollection, doc),
-                ),
-              ),
+              data: visibleDocs,
               fields: targetCollection.fields,
               currentDepth: currentDepth + 1,
               maxDepth,
@@ -137,12 +254,11 @@ export class PopulationService {
 
               if (!doc || typeof doc !== "object") return id;
 
-              const docWithDefaults = DefaultsService.apply(
-                relatedCollection.fields,
-                this.forClient(relatedCollection, doc),
-              );
+              const visible = await this.visibleRelated(relatedCollection, doc);
+              // Not readable by this viewer: keep the reference, show nothing.
+              if (!visible) return typeof id === "string" ? id : doc.id;
               return this.populate({
-                data: docWithDefaults,
+                data: visible,
                 fields: relatedCollection.fields,
                 currentDepth: currentDepth + 1,
                 maxDepth,
@@ -160,16 +276,18 @@ export class PopulationService {
           }
 
           if (doc && typeof doc === "object") {
-            const docWithDefaults = DefaultsService.apply(
-                relatedCollection.fields,
-                this.forClient(relatedCollection, doc),
-              );
-            populatedDoc[field.name] = await this.populate({
-              data: docWithDefaults,
-              fields: relatedCollection.fields,
-              currentDepth: currentDepth + 1,
-              maxDepth,
-            });
+            const visible = await this.visibleRelated(relatedCollection, doc);
+            // Not readable by this viewer: the field keeps its bare ID.
+            if (visible) {
+              populatedDoc[field.name] = await this.populate({
+                data: visible,
+                fields: relatedCollection.fields,
+                currentDepth: currentDepth + 1,
+                maxDepth,
+              });
+            } else if (typeof doc.id === "string") {
+              populatedDoc[field.name] = doc.id;
+            }
           }
         }
       }
@@ -191,11 +309,13 @@ export class PopulationService {
             collection: value.relationTo,
             id: value.value,
           });
-          if (doc && typeof doc === "object") {
-            const docWithDefaults = DefaultsService.apply(
-                relatedCollection.fields,
-                this.forClient(relatedCollection, doc),
-              );
+          // An internal link to a document this viewer may not read stays an
+          // unresolved reference (no `url`, no `doc`).
+          const docWithDefaults =
+            doc && typeof doc === "object"
+              ? await this.visibleRelated(relatedCollection, doc)
+              : null;
+          if (docWithDefaults) {
             const populatedDocValue = await this.populate({
               data: docWithDefaults,
               fields: relatedCollection.fields,

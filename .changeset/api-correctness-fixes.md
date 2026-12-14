@@ -12,11 +12,11 @@ Fix API behavior that silently returned the wrong thing: a leaked credential, a 
 **Security: credentials no longer leak through populated relationships**
 
 - A relationship to an auth collection (for example a post whose `author` points at `__admins`) returned the author's password hash and lockout fields when read at `depth` 1 or more, even on a public collection. Auth collections are now stripped wherever they are populated. The same helper now backs every place that returns an auth document.
-- Not fixed here: populated documents still ignore the **target** collection's `access.read`. A `read: false` collection can be read through a relationship from a collection that is readable. This changes what existing sites return, so it is tracked separately in the hardening spec.
+- Populated documents also respect the **target** collection's `access.read`; see the "Populated relationships follow access rules" changeset.
 
 **Fixed: a broken `where` returned every document**
 
-- `where` now accepts the bracket form (`?where[slug][equals]=home`, `where[or][0][...]`, `where[status][in][]=a`) as well as JSON. Anything unreadable returns `400 INVALID_WHERE` instead of being ignored. Filters on fields that do not exist, or are `admin.filterable: false`, are still dropped, as before.
+- `where` now accepts the bracket form (`?where[slug][equals]=home`, `where[or][0][...]`, `where[status][in][]=a`) as well as JSON. Anything unreadable returns `400 INVALID_WHERE` instead of being ignored. Conditions on fields that do not exist or cannot be filtered are covered by the "Strict filters" changeset.
 
 **Changed (breaking): `PATCH /api/globals/:slug` merges**
 

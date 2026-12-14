@@ -232,18 +232,46 @@ export class CollectionController {
       throw error;
     }
 
+    let ignoredFilters: string[] = [];
     if (where) {
       if (this.collection.admin?.filterable === false) {
+        if (config.strictFilters !== false) {
+          return c.json(
+            {
+              error: true,
+              code: "INVALID_WHERE",
+              message: `${this.collection.slug} cannot be filtered.`,
+            },
+            400,
+          );
+        }
+        ignoredFilters = Object.keys(where);
         where = undefined;
       } else {
-        const { sanitizeWhereClause } =
+        const { analyzeWhereClause, describeRejectedWhere } =
           await import("../utils/where-sanitizer.js");
-        where = sanitizeWhereClause(where, this.collection.fields);
+        const analysis = analyzeWhereClause(where, this.collection.fields);
+        if (analysis.rejected.length > 0 && config.strictFilters !== false) {
+          return c.json(
+            {
+              error: true,
+              code: "INVALID_WHERE",
+              message: describeRejectedWhere(analysis.rejected),
+              fields: analysis.rejected.map((entry) => entry.field),
+            },
+            400,
+          );
+        }
+        ignoredFilters = analysis.rejected.map((entry) => entry.field);
+        where = analysis.where;
         // If where ends up being an empty object after sanitization, drop it
         if (Object.keys(where).length === 0) {
           where = undefined;
         }
       }
+    }
+    if (ignoredFilters.length > 0) {
+      c.header("x-dyrected-ignored-filters", [...new Set(ignoredFilters)].join(","));
     }
 
     const searchWhere = await buildCollectionSearchWhere({
@@ -398,7 +426,11 @@ export class CollectionController {
     result.docs = processedDocs;
 
     if (depth > 0) {
-      const populationService = new PopulationService(db!, config.collections);
+      const populationService = new PopulationService(
+        db!,
+        config.collections,
+        { config, user, req: this.toHookRequestContext(c) },
+      );
       result = await populationService.populateResult(
         result,
         this.collection.fields,
@@ -527,7 +559,11 @@ export class CollectionController {
     let finalDoc = docWithFieldAccess;
 
     if (depth > 0 && docWithFieldAccess) {
-      const populationService = new PopulationService(db!, config.collections);
+      const populationService = new PopulationService(
+        db!,
+        config.collections,
+        { config, user, req: this.toHookRequestContext(c) },
+      );
       finalDoc = await populationService.populate({
         data: docWithFieldAccess,
         fields: this.collection.fields,
@@ -3063,9 +3099,10 @@ export class CollectionController {
     }
 
     // Sanitize each per-aggregate where clause using the same sanitizer as find().
-    const { sanitizeWhereClause } = await import(
+    const { analyzeWhereClause, describeRejectedWhere } = await import(
       "../utils/where-sanitizer.js"
     );
+    const ignoredAggregateFilters: string[] = [];
 
     const sanitizedAggregates: Record<string, unknown> = {};
     for (const [key, op] of Object.entries(rawAggregates)) {
@@ -3086,7 +3123,24 @@ export class CollectionController {
           : undefined;
 
       if (opWhere) {
-        opWhere = sanitizeWhereClause(opWhere, this.collection.fields);
+        const analysis = analyzeWhereClause(opWhere, this.collection.fields);
+        if (analysis.rejected.length > 0) {
+          if (config.strictFilters !== false) {
+            return c.json(
+              {
+                error: true,
+                code: "INVALID_WHERE",
+                message: `Aggregate "${key}": ${describeRejectedWhere(analysis.rejected)}`,
+                fields: analysis.rejected.map((entry) => entry.field),
+              },
+              400,
+            );
+          }
+          ignoredAggregateFilters.push(
+            ...analysis.rejected.map((entry) => entry.field),
+          );
+        }
+        opWhere = analysis.where;
         if (Object.keys(opWhere).length === 0) opWhere = undefined;
       }
 
@@ -3100,6 +3154,13 @@ export class CollectionController {
         ...operation,
         ...(opWhere !== undefined ? { where: opWhere } : { where: undefined }),
       };
+    }
+
+    if (ignoredAggregateFilters.length > 0) {
+      c.header(
+        "x-dyrected-ignored-filters",
+        [...new Set(ignoredAggregateFilters)].join(","),
+      );
     }
 
     const result = await db.aggregate({

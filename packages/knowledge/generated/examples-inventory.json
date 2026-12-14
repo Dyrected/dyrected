@@ -261,9 +261,9 @@
   {
     "id": "/deliver-content/rest-api/overview#example-5",
     "page": "/deliver-content/rest-api/overview",
-    "language": "bash",
-    "classification": "command",
-    "validation": "Command example; package and CLI names are inventoried"
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/deliver-content/rest-api/overview#example-6",
@@ -324,19 +324,26 @@
   {
     "id": "/deliver-content/rest-api/overview#example-14",
     "page": "/deliver-content/rest-api/overview",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-15",
+    "page": "/deliver-content/rest-api/overview",
     "language": "json",
     "classification": "parsed",
     "validation": "Parsed as JSON"
   },
   {
-    "id": "/deliver-content/rest-api/overview#example-15",
+    "id": "/deliver-content/rest-api/overview#example-16",
     "page": "/deliver-content/rest-api/overview",
     "language": "bash",
     "classification": "command",
     "validation": "Command example; package and CLI names are inventoried"
   },
   {
-    "id": "/deliver-content/rest-api/overview#example-16",
+    "id": "/deliver-content/rest-api/overview#example-17",
     "page": "/deliver-content/rest-api/overview",
     "language": "bash",
     "classification": "command",
@@ -736,6 +743,13 @@
   },
   {
     "id": "/deliver-content/sdk-api/overview#example-40",
+    "page": "/deliver-content/sdk-api/overview",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deliver-content/sdk-api/overview#example-41",
     "page": "/deliver-content/sdk-api/overview",
     "language": "ts",
     "classification": "syntax-checked",

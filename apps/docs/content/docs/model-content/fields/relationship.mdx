@@ -28,6 +28,18 @@ defineRelationshipField({
 
 A relationship stores the related document's ID — a single ID, or an array of IDs when `hasMany` is set. How much of the related document you get back depends on the read depth. By default, reads use a depth of `1`, which hydrates the immediate related documents one level deep; request `depth: 0` for just the IDs, or a higher depth to follow relationships further. Set the depth when you read through the [SDK or REST API](/docs/deliver-content/sdk-api/overview) so a list view can stay lean while a detail view pulls in what it needs.
 
+### Related documents follow their own access rules
+
+When a read hydrates a related document, Dyrected checks that document's own collection first, exactly as if the visitor had asked for it directly. If the visitor may not read it, the field keeps its bare ID and nothing else is revealed. So a public `posts` collection that points at a members-only `people` collection returns `author: "per_123"` to a visitor and the full author document to a signed-in member.
+
+Three details are worth knowing:
+
+- **Field-level rules apply too.** A field in the related collection with its own `access.read` is left out for visitors who fail it, even though the rest of the document is shown.
+- **Row-level rules apply per document.** If the related collection's `access.read` returns a filter such as `{ status: { equals: "published" } }`, each related document is checked against it. In a `hasMany` field, the readable ones are hydrated and the others stay as IDs.
+- **Joins list only what the visitor can read.** The documents in a [Join](/docs/model-content/fields/join) are filtered the same way.
+
+A collection with no `access.read` rule is open, so relationships to it hydrate for everyone, as before. If a related document disappeared from your public pages after upgrading, check that collection's `access.read` rule: it was never being enforced on this path before.
+
 To surface the reverse direction — the posts that point at an author, say — without storing the link on both sides, use a [Join](/docs/model-content/fields/join).
 
 ## Generated reference

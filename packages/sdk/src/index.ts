@@ -411,19 +411,66 @@ export type InferSchema<
  * Structured error thrown by the SDK when the server returns a non-2xx response.
  */
 export class DyrectedError extends Error {
+  /** The HTTP status of the failed request, or `0` when it never reached the server. */
   readonly statusCode: number;
+  /**
+   * Problems tied to a specific input, when the server says which one. A
+   * duplicate value in a `unique` field gives `[{ field: "slug", message }]`,
+   * so a form can show the message next to that field. Empty when the error
+   * is about the request as a whole.
+   */
   readonly errors: { field?: string; message: string }[];
+  /**
+   * The server's machine-readable error code when it sent one, for example
+   * `"UNIQUE"`, `"INVALID_WHERE"` or `"ACCESS_DENIED"`. Branch on this rather
+   * than on the message text.
+   */
+  readonly code?: string;
 
   constructor(
     message: string,
     statusCode: number,
     errors: { field?: string; message: string }[] = [],
+    code?: string,
   ) {
     super(message);
     this.name = "DyrectedError";
     this.statusCode = statusCode;
     this.errors = errors;
+    this.code = code;
   }
+}
+
+/**
+ * Reads the parts of an error response body a caller can act on: the `code`,
+ * and a list of field-level problems built from either an `errors` array or a
+ * single top-level `field`.
+ */
+function readErrorDetails(
+  body: unknown,
+  message: string,
+): { code?: string; errors: { field?: string; message: string }[] } {
+  if (body === null || typeof body !== "object") return { errors: [] };
+  const record = body as {
+    code?: unknown;
+    field?: unknown;
+    errors?: unknown;
+  };
+  const code = typeof record.code === "string" ? record.code : undefined;
+
+  if (Array.isArray(record.errors)) {
+    const errors = record.errors.filter(
+      (entry): entry is { field?: string; message: string } =>
+        !!entry &&
+        typeof entry === "object" &&
+        typeof (entry as { message?: unknown }).message === "string",
+    );
+    return { code, errors };
+  }
+  if (typeof record.field === "string" && record.field.length > 0) {
+    return { code, errors: [{ field: record.field, message }] };
+  }
+  return { code, errors: [] };
 }
 
 export interface DyrectedClientConfig {
@@ -1943,11 +1990,15 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
             }),
           );
         }
+        const uploadMessage =
+          body.message || `Request failed with status ${xhr.status}`;
+        const details = readErrorDetails(body, uploadMessage);
         reject(
           new DyrectedError(
-            body.message || `Request failed with status ${xhr.status}`,
+            uploadMessage,
             xhr.status,
-            body.code,
+            details.errors,
+            details.code,
           ),
         );
       };
@@ -2007,11 +2058,12 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
             }),
           );
         }
+        const details = readErrorDetails(body, message);
         const error = new DyrectedError(
           message,
           res.status,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          bodyRecord?.code as any,
+          details.errors,
+          details.code,
         );
         if (
           res.status === 401 &&
