@@ -1,4 +1,5 @@
 import jexl from 'jexl'
+import { interpolateUrlPattern } from './url-pattern'
 
 /**
  * Resolves the previewUrl from a collection schema against a document entry.
@@ -15,8 +16,9 @@ export function resolvePreviewUrl(
     ? previewUrlConfig(entry, { locale: 'en' })
     : previewUrlConfig
 
-  if (typeof previewUrl === 'string' && previewUrl.includes('{{')) {
-    previewUrl = previewUrl.replace(/{{(.*?)}}/g, (_, key) => String(entry?.[key.trim()] || ""))
+  if (typeof previewUrl === 'string' && previewUrl.includes('{')) {
+    // `{field}` and `{{field}}` placeholders
+    previewUrl = interpolateUrlPattern(previewUrl, entry)
   } else if (typeof previewUrl === 'string' && entry) {
     try {
       const context = { ...entry, siteUrl }

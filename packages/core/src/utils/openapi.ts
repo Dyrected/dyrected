@@ -145,9 +145,14 @@ export function generateOpenApi(config: DyrectedConfig) {
     get: {
       tags: ["System"],
       summary: "Get the serialized schema",
+      description:
+        "Signed-in users get every collection and global with its fields and access rules. " +
+        "Signed-out callers get a trimmed response with `partial: true`: admin branding and copy overrides, " +
+        "plus the collection that holds the admins, which is all the sign-in screens need. " +
+        "Set `exposeSchemaPublicly: true` in the config to make the full schema public.",
       security: [],
       responses: {
-        200: { description: "Collection and global schema definitions" },
+        200: { description: "Collection and global schema definitions, or the sign-in subset when signed out" },
       },
     },
   };
@@ -494,7 +499,8 @@ export function generateOpenApi(config: DyrectedConfig) {
             name: "where",
             in: "query",
             schema: { type: "string" },
-            description: "JSON filter",
+            description:
+              'Filter, as JSON (`where={"slug":{"equals":"home"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`.',
           },
           {
             name: "search",
@@ -644,6 +650,37 @@ export function generateOpenApi(config: DyrectedConfig) {
           },
         },
         responses: { 200: { description: "Deleted and failed document IDs" } },
+      },
+    };
+
+    spec.paths[`${path}/seed`] = {
+      post: {
+        tags: [collectionTag],
+        summary: `Seed ${labels.plural}`,
+        description: `Creates the given documents through the normal create pipeline (defaults, hooks), but only while ${labels.plural} is empty. Requires create access.`,
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["data"],
+                properties: {
+                  data: {
+                    type: "array",
+                    items: { $ref: `#/components/schemas/${slug}` },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: "Seeded" },
+          200: { description: "Not empty; nothing was created" },
+          400: { description: "`data` is not an array of documents" },
+          403: { description: "Create access denied" },
+        },
       },
     };
 
@@ -1160,6 +1197,10 @@ export function generateOpenApi(config: DyrectedConfig) {
       patch: {
         tags: [globalTag],
         summary: `Update ${global.label || slug}`,
+        description:
+          global.patchMode === "replace"
+            ? "Replaces the stored document with the body (this global sets `patchMode: replace`)."
+            : "Merges the body into the stored document. Fields that are not in the body keep their value; send `null` to clear one.",
         requestBody: {
           required: true,
           content: {
@@ -1177,6 +1218,59 @@ export function generateOpenApi(config: DyrectedConfig) {
               },
             },
           },
+        },
+      },
+      put: {
+        tags: [globalTag],
+        summary: `Replace ${global.label || slug}`,
+        description:
+          "Replaces the whole stored document. Fields that are not in the body are removed, except fields the caller is not allowed to write.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: `#/components/schemas/${slug}` },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: "Replaced",
+            content: {
+              "application/json": {
+                schema: { $ref: `#/components/schemas/${slug}` },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    spec.paths[`${path}/seed`] = {
+      post: {
+        tags: [globalTag],
+        summary: `Seed ${global.label || slug}`,
+        description:
+          "Stores the given document through the normal update pipeline, but only while the global is empty. Requires update access.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["data"],
+                properties: {
+                  data: { $ref: `#/components/schemas/${slug}` },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: "Seeded" },
+          200: { description: "Not empty; nothing was changed" },
+          400: { description: "`data` is not an object" },
+          403: { description: "Update access denied" },
         },
       },
     };

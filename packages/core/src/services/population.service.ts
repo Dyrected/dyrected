@@ -8,6 +8,8 @@ import type {
   PaginatedResult,
 } from "../types/index.js";
 import { applyFieldReadAccess, resolveCollectionAccess } from "../utils/access-control.js";
+import { stripAuthSecrets } from "../utils/auth-secrets.js";
+import { interpolateUrlPattern } from "../utils/url-pattern.js";
 import { DefaultsService } from "./defaults.service.js";
 import jexl from "jexl";
 
@@ -57,8 +59,11 @@ export class PopulationService {
    */
   private readableDoc(
     collection: CollectionConfig,
-    doc: Record<string, unknown>,
+    raw: Record<string, unknown>,
   ): Promise<Record<string, unknown> | null> {
+    // Credentials (password hash, reset and invite tokens, lock state) are never part of a
+    // populated document, whoever is reading and whatever the collection's field rules say.
+    const doc = collection.auth ? stripAuthSecrets(raw) : raw;
     const access = this.access;
     if (!access) return Promise.resolve(doc);
 
@@ -306,10 +311,11 @@ export class PopulationService {
                     resolvedUrl;
                 } catch {}
               } else if (typeof previewUrlPattern === "string") {
-                if (previewUrlPattern.includes("{{")) {
-                  resolvedUrl = previewUrlPattern.replace(
-                    /{{(.*?)}}/g,
-                    (_, key) => String(docWithDefaults[key.trim()] || ""),
+                if (previewUrlPattern.includes("{")) {
+                  // `{field}` and `{{field}}` placeholders
+                  resolvedUrl = interpolateUrlPattern(
+                    previewUrlPattern,
+                    docWithDefaults,
                   );
                 } else if (
                   previewUrlPattern.includes("+") ||
@@ -323,15 +329,16 @@ export class PopulationService {
                       docWithDefaults,
                     );
                   } catch (_err) {
-                    resolvedUrl = previewUrlPattern.replace(
-                      /:([a-zA-Z0-9_]+)/g,
-                      (_, key) => String(docWithDefaults[key] || ""),
+                    resolvedUrl = interpolateUrlPattern(
+                      previewUrlPattern,
+                      docWithDefaults,
                     );
                   }
                 } else {
-                  resolvedUrl = previewUrlPattern.replace(
-                    /:([a-zA-Z0-9_]+)/g,
-                    (_, key) => String(docWithDefaults[key] || ""),
+                  // `:field` placeholders, or a fixed path
+                  resolvedUrl = interpolateUrlPattern(
+                    previewUrlPattern,
+                    docWithDefaults,
                   );
                 }
               }

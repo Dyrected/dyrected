@@ -45,6 +45,8 @@ What you get back when the reader is not allowed to see a related document:
 
 With `depth: 0` you only get the stored IDs, because nothing is hydrated. An ID on its own does not open the record: fetching it still needs `access.read`.
 
+A collection with no `access.read` rule is open, so relationships to it hydrate for everyone, as before. If a related document disappeared from your public pages after upgrading, the [upgrade guide](/docs/troubleshooting/upgrading-from-2-26#unreadable-related-documents-come-back-as-null) shows how to tell, and the options for fixing it.
+
 <Callout>
 If you scope a collection by tenant or owner with a query-style `access.read` rule such as `{ tenantId: { equals: user.tenantId } }`, hydrated relationships are scoped the same way. A relationship that points into another tenant's records comes back as `null`.
 </Callout>

@@ -147,7 +147,6 @@ For a self-hosted quick start, the first variables that matter most are:
 
 - `DATABASE_URL`
 - `DYRECTED_JWT_SECRET`
-- `ENCRYPTION_KEY`
 
 Those are the values that let the backend boot inside your Nuxt app.
 
@@ -194,7 +193,7 @@ If something goes wrong, check these first:
 - if `/admin` does not load, confirm the admin path you chose during `init`
 - if Cloud content or login is not working, re-check the values you copied into `.env`
 - if schema changes are not showing up in Cloud, run `npm run dyrected:sync-schema`
-- if the self-hosted path does not boot, re-check `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY`
+- if the self-hosted path does not boot, re-check `DATABASE_URL` and `DYRECTED_JWT_SECRET`
 
 For the full troubleshooting guide, see [Troubleshooting](/docs/troubleshooting/overview). That is the right top-level home for deeper error-by-error fixes.
 

@@ -31,13 +31,41 @@ const SYSTEM_FILTERABLE_FIELDS = new Set([
   'caption',
 ]);
 
+/** Why a field in a `where` filter cannot be used. */
+export type RejectedWhereReason = 'unknown' | 'not-filterable';
+
+export interface RejectedWhereField {
+  field: string;
+  reason: RejectedWhereReason;
+}
+
+export interface WhereAnalysis {
+  /** The filter with every unusable condition removed. */
+  where: WhereClause;
+  /** The conditions that were removed, so callers can reject or report them. */
+  rejected: RejectedWhereField[];
+}
+
 /**
  * Sanitizes a WhereClause by stripping out any fields that:
  * 1. Do not exist in the schema.
  * 2. Have admin.filterable === false.
  * 3. Are of a type that is never filterable (e.g. password, richText).
+ *
+ * This drops conditions silently. Prefer {@link analyzeWhereClause} when the
+ * caller should know what was dropped.
  */
 export function sanitizeWhereClause(where: WhereClause, fields: Field[]): WhereClause {
+  return analyzeWhereClause(where, fields).where;
+}
+
+/**
+ * Like {@link sanitizeWhereClause}, but also says which conditions were removed
+ * and why. A filter whose field was removed matches more documents than the
+ * caller asked for, so a typo'd field name is worth telling them about.
+ */
+export function analyzeWhereClause(where: WhereClause, fields: Field[]): WhereAnalysis {
+  const rejected: RejectedWhereField[] = [];
   // Build a fast lookup map for fields, including nested fields if needed.
   // For simplicity, we just look at top-level fields for now, as the DSL is flat.
   // If the DSL supports nested properties (e.g., block fields), we'd need a deep lookup.
@@ -87,9 +115,17 @@ export function sanitizeWhereClause(where: WhereClause, fields: Field[]): WhereC
       }
       const fieldDef = fieldMap.get(key);
 
-      if (!fieldDef) continue; // Field doesn't exist
-      if (fieldDef.admin?.filterable === false) continue; // Explicitly opted out
-      if (NEVER_FILTERABLE_TYPES.includes(fieldDef.type)) continue; // Never filterable type
+      if (!fieldDef) {
+        rejected.push({ field: key, reason: 'unknown' }); // Field doesn't exist
+        continue;
+      }
+      if (
+        fieldDef.admin?.filterable === false || // Explicitly opted out
+        NEVER_FILTERABLE_TYPES.includes(fieldDef.type) // Never filterable type
+      ) {
+        rejected.push({ field: key, reason: 'not-filterable' });
+        continue;
+      }
 
       // Keep the field
       result[key] = value;
@@ -98,5 +134,18 @@ export function sanitizeWhereClause(where: WhereClause, fields: Field[]): WhereC
     return result;
   }
 
-  return walk(where);
+  return { where: walk(where), rejected };
+}
+
+/**
+ * A message an API client can act on, naming each rejected field.
+ * Example: `Cannot filter on "staus" (no such field) or "password" (not filterable).`
+ */
+export function describeRejectedWhere(rejected: readonly RejectedWhereField[]): string {
+  const parts = rejected.map(({ field, reason }) =>
+    `"${field}" (${reason === 'unknown' ? 'no such field' : 'not filterable'})`,
+  );
+  const joined =
+    parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} or ${parts[parts.length - 1]}`;
+  return `Cannot filter on ${joined}.`;
 }

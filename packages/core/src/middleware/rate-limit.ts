@@ -11,6 +11,28 @@ interface RateLimitBucket {
 const DEFAULT_WINDOW_MS = 15 * 60 * 1000;
 const DEFAULT_MAX_REQUESTS = 500;
 const DEFAULT_PATHS = ['/api'];
+const FALLBACK_IP = '127.0.0.1';
+
+let warnedAboutSharedBucket = false;
+
+/** Test hook: lets the once-per-process warning be asserted repeatedly. */
+export function resetRateLimitWarnings(): void {
+  warnedAboutSharedBucket = false;
+}
+
+/**
+ * True when the request carries proxy forwarding headers that were ignored
+ * (because `trustProxy` is off) and so fell back to the shared loopback key.
+ */
+function sharesFallbackBucket(
+  headers: Record<string, string>,
+  ip: string,
+  trustProxy: RateLimitConfig['trustProxy'],
+): boolean {
+  if (ip !== FALLBACK_IP) return false;
+  if (trustProxy === true || (typeof trustProxy === 'number' && trustProxy > 0)) return false;
+  return Boolean(headers['x-forwarded-for'] || headers.forwarded);
+}
 
 export function createRateLimitMiddleware(config: DyrectedConfig) {
   const settings = normalizeRateLimitConfig(config.rateLimit);
@@ -23,6 +45,17 @@ export function createRateLimitMiddleware(config: DyrectedConfig) {
 
     if (!settings.enabled) {
       return next();
+    }
+
+    if (!warnedAboutSharedBucket && sharesFallbackBucket(req.headers, ip, settings.trustProxy)) {
+      warnedAboutSharedBucket = true;
+      console.warn(
+        '[dyrected] Requests arrive with forwarding headers (x-forwarded-for / forwarded) but ' +
+          'rateLimit.trustProxy is not set, so every visitor is counted as 127.0.0.1 and shares one ' +
+          'rate-limit bucket. Set rateLimit.trustProxy to the number of proxies in front of Dyrected ' +
+          '(or true) so each visitor gets their own limit. ' +
+          'https://dyrected.com/docs/deployment-and-operations/production/preventing-abuse',
+      );
     }
 
     const path = c.req.path;

@@ -29,9 +29,9 @@ Common examples:
 - `NUXT_PUBLIC_DYRECTED_URL`
 - `DYRECTED_URL`
 
-In Next.js, `@dyrected/next` reads `NEXT_PUBLIC_DYRECTED_URL` and falls back to `DYRECTED_URL` or `http://localhost:3000`.
+In Next.js, `@dyrected/next` reads `NEXT_PUBLIC_DYRECTED_URL` and falls back to `DYRECTED_URL` or `http://localhost:3000`. Next uses the value exactly as written, so on a self-hosted project it must include the mount path: `http://localhost:3000/dyrected`.
 
-In Nuxt, `@dyrected/nuxt` reads `NUXT_PUBLIC_DYRECTED_URL` and falls back to `DYRECTED_URL`.
+In Nuxt, `@dyrected/nuxt` reads `NUXT_PUBLIC_DYRECTED_URL` and falls back to `DYRECTED_URL`. When the value is an absolute URL, Nuxt adds the `/dyrected` mount path for you, so on a self-hosted project the origin alone (`http://localhost:3000`) is correct.
 
 ### API keys
 
@@ -65,6 +65,18 @@ Self-hosted projects also need infrastructure variables such as:
 - provider-specific secrets for email, revalidation, or admin SSO
 
 The exact list depends on your database adapter, storage adapter, and auth setup.
+
+### Self-hosted safety variables
+
+These three are optional, and you will usually want the first two on any site that other people can reach:
+
+| Variable | What it does |
+| -------- | ------------ |
+| `DYRECTED_SETUP_TOKEN` | A secret that guards creating the first admin account. While no admin exists, the setup screen asks for it and `first-user` refuses requests without it. Without it, whoever reaches `/admin` first can claim the account. See [Bootstrapping the first account](/docs/deployment-and-operations/authentication/operations#bootstrapping-the-first-account). |
+| `DYRECTED_ADMIN_URL` | The public address of your admin, such as `https://cms.example.com/admin`. Invite and password-reset emails link here, and it counts as a trusted origin for those links. |
+| `DYRECTED_EMAIL_DEV` | Set to `ethereal` to send development emails to a throwaway Ethereal inbox. By default, development emails are printed to the terminal and nothing leaves your machine. See [Email](/docs/deployment-and-operations/infrastructure/email). |
+
+Generate a setup token the same way you would a secret key, for example with `openssl rand -hex 24`.
 
 ## Next.js example
 

@@ -117,3 +117,43 @@ describe("buildDefaultValues - null handling", () => {
     expect(result.nin).toBeNull()
   })
 })
+
+describe("buildSchemaShape - array minRows / maxRows", () => {
+  const schemaFor = (extra: Record<string, unknown>) =>
+    z.object(
+      buildSchemaShape([
+        { name: "gallery", type: "array", label: "Gallery", fields: [{ name: "caption", type: "text" }], ...extra } as FieldSchema,
+      ]),
+    )
+  const rows = (n: number) => Array.from({ length: n }, () => ({ caption: "x" }))
+
+  it("rejects fewer rows than minRows, naming the field", () => {
+    const result = schemaFor({ minRows: 2 }).safeParse({ gallery: rows(1) })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0].message).toBe("Gallery needs at least 2 rows")
+  })
+
+  it("rejects more rows than maxRows", () => {
+    const result = schemaFor({ maxRows: 2 }).safeParse({ gallery: rows(3) })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0].message).toBe("Gallery allows at most 2 rows")
+  })
+
+  it("accepts a list inside the range, including both bounds", () => {
+    const schema = schemaFor({ minRows: 1, maxRows: 3 })
+    expect(schema.safeParse({ gallery: rows(1) }).success).toBe(true)
+    expect(schema.safeParse({ gallery: rows(3) }).success).toBe(true)
+  })
+
+  it("treats an empty list as failing minRows, but a missing optional value as fine", () => {
+    const schema = schemaFor({ minRows: 1 })
+    expect(schema.safeParse({ gallery: [] }).success).toBe(false)
+    expect(schema.safeParse({}).success).toBe(true)
+    expect(schema.safeParse({ gallery: null }).success).toBe(true)
+  })
+
+  it("uses the singular for a one-row limit", () => {
+    const result = schemaFor({ minRows: 1 }).safeParse({ gallery: [] })
+    expect(result.error?.issues[0].message).toBe("Gallery needs at least 1 row")
+  })
+})

@@ -261,6 +261,11 @@ real frontend.
   be the only enforcement layer.
 - Enforce access and validation on the server. Admin visibility is not
   authorization.
+- Access is open by default: an operation with no `access` rule can be done by
+  anyone who can reach the API. Write an explicit `access` block on every
+  collection and global (for example `read: true` for public content and
+  `create` / `update` / `delete: 'user != null'`), and use `false` to turn an
+  operation off. Auth collections hold accounts and must never be left open.
 - Use the type-safe `when` condition builder (or serializable Jexl strings) for
   `admin.condition`, `admin.previewUrl`, `access.*`, and `admin.hooks.onChange`
   when configuration synchronizes with Dyrected Cloud. JavaScript/TypeScript
