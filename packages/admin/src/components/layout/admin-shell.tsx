@@ -637,6 +637,8 @@ interface AdminSidebarCollection {
     default?: boolean;
   }>;
   shared?: boolean;
+  /** Workspace this collection belongs to. Set on site-specific collections. */
+  siteId?: string;
 }
 
 function getDefaultView(col: AdminSidebarCollection) {
@@ -760,6 +762,14 @@ function SidebarInner({
           <div className="dy-flex dy-gap-1 dy-shrink-0">
             {col.auth && <Shield className="dy-h-4 dy-w-4 dy-text-primary/70" />}
             {col.shared && <Share2 className="dy-h-4 dy-w-4 dy-text-primary/70" />}
+            {col.siteId && !col.shared && (
+              <span
+                className="dy-max-w-20 dy-truncate dy-rounded dy-bg-muted dy-px-1.5 dy-text-[10px] dy-font-medium dy-leading-4 dy-text-muted-foreground"
+                title={`Only in the "${col.siteId}" workspace`}
+              >
+                {col.siteId}
+              </span>
+            )}
             {isReadOnly && <Lock className="dy-h-4 dy-w-4 dy-text-muted-foreground/40" />}
           </div>
         )}

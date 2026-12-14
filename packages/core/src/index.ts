@@ -1086,6 +1086,7 @@ export * from "./tasks.js";
 export * from "./detail.js";
 export * from "./utils/conditions.js";
 export * from "./utils/tenant.js";
+export * from "./utils/multi-tenant.js";
 export * from "./utils/ai-pii.js";
 export * from "./utils/id.js";
 export * from "./utils/index-name.js";

@@ -4,14 +4,7 @@
 "@dyrected/knowledge": patch
 ---
 
-Close the access bypass in populated relationships, reject filters that name a field that cannot be used, and make field-level API errors reach the Admin.
-
-**Security (behavior change): populated relationships follow access rules**
-
-- Reading a document at `depth` 1 or more used to hydrate every related document without looking at the related collection's `access.read`. A collection with `read: false` returned 403 when fetched directly but returned its full document when reached through a relationship on a readable collection (for example `posts.author`, `pages.hero` or a `url` field's internal link).
-- Hydration now checks the related collection's `access.read` for the current viewer, and its field-level `access.read` rules. A related document the viewer may not read stays as its bare ID (`author: "per_123"`); one they may read is populated as before. Row-level rules (a rule that returns a filter) are applied per document. Joins follow the target collection's list rule, so a refused join is empty with `totalDocs: 0`, and a row filter is part of the query, so counts and paging stay accurate.
-- Upgrade note: if a related document stopped appearing on your public pages, that collection's `access.read` is the reason. Collections with no `access.read` are open and behave as before.
-- Server-side callers that build `PopulationService` themselves are unchanged (they pass no viewer and see everything); only requests handled by the API are checked.
+Reject filters that name a field that cannot be used, and make field-level API errors reach the Admin.
 
 **Changed (breaking): a filter on an unusable field is a 400**
 

@@ -631,7 +631,7 @@ FIX INSTRUCTIONS:
       const promotedOverlay: Record<string, any> = {};
       for (const col of existingCols) {
         if (!["id", "data", "created_at", "updated_at"].includes(col) && r[col] !== undefined && r[col] !== null) {
-          promotedOverlay[col] = this.readColumn(col, r[col], dateCols, numberCols);
+          promotedOverlay[col] = this.promotedValue(r[col], dateCols.has(col), numberCols.has(col));
         }
       }
       return {
@@ -675,7 +675,7 @@ FIX INSTRUCTIONS:
     const promotedOverlay: Record<string, any> = {};
     for (const col of existingCols) {
       if (!["id", "data", "created_at", "updated_at"].includes(col) && row[col] !== undefined && row[col] !== null) {
-        promotedOverlay[col] = this.readColumn(col, row[col], dateCols, numberCols);
+        promotedOverlay[col] = this.promotedValue(row[col], dateCols.has(col), numberCols.has(col));
       }
     }
     return {
@@ -847,35 +847,34 @@ FIX INSTRUCTIONS:
     return out;
   }
 
-  /**
-   * Names of `number` and `money` fields. MySQL returns a `DECIMAL` as a string
-   * (`"1797232848360.0000"`) to avoid losing precision, so these are converted
-   * back to JavaScript numbers when a row is read.
-   */
-  private numberColumns(collection: string): Set<string> {
-    return new Set<string>(
-      (this.collectionConfigs.get(collection)?.fields ?? [])
-        .filter((f: any) => (f.type === "number" || f.type === "money") && f.name)
-        .map((f: any) => f.name),
-    );
-  }
-
-  /** Converts one promoted column to the type its field declares. */
-  private readColumn(col: string, value: unknown, dateCols: Set<string>, numberCols: Set<string>): unknown {
-    if (dateCols.has(col)) return fromDatetimeColumn(value);
-    if (numberCols.has(col) && typeof value === "string") {
-      const parsed = Number(value);
-      return Number.isNaN(parsed) ? value : parsed;
-    }
-    return value;
-  }
-
   private dateColumns(collection: string): Set<string> {
     return new Set<string>(
       (this.collectionConfigs.get(collection)?.fields ?? [])
         .filter((f: any) => DATE_TYPES.has(f.type) && f.name)
         .map((f: any) => f.name),
     );
+  }
+
+  /**
+   * Promoted `number` fields sit in DECIMAL columns, which the driver returns as
+   * strings ("1797231717314.0000"). Read them back as numbers, like the JSON copy.
+   */
+  private numberColumns(collection: string): Set<string> {
+    return new Set<string>(
+      (this.collectionConfigs.get(collection)?.fields ?? [])
+        .filter((f: any) => f.type === "number" && f.name)
+        .map((f: any) => f.name),
+    );
+  }
+
+  /** One promoted column value as the API exposes it: ISO dates, real numbers, everything else as stored. */
+  private promotedValue(value: unknown, isDate: boolean, isNumber: boolean): unknown {
+    if (isDate) return fromDatetimeColumn(value);
+    if (isNumber && (typeof value === "string" || typeof value === "bigint")) {
+      const asNumber = Number(value);
+      return Number.isNaN(asNumber) ? value : asNumber;
+    }
+    return value;
   }
 
   /** Applies {@link coerceBooleanWhere} using the collection's declared field types. */

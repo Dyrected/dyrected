@@ -29,6 +29,7 @@ import {
   mergeWhereConstraint,
   resolveBooleanAccess,
   setIgnoredFieldsHeader,
+  resolveAccessScope,
   resolveCollectionAccess,
   toHookRequestContext,
 } from "../utils/access-control.js";
@@ -52,6 +53,12 @@ import { HTTPException } from "hono/http-exception";
 import { getAllowedSitesForUser, resolveAuthorizedSiteId } from "../utils/tenant.js";
 import { invalidWhereBody, parseRequestWhere } from "../utils/request-where.js";
 import { stripAuthSecrets } from "../utils/auth-secrets.js";
+import {
+  applyTenantOnCreate as applyTenantPolicyOnCreate,
+  checkTenantOnUpdate as checkTenantPolicyOnUpdate,
+  resolveTenantPolicy,
+  type TenantWriteResult,
+} from "../utils/multi-tenant.js";
 
 export class CollectionController {
   private collection: CollectionConfig;
@@ -126,6 +133,8 @@ export class CollectionController {
       id?: string;
       doc?: Record<string, unknown> | null;
       data?: Record<string, unknown>;
+      /** The record is in the trash: match a query-constraint rule against `doc` in memory. */
+      inTrash?: boolean;
     } = {},
   ) {
     const config = c.get("config");
@@ -144,8 +153,21 @@ export class CollectionController {
         req: this.toHookRequestContext(c),
         doc: options.doc ?? undefined,
         data: options.data,
+        inTrash: options.inTrash,
       },
     );
+  }
+
+  /**
+   * How far this collection's delete rule reaches before any record is chosen.
+   * A query-constraint rule (a tenant filter, say) comes back as `"per-record"`:
+   * bulk trash views must then check each entry instead of refusing outright.
+   */
+  private deleteScope(c: Context<DyrectedContext>) {
+    return resolveAccessScope(c.get("config"), this.collection.access?.delete, {
+      user: c.get("user"),
+      req: this.toHookRequestContext(c),
+    });
   }
 
   async find(c: Context<DyrectedContext>) {
@@ -429,11 +451,11 @@ export class CollectionController {
     result.docs = processedDocs;
 
     if (depth > 0) {
-      const populationService = new PopulationService(
-        db!,
-        config.collections,
-        { config, user, req: this.toHookRequestContext(c) },
-      );
+      const populationService = new PopulationService(db!, config.collections, {
+        config,
+        user,
+        req: this.toHookRequestContext(c),
+      });
       result = await populationService.populateResult(
         result,
         this.collection.fields,
@@ -563,11 +585,11 @@ export class CollectionController {
     let finalDoc = docWithFieldAccess;
 
     if (depth > 0 && docWithFieldAccess) {
-      const populationService = new PopulationService(
-        db!,
-        config.collections,
-        { config, user, req: this.toHookRequestContext(c) },
-      );
+      const populationService = new PopulationService(db!, config.collections, {
+        config,
+        user,
+        req: this.toHookRequestContext(c),
+      });
       finalDoc = await populationService.populate({
         data: docWithFieldAccess,
         fields: this.collection.fields,
@@ -634,6 +656,14 @@ export class CollectionController {
 
     data = DefaultsService.apply(this.collection.fields, data);
     data = normalizeMoneyFields(this.collection.fields, data);
+
+    // Stamp (or reject) the owning tenant before access rules run, so a rule
+    // like `data.tenantId === user.tenantId` sees the final value.
+    const tenantStamp = this.applyTenantOnCreate(c, data);
+    if (!tenantStamp.ok) {
+      return c.json({ error: true, message: tenantStamp.message }, tenantStamp.status);
+    }
+    data = tenantStamp.data as typeof data;
 
     if (this.collection.workflow) {
       data = initializeWorkflowDocument(data, this.collection.workflow);
@@ -808,6 +838,20 @@ export class CollectionController {
       );
     }
 
+    // Resolve the owning tenant before the file is stored, so a rejected
+    // upload never leaves an orphaned file behind.
+    let otherData: any = {};
+    formData.forEach((value, key) => {
+      if (key !== "file" && typeof value === "string") {
+        otherData[key] = value;
+      }
+    });
+    const uploadTenant = this.applyTenantOnCreate(c, otherData);
+    if (!uploadTenant.ok) {
+      return c.json({ error: true, message: uploadTenant.message }, uploadTenant.status);
+    }
+    otherData = uploadTenant.data;
+
     const buffer = new Uint8Array(await file.arrayBuffer());
     const siteId = c.get("siteId");
     const workspaceId = c.get("workspaceId");
@@ -820,13 +864,6 @@ export class CollectionController {
       buffer,
       mimeType: file.type,
       prefix,
-    });
-
-    const otherData: any = {};
-    formData.forEach((value, key) => {
-      if (key !== "file" && typeof value === "string") {
-        otherData[key] = value;
-      }
     });
 
     const user = c.get("user");
@@ -993,6 +1030,34 @@ export class CollectionController {
     return this.performUpdate(c, id, body);
   }
 
+  /** Tenant policy for this collection, or `null` when it does not apply. */
+  private tenantPolicy(c: Context<DyrectedContext>) {
+    return resolveTenantPolicy(c.get("config")?.admin?.multiTenant, this.collection.fields);
+  }
+
+  /** Stamps the owning tenant on a create, or rejects a mismatch. See `admin.multiTenant`. */
+  private applyTenantOnCreate(c: Context<DyrectedContext>, data: Record<string, unknown>): TenantWriteResult {
+    const policy = this.tenantPolicy(c);
+    if (!policy) return { ok: true, data };
+    return applyTenantPolicyOnCreate({
+      policy,
+      data,
+      user: c.get("user"),
+      selectedWorkspace: resolveAuthorizedSiteId(c),
+    });
+  }
+
+  /** Rejects an update that would move a record to another tenant. */
+  private checkTenantOnUpdate(
+    c: Context<DyrectedContext>,
+    data: Record<string, unknown>,
+    original: Record<string, unknown>,
+  ): TenantWriteResult {
+    const policy = this.tenantPolicy(c);
+    if (!policy) return { ok: true, data };
+    return checkTenantPolicyOnUpdate({ policy, data, original, user: c.get("user") });
+  }
+
   /**
    * Builds the callback that runs the collection's `beforeCommit` hooks inside
    * the write transaction, or `undefined` when the collection has none.
@@ -1070,6 +1135,11 @@ export class CollectionController {
       id,
     });
     if (!originalDoc) return c.json({ message: "Not Found" }, 404);
+
+    const tenantCheck = this.checkTenantOnUpdate(c, data, originalDoc);
+    if (!tenantCheck.ok) {
+      return c.json({ error: true, message: tenantCheck.message }, tenantCheck.status);
+    }
 
     const updateAccess = await this.evaluateAccess(c, "update", {
       id,
@@ -2122,8 +2192,9 @@ export class CollectionController {
     const tenantCheck = this.checkTenantAccess(c);
     if (!tenantCheck.ok) return tenantCheck.response;
 
-    const access = await this.evaluateAccess(c, "delete", {});
-    if (!access.allowed) {
+    // A tenant-scoped delete rule cannot be decided without a record, so it is
+    // checked entry by entry below instead of refusing the whole view.
+    if ((await this.deleteScope(c)) === "none") {
       return c.json(
         {
           error: true,
@@ -2164,6 +2235,7 @@ export class CollectionController {
       const access = await this.evaluateAccess(c, "delete", {
         id: entry.docId as string,
         doc: snapshot,
+        inTrash: true,
       });
 
       if (!access.allowed) continue;
@@ -2220,6 +2292,7 @@ export class CollectionController {
     const access = await this.evaluateAccess(c, "delete", {
       id: entry.docId as string,
       doc: snapshot,
+      inTrash: true,
     });
 
     if (!access.allowed) {
@@ -2276,6 +2349,7 @@ export class CollectionController {
     const restoreAccess = await this.evaluateAccess(c, "restore", {
       id: entry.docId as string,
       doc: snapshot,
+      inTrash: true,
     });
 
     if (!restoreAccess.allowed) {
@@ -2454,6 +2528,7 @@ export class CollectionController {
         const restoreAccess = await this.evaluateAccess(c, "restore", {
           id: entry.docId as string,
           doc: snapshot,
+          inTrash: true,
         });
 
         if (!restoreAccess.allowed) {
@@ -2581,6 +2656,7 @@ export class CollectionController {
     const access = await this.evaluateAccess(c, "delete", {
       id: entry.docId as string,
       doc: snapshot,
+      inTrash: true,
     });
 
     if (!access.allowed) {
@@ -2647,6 +2723,7 @@ export class CollectionController {
     const access = await this.evaluateAccess(c, "delete", {
       id: entry.docId as string,
       doc: snapshot,
+      inTrash: true,
     });
 
     if (!access.allowed) {
@@ -2740,8 +2817,8 @@ export class CollectionController {
       );
     }
 
-    const access = await this.evaluateAccess(c, "delete", {});
-    if (!access.allowed) {
+    const scope = await this.deleteScope(c);
+    if (scope === "none") {
       return c.json(
         {
           error: true,
@@ -2758,8 +2835,19 @@ export class CollectionController {
     });
 
     const user = c.get("user");
+    let purged = 0;
     for (const entry of all.docs) {
       const snapshot = typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot;
+      // With a tenant-scoped delete rule, only purge the entries this caller
+      // could delete one by one; never another tenant's.
+      if (scope === "per-record") {
+        const entryAccess = await this.evaluateAccess(c, "delete", {
+          id: entry.docId as string,
+          doc: snapshot,
+          inTrash: true,
+        });
+        if (!entryAccess.allowed) continue;
+      }
       if (this.collection.upload && config.storage && snapshot?.filename) {
         try {
           await config.storage.delete({ filename: snapshot.filename as string });
@@ -2789,6 +2877,7 @@ export class CollectionController {
       );
 
       await db.delete({ collection: TRASH_COLLECTION, id: entry.id });
+      purged += 1;
     }
 
     if (this.collection.audit && db) {
@@ -2805,7 +2894,7 @@ export class CollectionController {
       );
     }
 
-    return c.json({ message: "Trash emptied", count: all.docs.length });
+    return c.json({ message: "Trash emptied", count: purged });
   }
 
   static async listAllTrash(c: Context<DyrectedContext>) {
@@ -2819,21 +2908,18 @@ export class CollectionController {
     const search = c.req.query("search");
     const user = c.get("user");
 
+    // A collection whose delete rule is a query constraint (a tenant filter) is
+    // listed too, and its entries are checked one by one below.
     const accessibleSlugs: string[] = [];
+    const perRecordSlugs = new Set<string>();
     for (const col of config.collections) {
-      const access = await resolveCollectionAccess(
-        config,
-        col.slug,
-        "delete",
-        col.access?.delete,
-        {
-          user,
-          req: toHookRequestContext(c.req),
-        },
-      );
-      if (access.allowed) {
-        accessibleSlugs.push(col.slug);
-      }
+      const scope = await resolveAccessScope(config, col.access?.delete, {
+        user,
+        req: toHookRequestContext(c.req),
+      });
+      if (scope === "none") continue;
+      accessibleSlugs.push(col.slug);
+      if (scope === "per-record") perRecordSlugs.add(col.slug);
     }
 
     if (!accessibleSlugs.length) {
@@ -2870,6 +2956,16 @@ export class CollectionController {
       if (!col) continue;
 
       const snapshot = typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot;
+      const controller = new CollectionController(col);
+      if (perRecordSlugs.has(col.slug)) {
+        const entryAccess = await controller.evaluateAccess(c, "delete", {
+          id: entry.docId as string,
+          doc: snapshot,
+          inTrash: true,
+        });
+        if (!entryAccess.allowed) continue;
+      }
+
       const serialized = await applyFieldReadAccess(
         {
           config,
@@ -2881,7 +2977,6 @@ export class CollectionController {
         snapshot,
       );
 
-      const controller = new CollectionController(col);
       docs.push({
         ...entry,
         snapshot: controller.sanitizeDoc(serialized),

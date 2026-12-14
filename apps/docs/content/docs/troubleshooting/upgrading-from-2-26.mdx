@@ -9,7 +9,7 @@ Start with the table. Find the symptom you are seeing, then jump to that section
 
 | What you notice after upgrading | Section |
 | --- | --- |
-| An author, image, or category is missing from a public page, and the API now returns an ID where it used to return a document | [Related documents come back as IDs](#related-documents-come-back-as-ids) |
+| An author, image, or category is missing from a public page, and the API now returns `null` where it used to return a document | [Unreadable related documents come back as `null`](#unreadable-related-documents-come-back-as-null) |
 | A list request fails with `400 INVALID_WHERE` | [Filters on unknown fields are rejected](#filters-on-unknown-fields-are-rejected) |
 | Saving a global no longer clears fields you left out | [Global `PATCH` now merges](#global-patch-now-merges) |
 | Password reset or invite links fail with `INVALID_ACTION_URL`, or `createPasswordResetToken()` returns `403` | [Links and reset tokens are stricter](#links-and-reset-tokens-are-stricter) |
@@ -21,7 +21,7 @@ Start with the table. Find the symptom you are seeing, then jump to that section
 
 Your own sign-in flows and content are not changed by anything on this page unless a row above matches.
 
-## Related documents come back as IDs
+## Unreadable related documents come back as `null`
 
 This is the change most likely to be visible, so it gets the most room.
 
@@ -29,13 +29,13 @@ This is the change most likely to be visible, so it gets the most room.
 
 When you read a document with `depth` of 1 or more, Dyrected fills in the documents it points at: a post's `author`, a page's hero image, a product's `category`. Before this release it did that without asking whether the visitor was allowed to read those related documents. A collection set to `read: false` returned `403` when fetched directly, and then handed out its full contents through any readable collection that referenced it.
 
-Now the related collection's own `access.read` rule runs for the visitor, exactly as if they had requested that document directly. If the rule says no, the field keeps its bare ID:
+Now the related collection's own `access.read` rule runs for the visitor, exactly as if they had requested that document directly. If the rule says no, a single relationship comes back as `null`, with no ID and no data:
 
 ```json
-{ "title": "Hello", "author": "per_123" }
+{ "title": "Hello", "author": null }
 ```
 
-If the rule says yes, you get the full document as before.
+In a `hasMany` relationship the unreadable documents are left out of the array, so it can be shorter than the stored list. If the rule says yes, you get the full document as before.
 
 ### Are you affected?
 
@@ -46,13 +46,7 @@ You are affected when both of these are true:
 
 A target with no `access.read` rule is open, and nothing changes for it.
 
-Dyrected tells you when this happens. The first time it returns an ID because of a read rule, it logs one line per collection:
-
-```text
-[dyrected] Related "people" documents are returned as IDs because people.access.read does not allow this request. That is expected if the collection is private. If a page that used to show them is now empty, adjust that rule or fetch them separately.
-```
-
-Seeing that line is not a problem by itself. It is correct for a private collection. It is only a problem when the page used to show that data and you still want it public.
+An empty field is not a bug when the target collection is private. It is only a problem when the page used to show that data and you still want it public.
 
 ### Choose the fix that matches your intent
 
@@ -88,7 +82,7 @@ Field-level read rules are also applied to related documents now, so `internalNo
 
 **The collection should stay private, but your page needs one value from it.** Read the related document on the server, with credentials, and pass only the safe part to the page. For example, fetch the author with your server-side client and render just the name.
 
-**Only some rows are public.** Return a filter from the rule. Each related document is checked against it, and the ones that don't match stay as IDs:
+**Only some rows are public.** Return a filter from the rule. Each related document is checked against it, and the ones that don't match come back as `null`, or are left out of a `hasMany` array:
 
 ```ts
 access: {
@@ -98,11 +92,11 @@ access: {
 
 ### Joins behave the same way
 
-A [Join](/docs/model-content/fields/join) lists documents from another collection, so it follows that collection's list rule. A refused join comes back empty with `totalDocs: 0`. A row filter is part of the query, so the count and paging only include documents the visitor may read.
+A [Join](/docs/model-content/fields/join) lists documents from another collection, so it follows that collection's list rule. Unreadable documents are left out of `docs`, and `totalDocs` is adjusted for the ones on that page.
 
 ### Check it worked
 
-Request the page's data as an anonymous visitor, with the depth your page uses, and confirm the field is an object again:
+Request the page's data as an anonymous visitor, with the depth your page uses, and confirm the field is an object again, not `null`:
 
 ```bash
 curl "https://example.com/api/collections/posts/post_1?depth=1"

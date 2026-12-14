@@ -26,6 +26,7 @@ import { loadToolbarState, persistToolbarState } from "../toolbar-persistence"
 import { resolveViewSort } from "../resolve-view-filter"
 import { useViewToolbarState } from "../toolbar/use-view-toolbar-state"
 import { useViewData } from "../use-view-data"
+import { belongsToWorkspace } from "../../../../lib/multi-tenant"
 import { getToolbarStateKey, getLegacyToolbarStateKey } from "../view-preference-keys"
 import type { SerializedView } from "../types"
 
@@ -394,6 +395,21 @@ export function TableLayout({
 
   const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id as keyof typeof rowSelection])
 
+  // With "All workspaces" on, a bulk action can reach records outside the
+  // workspace the user selected. Say so before they run it.
+  const otherWorkspaceCount = React.useMemo(() => {
+    const scope = toolbar.workspaceScope
+    if (!scope || !selectedIds.length) return 0
+    const selected = new Set(selectedIds)
+    return publishedDocs.filter(
+      (doc) => selected.has(String(doc.id)) && !belongsToWorkspace(doc, scope.field, scope.workspace),
+    ).length
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- selectedIds is derived from rowSelection
+  }, [toolbar.workspaceScope, rowSelection, publishedDocs])
+  const workspaceNotice = otherWorkspaceCount
+    ? `${otherWorkspaceCount} ${otherWorkspaceCount === 1 ? "record is" : "records are"} outside "${toolbar.workspaceScope?.workspace}"`
+    : undefined
+
   const isInitialLoad =
     !serverDocs.length &&
     !globalFilter &&
@@ -424,6 +440,7 @@ export function TableLayout({
         isFetching={isGrouped ? isGroupFetching : isFetching}
         joinOperator={joinOperator}
         onJoinOperatorChange={handleJoinOperatorChange}
+        workspaceScope={toolbar.workspaceScope}
       >
         <ExportMenu
           slug={slug}
@@ -464,6 +481,7 @@ export function TableLayout({
               onRun={onRunAction}
               isRunning={isRunningAction}
               onClearSelection={() => setRowSelection({})}
+              notice={workspaceNotice}
             />
           }
         />
@@ -478,6 +496,7 @@ export function TableLayout({
               onRun={onRunAction}
               isRunning={isRunningAction}
               onClearSelection={() => setRowSelection({})}
+              notice={workspaceNotice}
             />
           }
         />

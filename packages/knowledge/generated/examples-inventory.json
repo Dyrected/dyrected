@@ -763,6 +763,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/deliver-content/sdk-api/overview#example-42",
+    "page": "/deliver-content/sdk-api/overview",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/deliver-content/sdk-api/pagination#example-1",
     "page": "/deliver-content/sdk-api/pagination",
     "language": "ts",
@@ -1606,11 +1613,25 @@
     "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped#example-3",
     "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped",
     "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped#example-4",
+    "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped#example-5",
+    "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped",
+    "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped#example-4",
+    "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped#example-6",
     "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped",
     "language": "ts",
     "classification": "syntax-checked",
@@ -1625,6 +1646,13 @@
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/row-level#example-2",
+    "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/row-level",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/row-level#example-3",
     "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/row-level",
     "language": "ts",
     "classification": "syntax-checked",
@@ -7905,44 +7933,44 @@
   {
     "id": "/troubleshooting/upgrading-from-2-26#example-2",
     "page": "/troubleshooting/upgrading-from-2-26",
-    "language": "text",
-    "classification": "illustrative",
-    "validation": "Output, prose, or non-executable illustration"
-  },
-  {
-    "id": "/troubleshooting/upgrading-from-2-26#example-3",
-    "page": "/troubleshooting/upgrading-from-2-26",
     "language": "ts",
     "classification": "illustrative",
     "validation": "Contains placeholders or intentionally partial source"
   },
   {
-    "id": "/troubleshooting/upgrading-from-2-26#example-4",
+    "id": "/troubleshooting/upgrading-from-2-26#example-3",
     "page": "/troubleshooting/upgrading-from-2-26",
     "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/troubleshooting/upgrading-from-2-26#example-5",
+    "id": "/troubleshooting/upgrading-from-2-26#example-4",
     "page": "/troubleshooting/upgrading-from-2-26",
     "language": "ts",
     "classification": "illustrative",
     "validation": "Contains placeholders or intentionally partial source"
   },
   {
-    "id": "/troubleshooting/upgrading-from-2-26#example-6",
+    "id": "/troubleshooting/upgrading-from-2-26#example-5",
     "page": "/troubleshooting/upgrading-from-2-26",
     "language": "bash",
     "classification": "command",
     "validation": "Command example; package and CLI names are inventoried"
   },
   {
-    "id": "/troubleshooting/upgrading-from-2-26#example-7",
+    "id": "/troubleshooting/upgrading-from-2-26#example-6",
     "page": "/troubleshooting/upgrading-from-2-26",
     "language": "json",
     "classification": "parsed",
     "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-7",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/troubleshooting/upgrading-from-2-26#example-8",
@@ -7954,33 +7982,26 @@
   {
     "id": "/troubleshooting/upgrading-from-2-26#example-9",
     "page": "/troubleshooting/upgrading-from-2-26",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/troubleshooting/upgrading-from-2-26#example-10",
-    "page": "/troubleshooting/upgrading-from-2-26",
     "language": "bash",
     "classification": "command",
     "validation": "Command example; package and CLI names are inventoried"
   },
   {
-    "id": "/troubleshooting/upgrading-from-2-26#example-11",
+    "id": "/troubleshooting/upgrading-from-2-26#example-10",
     "page": "/troubleshooting/upgrading-from-2-26",
     "language": "ts",
     "classification": "illustrative",
     "validation": "Contains placeholders or intentionally partial source"
   },
   {
-    "id": "/troubleshooting/upgrading-from-2-26#example-12",
+    "id": "/troubleshooting/upgrading-from-2-26#example-11",
     "page": "/troubleshooting/upgrading-from-2-26",
     "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/troubleshooting/upgrading-from-2-26#example-13",
+    "id": "/troubleshooting/upgrading-from-2-26#example-12",
     "page": "/troubleshooting/upgrading-from-2-26",
     "language": "ts",
     "classification": "syntax-checked",

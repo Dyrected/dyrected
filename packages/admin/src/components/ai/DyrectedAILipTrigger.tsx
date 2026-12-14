@@ -1194,7 +1194,7 @@ export function DyrectedAIChatPanel({
   onSelectThread: (id: string | null) => void;
   onClose?: () => void;
 }) {
-  const { client } = useDyrected();
+  const { client, config } = useDyrected();
   const { appName, assistantName } = useAssistantLabels();
   const queryClient = useQueryClient();
   const [showHistory, setShowHistory] = useState(false);
@@ -1217,7 +1217,8 @@ export function DyrectedAIChatPanel({
 
   // TanStack Query: Fetch conversation threads list
   const { data: threadsData } = useQuery({
-    queryKey: ['ai', 'threads'],
+    // Threads belong to a workspace: key by site so switching never shows another's.
+    queryKey: ['ai', 'threads', config.siteId ?? null],
     queryFn: async () => {
       const res = await fetch(`${baseUrl}/api/ai/threads`, {
         headers: {

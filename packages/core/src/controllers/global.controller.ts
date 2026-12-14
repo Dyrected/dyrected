@@ -151,11 +151,11 @@ export class GlobalController {
     let finalDoc = docWithFieldAccess;
 
     if (depth > 0 && docWithFieldAccess) {
-      const populationService = new PopulationService(
-        db!,
-        config.collections,
-        { config, user, req: toHookRequestContext(c.req) },
-      );
+      const populationService = new PopulationService(db!, config.collections, {
+        config,
+        user,
+        req: toHookRequestContext(c.req),
+      });
       finalDoc = await populationService.populate({
         data: docWithFieldAccess,
         fields: this.global.fields,

@@ -31,23 +31,7 @@ function isNumericOp(val: any): val is { increment?: number; decrement?: number 
 }
 
 export interface PostgresAdapterConfig {
-  /** Connection string, e.g. `postgres://user:pass@host:5432/db`. */
   url: string;
-  /**
-   * Extra options passed to the underlying `postgres` client (pool size, SSL,
-   * `onnotice`, and so on). Dyrected silences server notices by default, such
-   * as "relation already exists, skipping" from `CREATE ... IF NOT EXISTS`
-   * during startup; pass your own `onnotice` to see them.
-   *
-   * @example
-   * ```ts
-   * postgresAdapter({
-   *   url: process.env.DATABASE_URL!,
-   *   postgres: { max: 5, ssl: "require" },
-   * })
-   * ```
-   */
-  postgres?: postgres.Options<Record<string, postgres.PostgresType>>;
 }
 
 type SharedPostgresClient = {
@@ -134,11 +118,7 @@ export class PostgresAdapter implements DatabaseAdapter {
 
     if (dbName && defaultUrl) {
       try {
-        const tempSql = postgres(defaultUrl, {
-          onnotice: () => {},
-          ...this.config.postgres,
-          max: 1,
-        });
+        const tempSql = postgres(defaultUrl, { max: 1 });
         const exists = await tempSql`
           SELECT 1 FROM pg_database WHERE datname = ${dbName}
         `;
@@ -160,10 +140,7 @@ export class PostgresAdapter implements DatabaseAdapter {
       }
     }
 
-      const sql = postgres(this.config.url, {
-        onnotice: () => {},
-        ...this.config.postgres,
-      });
+      const sql = postgres(this.config.url);
       await this.initInternalTables(sql);
       return sql;
     })();
@@ -420,9 +397,10 @@ export class PostgresAdapter implements DatabaseAdapter {
       }, {});
     }
     const doc: { id: string; [key: string]: any } = { id: row.id, ...(rowData || {}) };
-    // BIGINT (money) and NUMERIC (number) come back from the driver as strings so no precision
-    // is lost, and TIMESTAMPTZ as a Date (exposed as an ISO string, like the other adapters).
-    const numericFields = new Set<string>(
+    // BIGINT (money, exposed as an integer) and NUMERIC (number) come back from the
+    // driver as strings, and TIMESTAMPTZ as a Date (exposed as an ISO string, like the
+    // other adapters).
+    const moneyFields = new Set<string>(
       ((collection && this.collectionConfigs.get(collection)?.fields) ?? [])
         .filter((f: any) => f.type === "money" || f.type === "number")
         .map((f: any) => f.name),
@@ -430,12 +408,7 @@ export class PostgresAdapter implements DatabaseAdapter {
     for (const col of existingCols) {
       if (["id", "data", "created_at", "updated_at"].includes(col)) continue;
       if (row[col] !== undefined && row[col] !== null) {
-        const value = row[col];
-        if (numericFields.has(col) && typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value))) {
-          doc[col] = Number(value);
-        } else {
-          doc[col] = value instanceof Date ? value.toISOString() : value;
-        }
+        doc[col] = moneyFields.has(col) ? Number(row[col]) : row[col] instanceof Date ? row[col].toISOString() : row[col];
       }
     }
     if (row.created_at !== undefined && row.created_at !== null && doc.createdAt === undefined) {

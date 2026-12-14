@@ -738,7 +738,7 @@
     "id": "deployment-and-operations--plugins-and-extensions--multi-tenant--row-level",
     "relativePath": "deployment-and-operations/plugins-and-extensions/multi-tenant/row-level",
     "title": "Pattern 1: Row-Level Multi-Tenancy",
-    "description": "Configure workspace and team-level data isolation using collection access control rules and tenantId fields.",
+    "description": "Keep every tenant's records apart in one shared database, with admin.multiTenant stamping the owner on create and access rules scoping everything else.",
     "runtime": "self-hosted",
     "runtimeGroup": "",
     "runtimeNotes": "",

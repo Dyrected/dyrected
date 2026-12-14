@@ -1,26 +1,30 @@
 # Admin UI Multi-Tenancy Gap Analysis & Roadmap
 
-> **Status:** Partially implemented. Phase 1 (site/workspace switcher) is done; Phases 2 and 3 are mostly open. Code audited 2026-11-30.  
-> **Document Purpose:** Detailed audit of Admin UI capabilities and missing features across the three Dyrected multi-tenancy patterns.
+> **Status:** Complete (2026-12-13). Phase 1 (switcher) shipped earlier; Phases 2 and 3 shipped with `admin.multiTenant`. The in-admin schema builder was moved to the backlog: [specs/future/admin-schema-builder.md](../future/admin-schema-builder.md).  
+> **Document Purpose:** Detailed audit of Admin UI capabilities and missing features across the three Dyrected multi-tenancy patterns. The tables further down are the original audit and describe the gaps as they were on 2026-08-21.
 
 ---
 
-## Implementation Status (audited 2026-11-30)
+## Implementation Status (updated 2026-12-13)
 
 | Item | Status | Where / notes |
 | :--- | :--- | :--- |
-| Site/workspace switcher | ✅ Done | `components/layout/workspace-switcher.tsx`, mounted in `admin-shell.tsx` sidebar header (hidden when embedded). Reads `user.allowedSites` / `siteIds` / `siteAccess` / `siteId`, `admin.sites`, and records from a `workspaces` / `sites` / `tenants` collection (or `admin.workspaceCollection`). Restricted users only see their allowed sites. Hidden in single-site apps. |
+| Site/workspace switcher | ✅ Done | `components/layout/workspace-switcher.tsx`, mounted in the `admin-shell.tsx` sidebar header (hidden when embedded). Reads `user.allowedSites` / `siteIds` / `siteAccess` / `siteId`, `admin.sites`, `admin.multiTenant`, and records from a `workspaces` / `sites` / `tenants` collection (or `admin.workspaceCollection`). Restricted users only see their allowed sites. Hidden in single-site apps. |
 | Create workspace from switcher | ✅ Done | Dialog with `FormEngine` for the workspace collection; free-text "Switch site ID…" when no workspace collection exists. |
-| Reactive site switching | ✅ Done | `setSiteId` in `providers/dyrected-provider.tsx` updates state, persists `localStorage("dyrected_site_id")`, and calls `queryClient.invalidateQueries()`. Schema, navigation and badge query keys include `siteId`, so the sidebar re-renders without a reload. |
-| Cache purge on switch | ✅ Done | Covered by the global `invalidateQueries()` above (tables, media, audit log). |
-| Site badges in sidebar | 🟡 Partial | Shared collections show a `Share2` icon (`admin-shell.tsx`). No `[Site A]` label for site-specific collections. |
-| AI thread re-scoping | 🟡 Partial | Threads refetch on switch via the global invalidation, but the query key is still `['ai', 'threads']` without `siteId` (`components/ai/DyrectedAILipTrigger.tsx`), so the previous site's threads can show briefly. |
-| Per-tenant branding | 🟡 Unverified | The shell reads `schemas.admin.branding`, and the schemas query is keyed by `siteId`. Likely works if the server returns tenant-specific branding; not confirmed that `onSchemaFetch` can change `admin.branding`. |
-| Tenant field auto-population | ❌ Not started | No `tenantId` detection, hiding or locking on create forms. |
-| Superadmin tenant filter pill | ❌ Not started | |
-| Bulk-action tenant safety indicator | ❌ Not started | |
-| Sync Schema button / live schema refresh | ❌ Not started | `["schemas"]` is only invalidated on login/logout. |
-| In-admin schema builder | ❌ Not started | |
+| Reactive site switching and cache purge | ✅ Done | `setSiteId` in `providers/dyrected-provider.tsx` persists `localStorage("dyrected_site_id")` and calls `queryClient.invalidateQueries()`. Schema, navigation and badge query keys include `siteId`. |
+| Site labels in sidebar | ✅ Done | Shared collections keep the `Share2` icon; collections with a `siteId` show a small workspace label (`admin-shell.tsx`). |
+| AI thread re-scoping | ✅ Done | The threads query key is `['ai', 'threads', siteId]` (`components/ai/DyrectedAILipTrigger.tsx`). |
+| Per-tenant branding | ✅ Done (code-verified) | `mergeDynamicConfig` spreads `onSchemaFetch`'s `admin` over the base `admin`, so a tenant can return its own `admin.branding`; the schemas query is keyed by `siteId`. Not exercised in a browser. |
+| Tenant field auto-population | ✅ Done | Server: `admin.multiTenant` stamps the owner on create and rejects a mismatch with `403` (`packages/core/src/utils/multi-tenant.ts`). Admin: the field is hidden on create and read-only on edit for people confined to a tenant (`lib/multi-tenant.ts`, `edit-page.tsx`, `drawer-document-form.tsx`). |
+| Superadmin tenant filter pill | ✅ Done (4 layouts) | Workspace button in `DataTableToolbar` driven by `useViewToolbarState` (table, cards, kanban, custom). **Not in the calendar or spreadsheet layouts.** |
+| Bulk-action tenant safety indicator | ✅ Done (table layout) | `BulkActionBar` shows how many selected records are outside the selected workspace. |
+| Sync Schema button | ✅ Done | **Sync schema** item in the workspace switcher menu invalidates `["schemas"]`. It only shows when the switcher does (multi-tenant installs). |
+| In-admin schema builder | ➡️ Moved to backlog | [specs/future/admin-schema-builder.md](../future/admin-schema-builder.md). Its own feature; see also `plugin-form-builder-architecture.md`. |
+
+### Known follow-ups
+
+- The workspace filter is missing from the calendar and spreadsheet layouts, which build their own `where`.
+- `admin.multiTenant` guards writes only. Seeding, trash restore, delegated-provider members, globals and workflow transitions are not covered (see the docs page `row-level.mdx`).
 
 ---
 
@@ -82,14 +86,14 @@ When Admin UI multi-tenancy support is prioritized in a future milestone, the fo
    - Render a combobox in the sidebar header displaying the active site/workspace.
    - On change: update `siteId` state in `DyrectedProvider`, persist to `localStorage("dyrected_site_id")`, and call `queryClient.invalidateQueries()`.
 
-### Phase 2: Form & Table Enhancements (Not started)
+### ✅ Phase 2: Form & Table Enhancements (Done)
 1. **Automatic Tenant Field Handling:**
    - Detect `tenantId` fields in collection schemas.
    - Automatically hide or lock `tenantId` fields on create forms and default the value to the authenticated user's active tenant.
 2. **Superadmin Cross-Tenant View:**
    - Add a quick-filter pill above collection tables to filter by tenant when user has superadmin privileges.
 
-### Phase 3: Dynamic Schema & AI Sync (Not started — AI threads only refetch via the global invalidation)
+### ✅ Phase 3: Dynamic Schema & AI Sync (Done)
 1. **Schema Sync Button:**
    - Add a "Sync Schema" button in Admin Settings or developer drawer to invalidate `["schemas"]` query cache.
 2. **AI Drawer Invalidation:**

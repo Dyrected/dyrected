@@ -328,6 +328,6 @@ const { entries, total, isLoading, pagination, restore, keep, purge, empty } = u
 2. **Admin-editable retention.** Should admins change retention at runtime (via the existing preferences mechanism) instead of only in config? Proposal: config-only in v1. Runtime override is a follow-up.
 3. **Drafts and versions.** Where are workflow/draft version records stored, and do they need to move with the document (or be purged with it)? Must be answered before Phase 1 completes.
 4. **Row-scoped access on trash listing.** Post-filter (v1) means inaccurate `total`. Is that acceptable, or should `deletedBy`/collection-level scoping columns be promoted for pushdown?
-5. **Multi-tenancy.** How does `__trash` scope per site/tenant? Depends on the multi-tenancy design (`specs/TODO-2026-08-21/multitenancy.md`).
+5. **Multi-tenancy.** How does `__trash` scope per site/tenant? Depends on the multi-tenancy design (`specs/2026-08-21/multitenancy.md`).
 6. **Default.** Ship opt-in (this spec), or flip the default to "trash on, 30 days" in a major version?
 7. **Trashing folders and their contents** in the media library. Deferred, but the model should not preclude it.

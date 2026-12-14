@@ -68,6 +68,55 @@ export interface CollectionListComponentSlots extends DocumentFormComponentSlots
 }
 
 /**
+ * Row-level multi-tenancy: every record belongs to one tenant, stored in a field
+ * on the collection. Set this once on `admin.multiTenant` and Dyrected keeps the
+ * owner correct on the server, so you no longer need a `beforeChange` hook to
+ * stamp it.
+ *
+ * The policy applies to every collection that declares a field named
+ * {@link MultiTenantConfig.tenantField}. Collections without it are shared and
+ * untouched. It guards writes only: keep `access` rules on those collections to
+ * control who can read, update and delete existing records.
+ *
+ * @example
+ * admin: {
+ *   multiTenant: {
+ *     tenantField: "tenantId",
+ *     crossTenantRoles: ["superadmin"],
+ *   },
+ * }
+ */
+export interface MultiTenantConfig {
+  /**
+   * Name of the field on each collection that stores the owning tenant, for
+   * example `"tenantId"`. The collection must declare it. In the admin it is
+   * hidden on create forms (the server fills it in) and read-only on edit forms
+   * for people confined to one tenant. Cross-tenant roles keep it editable.
+   */
+  tenantField: string;
+  /**
+   * Property on the signed-in user that holds their tenant. Defaults to
+   * {@link tenantField}. Set it when your user records use a different name, for
+   * example `"workspaceId"`.
+   */
+  userTenantField?: string;
+  /**
+   * Roles allowed to work across tenants, for example `["superadmin"]`.
+   *
+   * These users create records in the workspace selected in the admin (or in the
+   * tenant they name explicitly through the API), may move a record to another
+   * tenant, and see a workspace filter above collection tables. Everyone else is
+   * confined to their own tenant: a create is stamped with it, and a payload that
+   * names a different tenant is rejected with `403`.
+   *
+   * The value stored in the tenant field must be the same identifier the admin's
+   * workspace switcher uses for that workspace (its `slug`, or its `id`).
+   * @default []
+   */
+  crossTenantRoles?: string[];
+}
+
+/**
  * Keys of the admin copy that can be overridden with `admin.strings`.
  *
  * - `auth.signIn.title` / `auth.signIn.subtitle`: heading and subtitle on the sign-in screen.
@@ -101,6 +150,11 @@ export type AdminStrings = Partial<Record<AdminStringKey, string>>;
  * }
  */
 export interface AdminConfig {
+  /**
+   * Row-level multi-tenancy: which field stores a record's tenant, and which
+   * roles may work across tenants. See {@link MultiTenantConfig}.
+   */
+  multiTenant?: MultiTenantConfig;
   /**
    * Custom navigation layout for the admin sidebar.
    * If omitted, all collections and globals appear in default sections.
