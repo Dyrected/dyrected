@@ -650,6 +650,9 @@ export interface SerializedCollectionConfig {
   slug: string;
   labels?: { singular?: string; plural?: string };
   shared?: boolean;
+  /** The project this collection belongs to, if it is not shared. */
+  projectId?: string;
+  /** Alias for `projectId`. The server sends both. */
   siteId?: string;
   ai?: unknown;
   access?: {
@@ -676,7 +679,8 @@ export interface SerializedCollectionConfig {
 | <code>slug</code> (required) |  |
 | <code>labels</code> (optional) |  |
 | <code>shared</code> (optional) |  |
-| <code>siteId</code> (optional) |  |
+| <code>projectId</code> (optional) | The project this collection belongs to, if it is not shared. |
+| <code>siteId</code> (optional) | Alias for &#96;projectId&#96;. The server sends both. |
 | <code>ai</code> (optional) |  |
 | <code>access</code> (optional) |  |
 | <code>fields</code> (required) |  |
@@ -777,6 +781,9 @@ export interface SerializedGlobalConfig {
   slug: string;
   label?: string;
   shared?: boolean;
+  /** The project this global belongs to, if it is not shared. */
+  projectId?: string;
+  /** Alias for `projectId`. The server sends both. */
   siteId?: string;
   access?: {
     read?: boolean | string;
@@ -793,7 +800,8 @@ export interface SerializedGlobalConfig {
 | <code>slug</code> (required) |  |
 | <code>label</code> (optional) |  |
 | <code>shared</code> (optional) |  |
-| <code>siteId</code> (optional) |  |
+| <code>projectId</code> (optional) | The project this global belongs to, if it is not shared. |
+| <code>siteId</code> (optional) | Alias for &#96;projectId&#96;. The server sends both. |
 | <code>access</code> (optional) |  |
 | <code>fields</code> (required) |  |
 | <code>admin</code> (optional) |  |

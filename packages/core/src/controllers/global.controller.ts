@@ -18,7 +18,7 @@ import {
 import { getRequestLogger } from "../observability.js";
 import { evaluateDetailComputed } from "../detail.js";
 import { HTTPException } from "hono/http-exception";
-import { getAllowedSitesForUser, readProjectIdHeader, resolveAuthorizedSiteId } from "../utils/tenant.js";
+import { getAllowedSitesForUser, readProjectIdHeader, resolveAuthorizedSiteId, resolveProjectId } from "../utils/tenant.js";
 
 export class GlobalController {
   private global: GlobalConfig;
@@ -45,8 +45,9 @@ export class GlobalController {
       throw err;
     }
 
-    if (this.global.siteId && !this.global.shared) {
-      if (!siteId || this.global.siteId !== siteId) {
+    const globalProject = resolveProjectId(this.global);
+    if (globalProject && !this.global.shared) {
+      if (!siteId || globalProject !== siteId) {
         return {
           ok: false,
           response: c.json(

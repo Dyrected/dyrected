@@ -85,7 +85,7 @@ export function WorkspaceSwitcher({ collapsed }: WorkspaceSwitcherProps) {
     workspaceCollection ||
     (userAllowedSites && userAllowedSites.length > 0) ||
     configuredSites.length > 0 ||
-    schemas?.collections?.some((c) => c.siteId !== undefined || c.shared === true)
+    schemas?.collections?.some((c) => (c.projectId ?? c.siteId) !== undefined || c.shared === true)
   );
 
   // Fetch real workspace records if a workspace collection is defined
