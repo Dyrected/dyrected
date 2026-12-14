@@ -397,11 +397,12 @@ export class PostgresAdapter implements DatabaseAdapter {
       }, {});
     }
     const doc: { id: string; [key: string]: any } = { id: row.id, ...(rowData || {}) };
-    // BIGINT comes back from the driver as a string (money is exposed as an integer), and
-    // TIMESTAMPTZ as a Date (exposed as an ISO string, like the other adapters).
+    // BIGINT (money, exposed as an integer) and NUMERIC (number) come back from the
+    // driver as strings, and TIMESTAMPTZ as a Date (exposed as an ISO string, like the
+    // other adapters).
     const moneyFields = new Set<string>(
       ((collection && this.collectionConfigs.get(collection)?.fields) ?? [])
-        .filter((f: any) => f.type === "money")
+        .filter((f: any) => f.type === "money" || f.type === "number")
         .map((f: any) => f.name),
     );
     for (const col of existingCols) {
