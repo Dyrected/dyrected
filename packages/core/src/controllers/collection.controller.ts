@@ -410,7 +410,11 @@ export class CollectionController {
     result.docs = processedDocs;
 
     if (depth > 0) {
-      const populationService = new PopulationService(db!, config.collections);
+      const populationService = new PopulationService(db!, config.collections, {
+        config,
+        user,
+        req: this.toHookRequestContext(c),
+      });
       result = await populationService.populateResult(
         result,
         this.collection.fields,
@@ -539,7 +543,11 @@ export class CollectionController {
     let finalDoc = docWithFieldAccess;
 
     if (depth > 0 && docWithFieldAccess) {
-      const populationService = new PopulationService(db!, config.collections);
+      const populationService = new PopulationService(db!, config.collections, {
+        config,
+        user,
+        req: this.toHookRequestContext(c),
+      });
       finalDoc = await populationService.populate({
         data: docWithFieldAccess,
         fields: this.collection.fields,

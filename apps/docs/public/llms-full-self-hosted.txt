@@ -28192,6 +28192,25 @@ defineRelationshipField({
 
 A relationship stores the related document's ID — a single ID, or an array of IDs when `hasMany` is set. How much of the related document you get back depends on the read depth. By default, reads use a depth of `1`, which hydrates the immediate related documents one level deep; request `depth: 0` for just the IDs, or a higher depth to follow relationships further. Set the depth when you read through the [SDK or REST API](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/overview) so a list view can stay lean while a detail view pulls in what it needs.
 
+### Related documents follow their own access rules
+
+When a read hydrates a related document, Dyrected checks that collection's `access.read` rule for the person making the request, the same way it would if they fetched the related document directly. Field-level `access.read` rules apply too, so a protected field is left out of the hydrated document.
+
+What you get back when the reader is not allowed to see a related document:
+
+| Field | Result |
+|---|---|
+| A single relationship or upload | `null` in place of the document, with no ID and no data. |
+| An internal link in a URL field | The stored link, without the resolved `url` or `doc`. |
+| A `hasMany` relationship | The unreadable documents are left out of the array, so it can be shorter than the stored list. |
+| A [Join](https://docs.dyrected.com/docs/self-hosted/model-content/fields/join) | Unreadable documents are left out of `docs`, and `totalDocs` is adjusted for the ones on that page. |
+
+With `depth: 0` you only get the stored IDs, because nothing is hydrated. An ID on its own does not open the record: fetching it still needs `access.read`.
+
+<Callout>
+If you scope a collection by tenant or owner with a query-style `access.read` rule such as `{ tenantId: { equals: user.tenantId } }`, hydrated relationships are scoped the same way. A relationship that points into another tenant's records comes back as `null`.
+</Callout>
+
 To surface the reverse direction — the posts that point at an author, say — without storing the link on both sides, use a [Join](https://docs.dyrected.com/docs/self-hosted/model-content/fields/join).
 
 ## Generated reference
