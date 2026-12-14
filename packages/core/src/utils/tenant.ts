@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { DyrectedContext } from "../app.js";
-import type { SiteAccessConfig } from "../types/app-config.js";
+import type { SiteAssignmentConfig } from "../types/app-config.js";
 
 /**
  * Extracts the list of allowed site IDs for a given authenticated user or token payload.
@@ -50,7 +50,7 @@ export function isSiteAuthorized(
   user: Record<string, unknown> | null | undefined,
   payload: Record<string, unknown> | null | undefined,
   requestedSiteId: string | undefined,
-  policy?: SiteAccessConfig,
+  policy?: SiteAssignmentConfig,
 ): boolean {
   const allowedSites = getAllowedSitesForUser(user, payload);
   if (!allowedSites || allowedSites.length === 0) {
@@ -94,7 +94,7 @@ export function resolveAuthorizedSiteId(c: Context<DyrectedContext>): string {
     return requestedSiteId;
   }
 
-  const policy = typeof c.get === "function" ? c.get("config")?.siteAccess : undefined;
+  const policy = typeof c.get === "function" ? c.get("config")?.siteAssignment : undefined;
   // "default" is the implicit site every request starts on, so it is never a
   // named site the policy needs to guard.
   if (requestedSiteId && requestedSiteId !== DEFAULT_SITE_ID && policy?.requireAssignment && (user || tokenPayload)) {

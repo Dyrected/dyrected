@@ -124,20 +124,20 @@ export interface RateLimitConfig {
  * By default, a user with no site list (`allowedSites`, `siteIds`, `siteAccess`
  * or `siteId` on the user record or token) is treated as a platform admin and
  * can reach every site. That is convenient, but it also means a forgotten field
- * silently grants full access. Turn on {@link SiteAccessConfig.requireAssignment}
+ * silently grants full access. Turn on {@link SiteAssignmentConfig.requireAssignment}
  * to make that access something you grant on purpose.
  *
  * @example
  * export default defineConfig({
- *   siteAccess: { requireAssignment: true, unrestrictedRoles: ["superadmin"] },
+ *   siteAssignment: { requireAssignment: true, unrestrictedRoles: ["superadmin"] },
  *   collections: [...],
  * })
  */
-export interface SiteAccessConfig {
+export interface SiteAssignmentConfig {
   /**
    * When `true`, a signed-in user with no site list is refused with `403` as
    * soon as a request names a site, unless one of their roles is listed in
-   * {@link SiteAccessConfig.unrestrictedRoles}. Users who do have a site list
+   * {@link SiteAssignmentConfig.unrestrictedRoles}. Users who do have a site list
    * are checked against it exactly as before.
    *
    * Anonymous requests are not affected: what they can read is decided by each
@@ -148,7 +148,7 @@ export interface SiteAccessConfig {
   /**
    * Roles that may reach every site even without a site list, for example
    * `["superadmin"]`. Matched against the user's `role` or `roles`. Only used
-   * when {@link SiteAccessConfig.requireAssignment} is `true`.
+   * when {@link SiteAssignmentConfig.requireAssignment} is `true`.
    * @default []
    */
   unrestrictedRoles?: string[];
@@ -362,9 +362,9 @@ export interface DyrectedConfig<
   /**
    * Who may reach a site when a request names one. Leave it out to keep the
    * default, where a user with no site list can reach every site. See
-   * {@link SiteAccessConfig}.
+   * {@link SiteAssignmentConfig}.
    */
-  siteAccess?: SiteAccessConfig;
+  siteAssignment?: SiteAssignmentConfig;
 
   /**
    * Callback to dynamically fetch additional collections and globals for a

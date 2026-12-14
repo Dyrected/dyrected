@@ -46,7 +46,7 @@ describe("isSiteAuthorized with a site access policy", () => {
 });
 
 describe("site access on the REST API", () => {
-  async function setup(siteAccess?: { requireAssignment?: boolean; unrestrictedRoles?: string[] }) {
+  async function setup(siteAssignment?: { requireAssignment?: boolean; unrestrictedRoles?: string[] }) {
     const db = new InMemoryAdapter();
     db.seed("users", [
       { id: "u1", email: "nobody@test.test", role: "editor" },
@@ -58,7 +58,7 @@ describe("site access on the REST API", () => {
     const app = await createDyrectedApp(
       defineConfig({
         db,
-        siteAccess,
+        siteAssignment,
         collections: [
           defineCollection({
             slug: "users",
@@ -130,7 +130,7 @@ describe("site access on the REST API", () => {
 });
 
 describe("site access on the audit view", () => {
-  async function setup(siteAccess?: { requireAssignment?: boolean; unrestrictedRoles?: string[] }) {
+  async function setup(siteAssignment?: { requireAssignment?: boolean; unrestrictedRoles?: string[] }) {
     const db = new InMemoryAdapter();
     db.seed("users", [
       { id: "u1", email: "nobody@test.test", role: "editor" },
@@ -141,7 +141,7 @@ describe("site access on the audit view", () => {
     const app = await createDyrectedApp(
       defineConfig({
         db,
-        siteAccess,
+        siteAssignment,
         // Each site brings its own audited collection, like a multi-site app that
         // stores its schema in the database.
         onSchemaFetch: async (siteId: string) => {
