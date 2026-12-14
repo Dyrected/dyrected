@@ -1,6 +1,6 @@
 # Review Packet — All Operational Views Documentation (Phases 1–6)
 
-**Date:** 2026-08-21 · **Branch:** `feat/operational-views-2` (129 files, +21k) · **Specs:** `specs/TODO-2026-08-17/operational-views.md:1`, `specs/TODO-2026-08-21/docs-todo-operational-views.md:1`
+**Date:** 2026-08-21 · **Branch:** `feat/operational-views-2` (129 files, +21k) · **Specs:** `specs/TODO-2026-08-17/operational-views.md:1`, `specs/2026-08-21/docs-todo-operational-views.md:1`
 **Workflow:** `$api-doc-hitl` + `apps/docs/PROMPT_TO_WRITE.md:1` + `apps/docs/DOCS_PHILOSOPHY.md:1`
 **Build:** `pnpm --filter @dyrected/docs build` ✓ — 376 pages (no mermaid compile error) — last run 2026-08-21 post `run-action` fix
 **Status:** `ready-for-sme-review` — drafts are review-ready, not verified-final. Every item below that says **WAITING: HITL** needs your explicit sign-off before `final`.

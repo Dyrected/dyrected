@@ -6,6 +6,7 @@ import { AIAgent } from "../services/ai.service.js";
 import { resolveAuthorizedSiteId, isSiteAuthorized } from "../utils/tenant.js";
 import { mergeDynamicConfig } from "../utils/block-references.js";
 import { resolveTrashConfig, softDeleteDocument, restoreDocument } from "../trash.js";
+import { applyTenantOnCreate, checkTenantOnUpdate, resolveTenantPolicy } from "../utils/multi-tenant.js";
 
 export class AIController {
   private config: DyrectedConfig;
@@ -311,7 +312,7 @@ export class AIController {
       throw new HTTPException(403, { message: `Forbidden: Action "${actionId}" belongs to another site` });
     }
 
-    if (action.projectId && !isSiteAuthorized(action.projectId, user, tokenPayload)) {
+    if (action.projectId && !isSiteAuthorized(user, tokenPayload, action.projectId)) {
       throw new HTTPException(403, { message: `Forbidden: User is not authorized to execute actions for site "${action.projectId}"` });
     }
 
@@ -368,6 +369,38 @@ export class AIController {
           data: { status: "failed", errorMessage: `Target collection "${action.targetCollection}" no longer exists` },
         });
         throw new HTTPException(404, { message: `Target collection "${action.targetCollection}" not found` });
+      }
+
+      // Same tenant guard as the REST create/update paths, so an approved AI
+      // proposal cannot write into another tenant. Runs before the access check
+      // so access rules see the stamped tenant, as they do for a normal create.
+      if (action.type === "createDocument" || action.type === "updateDocument") {
+        const policy = resolveTenantPolicy(activeConfig.admin?.multiTenant, col.fields);
+        if (policy) {
+          const tenantResult =
+            action.type === "createDocument"
+              ? applyTenantOnCreate({
+                  policy,
+                  data: action.proposedData || {},
+                  user: user as any,
+                  selectedWorkspace: projectId,
+                })
+              : checkTenantOnUpdate({
+                  policy,
+                  data: action.proposedData || {},
+                  original: action.beforeSnapshot,
+                  user: user as any,
+                });
+          if (!tenantResult.ok) {
+            await db.update({
+              collection: AI_ACTIONS_COLLECTION,
+              id: actionId,
+              data: { status: "pending" },
+            });
+            throw new HTTPException(tenantResult.status, { message: tenantResult.message });
+          }
+          action.proposedData = tenantResult.data;
+        }
       }
 
       let opAccess = col.access?.update;
@@ -595,7 +628,7 @@ export class AIController {
       throw new HTTPException(403, { message: `Forbidden: Action "${actionId}" belongs to another site` });
     }
 
-    if (action.projectId && !isSiteAuthorized(action.projectId, user, tokenPayload)) {
+    if (action.projectId && !isSiteAuthorized(user, tokenPayload, action.projectId)) {
       throw new HTTPException(403, { message: `Forbidden: User is not authorized to reject actions for site "${action.projectId}"` });
     }
 

@@ -2,6 +2,8 @@ import * as React from "react"
 import { useSearchParams } from "react-router-dom"
 import type { ColumnFiltersState } from "@tanstack/react-table"
 
+import { useDyrected } from "../../../../providers/dyrected-context"
+import { resolveTenantUi } from "../../../../lib/multi-tenant"
 import { buildServerWhere } from "../build-server-where"
 import { resolveViewFilter } from "../resolve-view-filter"
 import { loadToolbarState, persistToolbarState } from "../toolbar-persistence"
@@ -26,6 +28,22 @@ export interface UseViewToolbarStateOptions {
   onFilterChange?: () => void
 }
 
+/**
+ * Workspace scoping for cross-tenant roles on a tenant-scoped collection
+ * (`admin.multiTenant`). Present only when it applies: the collection declares
+ * the tenant field, the user holds a cross-tenant role, and a workspace is
+ * selected.
+ */
+export interface WorkspaceScope {
+  /** Tenant field the view is filtered on. */
+  field: string
+  /** The workspace selected in the switcher. */
+  workspace: string
+  /** True when the user asked to see every workspace, not just the selected one. */
+  allWorkspaces: boolean
+  setAllWorkspaces: (all: boolean) => void
+}
+
 export interface ViewToolbarState {
   columnFilters: ColumnFiltersState
   setColumnFilters: (
@@ -39,6 +57,8 @@ export interface ViewToolbarState {
   serverWhere: Record<string, any> | undefined
   /** True when the user has narrowed the view with search or filters. */
   isNarrowed: boolean
+  /** Workspace filter for cross-tenant roles, or `null` when it does not apply. */
+  workspaceScope: WorkspaceScope | null
 }
 
 function parseFilters(raw: string | null): ColumnFiltersState {
@@ -72,6 +92,7 @@ export function useViewToolbarState({
   const stateKey = getToolbarStateKey(slug, viewSlug, variant)
   const legacyStateKey = getLegacyToolbarStateKey(slug, viewSlug, variant)
   const [searchParams, setSearchParams] = useSearchParams()
+  const { schemas, user, config } = useDyrected()
 
   const urlFilters = searchParams.get("filters")
   const urlSearch = searchParams.get("search") ?? ""
@@ -160,17 +181,57 @@ export function useViewToolbarState({
     persistToolbarState(stateKey, { columnFilters, joinOperator })
   }, [search, columnFilters, joinOperator, setSearchParams, stateKey])
 
-  const serverWhere = React.useMemo(
+  // Cross-tenant roles see the selected workspace by default, with an "All
+  // workspaces" choice kept in the URL like the other toolbar state.
+  const tenantField = React.useMemo(
     () =>
-      buildServerWhere({
-        baseFilter: resolveViewFilter(baseFilter),
-        columnFilters,
-        search: foldSearchIntoWhere ? search : undefined,
-        schema,
-        joinOperator,
-      }),
-    [baseFilter, columnFilters, search, foldSearchIntoWhere, schema, joinOperator],
+      resolveTenantUi(
+        schemas?.admin,
+        (schema as { fields?: Array<{ name?: string }> } | undefined)?.fields,
+        user,
+      ),
+    [schemas?.admin, schema, user],
   )
+  const selectedWorkspace = config?.siteId
+  const scopeApplies = Boolean(tenantField?.crossTenant && selectedWorkspace)
+  const allWorkspaces = searchParams.get("workspace") === "all"
+
+  const setAllWorkspaces = React.useCallback(
+    (all: boolean) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (all) next.set("workspace", "all")
+          else next.delete("workspace")
+          return next.toString() === prev.toString() ? prev : next
+        },
+        { replace: true },
+      )
+      onFilterChangeRef.current?.()
+    },
+    [setSearchParams],
+  )
+
+  const workspaceScope = React.useMemo<WorkspaceScope | null>(
+    () =>
+      scopeApplies && tenantField && selectedWorkspace
+        ? { field: tenantField.tenantField, workspace: selectedWorkspace, allWorkspaces, setAllWorkspaces }
+        : null,
+    [scopeApplies, tenantField, selectedWorkspace, allWorkspaces, setAllWorkspaces],
+  )
+
+  const serverWhere = React.useMemo(() => {
+    const where = buildServerWhere({
+      baseFilter: resolveViewFilter(baseFilter),
+      columnFilters,
+      search: foldSearchIntoWhere ? search : undefined,
+      schema,
+      joinOperator,
+    })
+    if (!workspaceScope || workspaceScope.allWorkspaces) return where
+    const inWorkspace = { [workspaceScope.field]: { equals: workspaceScope.workspace } }
+    return where ? { AND: [where, inWorkspace] } : inWorkspace
+  }, [baseFilter, columnFilters, search, foldSearchIntoWhere, schema, joinOperator, workspaceScope])
 
   return {
     columnFilters,
@@ -181,5 +242,6 @@ export function useViewToolbarState({
     setSearch,
     serverWhere,
     isNarrowed: columnFilters.length > 0 || Boolean(search),
+    workspaceScope,
   }
 }

@@ -126,6 +126,11 @@ Branding and metadata options for the Dyrected Admin UI.
 ```ts
 export interface AdminConfig {
   /**
+   * Row-level multi-tenancy: which field stores a record's tenant, and which
+   * roles may work across tenants. See {@link MultiTenantConfig}.
+   */
+  multiTenant?: MultiTenantConfig;
+  /**
    * Custom navigation layout for the admin sidebar.
    * If omitted, all collections and globals appear in default sections.
    */
@@ -304,6 +309,7 @@ export interface AdminConfig {
 
 | Option | Description |
 | --- | --- |
+| <code>multiTenant</code> (optional) |  |
 | <code>navigation</code> (optional) | Custom navigation layout for the admin sidebar. If omitted, all collections and globals appear in default sections. |
 | <code>homePage</code> (optional) | Optional custom landing page slug replacing the dashboard as the root view. |
 | <code>components</code> (optional) | Custom component slots around the built-in dashboard. |

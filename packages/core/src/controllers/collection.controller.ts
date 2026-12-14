@@ -48,6 +48,12 @@ import { evaluateDetailComputed } from "../detail.js";
 import { RAGService } from "../services/rag/rag.service.js";
 import { HTTPException } from "hono/http-exception";
 import { getAllowedSitesForUser, resolveAuthorizedSiteId } from "../utils/tenant.js";
+import {
+  applyTenantOnCreate as applyTenantPolicyOnCreate,
+  checkTenantOnUpdate as checkTenantPolicyOnUpdate,
+  resolveTenantPolicy,
+  type TenantWriteResult,
+} from "../utils/multi-tenant.js";
 
 export class CollectionController {
   private collection: CollectionConfig;
@@ -601,6 +607,14 @@ export class CollectionController {
     data = DefaultsService.apply(this.collection.fields, data);
     data = normalizeMoneyFields(this.collection.fields, data);
 
+    // Stamp (or reject) the owning tenant before access rules run, so a rule
+    // like `data.tenantId === user.tenantId` sees the final value.
+    const tenantStamp = this.applyTenantOnCreate(c, data);
+    if (!tenantStamp.ok) {
+      return c.json({ error: true, message: tenantStamp.message }, tenantStamp.status);
+    }
+    data = tenantStamp.data as typeof data;
+
     if (this.collection.workflow) {
       data = initializeWorkflowDocument(data, this.collection.workflow);
     }
@@ -771,6 +785,20 @@ export class CollectionController {
       );
     }
 
+    // Resolve the owning tenant before the file is stored, so a rejected
+    // upload never leaves an orphaned file behind.
+    let otherData: any = {};
+    formData.forEach((value, key) => {
+      if (key !== "file" && typeof value === "string") {
+        otherData[key] = value;
+      }
+    });
+    const uploadTenant = this.applyTenantOnCreate(c, otherData);
+    if (!uploadTenant.ok) {
+      return c.json({ error: true, message: uploadTenant.message }, uploadTenant.status);
+    }
+    otherData = uploadTenant.data;
+
     const buffer = new Uint8Array(await file.arrayBuffer());
     const siteId = c.get("siteId");
     const workspaceId = c.get("workspaceId");
@@ -783,13 +811,6 @@ export class CollectionController {
       buffer,
       mimeType: file.type,
       prefix,
-    });
-
-    const otherData: any = {};
-    formData.forEach((value, key) => {
-      if (key !== "file" && typeof value === "string") {
-        otherData[key] = value;
-      }
     });
 
     const user = c.get("user");
@@ -953,6 +974,34 @@ export class CollectionController {
     return this.performUpdate(c, id, body);
   }
 
+  /** Tenant policy for this collection, or `null` when it does not apply. */
+  private tenantPolicy(c: Context<DyrectedContext>) {
+    return resolveTenantPolicy(c.get("config")?.admin?.multiTenant, this.collection.fields);
+  }
+
+  /** Stamps the owning tenant on a create, or rejects a mismatch. See `admin.multiTenant`. */
+  private applyTenantOnCreate(c: Context<DyrectedContext>, data: Record<string, unknown>): TenantWriteResult {
+    const policy = this.tenantPolicy(c);
+    if (!policy) return { ok: true, data };
+    return applyTenantPolicyOnCreate({
+      policy,
+      data,
+      user: c.get("user"),
+      selectedWorkspace: resolveAuthorizedSiteId(c),
+    });
+  }
+
+  /** Rejects an update that would move a record to another tenant. */
+  private checkTenantOnUpdate(
+    c: Context<DyrectedContext>,
+    data: Record<string, unknown>,
+    original: Record<string, unknown>,
+  ): TenantWriteResult {
+    const policy = this.tenantPolicy(c);
+    if (!policy) return { ok: true, data };
+    return checkTenantPolicyOnUpdate({ policy, data, original, user: c.get("user") });
+  }
+
   /**
    * Builds the callback that runs the collection's `beforeCommit` hooks inside
    * the write transaction, or `undefined` when the collection has none.
@@ -1030,6 +1079,11 @@ export class CollectionController {
       id,
     });
     if (!originalDoc) return c.json({ message: "Not Found" }, 404);
+
+    const tenantCheck = this.checkTenantOnUpdate(c, data, originalDoc);
+    if (!tenantCheck.ok) {
+      return c.json({ error: true, message: tenantCheck.message }, tenantCheck.status);
+    }
 
     const updateAccess = await this.evaluateAccess(c, "update", {
       id,

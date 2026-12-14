@@ -1,6 +1,6 @@
 import * as React from "react"
 import type { Table } from "@tanstack/react-table"
-import { X, Loader2, ChevronDown, Check } from "lucide-react"
+import { X, Loader2, ChevronDown, Check, Building2 } from "lucide-react"
 
 import { DataTableFilterMenu } from "./data-table-filter-menu"
 import { DataTableSort } from "./data-table-sort"
@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "../../../../components/ui/dropdown-menu"
 import { cn } from "../../../../lib/utils"
+import type { WorkspaceScope } from "../toolbar/use-view-toolbar-state"
 
 /**
  * Shared look for toolbar filter controls: dashed border + muted background so
@@ -39,6 +40,11 @@ interface DataTableToolbarProps<TData> extends React.ComponentProps<"div"> {
   isFetching?: boolean
   joinOperator?: "and" | "or"
   onJoinOperatorChange?: (op: "and" | "or") => void
+  /**
+   * Workspace filter for cross-tenant roles on a tenant-scoped collection
+   * (`admin.multiTenant`). Omit when it does not apply.
+   */
+  workspaceScope?: WorkspaceScope | null
 }
 
 /**
@@ -57,6 +63,7 @@ export function DataTableToolbar<TData>({
   isFetching,
   joinOperator = "and",
   onJoinOperatorChange,
+  workspaceScope,
   children,
   className,
   ...props
@@ -207,6 +214,23 @@ export function DataTableToolbar<TData>({
             onClick={() => table.resetSorting()}
           >
             Reset sort
+          </Button>
+        )}
+        {workspaceScope && (
+          <Button
+            variant="outline"
+            size="sm"
+            className={cn("dy-h-8 dy-gap-1.5", FILTER_INPUT_CLASSES)}
+            aria-pressed={workspaceScope.allWorkspaces}
+            title={
+              workspaceScope.allWorkspaces
+                ? "Showing records from every workspace. Click to show only the selected workspace."
+                : "Showing only the selected workspace. Click to show every workspace."
+            }
+            onClick={() => workspaceScope.setAllWorkspaces(!workspaceScope.allWorkspaces)}
+          >
+            <Building2 className="dy-h-3.5 dy-w-3.5" />
+            {workspaceScope.allWorkspaces ? "All workspaces" : workspaceScope.workspace}
           </Button>
         )}
         {isFetching && (
