@@ -232,6 +232,30 @@ A `409` caused by a value that must be unique carries the field that collided, s
 
 `field` is left out when the database doesn't say which field collided, for example with a multi-field index. The message never includes database or table names. The SDK turns this into `error.errors` and the Admin shows the message on the matching input, so editors see it next to the field they need to change.
 
+## Fields that were ignored
+
+A `PATCH` or `PUT` can come back `200` even though part of it was not saved. If a field has its own `access.update` rule and the caller isn't allowed to write it, Dyrected leaves that field alone and saves the rest. So you can tell what happened, the response lists the skipped fields in an `x-dyrected-ignored-fields` header:
+
+```http
+HTTP/1.1 200 OK
+x-dyrected-ignored-fields: featured,internalNote
+```
+
+The header only appears when something was skipped, and it holds field names only, never values. It applies to collection updates and global updates. Dyrected lists it in `Access-Control-Expose-Headers`, so a browser on another origin can read it too, along with `x-dyrected-ignored-filters` and the rate-limit headers.
+
+## Reading the schema
+
+`GET /api/schemas` returns your content model: collections, fields, access rules, workflows. What you get back depends on who is asking.
+
+| Caller | Response |
+|---|---|
+| Signed in | The full schema, with `access` rules evaluated for that user. |
+| Not signed in | A short sign-in subset with `"partial": true`: admin branding and copy, plus the collection that holds the admins. |
+
+That subset is exactly what the admin's sign-in and first-user screens need, so the dashboard keeps working before anyone is logged in. Once you sign in, the admin loads the full schema automatically. The `partial` flag lets any client tell the two apart.
+
+Some jobs used to read the full schema without credentials. The CLI's `generate:types --url` is one, and a script that builds a form from your fields is another. Give them a token. `dyrected generate:types --url https://example.com --token <token>` (or `DYRECTED_TOKEN`) fetches the full schema, and it stops with a clear message if it only receives the subset. If you can't change a client yet, set `exposeSchemaPublicly: true` in `dyrected.config.ts` to serve the full schema to everyone again. Treat it as a bridge: it publishes every field name and access rule on your site.
+
 ## OpenAPI schema access
 
 Every Dyrected project generates an OpenAPI document from its current content model:

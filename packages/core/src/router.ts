@@ -14,7 +14,7 @@ import { requireAuth, optionalAuth } from "./middleware/auth.js";
 import { aiRateLimit } from "./middleware/ai-rate-limit.js";
 import { generateOpenApi } from "./utils/openapi.js";
 import { getSwaggerHtml } from "./utils/swagger.js";
-import { getPublicAdminAuthConfig, isUserAdmin } from "./utils/admin-auth.js";
+import { getPublicAdminAuthConfig, isUserAdmin, resolveAdminAuthCollection } from "./utils/admin-auth.js";
 import { compileNavigation, pruneNavigationByAccess, resolveAllCollectionViews } from "./utils/navigation.js";
 import { reconcileNavigation } from "./utils/navigation-reconciler.js";
 import {
@@ -301,6 +301,29 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     const globals = [...requestConfig.globals];
 
     const user = c.get("user");
+
+    // Signed-out callers only get what the sign-in screens need: branding, copy
+    // overrides and which collection holds the admins. The full schema (every
+    // collection, field, access rule and workflow) is for signed-in users.
+    if (!user && requestConfig.exposeSchemaPublicly !== true) {
+      const adminCollection = resolveAdminAuthCollection(collections, requestConfig.adminAuth?.collectionSlug);
+      const admin = requestConfig.admin;
+      return c.json({
+        partial: true,
+        blocks: [],
+        collections: adminCollection
+          ? [{ slug: adminCollection.slug, labels: adminCollection.labels, auth: true, fields: [] }]
+          : [],
+        globals: [],
+        admin: {
+          branding: admin?.branding,
+          strings: admin?.strings,
+          meta: admin?.meta,
+        },
+        adminAuth: getPublicAdminAuthConfig(requestConfig.adminAuth, collections),
+      });
+    }
+
     const accessArgs = { user, req: toHookRequestContext(c.req) };
 
     const serializeAccess = async (access: any): Promise<any> => {
@@ -362,6 +385,8 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
               step: f.step,
               minLength: f.minLength,
               maxLength: f.maxLength,
+              minRows: f.minRows,
+              maxRows: f.maxRows,
               pattern: f.pattern,
               allowedTypes: f.allowedTypes,
               maxSize: f.maxSize,
@@ -441,6 +466,8 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
               step: f.step,
               minLength: f.minLength,
               maxLength: f.maxLength,
+              minRows: f.minRows,
+              maxRows: f.maxRows,
               pattern: f.pattern,
               allowedTypes: f.allowedTypes,
               maxSize: f.maxSize,

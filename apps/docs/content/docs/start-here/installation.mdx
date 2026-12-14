@@ -296,6 +296,14 @@ npm run dyrected:generate-types
 
 That command writes `dyrected-types.ts` into your app's source directory (`src/`, or `app/` in Nuxt) so TypeScript picks it up. It includes the generated `DyrectedSchema` type — and registers it globally, so the SDK client and framework hooks are typed against your schema automatically, no generics needed.
 
+By default it reads your local `dyrected.config.ts`, which is what you want in a normal project. To generate from a running site instead, pass `--url` and a signed-in user's token, because the schema is private to signed-in users:
+
+```bash
+npx dyrected generate:types --url https://example.com --token "$DYRECTED_TOKEN"
+```
+
+Without a token it stops and tells you so, instead of writing empty types.
+
 ## Next steps
 
 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

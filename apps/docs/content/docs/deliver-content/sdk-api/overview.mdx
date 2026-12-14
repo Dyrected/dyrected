@@ -582,6 +582,13 @@ Exported interface from @dyrected/sdk.
 
 ```ts
 export interface SchemaResponse {
+  /**
+   * `true` when the caller was not signed in. The response then holds only what
+   * the sign-in screens need (branding, copy overrides, the admin collection),
+   * not the full schema. Sign in, or set `exposeSchemaPublicly` on the server,
+   * to receive every collection and field.
+   */
+  partial?: boolean;
   blocks?: Block[];
   collections: CollectionConfig[];
   globals: GlobalConfig[];
@@ -607,6 +614,7 @@ export interface SchemaResponse {
 
 | Option | Description |
 | --- | --- |
+| <code>partial</code> (optional) | &#96;true&#96; when the caller was not signed in. The response then holds only what the sign-in screens need (branding, copy overrides, the admin collection), not the full schema. Sign in, or set &#96;exposeSchemaPublicly&#96; on the server, to receive every collection and field. |
 | <code>blocks</code> (optional) |  |
 | <code>collections</code> (required) |  |
 | <code>globals</code> (required) |  |

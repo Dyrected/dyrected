@@ -197,7 +197,22 @@ export async function createDyrectedApp(rawConfig: DyrectedConfig | any) {
   // Resolve bearer token if present so the full user (incl. roles and other collection
   // fields) is available in access functions, CRUD hooks, and audit logging.
   app.use('*', optionalAuth(config));
-  app.use('*', cors(config.cors ? { origin: config.cors.origins } : {}));
+  // Browsers hide custom response headers from other origins unless they are
+  // listed here. These tell a client what the server did with its request
+  // (dropped filters, ignored fields, rate-limit state), so a site on another
+  // origin must be able to read them.
+  const exposeHeaders = [
+    'x-dyrected-ignored-fields',
+    'x-dyrected-ignored-filters',
+    'X-RateLimit-Limit',
+    'X-RateLimit-Remaining',
+    'X-RateLimit-Reset',
+    'Retry-After',
+  ];
+  app.use(
+    '*',
+    cors(config.cors ? { origin: config.cors.origins, exposeHeaders } : { exposeHeaders }),
+  );
 
   // 3. Health Check & Debug
   app.get('/health', (c) => c.json({ status: 'ok', version: '0.0.1' }));

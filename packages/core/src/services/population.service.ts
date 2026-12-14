@@ -14,6 +14,7 @@ import {
 } from "../utils/access-control.js";
 import { DefaultsService } from "./defaults.service.js";
 import { stripAuthSecrets } from "../utils/auth-secrets.js";
+import { interpolateUrlPattern } from "../utils/url-pattern.js";
 import jexl from "jexl";
 
 const UPGRADE_GUIDE_URL =
@@ -369,10 +370,11 @@ export class PopulationService {
                     resolvedUrl;
                 } catch {}
               } else if (typeof previewUrlPattern === "string") {
-                if (previewUrlPattern.includes("{{")) {
-                  resolvedUrl = previewUrlPattern.replace(
-                    /{{(.*?)}}/g,
-                    (_, key) => String(docWithDefaults[key.trim()] || ""),
+                if (previewUrlPattern.includes("{")) {
+                  // `{field}` and `{{field}}` placeholders
+                  resolvedUrl = interpolateUrlPattern(
+                    previewUrlPattern,
+                    docWithDefaults,
                   );
                 } else if (
                   previewUrlPattern.includes("+") ||
@@ -386,15 +388,16 @@ export class PopulationService {
                       docWithDefaults,
                     );
                   } catch (_err) {
-                    resolvedUrl = previewUrlPattern.replace(
-                      /:([a-zA-Z0-9_]+)/g,
-                      (_, key) => String(docWithDefaults[key] || ""),
+                    resolvedUrl = interpolateUrlPattern(
+                      previewUrlPattern,
+                      docWithDefaults,
                     );
                   }
                 } else {
-                  resolvedUrl = previewUrlPattern.replace(
-                    /:([a-zA-Z0-9_]+)/g,
-                    (_, key) => String(docWithDefaults[key] || ""),
+                  // `:field` placeholders, or a fixed path
+                  resolvedUrl = interpolateUrlPattern(
+                    previewUrlPattern,
+                    docWithDefaults,
                   );
                 }
               }

@@ -482,10 +482,36 @@ export class MediaController {
 
     let transform: ImageTransformOptions | undefined;
 
+    const requestedDynamicTransform = Boolean(
+      width || height || aspectRatio || crop || gravity || format || quality,
+    );
+
+    // With `media.restrictTransforms` on, production only serves registered
+    // presets. Anything else would let a visitor ask the storage backend for
+    // any size or format they like, one URL at a time.
+    if (
+      config.media?.restrictTransforms === true &&
+      process.env.NODE_ENV === "production"
+    ) {
+      const knownPreset = key ? config.media.presets?.[key] : undefined;
+      if ((key && !knownPreset) || (!key && requestedDynamicTransform)) {
+        return c.json(
+          {
+            error: true,
+            code: "TRANSFORM_NOT_ALLOWED",
+            message: key
+              ? `Unknown image preset "${key}".`
+              : "Custom image transformations are not allowed. Use a registered preset with ?key=name.",
+          },
+          400,
+        );
+      }
+    }
+
     // Resolve preset if key is specified
     if (key && config.media?.presets?.[key]) {
       transform = { ...config.media.presets[key] };
-    } else if (width || height || aspectRatio || crop || gravity || format || quality) {
+    } else if (requestedDynamicTransform) {
       transform = { width, height, aspectRatio, crop, gravity, format, quality };
     }
 

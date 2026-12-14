@@ -25,8 +25,10 @@ import { resolveAllCollectionViews } from "../utils/navigation.js";
 import {
   applyFieldReadAccess,
   applyFieldWriteAccess,
+  droppedFieldNames,
   mergeWhereConstraint,
   resolveBooleanAccess,
+  setIgnoredFieldsHeader,
   resolveCollectionAccess,
   toHookRequestContext,
 } from "../utils/access-control.js";
@@ -410,6 +412,7 @@ export class CollectionController {
         docWithCollectionHooks,
         user,
         readonlyDb,
+        { collection: this.collection.slug },
       );
       const docWithFieldAccess = await applyFieldReadAccess(
         {
@@ -544,6 +547,7 @@ export class CollectionController {
       docWithCollectionHooks,
       user,
       readonlyDb,
+      { collection: this.collection.slug },
     );
     const docWithFieldAccess = await applyFieldReadAccess(
       {
@@ -669,6 +673,8 @@ export class CollectionController {
       null,
       user,
       readonlyDb,
+      "",
+      { collection: this.collection.slug },
     );
     data = await runCollectionHooks(this.collection.hooks?.beforeChange, {
       data,
@@ -756,6 +762,7 @@ export class CollectionController {
       readDoc,
       user,
       readonlyDb,
+      { collection: this.collection.slug },
     );
     const accessibleDoc = await applyFieldReadAccess(
       {
@@ -864,6 +871,8 @@ export class CollectionController {
       null,
       user,
       readonlyDb,
+      "",
+      { collection: this.collection.slug },
     );
     data = await runCollectionHooks(this.collection.hooks?.beforeChange, {
       data,
@@ -928,6 +937,7 @@ export class CollectionController {
       readDoc,
       user,
       readonlyDb,
+      { collection: this.collection.slug },
     );
     const accessibleDoc = await applyFieldReadAccess(
       {
@@ -1083,6 +1093,7 @@ export class CollectionController {
       before = originalDoc;
     }
 
+    const requestedData = data;
     data = await applyFieldWriteAccess(
       {
         config,
@@ -1094,6 +1105,7 @@ export class CollectionController {
       },
       data,
     );
+    setIgnoredFieldsHeader(c, droppedFieldNames(requestedData, data));
 
     // Run beforeChange hooks (field-level then collection-level)
     data = await executeFieldBeforeChange(
@@ -1102,6 +1114,8 @@ export class CollectionController {
       originalDoc,
       user,
       readonlyDb,
+      "",
+      { collection: this.collection.slug },
     );
     data = await runCollectionHooks(this.collection.hooks?.beforeChange, {
       data,
@@ -1193,6 +1207,7 @@ export class CollectionController {
       readDoc,
       user,
       readonlyDb,
+      { collection: this.collection.slug },
     );
     const accessibleDoc = await applyFieldReadAccess(
       {
@@ -2928,6 +2943,8 @@ export class CollectionController {
         null,
         user,
         readonlyDb,
+        "",
+        { collection: this.collection.slug },
       );
       data = await runCollectionHooks(
         this.collection.hooks?.beforeChange,

@@ -12,7 +12,9 @@ import { createReadonlyDb } from "../utils/readonly-db.js";
 import {
   applyFieldReadAccess,
   applyFieldWriteAccess,
+  droppedFieldNames,
   resolveBooleanAccess,
+  setIgnoredFieldsHeader,
   toHookRequestContext,
 } from "../utils/access-control.js";
 import { getRequestLogger } from "../observability.js";
@@ -133,6 +135,7 @@ export class GlobalController {
       docWithCollectionHooks,
       user,
       readonlyDb,
+      { collection: this.global.slug },
     );
     const docWithFieldAccess = await applyFieldReadAccess(
       {
@@ -218,6 +221,7 @@ export class GlobalController {
       },
       body,
     );
+    setIgnoredFieldsHeader(c, droppedFieldNames(body, sanitizedBody));
 
     // Run beforeChange hooks (field-level then collection-level)
     let data = await executeFieldBeforeChange(
@@ -226,6 +230,8 @@ export class GlobalController {
       originalDoc,
       user,
       readonlyDb,
+      "",
+      { collection: this.global.slug },
     );
     data = await runCollectionHooks(this.global.hooks?.beforeChange, {
       data,
@@ -300,6 +306,7 @@ export class GlobalController {
       readDoc,
       user,
       readonlyDb,
+      { collection: this.global.slug },
     );
     const accessibleDoc = await applyFieldReadAccess(
       {
@@ -338,6 +345,8 @@ export class GlobalController {
       originalDoc,
       user,
       readonlyDb,
+      "",
+      { collection: this.global.slug },
     );
     data = await runCollectionHooks(
       this.global.hooks?.beforeChange,

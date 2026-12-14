@@ -14,6 +14,10 @@ Start with the table. Find the symptom you are seeing, then jump to that section
 | Saving a global no longer clears fields you left out | [Global `PATCH` now merges](#global-patch-now-merges) |
 | Password reset or invite links fail with `INVALID_ACTION_URL`, or `createPasswordResetToken()` returns `403` | [Links and reset tokens are stricter](#links-and-reset-tokens-are-stricter) |
 | Emails you expected in a preview inbox now print in the terminal | [Development email stays local](#development-email-stays-local) |
+| A script, `generate:types --url`, or a public page that read `/api/schemas` now gets almost nothing back | [The schema is private until you sign in](#the-schema-is-private-until-you-sign-in) |
+| Every visitor gets `429`, or the log says everyone shares one rate-limit bucket | [Rate limiting needs `trustProxy`](#rate-limiting-needs-trustproxy) |
+| The live preview stopped updating inside the admin | [Live preview trusts the admin that framed it](#live-preview-trusts-the-admin-that-framed-it) |
+| An embed, an iframe, or an inline style disappeared from rich text after saving | [Rich text is cleaned when it is saved](#rich-text-is-cleaned-when-it-is-saved) |
 
 Your own sign-in flows and content are not changed by anything on this page unless a row above matches.
 
@@ -175,6 +179,90 @@ export const Customers = defineCollection({
 
 For the complete list of trusted origins, the error codes, and who counts as an administrator, read [Authentication operations](/docs/deployment-and-operations/authentication/operations).
 
+## The schema is private until you sign in
+
+### What changed
+
+`GET /api/schemas` used to describe your whole content model to anyone: every collection, field, access rule and workflow. Now a signed-out caller gets only what the admin's sign-in screens need (branding, copy overrides, and which collection holds the admins), marked `"partial": true`. Signed-in users get the full schema as before.
+
+### Are you affected?
+
+The dashboard is not. It loads the short version to show the login screen, then the full one once you sign in. You are affected if something of yours calls `/api/schemas` without a token:
+
+- `npx dyrected generate:types --url ...` against a running site.
+- A script or public page that builds a form or a type list from your fields.
+- A custom client that reads `schemas.collections` before sign-in.
+
+### What to do
+
+Give the caller a token. For type generation:
+
+```bash
+npx dyrected generate:types --url https://example.com --token "$DYRECTED_TOKEN"
+```
+
+For your own code, send the user's token as `Authorization: Bearer <token>`. The SDK does this for you once you call `client.setToken(...)`.
+
+If you need more time, set `exposeSchemaPublicly: true` in `dyrected.config.ts` to serve the full schema to everyone again. That publishes your field names and access rules, so use it only while you move the caller over.
+
+## Rate limiting needs `trustProxy`
+
+### What changed
+
+Nothing in the limiter's rules changed, but Dyrected now tells you when it can't see your visitors' addresses. Behind a proxy or platform edge, requests arrive with forwarding headers that Dyrected ignores unless `rateLimit.trustProxy` is set. With the setting off, every visitor is counted as `127.0.0.1` and they all share one bucket of 500 requests. The first time it sees that, it logs one warning.
+
+### What to do
+
+Set `trustProxy` to the number of proxies in front of Dyrected, or `true` if you trust the whole forwarded chain:
+
+```ts
+export default defineConfig({
+  rateLimit: { trustProxy: 1 },
+  // ...
+});
+```
+
+If your own server fetches content from Dyrected for every page render, those requests share a bucket too. [Preventing abuse](/docs/deployment-and-operations/production/preventing-abuse) shows how to exempt them with a secret header.
+
+## Live preview trusts the admin that framed it
+
+### What changed
+
+`useLivePreview` used to accept messages from any origin when you didn't pass `serverURL`. It now trusts the window that framed your page, which the browser reports as its parent's origin. A full URL such as `https://admin.example.com/admin` also works now, because only its origin is compared.
+
+### What to do
+
+Most projects need nothing. If the preview stopped updating, pass your admin URL explicitly:
+
+```ts
+const { data } = useLivePreview({
+  initialData,
+  serverURL: "https://admin.example.com",
+});
+```
+
+Pass `"*"` only if you want the old open behavior, for example while testing against a local tunnel. See [Client-side integration](/docs/editor-experience/publishing/live-preview/client-side).
+
+## Rich text is cleaned when it is saved
+
+### What changed
+
+A `richText` value is HTML that your site renders in visitors' browsers. Dyrected now cleans it on every save, from the admin editor and from the REST API alike. Scripts, `<iframe>` and `<object>` tags, event handlers such as `onclick`, `javascript:` links, and any tag the field's `features` don't allow are removed. Everything the editor itself produces passes through unchanged.
+
+### Are you affected?
+
+Only if an author pasted markup the editor can't produce, such as a video embed, a custom `<div style="...">`, or a `<script>`. Existing documents are not rewritten. They are cleaned the next time someone saves them, so the change can look like content that vanished after an edit.
+
+### What to do
+
+If every author of that field is a trusted administrator and you need the markup, switch cleaning off for that one field:
+
+```ts
+defineRichTextField({ name: 'embedCode', label: 'Embed code', sanitize: false })
+```
+
+Otherwise leave it on. See [Safe by default](/docs/model-content/fields/rich-text#safe-by-default).
+
 ## Development email stays local
 
 With no `email` configured outside production, Dyrected used to upload each message to a public Ethereal inbox so you could preview it. It now prints the message, with every link in it, to your terminal and sends nothing off your machine. Set `DYRECTED_EMAIL_DEV=ethereal` if you want the preview inbox back. In production with no `email` configured, sending now reports that nothing was sent instead of reporting success. See [Email](/docs/deployment-and-operations/infrastructure/email).
@@ -183,6 +271,13 @@ With no `email` configured outside production, Dyrected used to upload each mess
 
 - **`initialData` and the seed routes run your hooks.** Starter documents now go through the normal create pipeline, so a `beforeChange` hook that throws on your starter data will now fail the seed. The `seed` routes also exist now: see [Updating and seeding globals](/docs/deliver-content/rest-api/overview#updating-and-seeding-globals).
 - **Duplicate values answer `409` with the field.** The response is `{ "code": "UNIQUE", "field": "slug", ... }`, the SDK exposes it as `error.errors` and `error.code`, and the Admin shows it next to the field.
+- **Generated types are more accurate.** Rich text is typed `string` (it is stored as HTML), join fields appear as optional `{ docs, hasNextPage, totalDocs }`, and a block that declares `variants` gets a typed `variant`. Re-run `generate:types`; code that treated rich text as an object will now show a type error, which is the bug it is pointing at.
+- **Ignored fields are reported.** When a `PATCH` skips a field the caller can't write, the response carries an `x-dyrected-ignored-fields` header. See [Fields that were ignored](/docs/deliver-content/rest-api/overview#fields-that-were-ignored).
+- **Array fields accept `minRows` and `maxRows`.** The admin enforces them. See [Array](/docs/model-content/fields/array#limiting-how-many-rows).
+- **Field hooks know their collection.** `beforeChange` and `afterRead` receive `collection`. See [Field hooks](/docs/deployment-and-operations/server-runtime/hooks/fields).
+- **`media.restrictTransforms` works.** It was documented but did nothing. It is still off by default; if you turn it on, see [Stopping visitors from making their own sizes](/docs/model-content/media/digital-asset-management#stopping-visitors-from-making-their-own-sizes).
+- **URL patterns accept `{field}`.** `urlPattern` and `previewUrl` now fill `/blog/{slug}` as the docs always showed, as well as `{{slug}}` and `:slug`.
+- **Field hooks now run inside `row` layouts.** A `beforeChange` hook on a field placed inside a `row` used to be skipped on save. It now runs.
 - **Password hashes are never returned.** Create, update, transition, and populated responses of auth collections no longer include them.
 - **New projects get stricter starter rules.** Existing projects are not changed.
 

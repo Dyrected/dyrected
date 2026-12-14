@@ -80,4 +80,71 @@ describe("createDyrectedFormController", () => {
     expect(validate).toHaveBeenCalledWith("title")
     expect(submit).toHaveBeenCalled()
   })
+
+  describe("blocks that share a field name", () => {
+    const blockFields = [
+      {
+        name: "layout",
+        type: "blocks",
+        blocks: [
+          {
+            slug: "hero",
+            fields: [{ name: "title", type: "text", label: "Headline" }],
+          },
+          {
+            slug: "faq",
+            fields: [{ name: "title", type: "textarea", label: "Question" }],
+          },
+        ],
+      },
+    ] as any
+
+    it("resolves each row's field from its own blockType", () => {
+      const controller = createDyrectedFormController({
+        collection: "pages",
+        fields: blockFields,
+        initialValues: {
+          layout: [
+            { blockType: "hero", title: "Welcome" },
+            { blockType: "faq", title: "Why?" },
+          ],
+        },
+      })
+
+      expect(controller.getFieldSchema("layout.0.title")).toMatchObject({ label: "Headline", type: "text" })
+      expect(controller.getFieldSchema("layout.1.title")).toMatchObject({ label: "Question", type: "textarea" })
+      expect(controller.getFieldState("layout.1.title").schema?.label).toBe("Question")
+    })
+
+    it("follows the row when blocks are reordered", () => {
+      const controller = createDyrectedFormController({
+        collection: "pages",
+        fields: blockFields,
+        initialValues: {
+          layout: [
+            { blockType: "hero", title: "Welcome" },
+            { blockType: "faq", title: "Why?" },
+          ],
+        },
+      })
+
+      controller.setValue("layout", [
+        { blockType: "faq", title: "Why?" },
+        { blockType: "hero", title: "Welcome" },
+      ])
+
+      expect(controller.getFieldSchema("layout.0.title")?.label).toBe("Question")
+      expect(controller.getFieldSchema("layout.1.title")?.label).toBe("Headline")
+    })
+
+    it("falls back to the first matching block when the row has no blockType yet", () => {
+      const controller = createDyrectedFormController({
+        collection: "pages",
+        fields: blockFields,
+        initialValues: { layout: [{ title: "" }] },
+      })
+
+      expect(controller.getFieldSchema("layout.0.title")?.label).toBe("Headline")
+    })
+  })
 })

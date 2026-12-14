@@ -338,12 +338,19 @@
   {
     "id": "/deliver-content/rest-api/overview#example-16",
     "page": "/deliver-content/rest-api/overview",
+    "language": "http",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/deliver-content/rest-api/overview#example-17",
+    "page": "/deliver-content/rest-api/overview",
     "language": "bash",
     "classification": "command",
     "validation": "Command example; package and CLI names are inventoried"
   },
   {
-    "id": "/deliver-content/rest-api/overview#example-17",
+    "id": "/deliver-content/rest-api/overview#example-18",
     "page": "/deliver-content/rest-api/overview",
     "language": "bash",
     "classification": "command",
@@ -1648,11 +1655,18 @@
     "id": "/deployment-and-operations/production/preventing-abuse#example-2",
     "page": "/deployment-and-operations/production/preventing-abuse",
     "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/production/preventing-abuse#example-3",
+    "page": "/deployment-and-operations/production/preventing-abuse",
+    "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/deployment-and-operations/production/preventing-abuse#example-3",
+    "id": "/deployment-and-operations/production/preventing-abuse#example-4",
     "page": "/deployment-and-operations/production/preventing-abuse",
     "language": "ts",
     "classification": "syntax-checked",
@@ -5169,8 +5183,8 @@
     "id": "/model-content/configuration/overview#example-6",
     "page": "/model-content/configuration/overview",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/model-content/configuration/trash-and-retention#example-1",
@@ -6034,6 +6048,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/model-content/fields/array#example-4",
+    "page": "/model-content/fields/array",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/model-content/fields/blocks#example-1",
     "page": "/model-content/fields/blocks",
     "language": "ts",
@@ -6720,6 +6741,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/model-content/fields/rich-text#example-4",
+    "page": "/model-content/fields/rich-text",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/model-content/fields/row#example-1",
     "page": "/model-content/fields/row",
     "language": "ts",
@@ -7015,6 +7043,13 @@
   },
   {
     "id": "/model-content/media/digital-asset-management#example-1",
+    "page": "/model-content/media/digital-asset-management",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/model-content/media/digital-asset-management#example-2",
     "page": "/model-content/media/digital-asset-management",
     "language": "ts",
     "classification": "syntax-checked",
@@ -7840,6 +7875,13 @@
     "validation": "Command example; package and CLI names are inventoried"
   },
   {
+    "id": "/start-here/installation#example-6",
+    "page": "/start-here/installation",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
     "id": "/troubleshooting/overview#example-1",
     "page": "/troubleshooting/overview",
     "language": "bash",
@@ -7915,5 +7957,33 @@
     "language": "ts",
     "classification": "illustrative",
     "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-10",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-11",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-12",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-13",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   }
 ]

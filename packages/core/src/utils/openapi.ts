@@ -145,9 +145,14 @@ export function generateOpenApi(config: DyrectedConfig) {
     get: {
       tags: ["System"],
       summary: "Get the serialized schema",
+      description:
+        "Signed-in users get every collection and global with its fields and access rules. " +
+        "Signed-out callers get a trimmed response with `partial: true`: admin branding and copy overrides, " +
+        "plus the collection that holds the admins, which is all the sign-in screens need. " +
+        "Set `exposeSchemaPublicly: true` in the config to make the full schema public.",
       security: [],
       responses: {
-        200: { description: "Collection and global schema definitions" },
+        200: { description: "Collection and global schema definitions, or the sign-in subset when signed out" },
       },
     },
   };

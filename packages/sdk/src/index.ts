@@ -50,6 +50,11 @@ export type {
   NavBadgeConfig,
 };
 import { QueryBuilder, type QueryArgs } from "./query-builder.js";
+export {
+  resolveLivePreviewOrigin,
+  type LivePreviewEnvironment,
+  type LivePreviewTrust,
+} from "./live-preview-origin.js";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -137,6 +142,13 @@ export interface SerializedSchemaAIConfig {
 }
 
 export interface SchemaResponse {
+  /**
+   * `true` when the caller was not signed in. The response then holds only what
+   * the sign-in screens need (branding, copy overrides, the admin collection),
+   * not the full schema. Sign in, or set `exposeSchemaPublicly` on the server,
+   * to receive every collection and field.
+   */
+  partial?: boolean;
   blocks?: Block[];
   collections: CollectionConfig[];
   globals: GlobalConfig[];

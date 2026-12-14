@@ -172,7 +172,17 @@ export interface DyrectedConfig<
    * Media management, dynamic transformations, and transformation preset configurations.
    */
   media?: {
-    /** Whether to restrict dynamic transformations to registered preset keys in production. */
+    /**
+     * Only serve registered presets in production. When `true` and
+     * `NODE_ENV` is `production`, a request that asks for a custom size or format
+     * (`?width=`, `?format=`, ...) or an unknown `?key=` answers
+     * `400 TRANSFORM_NOT_ALLOWED`, and only `?key=` values from {@link presets} work.
+     * Outside production every transform is still allowed, so development is unchanged.
+     *
+     * Turn this on when the storage backend bills per transformation (Cloudinary,
+     * for example), so visitors can't generate unlimited variants.
+     * @defaultValue false
+     */
     restrictTransforms?: boolean;
     /** Named transformation presets available via `?key=name`. */
     presets?: Record<string, ImageTransformOptions>;
@@ -337,6 +347,21 @@ export interface DyrectedConfig<
    * @defaultValue true
    */
   strictFilters?: boolean;
+
+  /**
+   * Whether `GET /api/schemas` returns the full schema to callers who are not
+   * signed in.
+   *
+   * - `false` (default): signed-out callers get only what the sign-in screens
+   *   need (branding, copy overrides and which collection holds the admins),
+   *   with `partial: true`. Every collection, field, access rule and workflow
+   *   needs a signed-in user.
+   * - `true`: the full schema is public, as it was in earlier releases. Use this only
+   *   to keep an older integration working while you give it a token.
+   *
+   * @defaultValue false
+   */
+  exposeSchemaPublicly?: boolean;
 
   /**
    * Callback to dynamically fetch additional collections and globals for a
