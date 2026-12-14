@@ -317,6 +317,38 @@ describe('Day 4 & Day 5 — Intent Routing, HITL Content Mutations & Audit Trail
           ).rejects.toMatchObject({ status: 403 });
         },
       );
+
+      describe('with siteAccess.requireAssignment', () => {
+        beforeEach(() => {
+          (mockConfig as any).siteAccess = { requireAssignment: true, unrestrictedRoles: ['superadmin'] };
+        });
+
+        it.each(['executeAction', 'rejectAction'] as const)(
+          'refuses a user with no site list (%s)',
+          async (method) => {
+            await expect(run(method, { id: 'u1', role: 'editor' }, 'site_a')).rejects.toMatchObject({ status: 403 });
+          },
+        );
+
+        it.each(['executeAction', 'rejectAction'] as const)(
+          'still lets an unrestricted role through (%s)',
+          async (method) => {
+            const result = await run(method, { id: 'u2', role: 'superadmin' }, 'site_a');
+            expect(result.success).toBe(true);
+          },
+        );
+
+        it.each(['executeAction', 'rejectAction'] as const)(
+          'still checks a user who has a site list against it (%s)',
+          async (method) => {
+            const ok = await run(method, { id: 'u3', role: 'editor', allowedSites: ['site_a'] }, 'site_a');
+            expect(ok.success).toBe(true);
+            await expect(
+              run(method, { id: 'u3', role: 'editor', allowedSites: ['site_b'] }, 'site_b'),
+            ).rejects.toMatchObject({ status: 403 });
+          },
+        );
+      });
     });
 
     describe('with admin.multiTenant', () => {

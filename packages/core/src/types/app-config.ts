@@ -370,6 +370,13 @@ export interface DyrectedConfig<
    * Callback to dynamically fetch additional collections and globals for a
    * given site ID at request time. Used in multi-tenant deployments where each
    * site has its own schema stored in the database.
+   *
+   * `siteId` comes from the `X-Site-Id` header. On content and audit routes
+   * Dyrected has already checked it against the signed-in user's site list. On
+   * the sign-in routes (`/api/admin-auth/*`) nobody is signed in yet, so it is
+   * whatever the caller sent: return only what is safe to show on a login
+   * screen for an unknown site, and return nothing (or throw) for a site you
+   * do not serve.
    */
   onSchemaFetch?: (siteId: string) => Promise<{
     blocks?: Block[];

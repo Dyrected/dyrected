@@ -128,3 +128,83 @@ describe("site access on the REST API", () => {
     expect(res.status).not.toBe(403);
   });
 });
+
+describe("site access on the audit view", () => {
+  async function setup(siteAccess?: { requireAssignment?: boolean; unrestrictedRoles?: string[] }) {
+    const db = new InMemoryAdapter();
+    db.seed("users", [
+      { id: "u1", email: "nobody@test.test", role: "editor" },
+      { id: "u2", email: "root@test.test", role: "superadmin" },
+      { id: "u3", email: "us@test.test", role: "editor", allowedSites: ["brand-us"] },
+    ]);
+    const fetched: string[] = [];
+    const app = await createDyrectedApp(
+      defineConfig({
+        db,
+        siteAccess,
+        // Each site brings its own audited collection, like a multi-site app that
+        // stores its schema in the database.
+        onSchemaFetch: async (siteId: string) => {
+          fetched.push(siteId);
+          return {
+            collections: [
+              defineCollection({ slug: `${siteId}-posts`, audit: true, fields: [{ name: "title", type: "text" }] }),
+            ],
+          };
+        },
+        collections: [
+          defineCollection({
+            slug: "users",
+            auth: true,
+            fields: [
+              { name: "email", type: "email" },
+              { name: "role", type: "text" },
+              { name: "allowedSites", type: "json" },
+            ],
+          }),
+        ],
+        globals: [],
+      } as any),
+    );
+
+    const as = async (sub: string, email: string, site: string) => ({
+      Authorization: `Bearer ${await signCollectionToken({ sub, email, collection: "users" })}`,
+      "X-Site-Id": site,
+    });
+    return {
+      fetched,
+      audit: (headers: Record<string, string>) => app.request("/api/audit", { headers }),
+      nobody: (site: string) => as("u1", "nobody@test.test", site),
+      root: (site: string) => as("u2", "root@test.test", site),
+      us: (site: string) => as("u3", "us@test.test", site),
+    };
+  }
+
+  it("does not load another site's schema for a user restricted to one site", async () => {
+    const t = await setup();
+    const res = await t.audit(await t.us("brand-eu"));
+    expect(res.status).toBe(403);
+    expect(t.fetched).not.toContain("brand-eu");
+  });
+
+  it("loads the schema for a site the user belongs to", async () => {
+    const t = await setup();
+    const res = await t.audit(await t.us("brand-us"));
+    expect(res.status).toBe(200);
+    expect(t.fetched).toContain("brand-us");
+  });
+
+  it("refuses a user with no site list when assignment is required, without loading the schema", async () => {
+    const t = await setup(strict);
+    const res = await t.audit(await t.nobody("brand-eu"));
+    expect(res.status).toBe(403);
+    expect(t.fetched).not.toContain("brand-eu");
+  });
+
+  it("still lets an unrestricted role view any site", async () => {
+    const t = await setup(strict);
+    const res = await t.audit(await t.root("brand-eu"));
+    expect(res.status).toBe(200);
+    expect(t.fetched).toContain("brand-eu");
+  });
+});
