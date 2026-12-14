@@ -48,7 +48,10 @@ export function runMultiTenantE2E(
       nina: { id: "u-nina", email: "nina@nowhere.test", role: "editor" },
     };
 
-    async function setup() {
+    async function setup(options: { trash?: boolean } = {}) {
+      // Turning the trash off makes a delete a plain, immediate removal, so the
+      // delete tests can assert the record is really gone on every adapter.
+      const trash = options.trash === false ? { trash: false } : {};
       const db = await createAdapter();
       const app = await createDyrectedApp(
         defineConfig({
@@ -68,6 +71,7 @@ export function runMultiTenantE2E(
             }),
             defineCollection({
               slug: "projects",
+              ...trash,
               access,
               fields: [
                 { name: "name", type: "text" },
@@ -77,6 +81,7 @@ export function runMultiTenantE2E(
             }),
             defineCollection({
               slug: "tasks",
+              ...trash,
               access,
               fields: [
                 { name: "title", type: "text" },
@@ -88,6 +93,16 @@ export function runMultiTenantE2E(
           globals: [],
         } as any),
       );
+
+      // SQLite starts empty every time, but a shared server database keeps rows
+      // between tests and runs, so start each test from a clean slate.
+      for (const collection of ["users", "projects", "tasks", "__trash"]) {
+        const existing = await db.find({ collection, limit: 1000 });
+        for (const row of existing.docs as any[]) {
+          if (collection === "__trash" && !["projects", "tasks"].includes(row.collection)) continue;
+          await db.delete({ collection, id: row.id });
+        }
+      }
 
       for (const person of Object.values(people)) {
         await db.create({ collection: "users", data: { ...person } });
@@ -346,8 +361,15 @@ export function runMultiTenantE2E(
     });
 
     describe("deletes", () => {
+      it("deletes the caller's own record", async () => {
+        const t = await setup({ trash: false });
+        const res = await t.call("alice", "DELETE", `/api/collections/projects/${t.acme3.id}`);
+        expect(res.status).toBeLessThan(300);
+        expect((await t.rows("projects")).some((r) => r.id === t.acme3.id)).toBe(false);
+      });
+
       it("refuses to delete another tenant's record and leaves it in the database", async () => {
-        const t = await setup();
+        const t = await setup({ trash: false });
         const res = await t.call("alice", "DELETE", `/api/collections/projects/${t.globex1.id}`);
         expect(res.status).toBeGreaterThanOrEqual(403);
         expect(res.status).toBeLessThanOrEqual(404);
@@ -355,13 +377,135 @@ export function runMultiTenantE2E(
       });
 
       it("deletes only the caller's own records in a delete-many", async () => {
-        const t = await setup();
+        const t = await setup({ trash: false });
         await t.call("alice", "DELETE", "/api/collections/projects/delete-many", { ids: [t.acme1.id, t.globex1.id, t.globex2.id] });
         const left = (await t.rows("projects")).map((r) => r.id);
+        expect(left).not.toContain(t.acme1.id);
         expect(left).toContain(t.globex1.id);
         expect(left).toContain(t.globex2.id);
         const gus = await t.call("gus", "GET", "/api/collections/projects");
         expect(gus.json.total).toBe(2);
+      });
+    });
+
+    // An approved AI proposal is a write like any other, so it must obey the same
+    // tenant rules. These drive the real approve endpoint with proposals stored in
+    // the database, the way the assistant leaves them for a person to confirm.
+    describe("AI proposals", () => {
+      const seedAction = async (t: Awaited<ReturnType<typeof setup>>, action: Record<string, unknown>) => {
+        const id = `act-${Math.random().toString(36).slice(2, 10)}`;
+        await t.db.create({
+          collection: "_dyrected_ai_actions",
+          data: {
+            id,
+            projectId: "default",
+            summary: "Proposed by the assistant",
+            status: "pending",
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+            createdAt: new Date().toISOString(),
+            ...action,
+          },
+        });
+        return id;
+      };
+      const approve = (t: Awaited<ReturnType<typeof setup>>, who: Caller, id: string, extra: Record<string, string> = {}) =>
+        t.call(who, "POST", `/api/ai/actions/${id}/execute`, undefined, extra);
+      const snapshotOf = (row: Record<string, unknown>) => ({ ...row });
+
+      it("stamps the approver's tenant on a proposed create", async () => {
+        const t = await setup();
+        const id = await seedAction(t, { type: "createDocument", targetCollection: "projects", proposedData: { name: "AI Project" } });
+        const res = await approve(t, "alice", id);
+        expect(res.status, res.text).toBe(200);
+        const row = (await t.rows("projects")).find((r) => r.name === "AI Project");
+        expect(row?.tenantId).toBe("acme");
+      });
+
+      it("refuses a proposed create for another tenant and writes nothing", async () => {
+        const t = await setup();
+        const before = (await t.rows("projects")).length;
+        const id = await seedAction(t, {
+          type: "createDocument",
+          targetCollection: "projects",
+          proposedData: { name: "AI Smuggled", tenantId: "globex" },
+        });
+        const res = await approve(t, "alice", id);
+        expect(res.status).toBe(403);
+        expect((await t.rows("projects")).length).toBe(before);
+        // The proposal stays pending so the right person can still decide on it.
+        expect((await t.db.findOne({ collection: "_dyrected_ai_actions", id }))?.status).toBe("pending");
+      });
+
+      it("refuses a proposal that moves a record to another tenant", async () => {
+        const t = await setup();
+        const own = (await t.rows("projects")).find((r) => r.id === t.acme1.id)!;
+        const id = await seedAction(t, {
+          type: "updateDocument",
+          targetCollection: "projects",
+          documentId: t.acme1.id,
+          beforeSnapshot: snapshotOf(own),
+          proposedData: { tenantId: "globex" },
+        });
+        const res = await approve(t, "alice", id);
+        expect(res.status).toBe(403);
+        expect((await t.rows("projects")).find((r) => r.id === t.acme1.id)!.tenantId).toBe("acme");
+      });
+
+      it("lets a proposal edit the approver's own record", async () => {
+        const t = await setup();
+        const own = (await t.rows("projects")).find((r) => r.id === t.acme1.id)!;
+        const id = await seedAction(t, {
+          type: "updateDocument",
+          targetCollection: "projects",
+          documentId: t.acme1.id,
+          beforeSnapshot: snapshotOf(own),
+          proposedData: { name: "AI Renamed" },
+        });
+        const res = await approve(t, "alice", id);
+        expect(res.status, res.text).toBe(200);
+        expect((await t.rows("projects")).find((r) => r.id === t.acme1.id)!.name).toBe("AI Renamed");
+      });
+
+      it("refuses a proposal that edits another tenant's record", async () => {
+        const t = await setup();
+        const theirs = (await t.rows("projects")).find((r) => r.id === t.globex1.id)!;
+        const id = await seedAction(t, {
+          type: "updateDocument",
+          targetCollection: "projects",
+          documentId: t.globex1.id,
+          beforeSnapshot: snapshotOf(theirs),
+          proposedData: { name: "AI Hijack" },
+        });
+        const res = await approve(t, "alice", id);
+        expect(res.status, res.text).toBeGreaterThanOrEqual(400);
+        expect((await t.rows("projects")).find((r) => r.id === t.globex1.id)!.name).toBe("Globex Rollout");
+      });
+
+      it("refuses a proposal that deletes another tenant's record", async () => {
+        const t = await setup();
+        const theirs = (await t.rows("projects")).find((r) => r.id === t.globex1.id)!;
+        const id = await seedAction(t, {
+          type: "deleteDocument",
+          targetCollection: "projects",
+          documentId: t.globex1.id,
+          beforeSnapshot: snapshotOf(theirs),
+        });
+        const res = await approve(t, "alice", id);
+        expect(res.status, res.text).toBeGreaterThanOrEqual(400);
+        expect((await t.rows("projects")).some((r) => r.id === t.globex1.id)).toBe(true);
+      });
+
+      it("creates into the selected workspace for a cross-tenant role", async () => {
+        const t = await setup();
+        const id = await seedAction(t, {
+          type: "createDocument",
+          targetCollection: "projects",
+          projectId: "globex",
+          proposedData: { name: "AI Into Globex" },
+        });
+        const res = await approve(t, "root", id, { "X-Site-Id": "globex" });
+        expect(res.status, res.text).toBe(200);
+        expect((await t.rows("projects")).find((r) => r.name === "AI Into Globex")?.tenantId).toBe("globex");
       });
     });
 
@@ -370,13 +514,19 @@ export function runMultiTenantE2E(
     // refuse these callers instead of guessing. That is a limitation, but it must
     // fail closed: nobody may see or restore another tenant's deleted records.
     describe("trash", () => {
+      // Moving a record to the trash runs in a transaction. A standalone MongoDB
+      // has none (it needs a replica set), so those runs cannot exercise the trash.
+      const deleteIntoTrash = async (ctx: { skip: () => void }, t: Awaited<ReturnType<typeof setup>>, id: string) => {
+        const res = await t.call("gus", "DELETE", `/api/collections/projects/${id}`);
+        if (res.status === 500 && /replica set/i.test(res.text)) ctx.skip();
+        expect(res.status, res.text).toBeLessThan(300);
+      };
       const trashRows = async (t: Awaited<ReturnType<typeof setup>>) =>
         ((await t.db.find({ collection: "__trash", limit: 100 })).docs as any[]).filter((r) => r.collection === "projects");
 
-      it("never shows another tenant's deleted records", async () => {
+      it("never shows another tenant's deleted records", async (ctx) => {
         const t = await setup();
-        const del = await t.call("gus", "DELETE", `/api/collections/projects/${t.globex2.id}`);
-        expect(del.status).toBeLessThan(300);
+        await deleteIntoTrash(ctx, t, t.globex2.id);
         expect(await trashRows(t)).toHaveLength(1);
 
         for (const path of ["/api/collections/projects/trash", "/api/trash"]) {
@@ -385,9 +535,9 @@ export function runMultiTenantE2E(
         }
       });
 
-      it("refuses to restore another tenant's deleted record", async () => {
+      it("refuses to restore another tenant's deleted record", async (ctx) => {
         const t = await setup();
-        await t.call("gus", "DELETE", `/api/collections/projects/${t.globex2.id}`);
+        await deleteIntoTrash(ctx, t, t.globex2.id);
         const [entry] = await trashRows(t);
 
         const res = await t.call("alice", "POST", `/api/collections/projects/trash/${entry.id}/restore`);
@@ -396,9 +546,9 @@ export function runMultiTenantE2E(
         expect(await trashRows(t)).toHaveLength(1);
       });
 
-      it("does not let another tenant empty the trash", async () => {
+      it("does not let another tenant empty the trash", async (ctx) => {
         const t = await setup();
-        await t.call("gus", "DELETE", `/api/collections/projects/${t.globex2.id}`);
+        await deleteIntoTrash(ctx, t, t.globex2.id);
         const res = await t.call("alice", "DELETE", "/api/collections/projects/trash");
         expect(res.status).toBeGreaterThanOrEqual(400);
         expect(await trashRows(t)).toHaveLength(1);
