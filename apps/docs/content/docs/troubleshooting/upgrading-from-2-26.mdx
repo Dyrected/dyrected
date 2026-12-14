@@ -1,0 +1,191 @@
+---
+title: Upgrading from 2.26
+description: "What changed in the security and correctness release after 2.26, who it affects, and the exact change to make if a page, a client, or a sign-in flow stopped working."
+---
+
+This release closes several places where Dyrected returned more than it should have, or quietly did something other than what you asked. Most projects need no changes. This page helps you find out whether yours is one of the few that do, and shows the fix for each case.
+
+Start with the table. Find the symptom you are seeing, then jump to that section.
+
+| What you notice after upgrading | Section |
+| --- | --- |
+| An author, image, or category is missing from a public page, and the API now returns an ID where it used to return a document | [Related documents come back as IDs](#related-documents-come-back-as-ids) |
+| A list request fails with `400 INVALID_WHERE` | [Filters on unknown fields are rejected](#filters-on-unknown-fields-are-rejected) |
+| Saving a global no longer clears fields you left out | [Global `PATCH` now merges](#global-patch-now-merges) |
+| Password reset or invite links fail with `INVALID_ACTION_URL`, or `createPasswordResetToken()` returns `403` | [Links and reset tokens are stricter](#links-and-reset-tokens-are-stricter) |
+| Emails you expected in a preview inbox now print in the terminal | [Development email stays local](#development-email-stays-local) |
+
+Your own sign-in flows and content are not changed by anything on this page unless a row above matches.
+
+## Related documents come back as IDs
+
+This is the change most likely to be visible, so it gets the most room.
+
+### What changed
+
+When you read a document with `depth` of 1 or more, Dyrected fills in the documents it points at: a post's `author`, a page's hero image, a product's `category`. Before this release it did that without asking whether the visitor was allowed to read those related documents. A collection set to `read: false` returned `403` when fetched directly, and then handed out its full contents through any readable collection that referenced it.
+
+Now the related collection's own `access.read` rule runs for the visitor, exactly as if they had requested that document directly. If the rule says no, the field keeps its bare ID:
+
+```json
+{ "title": "Hello", "author": "per_123" }
+```
+
+If the rule says yes, you get the full document as before.
+
+### Are you affected?
+
+You are affected when both of these are true:
+
+1. A collection that is **readable by the visitor** points at another collection through a relationship, an upload or image field, a `url` field with an internal link, or a join.
+2. The **target collection has an `access.read` rule** that the visitor does not pass.
+
+A target with no `access.read` rule is open, and nothing changes for it.
+
+Dyrected tells you when this happens. The first time it returns an ID because of a read rule, it logs one line per collection:
+
+```text
+[dyrected] Related "people" documents are returned as IDs because people.access.read does not allow this request. That is expected if the collection is private. If a page that used to show them is now empty, adjust that rule or fetch them separately.
+```
+
+Seeing that line is not a problem by itself. It is correct for a private collection. It is only a problem when the page used to show that data and you still want it public.
+
+### Choose the fix that matches your intent
+
+**The related documents are meant to be public.** Open the rule on the target collection:
+
+```ts
+export const People = defineCollection({
+  slug: "people",
+  access: {
+    read: true, // visitors can read people, so authors are populated again
+  },
+  fields: [/* ... */],
+});
+```
+
+**Most of the document is public, but a few fields are not.** Keep the collection readable and protect the private fields instead. This is usually the best answer, because the public part stays available everywhere it is referenced and the private part stays private everywhere:
+
+```ts
+export const People = defineCollection({
+  slug: "people",
+  access: { read: true },
+  fields: [
+    defineTextField({ name: "name" }),
+    defineTextField({
+      name: "internalNotes",
+      access: { read: "user != null" }, // only signed-in users see this field
+    }),
+  ],
+});
+```
+
+Field-level read rules are also applied to related documents now, so `internalNotes` stays out of a populated author for visitors.
+
+**The collection should stay private, but your page needs one value from it.** Read the related document on the server, with credentials, and pass only the safe part to the page. For example, fetch the author with your server-side client and render just the name.
+
+**Only some rows are public.** Return a filter from the rule. Each related document is checked against it, and the ones that don't match stay as IDs:
+
+```ts
+access: {
+  read: () => ({ status: { equals: "published" } }),
+}
+```
+
+### Joins behave the same way
+
+A [Join](/docs/model-content/fields/join) lists documents from another collection, so it follows that collection's list rule. A refused join comes back empty with `totalDocs: 0`. A row filter is part of the query, so the count and paging only include documents the visitor may read.
+
+### Check it worked
+
+Request the page's data as an anonymous visitor, with the depth your page uses, and confirm the field is an object again:
+
+```bash
+curl "https://example.com/api/collections/posts/post_1?depth=1"
+```
+
+For the full rules, see [Related documents follow their own access rules](/docs/model-content/fields/relationship#related-documents-follow-their-own-access-rules).
+
+## Filters on unknown fields are rejected
+
+### What changed
+
+A `where` filter that names a field that does not exist, or one that cannot be filtered, used to be dropped without a word. A typo such as `where[staus][equals]=live` returned every document. It now fails with `400 INVALID_WHERE` and names the field:
+
+```json
+{
+  "error": true,
+  "code": "INVALID_WHERE",
+  "message": "Cannot filter on \"staus\" (no such field).",
+  "fields": ["staus"]
+}
+```
+
+Fields marked `admin.filterable: false`, and fields of type `password`, `richText`, `json`, `file`, `image`, `join`, and `collapsible`, cannot be filtered. The same applies to the `where` inside each aggregate.
+
+### What to do
+
+Fix the filter. The message tells you which field to look at.
+
+If a client you cannot change yet sends filters like this, set `strictFilters: false` in `dyrected.config.ts` as a bridge. Unusable conditions are dropped again, and the response lists them in an `x-dyrected-ignored-filters` header so you can find them. Plan to remove it, because a dropped condition makes a list match more documents than the caller meant. See [Keeping an older client working](/docs/deliver-content/rest-api/overview#keeping-an-older-client-working).
+
+The Admin only builds filters from filterable fields, so it is not affected.
+
+## Global `PATCH` now merges
+
+### What changed
+
+`PATCH /api/globals/:slug` now changes only the fields you send. Before, SQL databases replaced the whole document, so `PATCH { logo }` wiped every other field, while MongoDB merged. The behavior is now the same on every database. `PUT /api/globals/:slug` replaces the whole document.
+
+### What to do
+
+Most code only ever sent the fields it wanted to change and is better off now. If an integration relied on `PATCH` replacing the document, either switch it to `PUT` (or `client.replaceGlobal()` in the SDK), or keep the old behavior for that global while you migrate:
+
+```ts
+export const SiteSettings = defineGlobal({
+  slug: "site-settings",
+  patchMode: "replace",
+  fields: [/* ... */],
+});
+```
+
+See [Updating and seeding globals](/docs/deliver-content/rest-api/overview#updating-and-seeding-globals).
+
+## Links and reset tokens are stricter
+
+### What changed
+
+- A `resetUrl` or `inviteUrl` sent in a request must point at an origin Dyrected trusts. Anything else answers `400 INVALID_ACTION_URL`.
+- `forgot-password` with `sendEmail: false` returns a working reset token, so it now works only for a signed-in administrator. Anyone else gets `403 ADMIN_REQUIRED`. In the SDK, `createPasswordResetToken()` therefore needs an administrator session.
+- Inviting a user now runs the collection's `create` rule, and the field rules for what you set on the new account.
+
+### What to do
+
+If your front end builds the link and it now fails, add its origin to the trusted list. In production, set `admin.adminUrl` (or `DYRECTED_ADMIN_URL`). For an additional front end, list it on the auth collection that sends the email:
+
+```ts
+export const Customers = defineCollection({
+  slug: "customers",
+  auth: {
+    allowedActionOrigins: ["https://app.example.com"],
+  },
+  fields: [/* ... */],
+});
+```
+
+For the complete list of trusted origins, the error codes, and who counts as an administrator, read [Authentication operations](/docs/deployment-and-operations/authentication/operations).
+
+## Development email stays local
+
+With no `email` configured outside production, Dyrected used to upload each message to a public Ethereal inbox so you could preview it. It now prints the message, with every link in it, to your terminal and sends nothing off your machine. Set `DYRECTED_EMAIL_DEV=ethereal` if you want the preview inbox back. In production with no `email` configured, sending now reports that nothing was sent instead of reporting success. See [Email](/docs/deployment-and-operations/infrastructure/email).
+
+## Smaller changes worth knowing
+
+- **`initialData` and the seed routes run your hooks.** Starter documents now go through the normal create pipeline, so a `beforeChange` hook that throws on your starter data will now fail the seed. The `seed` routes also exist now: see [Updating and seeding globals](/docs/deliver-content/rest-api/overview#updating-and-seeding-globals).
+- **Duplicate values answer `409` with the field.** The response is `{ "code": "UNIQUE", "field": "slug", ... }`, the SDK exposes it as `error.errors` and `error.code`, and the Admin shows it next to the field.
+- **Password hashes are never returned.** Create, update, transition, and populated responses of auth collections no longer include them.
+- **New projects get stricter starter rules.** Existing projects are not changed.
+
+## If something still looks wrong
+
+Check the layer that matches your symptom in [Troubleshooting](/docs/troubleshooting/overview), and compare the request you send with the matching section above. If a response carries a `code`, search this page for it first.

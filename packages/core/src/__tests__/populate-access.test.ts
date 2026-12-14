@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetWithheldRelatedWarnings } from "../services/population.service.js";
 import { createDyrectedApp } from "../app.js";
 import { hashPassword } from "../auth/password.js";
 import { defineCollection, defineConfig, defineGlobal } from "../index.js";
@@ -169,6 +170,39 @@ describe("populated relationships respect the target collection's read access", 
     });
     const post = await (await get("/api/collections/posts/p1?depth=1")).json();
     expect(post.target).not.toHaveProperty("secret");
+  });
+});
+
+describe("telling the site owner why a related document is missing", () => {
+  it("logs once per collection, naming the rule and the upgrade guide", async () => {
+    resetWithheldRelatedWarnings();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { get } = await setup({ targetAccess: { read: false } });
+      await get("/api/collections/posts/p1?depth=1");
+      await get("/api/collections/posts?depth=1");
+
+      const messages = warn.mock.calls.map((call) => String(call[0]));
+      const withheld = messages.filter((m) => m.includes("returned as IDs"));
+      expect(withheld).toHaveLength(1);
+      expect(withheld[0]).toContain('"targets"');
+      expect(withheld[0]).toContain("targets.access.read");
+      expect(withheld[0]).toContain("upgrading-from-2-26");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("stays quiet when every related document is readable", async () => {
+    resetWithheldRelatedWarnings();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { get } = await setup({ targetAccess: {} });
+      await get("/api/collections/posts/p1?depth=1");
+      expect(warn.mock.calls.some((c) => String(c[0]).includes("returned as IDs"))).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 

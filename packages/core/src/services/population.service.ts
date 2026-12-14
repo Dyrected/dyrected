@@ -16,6 +16,35 @@ import { DefaultsService } from "./defaults.service.js";
 import { stripAuthSecrets } from "../utils/auth-secrets.js";
 import jexl from "jexl";
 
+const UPGRADE_GUIDE_URL =
+  "https://dyrected.com/docs/troubleshooting/upgrading-from-2-26";
+
+/** Collections already reported, so each is mentioned once per process. */
+const reportedWithheld = new Set<string>();
+
+/** Test hook: forget which collections were already reported. */
+export function resetWithheldRelatedWarnings(): void {
+  reportedWithheld.clear();
+}
+
+/**
+ * Says, once per collection, that related documents are being returned as IDs
+ * because that collection's `access.read` denied the request. This is correct
+ * for a private collection, but after an upgrade it is also the reason a page
+ * that used to show an author or image suddenly shows nothing, and nothing else
+ * would tell the site owner why.
+ */
+function reportWithheldRelated(collection: CollectionConfig): void {
+  if (reportedWithheld.has(collection.slug)) return;
+  reportedWithheld.add(collection.slug);
+  console.warn(
+    `[dyrected] Related "${collection.slug}" documents are returned as IDs because ` +
+      `${collection.slug}.access.read does not allow this request. That is expected ` +
+      `if the collection is private. If a page that used to show them is now empty, ` +
+      `adjust that rule or fetch them separately. ${UPGRADE_GUIDE_URL}`,
+  );
+}
+
 /**
  * Who is reading. When given, every related document is checked against its own
  * collection's `access.read` and field-level read rules before it is shown.
@@ -103,7 +132,10 @@ export class PopulationService {
     raw: Record<string, unknown>,
     options: { readChecked?: boolean } = {},
   ): Promise<Record<string, unknown> | null> {
-    if (!options.readChecked && !(await this.canRead(collection, raw))) return null;
+    if (!options.readChecked && !(await this.canRead(collection, raw))) {
+      reportWithheldRelated(collection);
+      return null;
+    }
 
     const safe = collection.auth ? stripAuthSecrets(raw) : raw;
     const withDefaults = DefaultsService.apply(collection.fields, safe);
@@ -164,6 +196,7 @@ export class PopulationService {
             // filter goes into the query so totals and paging stay accurate.
             const scope = await this.readScope(targetCollection);
             if (!scope.allowed) {
+              reportWithheldRelated(targetCollection);
               populatedDoc[field.name!] = {
                 docs: [],
                 hasNextPage: false,

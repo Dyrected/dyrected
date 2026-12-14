@@ -4306,5 +4306,20 @@ export const docsRuntimeManifest: readonly DocsRuntimeManifestEntry[] = [
     "urlCloud": "https://docs.dyrected.com/docs/cloud/troubleshooting/overview",
     "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/troubleshooting/overview",
     "status": "classified"
+  },
+  {
+    "id": "troubleshooting--upgrading-from-2-26",
+    "relativePath": "troubleshooting/upgrading-from-2-26",
+    "title": "Upgrading from 2.26",
+    "description": "What changed in the security and correctness release after 2.26, who it affects, and the exact change to make if a page, a client, or a sign-in flow stopped working.",
+    "runtime": "shared",
+    "runtimeGroup": "",
+    "runtimeNotes": "",
+    "sectionPath": "troubleshooting",
+    "sourceFile": "apps/docs/content/docs/troubleshooting/upgrading-from-2-26.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/troubleshooting/upgrading-from-2-26",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/troubleshooting/upgrading-from-2-26",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/troubleshooting/upgrading-from-2-26",
+    "status": "classified"
   }
 ];

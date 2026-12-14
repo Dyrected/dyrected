@@ -38,7 +38,9 @@ Three details are worth knowing:
 - **Row-level rules apply per document.** If the related collection's `access.read` returns a filter such as `{ status: { equals: "published" } }`, each related document is checked against it. In a `hasMany` field, the readable ones are hydrated and the others stay as IDs.
 - **Joins list only what the visitor can read.** The documents in a [Join](/docs/model-content/fields/join) are filtered the same way.
 
-A collection with no `access.read` rule is open, so relationships to it hydrate for everyone, as before. If a related document disappeared from your public pages after upgrading, check that collection's `access.read` rule: it was never being enforced on this path before.
+A collection with no `access.read` rule is open, so relationships to it hydrate for everyone, as before.
+
+Earlier versions did not enforce the related collection's rules on this path at all. If a related document disappeared from your public pages after upgrading, the [upgrade guide](/docs/troubleshooting/upgrading-from-2-26#related-documents-come-back-as-ids) shows how to tell, and the options for fixing it. Dyrected also logs one line per collection the first time it returns an ID because of a read rule.
 
 To surface the reverse direction — the posts that point at an author, say — without storing the link on both sides, use a [Join](/docs/model-content/fields/join).
 

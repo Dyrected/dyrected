@@ -7852,5 +7852,68 @@
     "language": "bash",
     "classification": "command",
     "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-1",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-2",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-3",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-4",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-5",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-6",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-7",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-8",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/troubleshooting/upgrading-from-2-26#example-9",
+    "page": "/troubleshooting/upgrading-from-2-26",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   }
 ]
