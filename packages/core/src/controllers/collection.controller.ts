@@ -27,6 +27,7 @@ import {
   applyFieldWriteAccess,
   mergeWhereConstraint,
   resolveBooleanAccess,
+  resolveAccessScope,
   resolveCollectionAccess,
   toHookRequestContext,
 } from "../utils/access-control.js";
@@ -134,6 +135,8 @@ export class CollectionController {
       id?: string;
       doc?: Record<string, unknown> | null;
       data?: Record<string, unknown>;
+      /** The record is in the trash: match a query-constraint rule against `doc` in memory. */
+      inTrash?: boolean;
     } = {},
   ) {
     const config = c.get("config");
@@ -152,8 +155,21 @@ export class CollectionController {
         req: this.toHookRequestContext(c),
         doc: options.doc ?? undefined,
         data: options.data,
+        inTrash: options.inTrash,
       },
     );
+  }
+
+  /**
+   * How far this collection's delete rule reaches before any record is chosen.
+   * A query-constraint rule (a tenant filter, say) comes back as `"per-record"`:
+   * bulk trash views must then check each entry instead of refusing outright.
+   */
+  private deleteScope(c: Context<DyrectedContext>) {
+    return resolveAccessScope(c.get("config"), this.collection.access?.delete, {
+      user: c.get("user"),
+      req: this.toHookRequestContext(c),
+    });
   }
 
   async find(c: Context<DyrectedContext>) {
@@ -2137,8 +2153,9 @@ export class CollectionController {
     const tenantCheck = this.checkTenantAccess(c);
     if (!tenantCheck.ok) return tenantCheck.response;
 
-    const access = await this.evaluateAccess(c, "delete", {});
-    if (!access.allowed) {
+    // A tenant-scoped delete rule cannot be decided without a record, so it is
+    // checked entry by entry below instead of refusing the whole view.
+    if ((await this.deleteScope(c)) === "none") {
       return c.json(
         {
           error: true,
@@ -2179,6 +2196,7 @@ export class CollectionController {
       const access = await this.evaluateAccess(c, "delete", {
         id: entry.docId as string,
         doc: snapshot,
+        inTrash: true,
       });
 
       if (!access.allowed) continue;
@@ -2235,6 +2253,7 @@ export class CollectionController {
     const access = await this.evaluateAccess(c, "delete", {
       id: entry.docId as string,
       doc: snapshot,
+      inTrash: true,
     });
 
     if (!access.allowed) {
@@ -2291,6 +2310,7 @@ export class CollectionController {
     const restoreAccess = await this.evaluateAccess(c, "restore", {
       id: entry.docId as string,
       doc: snapshot,
+      inTrash: true,
     });
 
     if (!restoreAccess.allowed) {
@@ -2469,6 +2489,7 @@ export class CollectionController {
         const restoreAccess = await this.evaluateAccess(c, "restore", {
           id: entry.docId as string,
           doc: snapshot,
+          inTrash: true,
         });
 
         if (!restoreAccess.allowed) {
@@ -2596,6 +2617,7 @@ export class CollectionController {
     const access = await this.evaluateAccess(c, "delete", {
       id: entry.docId as string,
       doc: snapshot,
+      inTrash: true,
     });
 
     if (!access.allowed) {
@@ -2662,6 +2684,7 @@ export class CollectionController {
     const access = await this.evaluateAccess(c, "delete", {
       id: entry.docId as string,
       doc: snapshot,
+      inTrash: true,
     });
 
     if (!access.allowed) {
@@ -2755,8 +2778,8 @@ export class CollectionController {
       );
     }
 
-    const access = await this.evaluateAccess(c, "delete", {});
-    if (!access.allowed) {
+    const scope = await this.deleteScope(c);
+    if (scope === "none") {
       return c.json(
         {
           error: true,
@@ -2773,8 +2796,19 @@ export class CollectionController {
     });
 
     const user = c.get("user");
+    let purged = 0;
     for (const entry of all.docs) {
       const snapshot = typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot;
+      // With a tenant-scoped delete rule, only purge the entries this caller
+      // could delete one by one; never another tenant's.
+      if (scope === "per-record") {
+        const entryAccess = await this.evaluateAccess(c, "delete", {
+          id: entry.docId as string,
+          doc: snapshot,
+          inTrash: true,
+        });
+        if (!entryAccess.allowed) continue;
+      }
       if (this.collection.upload && config.storage && snapshot?.filename) {
         try {
           await config.storage.delete({ filename: snapshot.filename as string });
@@ -2804,6 +2838,7 @@ export class CollectionController {
       );
 
       await db.delete({ collection: TRASH_COLLECTION, id: entry.id });
+      purged += 1;
     }
 
     if (this.collection.audit && db) {
@@ -2820,7 +2855,7 @@ export class CollectionController {
       );
     }
 
-    return c.json({ message: "Trash emptied", count: all.docs.length });
+    return c.json({ message: "Trash emptied", count: purged });
   }
 
   static async listAllTrash(c: Context<DyrectedContext>) {
@@ -2834,21 +2869,18 @@ export class CollectionController {
     const search = c.req.query("search");
     const user = c.get("user");
 
+    // A collection whose delete rule is a query constraint (a tenant filter) is
+    // listed too, and its entries are checked one by one below.
     const accessibleSlugs: string[] = [];
+    const perRecordSlugs = new Set<string>();
     for (const col of config.collections) {
-      const access = await resolveCollectionAccess(
-        config,
-        col.slug,
-        "delete",
-        col.access?.delete,
-        {
-          user,
-          req: toHookRequestContext(c.req),
-        },
-      );
-      if (access.allowed) {
-        accessibleSlugs.push(col.slug);
-      }
+      const scope = await resolveAccessScope(config, col.access?.delete, {
+        user,
+        req: toHookRequestContext(c.req),
+      });
+      if (scope === "none") continue;
+      accessibleSlugs.push(col.slug);
+      if (scope === "per-record") perRecordSlugs.add(col.slug);
     }
 
     if (!accessibleSlugs.length) {
@@ -2885,6 +2917,16 @@ export class CollectionController {
       if (!col) continue;
 
       const snapshot = typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot;
+      const controller = new CollectionController(col);
+      if (perRecordSlugs.has(col.slug)) {
+        const entryAccess = await controller.evaluateAccess(c, "delete", {
+          id: entry.docId as string,
+          doc: snapshot,
+          inTrash: true,
+        });
+        if (!entryAccess.allowed) continue;
+      }
+
       const serialized = await applyFieldReadAccess(
         {
           config,
@@ -2896,7 +2938,6 @@ export class CollectionController {
         snapshot,
       );
 
-      const controller = new CollectionController(col);
       docs.push({
         ...entry,
         snapshot: controller.sanitizeDoc(serialized),
