@@ -235,7 +235,6 @@ The assistant follows the same rules:
 Be aware of these before relying on it:
 
 - **Reads, updates and deletes** are scoped by your `access` rules, not by `admin.multiTenant`.
-- **Populated relationships:** when a request uses `depth` (the list default is `1`), related records are loaded without checking the related collection's `access.read`. If a relationship field points at another tenant's record, that record comes back populated even though fetching it directly returns `403`. Until this is closed, keep tenant-scoped data out of relationship fields that users can write freely, or request `depth=0`.
 - **Seed data:** records from `initialData` and `/seed` are not stamped.
 - **Restoring from trash**, **delegated-provider members**, **globals** and **workflow status transitions** are not checked.
 - **Anonymous requests** have no tenant to derive, so they are left to your `access.create` rule.

@@ -1508,11 +1508,25 @@
     "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped#example-3",
     "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped",
     "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped#example-4",
+    "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped#example-5",
+    "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped",
+    "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped#example-4",
+    "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped#example-6",
     "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped",
     "language": "ts",
     "classification": "syntax-checked",
