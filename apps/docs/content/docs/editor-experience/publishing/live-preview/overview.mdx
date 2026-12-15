@@ -55,7 +55,7 @@ You opt an element into this by spreading the result of `useDyPath('fieldName')`
 
 ## Same-origin and CORS
 
-Because the draft travels by `postMessage` between the admin page and your frontend iframe, the two sides need to be able to talk. That works when your frontend is same-origin with the admin, or when it's configured to accept the admin's origin. In production, lock the exchange down by passing your admin URL to the hook as `serverURL` instead of accepting messages from any origin — [client-side](/docs/editor-experience/publishing/live-preview/client-side) shows where.
+Because the draft travels by `postMessage` between the admin page and your frontend iframe, the two sides need to be able to talk. That works when your frontend is same-origin with the admin, or when it's configured to accept the admin's origin. In production, lock the exchange down by passing your admin URL to the hook as `serverURL`. Without it, the page trusts the window that framed it rather than accepting messages from any origin — [client-side](/docs/editor-experience/publishing/live-preview/client-side) shows where.
 
 ## Where to go next
 

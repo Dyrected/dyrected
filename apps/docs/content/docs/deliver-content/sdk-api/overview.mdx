@@ -133,6 +133,32 @@ For the endpoint-by-endpoint details and server behavior, read [Authentication O
 
 SDK calls throw a typed `DyrectedError` when the API returns a non-success status, so you can branch on status codes and surface server validation messages safely.
 
+A `DyrectedError` carries three things worth reading:
+
+- `statusCode`: the HTTP status, or `0` when the request never reached the server.
+- `code`: the server's machine-readable code when it sent one, such as `"UNIQUE"`, `"INVALID_WHERE"`, or `"ACCESS_DENIED"`. Branch on this rather than on the message text.
+- `errors`: problems tied to a specific input, as `{ field?, message }` entries. It is empty when the error is about the request as a whole.
+
+The common case is a duplicate value in a `unique` field. Catch it and show the message next to the input:
+
+```ts
+import { DyrectedError } from '@dyrected/sdk'
+
+try {
+  await client.create('pages', { title: 'Home', slug: 'home' })
+} catch (error) {
+  if (error instanceof DyrectedError && error.code === 'UNIQUE') {
+    const slugProblem = error.errors.find((entry) => entry.field === 'slug')
+    // "Another document already uses this slug. Choose a different value."
+    showFieldError('slug', slugProblem?.message ?? error.message)
+  } else {
+    throw error
+  }
+}
+```
+
+`errors` and `code` are filled from the response body, so they work the same for every method that talks to the API. Earlier versions left `errors` empty.
+
 ## Operational views use the same building blocks
 
 The admin's operational views — tables, boards, calendars, and galleries — are built on the same query pieces as the SDK. A view's `filter`, `sort`, and `metrics` mirror [filter](/docs/deliver-content/sdk-api/filter), [sort](/docs/deliver-content/sdk-api/sort), and [aggregate](/docs/deliver-content/sdk-api/aggregate), and its buttons run actions you can also trigger from code with [`runAction`](/docs/deliver-content/sdk-api/run-action). Start with [Operational views](/docs/model-content/operational-views/overview).
@@ -215,33 +241,34 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 | <code>getSchemas</code> (required) |  |
 | <code>getAdminAuthConfig</code> (required) |  |
 | <code>exchangeAdminAuth</code> (required) |  |
-| <code>getPreference</code> (optional) |  |
-| <code>setPreference</code> (optional) |  |
-| <code>deletePreference</code> (optional) |  |
-| <code>getNavigation</code> (optional) | Fetches the dynamic runtime navigation tree compiled for the current user.  The tree is already pruned by &#96;access&#96; and narrowed by the role menu policy. When &#96;locked&#96; is true an administrator has enforced the menu for the user's role and it must not be extended from personal preferences.  Administrators can pass &#96;asRole&#96; to preview the menu another role receives (read-only). With &#96;raw: true&#96; the role policy is skipped, which lists every item the role could be given. Non-administrators get a 403 for &#96;asRole&#96;. |
-| <code>getNavigationBadges</code> (optional) | Fetches real-time badge counts and status for navigation items. |
+| <code>getPreference</code> (required) |  |
+| <code>setPreference</code> (required) |  |
+| <code>deletePreference</code> (required) |  |
+| <code>getNavigation</code> (required) | Fetches the dynamic runtime navigation tree compiled for the current user.  The tree is already pruned by &#96;access&#96; and narrowed by the role menu policy. When &#96;locked&#96; is true an administrator has enforced the menu for the user's role and it must not be extended from personal preferences.  Administrators can pass &#96;asRole&#96; to preview the menu another role receives (read-only). With &#96;raw: true&#96; the role policy is skipped, which lists every item the role could be given. Non-administrators get a 403 for &#96;asRole&#96;. |
+| <code>getNavigationBadges</code> (required) | Fetches real-time badge counts and status for navigation items. |
 | <code>getPreviewData</code> (required) | Fetch draft data for a specific preview token. Used in "token" preview mode. |
-| <code>createPreviewToken</code> (optional) | Mint a short-lived preview token that carries the current (unsaved) draft data. Used by the Admin in &#96;previewMode: "token"&#96; to hand draft content to a server-rendered frontend that cannot receive it over &#96;postMessage&#96;.  Requires an authenticated request (the Admin is logged in). |
-| <code>ai</code> (optional) | AI Assistant methods for managing threads, messaging, human-in-the-loop action approvals, semantic RAG search, and AI chat. |
+| <code>createPreviewToken</code> (required) | Mint a short-lived preview token that carries the current (unsaved) draft data. Used by the Admin in &#96;previewMode: "token"&#96; to hand draft content to a server-rendered frontend that cannot receive it over &#96;postMessage&#96;.  Requires an authenticated request (the Admin is logged in). |
+| <code>ai</code> (required) | AI Assistant methods for managing threads, messaging, human-in-the-loop action approvals, semantic RAG search, and AI chat. |
 | <code>find</code> (required) |  |
 | <code>collection</code> (required) | Returns a fluent query builder for a collection. |
 | <code>global</code> (required) | Access a global by its slug with a fluent builder. |
-| <code>trash</code> (optional) | Access trash operations, either collection-scoped or globally. |
-| <code>findOne</code> (optional) |  |
+| <code>trash</code> (required) | Access trash operations, either collection-scoped or globally. |
+| <code>findOne</code> (required) |  |
 | <code>create</code> (required) |  |
 | <code>update</code> (required) |  |
-| <code>delete</code> (optional) |  |
+| <code>delete</code> (required) |  |
 | <code>transition</code> (required) | Perform a workflow transition on a document.  Sends &#96;POST /api/collections/:collection/:id/transitions/:transition&#96;. Requires the client to have a valid bearer token set via &#96;setToken()&#96;. |
-| <code>workflowHistory</code> (optional) | Fetch the workflow history for a document.  Sends &#96;GET /api/collections/:collection/:id/workflow-history&#96;. |
+| <code>workflowHistory</code> (required) | Fetch the workflow history for a document.  Sends &#96;GET /api/collections/:collection/:id/workflow-history&#96;. |
 | <code>audit</code> (required) | Fetch audit entries across every audited collection the current caller can read.  Sends &#96;GET /api/audit&#96;. |
 | <code>collectionAudit</code> (required) | Fetch audit entries for a single collection.  Sends &#96;GET /api/collections/:collection/__audit&#96;. |
-| <code>deleteMany</code> (optional) |  |
-| <code>getGlobal</code> (optional) |  |
-| <code>updateGlobal</code> (required) |  |
+| <code>deleteMany</code> (required) |  |
+| <code>getGlobal</code> (required) |  |
+| <code>updateGlobal</code> (required) | Changes some fields of a global and leaves the rest alone.  Sends &#96;PATCH&#96;. Fields you include are written (send &#96;null&#96; to clear one); fields you leave out keep their stored value. Use &#96;replaceGlobal&#96; when you want the whole document replaced. |
+| <code>replaceGlobal</code> (required) | Replaces a global's whole document.  Sends &#96;PUT&#96;. Every field you leave out is removed, except fields your account is not allowed to write, which are kept. Use &#96;updateGlobal&#96; to change a few fields. |
 | <code>listMedia</code> (required) |  |
 | <code>listFolders</code> (required) | List all media folders in an upload-enabled collection. |
-| <code>createFolder</code> (optional) | Create a new media folder in an upload-enabled collection. |
-| <code>updateFolder</code> (optional) | Update an existing media folder in an upload-enabled collection. |
+| <code>createFolder</code> (required) | Create a new media folder in an upload-enabled collection. |
+| <code>updateFolder</code> (required) | Update an existing media folder in an upload-enabled collection. |
 | <code>deleteFolder</code> (required) | Delete a media folder from an upload-enabled collection. |
 | <code>uploadMedia</code> (required) |  |
 | <code>replaceMedia</code> (required) | Replace the underlying file of an existing media document in-place without creating a duplicate record. |
@@ -312,8 +339,9 @@ export class DyrectedError extends Error {
 
 | Option | Description |
 | --- | --- |
-| <code>statusCode</code> (required) |  |
-| <code>errors</code> (optional) |  |
+| <code>statusCode</code> (required) | The HTTP status of the failed request, or &#96;0&#96; when it never reached the server. |
+| <code>errors</code> (required) | Problems tied to a specific input, when the server says which one. A duplicate value in a &#96;unique&#96; field gives &#96;[&#123; field: "slug", message &#125;]&#96;, so a form can show the message next to that field. Empty when the error is about the request as a whole. |
+| <code>code</code> (optional) | The server's machine-readable error code when it sent one, for example &#96;"UNIQUE"&#96;, &#96;"INVALID_WHERE"&#96; or &#96;"ACCESS_DENIED"&#96;. Branch on this rather than on the message text. |
 
 
 ## getPreviewToken
@@ -433,15 +461,28 @@ Exported interface from @dyrected/sdk.
 
 ```ts
 export interface PasswordResetOptions {
+  /**
+   * Where the emailed reset link should point. The link's origin must be the
+   * server's own origin, `admin.adminUrl` / `admin.siteUrl`, an origin in
+   * `cors.origins`, or one listed in the collection's
+   * `auth.allowedActionOrigins`. Any other origin is rejected with
+   * `400 INVALID_ACTION_URL`.
+   */
   resetUrl?: string;
+  /**
+   * Set to `false` to receive the reset token and link in the response instead
+   * of emailing them. Only a signed-in administrator may do this; any other
+   * caller gets `403 ADMIN_REQUIRED`. Omit it (or leave it `true`) to send the
+   * email, which anyone may request.
+   */
   sendEmail?: boolean;
 }
 ```
 
 | Option | Description |
 | --- | --- |
-| <code>resetUrl</code> (optional) |  |
-| <code>sendEmail</code> (optional) |  |
+| <code>resetUrl</code> (optional) | Where the emailed reset link should point. The link's origin must be the server's own origin, &#96;admin.adminUrl&#96; / &#96;admin.siteUrl&#96;, an origin in &#96;cors.origins&#96;, or one listed in the collection's &#96;auth.allowedActionOrigins&#96;. Any other origin is rejected with &#96;400 INVALID_ACTION_URL&#96;. |
+| <code>sendEmail</code> (optional) | Set to &#96;false&#96; to receive the reset token and link in the response instead of emailing them. Only a signed-in administrator may do this; any other caller gets &#96;403 ADMIN_REQUIRED&#96;. Omit it (or leave it &#96;true&#96;) to send the email, which anyone may request. |
 
 
 ## PasswordResetResult
@@ -452,9 +493,17 @@ Exported interface from @dyrected/sdk.
 export interface PasswordResetResult {
   success: boolean;
   message: string;
-  emailSent: boolean;
+  /**
+   * Whether the reset email was sent. Present only for a signed-in
+   * administrator: reporting it to anyone else would reveal which addresses
+   * have an account.
+   */
+  emailSent?: boolean;
+  /** Why the email was not sent, for example that email is not configured. Administrators only. */
   emailError?: string;
+  /** Present only when an administrator requested it with `sendEmail: false`. */
   token?: string;
+  /** Present only when an administrator requested it with `sendEmail: false`. */
   resetUrl?: string;
 }
 ```
@@ -463,10 +512,10 @@ export interface PasswordResetResult {
 | --- | --- |
 | <code>success</code> (required) |  |
 | <code>message</code> (required) |  |
-| <code>emailSent</code> (required) |  |
-| <code>emailError</code> (optional) |  |
-| <code>token</code> (optional) |  |
-| <code>resetUrl</code> (optional) |  |
+| <code>emailSent</code> (optional) | Whether the reset email was sent. Present only for a signed-in administrator: reporting it to anyone else would reveal which addresses have an account. |
+| <code>emailError</code> (optional) | Why the email was not sent, for example that email is not configured. Administrators only. |
+| <code>token</code> (optional) | Present only when an administrator requested it with &#96;sendEmail: false&#96;. |
+| <code>resetUrl</code> (optional) | Present only when an administrator requested it with &#96;sendEmail: false&#96;. |
 
 
 ## PREVIEW_TOKEN_PARAM
@@ -578,6 +627,13 @@ Exported interface from @dyrected/sdk.
 
 ```ts
 export interface SchemaResponse {
+  /**
+   * `true` when the caller was not signed in. The response then holds only what
+   * the sign-in screens need (branding, copy overrides, the admin collection),
+   * not the full schema. Sign in, or set `exposeSchemaPublicly` on the server,
+   * to receive every collection and field.
+   */
+  partial?: boolean;
   blocks?: Block[];
   collections: CollectionConfig[];
   globals: GlobalConfig[];
@@ -603,6 +659,7 @@ export interface SchemaResponse {
 
 | Option | Description |
 | --- | --- |
+| <code>partial</code> (optional) | &#96;true&#96; when the caller was not signed in. The response then holds only what the sign-in screens need (branding, copy overrides, the admin collection), not the full schema. Sign in, or set &#96;exposeSchemaPublicly&#96; on the server, to receive every collection and field. |
 | <code>blocks</code> (optional) |  |
 | <code>collections</code> (required) |  |
 | <code>globals</code> (required) |  |
@@ -981,13 +1038,13 @@ export interface TrashOperations {
 
 | Option | Description |
 | --- | --- |
-| <code>list</code> (optional) |  |
+| <code>list</code> (required) |  |
 | <code>get</code> (required) |  |
-| <code>restore</code> (optional) |  |
+| <code>restore</code> (required) |  |
 | <code>restoreMany</code> (required) |  |
-| <code>keep</code> (optional) |  |
+| <code>keep</code> (required) |  |
 | <code>purge</code> (required) |  |
-| <code>empty</code> (optional) |  |
+| <code>empty</code> (required) |  |
 
 
 ## TrashRestoreOptions

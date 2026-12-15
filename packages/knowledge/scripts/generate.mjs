@@ -893,8 +893,17 @@ function escapeTable(value) {
     .replaceAll("\n", " ");
 }
 
+/**
+ * A member is optional when its own name is followed by `?` (`name?: T` or
+ * `name?(): T`). A `?:` further in, such as an optional property of a method's
+ * argument object (`delete(args: { mimeType?: string })`), says nothing about
+ * the member itself.
+ */
 function isOptionalMember(signature) {
-  return typeof signature === "string" && signature.includes("?:");
+  return (
+    typeof signature === "string" &&
+    /^\s*(?:readonly\s+)?[^\s:(<?]+\?\s*[:(<]/.test(signature)
+  );
 }
 
 function renderMemberLabel(member) {

@@ -2,6 +2,7 @@
   "title": "Troubleshooting",
   "runtimeDefault": "shared",
   "pages": [
-    "overview"
+    "overview",
+    "upgrading-from-2-26"
   ]
 }

@@ -67,7 +67,7 @@ The current starter creates a reserved `__admins` collection as the dashboard lo
 
 The practical first handoff is:
 
-1. Create the first admin account yourself.
+1. Create the first admin account yourself, before you share the URL. If the site is already deployed, set `DYRECTED_SETUP_TOKEN` first so only someone who holds it can claim the account (see [Bootstrapping the first account](/docs/deployment-and-operations/authentication/operations#bootstrapping-the-first-account)).
 2. Confirm the admin route, content route, and preview route all work.
 3. Invite the next editor from the auth-backed admin collection, instead of typing their password in manually.
 4. Give them the least powerful role your schema actually exposes, if your auth collection has a selectable role field.
@@ -82,6 +82,16 @@ In the current `dyrected init` starter, the generated `__admins` collection incl
 - `admin`
 - `editor`
 
+New accounts default to `editor`. The first account created during setup is made an `admin` regardless of that default.
+
+The starter also writes `access` rules, so a new project is not open to the public by accident:
+
+- `__admins` is private. Only an `admin` can list, create, edit or delete accounts, and only an `admin` can choose a role. Invites follow the same rule, so an editor cannot invite someone as an admin.
+- `media`, `pages` and `posts` can be read by anyone and changed only by signed-in users.
+- The `navigation` and `settings` globals can be read by anyone and updated only by signed-in users.
+
+Loosen these on purpose, one collection at a time. See [Collection access control](/docs/model-content/content-rules/access-control/collections).
+
 Use that starter shape as the source of truth for the first self-hosted handoff. If you need more roles later, add them deliberately in your own schema instead of assuming the scaffold already created them.
 
 If your auth collection defines a selectable role field with fixed options, the invite dialog can assign that role before acceptance. If your schema does not expose a clean selectable role field, keep the handoff simple and adjust roles after acceptance.
@@ -90,7 +100,7 @@ If your auth collection defines a selectable role field with fixed options, the 
 
 For a real client or editor handoff, treat backend email delivery as part of setup. Invites, password resets, and password-changed security notifications all depend on it.
 
-During development, Dyrected can fall back to an Ethereal preview inbox. That is useful for testing, but it is not a client-ready delivery path. Before handoff:
+During development, with no provider configured, Dyrected prints emails to the terminal instead of sending them. That is useful for testing, but it is not a client-ready delivery path. In production the same setup reports `emailSent: false` rather than pretending the message went out. Before handoff:
 
 1. Connect a real email provider.
 2. Send one invite to a real inbox.

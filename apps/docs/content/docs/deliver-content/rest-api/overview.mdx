@@ -48,7 +48,51 @@ const response = await fetch(`/api/collections/posts?${query}`)
 
 `search` runs on the backend against the collection's configured searchable fields, then combines with `where` using `AND`. That keeps free-text search aligned with access control, pagination, and any structured filters you already apply.
 
-Operators include `equals`, `not_equals`, `contains`, `starts_with`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, and `exists`. List responses use a shared pagination envelope with `docs`, `total`, `limit`, `page`, `totalPages`, `hasNextPage`, and `hasPrevPage`. Note that the `limit` parameter is capped at `100` for list operations to ensure performance and reliability.
+Operators include `equals`, `not_equals`, `contains`, `starts_with`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, and `exists`.
+
+### Writing `where` in the URL
+
+If you are calling the API by hand, or from a tool that builds query strings for you, the bracket form is easier to type than encoded JSON. These two requests ask for the same thing:
+
+```text
+GET /api/collections/pages?where={"slug":{"equals":"home"}}
+GET /api/collections/pages?where[slug][equals]=home
+```
+
+Combine conditions by adding more keys, and write `or` and `and` as numbered lists:
+
+```text
+GET /api/collections/pages?where[status][equals]=published&where[or][0][slug][equals]=home&where[or][1][slug][equals]=about
+```
+
+A few details about the bracket form:
+
+- Every value arrives as text. Dyrected turns `exists` values into `true` or `false`, and turns `gt`, `gte`, `lt`, and `lte` values into numbers when they look like numbers. For any other type, use the JSON form.
+- `in` and `not_in` take a comma-separated list (`where[status][in]=draft,live`) or repeated brackets (`where[status][in][]=draft&where[status][in][]=live`).
+- Use one spelling per request. Mixing `where=...` with `where[...]` is rejected.
+
+If the filter can't be read at all, such as broken JSON or an unbalanced bracket, the API answers `400` with `code: "INVALID_WHERE"` instead of ignoring the filter and returning every document.
+
+The same happens when a filter names a field that doesn't exist, or one that can't be filtered (marked `admin.filterable: false`, or a type such as `password` or `richText`). Say you meant `status` and typed `staus`:
+
+```json
+{
+  "error": true,
+  "code": "INVALID_WHERE",
+  "message": "Cannot filter on \"staus\" (no such field).",
+  "fields": ["staus"]
+}
+```
+
+The message names every field it couldn't use, so a typo shows up on the first request instead of as a list that is mysteriously too long. Aggregate requests check each aggregate's `where` the same way.
+
+#### Keeping an older client working
+
+If an existing client sends filters on fields that no longer exist and you can't change it yet, set `strictFilters: false` in `dyrected.config.ts`. Unusable conditions are then dropped, the rest of the filter still applies, and the response lists what was dropped in an `x-dyrected-ignored-filters` header. Treat it as a bridge while you fix the client, because a dropped condition makes the list match more documents than the caller asked for.
+
+### Pagination
+
+List responses use a shared pagination envelope with `docs`, `total`, `limit`, `page`, `totalPages`, `hasNextPage`, and `hasPrevPage`. Note that the `limit` parameter is capped at `100` for list operations to ensure performance and reliability.
 
 ## Collection aggregations
 
@@ -138,9 +182,80 @@ curl -X DELETE https://example.com/api/collections/media/delete-many \
   }'
 ```
 
+## Updating and seeding globals
+
+A global is a single document, and there are two ways to write it. Pick by whether you want to change a few fields or send the whole thing:
+
+| Request | What it does |
+|---|---|
+| `PATCH /api/globals/:slug` | Merges the body into the stored document. Fields you leave out keep their value. Send `null` to clear one. |
+| `PUT /api/globals/:slug` | Replaces the whole document. Fields you leave out are removed. |
+
+```bash
+# Changes the logo only; siteName, tagline, and the rest stay as they were.
+curl -X PATCH https://example.com/api/globals/settings \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: your-api-key" \
+  -d '{ "logo": "/media/new-logo.png" }'
+```
+
+Both respect the global's `access.update` rule. Fields the caller isn't allowed to write (a field-level `access.update` rule) are never changed or removed, not even by `PUT`.
+
+If an older integration relied on `PATCH` replacing the document, set `patchMode: "replace"` on that global to keep the old behavior while you move it to `PUT`. See [Globals](/docs/model-content/configuration/globals).
+
+### Seeding
+
+To fill an empty collection or global from a script, post the starting content to its `seed` route. It needs the same access as creating (collections) or updating (globals), and it does nothing once content exists:
+
+```bash
+curl -X POST https://example.com/api/collections/categories/seed \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: your-api-key" \
+  -d '{ "data": [{ "name": "News", "slug": "news" }, { "name": "Guides", "slug": "guides" }] }'
+```
+
+Collections take an array in `data`; globals take an object: `POST /api/globals/:slug/seed` with `{ "data": { "siteName": "My site" } }`. A successful seed answers `201`. If the collection or global already has content you get `200` and nothing is changed. Seeded documents go through the normal create pipeline, so defaults and hooks run.
+
 ## Error responses
 
 Use HTTP status codes as the primary error category: invalid input (`400`), missing credentials (`401`), denied access (`403`), missing resources (`404`), conflicts (`409`), oversized uploads (`413`), and unexpected failures (`500`). Do not blindly retry validation or authorization failures.
+
+A `409` caused by a value that must be unique carries the field that collided, so you can show the message next to the right input:
+
+```json
+{
+  "error": true,
+  "code": "UNIQUE",
+  "field": "slug",
+  "message": "Another document already uses this slug. Choose a different value."
+}
+```
+
+`field` is left out when the database doesn't say which field collided, for example with a multi-field index. The message never includes database or table names. The SDK turns this into `error.errors` and the Admin shows the message on the matching input, so editors see it next to the field they need to change.
+
+## Fields that were ignored
+
+A `PATCH` or `PUT` can come back `200` even though part of it was not saved. If a field has its own `access.update` rule and the caller isn't allowed to write it, Dyrected leaves that field alone and saves the rest. So you can tell what happened, the response lists the skipped fields in an `x-dyrected-ignored-fields` header:
+
+```http
+HTTP/1.1 200 OK
+x-dyrected-ignored-fields: featured,internalNote
+```
+
+The header only appears when something was skipped, and it holds field names only, never values. It applies to collection updates and global updates. Dyrected lists it in `Access-Control-Expose-Headers`, so a browser on another origin can read it too, along with `x-dyrected-ignored-filters` and the rate-limit headers.
+
+## Reading the schema
+
+`GET /api/schemas` returns your content model: collections, fields, access rules, workflows. What you get back depends on who is asking.
+
+| Caller | Response |
+|---|---|
+| Signed in | The full schema, with `access` rules evaluated for that user. |
+| Not signed in | A short sign-in subset with `"partial": true`: admin branding and copy, plus the collection that holds the admins. |
+
+That subset is exactly what the admin's sign-in and first-user screens need, so the dashboard keeps working before anyone is logged in. Once you sign in, the admin loads the full schema automatically. The `partial` flag lets any client tell the two apart.
+
+Some jobs used to read the full schema without credentials. The CLI's `generate:types --url` is one, and a script that builds a form from your fields is another. Give them a token. `dyrected generate:types --url https://example.com --token <token>` (or `DYRECTED_TOKEN`) fetches the full schema, and it stops with a clear message if it only receives the subset. If you can't change a client yet, set `exposeSchemaPublicly: true` in `dyrected.config.ts` to serve the full schema to everyone again. Treat it as a bridge: it publishes every field name and access rule on your site.
 
 ## OpenAPI schema access
 
@@ -191,6 +306,7 @@ The table below is generated from a representative maximal configuration so it c
 | PATCH | `/api/collections/guest-responses/{id}` | Update Guest response | Required |
 | POST | `/api/collections/guest-responses/aggregate` | Aggregate Guest Responses | Required |
 | DELETE | `/api/collections/guest-responses/delete-many` | Delete multiple Guest Responses | Required |
+| POST | `/api/collections/guest-responses/seed` | Seed Guest Responses | Required |
 | GET | `/api/collections/media` | Find Media | Required |
 | POST | `/api/collections/media` | Create Media item | Required |
 | DELETE | `/api/collections/media/{id}` | Delete Media item | Required |
@@ -201,6 +317,7 @@ The table below is generated from a representative maximal configuration so it c
 | GET | `/api/collections/media/media` | List Media | Required |
 | POST | `/api/collections/media/media` | Upload Media item | Required |
 | GET | `/api/collections/media/media/{filename}` | Serve Media item bytes | Public |
+| POST | `/api/collections/media/seed` | Seed Media | Required |
 | GET | `/api/collections/posts` | Find Posts | Required |
 | POST | `/api/collections/posts` | Create Post | Required |
 | GET | `/api/collections/posts/__audit` | Get Post audit entries | Required |
@@ -211,6 +328,7 @@ The table below is generated from a representative maximal configuration so it c
 | GET | `/api/collections/posts/{id}/workflow-history` | Get Post workflow history | Required |
 | POST | `/api/collections/posts/aggregate` | Aggregate Posts | Required |
 | DELETE | `/api/collections/posts/delete-many` | Delete multiple Posts | Required |
+| POST | `/api/collections/posts/seed` | Seed Posts | Required |
 | GET | `/api/collections/users` | Find Users | Required |
 | POST | `/api/collections/users` | Create User | Required |
 | DELETE | `/api/collections/users/{id}` | Delete User | Required |
@@ -229,11 +347,14 @@ The table below is generated from a representative maximal configuration so it c
 | GET | `/api/collections/users/me` | Get the current User | Required |
 | POST | `/api/collections/users/refresh-token` | Refresh an authentication token | Required |
 | POST | `/api/collections/users/reset-password` | Reset a password | Public |
+| POST | `/api/collections/users/seed` | Seed Users | Required |
 | GET | `/api/collections/users/tokens/verify` | Verify an invite or password reset token | Required |
 | GET | `/api/docs` | Open interactive API documentation | Public |
 | GET | `/api/dyrected/options/{collection}/{field}` | Resolve dynamic field options | Required |
 | GET | `/api/globals/settings` | Get Site settings | Required |
 | PATCH | `/api/globals/settings` | Update Site settings | Required |
+| PUT | `/api/globals/settings` | Replace Site settings | Required |
+| POST | `/api/globals/settings/seed` | Seed Site settings | Required |
 | GET | `/api/media/{filename}` | Serve a stored file | Public |
 | GET | `/api/openapi.json` | Get the OpenAPI specification | Public |
 | GET | `/api/preferences/{key}` | Get an authenticated user preference | Required |

@@ -12,9 +12,11 @@ The hook listens for draft data from the admin and returns it, re-rendering your
 ```ts
 useLivePreview<T>({
   initialData: T,
-  serverURL?: string, // admin origin; defaults to "*"
+  serverURL?: string, // your admin URL; defaults to the page that framed yours
 }): { data, isLive }
 ```
+
+`serverURL` decides whose messages your page believes. Pass your admin URL (a path such as `https://admin.example.com/admin` is fine, only the origin is used) and the page ignores messages from everywhere else. If you leave it out, the page trusts the window that framed it, which the browser reports as its parent's origin. In the rare case a browser can't say (Firefox with a `no-referrer` policy), the page accepts messages only from its direct parent window. Passing `"*"` turns the check off entirely, so reserve it for local experiments.
 
 - **`data`** — the document to render. It starts equal to `initialData` and is replaced by the draft whenever a message arrives.
 - **`isLive`** — `false` until the first draft message lands, then `true`. Use it to show a "Live preview" badge, or just ignore it.

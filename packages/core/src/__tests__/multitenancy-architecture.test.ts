@@ -252,7 +252,7 @@ describe("Dyrected Multi-Tenancy Architecture Test Suite", () => {
     });
 
     it("2.1 /api/schemas filters collections and globals according to X-Site-Id", async () => {
-      const app = await createDyrectedApp(multiSiteConfig);
+      const app = await createDyrectedApp({ ...multiSiteConfig, exposeSchemaPublicly: true });
 
       const resSiteA = await app.request("/api/schemas", {
         headers: { "X-Site-Id": "site-a" },
@@ -383,7 +383,7 @@ describe("Dyrected Multi-Tenancy Architecture Test Suite", () => {
     });
 
     it("3.1 /api/schemas dynamically resolves tenant schema for authorized site", async () => {
-      const app = await createDyrectedApp(dynamicConfig);
+      const app = await createDyrectedApp({ ...dynamicConfig, exposeSchemaPublicly: true });
 
       const resEnterprise = await app.request("/api/schemas", {
         headers: { "X-Site-Id": "tenant-enterprise" },

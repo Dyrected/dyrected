@@ -42,6 +42,23 @@ export default defineConfig({
 
 Use `trustProxy: true` when you trust the full forwarded chain from your platform. Use a number when you need to trust a specific number of proxy hops from the right side of that chain.
 
+If you skip this step, Dyrected has no way to tell visitors apart, so it counts every request as coming from `127.0.0.1`. All of your visitors then share one bucket of 500 requests, and a busy page can lock everyone else out. Dyrected prints a one-time warning when it sees forwarding headers it is ignoring, so check your server log if you see unexpected `429` responses.
+
+Server-side rendering is the other common way to hit this. When your site fetches content from Dyrected on the server, those requests all arrive from your own server, so they share one bucket too. Once `trustProxy` is set, the easiest fix is to skip the limiter for requests that carry a secret only your server knows:
+
+```ts
+export default defineConfig({
+  rateLimit: {
+    trustProxy: true,
+    skip: ({ req }) =>
+      req.headers["x-internal-secret"] === process.env.INTERNAL_RATE_LIMIT_SECRET,
+  },
+  // ...
+});
+```
+
+Pass the same header from your server-side client (for example with the SDK's `headers` option). Keep the secret out of any code that runs in the browser, because anyone who has it can bypass the limit.
+
 The recommended path is to leave the default `/api` scope alone unless you know you need something narrower or broader. If you do need more control:
 
 - use `rateLimit.paths` to change which route prefixes are protected

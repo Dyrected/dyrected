@@ -33,7 +33,7 @@ These hooks run on the server and apply even when the write or read does not com
 
 ### `beforeChange`
 
-`beforeChange` receives the current field `value`, the full incoming `data`, the `originalDoc` on updates, the authenticated `user`, and a read-only database adapter.
+`beforeChange` receives the current field `value`, the full incoming `data`, the `originalDoc` on updates, the authenticated `user`, a read-only database adapter, and the `collection` slug of the document being written (or the global's slug). The slug is handy when one hook is shared by several collections and needs to behave differently in each, for example to check that a value is unique within `collection`.
 
 Use it when the stored value should always be normalized the same way:
 
@@ -69,7 +69,7 @@ For the exact declarative `beforeChange` context in Cloud-safe mode, see [Cloud-
 
 ### `afterRead`
 
-`afterRead` receives the stored `value`, the full returned `doc`, the authenticated `user`, and a read-only database adapter.
+`afterRead` receives the stored `value`, the full returned `doc`, the authenticated `user`, a read-only database adapter, and the `collection` slug.
 
 Use it when the stored value is correct, but the returned value should be transformed:
 
