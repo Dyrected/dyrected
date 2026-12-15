@@ -38,6 +38,37 @@ defineArrayField({
 
 If you leave `admin.useAsTitle` off, Dyrected falls back to common child field names such as `title`, `name`, and `label`, then to the first usable child field. The field name is type-checked while you author config, so TypeScript can flag a wrong child field name immediately.
 
+## Limiting how many rows
+
+Some lists only make sense at a certain size: a hero needs at least one slide, a footer has room for six links. Set `minRows` and `maxRows` and the admin enforces them for you.
+
+```ts
+defineArrayField({
+  name: "links",
+  label: "Footer links",
+  minRows: 1,
+  maxRows: 6,
+  fields: [
+    defineTextField({ name: "label", label: "Label" }),
+    defineTextField({ name: "url", label: "URL" }),
+  ],
+})
+```
+
+Here is what editors see:
+
+- Once the list has six rows, the **Add** buttons turn off, and hovering them says why.
+- Saving with no rows shows "Footer links needs at least 1 row" under the field.
+- Bulk-adding images stops when the list is full instead of going over.
+
+A list with no value at all passes `minRows` unless the field is also `required`. An empty list does not: `minRows: 1` means at least one row once a list exists.
+
+<Callout type="warn">
+  Like `required` and the other field constraints, `minRows` and `maxRows` are checked by the admin form. They do not
+  stop a request sent straight to the REST API. If a limit is a business rule, check it in a `beforeChange` hook too.
+  See [Collection hooks](/docs/deployment-and-operations/server-runtime/hooks/overview).
+</Callout>
+
 ## Generated reference
 
 The contract below is generated from the public `@dyrected/core` exports by `@dyrected/knowledge`, so it stays in sync with the package. See [Fields](/docs/model-content/fields/overview) for the shared field options every type accepts.
@@ -52,6 +83,24 @@ Requires `fields` to define the structure of each row.
 export type ArrayField = TypedField<"array", unknown> & {
   /** Child fields that make up each row in the array (required). */
   fields: Field[];
+  /**
+   * Fewest rows the list may have. The admin form reports an error under the
+   * field until the list has at least this many. A missing value passes unless
+   * the field is `required`; an empty list does not pass when `minRows` is 1 or more.
+   *
+   * Like other field constraints (`required`, `minLength`), this is checked by
+   * the admin form, not by the REST API.
+   * @example 1
+   */
+  minRows?: number;
+  /**
+   * Most rows the list may have. The admin form disables "Add" once the list
+   * is full and reports an error if a value arrives with more rows.
+   *
+   * Like other field constraints, this is checked by the admin form, not by the REST API.
+   * @example 6
+   */
+  maxRows?: number;
 };
 ```
 {/* GENERATED:REFERENCE-FIELD-ARRAY:END */}

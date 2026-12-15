@@ -6,6 +6,7 @@ import { mergeDynamicConfig } from "../utils/block-references.js";
 import { getRequestLogger } from "../observability.js";
 import { TRASH_COLLECTION, getTrashEntryId, resolveDocumentTitle, resolveTrashConfig } from "../trash.js";
 import { AuditService } from "../services/audit.service.js";
+import { readImageDimensions } from "../utils/image-dimensions.js";
 
 export class MediaController {
   private collection: string;
@@ -101,8 +102,14 @@ export class MediaController {
       prefix,
     });
 
-    const width = fileData.width || imageMetadata.width;
-    const height = fileData.height || imageMetadata.height;
+    // Storage and the image service report the size when they can. Otherwise
+    // read it from the file header, so plain S3/B2/local setups still get it.
+    const headerSize =
+      fileData.width || imageMetadata.width
+        ? undefined
+        : readImageDimensions(buffer, file.type);
+    const width = fileData.width || imageMetadata.width || headerSize?.width;
+    const height = fileData.height || imageMetadata.height || headerSize?.height;
     const aspectRatio = width && height ? width / height : undefined;
 
     // Collect custom form fields from body (e.g. alt, title, caption, sku, etc.)
@@ -254,8 +261,14 @@ export class MediaController {
       prefix,
     });
 
-    const width = fileData.width || imageMetadata.width;
-    const height = fileData.height || imageMetadata.height;
+    // Storage and the image service report the size when they can. Otherwise
+    // read it from the file header, so plain S3/B2/local setups still get it.
+    const headerSize =
+      fileData.width || imageMetadata.width
+        ? undefined
+        : readImageDimensions(buffer, file.type);
+    const width = fileData.width || imageMetadata.width || headerSize?.width;
+    const height = fileData.height || imageMetadata.height || headerSize?.height;
     const aspectRatio = width && height ? width / height : undefined;
 
     const finalFileData = {
@@ -301,7 +314,10 @@ export class MediaController {
     // Cleanup old storage file if filename changed
     if (existingDoc.filename && existingDoc.filename !== fileData.filename) {
       try {
-        await storage.delete({ filename: existingDoc.filename as string });
+        await storage.delete({
+          filename: existingDoc.filename as string,
+          mimeType: existingDoc.mimeType as string | undefined,
+        });
       } catch {}
     }
 
@@ -419,7 +435,10 @@ export class MediaController {
 
     if (storage) {
       // Delete main file
-      await storage.delete({ filename: doc.filename as string });
+      await storage.delete({
+        filename: doc.filename as string,
+        mimeType: doc.mimeType as string | undefined,
+      });
 
       // Delete all sizes
       if (doc.sizes) {
@@ -463,10 +482,36 @@ export class MediaController {
 
     let transform: ImageTransformOptions | undefined;
 
+    const requestedDynamicTransform = Boolean(
+      width || height || aspectRatio || crop || gravity || format || quality,
+    );
+
+    // With `media.restrictTransforms` on, production only serves registered
+    // presets. Anything else would let a visitor ask the storage backend for
+    // any size or format they like, one URL at a time.
+    if (
+      config.media?.restrictTransforms === true &&
+      process.env.NODE_ENV === "production"
+    ) {
+      const knownPreset = key ? config.media.presets?.[key] : undefined;
+      if ((key && !knownPreset) || (!key && requestedDynamicTransform)) {
+        return c.json(
+          {
+            error: true,
+            code: "TRANSFORM_NOT_ALLOWED",
+            message: key
+              ? `Unknown image preset "${key}".`
+              : "Custom image transformations are not allowed. Use a registered preset with ?key=name.",
+          },
+          400,
+        );
+      }
+    }
+
     // Resolve preset if key is specified
     if (key && config.media?.presets?.[key]) {
       transform = { ...config.media.presets[key] };
-    } else if (width || height || aspectRatio || crop || gravity || format || quality) {
+    } else if (requestedDynamicTransform) {
       transform = { width, height, aspectRatio, crop, gravity, format, quality };
     }
 

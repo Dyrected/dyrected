@@ -22,13 +22,31 @@ Set `DATABASE_URL` to a standard Postgres connection string, for example `postgr
 
 ## Configuration
 
-The Postgres adapter takes a single `url` option:
+The only option you need is `url`:
 
 ```ts
 postgresAdapter({ url: process.env.DATABASE_URL! })
 ```
 
-That is the whole documented surface. Connection pooling, SSL, and timeouts are controlled by your provider and the connection string itself, so tune those where your database is hosted rather than adding constructor options.
+Most connection settings belong in the connection string or at your provider, such as SSL mode and pooling. When you do need to tune the underlying [`postgres`](https://github.com/porsager/postgres) client itself, pass its options through `postgres`:
+
+```ts
+postgresAdapter({
+  url: process.env.DATABASE_URL!,
+  postgres: { max: 5, ssl: 'require' },
+})
+```
+
+### Server notices are silenced by default
+
+On startup Dyrected runs `CREATE ... IF NOT EXISTS` statements, and Postgres answers each one that already exists with a notice such as `relation "..." already exists, skipping`. These are harmless, so the adapter hides them to keep your logs readable. If you want to see them, pass your own handler:
+
+```ts
+postgresAdapter({
+  url: process.env.DATABASE_URL!,
+  postgres: { onnotice: (notice) => console.log(notice.message) },
+})
+```
 
 ## What happens on startup
 

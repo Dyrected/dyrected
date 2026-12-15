@@ -29,6 +29,9 @@ describe("projectId on collections and globals", () => {
     const app = await createDyrectedApp(
       defineConfig({
         db,
+        // The schema list is private to signed-out callers by default. This suite checks
+        // how it is filtered by project, so it opts in to the public schema.
+        exposeSchemaPublicly: true,
         collections: [
           defineCollection({
             slug: "pages",

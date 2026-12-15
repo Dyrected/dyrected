@@ -706,7 +706,7 @@ After running init:
     );
 }
 
-function buildDyrectedConfig(options: {
+export function buildDyrectedConfig(options: {
   backend: BackendMode;
   dbImport?: string;
   storageImport?: string;
@@ -737,18 +737,49 @@ function buildDyrectedConfig(options: {
 } from '@dyrected/core'
 ${options.dbImport ? `${options.dbImport}\n` : ""}${options.storageImport ? options.storageImport : ""}
 
+// ── Access ────────────────────────────────────────────────────────────────
+// A collection or global with no \`access\` rule is open to anyone who can reach
+// the API. These rules are the starting point: the public can read content,
+// and only signed-in users can change it. Loosen or tighten them per collection.
+// Use \`false\` to turn an operation off entirely.
+
+const publicRead = {
+  read: true,
+  create: 'user != null',
+  update: 'user != null',
+  delete: 'user != null',
+}
+
 // ── Admin Auth ────────────────────────────────────────────────────────────
 // Reserved collection — sole login gateway for the Dyrected dashboard.
 // Email + password are auto-managed; declare only extra fields here.
+//
+// Accounts are private: only administrators can list, create, edit or delete
+// them, and only administrators can choose a role. New accounts default to
+// \`editor\`; the first account created during setup is made an admin.
 
 const Admins = defineCollection({
   slug: '__admins',
   labels: { singular: 'Admin', plural: 'Admins' },
   auth: true,
   admin: { icon: 'Users', useAsTitle: 'name' },
+  access: {
+    read: "'admin' in user.roles",
+    create: "'admin' in user.roles",
+    update: "'admin' in user.roles",
+    delete: "'admin' in user.roles",
+  },
   fields: [
     defineTextField({ name: 'name', required: true }),
-    defineSelectField({ name: 'roles', options: ['admin', 'editor'], defaultValue: 'admin' }),
+    defineSelectField({
+      name: 'roles',
+      options: ['admin', 'editor'],
+      defaultValue: 'editor',
+      access: {
+        create: "'admin' in user.roles",
+        update: "'admin' in user.roles",
+      },
+    }),
   ],
 })
 
@@ -759,6 +790,7 @@ const Media = defineCollection({
   labels: { singular: 'Media', plural: 'Media' },
   upload: true,
   admin: { icon: 'Image', useAsTitle: 'alt' },
+  access: publicRead,
   fields: [
     defineTextField({ name: 'alt' }),
   ],
@@ -767,6 +799,7 @@ const Media = defineCollection({
 const Pages = defineCollection({
   slug: 'pages',
   labels: { singular: 'Page', plural: 'Pages' },
+  access: publicRead,
   admin: {
     icon: 'FileText',
     useAsTitle: 'title',
@@ -786,6 +819,7 @@ const Posts = defineCollection({
   slug: 'posts',
   labels: { singular: 'Post', plural: 'Posts' },
   admin: { icon: 'Newspaper', useAsTitle: 'title' },
+  access: publicRead,
   fields: [
     defineTextField({ name: 'title', required: true }),
     defineRichTextField({ name: 'content' }),
@@ -799,6 +833,7 @@ const Navigation = defineGlobal({
   slug: 'navigation',
   label: 'Navigation',
   admin: { icon: 'Menu' },
+  access: { read: true, update: 'user != null' },
   fields: [
     defineArrayField({
       name: 'menuItems',
@@ -814,6 +849,7 @@ const Settings = defineGlobal({
   slug: 'settings',
   label: 'Site Settings',
   admin: { icon: 'Settings' },
+  access: { read: true, update: 'user != null' },
   fields: [
     defineTextField({ name: 'siteName' }),
     defineRelationshipField({ name: 'logo', relationTo: 'media' }),

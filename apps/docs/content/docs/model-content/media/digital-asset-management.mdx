@@ -94,6 +94,29 @@ For projects utilizing dynamic image transformations, the Media Inspector provid
 
 These presets leverage your root `image` service configuration to serve optimized, device-appropriate assets to visitors globally.
 
+### Stopping visitors from making their own sizes
+
+By default, anyone who knows a file's URL can ask for any size or format by adding `?width=`, `?height=` or `?format=`. That is handy in development. In production it also means a visitor, or a bot, can request thousands of different variants, and if your storage bills per transformation (Cloudinary does) you pay for each one.
+
+Register the sizes your site really uses as presets, then turn on `restrictTransforms`:
+
+```ts
+export default defineConfig({
+  media: {
+    restrictTransforms: true,
+    presets: {
+      thumbnail: { width: 300, height: 300, crop: "fill", format: "webp" },
+      banner: { width: 1200, height: 400, crop: "fill", format: "webp" },
+    },
+  },
+  // ...
+});
+```
+
+Now `/media/photo.jpg?key=thumbnail` works as before. `/media/photo.jpg?width=4000` and `?key=unknown` answer `400` with the code `TRANSFORM_NOT_ALLOWED`, and the storage backend is never asked. A plain `/media/photo.jpg` with no transform still serves the original.
+
+The restriction applies only when `NODE_ENV` is `production`, so you can still experiment locally. Check your frontend first: any component that builds a `?width=` URL by hand needs to switch to a preset key before you turn this on.
+
 ## Using folders in the SDK
 
 You can also manage folders and query assets programmatically using the `@dyrected/sdk` client:

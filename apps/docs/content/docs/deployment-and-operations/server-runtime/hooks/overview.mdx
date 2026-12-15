@@ -491,7 +491,7 @@ export interface FieldAdminOnChangeHookArgs<TValue = unknown> {
 | <code>doc</code> (optional) | The targeted record / document when available. |
 | <code>docs</code> (optional) | Array of targeted records for bulk action operations. |
 | <code>user</code> (optional) | Current authenticated user. |
-| <code>setValue</code> (optional) | Imperative setter for current field or sibling fields. |
+| <code>setValue</code> (required) | Imperative setter for current field or sibling fields. |
 
 
 ## FieldAdminOptionsHook
@@ -576,6 +576,8 @@ export interface FieldAfterReadHookArgs<
   user?: AuthenticatedUser;
   /** Read-only database adapter for related lookups. */
   db: ReadonlyDatabaseAdapter;
+  /** Slug of the collection or global this document belongs to. */
+  collection?: string;
 }
 ```
 
@@ -585,6 +587,7 @@ export interface FieldAfterReadHookArgs<
 | <code>doc</code> (required) | Full document currently being returned to the caller. |
 | <code>user</code> (optional) | Authenticated user requesting the document, if any. |
 | <code>db</code> (required) | Read-only database adapter for related lookups. |
+| <code>collection</code> (optional) | Slug of the collection or global this document belongs to. |
 
 
 ## FieldBeforeChangeHook
@@ -618,6 +621,12 @@ export interface FieldBeforeChangeHookArgs<
   user?: AuthenticatedUser;
   /** Read-only database adapter for related lookups. */
   db: ReadonlyDatabaseAdapter;
+  /**
+   * Slug of the collection or global this document belongs to. Lets one shared
+   * hook behave differently per collection, for example to build a slug that
+   * is unique within `collection`.
+   */
+  collection?: string;
 }
 ```
 
@@ -628,6 +637,7 @@ export interface FieldBeforeChangeHookArgs<
 | <code>data</code> (required) | Full incoming payload being written. |
 | <code>user</code> (optional) | Authenticated user performing the write, if any. |
 | <code>db</code> (required) | Read-only database adapter for related lookups. |
+| <code>collection</code> (optional) | Slug of the collection or global this document belongs to. Lets one shared hook behave differently per collection, for example to build a slug that is unique within &#96;collection&#96;. |
 
 
 ## FieldHook

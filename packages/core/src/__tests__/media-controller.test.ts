@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Hono } from "hono";
 import { MediaController } from "../controllers/media.controller.js";
 import type { DyrectedConfig, StorageAdapter } from "../types/index.js";
@@ -129,6 +129,61 @@ describe("MediaController - Dynamic Transforms & DAM Ingestion", () => {
     expect(res.headers.get("location")).toBe("https://cdn.example.com/w_150,h_150,c_fill,f_webp/sample.jpg");
   });
 
+  describe("media.restrictTransforms", () => {
+    const originalEnv = process.env.NODE_ENV;
+    afterEach(() => {
+      process.env.NODE_ENV = originalEnv;
+    });
+
+    const restricted = () =>
+      createTestApp({
+        media: {
+          restrictTransforms: true,
+          presets: { thumbnail: { width: 150, height: 150, crop: "fill", format: "webp" } },
+        },
+      });
+
+    it("in production, serves a registered preset", async () => {
+      process.env.NODE_ENV = "production";
+      const res = await restricted().request("/api/media/sample.jpg?key=thumbnail");
+      expect(res.status).toBe(302);
+    });
+
+    it("in production, refuses a custom size or format", async () => {
+      process.env.NODE_ENV = "production";
+      const res = await restricted().request("/api/media/sample.jpg?width=4000&format=avif");
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.code).toBe("TRANSFORM_NOT_ALLOWED");
+      expect(mockStorage.getURL).not.toHaveBeenCalled();
+    });
+
+    it("in production, refuses an unknown preset key", async () => {
+      process.env.NODE_ENV = "production";
+      const res = await restricted().request("/api/media/sample.jpg?key=huge");
+      expect(res.status).toBe(400);
+      expect((await res.json()).message).toContain("huge");
+    });
+
+    it("in production, still serves the original file with no transform", async () => {
+      process.env.NODE_ENV = "production";
+      const res = await restricted().request("/api/media/sample.jpg");
+      expect(res.status).not.toBe(400);
+    });
+
+    it("outside production, allows custom transforms so development is unchanged", async () => {
+      process.env.NODE_ENV = "development";
+      const res = await restricted().request("/api/media/sample.jpg?width=400");
+      expect(res.status).toBe(302);
+    });
+
+    it("is off by default: production still allows custom transforms", async () => {
+      process.env.NODE_ENV = "production";
+      const res = await createTestApp().request("/api/media/sample.jpg?width=400");
+      expect(res.status).toBe(302);
+    });
+  });
+
   it("filters assets by folderId in list queries", async () => {
     const app = createTestApp();
     const res = await app.request("/api/media?folderId=folder-summer-2026");
@@ -176,5 +231,39 @@ describe("MediaController - Dynamic Transforms & DAM Ingestion", () => {
       })
     );
     expect(mockDb.create).not.toHaveBeenCalled();
+  });
+
+  it("reads width and height from the file when neither storage nor an image service reports them", async () => {
+    // Storage such as S3, B2 or local disk returns no dimensions.
+    (mockStorage.upload as any).mockImplementationOnce(async ({ filename, mimeType }: any) => ({
+      filename,
+      filesize: 64,
+      mimeType,
+      url: `https://cdn.example.com/${filename}`,
+    }));
+
+    // PNG signature + IHDR for a 640×480 image.
+    const header = Buffer.from(
+      "89504e470d0a1a0a0000000d4948445200000280000001e008020000000000000000",
+      "hex",
+    );
+    const formData = new FormData();
+    formData.append("file", new File([header], "photo.png", { type: "image/png" }));
+
+    const res = await createTestApp().request("/api/media", {
+      method: "POST",
+      body: formData,
+    });
+
+    expect(res.status).toBe(201);
+    expect(mockDb.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          width: 640,
+          height: 480,
+          aspectRatio: 640 / 480,
+        }),
+      }),
+    );
   });
 });

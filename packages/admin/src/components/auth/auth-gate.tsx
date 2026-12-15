@@ -191,6 +191,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <FirstUserPage
         collectionSlug={authCollection.slug}
+        setupTokenRequired={initData.setupTokenRequired === true}
         onComplete={(data: unknown) => {
           const token = readToken(data);
           if (!token) return;

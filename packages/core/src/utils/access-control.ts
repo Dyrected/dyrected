@@ -229,6 +229,35 @@ export async function applyFieldReadAccess(
   return result;
 }
 
+/**
+ * Names of the top-level fields present in `before` that are missing from
+ * `after`. Used right after {@link applyFieldWriteAccess} to report which
+ * fields a caller sent but was not allowed to write.
+ */
+export function droppedFieldNames(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): string[] {
+  if (!before || typeof before !== "object") return [];
+  return Object.keys(before).filter((key) => !(key in (after ?? {})));
+}
+
+/**
+ * Tells the caller which fields of their request were ignored because field
+ * access did not let them write them, via the `x-dyrected-ignored-fields`
+ * header (a comma-separated list). Sends nothing when no field was dropped.
+ *
+ * A header, not a body property, so a document is never polluted and a field
+ * that happens to be called `ignoredFields` cannot clash with it.
+ */
+export function setIgnoredFieldsHeader(
+  c: { header: (name: string, value: string) => void },
+  names: string[],
+): void {
+  if (names.length === 0) return;
+  c.header("x-dyrected-ignored-fields", names.join(","));
+}
+
 export async function applyFieldWriteAccess(
   context: FieldAccessContext,
   data: Record<string, unknown>,
