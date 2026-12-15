@@ -3,7 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import type { DyrectedContext } from "../app.js";
 import type { DyrectedConfig } from "../types/index.js";
 import { AIAgent } from "../services/ai.service.js";
-import { resolveAuthorizedSiteId, isSiteAuthorized } from "../utils/tenant.js";
+import { resolveAuthorizedSiteId, isSiteAuthorized, readTenantIdHeader } from "../utils/tenant.js";
 import { mergeDynamicConfig } from "../utils/block-references.js";
 import { resolveTrashConfig, softDeleteDocument, restoreDocument } from "../trash.js";
 import { resolveCollectionAccess } from "../utils/access-control.js";
@@ -384,7 +384,7 @@ export class AIController {
                   policy,
                   data: action.proposedData || {},
                   user: user as any,
-                  selectedWorkspace: projectId,
+                  selectedTenant: readTenantIdHeader(c.req),
                 })
               : checkTenantOnUpdate({
                   policy,

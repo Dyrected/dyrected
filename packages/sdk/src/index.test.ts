@@ -333,3 +333,39 @@ describe('DyrectedClient', () => {
   });
 });
 
+
+describe('DyrectedClient project and tenant headers', () => {
+  const make = (config: Record<string, unknown>) =>
+    new DyrectedClient({ baseUrl: 'http://api.test', fetch: vi.fn() as any, ...config });
+
+  it('sends the project under both header names', () => {
+    const headers = make({ projectId: 'acme' }).getAuthHeaders();
+    expect(headers['x-project-id']).toBe('acme');
+    expect(headers['x-site-id']).toBe('acme');
+  });
+
+  it('still accepts siteId as an alias for projectId', () => {
+    const headers = make({ siteId: 'legacy' }).getAuthHeaders();
+    expect(headers['x-project-id']).toBe('legacy');
+    expect(headers['x-site-id']).toBe('legacy');
+  });
+
+  it('prefers projectId when both are set', () => {
+    const headers = make({ projectId: 'new', siteId: 'old' }).getAuthHeaders();
+    expect(headers['x-project-id']).toBe('new');
+    expect(headers['x-site-id']).toBe('new');
+  });
+
+  it('sends the tenant in its own header, never as the project', () => {
+    const headers = make({ tenantId: 'globex' }).getAuthHeaders();
+    expect(headers['x-tenant-id']).toBe('globex');
+    expect(headers['x-project-id']).toBeUndefined();
+    expect(headers['x-site-id']).toBeUndefined();
+  });
+
+  it('sends no project or tenant headers when none is set', () => {
+    const headers = make({}).getAuthHeaders();
+    expect(headers['x-project-id']).toBeUndefined();
+    expect(headers['x-tenant-id']).toBeUndefined();
+  });
+});

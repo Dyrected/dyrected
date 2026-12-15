@@ -7,7 +7,11 @@ import { Callout } from 'fumadocs-ui/components/callout';
 
 When you operate a single Dyrected deployment that powers multiple distinct client websites, regional portals, or sub-brands, you often need separate collections or globals per site alongside shared content.
 
-Dyrected enables this with the `siteId` property on collections and globals, paired with the `X-Site-Id` HTTP header and server-side anti-spoofing verification.
+Dyrected enables this with the `siteId` property on collections and globals, paired with the `X-Project-Id` HTTP header and server-side anti-spoofing verification.
+
+<Callout type="info">
+`X-Project-Id` and `X-Site-Id` are the same header under two names, and both are accepted. A site is now called a project. If a request sends both, `X-Project-Id` wins. Examples on this page use `X-Site-Id`; replace it with `X-Project-Id` in new code.
+</Callout>
 
 ---
 

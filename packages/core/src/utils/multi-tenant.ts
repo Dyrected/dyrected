@@ -63,19 +63,19 @@ function sameTenant(a: unknown, b: unknown): boolean {
  * - Signed-in users in a normal role get their own tenant stamped on the
  *   record. A different tenant in the payload is rejected, never overwritten.
  * - Cross-tenant roles may name a tenant explicitly; when they do not, the
- *   workspace selected in the admin (`X-Site-Id`) is used. With neither, the
+ *   tenant selected in the admin (`X-Tenant-Id`) is used. With neither, the
  *   create is rejected rather than saved without an owner.
  * - Requests with no signed-in user (public forms, API keys) are left to the
  *   collection's access rules, because there is no tenant to derive.
  *
- * @param selectedWorkspace The workspace selected for the request, or
+ * @param selectedTenant The tenant selected for the request (`X-Tenant-Id`), or
  *   `undefined`/`"default"` when none is.
  */
 export function applyTenantOnCreate(args: {
   policy: TenantPolicy;
   data: Record<string, unknown>;
   user: AuthenticatedUser | undefined;
-  selectedWorkspace?: string;
+  selectedTenant?: string;
 }): TenantWriteResult {
   const { policy, data, user } = args;
   if (!user) return { ok: true, data };
@@ -84,15 +84,15 @@ export function applyTenantOnCreate(args: {
 
   if (isCrossTenantUser(user, policy)) {
     if (!isBlank(submitted)) return { ok: true, data };
-    const workspace = args.selectedWorkspace;
-    if (!workspace || workspace === "default") {
+    const tenant = args.selectedTenant;
+    if (!tenant) {
       return {
         ok: false,
         status: 400,
-        message: `Choose a workspace before creating this record, or send "${policy.tenantField}" explicitly.`,
+        message: `Choose a tenant before creating this record, or send "${policy.tenantField}" explicitly.`,
       };
     }
-    return { ok: true, data: { ...data, [policy.tenantField]: workspace } };
+    return { ok: true, data: { ...data, [policy.tenantField]: tenant } };
   }
 
   const own = user[policy.userTenantField];

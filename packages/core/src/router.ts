@@ -37,14 +37,14 @@ import {
 } from "./utils/declarative-hooks.js";
 import { getConfigLogger, getRequestLogger } from "./observability.js";
 import { HTTPException } from "hono/http-exception";
-import { getAllowedSitesForUser, resolveAuthorizedSiteId } from "./utils/tenant.js";
+import { getAllowedSitesForUser, readProjectIdHeader, resolveAuthorizedSiteId } from "./utils/tenant.js";
 import { EMAIL_NOT_CONFIGURED_MESSAGE, sendEmail } from "./services/email.service.js";
 
 const SERIALIZED_ADMIN_HOOK_PREFIX = "__dyrected_fn__:";
 
 function getAuthorizedSiteIdSafe(c: any): { siteId?: string; errorResponse?: any } {
   try {
-    const hasSiteHeader = Boolean(c.req.header("X-Site-Id") || c.get("siteId"));
+    const hasSiteHeader = Boolean(readProjectIdHeader(c.req) || c.get("siteId"));
     const allowedSites = getAllowedSitesForUser(c.get("user"), c.get("authTokenPayload"));
     if (hasSiteHeader || (allowedSites && allowedSites.length > 0)) {
       return { siteId: resolveAuthorizedSiteId(c) };

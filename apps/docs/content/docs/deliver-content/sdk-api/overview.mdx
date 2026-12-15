@@ -236,7 +236,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 | --- | --- |
 | <code>setToken</code> (required) | Update the Authorization header with a Bearer token. Call this after a successful login. |
 | <code>clearToken</code> (required) | Remove the Authorization header. Call this after logout. |
-| <code>getAuthHeaders</code> (required) | Returns the headers needed to authenticate raw &#96;fetch()&#96; calls made outside the SDK client (e.g. streaming endpoints, dynamic options).  Includes the Authorization bearer token (if set), x-api-key, and x-site-id. |
+| <code>getAuthHeaders</code> (required) | Returns the headers needed to authenticate raw &#96;fetch()&#96; calls made outside the SDK client (e.g. streaming endpoints, dynamic options).  Includes the Authorization bearer token (if set), x-api-key, the project headers and x-tenant-id. |
 | <code>getBaseUrl</code> (required) |  |
 | <code>getSchemas</code> (required) |  |
 | <code>getAdminAuthConfig</code> (required) |  |
@@ -283,7 +283,23 @@ Exported interface from @dyrected/sdk.
 export interface DyrectedClientConfig {
   baseUrl: string;
   apiKey?: string;
+  /**
+   * The project (the isolated data set) every request is for. Sent as the
+   * `X-Project-Id` header. Leave it out when the API key or the address
+   * already identifies the project.
+   */
+  projectId?: string;
+  /**
+   * Alias for {@link DyrectedClientConfig.projectId}, kept so existing code
+   * keeps working. When both are set, `projectId` wins.
+   */
   siteId?: string;
+  /**
+   * The tenant a cross-tenant role is acting as inside the project. Sent as
+   * the `X-Tenant-Id` header. Only used by apps that set `admin.multiTenant`;
+   * people confined to one tenant never need it.
+   */
+  tenantId?: string;
   headers?: Record<string, string>;
   fetch?: typeof fetch;
   /**
@@ -303,7 +319,9 @@ export interface DyrectedClientConfig {
 | --- | --- |
 | <code>baseUrl</code> (required) |  |
 | <code>apiKey</code> (optional) |  |
-| <code>siteId</code> (optional) |  |
+| <code>projectId</code> (optional) | The project (the isolated data set) every request is for. Sent as the &#96;X-Project-Id&#96; header. Leave it out when the API key or the address already identifies the project. |
+| <code>siteId</code> (optional) | Alias for &#96;DyrectedClientConfig.projectId&#96;, kept so existing code keeps working. When both are set, &#96;projectId&#96; wins. |
+| <code>tenantId</code> (optional) | The tenant a cross-tenant role is acting as inside the project. Sent as the &#96;X-Tenant-Id&#96; header. Only used by apps that set &#96;admin.multiTenant&#96;; people confined to one tenant never need it. |
 | <code>headers</code> (optional) |  |
 | <code>fetch</code> (optional) |  |
 | <code>onAuthError</code> (optional) | Callback invoked when a 401 Unauthorized response is returned from an authenticated endpoint. |

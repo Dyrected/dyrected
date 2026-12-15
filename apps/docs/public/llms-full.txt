@@ -852,7 +852,8 @@ Depending on your access rules, requests carry a site API key, a user JWT, and â
 |---|---|---|
 | Site API key | `x-api-key` | Trusted server-to-server access |
 | User JWT | `Authorization: Bearer â€¦` | User-scoped and admin operations |
-| Site ID | `x-site-id` | Cloud tenant selection |
+| Project ID | `x-project-id` (alias `x-site-id`) | Choosing the project in Cloud or a header-scoped app |
+| Tenant ID | `x-tenant-id` | A cross-tenant role choosing which tenant it acts as (`admin.multiTenant`) |
 
 An endpoint is public only when its access rule allows the operation.
 
@@ -1831,7 +1832,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 | --- | --- |
 | <code>setToken</code> (required) | Update the Authorization header with a Bearer token. Call this after a successful login. |
 | <code>clearToken</code> (required) | Remove the Authorization header. Call this after logout. |
-| <code>getAuthHeaders</code> (required) | Returns the headers needed to authenticate raw &#96;fetch()&#96; calls made outside the SDK client (e.g. streaming endpoints, dynamic options).  Includes the Authorization bearer token (if set), x-api-key, and x-site-id. |
+| <code>getAuthHeaders</code> (required) | Returns the headers needed to authenticate raw &#96;fetch()&#96; calls made outside the SDK client (e.g. streaming endpoints, dynamic options).  Includes the Authorization bearer token (if set), x-api-key, the project headers and x-tenant-id. |
 | <code>getBaseUrl</code> (required) |  |
 | <code>getSchemas</code> (required) |  |
 | <code>getAdminAuthConfig</code> (required) |  |
@@ -1878,7 +1879,23 @@ Exported interface from @dyrected/sdk.
 export interface DyrectedClientConfig {
   baseUrl: string;
   apiKey?: string;
+  /**
+   * The project (the isolated data set) every request is for. Sent as the
+   * `X-Project-Id` header. Leave it out when the API key or the address
+   * already identifies the project.
+   */
+  projectId?: string;
+  /**
+   * Alias for {@link DyrectedClientConfig.projectId}, kept so existing code
+   * keeps working. When both are set, `projectId` wins.
+   */
   siteId?: string;
+  /**
+   * The tenant a cross-tenant role is acting as inside the project. Sent as
+   * the `X-Tenant-Id` header. Only used by apps that set `admin.multiTenant`;
+   * people confined to one tenant never need it.
+   */
+  tenantId?: string;
   headers?: Record<string, string>;
   fetch?: typeof fetch;
   /**
@@ -1898,7 +1915,9 @@ export interface DyrectedClientConfig {
 | --- | --- |
 | <code>baseUrl</code> (required) |  |
 | <code>apiKey</code> (optional) |  |
-| <code>siteId</code> (optional) |  |
+| <code>projectId</code> (optional) | The project (the isolated data set) every request is for. Sent as the &#96;X-Project-Id&#96; header. Leave it out when the API key or the address already identifies the project. |
+| <code>siteId</code> (optional) | Alias for &#96;DyrectedClientConfig.projectId&#96;, kept so existing code keeps working. When both are set, &#96;projectId&#96; wins. |
+| <code>tenantId</code> (optional) | The tenant a cross-tenant role is acting as inside the project. Sent as the &#96;X-Tenant-Id&#96; header. Only used by apps that set &#96;admin.multiTenant&#96;; people confined to one tenant never need it. |
 | <code>headers</code> (optional) |  |
 | <code>fetch</code> (optional) |  |
 | <code>onAuthError</code> (optional) | Callback invoked when a 401 Unauthorized response is returned from an authenticated endpoint. |
@@ -33904,7 +33923,8 @@ Depending on your access rules, requests carry a site API key, a user JWT, and â
 |---|---|---|
 | Site API key | `x-api-key` | Trusted server-to-server access |
 | User JWT | `Authorization: Bearer â€¦` | User-scoped and admin operations |
-| Site ID | `x-site-id` | Cloud tenant selection |
+| Project ID | `x-project-id` (alias `x-site-id`) | Choosing the project in Cloud or a header-scoped app |
+| Tenant ID | `x-tenant-id` | A cross-tenant role choosing which tenant it acts as (`admin.multiTenant`) |
 
 An endpoint is public only when its access rule allows the operation.
 
@@ -34883,7 +34903,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 | --- | --- |
 | <code>setToken</code> (required) | Update the Authorization header with a Bearer token. Call this after a successful login. |
 | <code>clearToken</code> (required) | Remove the Authorization header. Call this after logout. |
-| <code>getAuthHeaders</code> (required) | Returns the headers needed to authenticate raw &#96;fetch()&#96; calls made outside the SDK client (e.g. streaming endpoints, dynamic options).  Includes the Authorization bearer token (if set), x-api-key, and x-site-id. |
+| <code>getAuthHeaders</code> (required) | Returns the headers needed to authenticate raw &#96;fetch()&#96; calls made outside the SDK client (e.g. streaming endpoints, dynamic options).  Includes the Authorization bearer token (if set), x-api-key, the project headers and x-tenant-id. |
 | <code>getBaseUrl</code> (required) |  |
 | <code>getSchemas</code> (required) |  |
 | <code>getAdminAuthConfig</code> (required) |  |
@@ -34930,7 +34950,23 @@ Exported interface from @dyrected/sdk.
 export interface DyrectedClientConfig {
   baseUrl: string;
   apiKey?: string;
+  /**
+   * The project (the isolated data set) every request is for. Sent as the
+   * `X-Project-Id` header. Leave it out when the API key or the address
+   * already identifies the project.
+   */
+  projectId?: string;
+  /**
+   * Alias for {@link DyrectedClientConfig.projectId}, kept so existing code
+   * keeps working. When both are set, `projectId` wins.
+   */
   siteId?: string;
+  /**
+   * The tenant a cross-tenant role is acting as inside the project. Sent as
+   * the `X-Tenant-Id` header. Only used by apps that set `admin.multiTenant`;
+   * people confined to one tenant never need it.
+   */
+  tenantId?: string;
   headers?: Record<string, string>;
   fetch?: typeof fetch;
   /**
@@ -34950,7 +34986,9 @@ export interface DyrectedClientConfig {
 | --- | --- |
 | <code>baseUrl</code> (required) |  |
 | <code>apiKey</code> (optional) |  |
-| <code>siteId</code> (optional) |  |
+| <code>projectId</code> (optional) | The project (the isolated data set) every request is for. Sent as the &#96;X-Project-Id&#96; header. Leave it out when the API key or the address already identifies the project. |
+| <code>siteId</code> (optional) | Alias for &#96;DyrectedClientConfig.projectId&#96;, kept so existing code keeps working. When both are set, &#96;projectId&#96; wins. |
+| <code>tenantId</code> (optional) | The tenant a cross-tenant role is acting as inside the project. Sent as the &#96;X-Tenant-Id&#96; header. Only used by apps that set &#96;admin.multiTenant&#96;; people confined to one tenant never need it. |
 | <code>headers</code> (optional) |  |
 | <code>fetch</code> (optional) |  |
 | <code>onAuthError</code> (optional) | Callback invoked when a 401 Unauthorized response is returned from an authenticated endpoint. |
@@ -39736,7 +39774,11 @@ Canonical URL: https://docs.dyrected.com/docs/self-hosted/deployment-and-operati
 
 When you operate a single Dyrected deployment that powers multiple distinct client websites, regional portals, or sub-brands, you often need separate collections or globals per site alongside shared content.
 
-Dyrected enables this with the `siteId` property on collections and globals, paired with the `X-Site-Id` HTTP header and server-side anti-spoofing verification.
+Dyrected enables this with the `siteId` property on collections and globals, paired with the `X-Project-Id` HTTP header and server-side anti-spoofing verification.
+
+<Callout type="info">
+`X-Project-Id` and `X-Site-Id` are the same header under two names, and both are accepted. A site is now called a project. If a request sends both, `X-Project-Id` wins. Examples on this page use `X-Site-Id`; replace it with `X-Project-Id` in new code.
+</Callout>
 
 ---
 
@@ -40084,7 +40126,7 @@ In row-level multi-tenancy, every tenant shares the same collections and tables.
 
 By the end of this page, an editor at one organization will be able to create records that are always stamped with their own organization, and nobody can create or move a record into someone else's.
 
-This is the recommended default for B2B SaaS apps, member portals and team workspaces.
+This is the recommended default for B2B SaaS apps, member portals and team accounts.
 
 ---
 
@@ -40122,7 +40164,7 @@ export default defineConfig({
 | Option | Required | What it does |
 |---|---|---|
 | `tenantField` | Yes | The field on each collection that stores the owning tenant. |
-| `userTenantField` | No | The property on the signed-in user that holds their tenant. Defaults to `tenantField`. Set it if your user records use a different name, for example `"workspaceId"`. |
+| `userTenantField` | No | The property on the signed-in user that holds their tenant. Defaults to `tenantField`. Set it if your user records use a different name, for example `"companyId"`. |
 | `crossTenantRoles` | No | Roles allowed to work across tenants, for example `["superadmin"]`. Defaults to none. |
 
 The rule applies to every collection that declares a field named `tenantField`. A collection without it, such as a shared `plans` or `categories` collection, is left alone.
@@ -40204,7 +40246,7 @@ export default defineConfig({
 You don't need a `beforeChange` hook to fill in `tenantId`, and the field doesn't need to be `required`: Dyrected stamps it on the server before your access rules and validation run.
 
 <Callout>
-The value stored in the tenant field has to match the identifier the admin's workspace switcher uses for that workspace: its `slug` if it has one, otherwise its `id`. That is how "the selected workspace" turns into a tenant value.
+The value stored in the tenant field has to match the identifier the admin's tenant switcher uses for that tenant: its `slug` if it has one, otherwise its `id`. That is how "the selected tenant" turns into a tenant value.
 </Callout>
 
 ---
@@ -40220,11 +40262,29 @@ The value stored in the tenant field has to match the identifier the admin's wor
 | A normal user | A different tenant | **`403`**. The request is rejected, never silently overwritten. |
 | A normal user with no tenant on their account | Anything | **`403`**. |
 | A cross-tenant role | A tenant | Accepted as sent. |
-| A cross-tenant role | No tenant, workspace selected | The selected workspace (the `X-Site-Id` header) is stamped. |
-| A cross-tenant role | No tenant, no workspace selected | **`400`** asking them to choose a workspace. |
+| A cross-tenant role | No tenant, tenant selected | The selected tenant (the `X-Tenant-Id` header) is stamped. |
+| A cross-tenant role | No tenant, no tenant selected | **`400`** asking them to choose a tenant. |
 | No signed-in user (a public form, an API key) | Anything | Passed through, so your `access.create` rule decides. |
 
 Tenant ids are compared as strings, so `7` and `"7"` count as the same tenant.
+
+### Which header names the tenant
+
+Two headers can be on a request, and they mean different things:
+
+| Header | Names | Used by |
+|---|---|---|
+| `X-Project-Id` (or its alias `X-Site-Id`) | The project, the isolated data set the request is for | [Header-scoped projects](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped) |
+| `X-Tenant-Id` | The tenant a cross-tenant role is acting as inside the project | `admin.multiTenant` |
+
+The server never reads the tenant from the project headers. A superadmin who sends only `X-Project-Id` still gets the `400` above when they create a record, so a project id can never be stamped as a tenant by accident. The admin's tenant switcher sets `X-Tenant-Id` for you. From code, pass `tenantId` to the SDK client:
+
+```ts
+const client = createClient({
+  baseUrl: "https://cms.example.com",
+  tenantId: "globex",
+});
+```
 
 The same check runs on direct creates, media uploads (before anything is stored), CSV import, and AI-proposed creates once an editor approves them.
 
@@ -40242,15 +40302,15 @@ If your own front end sends the wrong tenant, you want to hear about it. Overwri
 
 Once `admin.multiTenant` is set, the admin matches the server:
 
-- **Create form:** the tenant field is hidden for normal users, because the server fills it in. Cross-tenant roles keep it, and can leave it empty to use the selected workspace.
+- **Create form:** the tenant field is hidden for normal users, because the server fills it in. Cross-tenant roles keep it, and can leave it empty to use the selected tenant.
 - **Edit form:** the tenant field is read-only for normal users. Cross-tenant roles can change it.
-- **Workspace filter:** cross-tenant roles get a workspace button in the table toolbar, showing only the selected workspace by default. Click it to switch to **All workspaces**.
-- **Bulk actions:** if a selection includes records outside the selected workspace (possible under **All workspaces**), the action bar says how many.
-- **Workspace switcher:** appears for multi-tenant installs. Its menu also has **Sync schema**, which refetches the schema for the current workspace.
-- **Sidebar:** collections that belong to one workspace (set with `siteId`) show a small workspace label. Shared collections keep their share icon.
+- **Tenant filter:** cross-tenant roles get a tenant button in the table toolbar, showing only the selected tenant by default. Click it to switch to **All terkspaces**.
+- **Bulk actions:** if a selection includes records outside the selected tenant (possible under **All tenants**), the action bar says how many.
+- **Tenant switcher:** appears for cross-tenant roles. Its menu picks the tenant they are acting as, and also has **Sync schema**, which refetches the schema.
+- **Sidebar:** collections that belong to one project (set with `siteId`) show a small project label. Shared collections keep their share icon.
 
 <Callout>
-The workspace filter appears in the table, cards, kanban and custom layouts. The calendar and spreadsheet layouts don't have it yet.
+The tenant filter appears in the table, cards, kanban and custom layouts. The calendar and spreadsheet layouts don't have it yet.
 </Callout>
 
 ---
