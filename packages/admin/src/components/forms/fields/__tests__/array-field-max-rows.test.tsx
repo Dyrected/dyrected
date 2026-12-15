@@ -1,4 +1,3 @@
-import React from "react"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { useForm, type FieldValues } from "react-hook-form"
@@ -42,7 +41,7 @@ function Harness({ rows, extra }: { rows: number; extra: Record<string, unknown>
       schema={schema}
       basePath="links"
       control={control}
-      renderField={(field: { name: string }) => <span>{field.name}</span>}
+      renderField={(field) => <span>{field.name}</span>}
     />
   )
 }
