@@ -79,6 +79,14 @@ export const LEGACY_SITE_ID_HEADER = "X-Site-Id";
  */
 export const TENANT_ID_HEADER = "X-Tenant-Id";
 
+/**
+ * The project a collection or global belongs to: `projectId`, or `siteId` (its
+ * original name) when only that is set. When both are set, `projectId` wins.
+ */
+export function resolveProjectId(item: { projectId?: string; siteId?: string }): string | undefined {
+  return item.projectId ?? item.siteId;
+}
+
 type HeaderReader = { header(name: string): string | undefined } | undefined;
 
 /**

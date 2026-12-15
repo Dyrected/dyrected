@@ -12,14 +12,14 @@ import { AdminStandalone } from "./index";
 
 const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 const apiKey = import.meta.env.VITE_API_KEY ?? "";
-const siteId = import.meta.env.VITE_SITE_ID ?? undefined;
+const projectId = import.meta.env.VITE_PROJECT_ID ?? import.meta.env.VITE_SITE_ID ?? undefined;
 
 export default function App() {
   return (
     <AdminStandalone
       baseUrl={apiUrl}
       apiKey={apiKey}
-      siteId={siteId}
+      projectId={projectId}
     />
   );
 }

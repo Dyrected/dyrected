@@ -50,7 +50,7 @@ import { getRequestLogger } from "../observability.js";
 import { evaluateDetailComputed } from "../detail.js";
 import { RAGService } from "../services/rag/rag.service.js";
 import { HTTPException } from "hono/http-exception";
-import { getAllowedSitesForUser, readProjectIdHeader, readTenantIdHeader, resolveAuthorizedSiteId } from "../utils/tenant.js";
+import { getAllowedSitesForUser, readProjectIdHeader, readTenantIdHeader, resolveAuthorizedSiteId, resolveProjectId } from "../utils/tenant.js";
 import { invalidWhereBody, parseRequestWhere } from "../utils/request-where.js";
 import { stripAuthSecrets } from "../utils/auth-secrets.js";
 import {
@@ -85,8 +85,9 @@ export class CollectionController {
       throw err;
     }
 
-    if (this.collection.siteId && !this.collection.shared) {
-      if (!siteId || this.collection.siteId !== siteId) {
+    const collectionProject = resolveProjectId(this.collection);
+    if (collectionProject && !this.collection.shared) {
+      if (!siteId || collectionProject !== siteId) {
         return {
           ok: false,
           response: c.json(

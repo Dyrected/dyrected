@@ -215,20 +215,26 @@ export interface CollectionConfig<TDoc extends object = Record<string, unknown>>
   slug: string;
 
   /**
-   * Restricts this collection to one specific site in a multi-tenant setup.
+   * Restricts this collection to one specific project in a multi-tenant setup.
    *
-   * Use this when the collection should belong to a single site rather than
+   * Use this when the collection should belong to a single project rather than
    * the whole installation. When set, only requests bearing a matching
-   * `X-Site-Id` header can access it.
+   * `X-Project-Id` header (or its alias `X-Site-Id`) can access it.
+   */
+  projectId?: string;
+
+  /**
+   * Alias for {@link CollectionConfig.projectId}, kept so existing configs keep
+   * working. When both are set, `projectId` wins.
    */
   siteId?: string;
 
   /**
-   * If `true`, this collection is shared across all sites in a multi-tenant
-   * setup and accessible regardless of the `X-Site-Id` header.
+   * If `true`, this collection is shared across all projects in a multi-tenant
+   * setup and accessible regardless of the `X-Project-Id` header.
    *
-   * Use this for content that should stay common across sites, such as shared
-   * taxonomies, reusable assets, or centrally managed reference data.
+   * Use this for content that should stay common across projects, such as
+   * shared taxonomies, reusable assets, or centrally managed reference data.
    */
   shared?: boolean;
 
@@ -771,11 +777,21 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
    */
   slug: string;
 
-  /** Restricts this global to a specific site in a multi-tenant deployment. */
+  /**
+   * Restricts this global to a specific project in a multi-tenant deployment.
+   * Only requests bearing a matching `X-Project-Id` header (or its alias
+   * `X-Site-Id`) can access it.
+   */
+  projectId?: string;
+
+  /**
+   * Alias for {@link GlobalConfig.projectId}, kept so existing configs keep
+   * working. When both are set, `projectId` wins.
+   */
   siteId?: string;
 
   /**
-   * If `true`, this global is shared across all sites in a multi-tenant
+   * If `true`, this global is shared across all projects in a multi-tenant
    * deployment.
    */
   shared?: boolean;

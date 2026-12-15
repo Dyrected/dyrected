@@ -7,10 +7,10 @@ import { Callout } from 'fumadocs-ui/components/callout';
 
 When you operate a single Dyrected deployment that powers multiple distinct client websites, regional portals, or sub-brands, you often need separate collections or globals per site alongside shared content.
 
-Dyrected enables this with the `siteId` property on collections and globals, paired with the `X-Project-Id` HTTP header and server-side anti-spoofing verification.
+Dyrected enables this with the `projectId` property on collections and globals, paired with the `X-Project-Id` HTTP header and server-side anti-spoofing verification.
 
 <Callout type="info">
-`X-Project-Id` and `X-Site-Id` are the same header under two names, and both are accepted. A site is now called a project. If a request sends both, `X-Project-Id` wins. Examples on this page use `X-Site-Id`; replace it with `X-Project-Id` in new code.
+`X-Project-Id` and `X-Site-Id` are the same header under two names, and both are accepted. A site is now called a project. If a request sends both, `X-Project-Id` wins. The same goes for `siteId` on a collection or global, which is an alias for `projectId` (`projectId` wins if both are set). Examples on this page use `X-Site-Id` in headers; use `X-Project-Id` in new code.
 </Callout>
 
 ---
@@ -18,8 +18,8 @@ Dyrected enables this with the `siteId` property on collections and globals, pai
 ## Mental Model
 
 In header-scoped multi-tenancy:
-- **Site-Specific Collections & Globals:** Tagged with `siteId: "site-a"`. Only accessible when requests provide `X-Site-Id: site-a`.
-- **Shared Collections & Globals:** Omit `siteId`. Accessible across all sites.
+- **Project-Specific Collections & Globals:** Tagged with `projectId: "site-a"`. Only accessible when requests provide `X-Site-Id: site-a`.
+- **Shared Collections & Globals:** Omit `projectId`. Accessible across all sites.
 - **Client Requests:** Frontend applications or API consumers send the `X-Site-Id` HTTP header to declare their target site.
 - **Security & Anti-Spoofing:** Authenticated users have an `allowedSites` list. If a user attempts to send an `X-Site-Id` they are not permitted to access, Dyrected immediately rejects the request with `403 Forbidden`.
 
@@ -79,7 +79,7 @@ export default defineConfig({
     // 3. Articles collection exclusive to Brand US
     {
       slug: "articles",
-      siteId: "brand-us",
+      projectId: "brand-us",
       fields: [
         defineTextField({
           name: "title",
@@ -96,7 +96,7 @@ export default defineConfig({
     // 4. Articles collection exclusive to Brand EU
     {
       slug: "articles",
-      siteId: "brand-eu",
+      projectId: "brand-eu",
       fields: [
         defineTextField({
           name: "title",
@@ -115,7 +115,7 @@ export default defineConfig({
     // Site-specific navigation global for Brand US
     {
       slug: "site-navigation",
-      siteId: "brand-us",
+      projectId: "brand-us",
       fields: [
         defineTextField({
           name: "logoUrl",
@@ -131,7 +131,7 @@ export default defineConfig({
     // Site-specific navigation global for Brand EU
     {
       slug: "site-navigation",
-      siteId: "brand-eu",
+      projectId: "brand-eu",
       fields: [
         defineTextField({
           name: "logoUrl",

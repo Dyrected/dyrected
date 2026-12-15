@@ -34,6 +34,8 @@ done
 | `admin-multi-tenancy` | core, admin | minor | #27 | `admin.multiTenant`: server stamps and guards the tenant on writes; admin hides the field, adds the tenant filter, bulk warning, Sync schema; fixes AI approve/reject for users with `allowedSites` |
 | `populate-respects-read-access` | core | patch | #29 | Populated relationships follow the related collection's `access.read` and field read rules |
 | `site-access-require-assignment` | core | minor | #30 | `projectAssignment.requireAssignment`: users with no site list are refused once a request names a site; the audit view checks `X-Site-Id` |
+| `project-and-tenant-headers` | core, sdk, admin | minor | #39 | `X-Project-Id` (alias `X-Site-Id`) names the project, `X-Tenant-Id` names the tenant; SDK `projectId`/`tenantId`; the admin switcher picks the tenant |
+| `project-id-alias` | core, sdk, admin, cli | minor | this PR | `projectId` accepted wherever `siteId` named a project: collection and global config, admin props, CLI flags |
 | `ai-proposals-respect-tenant-access` | core, db-sqlite | patch | #31 | Approved AI proposals can no longer edit or delete another tenant's record; SQLite binds dates as ISO strings |
 | `postgres-mysql-numbers-and-dates` | db-postgres, db-mysql | patch | #32 | Promoted `number` fields come back as numbers; MySQL `createdAt` and `updatedAt` come back as UTC |
 | `trash-works-with-tenant-filters` | core | patch | #33 | The trash works for collections whose `access.delete` is a tenant filter; empty trash purges only the caller's entries |

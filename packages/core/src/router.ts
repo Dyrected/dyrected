@@ -37,7 +37,7 @@ import {
 } from "./utils/declarative-hooks.js";
 import { getConfigLogger, getRequestLogger } from "./observability.js";
 import { HTTPException } from "hono/http-exception";
-import { getAllowedSitesForUser, readProjectIdHeader, resolveAuthorizedSiteId } from "./utils/tenant.js";
+import { getAllowedSitesForUser, readProjectIdHeader, resolveAuthorizedSiteId, resolveProjectId } from "./utils/tenant.js";
 import { EMAIL_NOT_CONFIGURED_MESSAGE, sendEmail } from "./services/email.service.js";
 
 const SERIALIZED_ADMIN_HOOK_PREFIX = "__dyrected_fn__:";
@@ -358,12 +358,13 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
 
     const filteredCollections = await Promise.all(
       collections
-        .filter((col) => !INTERNAL_SYSTEM_COLLECTIONS.has(col.slug) && (!siteId || col.shared || !col.siteId || col.siteId === siteId))
+        .filter((col) => !INTERNAL_SYSTEM_COLLECTIONS.has(col.slug) && (!siteId || col.shared || !resolveProjectId(col) || resolveProjectId(col) === siteId))
         .map(async (col) => ({
           slug: col.slug,
           labels: col.labels,
           shared: !!col.shared,
-          siteId: col.siteId,
+          projectId: resolveProjectId(col),
+          siteId: resolveProjectId(col),
           ai: col.ai,
           trash: resolveTrashConfig(col, requestConfig),
           access: {
@@ -444,12 +445,13 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
 
     const filteredGlobals = await Promise.all(
       globals
-        .filter((glb) => !siteId || glb.shared || !glb.siteId || glb.siteId === siteId)
+        .filter((glb) => !siteId || glb.shared || !resolveProjectId(glb) || resolveProjectId(glb) === siteId)
         .map(async (glb) => ({
           slug: glb.slug,
           label: glb.label,
           shared: !!glb.shared,
-          siteId: glb.siteId,
+          projectId: resolveProjectId(glb),
+          siteId: resolveProjectId(glb),
           access: {
             read: await serializeAccess(glb.access?.read),
             update: await serializeAccess(glb.access?.update),

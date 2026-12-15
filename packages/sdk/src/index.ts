@@ -101,6 +101,9 @@ export interface SerializedCollectionConfig {
   slug: string;
   labels?: { singular?: string; plural?: string };
   shared?: boolean;
+  /** The project this collection belongs to, if it is not shared. */
+  projectId?: string;
+  /** Alias for `projectId`. The server sends both. */
   siteId?: string;
   ai?: unknown;
   access?: {
@@ -125,6 +128,9 @@ export interface SerializedGlobalConfig {
   slug: string;
   label?: string;
   shared?: boolean;
+  /** The project this global belongs to, if it is not shared. */
+  projectId?: string;
+  /** Alias for `projectId`. The server sends both. */
   siteId?: string;
   access?: {
     read?: boolean | string;
