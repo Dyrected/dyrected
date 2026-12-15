@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { sanitizeSchemaForCloudSync } from "../sync-schema.js";
+import { describe, expect, it, vi } from "vitest";
+import { postCloudSchemaSync, sanitizeSchemaForCloudSync } from "../sync-schema.js";
 
 describe("sanitizeSchemaForCloudSync", () => {
   it("preserves supported declarative hooks and strips function hooks", () => {
@@ -91,5 +91,64 @@ describe("sanitizeSchemaForCloudSync", () => {
         globals: [],
       }),
     ).toThrow(/collections\["posts"\]\.hooks\.beforeRead\[0\]/);
+  });
+});
+
+describe("postCloudSchemaSync", () => {
+  it("posts to /cloud/workspaces/projects/:id/schema/sync without falling back on 200", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+
+    const res = await postCloudSchemaSync({
+      apiUrl: "https://cloud.dyrected.com/",
+      projectId: "proj_123",
+      apiKey: "key_abc",
+      payload: { collections: [] },
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://cloud.dyrected.com/cloud/workspaces/projects/proj_123/schema/sync",
+    );
+  });
+
+  it("falls back to /cloud/workspaces/sites/:id/schema/sync on 404", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 200 }));
+
+    const res = await postCloudSchemaSync({
+      apiUrl: "https://cloud.dyrected.com",
+      projectId: "proj_123",
+      apiKey: "key_abc",
+      payload: { collections: [] },
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://cloud.dyrected.com/cloud/workspaces/projects/proj_123/schema/sync",
+    );
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "https://cloud.dyrected.com/cloud/workspaces/sites/proj_123/schema/sync",
+    );
+  });
+
+  it("does not fall back on non-404 errors", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 401 }));
+
+    const res = await postCloudSchemaSync({
+      apiUrl: "https://cloud.dyrected.com",
+      projectId: "proj_123",
+      apiKey: "key_abc",
+      payload: { collections: [] },
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(res.status).toBe(401);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

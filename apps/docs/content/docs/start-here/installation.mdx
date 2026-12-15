@@ -22,7 +22,7 @@ Before you install, make sure you have:
 </Note>
 
 <Note>
-**Dyrected Cloud is the fastest way to go live** and works with every framework — it hosts the database, storage, and API for you, with no infrastructure to provision. See [Setting up your Cloud site](/docs/guides/nextjs/setting-up-your-cloud-site).
+**Dyrected Cloud is the fastest way to go live** and works with every framework — it hosts the database, storage, and API for you, with no infrastructure to provision. See [Setting up your Cloud project](/docs/guides/nextjs/setting-up-your-cloud-site).
 
 **Next.js and Nuxt** can also self-host the full backend inside your app when you want full control — that is the path this page walks through. **React and Vue** are a frontend and admin only, so they always connect to a Dyrected Cloud backend.
 
@@ -60,16 +60,18 @@ The CLI installs the matching `@dyrected/db-*` and `@dyrected/storage-*` package
 
 To skip the prompts — useful in scripts or for AI agents — pass the answers as flags:
 
-For a Cloud-backed install:
+For a Cloud-backed install (Next.js or Nuxt):
 
 ```bash
 npx dyrected init -y -f next -b cloud -p admin
+npx dyrected init -y -f nuxt -b cloud -p admin
 ```
 
-For a self-hosted install:
+For a self-hosted install (Next.js or Nuxt):
 
 ```bash
 npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p admin
+npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p admin
 ```
 
 - `-y` / `--yes` accepts defaults without prompting
@@ -106,7 +108,7 @@ Next.js can either connect to **Dyrected Cloud** or run the full backend inside 
 
 On the **self-hosted** path, `init` also writes `app/dyrected/[...route]/route.ts` and mounts the content API under `/dyrected`.
 
-Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and their `NEXT_PUBLIC_*` equivalents. Self-hosted installs use `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY` for the local runtime.
+Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and their `NEXT_PUBLIC_*` equivalents (the older `*_SITE_ID` names remain accepted as aliases). Self-hosted installs use `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY` for the local runtime.
 
 </Tab>
 <Tab value="Nuxt">
@@ -125,9 +127,9 @@ Nuxt can also connect to **Dyrected Cloud** or run the full backend inside your 
 
 - **`dyrected.config.ts`** — your content model. On self-hosted installs it also includes database and storage settings.
 - **`pages/admin/index.vue`** — the admin panel (written under `app/pages/` if you use an `app/` directory).
-- **`nuxt.config.ts`** — `init` adds `@dyrected/nuxt` to your `modules`. On self-hosted installs it mounts the content API; on Cloud installs it points the admin at your Cloud site.
+- **`nuxt.config.ts`** — `init` adds `@dyrected/nuxt` to your `modules`. On self-hosted installs it mounts the content API; on Cloud installs it points the admin at your Cloud project.
 
-Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and their `NUXT_PUBLIC_*` equivalents. Self-hosted installs use `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY` for the local runtime.
+Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and their `NUXT_PUBLIC_*` equivalents (the older `*_SITE_ID` names remain accepted as aliases). Self-hosted installs use `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY` for the local runtime.
 
 </Tab>
 <Tab value="React">
@@ -140,7 +142,7 @@ React installs `@dyrected/react` only — it connects to a **Dyrected Cloud** ba
 
 - **`admin.tsx`** — an admin component (written under `src/` when present). `init` does **not** register this route for you. You must add a router entry for `/admin` yourself and point it at this component before the admin is reachable.
 
-Connection settings come from Vite env vars: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, and `VITE_DYRECTED_SITE_ID`.
+Connection settings come from Vite env vars: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, and `VITE_DYRECTED_PROJECT_ID` (`VITE_DYRECTED_SITE_ID` is still accepted as an alias).
 
 </Tab>
 <Tab value="Vue">
@@ -155,7 +157,7 @@ Vue installs `@dyrected/vue` only — it connects to a **Dyrected Cloud** backen
 
 - **`views/AdminView.vue`** — an admin component (written under `src/` when present). `init` does **not** register this route for you. You must add a router entry for `/admin` yourself and point it at this view before the admin is reachable.
 
-Connection settings come from Vite env vars: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, and `VITE_DYRECTED_SITE_ID`.
+Connection settings come from Vite env vars: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, and `VITE_DYRECTED_PROJECT_ID` (`VITE_DYRECTED_SITE_ID` is still accepted as an alias).
 
 </Tab>
 </Tabs>

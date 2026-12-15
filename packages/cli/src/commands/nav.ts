@@ -12,7 +12,7 @@ import {
 } from "../utils/nav-serializer.js";
 import { patchConfigNavigation } from "../utils/config-patcher.js";
 
-import { sanitizeSchemaForCloudSync } from "./sync-schema.js";
+import { postCloudSchemaSync, sanitizeSchemaForCloudSync } from "./sync-schema.js";
 
 export function registerNav(program: Command) {
   const navCommand = program
@@ -256,15 +256,11 @@ Examples:
             admin: config.admin || {},
           });
 
-          const cloudSyncUrl = `${cloudUrl.replace(/\/$/, "")}/cloud/workspaces/sites/${siteId}/schema/sync`;
-          const response = await fetch(cloudSyncUrl, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${apiKey}`,
-              "X-API-Key": apiKey,
-            },
-            body: JSON.stringify(cloudPayload),
+          const response = await postCloudSchemaSync({
+            apiUrl: cloudUrl,
+            projectId: siteId,
+            apiKey,
+            payload: cloudPayload,
           });
 
           if (!response.ok) {
@@ -359,7 +355,7 @@ Examples:
           const errBody = await response.text();
           if (response.status === 401) {
             throw new Error(
-              `401 Unauthorized: Self-hosted /api/preferences requires an admin JWT session token. Provide one using --token <jwt> or set DYRECTED_TOKEN in your environment. (If this is a Cloud project, configure DYRECTED_SITE_ID).`,
+              `401 Unauthorized: Self-hosted /api/preferences requires an admin JWT session token. Provide one using --token <jwt> or set DYRECTED_TOKEN in your environment. (If this is a Cloud project, configure DYRECTED_PROJECT_ID).`,
             );
           }
           throw new Error(`Failed to push preferences: ${response.status} ${response.statusText} (${errBody})`);

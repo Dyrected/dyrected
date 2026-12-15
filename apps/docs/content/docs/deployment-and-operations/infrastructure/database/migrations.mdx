@@ -111,7 +111,7 @@ Self-hosted apps sync their schema at startup. Cloud projects push it explicitly
 npx dyrected sync:schema
 ```
 
-This sends your collections, globals, and admin config to your Cloud site. It reads your API key and site ID from `DYRECTED_API_KEY` and `DYRECTED_SITE_ID` (or `--api-key` and `--site-id` flags), and regenerates your TypeScript types afterward unless you pass `--skip-types`. In CI you can pass `--skip-on-error` so a failed sync doesn't fail the build.
+This sends your collections, globals, and admin config to your Cloud project. It reads your API key and project ID from `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID` (or `--api-key` and `--project-id` flags; `DYRECTED_SITE_ID` and `--site-id` are still accepted as aliases), and regenerates your TypeScript types afterward unless you pass `--skip-types`. In CI you can pass `--skip-on-error` so a failed sync doesn't fail the build.
 
 ## Before a production schema change
 

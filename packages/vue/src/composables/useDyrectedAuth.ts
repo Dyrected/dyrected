@@ -10,6 +10,7 @@ export interface DyrectedAuthUser {
 export interface UseDyrectedAuthOptions {
   baseUrl: string;
   apiKey: string;
+  projectId?: string;
   siteId?: string;
   /**
    * Optional token storage. Defaults to localStorage.
@@ -36,7 +37,7 @@ export function useDyrectedAuth(collection: string, options: UseDyrectedAuthOpti
   const client = createClient({
     baseUrl: options.baseUrl,
     apiKey: options.apiKey,
-    siteId: options.siteId,
+    projectId: options.projectId ?? options.siteId,
   });
 
   if (token.value) {

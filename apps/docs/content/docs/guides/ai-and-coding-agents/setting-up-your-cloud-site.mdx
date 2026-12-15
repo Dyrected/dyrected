@@ -1,18 +1,18 @@
 ---
-title: Setting Up Your Cloud Site
-description: Create a Dyrected Cloud site, collect the right credentials, and choose the right editor entry point before you connect an AI-built site.
+title: Setting Up Your Cloud Project
+description: Create a Dyrected Cloud project, collect the right credentials, and choose the right editor entry point before you connect an AI-built site.
 runtime: cloud
 runtimeGroup: cloud-site-setup-ai-builders
 runtimeNotes: Cloud-only preflight for AI-builder projects that connect to Dyrected Cloud as the managed content backend.
 ---
 
-Use this page when you want Dyrected Cloud to handle the backend for a site you already built with a coding agent or AI app builder. By the end, you should have one Dyrected site, the three values your integration needs, and a clear decision about whether editors will use the hosted admin or your own `/admin` route.
+Use this page when you want Dyrected Cloud to handle the backend for a site you already built with a coding agent or AI app builder. By the end, you should have one Dyrected Cloud project, the three values your integration needs, and a clear decision about whether editors will use the hosted admin or your own `/admin` route.
 
 Dyrected Cloud answers one setup question: where the CMS backend runs. It does not replace your existing frontend, and it does not force you to move the admin to a different domain unless you want to.
 
-## What a Cloud site gives you
+## What a Cloud project gives you
 
-When you create a site in Dyrected Cloud, Dyrected hosts the content API, database, storage, and admin authentication for that site.
+When you create a project in Dyrected Cloud, Dyrected hosts the content API, database, storage, and admin authentication for that project.
 
 That is the recommended path when:
 
@@ -29,60 +29,56 @@ Have these ready before you connect anything:
 
 - the website project open in the AI builder or code editor that owns the code
 - a Dyrected account
-- a clear idea of which website this site belongs to
+- a clear idea of which website this Cloud project belongs to
 
 You do not need to model the schema yet. The prompt-guided flow handles that later.
 
-## Create the site
+## Create the project
 
-Go to [app.dyrected.com](https://app.dyrected.com) and create a new site.
+Go to [app.dyrected.com](https://app.dyrected.com) and create a new project.
 
-As soon as the site exists, keep the setup area open. That is where you can copy the guided prompt and confirm the connection details for this site.
+As soon as the project exists, keep the setup area open. That is where you can copy the guided prompt and confirm the connection details for this project.
 
 <Note>
-Screenshot placeholder: Dyrected Cloud setup screen showing the prompt entry point right after site creation.
+Screenshot placeholder: Dyrected Cloud setup screen showing the prompt entry point right after project creation.
 </Note>
 
 ## Collect the three values the integration needs
 
 Every Cloud-backed setup depends on the same three values:
 
-- `Site ID`
-- `Site API key`
+- `Project ID`
+- `Project API key`
 - `Base URL`
 
-These values identify the Cloud site and tell the app where to send content requests.
+These values identify the Cloud project and tell the app where to send content requests.
 
-Create and manage the site in `app.dyrected.com`. That hosted dashboard is the control surface. The `Base URL` is the backend URL your frontend or embedded admin uses when it sends requests to that Dyrected site.
+Create and manage the project in `app.dyrected.com`. That hosted dashboard is the control surface. The `Base URL` is the backend URL your frontend or embedded admin uses when it sends requests to that Dyrected project.
 
 The easiest path is to copy the setup prompt from Dyrected and let it ask for these values at the right stage. If you are connecting things manually, keep them nearby before you continue.
 
 <Note>
-Screenshot placeholder: site settings area showing where `Site ID`, `Site API key`, and `Base URL` are surfaced.
+Screenshot placeholder: project settings area showing where `Project ID`, `Project API key`, and `Base URL` are surfaced.
 </Note>
 
 ## What gets written to environment variables
 
-The exact variable names depend on how you are connecting the site.
+The exact variable names depend on how you are connecting the project.
 
-If you run `npx dyrected init` in a self-hosted Next.js or Nuxt project, the current CLI writes these Cloud variables into `.env.example`:
+If you run `npx dyrected init` in a Cloud-backed Next.js or Nuxt project, the CLI writes `DYRECTED_URL`, `DYRECTED_API_KEY`, and `DYRECTED_PROJECT_ID`, plus the matching framework-prefixed public variables into `.env.example`:
 
-- `DYRECTED_URL`
-- `DYRECTED_API_KEY`
-- `DYRECTED_SITE_ID`
+- Next.js: `NEXT_PUBLIC_DYRECTED_URL`, `NEXT_PUBLIC_DYRECTED_API_KEY`, `NEXT_PUBLIC_DYRECTED_PROJECT_ID`
+- Nuxt: `NUXT_PUBLIC_DYRECTED_URL`, `NUXT_PUBLIC_DYRECTED_API_KEY`, `NUXT_PUBLIC_DYRECTED_PROJECT_ID`
 
-It also writes public frontend variables for local admin/API access:
+In a self-hosted Next.js or Nuxt project, the CLI writes `DYRECTED_URL`, `DYRECTED_API_KEY`, and `DYRECTED_PROJECT_ID`, plus the public URL and API key variables (`NEXT_PUBLIC_*` or `NUXT_PUBLIC_*`).
 
-- Next.js: `NEXT_PUBLIC_DYRECTED_URL`, `NEXT_PUBLIC_DYRECTED_API_KEY`
-- Nuxt: `NUXT_PUBLIC_DYRECTED_URL`, `NUXT_PUBLIC_DYRECTED_API_KEY`
-
-If you are using the React or Vue setup that connects to Cloud directly, the current CLI writes:
+If you are using the React or Vue setup that connects to Cloud directly, the CLI writes `DYRECTED_URL`, `DYRECTED_API_KEY`, and `DYRECTED_PROJECT_ID` alongside the Vite variables:
 
 - `VITE_DYRECTED_URL`
 - `VITE_DYRECTED_API_KEY`
-- `VITE_DYRECTED_SITE_ID`
+- `VITE_DYRECTED_PROJECT_ID`
 
-That split matters. The runtime supports several environment-variable fallbacks, but this page only calls a variable CLI-generated when the current scaffold actually writes it.
+The older `*_SITE_ID` names remain accepted as aliases across the CLI and runtime integrations.
 
 ## Choose how editors will sign in
 
@@ -116,11 +112,11 @@ With this path, your app owns the admin route and update cadence, while Dyrected
 
 For AI-built websites, the recommended order is:
 
-1. Create the Cloud site.
+1. Create the Cloud project.
 2. Copy the Dyrected setup prompt.
 3. Paste it into the same AI builder that owns the website code.
 4. Review the editable-content checklist it sends back.
-5. Give it the `Site ID`, `Site API key`, and `Base URL` when it asks.
+5. Give it the `Project ID`, `Project API key`, and `Base URL` when it asks.
 6. Test one real content change before inviting editors.
 
 That flow is explained in [Using the Dyrected prompt](/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).
@@ -129,9 +125,9 @@ That flow is explained in [Using the Dyrected prompt](/docs/guides/ai-and-coding
 
 You are ready to move on when:
 
-- the site exists in Dyrected Cloud
+- the project exists in Dyrected Cloud
 - you know whether the admin will be hosted or embedded
-- you have the `Site ID`, `Site API key`, and `Base URL`
+- you have the `Project ID`, `Project API key`, and `Base URL`
 - the website project is open in the tool that will make the integration changes
 
 If those four things are true, continue to [Using the Dyrected prompt](/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).

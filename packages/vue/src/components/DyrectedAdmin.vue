@@ -30,7 +30,8 @@ const props = defineProps<{
    */
   config: {
     apiKey: string;
-    siteId: string;
+    projectId?: string;
+    siteId?: string;
     baseUrl: string;
   };
   /**
@@ -100,7 +101,7 @@ const mountAdmin = async () => {
 
       unmount = renderAdminUI(container.value, {
         apiKey: props.config.apiKey,
-        siteId: props.config.siteId,
+        projectId: props.config.projectId ?? props.config.siteId,
         baseUrl: props.config.baseUrl,
         isEmbedded: false,
         components: wrappedComponents.value,

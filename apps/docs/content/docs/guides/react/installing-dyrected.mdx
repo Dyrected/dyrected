@@ -15,10 +15,10 @@ Make sure all three of these are true before you run anything:
 - Node.js 22 or newer is installed
 - you are running the command from the root of the app
 
-Before you run the CLI, open your site in [app.dyrected.com](https://app.dyrected.com/) and keep these three values nearby:
+Before you run the CLI, open your project in [app.dyrected.com](https://app.dyrected.com/) and keep these three values nearby:
 
-- `Site ID`
-- `Site API key`
+- `Project ID`
+- `Project API key`
 - `Base URL`
 
 ## What this install path does
@@ -77,12 +77,12 @@ The SPA scaffold writes these variables into `.env.example`:
 
 - `DYRECTED_URL`
 - `DYRECTED_API_KEY`
-- `DYRECTED_SITE_ID`
+- `DYRECTED_PROJECT_ID`
 - `VITE_DYRECTED_URL`
 - `VITE_DYRECTED_API_KEY`
-- `VITE_DYRECTED_SITE_ID`
+- `VITE_DYRECTED_PROJECT_ID`
 
-Copy the real values from your [Cloud site](https://app.dyrected.com) into `.env`.
+Copy the real values from your [Cloud project](https://app.dyrected.com) into `.env`. (The older `DYRECTED_SITE_ID` and `VITE_DYRECTED_SITE_ID` names are still accepted as aliases.)
 
 The `DYRECTED_*` values are what the sync script uses. The `VITE_DYRECTED_*` values are what the embedded admin uses in the browser.
 
@@ -160,7 +160,7 @@ The backend still lives in Dyrected Cloud, but the schema is now authored in `dy
 If something goes wrong, check these first:
 
 - if `/admin` does not load, confirm the route points at the generated admin page
-- if the admin cannot connect, re-check `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, and `VITE_DYRECTED_SITE_ID`
+- if the admin cannot connect, re-check `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, and `VITE_DYRECTED_PROJECT_ID`
 - if schema changes are not showing up in Cloud, run `npm run dyrected:sync-schema`
 - if the admin page fails to mount, confirm `react-router-dom` and `@tanstack/react-query` are installed
 
@@ -173,6 +173,6 @@ You are ready for the next page when:
 - the app has a working `/admin` route
 - the Cloud credentials are in `.env`
 - `dyrected.config.ts` exists
-- the admin loads against your Dyrected Cloud site
+- the admin loads against your Dyrected Cloud project
 
 Once those are true, continue to [Defining a Schema](/docs/guides/react/defining-a-schema).

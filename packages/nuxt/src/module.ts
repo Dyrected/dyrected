@@ -28,7 +28,9 @@ export interface ModuleOptions extends DyrectedConfig {
   apiBase?: string;
   /** API key passed to the SDK client for request authentication. */
   apiKey?: string;
-  /** Site ID used to scope content to a specific tenant site. */
+  /** Project ID used to scope content to a specific project. */
+  projectId?: string;
+  /** Alias for `projectId`. When both are set, `projectId` wins. */
   siteId?: string;
   /** Optional manual path to the dyrected config file (absolute or relative to root). */
   configPath?: string;
@@ -417,11 +419,21 @@ export default defineNitroPlugin(async (nitroApp) => {
       baseUrl = baseUrl.replace(/\/$/, "") + apiBase;
     }
 
+    const projectId =
+      process.env.NUXT_PUBLIC_DYRECTED_PROJECT_ID ||
+      process.env.DYRECTED_PROJECT_ID ||
+      process.env.NUXT_PUBLIC_DYRECTED_SITE_ID ||
+      process.env.DYRECTED_SITE_ID ||
+      options.projectId ||
+      options.siteId ||
+      "default";
+
     // 5. Public config for client-side
     nuxt.options.runtimeConfig.public.dyrected = {
       baseUrl,
       apiKey: process.env.NUXT_PUBLIC_DYRECTED_API_KEY || process.env.DYRECTED_API_KEY || options.apiKey || "local-dev",
-      siteId: process.env.NUXT_PUBLIC_DYRECTED_SITE_ID || process.env.DYRECTED_SITE_ID || options.siteId || "default",
+      projectId,
+      siteId: projectId,
     };
 
     // 6. Ensure @dyrected/admin is resolved by Vite/Nuxt

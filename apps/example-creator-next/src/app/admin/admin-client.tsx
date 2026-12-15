@@ -32,6 +32,6 @@ const components = defineAdminComponents({
   },
 });
 
-export function AdminClient(props: { baseUrl?: string; apiKey?: string; siteId?: string }) {
+export function AdminClient(props: { baseUrl?: string; apiKey?: string; projectId?: string; siteId?: string }) {
   return <DyrectedAdmin {...props} components={components} />;
 }
