@@ -873,7 +873,51 @@ const response = await fetch(`/api/collections/posts?${query}`)
 
 `search` runs on the backend against the collection's configured searchable fields, then combines with `where` using `AND`. That keeps free-text search aligned with access control, pagination, and any structured filters you already apply.
 
-Operators include `equals`, `not_equals`, `contains`, `starts_with`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, and `exists`. List responses use a shared pagination envelope with `docs`, `total`, `limit`, `page`, `totalPages`, `hasNextPage`, and `hasPrevPage`. Note that the `limit` parameter is capped at `100` for list operations to ensure performance and reliability.
+Operators include `equals`, `not_equals`, `contains`, `starts_with`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, and `exists`.
+
+### Writing `where` in the URL
+
+If you are calling the API by hand, or from a tool that builds query strings for you, the bracket form is easier to type than encoded JSON. These two requests ask for the same thing:
+
+```text
+GET /api/collections/pages?where={"slug":{"equals":"home"}}
+GET /api/collections/pages?where[slug][equals]=home
+```
+
+Combine conditions by adding more keys, and write `or` and `and` as numbered lists:
+
+```text
+GET /api/collections/pages?where[status][equals]=published&where[or][0][slug][equals]=home&where[or][1][slug][equals]=about
+```
+
+A few details about the bracket form:
+
+- Every value arrives as text. Dyrected turns `exists` values into `true` or `false`, and turns `gt`, `gte`, `lt`, and `lte` values into numbers when they look like numbers. For any other type, use the JSON form.
+- `in` and `not_in` take a comma-separated list (`where[status][in]=draft,live`) or repeated brackets (`where[status][in][]=draft&where[status][in][]=live`).
+- Use one spelling per request. Mixing `where=...` with `where[...]` is rejected.
+
+If the filter can't be read at all, such as broken JSON or an unbalanced bracket, the API answers `400` with `code: "INVALID_WHERE"` instead of ignoring the filter and returning every document.
+
+The same happens when a filter names a field that doesn't exist, or one that can't be filtered (marked `admin.filterable: false`, or a type such as `password` or `richText`). Say you meant `status` and typed `staus`:
+
+```json
+{
+  "error": true,
+  "code": "INVALID_WHERE",
+  "message": "Cannot filter on \"staus\" (no such field).",
+  "fields": ["staus"]
+}
+```
+
+The message names every field it couldn't use, so a typo shows up on the first request instead of as a list that is mysteriously too long. Aggregate requests check each aggregate's `where` the same way.
+
+#### Keeping an older client working
+
+If an existing client sends filters on fields that no longer exist and you can't change it yet, set `strictFilters: false` in `dyrected.config.ts`. Unusable conditions are then dropped, the rest of the filter still applies, and the response lists what was dropped in an `x-dyrected-ignored-filters` header. Treat it as a bridge while you fix the client, because a dropped condition makes the list match more documents than the caller asked for.
+
+### Pagination
+
+List responses use a shared pagination envelope with `docs`, `total`, `limit`, `page`, `totalPages`, `hasNextPage`, and `hasPrevPage`. Note that the `limit` parameter is capped at `100` for list operations to ensure performance and reliability.
 
 ## Collection aggregations
 
@@ -963,9 +1007,80 @@ curl -X DELETE https://example.com/api/collections/media/delete-many \
   }'
 ```
 
+## Updating and seeding globals
+
+A global is a single document, and there are two ways to write it. Pick by whether you want to change a few fields or send the whole thing:
+
+| Request | What it does |
+|---|---|
+| `PATCH /api/globals/:slug` | Merges the body into the stored document. Fields you leave out keep their value. Send `null` to clear one. |
+| `PUT /api/globals/:slug` | Replaces the whole document. Fields you leave out are removed. |
+
+```bash
+# Changes the logo only; siteName, tagline, and the rest stay as they were.
+curl -X PATCH https://example.com/api/globals/settings \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: your-api-key" \
+  -d '{ "logo": "/media/new-logo.png" }'
+```
+
+Both respect the global's `access.update` rule. Fields the caller isn't allowed to write (a field-level `access.update` rule) are never changed or removed, not even by `PUT`.
+
+If an older integration relied on `PATCH` replacing the document, set `patchMode: "replace"` on that global to keep the old behavior while you move it to `PUT`. See [Globals](https://docs.dyrected.com/docs/self-hosted/model-content/configuration/globals).
+
+### Seeding
+
+To fill an empty collection or global from a script, post the starting content to its `seed` route. It needs the same access as creating (collections) or updating (globals), and it does nothing once content exists:
+
+```bash
+curl -X POST https://example.com/api/collections/categories/seed \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: your-api-key" \
+  -d '{ "data": [{ "name": "News", "slug": "news" }, { "name": "Guides", "slug": "guides" }] }'
+```
+
+Collections take an array in `data`; globals take an object: `POST /api/globals/:slug/seed` with `{ "data": { "siteName": "My site" } }`. A successful seed answers `201`. If the collection or global already has content you get `200` and nothing is changed. Seeded documents go through the normal create pipeline, so defaults and hooks run.
+
 ## Error responses
 
 Use HTTP status codes as the primary error category: invalid input (`400`), missing credentials (`401`), denied access (`403`), missing resources (`404`), conflicts (`409`), oversized uploads (`413`), and unexpected failures (`500`). Do not blindly retry validation or authorization failures.
+
+A `409` caused by a value that must be unique carries the field that collided, so you can show the message next to the right input:
+
+```json
+{
+  "error": true,
+  "code": "UNIQUE",
+  "field": "slug",
+  "message": "Another document already uses this slug. Choose a different value."
+}
+```
+
+`field` is left out when the database doesn't say which field collided, for example with a multi-field index. The message never includes database or table names. The SDK turns this into `error.errors` and the Admin shows the message on the matching input, so editors see it next to the field they need to change.
+
+## Fields that were ignored
+
+A `PATCH` or `PUT` can come back `200` even though part of it was not saved. If a field has its own `access.update` rule and the caller isn't allowed to write it, Dyrected leaves that field alone and saves the rest. So you can tell what happened, the response lists the skipped fields in an `x-dyrected-ignored-fields` header:
+
+```http
+HTTP/1.1 200 OK
+x-dyrected-ignored-fields: featured,internalNote
+```
+
+The header only appears when something was skipped, and it holds field names only, never values. It applies to collection updates and global updates. Dyrected lists it in `Access-Control-Expose-Headers`, so a browser on another origin can read it too, along with `x-dyrected-ignored-filters` and the rate-limit headers.
+
+## Reading the schema
+
+`GET /api/schemas` returns your content model: collections, fields, access rules, workflows. What you get back depends on who is asking.
+
+| Caller | Response |
+|---|---|
+| Signed in | The full schema, with `access` rules evaluated for that user. |
+| Not signed in | A short sign-in subset with `"partial": true`: admin branding and copy, plus the collection that holds the admins. |
+
+That subset is exactly what the admin's sign-in and first-user screens need, so the dashboard keeps working before anyone is logged in. Once you sign in, the admin loads the full schema automatically. The `partial` flag lets any client tell the two apart.
+
+Some jobs used to read the full schema without credentials. The CLI's `generate:types --url` is one, and a script that builds a form from your fields is another. Give them a token. `dyrected generate:types --url https://example.com --token <token>` (or `DYRECTED_TOKEN`) fetches the full schema, and it stops with a clear message if it only receives the subset. If you can't change a client yet, set `exposeSchemaPublicly: true` in `dyrected.config.ts` to serve the full schema to everyone again. Treat it as a bridge: it publishes every field name and access rule on your site.
 
 ## OpenAPI schema access
 
@@ -1016,6 +1131,7 @@ The table below is generated from a representative maximal configuration so it c
 | PATCH | `/api/collections/guest-responses/{id}` | Update Guest response | Required |
 | POST | `/api/collections/guest-responses/aggregate` | Aggregate Guest Responses | Required |
 | DELETE | `/api/collections/guest-responses/delete-many` | Delete multiple Guest Responses | Required |
+| POST | `/api/collections/guest-responses/seed` | Seed Guest Responses | Required |
 | GET | `/api/collections/media` | Find Media | Required |
 | POST | `/api/collections/media` | Create Media item | Required |
 | DELETE | `/api/collections/media/{id}` | Delete Media item | Required |
@@ -1026,6 +1142,7 @@ The table below is generated from a representative maximal configuration so it c
 | GET | `/api/collections/media/media` | List Media | Required |
 | POST | `/api/collections/media/media` | Upload Media item | Required |
 | GET | `/api/collections/media/media/{filename}` | Serve Media item bytes | Public |
+| POST | `/api/collections/media/seed` | Seed Media | Required |
 | GET | `/api/collections/posts` | Find Posts | Required |
 | POST | `/api/collections/posts` | Create Post | Required |
 | GET | `/api/collections/posts/__audit` | Get Post audit entries | Required |
@@ -1036,6 +1153,7 @@ The table below is generated from a representative maximal configuration so it c
 | GET | `/api/collections/posts/{id}/workflow-history` | Get Post workflow history | Required |
 | POST | `/api/collections/posts/aggregate` | Aggregate Posts | Required |
 | DELETE | `/api/collections/posts/delete-many` | Delete multiple Posts | Required |
+| POST | `/api/collections/posts/seed` | Seed Posts | Required |
 | GET | `/api/collections/users` | Find Users | Required |
 | POST | `/api/collections/users` | Create User | Required |
 | DELETE | `/api/collections/users/{id}` | Delete User | Required |
@@ -1054,11 +1172,14 @@ The table below is generated from a representative maximal configuration so it c
 | GET | `/api/collections/users/me` | Get the current User | Required |
 | POST | `/api/collections/users/refresh-token` | Refresh an authentication token | Required |
 | POST | `/api/collections/users/reset-password` | Reset a password | Public |
+| POST | `/api/collections/users/seed` | Seed Users | Required |
 | GET | `/api/collections/users/tokens/verify` | Verify an invite or password reset token | Required |
 | GET | `/api/docs` | Open interactive API documentation | Public |
 | GET | `/api/dyrected/options/{collection}/{field}` | Resolve dynamic field options | Required |
 | GET | `/api/globals/settings` | Get Site settings | Required |
 | PATCH | `/api/globals/settings` | Update Site settings | Required |
+| PUT | `/api/globals/settings` | Replace Site settings | Required |
+| POST | `/api/globals/settings/seed` | Seed Site settings | Required |
 | GET | `/api/media/{filename}` | Serve a stored file | Public |
 | GET | `/api/openapi.json` | Get the OpenAPI specification | Public |
 | GET | `/api/preferences/{key}` | Get an authenticated user preference | Required |
@@ -1606,6 +1727,32 @@ For the endpoint-by-endpoint details and server behavior, read [Authentication O
 
 SDK calls throw a typed `DyrectedError` when the API returns a non-success status, so you can branch on status codes and surface server validation messages safely.
 
+A `DyrectedError` carries three things worth reading:
+
+- `statusCode`: the HTTP status, or `0` when the request never reached the server.
+- `code`: the server's machine-readable code when it sent one, such as `"UNIQUE"`, `"INVALID_WHERE"`, or `"ACCESS_DENIED"`. Branch on this rather than on the message text.
+- `errors`: problems tied to a specific input, as `{ field?, message }` entries. It is empty when the error is about the request as a whole.
+
+The common case is a duplicate value in a `unique` field. Catch it and show the message next to the input:
+
+```ts
+
+
+try {
+  await client.create('pages', { title: 'Home', slug: 'home' })
+} catch (error) {
+  if (error instanceof DyrectedError && error.code === 'UNIQUE') {
+    const slugProblem = error.errors.find((entry) => entry.field === 'slug')
+    // "Another document already uses this slug. Choose a different value."
+    showFieldError('slug', slugProblem?.message ?? error.message)
+  } else {
+    throw error
+  }
+}
+```
+
+`errors` and `code` are filled from the response body, so they work the same for every method that talks to the API. Earlier versions left `errors` empty.
+
 ## Operational views use the same building blocks
 
 The admin's operational views — tables, boards, calendars, and galleries — are built on the same query pieces as the SDK. A view's `filter`, `sort`, and `metrics` mirror [filter](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/filter), [sort](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/sort), and [aggregate](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/aggregate), and its buttons run actions you can also trigger from code with [`runAction`](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/run-action). Start with [Operational views](https://docs.dyrected.com/docs/self-hosted/model-content/operational-views/overview).
@@ -1688,33 +1835,34 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 | <code>getSchemas</code> (required) |  |
 | <code>getAdminAuthConfig</code> (required) |  |
 | <code>exchangeAdminAuth</code> (required) |  |
-| <code>getPreference</code> (optional) |  |
-| <code>setPreference</code> (optional) |  |
-| <code>deletePreference</code> (optional) |  |
-| <code>getNavigation</code> (optional) | Fetches the dynamic runtime navigation tree compiled for the current user.  The tree is already pruned by &#96;access&#96; and narrowed by the role menu policy. When &#96;locked&#96; is true an administrator has enforced the menu for the user's role and it must not be extended from personal preferences.  Administrators can pass &#96;asRole&#96; to preview the menu another role receives (read-only). With &#96;raw: true&#96; the role policy is skipped, which lists every item the role could be given. Non-administrators get a 403 for &#96;asRole&#96;. |
-| <code>getNavigationBadges</code> (optional) | Fetches real-time badge counts and status for navigation items. |
+| <code>getPreference</code> (required) |  |
+| <code>setPreference</code> (required) |  |
+| <code>deletePreference</code> (required) |  |
+| <code>getNavigation</code> (required) | Fetches the dynamic runtime navigation tree compiled for the current user.  The tree is already pruned by &#96;access&#96; and narrowed by the role menu policy. When &#96;locked&#96; is true an administrator has enforced the menu for the user's role and it must not be extended from personal preferences.  Administrators can pass &#96;asRole&#96; to preview the menu another role receives (read-only). With &#96;raw: true&#96; the role policy is skipped, which lists every item the role could be given. Non-administrators get a 403 for &#96;asRole&#96;. |
+| <code>getNavigationBadges</code> (required) | Fetches real-time badge counts and status for navigation items. |
 | <code>getPreviewData</code> (required) | Fetch draft data for a specific preview token. Used in "token" preview mode. |
-| <code>createPreviewToken</code> (optional) | Mint a short-lived preview token that carries the current (unsaved) draft data. Used by the Admin in &#96;previewMode: "token"&#96; to hand draft content to a server-rendered frontend that cannot receive it over &#96;postMessage&#96;.  Requires an authenticated request (the Admin is logged in). |
-| <code>ai</code> (optional) | AI Assistant methods for managing threads, messaging, human-in-the-loop action approvals, semantic RAG search, and AI chat. |
+| <code>createPreviewToken</code> (required) | Mint a short-lived preview token that carries the current (unsaved) draft data. Used by the Admin in &#96;previewMode: "token"&#96; to hand draft content to a server-rendered frontend that cannot receive it over &#96;postMessage&#96;.  Requires an authenticated request (the Admin is logged in). |
+| <code>ai</code> (required) | AI Assistant methods for managing threads, messaging, human-in-the-loop action approvals, semantic RAG search, and AI chat. |
 | <code>find</code> (required) |  |
 | <code>collection</code> (required) | Returns a fluent query builder for a collection. |
 | <code>global</code> (required) | Access a global by its slug with a fluent builder. |
-| <code>trash</code> (optional) | Access trash operations, either collection-scoped or globally. |
-| <code>findOne</code> (optional) |  |
+| <code>trash</code> (required) | Access trash operations, either collection-scoped or globally. |
+| <code>findOne</code> (required) |  |
 | <code>create</code> (required) |  |
 | <code>update</code> (required) |  |
-| <code>delete</code> (optional) |  |
+| <code>delete</code> (required) |  |
 | <code>transition</code> (required) | Perform a workflow transition on a document.  Sends &#96;POST /api/collections/:collection/:id/transitions/:transition&#96;. Requires the client to have a valid bearer token set via &#96;setToken()&#96;. |
-| <code>workflowHistory</code> (optional) | Fetch the workflow history for a document.  Sends &#96;GET /api/collections/:collection/:id/workflow-history&#96;. |
+| <code>workflowHistory</code> (required) | Fetch the workflow history for a document.  Sends &#96;GET /api/collections/:collection/:id/workflow-history&#96;. |
 | <code>audit</code> (required) | Fetch audit entries across every audited collection the current caller can read.  Sends &#96;GET /api/audit&#96;. |
 | <code>collectionAudit</code> (required) | Fetch audit entries for a single collection.  Sends &#96;GET /api/collections/:collection/__audit&#96;. |
-| <code>deleteMany</code> (optional) |  |
-| <code>getGlobal</code> (optional) |  |
-| <code>updateGlobal</code> (required) |  |
+| <code>deleteMany</code> (required) |  |
+| <code>getGlobal</code> (required) |  |
+| <code>updateGlobal</code> (required) | Changes some fields of a global and leaves the rest alone.  Sends &#96;PATCH&#96;. Fields you include are written (send &#96;null&#96; to clear one); fields you leave out keep their stored value. Use &#96;replaceGlobal&#96; when you want the whole document replaced. |
+| <code>replaceGlobal</code> (required) | Replaces a global's whole document.  Sends &#96;PUT&#96;. Every field you leave out is removed, except fields your account is not allowed to write, which are kept. Use &#96;updateGlobal&#96; to change a few fields. |
 | <code>listMedia</code> (required) |  |
 | <code>listFolders</code> (required) | List all media folders in an upload-enabled collection. |
-| <code>createFolder</code> (optional) | Create a new media folder in an upload-enabled collection. |
-| <code>updateFolder</code> (optional) | Update an existing media folder in an upload-enabled collection. |
+| <code>createFolder</code> (required) | Create a new media folder in an upload-enabled collection. |
+| <code>updateFolder</code> (required) | Update an existing media folder in an upload-enabled collection. |
 | <code>deleteFolder</code> (required) | Delete a media folder from an upload-enabled collection. |
 | <code>uploadMedia</code> (required) |  |
 | <code>replaceMedia</code> (required) | Replace the underlying file of an existing media document in-place without creating a duplicate record. |
@@ -1785,8 +1933,9 @@ export class DyrectedError extends Error {
 
 | Option | Description |
 | --- | --- |
-| <code>statusCode</code> (required) |  |
-| <code>errors</code> (optional) |  |
+| <code>statusCode</code> (required) | The HTTP status of the failed request, or &#96;0&#96; when it never reached the server. |
+| <code>errors</code> (required) | Problems tied to a specific input, when the server says which one. A duplicate value in a &#96;unique&#96; field gives &#96;[&#123; field: "slug", message &#125;]&#96;, so a form can show the message next to that field. Empty when the error is about the request as a whole. |
+| <code>code</code> (optional) | The server's machine-readable error code when it sent one, for example &#96;"UNIQUE"&#96;, &#96;"INVALID_WHERE"&#96; or &#96;"ACCESS_DENIED"&#96;. Branch on this rather than on the message text. |
 
 
 ## getPreviewToken
@@ -1906,15 +2055,28 @@ Exported interface from @dyrected/sdk.
 
 ```ts
 export interface PasswordResetOptions {
+  /**
+   * Where the emailed reset link should point. The link's origin must be the
+   * server's own origin, `admin.adminUrl` / `admin.siteUrl`, an origin in
+   * `cors.origins`, or one listed in the collection's
+   * `auth.allowedActionOrigins`. Any other origin is rejected with
+   * `400 INVALID_ACTION_URL`.
+   */
   resetUrl?: string;
+  /**
+   * Set to `false` to receive the reset token and link in the response instead
+   * of emailing them. Only a signed-in administrator may do this; any other
+   * caller gets `403 ADMIN_REQUIRED`. Omit it (or leave it `true`) to send the
+   * email, which anyone may request.
+   */
   sendEmail?: boolean;
 }
 ```
 
 | Option | Description |
 | --- | --- |
-| <code>resetUrl</code> (optional) |  |
-| <code>sendEmail</code> (optional) |  |
+| <code>resetUrl</code> (optional) | Where the emailed reset link should point. The link's origin must be the server's own origin, &#96;admin.adminUrl&#96; / &#96;admin.siteUrl&#96;, an origin in &#96;cors.origins&#96;, or one listed in the collection's &#96;auth.allowedActionOrigins&#96;. Any other origin is rejected with &#96;400 INVALID_ACTION_URL&#96;. |
+| <code>sendEmail</code> (optional) | Set to &#96;false&#96; to receive the reset token and link in the response instead of emailing them. Only a signed-in administrator may do this; any other caller gets &#96;403 ADMIN_REQUIRED&#96;. Omit it (or leave it &#96;true&#96;) to send the email, which anyone may request. |
 
 
 ## PasswordResetResult
@@ -1925,9 +2087,17 @@ Exported interface from @dyrected/sdk.
 export interface PasswordResetResult {
   success: boolean;
   message: string;
-  emailSent: boolean;
+  /**
+   * Whether the reset email was sent. Present only for a signed-in
+   * administrator: reporting it to anyone else would reveal which addresses
+   * have an account.
+   */
+  emailSent?: boolean;
+  /** Why the email was not sent, for example that email is not configured. Administrators only. */
   emailError?: string;
+  /** Present only when an administrator requested it with `sendEmail: false`. */
   token?: string;
+  /** Present only when an administrator requested it with `sendEmail: false`. */
   resetUrl?: string;
 }
 ```
@@ -1936,10 +2106,10 @@ export interface PasswordResetResult {
 | --- | --- |
 | <code>success</code> (required) |  |
 | <code>message</code> (required) |  |
-| <code>emailSent</code> (required) |  |
-| <code>emailError</code> (optional) |  |
-| <code>token</code> (optional) |  |
-| <code>resetUrl</code> (optional) |  |
+| <code>emailSent</code> (optional) | Whether the reset email was sent. Present only for a signed-in administrator: reporting it to anyone else would reveal which addresses have an account. |
+| <code>emailError</code> (optional) | Why the email was not sent, for example that email is not configured. Administrators only. |
+| <code>token</code> (optional) | Present only when an administrator requested it with &#96;sendEmail: false&#96;. |
+| <code>resetUrl</code> (optional) | Present only when an administrator requested it with &#96;sendEmail: false&#96;. |
 
 
 ## PREVIEW_TOKEN_PARAM
@@ -2051,6 +2221,13 @@ Exported interface from @dyrected/sdk.
 
 ```ts
 export interface SchemaResponse {
+  /**
+   * `true` when the caller was not signed in. The response then holds only what
+   * the sign-in screens need (branding, copy overrides, the admin collection),
+   * not the full schema. Sign in, or set `exposeSchemaPublicly` on the server,
+   * to receive every collection and field.
+   */
+  partial?: boolean;
   blocks?: Block[];
   collections: CollectionConfig[];
   globals: GlobalConfig[];
@@ -2076,6 +2253,7 @@ export interface SchemaResponse {
 
 | Option | Description |
 | --- | --- |
+| <code>partial</code> (optional) | &#96;true&#96; when the caller was not signed in. The response then holds only what the sign-in screens need (branding, copy overrides, the admin collection), not the full schema. Sign in, or set &#96;exposeSchemaPublicly&#96; on the server, to receive every collection and field. |
 | <code>blocks</code> (optional) |  |
 | <code>collections</code> (required) |  |
 | <code>globals</code> (required) |  |
@@ -2462,13 +2640,13 @@ export interface TrashOperations {
 
 | Option | Description |
 | --- | --- |
-| <code>list</code> (optional) |  |
+| <code>list</code> (required) |  |
 | <code>get</code> (required) |  |
-| <code>restore</code> (optional) |  |
+| <code>restore</code> (required) |  |
 | <code>restoreMany</code> (required) |  |
-| <code>keep</code> (optional) |  |
+| <code>keep</code> (required) |  |
 | <code>purge</code> (required) |  |
-| <code>empty</code> (optional) |  |
+| <code>empty</code> (required) |  |
 
 
 ## TrashRestoreOptions
@@ -3488,7 +3666,12 @@ These endpoints are available for application-user auth collections on both Dyre
 | `POST` | `/{slug}/accept-invite`        | Public | `acceptInvite(token, password, extra?)` | `{ token, user }`      |
 | `GET`  | `/{slug}/tokens/verify`        | Public | `verifyToken(token, type)`              | `{ valid, purpose, email, expired?, error? }` |
 
-"Bearer" means the request must include a valid `Authorization: Bearer <token>` header. The rest are public. The `password` field is stripped from every user object these endpoints return.
+"Bearer" means the request must include a valid `Authorization: Bearer <token>` header. The rest are public. Passwords, salts and lockout state are stripped from every user object these endpoints return, and from the create, update and workflow-transition responses of an auth collection.
+
+Two requests need more than the table shows:
+
+- `forgot-password` with `sendEmail: false` returns the reset token in the response, so it only works for a signed-in administrator. See [Headless password reset tokens](#headless-password-reset-tokens).
+- `invite` is checked against the collection's access rules, not just "is signed in". See [Who can invite](#who-can-invite).
 
 The examples below use the SDK, since that is how most apps call these. Every method maps 1:1 to the REST route in the table, so you can call the raw endpoint directly if you prefer.
 
@@ -3516,6 +3699,34 @@ client.setToken(token);
 ```
 
 Any extra fields you include (like `name` above) are saved onto the new document.
+
+### Protecting the first account with a setup token
+
+`first-user` is public by design: it has to work before anyone can sign in. The catch is that on a freshly deployed site, whoever reaches the admin first can create the administrator. Set a setup token to close that gap.
+
+Pick a secret and set it on the server as `DYRECTED_SETUP_TOKEN`:
+
+```bash
+# .env
+DYRECTED_SETUP_TOKEN=3f0c9a6e1d7b4a58b2c1e9f04a7d6b13
+```
+
+While the collection is empty, `init` now tells your frontend that the token is needed, and the admin's setup screen shows a **Setup token** field:
+
+```ts
+const { initialized, setupTokenRequired } = await client.collection("users").isInitialized();
+// GET /api/collections/users/init → { "initialized": false, "setupTokenRequired": true }
+
+const { token } = await client.collection("users").registerFirstUser({
+  email: "owner@example.com",
+  password: "a-strong-password",
+  setupToken: "3f0c9a6e1d7b4a58b2c1e9f04a7d6b13",
+});
+```
+
+A request with a missing or wrong token gets `403` with `code: "SETUP_TOKEN_INVALID"` and creates nothing. The token is not saved on the account. You can send it in the `x-dyrected-setup-token` header instead of the body if you call the REST endpoint directly. Once the first account exists, `setupTokenRequired` is no longer returned and the token has no further use.
+
+If you deploy to production without a setup token, Dyrected logs one warning the first time the admin checks an empty collection. The simplest alternative is to create the first admin yourself right after you deploy, before you share the URL.
 
 ## Logging in and out
 
@@ -3611,13 +3822,21 @@ await client.collection("users").sendPasswordReset("jane@example.com", {
 
 It **always** returns `200` with the same message whether or not the email belongs to a real account, so it can never be used to probe which emails are registered.
 
+<Note>
+The response does not say whether an email was sent, because that would only be true for real accounts. A signed-in administrator does get `emailSent`, and `emailError` when something went wrong. If your server has no `email` transport in production, an administrator sees `emailSent: false` with an `emailError` saying that email is not configured, instead of a false success. See [Email](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/infrastructure/email#production-without-a-transport).
+</Note>
+
 When you pass a `resetUrl`, Dyrected builds a clickable link by appending `token=<token>` to it, and the email links there. If omitted, Dyrected uses `auth.urls.resetPassword` from your collection config or the default admin reset URL.
+
+The `resetUrl` has to point at a site you have told Dyrected to trust. If your reset page lives on a different origin than your API, see [Where emailed links may point](#where-emailed-links-may-point) before you ship, or the request fails with `400`.
 
 ### Headless password reset tokens
 
-If you send password reset links through your own transactional pipeline (such as SMS, WhatsApp, or an internal customer service tool), you can mint the reset token without triggering Dyrected's email dispatch:
+If you send password reset links through your own transactional pipeline (such as SMS, WhatsApp, or an internal customer service tool), you can mint the reset token without triggering Dyrected's email dispatch. This needs a signed-in **administrator**, because whoever holds the token can set a new password for that account. Set the administrator's token on the client first:
 
 ```ts
+client.setToken(adminToken);
+
 const { token, resetUrl } = await client.collection("users").createPasswordResetToken(
   "jane@example.com",
   { resetUrl: "https://mysite.com/reset-password" },
@@ -3632,6 +3851,12 @@ const result = await client.collection("users").sendPasswordReset("jane@example.
 });
 // result.token contains the minted token, result.emailSent is false
 ```
+
+If the caller is anonymous or signed in as a non-administrator, Dyrected answers `403` with `code: "ADMIN_REQUIRED"` and sends nothing. It gives the same answer whether or not the email belongs to an account. "Administrator" means the signed-in user holds the admin role of the collection they signed in from, which is `admin` unless you changed `auth.adminRole`.
+
+<Warning>
+Do not call `createPasswordResetToken` from a browser or from code that holds no administrator session. A server-side job should sign in as an administrator, or send the normal email instead by leaving `sendEmail` out.
+</Warning>
 
 Second, `reset-password` sets the new password using the token:
 
@@ -3679,14 +3904,54 @@ await client.collection("users").invite("newteammate@example.com", {
 // → { success: true, message, token, inviteUrl, emailSent: true }
 ```
 
-When you pass `inviteUrl`, Dyrected builds a clickable acceptance link with `token=<token>`. If omitted, it resolves `auth.urls.invite` on the collection config, falling back to the admin invite URL.
+When you pass `inviteUrl`, Dyrected builds a clickable acceptance link by appending `inviteToken=<token>` to it. If omitted, it resolves `auth.urls.invite` on the collection config, falling back to the admin invite URL. As with password reset, the `inviteUrl` must point at a trusted origin: see [Where emailed links may point](#where-emailed-links-may-point).
+
+### Who can invite
+
+An invite creates an account, so Dyrected holds it to the same rules as creating that account directly. Being signed in is not enough:
+
+- The collection's `access.create` rule must allow the caller. When the email belongs to an existing pending account, `access.update` applies instead. A refused caller gets `403` with `code: "ACCESS_DENIED"`.
+- Each field in `data` is checked against that field's own `access.create` (or `access.update`) rule. A field the caller may not write is dropped, and the invite continues without it. This is what stops an editor from inviting someone as an `admin`.
+- `password`, `id`, and server-managed keys such as lockout state are ignored if they appear in the body.
+
+To keep editors from granting privileges, limit write access on the field that carries them:
+
+```ts
+
+
+const isAdmin = ({ user }: { user?: { roles?: string[] } }) =>
+  Boolean(user?.roles?.includes("admin"));
+
+export const Users = defineCollection({
+  slug: "users",
+  auth: true,
+  access: {
+    create: ({ user }) => Boolean(user),
+  },
+  fields: [
+    defineTextField({ name: "name" }),
+    defineSelectField({
+      name: "roles",
+      hasMany: true,
+      options: ["admin", "editor"],
+      access: { create: isAdmin, update: isAdmin },
+    }),
+  ],
+});
+```
+
+With this setup any signed-in user can invite a teammate, but only an administrator's `roles` value is saved. An editor's invite still goes out, and the new account gets no admin role.
+
+<Note>
+A collection with no `access` rules stays open, like every other collection. If you have editors, add the rules above before you let them invite people.
+</Note>
 
 ### Pre-created and pending accounts
 
 Calling `invite` creates a **pending** user record:
 
 - Invited users appear in the admin list immediately with their pending status.
-- Any initial fields passed in `data` (such as `roles`, `name`, or custom attributes) are saved directly onto the pending record.
+- Any initial fields passed in `data` (such as `roles`, `name`, or custom attributes) are saved directly onto the pending record, subject to the field access rules above.
 - If a user record was already pre-created in the database (for example, imported from an external system with `password: null`), calling `invite()` does **not** fail with 409. Dyrected identifies the pending account, refreshes `invitedAt`, saves any updated data, and dispatches a fresh invite token.
 - Re-inviting an unaccepted user refreshes their expiration window and supersedes older invite tokens.
 
@@ -3716,6 +3981,40 @@ client.setToken(token);
 ```
 
 An invite token defaults to 7 days (configurable via `auth.inviteExpiration`). Accepting an already-used or superseded invite returns `409`.
+
+## Where emailed links may point
+
+Invite and reset emails contain a link, and anyone who clicks it hands the token in that link to the page it opens. So Dyrected only builds links that point at a site you trust. If a request names any other site in `resetUrl` or `inviteUrl`, it fails with `400` and `code: "INVALID_ACTION_URL"`, and nothing is sent or created.
+
+A link is accepted when its origin (scheme, host and port) is one of these:
+
+- the origin the request arrived on, which is what the admin's own forms send
+- `admin.adminUrl`, or the `DYRECTED_ADMIN_URL` environment variable
+- `admin.siteUrl`
+- an entry in `cors.origins` (a `"*"` entry is ignored here)
+- an entry in the collection's `auth.allowedActionOrigins`
+
+Relative values such as `/reset-password` resolve against the request origin, so they always pass. If your reset or invite page lives on a different site than your API, the simplest fix is to list that site on the collection:
+
+```ts
+
+
+export const Customers = defineCollection({
+  slug: "customers",
+  auth: {
+    allowedActionOrigins: ["https://store.myapp.com"],
+  },
+  fields: [defineTextField({ name: "name", required: true })],
+});
+```
+
+After this, `sendPasswordReset("jane@example.com", { resetUrl: "https://store.myapp.com/reset-password" })` works, and a `resetUrl` on any other site still returns `400`.
+
+Links you write yourself in `auth.urls` are not checked, because only you can set them. If you would rather not pass `resetUrl` at all, set `auth.urls.resetPassword` and `auth.urls.invite` and leave the request bodies out.
+
+<Note>
+The request origin is read from the incoming URL. In production, set `admin.adminUrl` and put the app behind a proxy that only forwards your own hostnames, so a forged `Host` header cannot become a trusted origin.
+</Note>
 
 ## Validating tokens on frontend mount
 
@@ -3778,6 +4077,17 @@ try {
   }
 }
 ```
+
+Some failures also carry a `code` you can branch on without parsing the message:
+
+| Status | `code` | When |
+| ------ | ------ | ---- |
+| `400` | `INVALID_ACTION_URL` | `resetUrl` or `inviteUrl` points at an origin that is not trusted, is not `http(s)`, or is not a string. See [Where emailed links may point](#where-emailed-links-may-point). |
+| `403` | `ADMIN_REQUIRED` | `forgot-password` was called with `sendEmail: false` by someone who is not a signed-in administrator. |
+| `403` | `SETUP_TOKEN_INVALID` | `first-user` was called without the right `DYRECTED_SETUP_TOKEN`. See [Protecting the first account](#protecting-the-first-account-with-a-setup-token). |
+| `400` | `EMAIL_NOT_CONFIGURED` | The email template **Send Test** was used in production with no `email` transport. |
+| `403` | `ACCESS_DENIED` | `invite` was refused by the collection's `access.create` (or `access.update`) rule. |
+| `401` | `PASSWORD_NOT_SET` | A pending or pre-created account tried to log in before accepting its invite. |
 
 ## Where to go next
 
@@ -4630,16 +4940,16 @@ export interface DatabaseAdapter {
 
 | Option | Description |
 | --- | --- |
-| <code>find</code> (optional) | Find a paginated list of documents in a collection. |
-| <code>findOne</code> (optional) | Find a single document by its ID or by a &#96;where&#96; filter (the first match is returned). Returns &#96;null&#96; if not found. Provide &#96;id&#96; or &#96;where&#96;. |
+| <code>find</code> (required) | Find a paginated list of documents in a collection. |
+| <code>findOne</code> (required) | Find a single document by its ID or by a &#96;where&#96; filter (the first match is returned). Returns &#96;null&#96; if not found. Provide &#96;id&#96; or &#96;where&#96;. |
 | <code>create</code> (required) | Insert a new document and return it with its generated &#96;id&#96;. |
-| <code>update</code> (optional) | Update a document by ID or conditional filter and return the updated document. |
+| <code>update</code> (required) | Update a document by ID or conditional filter and return the updated document. |
 | <code>delete</code> (required) | Delete a document by ID. Return value is intentionally untyped — callers do not use it. |
 | <code>aggregate</code> (required) | Compute aggregate statistics across a collection without returning documents.  Each named key in &#96;args.aggregates&#96; maps to a &#96;count&#96;, &#96;sum&#96;, &#96;avg&#96;, &#96;min&#96;, or &#96;max&#96; operation, with optional &#96;where&#96; filtering and &#96;cast&#96; conversion. The result is a flat object of the same named keys mapped to &#96;number &#124; null&#96;. |
 | <code>getGlobal</code> (required) | Fetch the singleton document for a global. Returns an empty object if not yet initialised. |
 | <code>updateGlobal</code> (required) | Create or replace the singleton document for a global. |
 | <code>sync</code> (required) | Sync the database schema with the current collection and global configs. Called on startup to create tables/collections that don't exist yet. Not all adapters implement this (e.g. MongoDB is schema-less). |
-| <code>execute</code> (optional) | Execute a raw SQL query or database command. Optional — not all adapters support raw access. |
+| <code>execute</code> (required) | Execute a raw SQL query or database command. Optional — not all adapters support raw access. |
 | <code>transaction</code> (required) | Run all adapter operations in &#96;callback&#96; as one atomic transaction. Shipped adapters implement this; workflow transitions require it. |
 | <code>disconnect</code> (required) | Close any open connection pools, sockets, or background timers. Called during server teardown or build lifecycle cleanup. |
 
@@ -4716,13 +5026,31 @@ Set `DATABASE_URL` to a standard Postgres connection string, for example `postgr
 
 ## Configuration
 
-The Postgres adapter takes a single `url` option:
+The only option you need is `url`:
 
 ```ts
 postgresAdapter({ url: process.env.DATABASE_URL! })
 ```
 
-That is the whole documented surface. Connection pooling, SSL, and timeouts are controlled by your provider and the connection string itself, so tune those where your database is hosted rather than adding constructor options.
+Most connection settings belong in the connection string or at your provider, such as SSL mode and pooling. When you do need to tune the underlying [`postgres`](https://github.com/porsager/postgres) client itself, pass its options through `postgres`:
+
+```ts
+postgresAdapter({
+  url: process.env.DATABASE_URL!,
+  postgres: { max: 5, ssl: 'require' },
+})
+```
+
+### Server notices are silenced by default
+
+On startup Dyrected runs `CREATE ... IF NOT EXISTS` statements, and Postgres answers each one that already exists with a notice such as `relation "..." already exists, skipping`. These are harmless, so the adapter hides them to keep your logs readable. If you want to see them, pass your own handler:
+
+```ts
+postgresAdapter({
+  url: process.env.DATABASE_URL!,
+  postgres: { onnotice: (notice) => console.log(notice.message) },
+})
+```
 
 ## What happens on startup
 
@@ -4975,7 +5303,7 @@ Configure `email` when your project uses any flow that sends mail to the user:
 - first-account or invited-account welcome emails
 - password-changed notifications
 
-If you are not using those flows yet, you can leave `email` unset while you are still building locally. In development, Dyrected falls back to an Ethereal preview inbox when `nodemailer` is available, so you can still test the flow without a real provider.
+If you are not using those flows yet, you can leave `email` unset while you are still building locally. In development, Dyrected prints each email to your terminal instead of sending it, including the links it contains, so you can still test the flow without a real provider.
 
 For production, treat email as required anywhere those flows are part of the real user journey. Password reset, invites, and account-notification flows should use a real provider before you ship.
 
@@ -5103,17 +5431,23 @@ export default defineConfig({
 
 ## Development fallback
 
-If `email` is not configured and `NODE_ENV` is not `production`, Dyrected tries to send through Ethereal using `nodemailer`.
-
-On first send, it logs:
-
-- that it is using Ethereal for development preview
-- the Ethereal login details
-- a preview URL for the rendered message
+If `email` is not configured and `NODE_ENV` is not `production`, Dyrected does not send anything. It writes one log line per email with the recipient, the subject, and every link in the message, so you can copy a reset or invite link straight from the terminal. Nothing leaves your machine.
 
 That gives you a safe way to test invite and reset flows before you connect a real provider.
 
-If `nodemailer` is not available, Dyrected logs a warning and skips sending in development.
+### Previewing in an inbox with Ethereal
+
+If you would rather see the rendered message in a browser, set `DYRECTED_EMAIL_DEV=ethereal` and install `nodemailer`. Dyrected then sends each development email through a throwaway [Ethereal](https://ethereal.email) account and logs the login details and a preview URL.
+
+<Warning>
+Ethereal is a third-party service. The whole message, including reset tokens and recipient addresses, is uploaded to it. That is why it is opt-in and never the default. Do not use it with real customer data.
+</Warning>
+
+If `nodemailer` is not installed, Dyrected falls back to the terminal output above.
+
+### Production without a transport
+
+In production, an email that cannot be sent is reported as not sent. `invite` returns `emailSent: false` and an `emailError` saying that email is not configured, and so does `forgot-password` when a signed-in administrator calls it (anonymous callers get no delivery details, so the endpoint cannot be used to find registered addresses), and the admin's invite dialog shows a warning with the invite link to copy and share by hand. Before this, those flows looked successful while nothing was delivered. The **Send Test** button in the template editor fails the same way.
 
 ## The built-in emails Dyrected sends
 
@@ -5130,8 +5464,8 @@ All four are best-effort. The API flow still completes if sending fails, and the
 
 Four details matter here:
 
-- `forgot-password` resolves the action URL using the collection's `auth.urls.resetPassword`, the request's `resetUrl`, or falls back to the default admin reset URL; the template receives both the raw token and the full link
-- `invite` resolves the action URL using the collection's `auth.urls.invite`, the request's `inviteUrl`, or falls back to the default admin invite URL; the template receives both the raw token and the full link
+- `forgot-password` resolves the action URL using the request's `resetUrl`, then the collection's `auth.urls.resetPassword`, then the default admin reset URL; the template receives both the raw token and the full link. A `resetUrl` from the request must point at a trusted origin, or the request fails with `400 INVALID_ACTION_URL` (see [Where emailed links may point](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/authentication/operations#where-emailed-links-may-point))
+- `invite` resolves the action URL using the request's `inviteUrl`, then the collection's `auth.urls.invite`, then the default admin invite URL, under the same origin rule; the template receives both the raw token and the full link
 - invite tokens default to 7 days (configurable via `auth.inviteExpiration`), and reset tokens default to 1 hour (configurable via `auth.resetPasswordExpiration`)
 - a successful password reset also sends the password-changed notification as a security alert
 
@@ -5250,7 +5584,7 @@ In the Admin UI, administrators can:
 - **Live Preview:** See real-time iframe rendering with instant mock variable interpolation for both desktop and mobile (375px) screens.
 - **Variable Chips:** Click dynamic chips (`{{url}}`, `{{token}}`, `{{email}}`, `{{invitedByEmail}}`, `{{siteName}}`) to insert placeholders at the cursor.
 - **External Template Mode:** Switch a template type to `external` to specify a provider template ID (e.g. Postmark numeric ID or SendGrid `d-` template ID) instead of HTML.
-- **Test Delivery:** Click **Send Test** to dispatch a test email directly to any inbox before saving. In production, this delivers through your configured email provider; in development without a configured provider, Dyrected dispatches to an Ethereal preview inbox and provides a click-to-open preview link in the toast.
+- **Test Delivery:** Click **Send Test** to dispatch a test email directly to any inbox before saving. In production, this delivers through your configured email provider; in development without a configured provider, Dyrected prints the message to the terminal (or, with `DYRECTED_EMAIL_DEV=ethereal`, sends it to an Ethereal preview inbox and shows a click-to-open preview link in the toast).
 - **Revert to Defaults:** Restore the built-in system template anytime.
 
 ## Collection-specific action URLs and templates
@@ -5474,9 +5808,9 @@ Common examples:
 - `NUXT_PUBLIC_DYRECTED_URL`
 - `DYRECTED_URL`
 
-In Next.js, `@dyrected/next` reads `NEXT_PUBLIC_DYRECTED_URL` and falls back to `DYRECTED_URL` or `http://localhost:3000`.
+In Next.js, `@dyrected/next` reads `NEXT_PUBLIC_DYRECTED_URL` and falls back to `DYRECTED_URL` or `http://localhost:3000`. Next uses the value exactly as written, so on a self-hosted project it must include the mount path: `http://localhost:3000/dyrected`.
 
-In Nuxt, `@dyrected/nuxt` reads `NUXT_PUBLIC_DYRECTED_URL` and falls back to `DYRECTED_URL`.
+In Nuxt, `@dyrected/nuxt` reads `NUXT_PUBLIC_DYRECTED_URL` and falls back to `DYRECTED_URL`. When the value is an absolute URL, Nuxt adds the `/dyrected` mount path for you, so on a self-hosted project the origin alone (`http://localhost:3000`) is correct.
 
 ### API keys
 
@@ -5511,6 +5845,18 @@ Self-hosted projects also need infrastructure variables such as:
 - provider-specific secrets for email, revalidation, or admin SSO
 
 The exact list depends on your database adapter, storage adapter, and auth setup.
+
+### Self-hosted safety variables
+
+These three are optional, and you will usually want the first two on any site that other people can reach:
+
+| Variable | What it does |
+| -------- | ------------ |
+| `DYRECTED_SETUP_TOKEN` | A secret that guards creating the first admin account. While no admin exists, the setup screen asks for it and `first-user` refuses requests without it. Without it, whoever reaches `/admin` first can claim the account. See [Bootstrapping the first account](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/authentication/operations#bootstrapping-the-first-account). |
+| `DYRECTED_ADMIN_URL` | The public address of your admin, such as `https://cms.example.com/admin`. Invite and password-reset emails link here, and it counts as a trusted origin for those links. |
+| `DYRECTED_EMAIL_DEV` | Set to `ethereal` to send development emails to a throwaway Ethereal inbox. By default, development emails are printed to the terminal and nothing leaves your machine. See [Email](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/infrastructure/email). |
+
+Generate a setup token the same way you would a secret key, for example with `openssl rand -hex 24`.
 
 ## Next.js example
 
@@ -7257,6 +7603,23 @@ export default defineConfig({
 
 Use `trustProxy: true` when you trust the full forwarded chain from your platform. Use a number when you need to trust a specific number of proxy hops from the right side of that chain.
 
+If you skip this step, Dyrected has no way to tell visitors apart, so it counts every request as coming from `127.0.0.1`. All of your visitors then share one bucket of 500 requests, and a busy page can lock everyone else out. Dyrected prints a one-time warning when it sees forwarding headers it is ignoring, so check your server log if you see unexpected `429` responses.
+
+Server-side rendering is the other common way to hit this. When your site fetches content from Dyrected on the server, those requests all arrive from your own server, so they share one bucket too. Once `trustProxy` is set, the easiest fix is to skip the limiter for requests that carry a secret only your server knows:
+
+```ts
+export default defineConfig({
+  rateLimit: {
+    trustProxy: true,
+    skip: ({ req }) =>
+      req.headers["x-internal-secret"] === process.env.INTERNAL_RATE_LIMIT_SECRET,
+  },
+  // ...
+});
+```
+
+Pass the same header from your server-side client (for example with the SDK's `headers` option). Keep the secret out of any code that runs in the browser, because anyone who has it can bypass the limit.
+
 The recommended path is to leave the default `/api` scope alone unless you know you need something narrower or broader. If you do need more control:
 
 - use `rateLimit.paths` to change which route prefixes are protected
@@ -7815,7 +8178,7 @@ These hooks run on the server and apply even when the write or read does not com
 
 ### `beforeChange`
 
-`beforeChange` receives the current field `value`, the full incoming `data`, the `originalDoc` on updates, the authenticated `user`, and a read-only database adapter.
+`beforeChange` receives the current field `value`, the full incoming `data`, the `originalDoc` on updates, the authenticated `user`, a read-only database adapter, and the `collection` slug of the document being written (or the global's slug). The slug is handy when one hook is shared by several collections and needs to behave differently in each, for example to check that a value is unique within `collection`.
 
 Use it when the stored value should always be normalized the same way:
 
@@ -7851,7 +8214,7 @@ For the exact declarative `beforeChange` context in Cloud-safe mode, see [Cloud-
 
 ### `afterRead`
 
-`afterRead` receives the stored `value`, the full returned `doc`, the authenticated `user`, and a read-only database adapter.
+`afterRead` receives the stored `value`, the full returned `doc`, the authenticated `user`, a read-only database adapter, and the `collection` slug.
 
 Use it when the stored value is correct, but the returned value should be transformed:
 
@@ -8664,7 +9027,7 @@ export interface FieldAdminOnChangeHookArgs<TValue = unknown> {
 | <code>doc</code> (optional) | The targeted record / document when available. |
 | <code>docs</code> (optional) | Array of targeted records for bulk action operations. |
 | <code>user</code> (optional) | Current authenticated user. |
-| <code>setValue</code> (optional) | Imperative setter for current field or sibling fields. |
+| <code>setValue</code> (required) | Imperative setter for current field or sibling fields. |
 
 
 ## FieldAdminOptionsHook
@@ -8749,6 +9112,8 @@ export interface FieldAfterReadHookArgs<
   user?: AuthenticatedUser;
   /** Read-only database adapter for related lookups. */
   db: ReadonlyDatabaseAdapter;
+  /** Slug of the collection or global this document belongs to. */
+  collection?: string;
 }
 ```
 
@@ -8758,6 +9123,7 @@ export interface FieldAfterReadHookArgs<
 | <code>doc</code> (required) | Full document currently being returned to the caller. |
 | <code>user</code> (optional) | Authenticated user requesting the document, if any. |
 | <code>db</code> (required) | Read-only database adapter for related lookups. |
+| <code>collection</code> (optional) | Slug of the collection or global this document belongs to. |
 
 
 ## FieldBeforeChangeHook
@@ -8791,6 +9157,12 @@ export interface FieldBeforeChangeHookArgs<
   user?: AuthenticatedUser;
   /** Read-only database adapter for related lookups. */
   db: ReadonlyDatabaseAdapter;
+  /**
+   * Slug of the collection or global this document belongs to. Lets one shared
+   * hook behave differently per collection, for example to build a slug that
+   * is unique within `collection`.
+   */
+  collection?: string;
 }
 ```
 
@@ -8801,6 +9173,7 @@ export interface FieldBeforeChangeHookArgs<
 | <code>data</code> (required) | Full incoming payload being written. |
 | <code>user</code> (optional) | Authenticated user performing the write, if any. |
 | <code>db</code> (required) | Read-only database adapter for related lookups. |
+| <code>collection</code> (optional) | Slug of the collection or global this document belongs to. Lets one shared hook behave differently per collection, for example to build a slug that is unique within &#96;collection&#96;. |
 
 
 ## FieldHook
@@ -15461,9 +15834,11 @@ The hook listens for draft data from the admin and returns it, re-rendering your
 ```ts
 useLivePreview<T>({
   initialData: T,
-  serverURL?: string, // admin origin; defaults to "*"
+  serverURL?: string, // your admin URL; defaults to the page that framed yours
 }): { data, isLive }
 ```
+
+`serverURL` decides whose messages your page believes. Pass your admin URL (a path such as `https://admin.example.com/admin` is fine, only the origin is used) and the page ignores messages from everywhere else. If you leave it out, the page trusts the window that framed it, which the browser reports as its parent's origin. In the rare case a browser can't say (Firefox with a `no-referrer` policy), the page accepts messages only from its direct parent window. Passing `"*"` turns the check off entirely, so reserve it for local experiments.
 
 - **`data`** — the document to render. It starts equal to `initialData` and is replaced by the draft whenever a message arrives.
 - **`isLive`** — `false` until the first draft message lands, then `true`. Use it to show a "Live preview" badge, or just ignore it.
@@ -15873,7 +16248,7 @@ You opt an element into this by spreading the result of `useDyPath('fieldName')`
 
 ## Same-origin and CORS
 
-Because the draft travels by `postMessage` between the admin page and your frontend iframe, the two sides need to be able to talk. That works when your frontend is same-origin with the admin, or when it's configured to accept the admin's origin. In production, lock the exchange down by passing your admin URL to the hook as `serverURL` instead of accepting messages from any origin — [client-side](https://docs.dyrected.com/docs/self-hosted/editor-experience/publishing/live-preview/client-side) shows where.
+Because the draft travels by `postMessage` between the admin page and your frontend iframe, the two sides need to be able to talk. That works when your frontend is same-origin with the admin, or when it's configured to accept the admin's origin. In production, lock the exchange down by passing your admin URL to the hook as `serverURL`. Without it, the page trusts the window that framed it rather than accepting messages from any origin — [client-side](https://docs.dyrected.com/docs/self-hosted/editor-experience/publishing/live-preview/client-side) shows where.
 
 ## Where to go next
 
@@ -24109,8 +24484,9 @@ export const Customers = defineCollection({
 });
 ```
 
-- `urls.invite`: base URL used to construct invite acceptance links (`${url}?token=<token>`).
+- `urls.invite`: base URL used to construct invite acceptance links (`${url}?inviteToken=<token>`).
 - `urls.resetPassword`: base URL used to construct password reset links (`${url}?token=<token>`).
+- `allowedActionOrigins`: extra origins that a request may name in `resetUrl` or `inviteUrl`, for example `['https://store.myapp.com']`. By default a link may only point at the request's own origin, `admin.adminUrl`, `admin.siteUrl` or an entry in `cors.origins`; any other origin is rejected with `400 INVALID_ACTION_URL`. URLs you set in `urls` are not checked. See [Where emailed links may point](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/authentication/operations#where-emailed-links-may-point).
 - `inviteExpiration`: lifetime of the invitation token (e.g. `'7d'`, `'24h'`, or milliseconds).
 - `resetPasswordExpiration`: lifetime of the reset token (e.g. `'1h'`, `'30m'`, or milliseconds).
 - `email.templates`: collection-specific template overrides that take precedence over global templates.
@@ -24154,6 +24530,10 @@ export const Categories = defineCollection({
 This is handy for reference data most projects need on day one, such as categories, tags, default pages, or demo content you want visible before an editor creates anything.
 
 Seeding only happens while the collection is still empty. Once any document exists, `initialData` no longer applies, so editors can add, edit, or delete records without Dyrected re-seeding them. Treat it as a starting point, not an ongoing sync.
+
+Seeded documents are created the same way an editor's would be. Field defaults apply, `beforeChange` hooks run (so a hook that generates a `slug` works here too), `afterChange` hooks fire, passwords on auth collections are hashed, and in a workflow collection each document starts in the workflow's `initialState`. The one thing that doesn't run is the per-request access check, because the data comes from your config rather than from a user.
+
+You can also seed from a script by calling the collection's `seed` route. See [Updating and seeding globals](https://docs.dyrected.com/docs/self-hosted/deliver-content/rest-api/overview#updating-and-seeding-globals).
 
 ## `workflow`
 
@@ -24453,6 +24833,8 @@ export const SiteSettings = defineGlobal({
 
 After that first fetch, editors own the value and `initialData` no longer applies.
 
+The starting value is saved the same way an editor's save would be: field `defaultValue`s fill in anything you left out, and your `beforeChange` and `afterChange` hooks run. The per-request access check is skipped, because the data comes from your config rather than from a user.
+
 ### Scope with `projectId` and `shared`
 
 Skip these unless you run a multi-site deployment. `projectId` restricts a global to one project (`siteId` is the older name and still works), and `shared: true` makes one global common to every site. In a single-site project, leave both unset.
@@ -24507,6 +24889,21 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
     read?: AccessRule<TDoc>;
     update?: AccessRule<TDoc>;
   };
+
+  /**
+   * What `PATCH /api/globals/:slug` does with fields that are not in the body.
+   *
+   * - `"merge"` (default): the body is merged into the stored document at the
+   *   top level, so `PATCH { logo }` changes the logo and leaves every other
+   *   field alone.
+   * - `"replace"`: the body replaces the stored document. This is what
+   *   SQL databases did before merge became the default; set it only if your
+   *   integration relies on it.
+   *
+   * `PUT /api/globals/:slug` always replaces. Fields the caller cannot write
+   * (field-level `access.update`) are kept in both modes.
+   */
+  patchMode?: "merge" | "replace";
 
   /**
    * Global-level lifecycle hooks.
@@ -24581,6 +24978,7 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
 | <code>label</code> (optional) | Human-readable label shown in the Admin UI sidebar. |
 | <code>fields</code> (required) | Field definitions for this global's document schema. |
 | <code>access</code> (optional) | Access control for reading and updating this global. |
+| <code>patchMode</code> (optional) | What &#96;PATCH /api/globals/:slug&#96; does with fields that are not in the body.  - &#96;"merge"&#96; (default): the body is merged into the stored document at the   top level, so &#96;PATCH &#123; logo &#125;&#96; changes the logo and leaves every other   field alone. - &#96;"replace"&#96;: the body replaces the stored document. This is what   SQL databases did before merge became the default; set it only if your   integration relies on it.  &#96;PUT /api/globals/:slug&#96; always replaces. Fields the caller cannot write (field-level &#96;access.update&#96;) are kept in both modes. |
 | <code>hooks</code> (optional) | Global-level lifecycle hooks. Globals support &#96;beforeRead&#96;, &#96;afterRead&#96;, &#96;beforeChange&#96;, and &#96;afterChange&#96;. There are no delete hooks since globals cannot be deleted. |
 | <code>admin</code> (optional) | Admin UI configuration for this global. |
 | <code>ai</code> (optional) | Optional custom AI assistant instructions for this global singleton. |
@@ -24597,6 +24995,20 @@ The generated contract above lists every option. A few carry more nuance than a 
 Global access rules run on the server and decide who can read or update the singleton. Because there is nothing to create or delete, a global only has `read` and `update`.
 
 Use `update` to keep shared settings in trusted hands, for example letting any signed-in user read navigation while only editors change it. See [Access Control](https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/overview) for the full model.
+
+### `patchMode`
+
+Controls what `PATCH /api/globals/:slug` does with fields that aren't in the request. The default, `"merge"`, changes only the fields you send, so `PATCH { logo }` updates the logo and leaves everything else alone. That is what most people expect, and it is what the SDK's `updateGlobal` relies on.
+
+```ts
+export const SiteSettings = defineGlobal({
+  slug: "site-settings",
+  fields: [/* ... */],
+  patchMode: "replace", // only if an existing integration needs the old behavior
+});
+```
+
+Set `"replace"` only when an integration you can't change today depends on `PATCH` replacing the whole document. `PUT /api/globals/:slug` and the SDK's `replaceGlobal` always replace, in either mode. In both modes, fields the caller isn't allowed to write are kept.
 
 ### `hooks`
 
@@ -25078,7 +25490,17 @@ export interface DyrectedConfig<
    * Media management, dynamic transformations, and transformation preset configurations.
    */
   media?: {
-    /** Whether to restrict dynamic transformations to registered preset keys in production. */
+    /**
+     * Only serve registered presets in production. When `true` and
+     * `NODE_ENV` is `production`, a request that asks for a custom size or format
+     * (`?width=`, `?format=`, ...) or an unknown `?key=` answers
+     * `400 TRANSFORM_NOT_ALLOWED`, and only `?key=` values from {@link presets} work.
+     * Outside production every transform is still allowed, so development is unchanged.
+     *
+     * Turn this on when the storage backend bills per transformation (Cloudinary,
+     * for example), so visitors can't generate unlimited variants.
+     * @defaultValue false
+     */
     restrictTransforms?: boolean;
     /** Named transformation presets available via `?key=name`. */
     presets?: Record<string, ImageTransformOptions>;
@@ -25236,6 +25658,37 @@ export interface DyrectedConfig<
   projectAssignment?: ProjectAssignmentConfig;
 
   /**
+   * What list and aggregate requests do when their `where` filter names a field
+   * that does not exist or cannot be filtered.
+   *
+   * - `true` (default): the request fails with `400 INVALID_WHERE` and a message
+   *   naming the field. A typo such as `where[staus][equals]=live` is caught
+   *   instead of silently returning every document.
+   * - `false`: the condition is dropped and the rest of the filter still
+   *   applies. The response lists what was dropped in an
+   *   `x-dyrected-ignored-filters` header. Use this only to keep an older
+   *   client working while you fix its filters.
+   *
+   * @defaultValue true
+   */
+  strictFilters?: boolean;
+
+  /**
+   * Whether `GET /api/schemas` returns the full schema to callers who are not
+   * signed in.
+   *
+   * - `false` (default): signed-out callers get only what the sign-in screens
+   *   need (branding, copy overrides and which collection holds the admins),
+   *   with `partial: true`. Every collection, field, access rule and workflow
+   *   needs a signed-in user.
+   * - `true`: the full schema is public, as it was in earlier releases. Use this only
+   *   to keep an older integration working while you give it a token.
+   *
+   * @defaultValue false
+   */
+  exposeSchemaPublicly?: boolean;
+
+  /**
    * Callback to dynamically fetch additional collections and globals for a
    * given site ID at request time. Used in multi-tenant deployments where each
    * site has its own schema stored in the database.
@@ -25292,6 +25745,8 @@ export interface DyrectedConfig<
 | <code>cors</code> (optional) | Cross-Origin Resource Sharing (CORS) configuration. List all origins that are allowed to call the Dyrected API. |
 | <code>rateLimit</code> (optional) | App-level HTTP request rate limiting.  Similar to Payload's &#96;rateLimit&#96; option, this counts requests by client IP over a rolling time window and returns &#96;429&#96; responses once the limit is exhausted. |
 | <code>projectAssignment</code> (optional) | Who may reach a site when a request names one. Leave it out to keep the default, where a user with no site list can reach every site. See &#96;ProjectAssignmentConfig&#96;. |
+| <code>strictFilters</code> (optional) | What list and aggregate requests do when their &#96;where&#96; filter names a field that does not exist or cannot be filtered.  - &#96;true&#96; (default): the request fails with &#96;400 INVALID_WHERE&#96; and a message   naming the field. A typo such as &#96;where[staus][equals]=live&#96; is caught   instead of silently returning every document. - &#96;false&#96;: the condition is dropped and the rest of the filter still   applies. The response lists what was dropped in an   &#96;x-dyrected-ignored-filters&#96; header. Use this only to keep an older   client working while you fix its filters. |
+| <code>exposeSchemaPublicly</code> (optional) | Whether &#96;GET /api/schemas&#96; returns the full schema to callers who are not signed in.  - &#96;false&#96; (default): signed-out callers get only what the sign-in screens   need (branding, copy overrides and which collection holds the admins),   with &#96;partial: true&#96;. Every collection, field, access rule and workflow   needs a signed-in user. - &#96;true&#96;: the full schema is public, as it was in earlier releases. Use this only   to keep an older integration working while you give it a token. |
 | <code>onSchemaFetch</code> (optional) | Callback to dynamically fetch additional collections and globals for a given site ID at request time. Used in multi-tenant deployments where each site has its own schema stored in the database.  &#96;siteId&#96; comes from the &#96;X-Site-Id&#96; header. On content and audit routes Dyrected has already checked it against the signed-in user's site list. On the sign-in routes (&#96;/api/admin-auth/*&#96;) nobody is signed in yet, so it is whatever the caller sent: return only what is safe to show on a login screen for an unknown site, and return nothing (or throw) for a site you do not serve. |
 | <code>ai</code> (optional) | AI Assistant and LLM tools configuration. |
 | <code>trash</code> (optional) | App-wide trash &amp; retention configuration. |
@@ -25820,6 +26275,8 @@ Any operation without a rule is **open**. A collection with no `access` block at
 <Warning>
 Access is open by default. Set explicit rules on every collection that holds data you would not publish publicly. To turn an operation off entirely, set it to `false` rather than omitting it.
 </Warning>
+
+Dyrected tells you when this applies to you. When the app starts, it logs one warning that lists every collection and global with no `access` block, and every auth collection with no `read` rule (an open auth collection lets anyone list its accounts). Writing any `access` block, even `{ read: true }`, counts as a decision and silences the warning for that collection. The `dyrected init` starter already does this: it makes `__admins` administrator-only, lets the public read `pages`, `posts` and `media`, and limits writes to signed-in users.
 
 ## Related pages
 
@@ -26388,6 +26845,37 @@ defineArrayField({
 
 If you leave `admin.useAsTitle` off, Dyrected falls back to common child field names such as `title`, `name`, and `label`, then to the first usable child field. The field name is type-checked while you author config, so TypeScript can flag a wrong child field name immediately.
 
+## Limiting how many rows
+
+Some lists only make sense at a certain size: a hero needs at least one slide, a footer has room for six links. Set `minRows` and `maxRows` and the admin enforces them for you.
+
+```ts
+defineArrayField({
+  name: "links",
+  label: "Footer links",
+  minRows: 1,
+  maxRows: 6,
+  fields: [
+    defineTextField({ name: "label", label: "Label" }),
+    defineTextField({ name: "url", label: "URL" }),
+  ],
+})
+```
+
+Here is what editors see:
+
+- Once the list has six rows, the **Add** buttons turn off, and hovering them says why.
+- Saving with no rows shows "Footer links needs at least 1 row" under the field.
+- Bulk-adding images stops when the list is full instead of going over.
+
+A list with no value at all passes `minRows` unless the field is also `required`. An empty list does not: `minRows: 1` means at least one row once a list exists.
+
+<Callout type="warn">
+  Like `required` and the other field constraints, `minRows` and `maxRows` are checked by the admin form. They do not
+  stop a request sent straight to the REST API. If a limit is a business rule, check it in a `beforeChange` hook too.
+  See [Collection hooks](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/server-runtime/hooks/overview).
+</Callout>
+
 ## Generated reference
 
 The contract below is generated from the public `@dyrected/core` exports by `@dyrected/knowledge`, so it stays in sync with the package. See [Fields](https://docs.dyrected.com/docs/self-hosted/model-content/fields/overview) for the shared field options every type accepts.
@@ -26402,6 +26890,24 @@ Requires `fields` to define the structure of each row.
 export type ArrayField = TypedField<"array", unknown> & {
   /** Child fields that make up each row in the array (required). */
   fields: Field[];
+  /**
+   * Fewest rows the list may have. The admin form reports an error under the
+   * field until the list has at least this many. A missing value passes unless
+   * the field is `required`; an empty list does not pass when `minRows` is 1 or more.
+   *
+   * Like other field constraints (`required`, `minLength`), this is checked by
+   * the admin form, not by the REST API.
+   * @example 1
+   */
+  minRows?: number;
+  /**
+   * Most rows the list may have. The admin form disables "Add" once the list
+   * is full and reports an error if a value arrives with more rows.
+   *
+   * Like other field constraints, this is checked by the admin form, not by the REST API.
+   * @example 6
+   */
+  maxRows?: number;
 };
 ```
 
@@ -28383,6 +28889,8 @@ What you get back when the reader is not allowed to see a related document:
 
 With `depth: 0` you only get the stored IDs, because nothing is hydrated. An ID on its own does not open the record: fetching it still needs `access.read`.
 
+A collection with no `access.read` rule is open, so relationships to it hydrate for everyone, as before. If a related document disappeared from your public pages after upgrading, the [upgrade guide](https://docs.dyrected.com/docs/self-hosted/troubleshooting/upgrading-from-2-26#unreadable-related-documents-come-back-as-null) shows how to tell, and the options for fixing it.
+
 <Callout>
 If you scope a collection by tenant or owner with a query-style `access.read` rule such as `{ tenantId: { equals: user.tenantId } }`, hydrated relationships are scoped the same way. A relationship that points into another tenant's records comes back as `null`.
 </Callout>
@@ -28419,7 +28927,7 @@ The rich text field stores formatted content — headings, bold, links, lists, t
 defineRichTextField({ name: 'body', label: 'Body' })
 ```
 
-On your frontend, render the stored HTML with the [`DyrectedRichText` component](https://docs.dyrected.com/docs/self-hosted/deliver-content/displaying-content/overview). Because the value is HTML authored through the admin panel, render content you trust and sanitize it upstream if untrusted users can edit it.
+On your frontend, render the stored HTML with the [`DyrectedRichText` component](https://docs.dyrected.com/docs/self-hosted/deliver-content/displaying-content/overview). Dyrected cleans the HTML when a document is saved (see [Safe by default](#safe-by-default)), so you don't need to sanitize it again on the way out.
 
 ## Choosing which controls editors get
 
@@ -28434,6 +28942,31 @@ defineRichTextField({
 ```
 
 When you enable the `image` feature, editors can insert images from an upload-enabled collection. Set `uploadCollection` to choose which one; it defaults to your first collection configured with `upload: true`.
+
+## Safe by default
+
+Rich text ends up in a visitor's browser, usually through `dangerouslySetInnerHTML` or `v-html`. So Dyrected cleans the HTML every time a document is saved, whether the value came from the admin editor or from a request sent straight to the REST API.
+
+It removes:
+
+- `<script>`, `<style>`, `<iframe>`, `<object>` and similar tags, along with what's inside them
+- event handlers such as `onclick` and `onerror`
+- links and images that use `javascript:` or other unsafe schemes. Only `http`, `https`, `mailto`, `tel` and relative URLs are kept
+- any tag your field's `features` don't allow. A field with `features: ['bold', 'italic']` won't keep a table or an image, even if one is sent
+
+Content the editor produces, such as headings, lists, links, tables, alignment and images, passes through unchanged.
+
+If you need markup the editor doesn't offer, such as an embed, and every author is fully trusted, turn cleaning off for that field:
+
+```ts
+defineRichTextField({ name: 'embedCode', label: 'Embed code', sanitize: false })
+```
+
+<Warning>
+With `sanitize: false`, content is stored exactly as sent. Anyone who can write to the field can run script in your visitors' browsers, so use it only for fields that trusted administrators alone can edit.
+</Warning>
+
+Existing documents aren't rewritten. They're cleaned the next time they're saved.
 
 ## Generated reference
 
@@ -28931,7 +29464,7 @@ The contract below is generated from the public `@dyrected/core` exports by `@dy
 Exported type from @dyrected/core.
 
 ```ts
-export type TextField = TypedField<"text", string, TextFieldAdmin> &
+export type TextField =TypedField<"text", string, TextFieldAdmin> &
   CharacterLimitFieldConfig &
   WordLimitFieldConfig;
 ```
@@ -29358,6 +29891,29 @@ For projects utilizing dynamic image transformations, the Media Inspector provid
 - **WebP**: Copies the next-gen WebP format conversion URL.
 
 These presets leverage your root `image` service configuration to serve optimized, device-appropriate assets to visitors globally.
+
+### Stopping visitors from making their own sizes
+
+By default, anyone who knows a file's URL can ask for any size or format by adding `?width=`, `?height=` or `?format=`. That is handy in development. In production it also means a visitor, or a bot, can request thousands of different variants, and if your storage bills per transformation (Cloudinary does) you pay for each one.
+
+Register the sizes your site really uses as presets, then turn on `restrictTransforms`:
+
+```ts
+export default defineConfig({
+  media: {
+    restrictTransforms: true,
+    presets: {
+      thumbnail: { width: 300, height: 300, crop: "fill", format: "webp" },
+      banner: { width: 1200, height: 400, crop: "fill", format: "webp" },
+    },
+  },
+  // ...
+});
+```
+
+Now `/media/photo.jpg?key=thumbnail` works as before. `/media/photo.jpg?width=4000` and `?key=unknown` answer `400` with the code `TRANSFORM_NOT_ALLOWED`, and the storage backend is never asked. A plain `/media/photo.jpg` with no transform still serves the original.
+
+The restriction applies only when `NODE_ENV` is `production`, so you can still experiment locally. Check your frontend first: any component that builds a `?width=` URL by hand needs to switch to a preset key before you turn this on.
 
 ## Using folders in the SDK
 
@@ -29880,7 +30436,7 @@ export interface ImageService {
 
 | Option | Description |
 | --- | --- |
-| <code>process</code> (optional) |  |
+| <code>process</code> (required) |  |
 
 
 ## StorageAdapter
@@ -29899,8 +30455,14 @@ export interface StorageAdapter {
    */
   upload(args: { filename: string; buffer: Uint8Array; mimeType: string; prefix?: string }): Promise<FileData>;
 
-  /** Delete a file by its stored filename. */
-  delete(args: { filename: string }): Promise<void>;
+  /**
+   * Delete a file by its stored filename.
+   *
+   * `mimeType` is the file's stored MIME type, passed when known. Providers that
+   * address files by type (Cloudinary keeps images, videos and raw files apart)
+   * use it to find the right object; others can ignore it.
+   */
+  delete(args: { filename: string; mimeType?: string }): Promise<void>;
 
   /** Return the public URL for a stored file, with optional dynamic transformations. */
   getURL(args: { filename: string; transform?: ImageTransformOptions }): string;
@@ -29917,9 +30479,9 @@ export interface StorageAdapter {
 
 | Option | Description |
 | --- | --- |
-| <code>upload</code> (optional) | Upload a file and return its metadata (URL, dimensions, etc.). The &#96;prefix&#96; is a path prefix used for multi-tenant setups. |
-| <code>delete</code> (required) | Delete a file by its stored filename. |
-| <code>getURL</code> (optional) | Return the public URL for a stored file, with optional dynamic transformations. |
+| <code>upload</code> (required) | Upload a file and return its metadata (URL, dimensions, etc.). The &#96;prefix&#96; is a path prefix used for multi-tenant setups. |
+| <code>delete</code> (required) | Delete a file by its stored filename.  &#96;mimeType&#96; is the file's stored MIME type, passed when known. Providers that address files by type (Cloudinary keeps images, videos and raw files apart) use it to find the right object; others can ignore it. |
+| <code>getURL</code> (required) | Return the public URL for a stored file, with optional dynamic transformations. |
 | <code>resolve</code> (required) | Retrieve the file's raw bytes and MIME type for serving via the API. Only needed by adapters that serve files through the Dyrected API (e.g. &#96;LocalStorage&#96;). Cloud adapters return &#96;null&#96; here and rely on direct CDN URLs instead. |
 
 
@@ -34360,7 +34922,7 @@ Next.js can either connect to **Dyrected Cloud** or run the full backend inside 
 
 On the **self-hosted** path, `init` also writes `app/dyrected/[...route]/route.ts` and mounts the content API under `/dyrected`.
 
-Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and their `NEXT_PUBLIC_*` equivalents (the older `*_SITE_ID` names remain accepted as aliases). Self-hosted installs use `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY` for the local runtime.
+Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and their `NEXT_PUBLIC_*` equivalents (the older `*_SITE_ID` names remain accepted as aliases). Self-hosted installs use `DATABASE_URL` and `DYRECTED_JWT_SECRET` for the local runtime, plus `NEXT_PUBLIC_DYRECTED_URL` pointing at your own `/dyrected` route.
 
 </Tab>
 <Tab value="Nuxt">
@@ -34381,7 +34943,7 @@ Nuxt can also connect to **Dyrected Cloud** or run the full backend inside your 
 - **`pages/admin/index.vue`** — the admin panel (written under `app/pages/` if you use an `app/` directory).
 - **`nuxt.config.ts`** — `init` adds `@dyrected/nuxt` to your `modules`. On self-hosted installs it mounts the content API; on Cloud installs it points the admin at your Cloud project.
 
-Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and their `NUXT_PUBLIC_*` equivalents (the older `*_SITE_ID` names remain accepted as aliases). Self-hosted installs use `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY` for the local runtime.
+Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and their `NUXT_PUBLIC_*` equivalents (the older `*_SITE_ID` names remain accepted as aliases). Self-hosted installs use `DATABASE_URL` and `DYRECTED_JWT_SECRET` for the local runtime.
 
 </Tab>
 <Tab value="React">
@@ -34536,7 +35098,7 @@ The reserved `__admins` collection is the login gateway for the dashboard — em
 
 ## Launch the app
 
-1. Copy `.env.example` to `.env` and fill in the values. At minimum, set `DYRECTED_JWT_SECRET` and `ENCRYPTION_KEY` to your own secrets. Also set `DATABASE_URL` when you're not using SQLite, plus any storage credentials for S3, B2, or Cloudinary.
+1. Copy `.env.example` to `.env` and fill in the values. At minimum, set `DYRECTED_JWT_SECRET` to your own secret. Before you deploy, also set `DYRECTED_SETUP_TOKEN` so nobody else can claim the first admin account (see [environment variables](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/infrastructure/environment-variables#self-hosted-safety-variables)). Also set `DATABASE_URL` when you're not using SQLite, plus any storage credentials for S3, B2, or Cloudinary.
 2. Start your dev server, for example `pnpm dev`.
 3. Open the admin URL printed in your console — by default `http://localhost:3000/admin` — and create your first admin account.
 
@@ -34549,6 +35111,14 @@ npm run dyrected:generate-types
 `dyrected init` adds that script to `package.json` for you. If you prefer to run the CLI directly, `npx dyrected generate:types` still works too.
 
 That command writes `dyrected-types.ts` into your app's source directory (`src/`, or `app/` in Nuxt) so TypeScript picks it up. It includes the generated `DyrectedSchema` type — and registers it globally, so the SDK client and framework hooks are typed against your schema automatically, no generics needed.
+
+By default it reads your local `dyrected.config.ts`, which is what you want in a normal project. To generate from a running site instead, pass `--url` and a signed-in user's token, because the schema is private to signed-in users:
+
+```bash
+npx dyrected generate:types --url https://example.com --token "$DYRECTED_TOKEN"
+```
+
+Without a token it stops and tells you so, instead of writing empty types.
 
 ## Next steps
 
@@ -34977,15 +35547,16 @@ If password reset, invite, welcome, or password-changed flows complete but no em
 
 The important split is:
 
-- in development, Dyrected can fall back to Ethereal through `nodemailer`
+- in development, with no provider, Dyrected prints the email and its links to the terminal and sends nothing
 - in production, you should treat a real email provider as required for any auth flow that depends on mail
 
 That means the first checks are:
 
 - confirm you configured the top-level `email` transport
 - confirm the provider credentials you added are valid
-- if you are in development with no provider, check the server logs for the Ethereal preview URL
-- if `nodemailer` is not installed in that development setup, Dyrected logs a warning and skips sending
+- if you are in development with no provider, check the server logs for a "Development email" line: it lists the recipient, subject and links
+- if you set `DYRECTED_EMAIL_DEV=ethereal`, check the logs for the Ethereal preview URL; without `nodemailer` installed, Dyrected falls back to the terminal output
+- if the response has `emailSent: false` with an `emailError` saying email is not configured, add the top-level `email` transport; production never sends without one
 - if you are testing the self-hosted admin, check the dashboard's **Needs attention** panel for the "Email delivery is not configured" warning
 
 Two behavior details matter here:
@@ -35033,3 +35604,285 @@ That is the recommended path:
 - use this page to classify the problem
 - use the linked feature page to finish the fix
 - return here only when you are still unsure which layer is failing
+
+---
+
+## Upgrading from 2.26
+
+Canonical URL: https://docs.dyrected.com/docs/self-hosted/troubleshooting/upgrading-from-2-26
+
+This release closes several places where Dyrected returned more than it should have, or quietly did something other than what you asked. Most projects need no changes. This page helps you find out whether yours is one of the few that do, and shows the fix for each case.
+
+Start with the table. Find the symptom you are seeing, then jump to that section.
+
+| What you notice after upgrading | Section |
+| --- | --- |
+| An author, image, or category is missing from a public page, and the API now returns `null` where it used to return a document | [Unreadable related documents come back as `null`](#unreadable-related-documents-come-back-as-null) |
+| A list request fails with `400 INVALID_WHERE` | [Filters on unknown fields are rejected](#filters-on-unknown-fields-are-rejected) |
+| Saving a global no longer clears fields you left out | [Global `PATCH` now merges](#global-patch-now-merges) |
+| Password reset or invite links fail with `INVALID_ACTION_URL`, or `createPasswordResetToken()` returns `403` | [Links and reset tokens are stricter](#links-and-reset-tokens-are-stricter) |
+| Emails you expected in a preview inbox now print in the terminal | [Development email stays local](#development-email-stays-local) |
+| A script, `generate:types --url`, or a public page that read `/api/schemas` now gets almost nothing back | [The schema is private until you sign in](#the-schema-is-private-until-you-sign-in) |
+| Every visitor gets `429`, or the log says everyone shares one rate-limit bucket | [Rate limiting needs `trustProxy`](#rate-limiting-needs-trustproxy) |
+| The live preview stopped updating inside the admin | [Live preview trusts the admin that framed it](#live-preview-trusts-the-admin-that-framed-it) |
+| An embed, an iframe, or an inline style disappeared from rich text after saving | [Rich text is cleaned when it is saved](#rich-text-is-cleaned-when-it-is-saved) |
+
+Your own sign-in flows and content are not changed by anything on this page unless a row above matches.
+
+## Unreadable related documents come back as `null`
+
+This is the change most likely to be visible, so it gets the most room.
+
+### What changed
+
+When you read a document with `depth` of 1 or more, Dyrected fills in the documents it points at: a post's `author`, a page's hero image, a product's `category`. Before this release it did that without asking whether the visitor was allowed to read those related documents. A collection set to `read: false` returned `403` when fetched directly, and then handed out its full contents through any readable collection that referenced it.
+
+Now the related collection's own `access.read` rule runs for the visitor, exactly as if they had requested that document directly. If the rule says no, a single relationship comes back as `null`, with no ID and no data:
+
+```json
+{ "title": "Hello", "author": null }
+```
+
+In a `hasMany` relationship the unreadable documents are left out of the array, so it can be shorter than the stored list. If the rule says yes, you get the full document as before.
+
+### Are you affected?
+
+You are affected when both of these are true:
+
+1. A collection that is **readable by the visitor** points at another collection through a relationship, an upload or image field, a `url` field with an internal link, or a join.
+2. The **target collection has an `access.read` rule** that the visitor does not pass.
+
+A target with no `access.read` rule is open, and nothing changes for it.
+
+An empty field is not a bug when the target collection is private. It is only a problem when the page used to show that data and you still want it public.
+
+### Choose the fix that matches your intent
+
+**The related documents are meant to be public.** Open the rule on the target collection:
+
+```ts
+export const People = defineCollection({
+  slug: "people",
+  access: {
+    read: true, // visitors can read people, so authors are populated again
+  },
+  fields: [/* ... */],
+});
+```
+
+**Most of the document is public, but a few fields are not.** Keep the collection readable and protect the private fields instead. This is usually the best answer, because the public part stays available everywhere it is referenced and the private part stays private everywhere:
+
+```ts
+export const People = defineCollection({
+  slug: "people",
+  access: { read: true },
+  fields: [
+    defineTextField({ name: "name" }),
+    defineTextField({
+      name: "internalNotes",
+      access: { read: "user != null" }, // only signed-in users see this field
+    }),
+  ],
+});
+```
+
+Field-level read rules are also applied to related documents now, so `internalNotes` stays out of a populated author for visitors.
+
+**The collection should stay private, but your page needs one value from it.** Read the related document on the server, with credentials, and pass only the safe part to the page. For example, fetch the author with your server-side client and render just the name.
+
+**Only some rows are public.** Return a filter from the rule. Each related document is checked against it, and the ones that don't match come back as `null`, or are left out of a `hasMany` array:
+
+```ts
+access: {
+  read: () => ({ status: { equals: "published" } }),
+}
+```
+
+### Joins behave the same way
+
+A [Join](https://docs.dyrected.com/docs/self-hosted/model-content/fields/join) lists documents from another collection, so it follows that collection's list rule. Unreadable documents are left out of `docs`, and `totalDocs` is adjusted for the ones on that page.
+
+### Check it worked
+
+Request the page's data as an anonymous visitor, with the depth your page uses, and confirm the field is an object again, not `null`:
+
+```bash
+curl "https://example.com/api/collections/posts/post_1?depth=1"
+```
+
+For the full rules, see [Related documents follow their own access rules](https://docs.dyrected.com/docs/self-hosted/model-content/fields/relationship#related-documents-follow-their-own-access-rules).
+
+## Filters on unknown fields are rejected
+
+### What changed
+
+A `where` filter that names a field that does not exist, or one that cannot be filtered, used to be dropped without a word. A typo such as `where[staus][equals]=live` returned every document. It now fails with `400 INVALID_WHERE` and names the field:
+
+```json
+{
+  "error": true,
+  "code": "INVALID_WHERE",
+  "message": "Cannot filter on \"staus\" (no such field).",
+  "fields": ["staus"]
+}
+```
+
+Fields marked `admin.filterable: false`, and fields of type `password`, `richText`, `json`, `file`, `image`, `join`, and `collapsible`, cannot be filtered. The same applies to the `where` inside each aggregate.
+
+### What to do
+
+Fix the filter. The message tells you which field to look at.
+
+If a client you cannot change yet sends filters like this, set `strictFilters: false` in `dyrected.config.ts` as a bridge. Unusable conditions are dropped again, and the response lists them in an `x-dyrected-ignored-filters` header so you can find them. Plan to remove it, because a dropped condition makes a list match more documents than the caller meant. See [Keeping an older client working](https://docs.dyrected.com/docs/self-hosted/deliver-content/rest-api/overview#keeping-an-older-client-working).
+
+The Admin only builds filters from filterable fields, so it is not affected.
+
+## Global `PATCH` now merges
+
+### What changed
+
+`PATCH /api/globals/:slug` now changes only the fields you send. Before, SQL databases replaced the whole document, so `PATCH { logo }` wiped every other field, while MongoDB merged. The behavior is now the same on every database. `PUT /api/globals/:slug` replaces the whole document.
+
+### What to do
+
+Most code only ever sent the fields it wanted to change and is better off now. If an integration relied on `PATCH` replacing the document, either switch it to `PUT` (or `client.replaceGlobal()` in the SDK), or keep the old behavior for that global while you migrate:
+
+```ts
+export const SiteSettings = defineGlobal({
+  slug: "site-settings",
+  patchMode: "replace",
+  fields: [/* ... */],
+});
+```
+
+See [Updating and seeding globals](https://docs.dyrected.com/docs/self-hosted/deliver-content/rest-api/overview#updating-and-seeding-globals).
+
+## Links and reset tokens are stricter
+
+### What changed
+
+- A `resetUrl` or `inviteUrl` sent in a request must point at an origin Dyrected trusts. Anything else answers `400 INVALID_ACTION_URL`.
+- `forgot-password` with `sendEmail: false` returns a working reset token, so it now works only for a signed-in administrator. Anyone else gets `403 ADMIN_REQUIRED`. In the SDK, `createPasswordResetToken()` therefore needs an administrator session.
+- Inviting a user now runs the collection's `create` rule, and the field rules for what you set on the new account.
+
+### What to do
+
+If your front end builds the link and it now fails, add its origin to the trusted list. In production, set `admin.adminUrl` (or `DYRECTED_ADMIN_URL`). For an additional front end, list it on the auth collection that sends the email:
+
+```ts
+export const Customers = defineCollection({
+  slug: "customers",
+  auth: {
+    allowedActionOrigins: ["https://app.example.com"],
+  },
+  fields: [/* ... */],
+});
+```
+
+For the complete list of trusted origins, the error codes, and who counts as an administrator, read [Authentication operations](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/authentication/operations).
+
+## The schema is private until you sign in
+
+### What changed
+
+`GET /api/schemas` used to describe your whole content model to anyone: every collection, field, access rule and workflow. Now a signed-out caller gets only what the admin's sign-in screens need (branding, copy overrides, and which collection holds the admins), marked `"partial": true`. Signed-in users get the full schema as before.
+
+### Are you affected?
+
+The dashboard is not. It loads the short version to show the login screen, then the full one once you sign in. You are affected if something of yours calls `/api/schemas` without a token:
+
+- `npx dyrected generate:types --url ...` against a running site.
+- A script or public page that builds a form or a type list from your fields.
+- A custom client that reads `schemas.collections` before sign-in.
+
+### What to do
+
+Give the caller a token. For type generation:
+
+```bash
+npx dyrected generate:types --url https://example.com --token "$DYRECTED_TOKEN"
+```
+
+For your own code, send the user's token as `Authorization: Bearer <token>`. The SDK does this for you once you call `client.setToken(...)`.
+
+If you need more time, set `exposeSchemaPublicly: true` in `dyrected.config.ts` to serve the full schema to everyone again. That publishes your field names and access rules, so use it only while you move the caller over.
+
+## Rate limiting needs `trustProxy`
+
+### What changed
+
+Nothing in the limiter's rules changed, but Dyrected now tells you when it can't see your visitors' addresses. Behind a proxy or platform edge, requests arrive with forwarding headers that Dyrected ignores unless `rateLimit.trustProxy` is set. With the setting off, every visitor is counted as `127.0.0.1` and they all share one bucket of 500 requests. The first time it sees that, it logs one warning.
+
+### What to do
+
+Set `trustProxy` to the number of proxies in front of Dyrected, or `true` if you trust the whole forwarded chain:
+
+```ts
+export default defineConfig({
+  rateLimit: { trustProxy: 1 },
+  // ...
+});
+```
+
+If your own server fetches content from Dyrected for every page render, those requests share a bucket too. [Preventing abuse](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/production/preventing-abuse) shows how to exempt them with a secret header.
+
+## Live preview trusts the admin that framed it
+
+### What changed
+
+`useLivePreview` used to accept messages from any origin when you didn't pass `serverURL`. It now trusts the window that framed your page, which the browser reports as its parent's origin. A full URL such as `https://admin.example.com/admin` also works now, because only its origin is compared.
+
+### What to do
+
+Most projects need nothing. If the preview stopped updating, pass your admin URL explicitly:
+
+```ts
+const { data } = useLivePreview({
+  initialData,
+  serverURL: "https://admin.example.com",
+});
+```
+
+Pass `"*"` only if you want the old open behavior, for example while testing against a local tunnel. See [Client-side integration](https://docs.dyrected.com/docs/self-hosted/editor-experience/publishing/live-preview/client-side).
+
+## Rich text is cleaned when it is saved
+
+### What changed
+
+A `richText` value is HTML that your site renders in visitors' browsers. Dyrected now cleans it on every save, from the admin editor and from the REST API alike. Scripts, `<iframe>` and `<object>` tags, event handlers such as `onclick`, `javascript:` links, and any tag the field's `features` don't allow are removed. Everything the editor itself produces passes through unchanged.
+
+### Are you affected?
+
+Only if an author pasted markup the editor can't produce, such as a video embed, a custom `<div style="...">`, or a `<script>`. Existing documents are not rewritten. They are cleaned the next time someone saves them, so the change can look like content that vanished after an edit.
+
+### What to do
+
+If every author of that field is a trusted administrator and you need the markup, switch cleaning off for that one field:
+
+```ts
+defineRichTextField({ name: 'embedCode', label: 'Embed code', sanitize: false })
+```
+
+Otherwise leave it on. See [Safe by default](https://docs.dyrected.com/docs/self-hosted/model-content/fields/rich-text#safe-by-default).
+
+## Development email stays local
+
+With no `email` configured outside production, Dyrected used to upload each message to a public Ethereal inbox so you could preview it. It now prints the message, with every link in it, to your terminal and sends nothing off your machine. Set `DYRECTED_EMAIL_DEV=ethereal` if you want the preview inbox back. In production with no `email` configured, sending now reports that nothing was sent instead of reporting success. See [Email](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/infrastructure/email).
+
+## Smaller changes worth knowing
+
+- **`initialData` and the seed routes run your hooks.** Starter documents now go through the normal create pipeline, so a `beforeChange` hook that throws on your starter data will now fail the seed. The `seed` routes also exist now: see [Updating and seeding globals](https://docs.dyrected.com/docs/self-hosted/deliver-content/rest-api/overview#updating-and-seeding-globals).
+- **Duplicate values answer `409` with the field.** The response is `{ "code": "UNIQUE", "field": "slug", ... }`, the SDK exposes it as `error.errors` and `error.code`, and the Admin shows it next to the field.
+- **Generated types are more accurate.** Rich text is typed `string` (it is stored as HTML), join fields appear as optional `{ docs, hasNextPage, totalDocs }`, and a block that declares `variants` gets a typed `variant`. Re-run `generate:types`; code that treated rich text as an object will now show a type error, which is the bug it is pointing at.
+- **Ignored fields are reported.** When a `PATCH` skips a field the caller can't write, the response carries an `x-dyrected-ignored-fields` header. See [Fields that were ignored](https://docs.dyrected.com/docs/self-hosted/deliver-content/rest-api/overview#fields-that-were-ignored).
+- **Array fields accept `minRows` and `maxRows`.** The admin enforces them. See [Array](https://docs.dyrected.com/docs/self-hosted/model-content/fields/array#limiting-how-many-rows).
+- **Field hooks know their collection.** `beforeChange` and `afterRead` receive `collection`. See [Field hooks](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/server-runtime/hooks/fields).
+- **`media.restrictTransforms` works.** It was documented but did nothing. It is still off by default; if you turn it on, see [Stopping visitors from making their own sizes](https://docs.dyrected.com/docs/self-hosted/model-content/media/digital-asset-management#stopping-visitors-from-making-their-own-sizes).
+- **URL patterns accept `{field}`.** `urlPattern` and `previewUrl` now fill `/blog/{slug}` as the docs always showed, as well as `{{slug}}` and `:slug`.
+- **Field hooks now run inside `row` layouts.** A `beforeChange` hook on a field placed inside a `row` used to be skipped on save. It now runs.
+- **Password hashes are never returned.** Create, update, transition, and populated responses of auth collections no longer include them.
+- **New projects get stricter starter rules.** Existing projects are not changed.
+
+## If something still looks wrong
+
+Check the layer that matches your symptom in [Troubleshooting](https://docs.dyrected.com/docs/self-hosted/troubleshooting/overview), and compare the request you send with the matching section above. If a response carries a `code`, search this page for it first.

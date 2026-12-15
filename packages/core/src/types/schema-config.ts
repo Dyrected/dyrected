@@ -107,6 +107,25 @@ export interface AuthConfig {
   };
 
   /**
+   * Extra origins that callers may name in `resetUrl` / `inviteUrl` when they
+   * request an invite or password reset.
+   *
+   * By default a link may only point at the origin the request arrived on,
+   * `admin.adminUrl` / `DYRECTED_ADMIN_URL`, `admin.siteUrl`, or an origin in
+   * `cors.origins`. Add an origin here when your public site (for example
+   * `https://www.example.com`) hosts the reset or invite page but is not
+   * listed in `cors`. Requests naming any other origin are rejected with
+   * `400 INVALID_ACTION_URL`, so a caller cannot send your users a genuine
+   * email whose link goes to a site they control.
+   *
+   * URLs set in `urls` above are written by you and are not checked.
+   *
+   * @example
+   * allowedActionOrigins: ['https://www.example.com']
+   */
+  allowedActionOrigins?: string[];
+
+  /**
    * Collection-specific email templates and sender overrides.
    */
   email?: CollectionEmailConfig;
@@ -788,6 +807,21 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
     read?: AccessRule<TDoc>;
     update?: AccessRule<TDoc>;
   };
+
+  /**
+   * What `PATCH /api/globals/:slug` does with fields that are not in the body.
+   *
+   * - `"merge"` (default): the body is merged into the stored document at the
+   *   top level, so `PATCH { logo }` changes the logo and leaves every other
+   *   field alone.
+   * - `"replace"`: the body replaces the stored document. This is what
+   *   SQL databases did before merge became the default; set it only if your
+   *   integration relies on it.
+   *
+   * `PUT /api/globals/:slug` always replaces. Fields the caller cannot write
+   * (field-level `access.update`) are kept in both modes.
+   */
+  patchMode?: "merge" | "replace";
 
   /**
    * Global-level lifecycle hooks.

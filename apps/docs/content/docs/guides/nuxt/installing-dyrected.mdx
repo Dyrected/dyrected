@@ -147,11 +147,10 @@ For a self-hosted quick start, the first variables that matter most are:
 
 - `DATABASE_URL`
 - `DYRECTED_JWT_SECRET`
-- `ENCRYPTION_KEY`
 
 Those are the values that let the backend boot inside your Nuxt app.
 
-The self-hosted scaffold also writes `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, `NUXT_PUBLIC_DYRECTED_URL`, and `NUXT_PUBLIC_DYRECTED_API_KEY`. Those are present for mixed setups and frontend client configuration, but they are not what makes the local backend start.
+The self-hosted scaffold also writes `NUXT_PUBLIC_DYRECTED_URL` for frontend client configuration along with commented templates for `DYRECTED_ADMIN_URL`, `DYRECTED_SETUP_TOKEN`, and `DYRECTED_EMAIL_DEV`.
 
 </Step>
 <Step>
@@ -161,7 +160,7 @@ The Nuxt runtime reads `projectId` from `NUXT_PUBLIC_DYRECTED_PROJECT_ID` or `DY
 
 For the **Cloud** scaffold, the CLI writes both `DYRECTED_PROJECT_ID` and `NUXT_PUBLIC_DYRECTED_PROJECT_ID`.
 
-For the **self-hosted** scaffold, the CLI writes `DYRECTED_PROJECT_ID` but does **not** add `NUXT_PUBLIC_DYRECTED_PROJECT_ID` to `.env.example`.
+For the **self-hosted** scaffold, the CLI does **not** add Cloud project variables to `.env.example` — add `NUXT_PUBLIC_DYRECTED_PROJECT_ID` or `DYRECTED_PROJECT_ID` only if you run a header-scoped multi-project setup.
 
 That is expected with the current templates, so this page only describes a variable as CLI-generated when the template actually writes it.
 
@@ -194,7 +193,7 @@ If something goes wrong, check these first:
 - if `/admin` does not load, confirm the admin path you chose during `init`
 - if Cloud content or login is not working, re-check the values you copied into `.env`
 - if schema changes are not showing up in Cloud, run `npm run dyrected:sync-schema`
-- if the self-hosted path does not boot, re-check `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY`
+- if the self-hosted path does not boot, re-check `DATABASE_URL` and `DYRECTED_JWT_SECRET`
 
 For the full troubleshooting guide, see [Troubleshooting](/docs/troubleshooting/overview). That is the right top-level home for deeper error-by-error fixes.
 

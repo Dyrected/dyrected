@@ -25,8 +25,10 @@ import { resolveAllCollectionViews } from "../utils/navigation.js";
 import {
   applyFieldReadAccess,
   applyFieldWriteAccess,
+  droppedFieldNames,
   mergeWhereConstraint,
   resolveBooleanAccess,
+  setIgnoredFieldsHeader,
   resolveAccessScope,
   resolveCollectionAccess,
   toHookRequestContext,
@@ -49,6 +51,8 @@ import { evaluateDetailComputed } from "../detail.js";
 import { RAGService } from "../services/rag/rag.service.js";
 import { HTTPException } from "hono/http-exception";
 import { getAllowedSitesForUser, readProjectIdHeader, readTenantIdHeader, resolveAuthorizedSiteId, resolveProjectId } from "../utils/tenant.js";
+import { invalidWhereBody, parseRequestWhere } from "../utils/request-where.js";
+import { stripAuthSecrets } from "../utils/auth-secrets.js";
 import {
   applyTenantOnCreate as applyTenantPolicyOnCreate,
   checkTenantOnUpdate as checkTenantPolicyOnUpdate,
@@ -112,21 +116,15 @@ export class CollectionController {
     return toHookRequestContext(c.req);
   }
 
+  /**
+   * Removes credentials and lockout state from an auth collection's document.
+   * Every response that returns a stored document (create, read, update,
+   * transitions, restore) goes through this, so a new route cannot hand out a
+   * password hash by forgetting to strip it.
+   */
   private sanitizeDoc(doc: any): any {
     if (!doc || typeof doc !== "object") return doc;
-    if (this.collection.auth) {
-      const {
-        password: _p,
-        salt: _s,
-        resetPasswordToken: _rpt,
-        resetPasswordExpires: _rpe,
-        loginAttempts: _la,
-        lockUntil: _lu,
-        ...safeDoc
-      } = doc;
-      return safeDoc;
-    }
-    return doc;
+    return this.collection.auth ? stripAuthSecrets(doc) : doc;
   }
 
   private async evaluateAccess(
@@ -189,11 +187,12 @@ export class CollectionController {
       const sort = c.req.query("sort") || undefined;
       const search = c.req.query("search") || undefined;
       let where: any = undefined;
-      const whereRaw = c.req.query("where");
-      if (whereRaw) {
-        try {
-          where = JSON.parse(decodeURIComponent(whereRaw));
-        } catch {}
+      try {
+        where = parseRequestWhere(c.req.url);
+      } catch (error) {
+        const invalid = invalidWhereBody(error);
+        if (invalid) return c.json(invalid, 400);
+        throw error;
       }
 
       const searchWhere = await buildCollectionSearchWhere({
@@ -250,27 +249,54 @@ export class CollectionController {
     const user = c.get("user");
 
     let where: any = undefined;
-    const whereRaw = c.req.query("where");
-    if (whereRaw) {
-      try {
-        where = JSON.parse(decodeURIComponent(whereRaw));
-      } catch {
-        // Not valid JSON — fall through without a where clause
-      }
+    try {
+      where = parseRequestWhere(c.req.url);
+    } catch (error) {
+      const invalid = invalidWhereBody(error);
+      if (invalid) return c.json(invalid, 400);
+      throw error;
     }
 
+    let ignoredFilters: string[] = [];
     if (where) {
       if (this.collection.admin?.filterable === false) {
+        if (config.strictFilters !== false) {
+          return c.json(
+            {
+              error: true,
+              code: "INVALID_WHERE",
+              message: `${this.collection.slug} cannot be filtered.`,
+            },
+            400,
+          );
+        }
+        ignoredFilters = Object.keys(where);
         where = undefined;
       } else {
-        const { sanitizeWhereClause } =
+        const { analyzeWhereClause, describeRejectedWhere } =
           await import("../utils/where-sanitizer.js");
-        where = sanitizeWhereClause(where, this.collection.fields);
+        const analysis = analyzeWhereClause(where, this.collection.fields);
+        if (analysis.rejected.length > 0 && config.strictFilters !== false) {
+          return c.json(
+            {
+              error: true,
+              code: "INVALID_WHERE",
+              message: describeRejectedWhere(analysis.rejected),
+              fields: analysis.rejected.map((entry) => entry.field),
+            },
+            400,
+          );
+        }
+        ignoredFilters = analysis.rejected.map((entry) => entry.field);
+        where = analysis.where;
         // If where ends up being an empty object after sanitization, drop it
         if (Object.keys(where).length === 0) {
           where = undefined;
         }
       }
+    }
+    if (ignoredFilters.length > 0) {
+      c.header("x-dyrected-ignored-filters", [...new Set(ignoredFilters)].join(","));
     }
 
     const searchWhere = await buildCollectionSearchWhere({
@@ -364,9 +390,7 @@ export class CollectionController {
         msg: "Auto-seeding collection from config.initialData",
         collection: this.collection.slug,
       });
-      for (const data of this.collection.initialData) {
-        await db!.create({ collection: this.collection.slug, data });
-      }
+      await this.seedDocuments(c, this.collection.initialData);
       // Re-fetch result after seeding
       result = await db!.find({
         collection: this.collection.slug,
@@ -411,6 +435,7 @@ export class CollectionController {
         docWithCollectionHooks,
         user,
         readonlyDb,
+        { collection: this.collection.slug },
       );
       const docWithFieldAccess = await applyFieldReadAccess(
         {
@@ -545,6 +570,7 @@ export class CollectionController {
       docWithCollectionHooks,
       user,
       readonlyDb,
+      { collection: this.collection.slug },
     );
     const docWithFieldAccess = await applyFieldReadAccess(
       {
@@ -678,6 +704,8 @@ export class CollectionController {
       null,
       user,
       readonlyDb,
+      "",
+      { collection: this.collection.slug },
     );
     data = await runCollectionHooks(this.collection.hooks?.beforeChange, {
       data,
@@ -765,6 +793,7 @@ export class CollectionController {
       readDoc,
       user,
       readonlyDb,
+      { collection: this.collection.slug },
     );
     const accessibleDoc = await applyFieldReadAccess(
       {
@@ -777,7 +806,7 @@ export class CollectionController {
       finalDoc,
     );
 
-    return c.json(accessibleDoc, 201);
+    return c.json(this.sanitizeDoc(accessibleDoc), 201);
   }
 
   async upload(c: Context<DyrectedContext>) {
@@ -880,6 +909,8 @@ export class CollectionController {
       null,
       user,
       readonlyDb,
+      "",
+      { collection: this.collection.slug },
     );
     data = await runCollectionHooks(this.collection.hooks?.beforeChange, {
       data,
@@ -944,6 +975,7 @@ export class CollectionController {
       readDoc,
       user,
       readonlyDb,
+      { collection: this.collection.slug },
     );
     const accessibleDoc = await applyFieldReadAccess(
       {
@@ -956,7 +988,7 @@ export class CollectionController {
       finalDoc,
     );
 
-    return c.json(accessibleDoc, 201);
+    return c.json(this.sanitizeDoc(accessibleDoc), 201);
   }
 
   async update(c: Context<DyrectedContext>) {
@@ -1132,6 +1164,7 @@ export class CollectionController {
       before = originalDoc;
     }
 
+    const requestedData = data;
     data = await applyFieldWriteAccess(
       {
         config,
@@ -1143,6 +1176,7 @@ export class CollectionController {
       },
       data,
     );
+    setIgnoredFieldsHeader(c, droppedFieldNames(requestedData, data));
 
     // Run beforeChange hooks (field-level then collection-level)
     data = await executeFieldBeforeChange(
@@ -1151,6 +1185,8 @@ export class CollectionController {
       originalDoc,
       user,
       readonlyDb,
+      "",
+      { collection: this.collection.slug },
     );
     data = await runCollectionHooks(this.collection.hooks?.beforeChange, {
       data,
@@ -1242,6 +1278,7 @@ export class CollectionController {
       readDoc,
       user,
       readonlyDb,
+      { collection: this.collection.slug },
     );
     const accessibleDoc = await applyFieldReadAccess(
       {
@@ -1254,7 +1291,7 @@ export class CollectionController {
       finalDoc,
     );
 
-    return c.json(accessibleDoc);
+    return c.json(this.sanitizeDoc(accessibleDoc));
   }
 
   /**
@@ -1426,7 +1463,7 @@ export class CollectionController {
             : (single.error ?? { error: true, message: "Action failed" });
         return c.json(body, (single.status ?? 500) as any);
       }
-      return c.json(single.doc);
+      return c.json(this.sanitizeDoc(single.doc));
     }
 
     const failed = results.filter((result) => !result.ok).length;
@@ -1469,10 +1506,12 @@ export class CollectionController {
         req: { query: c.req.query(), headers: c.req.header(), raw: c.req.raw },
       });
       return c.json(
-        materializeWorkflowDocument(
-          doc as any,
-          this.collection.workflow,
-          c.get("user"),
+        this.sanitizeDoc(
+          materializeWorkflowDocument(
+            doc as any,
+            this.collection.workflow,
+            c.get("user"),
+          ),
         ),
       );
     } catch (error) {
@@ -2956,40 +2995,169 @@ export class CollectionController {
     });
   }
 
+  /**
+   * Creates `rows` through the normal create pipeline, as the system rather
+   * than as the caller: defaults, workflow `initialState`, password hashing,
+   * field and collection `beforeChange` hooks, `afterChange` hooks and audit
+   * logging all run. Per-request access rules are NOT evaluated here; callers
+   * that act on behalf of a request must check `create` access first.
+   *
+   * Used for `initialData` (config-defined, so trusted) and the seed route.
+   */
+  private async seedDocuments(
+    c: Context<DyrectedContext>,
+    rows: readonly Record<string, unknown>[],
+  ): Promise<BaseDocument[]> {
+    const config = c.get("config");
+    const db = config.db!;
+    const readonlyDb = createReadonlyDb(db);
+    const user = c.get("user");
+    const created: BaseDocument[] = [];
+
+    for (const row of rows) {
+      const now = new Date().toISOString();
+      let data: Record<string, unknown> = {
+        ...row,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: user?.sub ?? null,
+        updatedBy: user?.sub ?? null,
+      };
+
+      data = DefaultsService.apply(this.collection.fields, data);
+      data = normalizeMoneyFields(this.collection.fields, data);
+      if (this.collection.workflow) {
+        data = initializeWorkflowDocument(data, this.collection.workflow);
+      }
+      if (this.collection.auth && typeof data.password === "string") {
+        data.password = await hashPassword(data.password);
+      }
+
+      data = await executeFieldBeforeChange(
+        this.collection.fields,
+        data,
+        null,
+        user,
+        readonlyDb,
+        "",
+        { collection: this.collection.slug },
+      );
+      data = await runCollectionHooks(
+        this.collection.hooks?.beforeChange,
+        {
+          data,
+          req: c.req,
+          user,
+          operation: "create",
+          db: readonlyDb,
+        },
+        {
+          surface: "collection.beforeChange",
+          path: `collection:${this.collection.slug}.hooks.beforeChange`,
+        },
+      );
+
+      if (!data.id) {
+        data = { ...data, id: generateDocumentId(this.collection) };
+      }
+
+      const beforeCommit = this.buildBeforeCommit(c, "create", user);
+      const doc = this.collection.workflow
+        ? (
+            await createWorkflowDocument({
+              config,
+              collection: this.collection,
+              data,
+              user,
+              beforeCommit,
+            })
+          ).doc
+        : await this.persistInTransaction(db, beforeCommit, (writer) =>
+            writer.create({ collection: this.collection.slug, data }),
+          );
+
+      if (this.collection.audit) {
+        AuditService.log(
+          db,
+          {
+            operation: "create",
+            collection: this.collection.slug,
+            documentId: doc.id,
+            user: user
+              ? { id: user.sub, collection: user.collection, email: user.email }
+              : undefined,
+            before: null,
+            after: doc,
+          },
+          config,
+        );
+      }
+
+      await runCollectionHooks(
+        this.collection.hooks?.afterChange,
+        { doc, user, req: c.req, operation: "create", db },
+        { isolated: true },
+      );
+
+      created.push(doc);
+    }
+
+    return created;
+  }
+
+  /**
+   * `POST /api/collections/:slug/seed` — creates the given documents, but only
+   * when the collection is empty. Requires `create` access.
+   */
   async seed(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+
     const config = c.get("config");
     const db = config.db;
     if (!db) return c.json({ message: "Database not configured" }, 500);
 
-    const body = await c.req.json();
-    const initialData = body.data;
-
-    if (!initialData || !Array.isArray(initialData)) {
-      return c.json({ message: "Invalid initial data" }, 400);
+    const body = await c.req.json().catch(() => null);
+    const initialData = body?.data;
+    if (
+      !Array.isArray(initialData) ||
+      initialData.some(
+        (row) => row === null || typeof row !== "object" || Array.isArray(row),
+      )
+    ) {
+      return c.json(
+        { error: true, message: "`data` must be an array of documents." },
+        400,
+      );
     }
 
-    const result = await db.find({
+    for (const row of initialData) {
+      const access = await this.evaluateAccess(c, "create", { data: row });
+      if (!access.allowed) {
+        return c.json(
+          {
+            error: true,
+            message: `Access denied: create on ${this.collection.slug}`,
+          },
+          403,
+        );
+      }
+    }
+
+    const existing = await db.find({
       collection: this.collection.slug,
       limit: 1,
     });
-    if (result.total > 0) {
-      return c.json({ message: "Collection is not empty, skipping seed" });
+    if (existing.total > 0) {
+      return c.json({ message: "Collection is not empty, skipping seed", count: 0 });
     }
 
     getRequestLogger(c, "collection").info({
-      msg: "Auto-seeding collection",
+      msg: "Seeding collection",
       collection: this.collection.slug,
     });
-    const createdDocs = [];
-    for (const data of initialData) {
-      const doc = await db.create({ collection: this.collection.slug, data });
-      createdDocs.push(doc);
-    }
-
-    return c.json(
-      { message: "Seed successful", count: createdDocs.length },
-      201,
-    );
+    const created = await this.seedDocuments(c, initialData);
+    return c.json({ message: "Seed successful", count: created.length }, 201);
   }
 
   async aggregate(c: Context<DyrectedContext>) {
@@ -3044,9 +3212,10 @@ export class CollectionController {
     }
 
     // Sanitize each per-aggregate where clause using the same sanitizer as find().
-    const { sanitizeWhereClause } = await import(
+    const { analyzeWhereClause, describeRejectedWhere } = await import(
       "../utils/where-sanitizer.js"
     );
+    const ignoredAggregateFilters: string[] = [];
 
     const sanitizedAggregates: Record<string, unknown> = {};
     for (const [key, op] of Object.entries(rawAggregates)) {
@@ -3067,7 +3236,24 @@ export class CollectionController {
           : undefined;
 
       if (opWhere) {
-        opWhere = sanitizeWhereClause(opWhere, this.collection.fields);
+        const analysis = analyzeWhereClause(opWhere, this.collection.fields);
+        if (analysis.rejected.length > 0) {
+          if (config.strictFilters !== false) {
+            return c.json(
+              {
+                error: true,
+                code: "INVALID_WHERE",
+                message: `Aggregate "${key}": ${describeRejectedWhere(analysis.rejected)}`,
+                fields: analysis.rejected.map((entry) => entry.field),
+              },
+              400,
+            );
+          }
+          ignoredAggregateFilters.push(
+            ...analysis.rejected.map((entry) => entry.field),
+          );
+        }
+        opWhere = analysis.where;
         if (Object.keys(opWhere).length === 0) opWhere = undefined;
       }
 
@@ -3081,6 +3267,13 @@ export class CollectionController {
         ...operation,
         ...(opWhere !== undefined ? { where: opWhere } : { where: undefined }),
       };
+    }
+
+    if (ignoredAggregateFilters.length > 0) {
+      c.header(
+        "x-dyrected-ignored-filters",
+        [...new Set(ignoredAggregateFilters)].join(","),
+      );
     }
 
     const result = await db.aggregate({

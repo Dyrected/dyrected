@@ -36,7 +36,7 @@ describe("Backend Dynamic Option Queries", () => {
       db,
     });
 
-    const app = await createDyrectedApp(config);
+    const app = await createDyrectedApp({ ...config, exposeSchemaPublicly: true });
     const res = await app.request("/api/schemas");
     expect(res.status).toBe(200);
 
@@ -78,7 +78,7 @@ describe("Backend Dynamic Option Queries", () => {
       db,
     });
 
-    const app = await createDyrectedApp(config);
+    const app = await createDyrectedApp({ ...config, exposeSchemaPublicly: true });
     const res = await app.request("/api/schemas");
     expect(res.status).toBe(200);
 
@@ -112,7 +112,7 @@ describe("Backend Dynamic Option Queries", () => {
       db,
     });
 
-    const app = await createDyrectedApp(config);
+    const app = await createDyrectedApp({ ...config, exposeSchemaPublicly: true });
     const res = await app.request("/api/schemas");
     expect(res.status).toBe(200);
 
@@ -146,7 +146,7 @@ describe("Backend Dynamic Option Queries", () => {
       db,
     });
 
-    const app = await createDyrectedApp(config);
+    const app = await createDyrectedApp({ ...config, exposeSchemaPublicly: true });
     const res = await app.request("/api/schemas");
     expect(res.status).toBe(200);
 

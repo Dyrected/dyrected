@@ -413,6 +413,8 @@ Any operation without a rule is **open**. A collection with no `access` block at
 Access is open by default. Set explicit rules on every collection that holds data you would not publish publicly. To turn an operation off entirely, set it to `false` rather than omitting it.
 </Warning>
 
+Dyrected tells you when this applies to you. When the app starts, it logs one warning that lists every collection and global with no `access` block, and every auth collection with no `read` rule (an open auth collection lets anyone list its accounts). Writing any `access` block, even `{ read: true }`, counts as a decision and silences the warning for that collection. The `dyrected init` starter already does this: it makes `__admins` administrator-only, lets the public read `pages`, `posts` and `media`, and limits writes to signed-in users.
+
 ## Related pages
 
 - [Access control overview](/docs/model-content/content-rules/access-control/overview) — the model behind these rules.

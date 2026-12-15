@@ -20,10 +20,12 @@ describe("config-templates", () => {
     expect(env).not.toContain("SITE_ID");
   });
 
-  it("emits DYRECTED_PROJECT_ID for self-hosted templates", () => {
+  it("emits self-hosted runtime variables without SITE_ID", () => {
     const env = buildEnvTemplate("next", "self-hosted", "postgres", "local");
 
-    expect(env).toContain("DYRECTED_PROJECT_ID=");
+    expect(env).toContain("DATABASE_URL=");
+    expect(env).toContain("DYRECTED_JWT_SECRET=");
+    expect(env).toContain("NEXT_PUBLIC_DYRECTED_URL=http://localhost:3000/dyrected");
     expect(env).not.toContain("SITE_ID");
   });
 

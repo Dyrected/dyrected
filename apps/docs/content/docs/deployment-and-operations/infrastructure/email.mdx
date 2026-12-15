@@ -29,7 +29,7 @@ Configure `email` when your project uses any flow that sends mail to the user:
 - first-account or invited-account welcome emails
 - password-changed notifications
 
-If you are not using those flows yet, you can leave `email` unset while you are still building locally. In development, Dyrected falls back to an Ethereal preview inbox when `nodemailer` is available, so you can still test the flow without a real provider.
+If you are not using those flows yet, you can leave `email` unset while you are still building locally. In development, Dyrected prints each email to your terminal instead of sending it, including the links it contains, so you can still test the flow without a real provider.
 
 For production, treat email as required anywhere those flows are part of the real user journey. Password reset, invites, and account-notification flows should use a real provider before you ship.
 
@@ -157,17 +157,23 @@ export default defineConfig({
 
 ## Development fallback
 
-If `email` is not configured and `NODE_ENV` is not `production`, Dyrected tries to send through Ethereal using `nodemailer`.
-
-On first send, it logs:
-
-- that it is using Ethereal for development preview
-- the Ethereal login details
-- a preview URL for the rendered message
+If `email` is not configured and `NODE_ENV` is not `production`, Dyrected does not send anything. It writes one log line per email with the recipient, the subject, and every link in the message, so you can copy a reset or invite link straight from the terminal. Nothing leaves your machine.
 
 That gives you a safe way to test invite and reset flows before you connect a real provider.
 
-If `nodemailer` is not available, Dyrected logs a warning and skips sending in development.
+### Previewing in an inbox with Ethereal
+
+If you would rather see the rendered message in a browser, set `DYRECTED_EMAIL_DEV=ethereal` and install `nodemailer`. Dyrected then sends each development email through a throwaway [Ethereal](https://ethereal.email) account and logs the login details and a preview URL.
+
+<Warning>
+Ethereal is a third-party service. The whole message, including reset tokens and recipient addresses, is uploaded to it. That is why it is opt-in and never the default. Do not use it with real customer data.
+</Warning>
+
+If `nodemailer` is not installed, Dyrected falls back to the terminal output above.
+
+### Production without a transport
+
+In production, an email that cannot be sent is reported as not sent. `invite` returns `emailSent: false` and an `emailError` saying that email is not configured, and so does `forgot-password` when a signed-in administrator calls it (anonymous callers get no delivery details, so the endpoint cannot be used to find registered addresses), and the admin's invite dialog shows a warning with the invite link to copy and share by hand. Before this, those flows looked successful while nothing was delivered. The **Send Test** button in the template editor fails the same way.
 
 ## The built-in emails Dyrected sends
 
@@ -184,8 +190,8 @@ All four are best-effort. The API flow still completes if sending fails, and the
 
 Four details matter here:
 
-- `forgot-password` resolves the action URL using the collection's `auth.urls.resetPassword`, the request's `resetUrl`, or falls back to the default admin reset URL; the template receives both the raw token and the full link
-- `invite` resolves the action URL using the collection's `auth.urls.invite`, the request's `inviteUrl`, or falls back to the default admin invite URL; the template receives both the raw token and the full link
+- `forgot-password` resolves the action URL using the request's `resetUrl`, then the collection's `auth.urls.resetPassword`, then the default admin reset URL; the template receives both the raw token and the full link. A `resetUrl` from the request must point at a trusted origin, or the request fails with `400 INVALID_ACTION_URL` (see [Where emailed links may point](/docs/deployment-and-operations/authentication/operations#where-emailed-links-may-point))
+- `invite` resolves the action URL using the request's `inviteUrl`, then the collection's `auth.urls.invite`, then the default admin invite URL, under the same origin rule; the template receives both the raw token and the full link
 - invite tokens default to 7 days (configurable via `auth.inviteExpiration`), and reset tokens default to 1 hour (configurable via `auth.resetPasswordExpiration`)
 - a successful password reset also sends the password-changed notification as a security alert
 
@@ -304,7 +310,7 @@ In the Admin UI, administrators can:
 - **Live Preview:** See real-time iframe rendering with instant mock variable interpolation for both desktop and mobile (375px) screens.
 - **Variable Chips:** Click dynamic chips (`{{url}}`, `{{token}}`, `{{email}}`, `{{invitedByEmail}}`, `{{siteName}}`) to insert placeholders at the cursor.
 - **External Template Mode:** Switch a template type to `external` to specify a provider template ID (e.g. Postmark numeric ID or SendGrid `d-` template ID) instead of HTML.
-- **Test Delivery:** Click **Send Test** to dispatch a test email directly to any inbox before saving. In production, this delivers through your configured email provider; in development without a configured provider, Dyrected dispatches to an Ethereal preview inbox and provides a click-to-open preview link in the toast.
+- **Test Delivery:** Click **Send Test** to dispatch a test email directly to any inbox before saving. In production, this delivers through your configured email provider; in development without a configured provider, Dyrected prints the message to the terminal (or, with `DYRECTED_EMAIL_DEV=ethereal`, sends it to an Ethereal preview inbox and shows a click-to-open preview link in the toast).
 - **Revert to Defaults:** Restore the built-in system template anytime.
 
 ## Collection-specific action URLs and templates

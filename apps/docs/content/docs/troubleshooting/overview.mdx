@@ -205,15 +205,16 @@ If password reset, invite, welcome, or password-changed flows complete but no em
 
 The important split is:
 
-- in development, Dyrected can fall back to Ethereal through `nodemailer`
+- in development, with no provider, Dyrected prints the email and its links to the terminal and sends nothing
 - in production, you should treat a real email provider as required for any auth flow that depends on mail
 
 That means the first checks are:
 
 - confirm you configured the top-level `email` transport
 - confirm the provider credentials you added are valid
-- if you are in development with no provider, check the server logs for the Ethereal preview URL
-- if `nodemailer` is not installed in that development setup, Dyrected logs a warning and skips sending
+- if you are in development with no provider, check the server logs for a "Development email" line: it lists the recipient, subject and links
+- if you set `DYRECTED_EMAIL_DEV=ethereal`, check the logs for the Ethereal preview URL; without `nodemailer` installed, Dyrected falls back to the terminal output
+- if the response has `emailSent: false` with an `emailError` saying email is not configured, add the top-level `email` transport; production never sends without one
 - if you are testing the self-hosted admin, check the dashboard's **Needs attention** panel for the "Email delivery is not configured" warning
 
 Two behavior details matter here:

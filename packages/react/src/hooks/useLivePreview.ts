@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { resolveLivePreviewOrigin } from '@dyrected/sdk';
 
 export interface LivePreviewOptions<T> {
   /**
@@ -7,9 +8,12 @@ export interface LivePreviewOptions<T> {
    */
   initialData: T;
   /**
-   * The origin of the Dyrected Admin UI that will send preview messages.
-   * Defaults to '*' (accepts from any origin).
-   * Set this to your Admin URL in production for security.
+   * The URL (or origin) of the Dyrected Admin UI that will send preview messages.
+   * A full URL such as `https://admin.example.com/admin` is reduced to its origin.
+   *
+   * When omitted, the page trusts the origin of the window that framed it,
+   * read from the browser. Set this in production so the page never has to guess.
+   * Pass `'*'` only if you really want to accept messages from any origin.
    */
   serverURL?: string;
 }
@@ -28,7 +32,10 @@ export function useLivePreview<T = any>(
   const [isLive, setIsLive] = useState(false);
 
   useEffect(() => {
-    const allowedOrigin = options.serverURL || '*';
+    const { origin: allowedOrigin, parentOnly } = resolveLivePreviewOrigin(options.serverURL, {
+      ancestorOrigins: window.location.ancestorOrigins,
+      referrer: document.referrer,
+    });
     let editModeActive = false;
     let hoveredElement: HTMLElement | null = null;
 
@@ -66,8 +73,10 @@ export function useLivePreview<T = any>(
     };
 
     function handleMessage(event: MessageEvent) {
-      // Origin check (skip if '*' is configured)
+      // Only the framing Admin may drive the preview. When its origin is not
+      // known, still refuse every window except the direct parent.
       if (allowedOrigin !== '*' && event.origin !== allowedOrigin) return;
+      if (parentOnly && event.source !== window.parent) return;
 
       const { type, data: payload } = event.data || {};
 

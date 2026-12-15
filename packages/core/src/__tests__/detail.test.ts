@@ -239,7 +239,7 @@ describe("Schema Projection & Computed Pipeline Integration", () => {
       db,
     });
 
-    const app = await createDyrectedApp(config);
+    const app = await createDyrectedApp({ ...config, exposeSchemaPublicly: true });
     const res = await app.request("/api/schemas");
     const json = await res.json();
 
@@ -309,7 +309,7 @@ describe("Schema Projection & Computed Pipeline Integration", () => {
       db,
     });
 
-    const app = await createDyrectedApp(config);
+    const app = await createDyrectedApp({ ...config, exposeSchemaPublicly: true });
     const res = await app.request("/api/schemas");
     const json = await res.json();
 
