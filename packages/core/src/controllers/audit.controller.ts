@@ -141,7 +141,7 @@ export class AuditController {
     }
 
     // Validate the site against the signed-in user's site list (and the
-    // `siteAccess` policy) before it reaches `onSchemaFetch`, so a restricted
+    // `projectAssignment` policy) before it reaches `onSchemaFetch`, so a restricted
     // user cannot read another site's dynamic collection definitions.
     const siteId = resolveAuthorizedSiteId(c);
     if (config.onSchemaFetch && siteId) {
