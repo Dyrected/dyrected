@@ -1,3 +1,4 @@
+import { signCollectionToken } from "../auth/token.js";
 import { describe, expect, it, beforeEach } from "vitest";
 import { SignJWT } from "jose";
 import { TextEncoder } from "node:util";
@@ -390,6 +391,10 @@ describe("external admin auth", () => {
   });
 
   it("passes a normalized hook request context to delegated provider member handlers", async () => {
+    const db = new InMemoryAdapter();
+    await db.create({ collection: "__admins", data: { id: "admin_1", email: "owner@example.com", roles: ["admin"] } });
+    const token = await signCollectionToken({ sub: "admin_1", email: "owner@example.com", collection: "__admins" });
+
     const app = await createDyrectedApp(
       defineConfig({
         collections: [
@@ -400,7 +405,7 @@ describe("external admin auth", () => {
           }),
         ],
         globals: [],
-        db: new InMemoryAdapter(),
+        db,
         adminAuth: {
           mode: "external",
           collectionSlug: "__admins",
@@ -445,6 +450,7 @@ describe("external admin auth", () => {
       {
         headers: {
           "x-site-id": "site-a",
+          authorization: `Bearer ${token}`,
         },
       },
     );
