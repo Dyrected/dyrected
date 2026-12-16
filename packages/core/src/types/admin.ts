@@ -97,20 +97,21 @@ export interface MultiTenantConfig {
   /**
    * Property on the signed-in user that holds their tenant. Defaults to
    * {@link tenantField}. Set it when your user records use a different name, for
-   * example `"workspaceId"`.
+   * example `"companyId"`.
    */
   userTenantField?: string;
   /**
    * Roles allowed to work across tenants, for example `["superadmin"]`.
    *
-   * These users create records in the workspace selected in the admin (or in the
-   * tenant they name explicitly through the API), may move a record to another
-   * tenant, and see a workspace filter above collection tables. Everyone else is
+   * These users create records in the tenant selected in the admin (sent as the
+   * `X-Tenant-Id` header, or named explicitly in the payload through the API),
+   * may move a record to another tenant, and see a tenant filter above
+   * collection tables. Everyone else is
    * confined to their own tenant: a create is stamped with it, and a payload that
    * names a different tenant is rejected with `403`.
    *
    * The value stored in the tenant field must be the same identifier the admin's
-   * workspace switcher uses for that workspace (its `slug`, or its `id`).
+   * tenant switcher uses for that tenant (its `slug`, or its `id`).
    * @default []
    */
   crossTenantRoles?: string[];

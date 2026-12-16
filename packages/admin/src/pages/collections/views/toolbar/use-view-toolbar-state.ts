@@ -29,19 +29,19 @@ export interface UseViewToolbarStateOptions {
 }
 
 /**
- * Workspace scoping for cross-tenant roles on a tenant-scoped collection
+ * Tenant scoping for cross-tenant roles on a tenant-scoped collection
  * (`admin.multiTenant`). Present only when it applies: the collection declares
- * the tenant field, the user holds a cross-tenant role, and a workspace is
+ * the tenant field, the user holds a cross-tenant role, and a tenant is
  * selected.
  */
-export interface WorkspaceScope {
+export interface TenantScope {
   /** Tenant field the view is filtered on. */
   field: string
-  /** The workspace selected in the switcher. */
-  workspace: string
-  /** True when the user asked to see every workspace, not just the selected one. */
-  allWorkspaces: boolean
-  setAllWorkspaces: (all: boolean) => void
+  /** The tenant selected in the switcher. */
+  tenant: string
+  /** True when the user asked to see every tenant, not just the selected one. */
+  allTenants: boolean
+  setAllTenants: (all: boolean) => void
 }
 
 export interface ViewToolbarState {
@@ -57,8 +57,8 @@ export interface ViewToolbarState {
   serverWhere: Record<string, any> | undefined
   /** True when the user has narrowed the view with search or filters. */
   isNarrowed: boolean
-  /** Workspace filter for cross-tenant roles, or `null` when it does not apply. */
-  workspaceScope: WorkspaceScope | null
+  /** Tenant filter for cross-tenant roles, or `null` when it does not apply. */
+  tenantScope: TenantScope | null
 }
 
 function parseFilters(raw: string | null): ColumnFiltersState {
@@ -181,8 +181,8 @@ export function useViewToolbarState({
     persistToolbarState(stateKey, { columnFilters, joinOperator })
   }, [search, columnFilters, joinOperator, setSearchParams, stateKey])
 
-  // Cross-tenant roles see the selected workspace by default, with an "All
-  // workspaces" choice kept in the URL like the other toolbar state.
+  // Cross-tenant roles see the selected tenant by default, with an "All
+  // tenants" choice kept in the URL like the other toolbar state.
   const tenantField = React.useMemo(
     () =>
       resolveTenantUi(
@@ -192,17 +192,17 @@ export function useViewToolbarState({
       ),
     [schemas?.admin, schema, user],
   )
-  const selectedWorkspace = config?.siteId
-  const scopeApplies = Boolean(tenantField?.crossTenant && selectedWorkspace)
-  const allWorkspaces = searchParams.get("workspace") === "all"
+  const selectedTenant = config?.tenantId
+  const scopeApplies = Boolean(tenantField?.crossTenant && selectedTenant)
+  const allTenants = searchParams.get("tenant") === "all"
 
-  const setAllWorkspaces = React.useCallback(
+  const setAllTenants = React.useCallback(
     (all: boolean) => {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev)
-          if (all) next.set("workspace", "all")
-          else next.delete("workspace")
+          if (all) next.set("tenant", "all")
+          else next.delete("tenant")
           return next.toString() === prev.toString() ? prev : next
         },
         { replace: true },
@@ -212,12 +212,12 @@ export function useViewToolbarState({
     [setSearchParams],
   )
 
-  const workspaceScope = React.useMemo<WorkspaceScope | null>(
+  const tenantScope = React.useMemo<TenantScope | null>(
     () =>
-      scopeApplies && tenantField && selectedWorkspace
-        ? { field: tenantField.tenantField, workspace: selectedWorkspace, allWorkspaces, setAllWorkspaces }
+      scopeApplies && tenantField && selectedTenant
+        ? { field: tenantField.tenantField, tenant: selectedTenant, allTenants, setAllTenants }
         : null,
-    [scopeApplies, tenantField, selectedWorkspace, allWorkspaces, setAllWorkspaces],
+    [scopeApplies, tenantField, selectedTenant, allTenants, setAllTenants],
   )
 
   const serverWhere = React.useMemo(() => {
@@ -228,10 +228,10 @@ export function useViewToolbarState({
       schema,
       joinOperator,
     })
-    if (!workspaceScope || workspaceScope.allWorkspaces) return where
-    const inWorkspace = { [workspaceScope.field]: { equals: workspaceScope.workspace } }
-    return where ? { AND: [where, inWorkspace] } : inWorkspace
-  }, [baseFilter, columnFilters, search, foldSearchIntoWhere, schema, joinOperator, workspaceScope])
+    if (!tenantScope || tenantScope.allTenants) return where
+    const inTenant = { [tenantScope.field]: { equals: tenantScope.tenant } }
+    return where ? { AND: [where, inTenant] } : inTenant
+  }, [baseFilter, columnFilters, search, foldSearchIntoWhere, schema, joinOperator, tenantScope])
 
   return {
     columnFilters,
@@ -242,6 +242,6 @@ export function useViewToolbarState({
     setSearch,
     serverWhere,
     isNarrowed: columnFilters.length > 0 || Boolean(search),
-    workspaceScope,
+    tenantScope,
   }
 }

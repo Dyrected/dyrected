@@ -131,9 +131,9 @@ After that first fetch, editors own the value and `initialData` no longer applie
 
 The starting value is saved the same way an editor's save would be: field `defaultValue`s fill in anything you left out, and your `beforeChange` and `afterChange` hooks run. The per-request access check is skipped, because the data comes from your config rather than from a user.
 
-### Scope with `siteId` and `shared`
+### Scope with `projectId` and `shared`
 
-Skip these unless you run a multi-site deployment. `siteId` restricts a global to one site, and `shared: true` makes one global common to every site. In a single-site project, leave both unset.
+Skip these unless you run a multi-site deployment. `projectId` restricts a global to one project (`siteId` is the older name and still works), and `shared: true` makes one global common to every site. In a single-site project, leave both unset.
 
 {/* GENERATED:REFERENCE-CONFIGURATION-GLOBALS:START */}
 ## GlobalConfig
@@ -155,11 +155,21 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
    */
   slug: string;
 
-  /** Restricts this global to a specific site in a multi-tenant deployment. */
+  /**
+   * Restricts this global to a specific project in a multi-tenant deployment.
+   * Only requests bearing a matching `X-Project-Id` header (or its alias
+   * `X-Site-Id`) can access it.
+   */
+  projectId?: string;
+
+  /**
+   * Alias for {@link GlobalConfig.projectId}, kept so existing configs keep
+   * working. When both are set, `projectId` wins.
+   */
   siteId?: string;
 
   /**
-   * If `true`, this global is shared across all sites in a multi-tenant
+   * If `true`, this global is shared across all projects in a multi-tenant
    * deployment.
    */
   shared?: boolean;
@@ -258,8 +268,9 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
 | Option | Description |
 | --- | --- |
 | <code>slug</code> (required) | Unique identifier for this global. Used as the URL segment (&#96;/api/globals/:slug&#96;) and the storage key. |
-| <code>siteId</code> (optional) | Restricts this global to a specific site in a multi-tenant deployment. |
-| <code>shared</code> (optional) | If &#96;true&#96;, this global is shared across all sites in a multi-tenant deployment. |
+| <code>projectId</code> (optional) | Restricts this global to a specific project in a multi-tenant deployment. Only requests bearing a matching &#96;X-Project-Id&#96; header (or its alias &#96;X-Site-Id&#96;) can access it. |
+| <code>siteId</code> (optional) | Alias for &#96;GlobalConfig.projectId&#96;, kept so existing configs keep working. When both are set, &#96;projectId&#96; wins. |
+| <code>shared</code> (optional) | If &#96;true&#96;, this global is shared across all projects in a multi-tenant deployment. |
 | <code>label</code> (optional) | Human-readable label shown in the Admin UI sidebar. |
 | <code>fields</code> (required) | Field definitions for this global's document schema. |
 | <code>access</code> (optional) | Access control for reading and updating this global. |
