@@ -630,12 +630,12 @@ After running init:
         if (isSpa) {
           console.log(
             chalk.cyan(
-              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, and DYRECTED_SITE_ID in .env`,
+              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, and DYRECTED_PROJECT_ID in .env`,
             ),
           );
           console.log(
             chalk.cyan(
-              `  2. Set VITE_DYRECTED_URL, VITE_DYRECTED_API_KEY, and VITE_DYRECTED_SITE_ID in .env`,
+              `  2. Set VITE_DYRECTED_URL, VITE_DYRECTED_API_KEY, and VITE_DYRECTED_PROJECT_ID in .env`,
             ),
           );
           console.log(
@@ -659,12 +659,12 @@ After running init:
         } else if (backend === "cloud") {
           console.log(
             chalk.cyan(
-              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, and DYRECTED_SITE_ID in .env`,
+              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, and DYRECTED_PROJECT_ID in .env`,
             ),
           );
           console.log(
             chalk.cyan(
-              `  2. Set ${framework === "next" ? "NEXT_PUBLIC" : "NUXT_PUBLIC"}_DYRECTED_URL, ${framework === "next" ? "NEXT_PUBLIC" : "NUXT_PUBLIC"}_DYRECTED_API_KEY, and ${framework === "next" ? "NEXT_PUBLIC" : "NUXT_PUBLIC"}_DYRECTED_SITE_ID in .env`,
+              `  2. Set ${framework === "next" ? "NEXT_PUBLIC" : "NUXT_PUBLIC"}_DYRECTED_URL, ${framework === "next" ? "NEXT_PUBLIC" : "NUXT_PUBLIC"}_DYRECTED_API_KEY, and ${framework === "next" ? "NEXT_PUBLIC" : "NUXT_PUBLIC"}_DYRECTED_PROJECT_ID in .env`,
             ),
           );
           console.log(

@@ -5,7 +5,7 @@ description: Install Dyrected into an existing Nuxt 3 project, starting with the
 
 Use this page when you are ready to add Dyrected to an existing Nuxt app and want the quickest path to a working admin. By the end, you should have Dyrected mounted into your app, know which backend path you chose, and be ready to move on to [Defining a Schema](/docs/guides/nuxt/defining-a-schema).
 
-For this quick start, **Dyrected Cloud is the recommended path**. It keeps the first setup small: you connect your app, point the Nuxt module at your Cloud site, and confirm `/admin` loads before you start modeling content.
+For this quick start, **Dyrected Cloud is the recommended path**. It keeps the first setup small: you connect your app, point the Nuxt module at your Cloud project, and confirm `/admin` loads before you start modeling content.
 
 There are two valid setup paths on this page:
 
@@ -26,11 +26,13 @@ Make sure all three of these are true before you run anything:
 
 Choose this path when you want the fastest route to a real editor handoff, do not want to provision your own database and storage first, and want the quick start to feel like a straightforward app integration instead of a backend setup exercise.
 
-Before you run the CLI, open your site in [app.dyrected.com](https://app.dyrected.com/) and keep these three values nearby:
+Before you run the CLI, open your project in [app.dyrected.com](https://app.dyrected.com/) and keep these three values nearby:
 
-- `Site ID`
-- `Site API key`
+- `Project ID`
+- `Project API key`
 - `Base URL`
+
+(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
 
 <Steps>
 <Step>
@@ -76,12 +78,12 @@ The Cloud scaffold writes these variables into `.env.example`:
 
 - `DYRECTED_URL`
 - `DYRECTED_API_KEY`
-- `DYRECTED_SITE_ID`
+- `DYRECTED_PROJECT_ID`
 - `NUXT_PUBLIC_DYRECTED_URL`
 - `NUXT_PUBLIC_DYRECTED_API_KEY`
-- `NUXT_PUBLIC_DYRECTED_SITE_ID`
+- `NUXT_PUBLIC_DYRECTED_PROJECT_ID`
 
-Copy the real values from your [Cloud site](https://app.dyrected.com) into `.env`.
+Copy the real values from your [Cloud project](https://app.dyrected.com) into `.env`. (The older `DYRECTED_SITE_ID` and `NUXT_PUBLIC_DYRECTED_SITE_ID` names are still accepted as aliases.)
 
 </Step>
 <Step>
@@ -150,17 +152,17 @@ For a self-hosted quick start, the first variables that matter most are:
 
 Those are the values that let the backend boot inside your Nuxt app.
 
-The self-hosted scaffold also writes `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, `NUXT_PUBLIC_DYRECTED_URL`, and `NUXT_PUBLIC_DYRECTED_API_KEY`. Those are present for mixed setups and frontend client configuration, but they are not what makes the local backend start.
+The self-hosted scaffold also writes `NUXT_PUBLIC_DYRECTED_URL` for frontend client configuration along with commented templates for `DYRECTED_ADMIN_URL`, `DYRECTED_SETUP_TOKEN`, and `DYRECTED_EMAIL_DEV`.
 
 </Step>
 <Step>
 ### Know the one env-var distinction
 
-The Nuxt runtime can read `siteId` from either `NUXT_PUBLIC_DYRECTED_SITE_ID` or `DYRECTED_SITE_ID`.
+The Nuxt runtime reads `projectId` from `NUXT_PUBLIC_DYRECTED_PROJECT_ID` or `DYRECTED_PROJECT_ID` (and falls back to `NUXT_PUBLIC_DYRECTED_SITE_ID` or `DYRECTED_SITE_ID`).
 
-For the **Cloud** scaffold, the CLI writes both.
+For the **Cloud** scaffold, the CLI writes both `DYRECTED_PROJECT_ID` and `NUXT_PUBLIC_DYRECTED_PROJECT_ID`.
 
-For the **self-hosted** scaffold, the CLI currently writes `DYRECTED_SITE_ID` but does **not** add `NUXT_PUBLIC_DYRECTED_SITE_ID` to `.env.example`.
+For the **self-hosted** scaffold, the CLI does **not** add Cloud project variables to `.env.example` — add `NUXT_PUBLIC_DYRECTED_PROJECT_ID` or `DYRECTED_PROJECT_ID` only if you run a header-scoped multi-project setup.
 
 That is expected with the current templates, so this page only describes a variable as CLI-generated when the template actually writes it.
 

@@ -12,18 +12,28 @@ describe("buildGuideUrl", () => {
         apiKey: "secret-api-key",
         baseUrl: "https://api.example.com/dyrected",
         defaultTechStack: "nextjs",
-        siteId: "site_123",
+        projectId: "proj_123",
       }),
     );
 
     expect(url.origin + url.pathname).toBe("https://www.dyrected.com/guide");
     expect(url.searchParams.get("source")).toBe("admin");
     expect(url.searchParams.get("stack")).toBe("nextjs");
-    expect(url.searchParams.get("siteId")).toBe("site_123");
+    expect(url.searchParams.get("projectId")).toBe("proj_123");
     expect(url.searchParams.get("endpoint")).toBe(
       "https://api.example.com/dyrected",
     );
     expect(url.toString()).not.toContain("secret-api-key");
+  });
+
+  it("falls back to legacy siteId when projectId is omitted", () => {
+    const url = new URL(
+      buildGuideUrl({
+        siteId: "site_123",
+      }),
+    );
+
+    expect(url.searchParams.get("projectId")).toBe("site_123");
   });
 });
 
@@ -35,16 +45,27 @@ describe("buildPrompt", () => {
   it("injects Cloud credentials into the canonical prompt", () => {
     const prompt = buildPrompt({
       apiKey: "secret-api-key",
+      baseUrl: "https://api.example.com/projects/proj_123",
+      projectId: "proj_123",
+    });
+
+    expect(prompt).toContain("- Project ID: proj_123");
+    expect(prompt).toContain("- Project API key: secret-api-key");
+    expect(prompt).toContain(
+      "- Base URL: https://api.example.com/projects/proj_123",
+    );
+    expect(prompt).not.toContain("If credentials are not already configured");
+  });
+
+  it("supports legacy siteId when injecting Cloud credentials", () => {
+    const prompt = buildPrompt({
+      apiKey: "secret-api-key",
       baseUrl: "https://api.example.com/sites/site_123",
       siteId: "site_123",
     });
 
-    expect(prompt).toContain("- Site ID: site_123");
-    expect(prompt).toContain("- Site API key: secret-api-key");
-    expect(prompt).toContain(
-      "- Base URL: https://api.example.com/sites/site_123",
-    );
-    expect(prompt).not.toContain("If credentials are not already configured");
+    expect(prompt).toContain("- Project ID: site_123");
+    expect(prompt).toContain("- Project API key: secret-api-key");
   });
 
   it("returns the self-hosted variant when requested", () => {

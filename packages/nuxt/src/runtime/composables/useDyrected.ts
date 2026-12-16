@@ -29,7 +29,7 @@ function getClient<TSchema extends SchemaShape = RegisteredSchema>(): DyrectedCl
   return createClient<TSchema>({
     baseUrl: config.baseUrl,
     apiKey: config.apiKey,
-    siteId: config.siteId,
+    projectId: config.projectId ?? config.siteId,
     fetch: fetcher as any,
   });
 }

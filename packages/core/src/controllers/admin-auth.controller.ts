@@ -90,7 +90,10 @@ export class AdminAuthController {
       );
     }
     url.searchParams.set("returnTo", returnTo);
-    if (siteId) url.searchParams.set("siteId", siteId);
+    if (siteId) {
+      url.searchParams.set("projectId", siteId);
+      url.searchParams.set("siteId", siteId);
+    }
     url.searchParams.set("provider", provider.id);
     return c.redirect(url.toString(), 302);
   }

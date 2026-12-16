@@ -37,13 +37,13 @@ import App from "./App.vue";
 const client = createClient({
   baseUrl: import.meta.env.VITE_DYRECTED_URL,
   apiKey: import.meta.env.VITE_DYRECTED_API_KEY,
-  siteId: import.meta.env.VITE_DYRECTED_SITE_ID,
+  projectId: import.meta.env.VITE_DYRECTED_PROJECT_ID,
 });
 
 createApp(App).provide(DYRECTED_CLIENT_KEY, client).mount("#app");
 ```
 
-This gives your routes one shared Cloud client instead of rebuilding it ad hoc in every page.
+This gives your routes one shared Cloud client instead of rebuilding it ad hoc in every page. (`siteId` and `VITE_DYRECTED_SITE_ID` are still accepted as aliases.)
 
 ## A simple page route example
 

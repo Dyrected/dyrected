@@ -876,11 +876,11 @@ The SDK is configured with the origin before `/api`, because SDK methods add `/a
 
 ## Authentication
 
-Depending on your access rules, requests carry a site API key, a user JWT, and — in Cloud mode — a site identifier.
+Depending on your access rules, requests carry a project API key, a user JWT, and — in Cloud mode — a project identifier.
 
 | Credential | Header | Typical use |
 |---|---|---|
-| Site API key | `x-api-key` | Trusted server-to-server access |
+| Project API key | `x-api-key` | Trusted server-to-server access |
 | User JWT | `Authorization: Bearer …` | User-scoped and admin operations |
 | Project ID | `x-project-id` (alias `x-site-id`) | Choosing the project in Cloud or a header-scoped app |
 | Tenant ID | `x-tenant-id` | A cross-tenant role choosing which tenant it acts as (`admin.multiTenant`) |
@@ -4628,7 +4628,7 @@ Self-hosted apps sync their schema at startup. Cloud projects push it explicitly
 npx dyrected sync:schema
 ```
 
-This sends your collections, globals, and admin config to your Cloud site. It reads your API key and site ID from `DYRECTED_API_KEY` and `DYRECTED_SITE_ID` (or `--api-key` and `--site-id` flags), and regenerates your TypeScript types afterward unless you pass `--skip-types`. In CI you can pass `--skip-on-error` so a failed sync doesn't fail the build.
+This sends your collections, globals, and admin config to your Cloud project. It reads your API key and project ID from `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID` (or `--api-key` and `--project-id` flags; `DYRECTED_SITE_ID` and `--site-id` are still accepted as aliases), and regenerates your TypeScript types afterward unless you pass `--skip-types`. In CI you can pass `--skip-on-error` so a failed sync doesn't fail the build.
 
 ## Before a production schema change
 
@@ -5856,15 +5856,16 @@ Common examples:
 
 Dyrected Cloud does not split keys into separate "public" and "private" key types. The framework-prefixed versions are the same API key, exposed through that framework's public runtime config when the integration needs it.
 
-### Site ID
+### Project ID
 
-Cloud or multi-site setups may also require a site identifier:
+Cloud or multi-project setups may also require a project identifier:
 
-- `DYRECTED_SITE_ID`
-- `NEXT_PUBLIC_DYRECTED_SITE_ID`
-- `NUXT_PUBLIC_DYRECTED_SITE_ID`
+- `DYRECTED_PROJECT_ID`
+- `NEXT_PUBLIC_DYRECTED_PROJECT_ID`
+- `NUXT_PUBLIC_DYRECTED_PROJECT_ID`
+- `VITE_DYRECTED_PROJECT_ID`
 
-Use the variable shape your integration expects.
+The older `*_SITE_ID` names (`DYRECTED_SITE_ID`, `NEXT_PUBLIC_DYRECTED_SITE_ID`, `NUXT_PUBLIC_DYRECTED_SITE_ID`, and `VITE_DYRECTED_SITE_ID`) remain accepted as aliases. Use the variable shape your integration expects.
 
 ### Database and provider secrets
 
@@ -5896,7 +5897,7 @@ Generate a setup token the same way you would a secret key, for example with `op
 DATABASE_URL=postgresql://user:pass@localhost:5432/mydb
 DYRECTED_JWT_SECRET=change-me-32-characters-minimum
 
-# Dyrected site URL
+# Dyrected URL
 NEXT_PUBLIC_DYRECTED_URL=http://localhost:3000
 
 # API key
@@ -5905,8 +5906,8 @@ DYRECTED_API_KEY=sk_live_...
 # Optional framework-prefixed API key
 NEXT_PUBLIC_DYRECTED_API_KEY=sk_live_...
 
-# Optional site identifier
-NEXT_PUBLIC_DYRECTED_SITE_ID=site_...
+# Optional project identifier
+NEXT_PUBLIC_DYRECTED_PROJECT_ID=proj_...
 ```
 
 `DyrectedAdmin` can read the standard Next.js variables automatically, so you usually do not need to pass them manually unless you want to override the defaults.
@@ -5918,7 +5919,7 @@ NEXT_PUBLIC_DYRECTED_SITE_ID=site_...
 DYRECTED_JWT_SECRET=change-me-32-characters-minimum
 NUXT_PUBLIC_DYRECTED_URL=https://api.dyrected.cloud
 NUXT_PUBLIC_DYRECTED_API_KEY=sk_live_...
-NUXT_PUBLIC_DYRECTED_SITE_ID=site_...
+NUXT_PUBLIC_DYRECTED_PROJECT_ID=proj_...
 ```
 
 For self-hosted Nuxt projects, you also add your database and secret values in the same env file.
@@ -21838,7 +21839,7 @@ should have been verified on the public site.
 
 ## Choose the right setup prompt
 
-Use the Cloud prompt when the project connects to a Dyrected Cloud site:
+Use the Cloud prompt when the project connects to a Dyrected Cloud project:
 
 <CopyPromptButton />
 
@@ -21854,12 +21855,12 @@ If you are installing Dyrected manually instead, start with
 
 ## Before you begin
 
-For Dyrected Cloud, create the site and keep its Site ID, Site API key, and Base
+For Dyrected Cloud, create the project and keep its Project ID, Project API key (may still be labeled Site ID and Site API key in the Cloud dashboard), and Base
 URL ready. The prompt waits until the content plan is approved before asking
 for them.
 
-If the Cloud site is not ready, follow
-[Setting up your Cloud site](https://docs.dyrected.com/docs/self-hosted/start-here/what-is-dyrected).
+If the Cloud project is not ready, follow
+[Setting up your Cloud project](https://docs.dyrected.com/docs/self-hosted/start-here/what-is-dyrected).
 
 Keep the current project available to the agent. The workflow depends on
 reading the real routes, components, content sources, images, and installed
@@ -22272,7 +22273,7 @@ If your environment variables follow the usual Next naming, the admin wrapper ca
 
 - `NEXT_PUBLIC_DYRECTED_URL`
 - `NEXT_PUBLIC_DYRECTED_API_KEY`
-- `NEXT_PUBLIC_DYRECTED_SITE_ID`
+- `NEXT_PUBLIC_DYRECTED_PROJECT_ID` (`NEXT_PUBLIC_DYRECTED_SITE_ID` is still accepted as an alias)
 
 Pass props manually only when you want to override those defaults.
 
@@ -22469,6 +22470,12 @@ definePageMeta({ layout: false });
 ```
 
 Use `ClientOnly` here because the admin UI needs the browser DOM.
+
+If your environment variables follow the usual Nuxt naming, the module reads them automatically into `runtimeConfig.public.dyrected`:
+
+- `NUXT_PUBLIC_DYRECTED_URL` (falls back to `DYRECTED_URL`)
+- `NUXT_PUBLIC_DYRECTED_API_KEY` (falls back to `DYRECTED_API_KEY`)
+- `NUXT_PUBLIC_DYRECTED_PROJECT_ID` (falls back to `DYRECTED_PROJECT_ID`, with the older `*_SITE_ID` names still accepted as aliases)
 
 ## `DyrectedAdmin` theme props
 
@@ -22700,11 +22707,11 @@ Point the client at the app origin or Dyrected base URL. The SDK adds `/api` its
 export const client = createClient<DyrectedSchema>({
   baseUrl: process.env.DYRECTED_URL!,
   apiKey: process.env.DYRECTED_API_KEY,
-  siteId: process.env.DYRECTED_SITE_ID,
+  projectId: process.env.DYRECTED_PROJECT_ID,
 });
 ```
 
-If you already generated `dyrected-types.ts`, use `DyrectedSchema` directly instead of manually inferring the same contract again.
+`siteId` and `DYRECTED_SITE_ID` are still accepted as aliases for `projectId` and `DYRECTED_PROJECT_ID`. If you already generated `dyrected-types.ts`, use `DyrectedSchema` directly instead of manually inferring the same contract again.
 
 ## Read content
 
@@ -22816,13 +22823,13 @@ For the full rendering workflow, use [Displaying Content in Vue](https://docs.dy
     :config="{
       baseUrl: import.meta.env.VITE_DYRECTED_URL,
       apiKey: import.meta.env.VITE_DYRECTED_API_KEY,
-      siteId: import.meta.env.VITE_DYRECTED_SITE_ID || '',
+      projectId: import.meta.env.VITE_DYRECTED_PROJECT_ID || '',
     }"
   />
 </template>
 ```
 
-That is the practical path when the Vue app needs to host the dashboard instead of only consuming content.
+That is the practical path when the Vue app needs to host the dashboard instead of only consuming content. (`siteId` and `VITE_DYRECTED_SITE_ID` are still accepted as aliases.)
 
 ## `DyrectedAdmin` theme props
 
@@ -22852,7 +22859,7 @@ function setTheme(next: "system" | "light" | "dark") {
     :config="{
       baseUrl: import.meta.env.VITE_DYRECTED_URL,
       apiKey: import.meta.env.VITE_DYRECTED_API_KEY,
-      siteId: import.meta.env.VITE_DYRECTED_SITE_ID || '',
+      projectId: import.meta.env.VITE_DYRECTED_PROJECT_ID || '',
     }"
     :theme="theme"
     :system-theme="systemTheme"
@@ -32987,11 +32994,13 @@ npx dyrected init
 Run it non-interactively by passing the answers as flags:
 
 ```bash
-# Dyrected Cloud, Next.js, admin at /admin
+# Dyrected Cloud, Next.js or Nuxt, admin at /admin
 npx dyrected init -y -f next -b cloud -p admin
+npx dyrected init -y -f nuxt -b cloud -p admin
 
-# Self-hosted Next.js with Postgres, S3, and a custom admin path
+# Self-hosted Next.js or Nuxt with Postgres, S3, and a custom admin path
 npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p custom-admin
+npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p custom-admin
 ```
 
 | Flag | Description |
@@ -33030,7 +33039,7 @@ npx dyrected generate:types --output ./types/cms.ts
 
 ## `sync:schema`
 
-Push your local schema to Dyrected Cloud so the hosted backend serves the collections, globals, and admin you defined. It reads your credentials from the environment (`DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and `DYRECTED_URL`) and regenerates your types afterward unless you tell it not to.
+Push your local schema to Dyrected Cloud so the hosted backend serves the collections, globals, and admin you defined. It reads your credentials from the environment (`DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and `DYRECTED_URL`; `DYRECTED_SITE_ID` is still accepted as an alias) and regenerates your types afterward unless you tell it not to.
 
 ```bash
 npx dyrected sync:schema
@@ -33039,14 +33048,15 @@ npx dyrected sync:schema
 | Flag | Description |
 | --- | --- |
 | `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
-| `-s, --site-id <id>` | Your Dyrected Site ID. Falls back to `$DYRECTED_SITE_ID`. |
+| `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
+| `-s, --site-id <id>` | Alias for `--project-id`. |
 | `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
 | `-c, --config <path>` | Path to your `dyrected.config.ts`. Defaults to `./dyrected.config.ts`. |
 | `--env-path <path>` | Load a specific env file before syncing (for example `./.env.local`). |
 | `--skip-on-error` | Don't fail the process if the sync fails. Useful in CI build steps. |
 | `--skip-types` | Don't regenerate types after a successful sync. |
 
-If your API key or Site ID is missing, `sync:schema` skips quietly rather than failing — so it's safe to leave in a self-hosted build. One caveat worth knowing: Cloud only keeps the parts of your schema it can serialize safely.
+If your API key or Project ID is missing, `sync:schema` skips quietly rather than failing — so it's safe to leave in a self-hosted build. One caveat worth knowing: Cloud only keeps the parts of your schema it can serialize safely.
 
 That means `sync:schema` now does three different things:
 
@@ -33188,7 +33198,7 @@ npx dyrected generate:types --url http://localhost:3000
 
 This path works by reading the serialized schema from `/api/schemas`, so it is useful when the running site is the boundary you actually care about.
 
-At the moment, this is the verified remote path for self-hosted instances that expose `/api/schemas` directly. The current CLI does not have a Dyrected-Cloud-specific remote type-generation flow that accepts `siteId` and Cloud credentials separately, so this page does not recommend `--url` as the primary Cloud path yet.
+At the moment, this is the verified remote path for self-hosted instances that expose `/api/schemas` directly. The current CLI does not have a Dyrected-Cloud-specific remote type-generation flow that accepts `projectId` and Cloud credentials separately, so this page does not recommend `--url` as the primary Cloud path yet.
 
 ## Change the output path
 
@@ -34731,7 +34741,7 @@ Self-hosted projects can also run function hooks, custom endpoints, plugins, and
 
 ## Where to go next
 
-- If Cloud is right, start with [Setting Up Your Cloud Site](https://docs.dyrected.com/docs/self-hosted/start-here/what-is-dyrected).
+- If Cloud is right, start with [Setting Up Your Cloud Project](https://docs.dyrected.com/docs/self-hosted/start-here/what-is-dyrected).
 - If you want the framework path first, start with [Installation](https://docs.dyrected.com/docs/self-hosted/start-here/installation).
 - If you want the side-by-side capability table, read [Cloud vs Self-hosted](https://docs.dyrected.com/docs/self-hosted/start-here/cloud-vs-self-hosted).
 
@@ -34858,7 +34868,7 @@ Before you install, make sure you have:
 </Note>
 
 <Note>
-**Dyrected Cloud is the fastest way to go live** and works with every framework — it hosts the database, storage, and API for you, with no infrastructure to provision. See [Setting up your Cloud site](https://docs.dyrected.com/docs/self-hosted/start-here/what-is-dyrected).
+**Dyrected Cloud is the fastest way to go live** and works with every framework — it hosts the database, storage, and API for you, with no infrastructure to provision. See [Setting up your Cloud project](https://docs.dyrected.com/docs/self-hosted/start-here/what-is-dyrected).
 
 **Next.js and Nuxt** can also self-host the full backend inside your app when you want full control — that is the path this page walks through. **React and Vue** are a frontend and admin only, so they always connect to a Dyrected Cloud backend.
 
@@ -34896,16 +34906,18 @@ The CLI installs the matching `@dyrected/db-*` and `@dyrected/storage-*` package
 
 To skip the prompts — useful in scripts or for AI agents — pass the answers as flags:
 
-For a Cloud-backed install:
+For a Cloud-backed install (Next.js or Nuxt):
 
 ```bash
 npx dyrected init -y -f next -b cloud -p admin
+npx dyrected init -y -f nuxt -b cloud -p admin
 ```
 
-For a self-hosted install:
+For a self-hosted install (Next.js or Nuxt):
 
 ```bash
 npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p admin
+npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p admin
 ```
 
 - `-y` / `--yes` accepts defaults without prompting
@@ -34942,7 +34954,7 @@ Next.js can either connect to **Dyrected Cloud** or run the full backend inside 
 
 On the **self-hosted** path, `init` also writes `app/dyrected/[...route]/route.ts` and mounts the content API under `/dyrected`.
 
-Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and their `NEXT_PUBLIC_*` equivalents. Self-hosted installs use `DATABASE_URL` and `DYRECTED_JWT_SECRET` for the local runtime, plus `NEXT_PUBLIC_DYRECTED_URL` pointing at your own `/dyrected` route.
+Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and their `NEXT_PUBLIC_*` equivalents (the older `*_SITE_ID` names remain accepted as aliases). Self-hosted installs use `DATABASE_URL` and `DYRECTED_JWT_SECRET` for the local runtime, plus `NEXT_PUBLIC_DYRECTED_URL` pointing at your own `/dyrected` route.
 
 </Tab>
 <Tab value="Nuxt">
@@ -34961,9 +34973,9 @@ Nuxt can also connect to **Dyrected Cloud** or run the full backend inside your 
 
 - **`dyrected.config.ts`** — your content model. On self-hosted installs it also includes database and storage settings.
 - **`pages/admin/index.vue`** — the admin panel (written under `app/pages/` if you use an `app/` directory).
-- **`nuxt.config.ts`** — `init` adds `@dyrected/nuxt` to your `modules`. On self-hosted installs it mounts the content API; on Cloud installs it points the admin at your Cloud site.
+- **`nuxt.config.ts`** — `init` adds `@dyrected/nuxt` to your `modules`. On self-hosted installs it mounts the content API; on Cloud installs it points the admin at your Cloud project.
 
-Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and their `NUXT_PUBLIC_*` equivalents. Self-hosted installs use `DATABASE_URL` and `DYRECTED_JWT_SECRET` for the local runtime.
+Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and their `NUXT_PUBLIC_*` equivalents (the older `*_SITE_ID` names remain accepted as aliases). Self-hosted installs use `DATABASE_URL` and `DYRECTED_JWT_SECRET` for the local runtime.
 
 </Tab>
 <Tab value="React">
@@ -34976,7 +34988,7 @@ React installs `@dyrected/react` only — it connects to a **Dyrected Cloud** ba
 
 - **`admin.tsx`** — an admin component (written under `src/` when present). `init` does **not** register this route for you. You must add a router entry for `/admin` yourself and point it at this component before the admin is reachable.
 
-Connection settings come from Vite env vars: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, and `VITE_DYRECTED_SITE_ID`.
+Connection settings come from Vite env vars: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, and `VITE_DYRECTED_PROJECT_ID` (`VITE_DYRECTED_SITE_ID` is still accepted as an alias).
 
 </Tab>
 <Tab value="Vue">
@@ -34991,7 +35003,7 @@ Vue installs `@dyrected/vue` only — it connects to a **Dyrected Cloud** backen
 
 - **`views/AdminView.vue`** — an admin component (written under `src/` when present). `init` does **not** register this route for you. You must add a router entry for `/admin` yourself and point it at this view before the admin is reachable.
 
-Connection settings come from Vite env vars: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, and `VITE_DYRECTED_SITE_ID`.
+Connection settings come from Vite env vars: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, and `VITE_DYRECTED_PROJECT_ID` (`VITE_DYRECTED_SITE_ID` is still accepted as an alias).
 
 </Tab>
 </Tabs>
@@ -35400,23 +35412,23 @@ Dyrected has two setup shapes, and the first checks are different for each one.
 
 ### Dyrected Cloud
 
-Cloud projects depend on your app knowing how to talk to the Cloud site and, when you sync schema, how to identify that site.
+Cloud projects depend on your app knowing how to talk to the Cloud project and, when you sync schema, how to identify that project.
 
 The core values to check are:
 
 ```bash
 DYRECTED_URL=
 DYRECTED_API_KEY=
-DYRECTED_SITE_ID=
+DYRECTED_PROJECT_ID=
 ```
 
 Your frontend framework may also use public variants:
 
-- Next.js: `NEXT_PUBLIC_DYRECTED_URL`, `NEXT_PUBLIC_DYRECTED_API_KEY`, `NEXT_PUBLIC_DYRECTED_SITE_ID`
-- Nuxt: `NUXT_PUBLIC_DYRECTED_URL`, `NUXT_PUBLIC_DYRECTED_API_KEY`, `NUXT_PUBLIC_DYRECTED_SITE_ID`
-- Vite React/Vue: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, `VITE_DYRECTED_SITE_ID`
+- Next.js: `NEXT_PUBLIC_DYRECTED_URL`, `NEXT_PUBLIC_DYRECTED_API_KEY`, `NEXT_PUBLIC_DYRECTED_PROJECT_ID`
+- Nuxt: `NUXT_PUBLIC_DYRECTED_URL`, `NUXT_PUBLIC_DYRECTED_API_KEY`, `NUXT_PUBLIC_DYRECTED_PROJECT_ID`
+- Vite React/Vue: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, `VITE_DYRECTED_PROJECT_ID`
 
-If `npx dyrected sync:schema` appears to do nothing, check `DYRECTED_API_KEY` and `DYRECTED_SITE_ID` first. The current CLI warns and skips sync when those are missing; it does not hard-crash by default.
+The older `*_SITE_ID` names remain accepted as aliases. If `npx dyrected sync:schema` appears to do nothing, check `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID` first. The current CLI warns and skips sync when those are missing; it does not hard-crash by default.
 
 ### Self-hosted
 
@@ -35425,7 +35437,6 @@ Self-hosted projects need the backend runtime pieces in place:
 ```bash
 DATABASE_URL=
 DYRECTED_JWT_SECRET=
-ENCRYPTION_KEY=
 ```
 
 If the app boots but auth, preview tokens, or persistence behave strangely, start by re-checking these before you change feature code.
@@ -35467,8 +35478,8 @@ Start simple:
 If the frontend is connected to Cloud, but the admin schema does not reflect your latest config:
 
 - rerun `npx dyrected sync:schema`
-- confirm `DYRECTED_API_KEY` and `DYRECTED_SITE_ID`
-- confirm the URL values point at the intended site
+- confirm `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID`
+- confirm the URL values point at the intended project
 - read the sync output for warnings, not just errors
 
 One important Cloud-specific check: some config has to stay serializable. The current sync command strips unsupported function-based access rules and warns about it. For preview URLs and other admin-facing config that needs to survive Cloud sync, prefer the Cloud-safe forms documented in the feature pages, especially Jexl strings where recommended.

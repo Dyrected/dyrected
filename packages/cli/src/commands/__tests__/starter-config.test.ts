@@ -64,7 +64,7 @@ describe("starter config", () => {
 });
 
 describe("self-hosted .env template", () => {
-  const forbidden = ["cloud.dyrected.com", "ENCRYPTION_KEY", "DYRECTED_SITE_ID", "DYRECTED_API_KEY", "local-dev"];
+  const forbidden = ["cloud.dyrected.com", "ENCRYPTION_KEY", "DYRECTED_PROJECT_ID", "DYRECTED_SITE_ID", "DYRECTED_API_KEY", "local-dev"];
 
   it("lists only variables a self-hosted project reads (Next)", () => {
     const env = buildEnvTemplate("next", "self-hosted", "postgres", "cloudinary");
@@ -94,6 +94,6 @@ describe("self-hosted .env template", () => {
     const env = buildEnvTemplate("next", "cloud", "postgres", "local");
 
     expect(env).toContain("DYRECTED_URL=https://cloud.dyrected.com");
-    expect(env).toContain("DYRECTED_SITE_ID=");
+    expect(env).toContain("DYRECTED_PROJECT_ID=");
   });
 });

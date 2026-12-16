@@ -41,14 +41,14 @@ export function buildEnvTemplate(
     return (
       [
         `# Dyrected CMS — Environment Variables`,
-        `# Connect your app to an existing Dyrected Cloud site`,
+        `# Connect your app to an existing Dyrected Cloud project`,
         `DYRECTED_URL=https://cloud.dyrected.com`,
         `DYRECTED_API_KEY=`,
-        `DYRECTED_SITE_ID=`,
+        `DYRECTED_PROJECT_ID=`,
         ``,
         `${prefix}DYRECTED_URL=https://cloud.dyrected.com`,
         `${prefix}DYRECTED_API_KEY=`,
-        `${prefix}DYRECTED_SITE_ID=`,
+        `${prefix}DYRECTED_PROJECT_ID=`,
       ].join("\n") + "\n"
     );
   }
@@ -103,14 +103,14 @@ export function buildViteEnvTemplate(): string {
   return (
     [
       `# Dyrected CMS — Environment Variables`,
-      `# Connect this SPA to an existing Dyrected Cloud site`,
+      `# Connect this SPA to an existing Dyrected Cloud project`,
       `DYRECTED_URL=https://cloud.dyrected.com`,
       `DYRECTED_API_KEY=`,
-      `DYRECTED_SITE_ID=`,
+      `DYRECTED_PROJECT_ID=`,
       ``,
       `VITE_DYRECTED_URL=https://cloud.dyrected.com`,
       `VITE_DYRECTED_API_KEY=`,
-      `VITE_DYRECTED_SITE_ID=`,
+      `VITE_DYRECTED_PROJECT_ID=`,
     ].join("\n") + "\n"
   );
 }

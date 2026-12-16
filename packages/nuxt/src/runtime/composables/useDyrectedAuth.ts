@@ -23,7 +23,7 @@ export function useDyrectedAuth(collection: string) {
   return useGenericAuth(collection, {
     baseUrl: config.baseUrl,
     apiKey: config.apiKey,
-    siteId: config.siteId,
+    projectId: config.projectId ?? config.siteId,
     storage
   })
 }

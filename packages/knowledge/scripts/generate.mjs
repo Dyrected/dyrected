@@ -1381,8 +1381,8 @@ const installRequirementsToken = "{{DYRECTED_INSTALL_REQUIREMENTS}}";
 const cloudInstallRequirements = `If credentials are not already configured, ask me for the following in one
 message:
 
-- Site ID
-- Site API key
+- Project ID
+- Project API key
 - Base URL
 
 Wait for my reply before using credentials.`;

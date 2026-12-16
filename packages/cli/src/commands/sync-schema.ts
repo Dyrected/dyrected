@@ -297,6 +297,44 @@ export function sanitizeSchemaForCloudSync(config: CloudSyncConfig) {
   };
 }
 
+export async function postCloudSchemaSync({
+  apiUrl,
+  projectId,
+  apiKey,
+  payload,
+  fetchFn = fetch,
+}: {
+  apiUrl: string;
+  projectId: string;
+  apiKey: string;
+  payload: unknown;
+  fetchFn?: typeof fetch;
+}): Promise<Response> {
+  const baseUrl = apiUrl.replace(/\/$/, "");
+  const init: RequestInit = {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+      "X-API-Key": apiKey,
+    },
+    body: JSON.stringify(payload),
+  };
+
+  const projectResponse = await fetchFn(
+    `${baseUrl}/cloud/workspaces/projects/${projectId}/schema/sync`,
+    init,
+  );
+  if (projectResponse.status !== 404) {
+    return projectResponse;
+  }
+
+  return fetchFn(
+    `${baseUrl}/cloud/workspaces/sites/${projectId}/schema/sync`,
+    init,
+  );
+}
+
 export function registerSyncSchema(program: Command) {
   program
     .command("sync:schema")
@@ -397,14 +435,11 @@ Examples:
           );
         }
 
-        const response = await fetch(`${apiUrl}/cloud/workspaces/sites/${siteId}/schema/sync`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${apiKey}`,
-            "X-API-Key": apiKey,
-          },
-          body: JSON.stringify(payload),
+        const response = await postCloudSchemaSync({
+          apiUrl,
+          projectId: siteId,
+          apiKey,
+          payload,
         });
 
         if (!response.ok) {

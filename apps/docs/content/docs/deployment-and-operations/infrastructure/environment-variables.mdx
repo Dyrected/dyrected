@@ -45,15 +45,16 @@ Common examples:
 
 Dyrected Cloud does not split keys into separate "public" and "private" key types. The framework-prefixed versions are the same API key, exposed through that framework's public runtime config when the integration needs it.
 
-### Site ID
+### Project ID
 
-Cloud or multi-site setups may also require a site identifier:
+Cloud or multi-project setups may also require a project identifier:
 
-- `DYRECTED_SITE_ID`
-- `NEXT_PUBLIC_DYRECTED_SITE_ID`
-- `NUXT_PUBLIC_DYRECTED_SITE_ID`
+- `DYRECTED_PROJECT_ID`
+- `NEXT_PUBLIC_DYRECTED_PROJECT_ID`
+- `NUXT_PUBLIC_DYRECTED_PROJECT_ID`
+- `VITE_DYRECTED_PROJECT_ID`
 
-Use the variable shape your integration expects.
+The older `*_SITE_ID` names (`DYRECTED_SITE_ID`, `NEXT_PUBLIC_DYRECTED_SITE_ID`, `NUXT_PUBLIC_DYRECTED_SITE_ID`, and `VITE_DYRECTED_SITE_ID`) remain accepted as aliases. Use the variable shape your integration expects.
 
 ### Database and provider secrets
 
@@ -85,7 +86,7 @@ Generate a setup token the same way you would a secret key, for example with `op
 DATABASE_URL=postgresql://user:pass@localhost:5432/mydb
 DYRECTED_JWT_SECRET=change-me-32-characters-minimum
 
-# Dyrected site URL
+# Dyrected URL
 NEXT_PUBLIC_DYRECTED_URL=http://localhost:3000
 
 # API key
@@ -94,8 +95,8 @@ DYRECTED_API_KEY=sk_live_...
 # Optional framework-prefixed API key
 NEXT_PUBLIC_DYRECTED_API_KEY=sk_live_...
 
-# Optional site identifier
-NEXT_PUBLIC_DYRECTED_SITE_ID=site_...
+# Optional project identifier
+NEXT_PUBLIC_DYRECTED_PROJECT_ID=proj_...
 ```
 
 `DyrectedAdmin` can read the standard Next.js variables automatically, so you usually do not need to pass them manually unless you want to override the defaults.
@@ -107,7 +108,7 @@ NEXT_PUBLIC_DYRECTED_SITE_ID=site_...
 DYRECTED_JWT_SECRET=change-me-32-characters-minimum
 NUXT_PUBLIC_DYRECTED_URL=https://api.dyrected.cloud
 NUXT_PUBLIC_DYRECTED_API_KEY=sk_live_...
-NUXT_PUBLIC_DYRECTED_SITE_ID=site_...
+NUXT_PUBLIC_DYRECTED_PROJECT_ID=proj_...
 ```
 
 For self-hosted Nuxt projects, you also add your database and secret values in the same env file.

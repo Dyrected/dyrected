@@ -33,11 +33,13 @@ npx dyrected init
 Run it non-interactively by passing the answers as flags:
 
 ```bash
-# Dyrected Cloud, Next.js, admin at /admin
+# Dyrected Cloud, Next.js or Nuxt, admin at /admin
 npx dyrected init -y -f next -b cloud -p admin
+npx dyrected init -y -f nuxt -b cloud -p admin
 
-# Self-hosted Next.js with Postgres, S3, and a custom admin path
+# Self-hosted Next.js or Nuxt with Postgres, S3, and a custom admin path
 npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p custom-admin
+npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p custom-admin
 ```
 
 | Flag | Description |
@@ -76,7 +78,7 @@ npx dyrected generate:types --output ./types/cms.ts
 
 ## `sync:schema`
 
-Push your local schema to Dyrected Cloud so the hosted backend serves the collections, globals, and admin you defined. It reads your credentials from the environment (`DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and `DYRECTED_URL`) and regenerates your types afterward unless you tell it not to.
+Push your local schema to Dyrected Cloud so the hosted backend serves the collections, globals, and admin you defined. It reads your credentials from the environment (`DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and `DYRECTED_URL`; `DYRECTED_SITE_ID` is still accepted as an alias) and regenerates your types afterward unless you tell it not to.
 
 ```bash
 npx dyrected sync:schema
@@ -85,14 +87,15 @@ npx dyrected sync:schema
 | Flag | Description |
 | --- | --- |
 | `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
-| `-s, --site-id <id>` | Your Dyrected Site ID. Falls back to `$DYRECTED_SITE_ID`. |
+| `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
+| `-s, --site-id <id>` | Alias for `--project-id`. |
 | `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
 | `-c, --config <path>` | Path to your `dyrected.config.ts`. Defaults to `./dyrected.config.ts`. |
 | `--env-path <path>` | Load a specific env file before syncing (for example `./.env.local`). |
 | `--skip-on-error` | Don't fail the process if the sync fails. Useful in CI build steps. |
 | `--skip-types` | Don't regenerate types after a successful sync. |
 
-If your API key or Site ID is missing, `sync:schema` skips quietly rather than failing — so it's safe to leave in a self-hosted build. One caveat worth knowing: Cloud only keeps the parts of your schema it can serialize safely.
+If your API key or Project ID is missing, `sync:schema` skips quietly rather than failing — so it's safe to leave in a self-hosted build. One caveat worth knowing: Cloud only keeps the parts of your schema it can serialize safely.
 
 That means `sync:schema` now does three different things:
 
