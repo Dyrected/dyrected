@@ -6119,6 +6119,7 @@ export async function evaluateDetailComputed(
   doc: any,
   user: any,
   db: any,
+  runtime: FunctionRuntime = defaultFunctionRuntime,
 ): Promise<any>
 ```
 
@@ -21317,6 +21318,16 @@ export interface DyrectedConfig<
   /** Collection definitions. Each collection maps to a database table/collection. */
   collections: CollectionConfig<any>[];
 
+  /**
+   * How user-authored functions (hooks, access rules, action handlers, tasks, computed values) are called.
+   *
+   * Leave unset to call them in-process, which is what self-hosted apps want. A hosting platform sets this
+   * to run them somewhere else (for example in an isolate) while the dispatcher itself stays the same.
+   *
+   * @see FunctionRuntime
+   */
+  functionRuntime?: FunctionRuntime;
+
   /** Global (singleton) definitions. Each global maps to a single document. */
   globals: GlobalConfig<any>[];
 
@@ -21582,6 +21593,7 @@ export interface DyrectedConfig<
 | --- | --- |
 | <code>blocks</code> (optional) | Reusable block definitions that &#96;blocks&#96; fields can reference by slug via &#96;blockReferences&#96;. |
 | <code>collections</code> (required) | Collection definitions. Each collection maps to a database table/collection. |
+| <code>functionRuntime</code> (optional) | How user-authored functions (hooks, access rules, action handlers, tasks, computed values) are called.  Leave unset to call them in-process, which is what self-hosted apps want. A hosting platform sets this to run them somewhere else (for example in an isolate) while the dispatcher itself stays the same.  See: FunctionRuntime |
 | <code>globals</code> (required) | Global (singleton) definitions. Each global maps to a single document. |
 | <code>db</code> (optional) | The database adapter. Required for all data operations.  See: DatabaseAdapter |
 | <code>storage</code> (optional) | The storage adapter for file uploads. Required when any collection has &#96;upload: true&#96;.  See: StorageAdapter |
@@ -30198,7 +30210,7 @@ Canonical URL: https://docs.dyrected.com/docs/cloud/model-content/rich-text/view
 
 Canonical URL: https://docs.dyrected.com/docs/cloud/reference/cli
 
-The `dyrected` CLI is how you scaffold and maintain a project from the terminal. It ships as a dev dependency (`dyrected`) and covers five jobs: bootstrapping a new project, generating types, pushing your schema to Dyrected Cloud, emitting rules for AI coding tools, and upgrading your Dyrected packages.
+The `dyrected` CLI is how you scaffold and maintain a project from the terminal. It ships as a dev dependency (`dyrected`) and covers bootstrapping a new project, generating types, syncing schemas and deploying bundles/secrets to Dyrected Cloud, emitting rules for AI coding tools, and upgrading your Dyrected packages.
 
 You don't install anything extra. Run any command with `npx`:
 
@@ -30334,6 +30346,69 @@ npx dyrected upgrade
 | `-w, --workspace` | Upgrade every workspace package under the repository root, not just the current one. |
 
 The command reads your `package.json`, resolves the latest published version of each Dyrected dependency it finds, and updates them together — so your `@dyrected/*` packages stay on matching versions.
+
+## `bundle`
+
+Build a content-hashed bundle of your `dyrected.config.ts` and check that your functions will run in Dyrected Cloud before deploying. Database and storage adapters are excluded because Cloud supplies its own.
+
+```bash
+npx dyrected bundle
+npx dyrected bundle --check
+```
+
+| Flag | Description |
+| --- | --- |
+| `-c, --config <path>` | Path to your `dyrected.config.ts`. |
+| `-o, --out <dir>` | Directory to write the versioned bundle into. Defaults to `.dyrected/bundles`. |
+| `--check` | Only run the Cloud compatibility check and write no files. |
+| `--env-path <path>` | Load a specific env file before inspecting. |
+
+When run without `--check`, `bundle` writes `schema.json` (functions replaced with references), `server.js` (plus `server.js.map`), and `manifest.json` inside `.dyrected/bundles/<version>/`. Use `--check` in CI to catch blocked Node built-ins (such as `fs` or `net`), native addons, or unsupported `process` calls early.
+
+## `deploy`
+
+Build your config bundle, check Cloud compatibility, upload it, and activate it on your Dyrected Cloud project. Cloud loads the bundle inside its sandbox before activating, so if the new bundle fails to start, the previous live deployment keeps serving.
+
+```bash
+npx dyrected deploy
+```
+
+| Flag | Description |
+| --- | --- |
+| `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
+| `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
+| `-s, --site-id <id>` | Alias for `--project-id`. |
+| `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
+| `-c, --config <path>` | Path to your `dyrected.config.ts`. |
+| `-o, --out <dir>` | Directory to write the bundle into. Defaults to `.dyrected/bundles`. |
+| `--env-path <path>` | Load a specific env file before deploying. |
+
+## `secrets`
+
+Manage encrypted, write-only environment variables (`process.env.NAME`) for your deployed Cloud functions. You can set, list names, and delete secrets, but you cannot read values back.
+
+```bash
+npx dyrected secrets set STRIPE_KEY sk_live_...
+echo "$TOKEN" | npx dyrected secrets set WEBHOOK_TOKEN --stdin
+npx dyrected secrets list
+npx dyrected secrets delete STRIPE_KEY
+```
+
+Subcommands:
+
+- `set <name> [value]` — create or update a secret (pass `--stdin` to read the value from standard input instead of shell history).
+- `list` — print configured secret names.
+- `delete <name>` — remove a secret.
+
+Shared parent flags (accepted on `secrets`):
+
+| Flag | Description |
+| --- | --- |
+| `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
+| `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
+| `-s, --site-id <id>` | Alias for `--project-id`. |
+| `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
+| `--env-path <path>` | Load a specific env file first. |
 
 ## The scripts `init` sets up
 
@@ -47531,6 +47606,7 @@ export async function evaluateDetailComputed(
   doc: any,
   user: any,
   db: any,
+  runtime: FunctionRuntime = defaultFunctionRuntime,
 ): Promise<any>
 ```
 
@@ -58641,6 +58717,16 @@ export interface DyrectedConfig<
   /** Collection definitions. Each collection maps to a database table/collection. */
   collections: CollectionConfig<any>[];
 
+  /**
+   * How user-authored functions (hooks, access rules, action handlers, tasks, computed values) are called.
+   *
+   * Leave unset to call them in-process, which is what self-hosted apps want. A hosting platform sets this
+   * to run them somewhere else (for example in an isolate) while the dispatcher itself stays the same.
+   *
+   * @see FunctionRuntime
+   */
+  functionRuntime?: FunctionRuntime;
+
   /** Global (singleton) definitions. Each global maps to a single document. */
   globals: GlobalConfig<any>[];
 
@@ -58906,6 +58992,7 @@ export interface DyrectedConfig<
 | --- | --- |
 | <code>blocks</code> (optional) | Reusable block definitions that &#96;blocks&#96; fields can reference by slug via &#96;blockReferences&#96;. |
 | <code>collections</code> (required) | Collection definitions. Each collection maps to a database table/collection. |
+| <code>functionRuntime</code> (optional) | How user-authored functions (hooks, access rules, action handlers, tasks, computed values) are called.  Leave unset to call them in-process, which is what self-hosted apps want. A hosting platform sets this to run them somewhere else (for example in an isolate) while the dispatcher itself stays the same.  See: FunctionRuntime |
 | <code>globals</code> (required) | Global (singleton) definitions. Each global maps to a single document. |
 | <code>db</code> (optional) | The database adapter. Required for all data operations.  See: DatabaseAdapter |
 | <code>storage</code> (optional) | The storage adapter for file uploads. Required when any collection has &#96;upload: true&#96;.  See: StorageAdapter |
@@ -66110,7 +66197,7 @@ Canonical URL: https://docs.dyrected.com/docs/self-hosted/model-content/rich-tex
 
 Canonical URL: https://docs.dyrected.com/docs/self-hosted/reference/cli
 
-The `dyrected` CLI is how you scaffold and maintain a project from the terminal. It ships as a dev dependency (`dyrected`) and covers five jobs: bootstrapping a new project, generating types, pushing your schema to Dyrected Cloud, emitting rules for AI coding tools, and upgrading your Dyrected packages.
+The `dyrected` CLI is how you scaffold and maintain a project from the terminal. It ships as a dev dependency (`dyrected`) and covers bootstrapping a new project, generating types, syncing schemas and deploying bundles/secrets to Dyrected Cloud, emitting rules for AI coding tools, and upgrading your Dyrected packages.
 
 You don't install anything extra. Run any command with `npx`:
 
@@ -66246,6 +66333,69 @@ npx dyrected upgrade
 | `-w, --workspace` | Upgrade every workspace package under the repository root, not just the current one. |
 
 The command reads your `package.json`, resolves the latest published version of each Dyrected dependency it finds, and updates them together — so your `@dyrected/*` packages stay on matching versions.
+
+## `bundle`
+
+Build a content-hashed bundle of your `dyrected.config.ts` and check that your functions will run in Dyrected Cloud before deploying. Database and storage adapters are excluded because Cloud supplies its own.
+
+```bash
+npx dyrected bundle
+npx dyrected bundle --check
+```
+
+| Flag | Description |
+| --- | --- |
+| `-c, --config <path>` | Path to your `dyrected.config.ts`. |
+| `-o, --out <dir>` | Directory to write the versioned bundle into. Defaults to `.dyrected/bundles`. |
+| `--check` | Only run the Cloud compatibility check and write no files. |
+| `--env-path <path>` | Load a specific env file before inspecting. |
+
+When run without `--check`, `bundle` writes `schema.json` (functions replaced with references), `server.js` (plus `server.js.map`), and `manifest.json` inside `.dyrected/bundles/<version>/`. Use `--check` in CI to catch blocked Node built-ins (such as `fs` or `net`), native addons, or unsupported `process` calls early.
+
+## `deploy`
+
+Build your config bundle, check Cloud compatibility, upload it, and activate it on your Dyrected Cloud project. Cloud loads the bundle inside its sandbox before activating, so if the new bundle fails to start, the previous live deployment keeps serving.
+
+```bash
+npx dyrected deploy
+```
+
+| Flag | Description |
+| --- | --- |
+| `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
+| `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
+| `-s, --site-id <id>` | Alias for `--project-id`. |
+| `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
+| `-c, --config <path>` | Path to your `dyrected.config.ts`. |
+| `-o, --out <dir>` | Directory to write the bundle into. Defaults to `.dyrected/bundles`. |
+| `--env-path <path>` | Load a specific env file before deploying. |
+
+## `secrets`
+
+Manage encrypted, write-only environment variables (`process.env.NAME`) for your deployed Cloud functions. You can set, list names, and delete secrets, but you cannot read values back.
+
+```bash
+npx dyrected secrets set STRIPE_KEY sk_live_...
+echo "$TOKEN" | npx dyrected secrets set WEBHOOK_TOKEN --stdin
+npx dyrected secrets list
+npx dyrected secrets delete STRIPE_KEY
+```
+
+Subcommands:
+
+- `set <name> [value]` — create or update a secret (pass `--stdin` to read the value from standard input instead of shell history).
+- `list` — print configured secret names.
+- `delete <name>` — remove a secret.
+
+Shared parent flags (accepted on `secrets`):
+
+| Flag | Description |
+| --- | --- |
+| `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
+| `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
+| `-s, --site-id <id>` | Alias for `--project-id`. |
+| `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
+| `--env-path <path>` | Load a specific env file first. |
 
 ## The scripts `init` sets up
 

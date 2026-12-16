@@ -7695,6 +7695,27 @@
   {
     "id": "/reference/cli#example-10",
     "page": "/reference/cli",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/reference/cli#example-11",
+    "page": "/reference/cli",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/reference/cli#example-12",
+    "page": "/reference/cli",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/reference/cli#example-13",
+    "page": "/reference/cli",
     "language": "json",
     "classification": "parsed",
     "validation": "Parsed as JSON"

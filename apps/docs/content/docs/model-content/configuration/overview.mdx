@@ -389,6 +389,16 @@ export interface DyrectedConfig<
   /** Collection definitions. Each collection maps to a database table/collection. */
   collections: CollectionConfig<any>[];
 
+  /**
+   * How user-authored functions (hooks, access rules, action handlers, tasks, computed values) are called.
+   *
+   * Leave unset to call them in-process, which is what self-hosted apps want. A hosting platform sets this
+   * to run them somewhere else (for example in an isolate) while the dispatcher itself stays the same.
+   *
+   * @see FunctionRuntime
+   */
+  functionRuntime?: FunctionRuntime;
+
   /** Global (singleton) definitions. Each global maps to a single document. */
   globals: GlobalConfig<any>[];
 
@@ -654,6 +664,7 @@ export interface DyrectedConfig<
 | --- | --- |
 | <code>blocks</code> (optional) | Reusable block definitions that &#96;blocks&#96; fields can reference by slug via &#96;blockReferences&#96;. |
 | <code>collections</code> (required) | Collection definitions. Each collection maps to a database table/collection. |
+| <code>functionRuntime</code> (optional) | How user-authored functions (hooks, access rules, action handlers, tasks, computed values) are called.  Leave unset to call them in-process, which is what self-hosted apps want. A hosting platform sets this to run them somewhere else (for example in an isolate) while the dispatcher itself stays the same.  See: FunctionRuntime |
 | <code>globals</code> (required) | Global (singleton) definitions. Each global maps to a single document. |
 | <code>db</code> (optional) | The database adapter. Required for all data operations.  See: DatabaseAdapter |
 | <code>storage</code> (optional) | The storage adapter for file uploads. Required when any collection has &#96;upload: true&#96;.  See: StorageAdapter |
