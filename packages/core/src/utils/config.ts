@@ -5,6 +5,7 @@ import { TASK_LOCKS_COLLECTION, TASK_LOCKS_COLLECTION_CONFIG } from "../tasks.js
 import { TRASH_COLLECTION, TRASH_COLLECTION_CONFIG, assertValidTrashInConfig, resolveTrashConfig } from "../trash.js";
 import { LIFECYCLE_EVENTS_COLLECTION, WORKFLOW_HISTORY_COLLECTION, simplePublishingWorkflow } from "../workflows.js";
 import { getAdminAuthCollection, isUserAdmin } from "./admin-auth.js";
+import { withDefaultAdminAccess } from "./admin-collection-access.js";
 import { resolveAppName } from "./app-name.js";
 import { normalizeSchemaFragment } from "./block-references.js";
 import {
@@ -539,6 +540,8 @@ export function normalizeConfig(config: DyrectedConfig): DyrectedConfig {
       idType,
       workflow,
       fields: allFields,
+      // Admin accounts are never left open by omission.
+      ...(col.auth && col.slug === adminAuthCollectionSlug ? { access: withDefaultAdminAccess(col) } : {}),
     };
   });
 

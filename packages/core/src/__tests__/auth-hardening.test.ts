@@ -277,8 +277,20 @@ describe("invite: access rules apply", () => {
     expect(found.docs).toHaveLength(0);
   });
 
+  it("refuses an editor's invite into the admin collection when no create rule is declared", async () => {
+    const { post, login, db } = await createApp();
+    const editorToken = await login("editor@example.com");
+
+    const res = await post("/invite", { email: "invitee@example.com" }, editorToken);
+
+    expect(res.status).toBe(403);
+    const found = await db.find({ collection: "users", where: { email: "invitee@example.com" }, limit: 1 });
+    expect(found.docs).toHaveLength(0);
+  });
+
   it("drops fields the caller may not write, so an editor cannot grant the admin role", async () => {
     const { post, login, db } = await createApp({
+      collectionOverrides: { access: { create: ({ user }: any) => Boolean(user) } },
       rolesField: { access: { create: isAdmin, update: isAdmin } },
     });
     const editorToken = await login("editor@example.com");

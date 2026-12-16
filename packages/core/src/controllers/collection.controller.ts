@@ -17,6 +17,7 @@ import {
 } from "../utils/upload-validation.js";
 import { resolveAccess } from "../auth/access.js";
 import { getAdminAuthCollection, isUserAdmin } from "../utils/admin-auth.js";
+import { isCollectionAdmin, isDefaultAdminRule } from "../utils/admin-collection-access.js";
 import { buildCollectionSearchWhere } from "../utils/collection-search.js";
 import { resolveAllCollectionViews } from "../utils/navigation.js";
 import {
@@ -130,8 +131,11 @@ export class CollectionController {
     }
 
     let allowed: boolean;
-    if (this.collection.access?.[action] === undefined) {
-      allowed = user.collection === this.collection.slug && isUserAdmin(user, this.collection);
+    const rule = this.collection.access?.[action];
+    // The provider applies no field access, so the own-record default is not enough here: it would let
+    // users change their own roles.
+    if (rule === undefined || isDefaultAdminRule(rule)) {
+      allowed = isCollectionAdmin(user, this.collection);
     } else {
       const access = await this.evaluateAccess(c, action, options);
       // A list has no record to match a constraint against, and the provider cannot be trusted to apply it.

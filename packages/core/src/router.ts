@@ -12,6 +12,7 @@ import { PreviewController } from "./controllers/preview.controller.js";
 import { AuditController } from "./controllers/audit.controller.js";
 import { AIController } from "./controllers/ai.controller.js";
 import { requireAuth, optionalAuth } from "./middleware/auth.js";
+import { isCollectionAdmin, isSelfServiceRule } from "./utils/admin-collection-access.js";
 import { aiRateLimit } from "./middleware/ai-rate-limit.js";
 import { generateOpenApi } from "./utils/openapi.js";
 import { getSwaggerHtml } from "./utils/swagger.js";
@@ -371,7 +372,12 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
           access: {
             read: await serializeAccess(col.access?.read),
             create: await serializeAccess(col.access?.create),
-            update: await serializeAccess(col.access?.update),
+            // The default own-record rule depends on which record is open, so the admin is given an
+            // expression to evaluate against it. A fixed `false` would lock users out of their account.
+            update:
+              isSelfServiceRule(col.access?.update) && !isCollectionAdmin(user, col)
+                ? "id != null && (id == user.id || id == user.sub)"
+                : await serializeAccess(col.access?.update),
             delete: await serializeAccess(col.access?.delete),
             restore: await serializeAccess((col.access as any)?.restore ?? col.access?.delete),
           },
