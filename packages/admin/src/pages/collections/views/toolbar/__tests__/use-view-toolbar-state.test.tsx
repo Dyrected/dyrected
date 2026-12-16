@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { DyrectedContext } from "../../../../../providers/dyrected-context"
 import { useViewToolbarState } from "../use-view-toolbar-state"
 
 const schema = {
@@ -14,7 +15,9 @@ const schema = {
 
 function setup(initialEntry: string, options: Partial<Parameters<typeof useViewToolbarState>[0]> = {}) {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <MemoryRouter initialEntries={[initialEntry]}>{children}</MemoryRouter>
+    <DyrectedContext.Provider value={{ schemas: null, user: null, config: {} } as never}>
+      <MemoryRouter initialEntries={[initialEntry]}>{children}</MemoryRouter>
+    </DyrectedContext.Provider>
   )
   return renderHook(
     () => ({
@@ -74,5 +77,58 @@ describe("useViewToolbarState", () => {
 
     expect(result.current.toolbar.columnFilters).toEqual([{ id: "status", value: ["no"] }])
     expect(result.current.toolbar.joinOperator).toBe("or")
+  })
+
+  describe("tenant scope (admin.multiTenant)", () => {
+    const tenantSchema = { slug: "notes", fields: [{ name: "title", type: "text" }, { name: "tenantId", type: "text" }] }
+    const admin = { multiTenant: { tenantField: "tenantId", crossTenantRoles: ["superadmin"] } }
+
+    function setupScoped(opts: { role: string; siteId?: string; entry?: string }) {
+      const value = {
+        schemas: { admin, collections: [tenantSchema], globals: [] },
+        user: { role: opts.role },
+        config: { tenantId: opts.siteId },
+      } as never
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <DyrectedContext.Provider value={value}>
+          <MemoryRouter initialEntries={[opts.entry ?? "/"]}>{children}</MemoryRouter>
+        </DyrectedContext.Provider>
+      )
+      return renderHook(
+        () => ({
+          toolbar: useViewToolbarState({ slug: "notes", viewSlug: "all", schema: tenantSchema }),
+          location: useLocation(),
+        }),
+        { wrapper },
+      )
+    }
+
+    it("filters a cross-tenant role to the selected tenant", () => {
+      const { result } = setupScoped({ role: "superadmin", siteId: "acme" })
+      expect(result.current.toolbar.tenantScope).toMatchObject({ field: "tenantId", tenant: "acme", allTenants: false })
+      expect(result.current.toolbar.serverWhere).toEqual({ tenantId: { equals: "acme" } })
+    })
+
+    it("combines the tenant filter with the other filters", () => {
+      const filters = encodeURIComponent(JSON.stringify([{ id: "title", value: "x" }]))
+      const { result } = setupScoped({ role: "superadmin", siteId: "acme", entry: `/?filters=${filters}` })
+      expect(result.current.toolbar.serverWhere).toMatchObject({
+        AND: [expect.anything(), { tenantId: { equals: "acme" } }],
+      })
+    })
+
+    it("drops the filter for All tenants, and keeps the choice in the URL", () => {
+      const { result } = setupScoped({ role: "superadmin", siteId: "acme" })
+      act(() => result.current.toolbar.tenantScope!.setAllTenants(true))
+
+      expect(new URLSearchParams(result.current.location.search).get("tenant")).toBe("all")
+      expect(result.current.toolbar.tenantScope?.allTenants).toBe(true)
+      expect(result.current.toolbar.serverWhere).toBeUndefined()
+    })
+
+    it("does not apply to people confined to a tenant, or when no tenant is selected", () => {
+      expect(setupScoped({ role: "editor", siteId: "acme" }).result.current.toolbar.tenantScope).toBeNull()
+      expect(setupScoped({ role: "superadmin" }).result.current.toolbar.tenantScope).toBeNull()
+    })
   })
 })

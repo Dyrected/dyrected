@@ -1,5 +1,5 @@
 import jexl from "jexl";
-import type { Block, CollectionConfig, Field, FormShell, GlobalConfig } from "../types/index.js";
+import type { AdminConfig, Block, CollectionConfig, Field, FormShell, GlobalConfig } from "../types/index.js";
 import { FORM_SHELLS } from "../types/index.js";
 
 export type DeclarativeHookSurface =
@@ -51,7 +51,7 @@ export interface DeclarativePreviewValidationIssue {
 
 export interface ConfigDiagnostic {
   severity: "error" | "warning";
-  source: "declarativeHook" | "declarativeAccess" | "adminCondition" | "previewUrl" | "adminComponents";
+  source: "declarativeHook" | "declarativeAccess" | "adminCondition" | "previewUrl" | "adminComponents" | "branding";
   path: string;
   surface: string;
   message: string;
@@ -71,8 +71,10 @@ type DeclarativeValidationConfig = {
     Pick<GlobalConfig, "fields" | "hooks" | "access" | "admin"> & Partial<Pick<GlobalConfig, "slug">>
   >;
   accessPolicies?: Record<string, unknown>;
+  admin?: Pick<AdminConfig, "branding">;
 };
 
+import { collectBrandingDiagnostics } from "./brand-diagnostics.js";
 import { registerJexlHelpers, BUILTIN_JEXL_HELPERS } from "./jexl-helpers.js";
 
 registerJexlHelpers(jexl);
@@ -838,7 +840,23 @@ export function collectConfigDiagnostics(config: DeclarativeValidationConfig): C
     expression: issue.expression,
   }));
 
-  return [...hookIssues, ...accessIssues, ...adminConditionIssues, ...previewUrlIssues, ...adminComponentIssues];
+  const brandingIssues = collectBrandingDiagnostics(config.admin).map((issue) => ({
+    severity: "warning" as const,
+    source: "branding" as const,
+    path: issue.path,
+    surface: "branding",
+    message: issue.message,
+    expression: issue.value,
+  }));
+
+  return [
+    ...hookIssues,
+    ...accessIssues,
+    ...adminConditionIssues,
+    ...previewUrlIssues,
+    ...adminComponentIssues,
+    ...brandingIssues,
+  ];
 }
 
 export function formatConfigDiagnostics(

@@ -180,6 +180,7 @@ describe("external admin auth", () => {
     const location = new URL(res.headers.get("location")!);
     expect(location.origin).toBe("https://dashboard.test");
     expect(location.pathname).toBe("/cloud/auth/admin/start");
+    expect(location.searchParams.get("projectId")).toBe("site-a");
     expect(location.searchParams.get("siteId")).toBe("site-a");
     expect(location.searchParams.get("provider")).toBe("cloud");
     expect(location.searchParams.get("returnTo")).toBe("http://localhost:3000/admin");

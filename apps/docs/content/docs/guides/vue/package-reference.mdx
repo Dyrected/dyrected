@@ -74,13 +74,13 @@ import { DyrectedAdmin } from "@dyrected/vue";
     :config="{
       baseUrl: import.meta.env.VITE_DYRECTED_URL,
       apiKey: import.meta.env.VITE_DYRECTED_API_KEY,
-      siteId: import.meta.env.VITE_DYRECTED_SITE_ID || '',
+      projectId: import.meta.env.VITE_DYRECTED_PROJECT_ID || '',
     }"
   />
 </template>
 ```
 
-That is the practical path when the Vue app needs to host the dashboard instead of only consuming content.
+That is the practical path when the Vue app needs to host the dashboard instead of only consuming content. (`siteId` and `VITE_DYRECTED_SITE_ID` are still accepted as aliases.)
 
 ## `DyrectedAdmin` theme props
 
@@ -110,7 +110,7 @@ function setTheme(next: "system" | "light" | "dark") {
     :config="{
       baseUrl: import.meta.env.VITE_DYRECTED_URL,
       apiKey: import.meta.env.VITE_DYRECTED_API_KEY,
-      siteId: import.meta.env.VITE_DYRECTED_SITE_ID || '',
+      projectId: import.meta.env.VITE_DYRECTED_PROJECT_ID || '',
     }"
     :theme="theme"
     :system-theme="systemTheme"

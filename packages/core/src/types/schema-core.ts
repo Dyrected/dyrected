@@ -222,6 +222,12 @@ export interface FieldBeforeChangeHookArgs<
   user?: AuthenticatedUser;
   /** Read-only database adapter for related lookups. */
   db: ReadonlyDatabaseAdapter;
+  /**
+   * Slug of the collection or global this document belongs to. Lets one shared
+   * hook behave differently per collection, for example to build a slug that
+   * is unique within `collection`.
+   */
+  collection?: string;
 }
 
 export type FieldBeforeChangeHook<
@@ -241,6 +247,8 @@ export interface FieldAfterReadHookArgs<
   user?: AuthenticatedUser;
   /** Read-only database adapter for related lookups. */
   db: ReadonlyDatabaseAdapter;
+  /** Slug of the collection or global this document belongs to. */
+  collection?: string;
 }
 
 export type FieldAfterReadHook<
@@ -716,9 +724,23 @@ export interface RichTextFieldConfig {
    * Defaults to the first collection configured with `upload: true`.
    */
   uploadCollection?: string;
+  /**
+   * Clean the HTML when a document is saved. On by default.
+   *
+   * Dyrected removes scripts, event handlers (`onclick`, `onerror`, ...),
+   * `javascript:` links, iframes and any tag outside this field's `features`,
+   * so a value that reaches `dangerouslySetInnerHTML` or `v-html` cannot run code
+   * in a visitor's browser. The same cleaning applies to values sent straight to
+   * the REST API, not only to what the Admin editor produces.
+   *
+   * Set `false` only when every author is fully trusted and you need markup the
+   * editor does not offer, such as embeds. Content is then stored exactly as sent.
+   * @defaultValue true
+   */
+  sanitize?: boolean;
 }
 
-export type TextField = TypedField<"text", string, TextFieldAdmin> &
+export type TextField =TypedField<"text", string, TextFieldAdmin> &
   CharacterLimitFieldConfig &
   WordLimitFieldConfig;
 export type TextareaField = TypedField<"textarea", string, TextareaFieldAdmin> &
@@ -819,6 +841,24 @@ export type ObjectField = TypedField<"object", unknown> & {
 export type ArrayField = TypedField<"array", unknown> & {
   /** Child fields that make up each row in the array (required). */
   fields: Field[];
+  /**
+   * Fewest rows the list may have. The admin form reports an error under the
+   * field until the list has at least this many. A missing value passes unless
+   * the field is `required`; an empty list does not pass when `minRows` is 1 or more.
+   *
+   * Like other field constraints (`required`, `minLength`), this is checked by
+   * the admin form, not by the REST API.
+   * @example 1
+   */
+  minRows?: number;
+  /**
+   * Most rows the list may have. The admin form disables "Add" once the list
+   * is full and reports an error if a value arrives with more rows.
+   *
+   * Like other field constraints, this is checked by the admin form, not by the REST API.
+   * @example 6
+   */
+  maxRows?: number;
 };
 /**
  * Flexible content built from a controlled set of typed `blocks`, stored as an ordered array where each row records its `blockType`.

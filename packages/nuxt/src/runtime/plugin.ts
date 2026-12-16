@@ -9,7 +9,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   const client = createClient({
     baseUrl: config.baseUrl,
     apiKey: config.apiKey,
-    siteId: config.siteId,
+    projectId: config.projectId ?? config.siteId,
     fetch: fetcher as any,
   })
 

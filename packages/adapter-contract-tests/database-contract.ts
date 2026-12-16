@@ -66,6 +66,14 @@ export function runDatabaseAdapterContract(
       await expect(db.getGlobal({ slug: globalSlug })).resolves.toEqual({
         siteName: "Contract Site",
       });
+      // updateGlobal replaces the document: fields that are not sent are gone.
+      await db.updateGlobal({
+        slug: globalSlug,
+        data: { tagline: "Replaced" },
+      });
+      await expect(db.getGlobal({ slug: globalSlug })).resolves.toEqual({
+        tagline: "Replaced",
+      });
 
       await db.delete({ collection, id: created.id });
       await expect(

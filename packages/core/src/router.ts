@@ -1,7 +1,7 @@
 import { getFunctionRuntime } from "./runtime/function-runtime.js";
 import { Hono } from "hono";
 import type { DyrectedContext } from "./app.js";
-import type { DyrectedConfig, CompiledNavItem } from "./types/index.js";
+import type { DyrectedConfig, CompiledNavItem, CompiledNavTree, ViewConfig } from "./types/index.js";
 import { CollectionController } from "./controllers/collection.controller.js";
 import { GlobalController } from "./controllers/global.controller.js";
 import { MediaController } from "./controllers/media.controller.js";
@@ -15,10 +15,18 @@ import { requireAuth, optionalAuth } from "./middleware/auth.js";
 import { aiRateLimit } from "./middleware/ai-rate-limit.js";
 import { generateOpenApi } from "./utils/openapi.js";
 import { getSwaggerHtml } from "./utils/swagger.js";
-import { getPublicAdminAuthConfig, isUserAdmin } from "./utils/admin-auth.js";
-import { compileNavigation, pruneNavigationForUser, resolveAllCollectionViews } from "./utils/navigation.js";
+import { getPublicAdminAuthConfig, isUserAdmin, resolveAdminAuthCollection } from "./utils/admin-auth.js";
+import { compileNavigation, pruneNavigationByAccess, resolveAllCollectionViews } from "./utils/navigation.js";
 import { reconcileNavigation } from "./utils/navigation-reconciler.js";
+import {
+  applyNavigationRolePolicies,
+  parseNavigationRolePolicy,
+  sanitizeNavigationLayout,
+} from "./utils/navigation-policy.js";
+import { NAVIGATION_POLICY_KEY } from "./types/navigation.js";
+import { resolveAppName } from "./utils/app-name.js";
 import { mergeDynamicConfig } from "./utils/block-references.js";
+import { resolveAccess } from "./auth/access.js";
 import { resolveBooleanAccess, toHookRequestContext } from "./utils/access-control.js";
 import { resolveTrashConfig, TRASH_COLLECTION, INTERNAL_SYSTEM_COLLECTIONS } from "./trash.js";
 import {
@@ -30,14 +38,14 @@ import {
 } from "./utils/declarative-hooks.js";
 import { getConfigLogger, getRequestLogger } from "./observability.js";
 import { HTTPException } from "hono/http-exception";
-import { getAllowedSitesForUser, resolveAuthorizedSiteId } from "./utils/tenant.js";
-import { sendEmail } from "./services/email.service.js";
+import { getAllowedSitesForUser, readProjectIdHeader, resolveAuthorizedSiteId, resolveProjectId } from "./utils/tenant.js";
+import { EMAIL_NOT_CONFIGURED_MESSAGE, sendEmail } from "./services/email.service.js";
 
 const SERIALIZED_ADMIN_HOOK_PREFIX = "__dyrected_fn__:";
 
 function getAuthorizedSiteIdSafe(c: any): { siteId?: string; errorResponse?: any } {
   try {
-    const hasSiteHeader = Boolean(c.req.header("X-Site-Id") || c.get("siteId"));
+    const hasSiteHeader = Boolean(readProjectIdHeader(c.req) || c.get("siteId"));
     const allowedSites = getAllowedSitesForUser(c.get("user"), c.get("authTokenPayload"));
     if (hasSiteHeader || (allowedSites && allowedSites.length > 0)) {
       return { siteId: resolveAuthorizedSiteId(c) };
@@ -294,6 +302,29 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     const globals = [...requestConfig.globals];
 
     const user = c.get("user");
+
+    // Signed-out callers only get what the sign-in screens need: branding, copy
+    // overrides and which collection holds the admins. The full schema (every
+    // collection, field, access rule and workflow) is for signed-in users.
+    if (!user && requestConfig.exposeSchemaPublicly !== true) {
+      const adminCollection = resolveAdminAuthCollection(collections, requestConfig.adminAuth?.collectionSlug);
+      const admin = requestConfig.admin;
+      return c.json({
+        partial: true,
+        blocks: [],
+        collections: adminCollection
+          ? [{ slug: adminCollection.slug, labels: adminCollection.labels, auth: true, fields: [] }]
+          : [],
+        globals: [],
+        admin: {
+          branding: admin?.branding,
+          strings: admin?.strings,
+          meta: admin?.meta,
+        },
+        adminAuth: getPublicAdminAuthConfig(requestConfig.adminAuth, collections),
+      });
+    }
+
     const accessArgs = { user, req: toHookRequestContext(c.req) };
 
     const serializeAccess = async (access: any): Promise<any> => {
@@ -308,14 +339,33 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       return resolveBooleanAccess(requestConfig, access, accessArgs);
     };
 
+    // A view's `access.read` decides whether the user can open it at all, so
+    // views they cannot read are left out of the schema instead of being sent
+    // down and hidden by the client.
+    const filterReadableViews = async (views: any[]) => {
+      const readable = await Promise.all(
+        views.map(async (view) => {
+          if (view?.access?.read === undefined) return true;
+          try {
+            const result = await resolveAccess(requestConfig, view.access.read, accessArgs);
+            return result === undefined || result !== false;
+          } catch {
+            return false;
+          }
+        }),
+      );
+      return views.filter((_, i) => readable[i]);
+    };
+
     const filteredCollections = await Promise.all(
       collections
-        .filter((col) => !INTERNAL_SYSTEM_COLLECTIONS.has(col.slug) && (!siteId || col.shared || !col.siteId || col.siteId === siteId))
+        .filter((col) => !INTERNAL_SYSTEM_COLLECTIONS.has(col.slug) && (!siteId || col.shared || !resolveProjectId(col) || resolveProjectId(col) === siteId))
         .map(async (col) => ({
           slug: col.slug,
           labels: col.labels,
           shared: !!col.shared,
-          siteId: col.siteId,
+          projectId: resolveProjectId(col),
+          siteId: resolveProjectId(col),
           ai: col.ai,
           trash: resolveTrashConfig(col, requestConfig),
           access: {
@@ -337,6 +387,8 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
               step: f.step,
               minLength: f.minLength,
               maxLength: f.maxLength,
+              minRows: f.minRows,
+              maxRows: f.maxRows,
               pattern: f.pattern,
               allowedTypes: f.allowedTypes,
               maxSize: f.maxSize,
@@ -366,7 +418,9 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
           audit: !!col.audit,
           drafts: !!col.drafts,
           defaultView: col.defaultView ?? col.admin?.defaultView,
-          views: await Promise.all((col.views || []).map((view: any) => serializeViewForApi(view, serializeAccess))),
+          views: await Promise.all(
+            (await filterReadableViews(col.views || [])).map((view: any) => serializeViewForApi(view, serializeAccess)),
+          ),
           actions: await serializeActionsForApi(col.actions, serializeAccess),
           admin: col.admin,
           detail: serializeDetailForApi(col.detail),
@@ -392,12 +446,13 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
 
     const filteredGlobals = await Promise.all(
       globals
-        .filter((glb) => !siteId || glb.shared || !glb.siteId || glb.siteId === siteId)
+        .filter((glb) => !siteId || glb.shared || !resolveProjectId(glb) || resolveProjectId(glb) === siteId)
         .map(async (glb) => ({
           slug: glb.slug,
           label: glb.label,
           shared: !!glb.shared,
-          siteId: glb.siteId,
+          projectId: resolveProjectId(glb),
+          siteId: resolveProjectId(glb),
           access: {
             read: await serializeAccess(glb.access?.read),
             update: await serializeAccess(glb.access?.update),
@@ -414,6 +469,8 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
               step: f.step,
               minLength: f.minLength,
               maxLength: f.maxLength,
+              minRows: f.minRows,
+              maxRows: f.maxRows,
               pattern: f.pattern,
               allowedTypes: f.allowedTypes,
               maxSize: f.maxSize,
@@ -657,7 +714,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
   });
 
   app.get("/api/docs", (c) => {
-    return c.html(getSwaggerHtml());
+    return c.html(getSwaggerHtml(undefined, { appName: resolveAppName(config.admin) }));
   });
 
   app.get("/api/preferences/:key", optionalAuth(config), async (c) => {
@@ -758,6 +815,27 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     if (!key) return c.json({ error: true, message: "Preference key is required." }, 400);
 
     const body = await c.req.json().catch(() => ({}));
+
+    // Shared navigation values (role/global defaults and role policies) reach other
+    // users, so they are validated and stripped of anything user-specific.
+    if (key === NAVIGATION_POLICY_KEY) {
+      if (scope !== "role") {
+        return c.json(
+          { error: true, message: "Navigation policies are stored per role (scope=role)." },
+          400,
+        );
+      }
+      const policy = parseNavigationRolePolicy(body.value, compileNavigation(config));
+      if (!policy) {
+        return c.json(
+          { error: true, message: "Invalid navigation policy: expected { enforced: boolean, allowed: string[] }." },
+          400,
+        );
+      }
+      body.value = policy;
+    } else if (key === "admin:navigation" && (scope === "role" || scope === "global")) {
+      body.value = sanitizeNavigationLayout(body.value, compileNavigation(config));
+    }
 
     if (scope === "global") {
       const userCol = config.collections?.find((col) => col.slug === user?.collection);
@@ -926,12 +1004,81 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     return c.json({ success: true });
   });
 
+  // Decides whether the current request's user may see a navigation item or
+  // one of its views. Role arrays match against user.role/roles; every other
+  // rule (boolean, Jexl, function, named policy) goes through the same
+  // resolver the API enforces. Row-level constraints still allow the item (the
+  // user can read some rows); anything that fails to resolve is denied.
+  const createNavAccessChecker = (c: any, userOverride?: any) => {
+    const user = userOverride ?? c.get("user");
+    const roles = new Set<string>([...(user?.role ? [user.role] : []), ...(Array.isArray(user?.roles) ? user.roles : [])]);
+    const args = { user, req: toHookRequestContext(c.req) };
+    const allows = async (rule: unknown): Promise<boolean> => {
+      if (rule === undefined || rule === null) return true;
+      if (Array.isArray(rule)) return rule.length === 0 || rule.some((r) => roles.has(r));
+      try {
+        const result = await resolveAccess(config, rule as any, args);
+        return result === undefined || result !== false;
+      } catch {
+        return false;
+      }
+    };
+    return {
+      canAccess: (item: CompiledNavItem) => allows(item.access),
+      canAccessView: (view: ViewConfig) => allows(view.access?.read),
+    };
+  };
+
   // Dynamic Navigation and Badges endpoints
-  app.get("/api/admin/navigation", optionalAuth(config), async (c) => {
-    const user = c.get("user");
+  // Loads the enforced menu policy of each role the user holds (null when a role has none).
+  const loadNavigationPolicies = async (user: any, compiled: CompiledNavTree) => {
+    const db = config.db;
+    const roles: string[] = [
+      ...new Set<string>([
+        ...(typeof user?.role === "string" ? [user.role] : []),
+        ...(Array.isArray(user?.roles) ? user.roles : []),
+      ]),
+    ];
+    if (!db) return [];
+    return Promise.all(
+      roles.map(async (role) => {
+        try {
+          const doc = await db.findOne({
+            collection: "__role_preferences",
+            id: `${role}_${NAVIGATION_POLICY_KEY}`,
+          });
+          return doc ? parseNavigationRolePolicy(doc.value, compiled) : null;
+        } catch {
+          return null;
+        }
+      }),
+    );
+  };
+
+  // The menu a user actually gets: the compiled tree pruned by access, then narrowed
+  // by the role menu policy when the administrator has enforced one.
+  const resolveNavigationForUser = async (c: any, user?: any, options?: { ignorePolicy?: boolean }) => {
     const compiled = compileNavigation(config);
-    const pruned = pruneNavigationForUser(compiled, user);
-    return c.json(pruned);
+    const { canAccess, canAccessView } = createNavAccessChecker(c, user);
+    const pruned = await pruneNavigationByAccess(compiled, canAccess, canAccessView);
+    if (options?.ignorePolicy) return pruned;
+    return applyNavigationRolePolicies(pruned, await loadNavigationPolicies(user ?? c.get("user"), compiled));
+  };
+
+  app.get("/api/admin/navigation", optionalAuth(config), async (c) => {
+    const asRole = c.req.query("asRole");
+    if (!asRole) return c.json(await resolveNavigationForUser(c));
+
+    // "View as role": administrators can preview the menu a role receives. `raw=true`
+    // skips the role policy so the editor can list everything the role may be given.
+    const user = c.get("user");
+    if (!user) return c.json({ error: true, message: "Authentication required." }, 401);
+    const userCol = config.collections?.find((col) => col.slug === user.collection);
+    if (!isUserAdmin(user, userCol)) {
+      return c.json({ error: true, message: "Only administrators can view navigation as another role." }, 403);
+    }
+    const asUser = { ...user, role: asRole, roles: [asRole] };
+    return c.json(await resolveNavigationForUser(c, asUser, { ignorePolicy: c.req.query("raw") === "true" }));
   });
 
   app.on(["GET", "POST"], "/api/admin/navigation/badges", optionalAuth(config), async (c) => {
@@ -968,6 +1115,25 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     }
 
     if (!userNavPrefs) {
+      const userRoles: string[] = [
+        ...(typeof user?.role === "string" ? [user.role] : []),
+        ...(Array.isArray(user?.roles) ? user.roles : []),
+      ];
+      for (const role of userRoles) {
+        try {
+          const roleDoc = await db.findOne({
+            collection: "__role_preferences",
+            id: `${role}_admin:navigation`,
+          });
+          if (roleDoc?.value) {
+            userNavPrefs = roleDoc.value;
+            break;
+          }
+        } catch {}
+      }
+    }
+
+    if (!userNavPrefs) {
       try {
         const globalDoc = await db.findOne({
           collection: "__global_preferences",
@@ -979,22 +1145,35 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       } catch {}
     }
 
+    // The base tree is what this user's menu really contains (access pruned, role
+    // policy applied). Preferences can only rearrange it, and cannot add anything
+    // to a menu locked to a role policy, so badges are never computed for hidden items.
+    const baseTree = await resolveNavigationForUser(c);
     let allItems: CompiledNavItem[];
     if (userNavPrefs) {
-      const reconciled = reconcileNavigation(compiled, userNavPrefs, {
-        collections: config.collections as any,
-        globals: config.globals as any,
-      });
+      const reconciled = reconcileNavigation(
+        baseTree,
+        userNavPrefs,
+        {
+          collections: config.collections as any,
+          globals: config.globals as any,
+        },
+        { allowUserItems: !baseTree.locked },
+      );
       allItems = [
         ...(reconciled.ungrouped || []),
         ...(reconciled.pinnedItems || []),
         ...(reconciled.groups || []).flatMap((g) => g.items || []),
       ];
+      // Items a user injected carry no access rule of their own; enforce the ones
+      // the server tree defines.
+      const { canAccess } = createNavAccessChecker(c);
+      const allowed = await Promise.all(allItems.map((item) => canAccess(item)));
+      allItems = allItems.filter((_, i) => allowed[i]);
     } else {
-      const pruned = pruneNavigationForUser(compiled, user);
       allItems = [
-        ...pruned.ungrouped,
-        ...pruned.groups.flatMap((g) => g.items),
+        ...baseTree.ungrouped,
+        ...baseTree.groups.flatMap((g) => g.items),
       ];
     }
 
@@ -1257,6 +1436,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     // delete-many and aggregate must be registered before /:id to avoid the wildcard swallowing them
     app.delete(`${path}/delete-many`, (c) => controller.deleteMany(c));
     app.post(`${path}/aggregate`, (c) => controller.aggregate(c));
+    app.post(`${path}/seed`, (c) => controller.seed(c));
     // Trash routes — registered before /:id wildcard
     app.get(`${path}/trash`, (c) => controller.listTrash(c));
     app.delete(`${path}/trash`, (c) => controller.emptyTrash(c));
@@ -1297,6 +1477,8 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
 
     app.get(path, (c) => controller.get(c));
     app.patch(path, (c) => controller.update(c));
+    app.put(path, (c) => controller.update(c));
+    app.post(`${path}/seed`, (c) => controller.seed(c));
   }
 
   // In-memory rate-limiter for test email dispatch: 5 sends per user per 60 seconds.
@@ -1343,7 +1525,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       return c.json({ error: true, message: "A valid recipient email address is required" }, 400);
     }
 
-    const siteName = config.admin?.branding?.logoText || "Dyrected";
+    const siteName = resolveAppName(config.admin);
     let appUrl = config.admin?.siteUrl;
     if (!appUrl) {
       try {
@@ -1420,6 +1602,13 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
           purpose,
           collection: collectionSlug,
         });
+      }
+
+      if (!result?.success) {
+        return c.json(
+          { error: true, code: "EMAIL_NOT_CONFIGURED", message: EMAIL_NOT_CONFIGURED_MESSAGE },
+          400,
+        );
       }
 
       return c.json({
@@ -1736,6 +1925,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
           if (method === "DELETE" && id === "delete-many") return controller.deleteMany(c);
           if (method === "DELETE") return controller.delete(c);
           if (method === "POST" && id === "media") return controller.create(c);
+          if (method === "POST" && id === "seed") return controller.seed(c);
         } else {
           if (method === "GET") return controller.find(c);
           if (method === "POST") return controller.create(c);
@@ -1767,7 +1957,9 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
         const method = c.req.method;
         if (!id) {
           if (method === "GET") return controller.get(c);
-          if (method === "PATCH") return controller.update(c);
+          if (method === "PATCH" || method === "PUT") return controller.update(c);
+        } else if (method === "POST" && id === "seed") {
+          return controller.seed(c);
         }
       }
     }

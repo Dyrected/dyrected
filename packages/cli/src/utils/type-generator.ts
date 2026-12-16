@@ -70,21 +70,43 @@ function resolveSchemaBlocks(schema: any): any {
   };
 }
 
+/**
+ * Fetches the schema from a running instance. Signed-out callers only get the
+ * sign-in subset (`partial: true`), which would generate empty types, so a
+ * token is required unless the server exposes its schema publicly.
+ */
+export async function fetchRemoteSchema(url: string, token?: string): Promise<any> {
+  const base = url.replace(/\/+$/, "");
+  const response = await fetch(`${base}/api/schemas`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  if (!response.ok)
+    throw new Error(`Failed to fetch schemas: ${response.statusText}`);
+  const schema = await response.json();
+  if (schema?.partial === true) {
+    throw new Error(
+      `${base}/api/schemas returned only the sign-in subset of the schema. ` +
+        `Pass a signed-in user's token with --token (or set DYRECTED_TOKEN), ` +
+        `or generate from your local config instead.`,
+    );
+  }
+  return schema;
+}
+
 export async function runGenerateTypes(options: {
   url?: string;
   config: string;
   output: string;
+  token?: string;
 }) {
   let schema: any;
+  const token = options.token || process.env.DYRECTED_TOKEN;
 
   if (options.url) {
     console.log(
       chalk.blue(`Fetching schemas from ${options.url}/api/schemas...`),
     );
-    const response = await fetch(`${options.url}/api/schemas`);
-    if (!response.ok)
-      throw new Error(`Failed to fetch schemas: ${response.statusText}`);
-    schema = await response.json();
+    schema = await fetchRemoteSchema(options.url, token);
   } else {
     const configPath = path.resolve(process.cwd(), options.config);
     if (await fs.pathExists(configPath)) {
@@ -101,10 +123,7 @@ export async function runGenerateTypes(options: {
           `No local config found. Fetching schemas from ${url}/api/schemas...`,
         ),
       );
-      const response = await fetch(`${url}/api/schemas`);
-      if (!response.ok)
-        throw new Error(`Failed to fetch schemas: ${response.statusText}`);
-      schema = await response.json();
+      schema = await fetchRemoteSchema(url, token);
     }
   }
 
@@ -218,9 +237,9 @@ export type UrlField = UrlFieldValue | string;
     code += `  id: string;\n`;
     const declaredFields = new Set<string>(["id"]);
     for (const field of flattenFields(col.fields)) {
-      if (!field.name || field.type === "join") continue;
+      if (!field.name) continue;
       if (["createdAt", "updatedAt", "id"].includes(field.name)) continue;
-      code += `  ${propertyName(field.name)}${field.required ? "" : "?"}: ${mapFieldType(field)};\n`;
+      code += `  ${propertyName(field.name)}${isRequiredProperty(field) ? "" : "?"}: ${mapFieldType(field)};\n`;
       declaredFields.add(field.name);
     }
     if (col.auth) {
@@ -243,8 +262,8 @@ export type UrlField = UrlFieldValue | string;
     const interfaceName = `${toPascalCase(glb.slug)}Global`;
     code += `export interface ${interfaceName} {\n`;
     for (const field of flattenFields(glb.fields)) {
-      if (!field.name || field.type === "join") continue;
-      code += `  ${propertyName(field.name)}${field.required ? "" : "?"}: ${mapFieldType(field)};\n`;
+      if (!field.name) continue;
+      code += `  ${propertyName(field.name)}${isRequiredProperty(field) ? "" : "?"}: ${mapFieldType(field)};\n`;
     }
     code += `}\n\n`;
   }
@@ -317,6 +336,8 @@ export function mapFieldType(field: any): string {
     case "icon":
       return "string";
     case "richText":
+      // Stored and returned as an HTML string.
+      return "string";
     case "json":
       return "Record<string, unknown>";
     case "url":
@@ -361,7 +382,7 @@ export function mapFieldType(field: any): string {
         ? `Array<${field.blocks
             .map(
               (b: any) =>
-                `{\n      blockType: ${JSON.stringify(b.slug)};\n${flattenFields(b.fields)
+                `{\n      blockType: ${JSON.stringify(b.slug)};\n${blockVariantProperty(b)}${flattenFields(b.fields)
                   .filter((f: any) => f.name)
                   .map(
                     (f: any) =>
@@ -381,8 +402,16 @@ export function mapFieldType(field: any): string {
             )
             .join("\n")}\n  }`
         : "Record<string, unknown>";
-    case "join":
-      return "unknown[]";
+    case "join": {
+      // Joins are computed, never stored. They are present only when the
+      // request populates (depth > 0) and come back as a page of related docs.
+      const related = field.collection
+        ? field.collection === "media"
+          ? "Media | string"
+          : `${toPascalCase(field.collection)} | string`
+        : "unknown";
+      return `{ docs: Array<${related}>; hasNextPage: boolean; totalDocs: number }`;
+    }
     case "row":
       return field.fields
         ? `{\n${flattenFields(field.fields)
@@ -396,6 +425,23 @@ export function mapFieldType(field: any): string {
     default:
       return "unknown";
   }
+}
+
+/** Join fields are computed at read time, so they are never guaranteed present. */
+function isRequiredProperty(field: any): boolean {
+  return Boolean(field.required) && field.type !== "join";
+}
+
+/**
+ * A block that declares `variants` stores the chosen one on each row under the
+ * reserved `variant` key. Emit it as a union of the variant slugs.
+ */
+function blockVariantProperty(block: any): string {
+  const slugs = Array.isArray(block?.variants)
+    ? block.variants.map((v: any) => (typeof v === "string" ? v : v?.slug)).filter(Boolean)
+    : [];
+  if (slugs.length === 0) return "";
+  return `      variant?: ${slugs.map((s: string) => JSON.stringify(s)).join(" | ")};\n`;
 }
 
 function propertyName(value: string): string {

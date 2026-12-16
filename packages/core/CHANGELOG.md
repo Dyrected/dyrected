@@ -1,5 +1,65 @@
 # @dyrected/core
 
+## 2.26.0
+
+### Minor Changes
+
+- 4f0c3e6: Explain metrics with `description`.
+
+  - `ViewMetric` and `ViewSubMetric` accept an optional `description`. Cards that have one show an info icon: a tooltip on hover (or keyboard focus) for mouse and trackpad users, and a bottom sheet on touch screens. The choice follows the input device, not the window width.
+  - Descriptions support `**bold**`, `*italic*`, `` `code` `` and `[links](https://…)`. Only `http`, `https` and `mailto` links are active, and everything is rendered as React elements, never HTML.
+  - Sub-metric descriptions are listed under the card's description in the same tooltip or sheet.
+  - `InfoHint` and `InlineMarkdown` are exported from `@dyrected/admin` and `@dyrected/admin/public` so custom React dashboard components can reuse the same behaviour.
+
+## 2.25.0
+
+### Minor Changes
+
+- d5ce626: White-label the admin and enforce role menus.
+
+  **Behaviour changes to know about**
+
+  - The admin no longer adds `- Dyrected` to the browser tab title. The suffix is now `meta.titleSuffix` if set, otherwise `- <app name>`, otherwise nothing. Projects that set `titleSuffix` or `branding.logoText` see no change.
+  - Transactional emails, the API docs page, the OpenAPI title and the AI assistant no longer name "Dyrected" when no app name is configured. Set `admin.branding.appName` to name your product.
+  - Cached navigation preferences are now kept per signed-in user and cleared on sign-out. Previously one user's layout could appear for the next user on the same browser, including items they should not see.
+  - A `null` response from the preferences endpoint now resets to the default instead of keeping a stale local copy.
+
+  **New**
+
+  - `admin.branding.appName`, `logoDark`, `logoAlt`, `hidePoweredBy`; `admin.features.systemInfo` / `setupPrompt`; `admin.links.docs`; `admin.strings` for sign-in and storage copy. New helpers `resolveAppName`, `resolveTitleSuffix` and `resolveAdminString` in `@dyrected/core`.
+  - Sign-in, first-user and single sign-on screens show the configured logo and app name, and the title and favicon apply before login.
+  - Role menus: administrators can design and enforce the sidebar for a role (`admin:navigation-policy`, role scope), and preview any role with `GET /api/admin/navigation?asRole=<role>` (`client.getNavigation({ asRole, raw })`). Menus only narrow `access`, never grant it. Personal layouts cannot add items to an enforced menu.
+  - "Role Default" now takes effect: the sidebar reads personal, then role, then global, and publishing a role or global default strips the publisher's pins and own items.
+  - `silent` option for `@dyrected/nuxt` to skip the dev-server URL banner.
+  - The version lookup only runs for administrators when `features.systemInfo` is on.
+
+## 2.24.3
+
+## 2.24.2
+
+## 2.24.1
+
+### Patch Changes
+
+- 0f6cd54: The admin no longer shows navigation entries a user can't open. Collections, globals, custom pages, workspaces, views and actions are now hidden when your access rules deny them, and opening one by URL shows a "no access" page instead of the screen.
+
+  **What was wrong**
+
+  Navigation was only filtered by role arrays like `access: ['admin']`. Rules written as functions, Jexl strings or named policies were ignored, so the sidebar listed collections and globals the user couldn't read. View and action access rules were sent to the admin but never used to hide anything, and a global's `access.read` never reached the navigation at all.
+
+  **What changed**
+
+  - `/api/admin/navigation` evaluates every kind of rule with the same resolver the API uses. A rule that throws hides the item. A rule that returns a row-level filter (`{ owner: { equals: user.sub } }`) keeps it visible, because the user can read some rows.
+  - `/api/schemas` leaves out views the user can't read, and `/api/admin/navigation/badges` no longer counts items they can't see, including when they've customized their navigation.
+  - Workspaces whose views are all hidden disappear, and so do groups left empty.
+  - The admin sidebar and routes hide collections, globals and views you can't read, and hide actions you can't run. This uses `access.update`, the rule the server already checks when an action runs.
+
+  This only affects what people see. Your access rules were already enforced by the API, so no data was exposed before and none is newly protected now.
+
+  **Docs fix**
+
+  The `AccessFunction` example used `user.roles contains 'editor'`, but Jexl has no `contains` operator, so that rule always denied. Use `'editor' in user.roles`.
+
 ## 2.24.0
 
 ### Minor Changes

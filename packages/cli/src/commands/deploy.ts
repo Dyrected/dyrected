@@ -35,7 +35,8 @@ export function registerDeploy(program: Command) {
     .command("deploy")
     .description("Bundle your config and deploy it to your Dyrected Cloud project")
     .option("-k, --api-key <key>", "Your Dyrected API Key")
-    .option("-s, --site-id <id>", "Your Dyrected Project ID")
+    .option("--project-id <id>", "Your Dyrected Project ID")
+    .option("-s, --site-id <id>", "Alias for --project-id")
     .option("-u, --url <url>", "Cloud API URL (defaults to $DYRECTED_URL, then Dyrected Cloud)")
     .option("-c, --config <path>", "Path to your dyrected.config.ts")
     .option("--components <path>", "Entry file whose default export is your admin component registry")
@@ -49,11 +50,11 @@ before activating, so a bundle that cannot start is rejected and your current co
 Uploading identical code again just makes it live again, which is how you roll back (or use the dashboard).
 
 Examples:
-  # Deploy using DYRECTED_API_KEY and DYRECTED_SITE_ID
+  # Deploy using DYRECTED_API_KEY and DYRECTED_PROJECT_ID (DYRECTED_SITE_ID also works)
   $ npx dyrected deploy
 
   # Deploy from CI
-  $ DYRECTED_API_KEY=... DYRECTED_SITE_ID=... npx dyrected deploy
+  $ DYRECTED_API_KEY=... DYRECTED_PROJECT_ID=... npx dyrected deploy
 `,
     )
     .action(async (options) => {

@@ -181,8 +181,8 @@ export function UrlField({ schema, field, disabled }: UrlFieldProps) {
       if (typeof urlPattern === "function") {
         resolvedUrl = urlPattern(doc, { locale: "en" })
       } else if (typeof urlPattern === "string") {
-        if (urlPattern.includes("{{")) {
-          resolvedUrl = urlPattern.replace(/{{(.*?)}}/g, (_, key) => String(doc[key.trim()] || ""))
+        if (urlPattern.includes("{")) {
+          resolvedUrl = interpolateUrlPattern(urlPattern, doc)
         } else {
           try {
             const context = { ...doc, siteUrl }

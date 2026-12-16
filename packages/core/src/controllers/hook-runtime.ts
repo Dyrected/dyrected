@@ -39,14 +39,14 @@ export function runHooks(c: Context<DyrectedContext>, set: HookSet, args: HookAr
 
 export function runFieldBeforeChange(
   c: Context<DyrectedContext>,
-  ...[fields, data, originalDoc, user, db, pathPrefix]: Parameters<typeof executeFieldBeforeChange>
+  ...[fields, data, originalDoc, user, db, pathPrefix, scope]: Parameters<typeof executeFieldBeforeChange>
 ) {
-  return executeFieldBeforeChange(fields, data, originalDoc, user, db, pathPrefix, getFunctionRuntime(c.get("config")));
+  return executeFieldBeforeChange(fields, data, originalDoc, user, db, pathPrefix, scope, getFunctionRuntime(c.get("config")));
 }
 
 export function runFieldAfterRead(
   c: Context<DyrectedContext>,
-  ...[fields, doc, user, db]: Parameters<typeof executeFieldAfterRead>
+  ...[fields, doc, user, db, scope]: Parameters<typeof executeFieldAfterRead>
 ) {
-  return executeFieldAfterRead(fields, doc, user, db, getFunctionRuntime(c.get("config")));
+  return executeFieldAfterRead(fields, doc, user, db, scope, getFunctionRuntime(c.get("config")));
 }

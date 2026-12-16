@@ -60,7 +60,7 @@ describe("Dynamic Router", async () => {
     db: new MockDatabaseAdapter(),
   });
 
-  const app = await createDyrectedApp(config);
+  const app = await createDyrectedApp({ ...config, exposeSchemaPublicly: true });
 
   it("should expose the schema endpoint", async () => {
     const res = await app.request("/api/schemas");

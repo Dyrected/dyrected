@@ -11,10 +11,13 @@ export interface DyrectedContextType {
     baseUrl: string;
     apiKey: string | undefined;
     siteId: string | undefined;
+    /** The tenant a cross-tenant role is acting as (`admin.multiTenant`), sent as `X-Tenant-Id`. */
+    tenantId: string | undefined;
     defaultTechStack?: string;
   };
   setAuth: (baseUrl: string, apiKey: string, siteId?: string) => void;
   setSiteId: (siteId: string | undefined) => void;
+  setTenantId: (tenantId: string | undefined) => void;
   logout: () => void;
   isAuthenticated: boolean;
   isResolvingStoredSession: boolean;

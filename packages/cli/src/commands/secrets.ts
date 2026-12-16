@@ -13,7 +13,8 @@ export function registerSecrets(program: Command) {
     .command("secrets")
     .description("Manage the secrets your deployed functions read as process.env.NAME")
     .option("-k, --api-key <key>", "Your Dyrected API Key")
-    .option("-s, --site-id <id>", "Your Dyrected Project ID")
+    .option("--project-id <id>", "Your Dyrected Project ID")
+    .option("-s, --site-id <id>", "Alias for --project-id")
     .option("-u, --url <url>", "Cloud API URL")
     .option("--env-path <path>", "Path to an env file to load first")
     .addHelpText(

@@ -38,23 +38,23 @@ Dyrected has two setup shapes, and the first checks are different for each one.
 
 ### Dyrected Cloud
 
-Cloud projects depend on your app knowing how to talk to the Cloud site and, when you sync schema, how to identify that site.
+Cloud projects depend on your app knowing how to talk to the Cloud project and, when you sync schema, how to identify that project.
 
 The core values to check are:
 
 ```bash
 DYRECTED_URL=
 DYRECTED_API_KEY=
-DYRECTED_SITE_ID=
+DYRECTED_PROJECT_ID=
 ```
 
 Your frontend framework may also use public variants:
 
-- Next.js: `NEXT_PUBLIC_DYRECTED_URL`, `NEXT_PUBLIC_DYRECTED_API_KEY`, `NEXT_PUBLIC_DYRECTED_SITE_ID`
-- Nuxt: `NUXT_PUBLIC_DYRECTED_URL`, `NUXT_PUBLIC_DYRECTED_API_KEY`, `NUXT_PUBLIC_DYRECTED_SITE_ID`
-- Vite React/Vue: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, `VITE_DYRECTED_SITE_ID`
+- Next.js: `NEXT_PUBLIC_DYRECTED_URL`, `NEXT_PUBLIC_DYRECTED_API_KEY`, `NEXT_PUBLIC_DYRECTED_PROJECT_ID`
+- Nuxt: `NUXT_PUBLIC_DYRECTED_URL`, `NUXT_PUBLIC_DYRECTED_API_KEY`, `NUXT_PUBLIC_DYRECTED_PROJECT_ID`
+- Vite React/Vue: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, `VITE_DYRECTED_PROJECT_ID`
 
-If `npx dyrected sync:schema` appears to do nothing, check `DYRECTED_API_KEY` and `DYRECTED_SITE_ID` first. The current CLI warns and skips sync when those are missing; it does not hard-crash by default.
+The older `*_SITE_ID` names remain accepted as aliases. If `npx dyrected sync:schema` appears to do nothing, check `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID` first. The current CLI warns and skips sync when those are missing; it does not hard-crash by default.
 
 ### Self-hosted
 
@@ -63,7 +63,6 @@ Self-hosted projects need the backend runtime pieces in place:
 ```bash
 DATABASE_URL=
 DYRECTED_JWT_SECRET=
-ENCRYPTION_KEY=
 ```
 
 If the app boots but auth, preview tokens, or persistence behave strangely, start by re-checking these before you change feature code.
@@ -105,8 +104,8 @@ Start simple:
 If the frontend is connected to Cloud, but the admin schema does not reflect your latest config:
 
 - rerun `npx dyrected sync:schema`
-- confirm `DYRECTED_API_KEY` and `DYRECTED_SITE_ID`
-- confirm the URL values point at the intended site
+- confirm `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID`
+- confirm the URL values point at the intended project
 - read the sync output for warnings, not just errors
 
 One important Cloud-specific check: some config has to stay serializable. The current sync command strips unsupported function-based access rules and warns about it. For preview URLs and other admin-facing config that needs to survive Cloud sync, prefer the Cloud-safe forms documented in the feature pages, especially Jexl strings where recommended.
@@ -205,15 +204,16 @@ If password reset, invite, welcome, or password-changed flows complete but no em
 
 The important split is:
 
-- in development, Dyrected can fall back to Ethereal through `nodemailer`
+- in development, with no provider, Dyrected prints the email and its links to the terminal and sends nothing
 - in production, you should treat a real email provider as required for any auth flow that depends on mail
 
 That means the first checks are:
 
 - confirm you configured the top-level `email` transport
 - confirm the provider credentials you added are valid
-- if you are in development with no provider, check the server logs for the Ethereal preview URL
-- if `nodemailer` is not installed in that development setup, Dyrected logs a warning and skips sending
+- if you are in development with no provider, check the server logs for a "Development email" line: it lists the recipient, subject and links
+- if you set `DYRECTED_EMAIL_DEV=ethereal`, check the logs for the Ethereal preview URL; without `nodemailer` installed, Dyrected falls back to the terminal output
+- if the response has `emailSent: false` with an `emailError` saying email is not configured, add the top-level `email` transport; production never sends without one
 - if you are testing the self-hosted admin, check the dashboard's **Needs attention** panel for the "Email delivery is not configured" warning
 
 Two behavior details matter here:

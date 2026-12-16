@@ -1,0 +1,280 @@
+---
+title: Upgrading from 2.26
+description: "What changed in the security and correctness release after 2.26, who it affects, and the exact change to make if a page, a client, or a sign-in flow stopped working."
+---
+
+This release closes several places where Dyrected returned more than it should have, or quietly did something other than what you asked. Most projects need no changes. This page helps you find out whether yours is one of the few that do, and shows the fix for each case.
+
+Start with the table. Find the symptom you are seeing, then jump to that section.
+
+| What you notice after upgrading | Section |
+| --- | --- |
+| An author, image, or category is missing from a public page, and the API now returns an ID where it used to return a document | [Unreadable related documents come back as IDs](#unreadable-related-documents-come-back-as-ids) |
+| A list request fails with `400 INVALID_WHERE` | [Filters on unknown fields are rejected](#filters-on-unknown-fields-are-rejected) |
+| Saving a global no longer clears fields you left out | [Global `PATCH` now merges](#global-patch-now-merges) |
+| Password reset or invite links fail with `INVALID_ACTION_URL`, or `createPasswordResetToken()` returns `403` | [Links and reset tokens are stricter](#links-and-reset-tokens-are-stricter) |
+| Emails you expected in a preview inbox now print in the terminal | [Development email stays local](#development-email-stays-local) |
+| A script, `generate:types --url`, or a public page that read `/api/schemas` now gets almost nothing back | [The schema is private until you sign in](#the-schema-is-private-until-you-sign-in) |
+| Every visitor gets `429`, or the log says everyone shares one rate-limit bucket | [Rate limiting needs `trustProxy`](#rate-limiting-needs-trustproxy) |
+| The live preview stopped updating inside the admin | [Live preview trusts the admin that framed it](#live-preview-trusts-the-admin-that-framed-it) |
+| An embed, an iframe, or an inline style disappeared from rich text after saving | [Rich text is cleaned when it is saved](#rich-text-is-cleaned-when-it-is-saved) |
+
+Your own sign-in flows and content are not changed by anything on this page unless a row above matches.
+
+## Unreadable related documents come back as IDs
+
+This is the change most likely to be visible, so it gets the most room.
+
+### What changed
+
+When you read a document with `depth` of 1 or more, Dyrected fills in the documents it points at: a post's `author`, a page's hero image, a product's `category`. Before this release it did that without asking whether the visitor was allowed to read those related documents. A collection set to `read: false` returned `403` when fetched directly, and then handed out its full contents through any readable collection that referenced it.
+
+Now the related collection's own `access.read` rule runs for the visitor, exactly as if they had requested that document directly. If the rule says no, the field keeps its bare ID and nothing else is revealed:
+
+```json
+{ "title": "Hello", "author": "per_123" }
+```
+
+In a `hasMany` relationship each unreadable document stays in the array as its ID, so the list keeps its length and order. If the rule says yes, you get the full document as before.
+
+### Are you affected?
+
+You are affected when both of these are true:
+
+1. A collection that is **readable by the visitor** points at another collection through a relationship, an upload or image field, a `url` field with an internal link, or a join.
+2. The **target collection has an `access.read` rule** that the visitor does not pass.
+
+A target with no `access.read` rule is open, and nothing changes for it.
+
+A bare ID where you expected a document is not a bug when the target collection is private. It is only a problem when the page used to show that data and you still want it public.
+
+### Choose the fix that matches your intent
+
+**The related documents are meant to be public.** Open the rule on the target collection:
+
+```ts
+export const People = defineCollection({
+  slug: "people",
+  access: {
+    read: true, // visitors can read people, so authors are populated again
+  },
+  fields: [/* ... */],
+});
+```
+
+**Most of the document is public, but a few fields are not.** Keep the collection readable and protect the private fields instead. This is usually the best answer, because the public part stays available everywhere it is referenced and the private part stays private everywhere:
+
+```ts
+export const People = defineCollection({
+  slug: "people",
+  access: { read: true },
+  fields: [
+    defineTextField({ name: "name" }),
+    defineTextField({
+      name: "internalNotes",
+      access: { read: "user != null" }, // only signed-in users see this field
+    }),
+  ],
+});
+```
+
+Field-level read rules are also applied to related documents now, so `internalNotes` stays out of a populated author for visitors.
+
+**The collection should stay private, but your page needs one value from it.** Read the related document on the server, with credentials, and pass only the safe part to the page. For example, fetch the author with your server-side client and render just the name.
+
+**Only some rows are public.** Return a filter from the rule. Each related document is checked against it, and the ones that don't match stay as IDs:
+
+```ts
+access: {
+  read: () => ({ status: { equals: "published" } }),
+}
+```
+
+### Joins behave the same way
+
+A [Join](/docs/model-content/fields/join) lists documents from another collection, so it follows that collection's list rule. Unreadable documents are left out of `docs`, and `totalDocs` is adjusted for the ones on that page.
+
+### Check it worked
+
+Request the page's data as an anonymous visitor, with the depth your page uses, and confirm the field is an object again, not a bare ID:
+
+```bash
+curl "https://example.com/api/collections/posts/post_1?depth=1"
+```
+
+For the full rules, see [Related documents follow their own access rules](/docs/model-content/fields/relationship#related-documents-follow-their-own-access-rules).
+
+## Filters on unknown fields are rejected
+
+### What changed
+
+A `where` filter that names a field that does not exist, or one that cannot be filtered, used to be dropped without a word. A typo such as `where[staus][equals]=live` returned every document. It now fails with `400 INVALID_WHERE` and names the field:
+
+```json
+{
+  "error": true,
+  "code": "INVALID_WHERE",
+  "message": "Cannot filter on \"staus\" (no such field).",
+  "fields": ["staus"]
+}
+```
+
+Fields marked `admin.filterable: false`, and fields of type `password`, `richText`, `json`, `file`, `image`, `join`, and `collapsible`, cannot be filtered. The same applies to the `where` inside each aggregate.
+
+### What to do
+
+Fix the filter. The message tells you which field to look at.
+
+If a client you cannot change yet sends filters like this, set `strictFilters: false` in `dyrected.config.ts` as a bridge. Unusable conditions are dropped again, and the response lists them in an `x-dyrected-ignored-filters` header so you can find them. Plan to remove it, because a dropped condition makes a list match more documents than the caller meant. See [Keeping an older client working](/docs/deliver-content/rest-api/overview#keeping-an-older-client-working).
+
+The Admin only builds filters from filterable fields, so it is not affected.
+
+## Global `PATCH` now merges
+
+### What changed
+
+`PATCH /api/globals/:slug` now changes only the fields you send. Before, SQL databases replaced the whole document, so `PATCH { logo }` wiped every other field, while MongoDB merged. The behavior is now the same on every database. `PUT /api/globals/:slug` replaces the whole document.
+
+### What to do
+
+Most code only ever sent the fields it wanted to change and is better off now. If an integration relied on `PATCH` replacing the document, either switch it to `PUT` (or `client.replaceGlobal()` in the SDK), or keep the old behavior for that global while you migrate:
+
+```ts
+export const SiteSettings = defineGlobal({
+  slug: "site-settings",
+  patchMode: "replace",
+  fields: [/* ... */],
+});
+```
+
+See [Updating and seeding globals](/docs/deliver-content/rest-api/overview#updating-and-seeding-globals).
+
+## Links and reset tokens are stricter
+
+### What changed
+
+- A `resetUrl` or `inviteUrl` sent in a request must point at an origin Dyrected trusts. Anything else answers `400 INVALID_ACTION_URL`.
+- `forgot-password` with `sendEmail: false` returns a working reset token, so it now works only for a signed-in administrator. Anyone else gets `403 ADMIN_REQUIRED`. In the SDK, `createPasswordResetToken()` therefore needs an administrator session.
+- Inviting a user now runs the collection's `create` rule, and the field rules for what you set on the new account.
+
+### What to do
+
+If your front end builds the link and it now fails, add its origin to the trusted list. In production, set `admin.adminUrl` (or `DYRECTED_ADMIN_URL`). For an additional front end, list it on the auth collection that sends the email:
+
+```ts
+export const Customers = defineCollection({
+  slug: "customers",
+  auth: {
+    allowedActionOrigins: ["https://app.example.com"],
+  },
+  fields: [/* ... */],
+});
+```
+
+For the complete list of trusted origins, the error codes, and who counts as an administrator, read [Authentication operations](/docs/deployment-and-operations/authentication/operations).
+
+## The schema is private until you sign in
+
+### What changed
+
+`GET /api/schemas` used to describe your whole content model to anyone: every collection, field, access rule and workflow. Now a signed-out caller gets only what the admin's sign-in screens need (branding, copy overrides, and which collection holds the admins), marked `"partial": true`. Signed-in users get the full schema as before.
+
+### Are you affected?
+
+The dashboard is not. It loads the short version to show the login screen, then the full one once you sign in. You are affected if something of yours calls `/api/schemas` without a token:
+
+- `npx dyrected generate:types --url ...` against a running site.
+- A script or public page that builds a form or a type list from your fields.
+- A custom client that reads `schemas.collections` before sign-in.
+
+### What to do
+
+Give the caller a token. For type generation:
+
+```bash
+npx dyrected generate:types --url https://example.com --token "$DYRECTED_TOKEN"
+```
+
+For your own code, send the user's token as `Authorization: Bearer <token>`. The SDK does this for you once you call `client.setToken(...)`.
+
+If you need more time, set `exposeSchemaPublicly: true` in `dyrected.config.ts` to serve the full schema to everyone again. That publishes your field names and access rules, so use it only while you move the caller over.
+
+## Rate limiting needs `trustProxy`
+
+### What changed
+
+Nothing in the limiter's rules changed, but Dyrected now tells you when it can't see your visitors' addresses. Behind a proxy or platform edge, requests arrive with forwarding headers that Dyrected ignores unless `rateLimit.trustProxy` is set. With the setting off, every visitor is counted as `127.0.0.1` and they all share one bucket of 500 requests. The first time it sees that, it logs one warning.
+
+### What to do
+
+Set `trustProxy` to the number of proxies in front of Dyrected, or `true` if you trust the whole forwarded chain:
+
+```ts
+export default defineConfig({
+  rateLimit: { trustProxy: 1 },
+  // ...
+});
+```
+
+If your own server fetches content from Dyrected for every page render, those requests share a bucket too. [Preventing abuse](/docs/deployment-and-operations/production/preventing-abuse) shows how to exempt them with a secret header.
+
+## Live preview trusts the admin that framed it
+
+### What changed
+
+`useLivePreview` used to accept messages from any origin when you didn't pass `serverURL`. It now trusts the window that framed your page, which the browser reports as its parent's origin. A full URL such as `https://admin.example.com/admin` also works now, because only its origin is compared.
+
+### What to do
+
+Most projects need nothing. If the preview stopped updating, pass your admin URL explicitly:
+
+```ts
+const { data } = useLivePreview({
+  initialData,
+  serverURL: "https://admin.example.com",
+});
+```
+
+Pass `"*"` only if you want the old open behavior, for example while testing against a local tunnel. See [Client-side integration](/docs/editor-experience/publishing/live-preview/client-side).
+
+## Rich text is cleaned when it is saved
+
+### What changed
+
+A `richText` value is HTML that your site renders in visitors' browsers. Dyrected now cleans it on every save, from the admin editor and from the REST API alike. Scripts, `<iframe>` and `<object>` tags, event handlers such as `onclick`, `javascript:` links, and any tag the field's `features` don't allow are removed. Everything the editor itself produces passes through unchanged.
+
+### Are you affected?
+
+Only if an author pasted markup the editor can't produce, such as a video embed, a custom `<div style="...">`, or a `<script>`. Existing documents are not rewritten. They are cleaned the next time someone saves them, so the change can look like content that vanished after an edit.
+
+### What to do
+
+If every author of that field is a trusted administrator and you need the markup, switch cleaning off for that one field:
+
+```ts
+defineRichTextField({ name: 'embedCode', label: 'Embed code', sanitize: false })
+```
+
+Otherwise leave it on. See [Safe by default](/docs/model-content/fields/rich-text#safe-by-default).
+
+## Development email stays local
+
+With no `email` configured outside production, Dyrected used to upload each message to a public Ethereal inbox so you could preview it. It now prints the message, with every link in it, to your terminal and sends nothing off your machine. Set `DYRECTED_EMAIL_DEV=ethereal` if you want the preview inbox back. In production with no `email` configured, sending now reports that nothing was sent instead of reporting success. See [Email](/docs/deployment-and-operations/infrastructure/email).
+
+## Smaller changes worth knowing
+
+- **`initialData` and the seed routes run your hooks.** Starter documents now go through the normal create pipeline, so a `beforeChange` hook that throws on your starter data will now fail the seed. The `seed` routes also exist now: see [Updating and seeding globals](/docs/deliver-content/rest-api/overview#updating-and-seeding-globals).
+- **Duplicate values answer `409` with the field.** The response is `{ "code": "UNIQUE", "field": "slug", ... }`, the SDK exposes it as `error.errors` and `error.code`, and the Admin shows it next to the field.
+- **Generated types are more accurate.** Rich text is typed `string` (it is stored as HTML), join fields appear as optional `{ docs, hasNextPage, totalDocs }`, and a block that declares `variants` gets a typed `variant`. Re-run `generate:types`; code that treated rich text as an object will now show a type error, which is the bug it is pointing at.
+- **Ignored fields are reported.** When a `PATCH` skips a field the caller can't write, the response carries an `x-dyrected-ignored-fields` header. See [Fields that were ignored](/docs/deliver-content/rest-api/overview#fields-that-were-ignored).
+- **Array fields accept `minRows` and `maxRows`.** The admin enforces them. See [Array](/docs/model-content/fields/array#limiting-how-many-rows).
+- **Field hooks know their collection.** `beforeChange` and `afterRead` receive `collection`. See [Field hooks](/docs/deployment-and-operations/server-runtime/hooks/fields).
+- **`media.restrictTransforms` works.** It was documented but did nothing. It is still off by default; if you turn it on, see [Stopping visitors from making their own sizes](/docs/model-content/media/digital-asset-management#stopping-visitors-from-making-their-own-sizes).
+- **URL patterns accept `{field}`.** `urlPattern` and `previewUrl` now fill `/blog/{slug}` as the docs always showed, as well as `{{slug}}` and `:slug`.
+- **Field hooks now run inside `row` layouts.** A `beforeChange` hook on a field placed inside a `row` used to be skipped on save. It now runs.
+- **Password hashes are never returned.** Create, update, transition, and populated responses of auth collections no longer include them.
+- **New projects get stricter starter rules.** Existing projects are not changed.
+
+## If something still looks wrong
+
+Check the layer that matches your symptom in [Troubleshooting](/docs/troubleshooting/overview), and compare the request you send with the matching section above. If a response carries a `code`, search this page for it first.

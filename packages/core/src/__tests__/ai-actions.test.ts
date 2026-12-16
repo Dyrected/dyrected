@@ -278,6 +278,146 @@ describe('Day 4 & Day 5 — Intent Routing, HITL Content Mutations & Audit Trail
       expect(auditEntry.snapshotAfter.price).toBe(85000);
     });
 
+    describe('site authorization for restricted users', () => {
+      const run = (method: 'executeAction' | 'rejectAction', user: any, siteHeader: string) => {
+        inMemoryDb[AI_ACTIONS_COLLECTION].push({
+          id: 'act_site',
+          projectId: 'site_a',
+          type: 'updateDocument',
+          targetCollection: 'services',
+          documentId: 'srv_1',
+          summary: 'Site test',
+          beforeSnapshot: { id: 'srv_1', price: 75000 },
+          proposedData: { price: 1 },
+          status: 'pending',
+          expiresAt: new Date(Date.now() + 100000).toISOString(),
+          createdAt: new Date().toISOString(),
+        });
+        const ctx: any = {
+          get: vi.fn((key: string) => (key === 'config' ? mockConfig : key === 'user' ? user : null)),
+          req: { param: vi.fn(() => 'act_site'), header: vi.fn(() => siteHeader) },
+          json: vi.fn((data: any) => data),
+        };
+        return (new AIController(mockConfig) as any)[method](ctx);
+      };
+
+      it.each(['executeAction', 'rejectAction'] as const)(
+        'lets a user with allowedSites %s on a site they belong to',
+        async (method) => {
+          const result = await run(method, { id: 'u1', role: 'editor', allowedSites: ['site_a', 'site_b'] }, 'site_a');
+          expect(result.success).toBe(true);
+        },
+      );
+
+      it.each(['executeAction', 'rejectAction'] as const)(
+        'refuses a user whose allowedSites do not include the action\'s site (%s)',
+        async (method) => {
+          await expect(
+            run(method, { id: 'u1', role: 'editor', allowedSites: ['site_b'] }, 'site_b'),
+          ).rejects.toMatchObject({ status: 403 });
+        },
+      );
+
+      describe('with projectAssignment.requireAssignment', () => {
+        beforeEach(() => {
+          (mockConfig as any).projectAssignment = { requireAssignment: true, unrestrictedRoles: ['superadmin'] };
+        });
+
+        it.each(['executeAction', 'rejectAction'] as const)(
+          'refuses a user with no site list (%s)',
+          async (method) => {
+            await expect(run(method, { id: 'u1', role: 'editor' }, 'site_a')).rejects.toMatchObject({ status: 403 });
+          },
+        );
+
+        it.each(['executeAction', 'rejectAction'] as const)(
+          'still lets an unrestricted role through (%s)',
+          async (method) => {
+            const result = await run(method, { id: 'u2', role: 'superadmin' }, 'site_a');
+            expect(result.success).toBe(true);
+          },
+        );
+
+        it.each(['executeAction', 'rejectAction'] as const)(
+          'still checks a user who has a site list against it (%s)',
+          async (method) => {
+            const ok = await run(method, { id: 'u3', role: 'editor', allowedSites: ['site_a'] }, 'site_a');
+            expect(ok.success).toBe(true);
+            await expect(
+              run(method, { id: 'u3', role: 'editor', allowedSites: ['site_b'] }, 'site_b'),
+            ).rejects.toMatchObject({ status: 403 });
+          },
+        );
+      });
+    });
+
+    describe('with admin.multiTenant', () => {
+      const tenantConfig = (): DyrectedConfig =>
+        ({
+          ...mockConfig,
+          admin: { multiTenant: { tenantField: 'tenantId', crossTenantRoles: ['superadmin'] } },
+          collections: mockConfig.collections.map((col: any) =>
+            col.slug === 'services'
+              ? { ...col, fields: [...(col.fields || []), { name: 'tenantId', type: 'text' }] }
+              : col,
+          ),
+        }) as DyrectedConfig;
+
+      const run = (config: DyrectedConfig, user: any, action: Record<string, any>) => {
+        inMemoryDb[AI_ACTIONS_COLLECTION].push({
+          id: 'act_tenant',
+          projectId: 'test_site',
+          summary: 'Tenant test',
+          status: 'pending',
+          expiresAt: new Date(Date.now() + 100000).toISOString(),
+          createdAt: new Date().toISOString(),
+          ...action,
+        });
+        const ctx: any = {
+          get: vi.fn((key: string) => (key === 'config' ? config : key === 'user' ? user : null)),
+          req: { param: vi.fn(() => 'act_tenant'), header: vi.fn(() => 'test_site') },
+          json: vi.fn((data: any) => data),
+        };
+        return new AIController(config).executeAction(ctx);
+      };
+
+      it('stamps the approver\'s tenant on an AI-proposed create', async () => {
+        const result = await run(tenantConfig(), { id: 'u1', role: 'editor', tenantId: 'acme' }, {
+          type: 'createDocument',
+          targetCollection: 'services',
+          proposedData: { title: 'New service', price: 100 },
+        });
+        expect(result.success).toBe(true);
+        expect(inMemoryDb.services.find((s) => s.title === 'New service')?.tenantId).toBe('acme');
+      });
+
+      it('rejects a proposal for another tenant and leaves it pending', async () => {
+        await expect(
+          run(tenantConfig(), { id: 'u1', role: 'editor', tenantId: 'acme' }, {
+            type: 'createDocument',
+            targetCollection: 'services',
+            proposedData: { title: 'Sneaky', price: 1, tenantId: 'globex' },
+          }),
+        ).rejects.toMatchObject({ status: 403 });
+        expect(inMemoryDb.services.find((s) => s.title === 'Sneaky')).toBeUndefined();
+        expect(inMemoryDb[AI_ACTIONS_COLLECTION].find((a) => a.id === 'act_tenant')?.status).toBe('pending');
+      });
+
+      it('rejects a proposal that moves a document to another tenant', async () => {
+        inMemoryDb.services[0].tenantId = 'acme';
+        await expect(
+          run(tenantConfig(), { id: 'u1', role: 'editor', tenantId: 'acme' }, {
+            type: 'updateDocument',
+            targetCollection: 'services',
+            documentId: 'srv_1',
+            beforeSnapshot: { id: 'srv_1', tenantId: 'acme' },
+            proposedData: { tenantId: 'globex' },
+          }),
+        ).rejects.toMatchObject({ status: 403 });
+        expect(inMemoryDb.services[0].tenantId).toBe('acme');
+      });
+    });
+
     it('rejects an action and marks it as rejected', async () => {
       const controller = new AIController(mockConfig);
 

@@ -58,6 +58,7 @@ import { resolvePublishingStatus, resolveWorkflowState } from "../../lib/workflo
 import { buildDraftLiveComparison } from "../../lib/draft-live-compare"
 import type { WorkflowTransition } from "@dyrected/core"
 import { isUserAdmin } from "@dyrected/core"
+import { applyTenantFieldPolicy, resolveTenantUi } from "../../lib/multi-tenant"
 import {
   AdminCommandListSkeleton,
   AdminEditorSkeleton,
@@ -420,6 +421,13 @@ export function EditEntryPage() {
     isLoading: isPreferenceLoading
   } = useLayoutPreference<LayoutItem>({ key: `layout:collections:${slug}:edit`, defaultKeys })
 
+  // The server fills in the tenant field (`admin.multiTenant`), so the form
+  // hides it on create and locks it on edit for people confined to one tenant.
+  const tenantUi = useMemo(
+    () => resolveTenantUi(schemas?.admin, schema?.fields, user),
+    [schemas?.admin, schema?.fields, user],
+  )
+
   const orderedFields = useMemo(() => {
     const fieldMap = new Map(fieldsList.map(f => [f.name, f]))
     const ordered: any[] = []
@@ -440,8 +448,8 @@ export function EditEntryPage() {
     for (const field of fieldMap.values()) {
       ordered.push(field)
     }
-    return ordered
-  }, [fieldsList, layout])
+    return applyTenantFieldPolicy(ordered, tenantUi, isEdit)
+  }, [fieldsList, layout, tenantUi, isEdit])
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -1049,10 +1057,16 @@ export function EditEntryPage() {
     if (!entry?.email) return
     setSendingReset(true)
     try {
-      await client!.collection(slug!).sendResetLink(entry.email as string)
-      toast.success("Reset link sent", {
-        description: `A password reset email has been sent to ${entry.email}.`,
-      })
+      const result = await client!.collection(slug!).sendResetLink(entry.email as string)
+      if (result.emailSent === false) {
+        toast.warning("Reset email was not sent", {
+          description: result.emailError ?? `The reset email to ${entry.email} could not be sent.`,
+        })
+      } else {
+        toast.success("Reset link sent", {
+          description: `A password reset email has been sent to ${entry.email}.`,
+        })
+      }
     } catch (err: unknown) {
       toast.error("Failed to send reset link", {
         description: err instanceof Error ? err.message : "An unexpected error occurred.",

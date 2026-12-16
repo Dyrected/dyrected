@@ -1,27 +1,62 @@
 ---
 title: "Pattern 1: Row-Level Multi-Tenancy"
-description: Configure workspace and team-level data isolation using collection access control rules and tenantId fields.
+description: Keep every tenant's records apart in one shared database, with admin.multiTenant stamping the owner on create and access rules scoping everything else.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
-In row-level multi-tenancy, all tenants share the same database tables and collection schemas. Every document belongs to a specific tenant via a `tenantId` field, and access control rules ensure that users can only read, create, update, or delete records belonging to their own organization.
+In row-level multi-tenancy, every tenant shares the same collections and tables. Each record belongs to a tenant through a field such as `tenantId`. You tell Dyrected which field that is once, in `admin.multiTenant`, and it takes care of the part people usually get wrong: who owns a new record.
 
-This is the recommended default for B2B SaaS applications, member portals, and collaborative team workspaces.
+By the end of this page, an editor at one organization will be able to create records that are always stamped with their own organization, and nobody can create or move a record into someone else's.
 
----
-
-## Mental Model
-
-When a user logs in, their authentication token contains their assigned `tenantId`. Whenever they make a request to the CMS (such as listing articles or editing a post), Dyrected's access engine automatically merges `{ tenantId: { equals: req.user.tenantId } }` into the database query.
-
-Users cannot see, query, or mutate documents belonging to another organization. Attempting to fetch another tenant's document directly by its ID returns a `404 Not Found`.
+This is the recommended default for B2B SaaS apps, member portals and team accounts.
 
 ---
 
-## Complete Configuration Example
+## How the pieces fit together
 
-Here is a complete, copy-pasteable `dyrected.config.ts` demonstrating row-level scoping with an authentication collection and a multi-tenant `articles` collection:
+Two things work together, and it helps to keep them apart in your head:
+
+| Job | Handled by | Applies to |
+|---|---|---|
+| **Who owns a new record?** | `admin.multiTenant` | Create, and changing the tenant on update |
+| **Who can see, edit or delete existing records?** | `access` rules on the collection | Read, update, delete |
+
+<Callout type="warn">
+`admin.multiTenant` guards **writes only**. It does not hide other tenants' records from anyone. Keep an `access` rule on every tenant collection to scope reads, updates and deletes, as shown below.
+</Callout>
+
+---
+
+## Step 1: Turn it on
+
+Add `multiTenant` to the `admin` section of your config:
+
+```ts title="dyrected.config.ts"
+export default defineConfig({
+  admin: {
+    multiTenant: {
+      tenantField: "tenantId",
+      crossTenantRoles: ["superadmin"],
+    },
+  },
+  // collections...
+});
+```
+
+| Option | Required | What it does |
+|---|---|---|
+| `tenantField` | Yes | The field on each collection that stores the owning tenant. |
+| `userTenantField` | No | The property on the signed-in user that holds their tenant. Defaults to `tenantField`. Set it if your user records use a different name, for example `"companyId"`. |
+| `crossTenantRoles` | No | Roles allowed to work across tenants, for example `["superadmin"]`. Defaults to none. |
+
+The rule applies to every collection that declares a field named `tenantField`. A collection without it, such as a shared `plans` or `categories` collection, is left alone.
+
+---
+
+## Step 2: Add the field and the access rules
+
+Give your user collection a tenant and your content collection the tenant field:
 
 ```ts title="dyrected.config.ts"
 import {
@@ -33,17 +68,19 @@ import {
 } from "@dyrected/core";
 
 export default defineConfig({
+  admin: {
+    multiTenant: {
+      tenantField: "tenantId",
+      crossTenantRoles: ["superadmin"],
+    },
+  },
   collections: [
-    // Auth collection storing user credentials and their assigned tenantId
+    // Users carry the tenant they belong to.
     {
       slug: "users",
       auth: true,
       fields: [
-        defineEmailField({
-          name: "email",
-          label: "Email Address",
-          required: true,
-        }),
+        defineEmailField({ name: "email", label: "Email Address", required: true }),
         defineSelectField({
           name: "role",
           label: "Account Role",
@@ -54,148 +91,180 @@ export default defineConfig({
           defaultValue: "member",
           required: true,
         }),
-        defineTextField({
-          name: "tenantId",
-          label: "Organization ID",
-          required: true,
-        }),
+        defineTextField({ name: "tenantId", label: "Organization ID" }),
       ],
     },
 
-    // Content collection scoped per tenant
+    // Content owned by a tenant.
     {
       slug: "articles",
       fields: [
-        defineTextField({
-          name: "title",
-          label: "Article Title",
-          required: true,
-        }),
-        defineRichTextField({
-          name: "content",
-          label: "Article Content",
-        }),
-        defineTextField({
-          name: "tenantId",
-          label: "Organization ID",
-          required: true,
-          admin: {
-            hidden: true, // Automatically populated, hidden from manual editor form
-          },
-        }),
+        defineTextField({ name: "title", label: "Article Title", required: true }),
+        defineRichTextField({ name: "content", label: "Article Content" }),
+        defineTextField({ name: "tenantId", label: "Organization ID" }),
       ],
       access: {
-        // Enforce row-level read filtering
+        // Existing records: only your own tenant's (superadmins see everything).
         read: ({ req }) => {
           if (req.user?.role === "superadmin") return true;
-          if (req.user?.tenantId) {
-            return { tenantId: { equals: req.user.tenantId } };
-          }
+          if (req.user?.tenantId) return { tenantId: { equals: req.user.tenantId } };
           return false;
         },
-
-        // Prevent creating records for another tenant
-        create: ({ req, data }) => {
-          if (req.user?.role === "superadmin") return true;
-          return data?.tenantId === req.user?.tenantId;
-        },
-
-        // Restrict updates to records belonging to user's tenant
         update: ({ req }) => {
           if (req.user?.role === "superadmin") return true;
-          if (req.user?.tenantId) {
-            return { tenantId: { equals: req.user.tenantId } };
-          }
+          if (req.user?.tenantId) return { tenantId: { equals: req.user.tenantId } };
           return false;
         },
-
-        // Restrict deletions to records belonging to user's tenant
         delete: ({ req }) => {
           if (req.user?.role === "superadmin") return true;
-          if (req.user?.tenantId) {
-            return { tenantId: { equals: req.user.tenantId } };
-          }
+          if (req.user?.tenantId) return { tenantId: { equals: req.user.tenantId } };
           return false;
         },
-      },
-      hooks: {
-        beforeChange: [
-          async ({ req, data, operation }) => {
-            // Automatically assign the user's tenantId on creation
-            if (operation === "create" && req.user?.tenantId) {
-              return { ...data, tenantId: req.user.tenantId };
-            }
-            return data;
-          },
-        ],
       },
     },
   ],
 });
 ```
 
----
+You don't need a `beforeChange` hook to fill in `tenantId`, and the field doesn't need to be `required`: Dyrected stamps it on the server before your access rules and validation run.
 
-## How It Works in Practice
-
-### 1. Document Creation
-When an editor creates a new article via the Admin UI or API:
-1. The `beforeChange` hook inspects `req.user.tenantId` from the authenticated session.
-2. The hook sets `data.tenantId` to the user's tenant ID before saving to the database.
-3. The editor does not have to remember or manually input their organization ID.
-
-### 2. Document Retrieval
-When a user requests `GET /api/collections/articles`:
-1. Dyrected's access rule runs: `({ req }) => ({ tenantId: { equals: req.user.tenantId } })`.
-2. The database adapter adds `WHERE tenantId = ?` to the query.
-3. The response contains only documents belonging to that user's organization.
-
-### 3. Cross-Tenant ID Fetch
-If a user belonging to `org-1` attempts to access `GET /api/collections/articles/doc-of-org-2`:
-1. Dyrected queries the database with `id = 'doc-of-org-2'` AND `tenantId = 'org-1'`.
-2. No matching document is found.
-3. Dyrected returns a `404 Not Found` error, preventing attackers from confirming the existence of another tenant's documents.
+<Callout>
+The value stored in the tenant field has to match the identifier the admin's tenant switcher uses for that tenant: its `slug` if it has one, otherwise its `id`. That is how "the selected tenant" turns into a tenant value.
+</Callout>
 
 ---
 
-## Client & SDK Integration
+## What the server does on a write
 
-Frontend applications authenticate using the standard login endpoint and fetch collections as usual.
+### Creating a record
 
-### Using `@dyrected/sdk`
+| Who | What they send | Result |
+|---|---|---|
+| A normal user | No tenant | Their own tenant is stamped on the record. |
+| A normal user | Their own tenant | Accepted. |
+| A normal user | A different tenant | **`403`**. The request is rejected, never silently overwritten. |
+| A normal user with no tenant on their account | Anything | **`403`**. |
+| A cross-tenant role | A tenant | Accepted as sent. |
+| A cross-tenant role | No tenant, tenant selected | The selected tenant (the `X-Tenant-Id` header) is stamped. |
+| A cross-tenant role | No tenant, no tenant selected | **`400`** asking them to choose a tenant. |
+| No signed-in user (a public form, an API key) | Anything | Passed through, so your `access.create` rule decides. |
 
-Here is a complete, runnable client example that logs in and queries articles:
+Tenant ids are compared as strings, so `7` and `"7"` count as the same tenant.
+
+### Which header names the tenant
+
+Two headers can be on a request, and they mean different things:
+
+| Header | Names | Used by |
+|---|---|---|
+| `X-Project-Id` (or its alias `X-Site-Id`) | The project, the isolated data set the request is for | [Header-scoped projects](/docs/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped) |
+| `X-Tenant-Id` | The tenant a cross-tenant role is acting as inside the project | `admin.multiTenant` |
+
+The server never reads the tenant from the project headers. A superadmin who sends only `X-Project-Id` still gets the `400` above when they create a record, so a project id can never be stamped as a tenant by accident. The admin's tenant switcher sets `X-Tenant-Id` for you. From code, pass `tenantId` to the SDK client:
+
+```ts
+const client = createClient({
+  baseUrl: "https://cms.example.com",
+  tenantId: "globex",
+});
+```
+
+The same check runs on direct creates, media uploads (before anything is stored), CSV import, and AI-proposed creates once an editor approves them.
+
+### Updating a record
+
+Only a cross-tenant role can change which tenant owns a record. Anyone else who sends a different value gets a `403`. Sending the unchanged value is fine, so forms that echo the whole document keep working.
+
+### Why reject instead of overwrite?
+
+If your own front end sends the wrong tenant, you want to hear about it. Overwriting it quietly would hide the bug, so Dyrected returns a clear `403`.
+
+---
+
+## What editors see in the admin
+
+Once `admin.multiTenant` is set, the admin matches the server:
+
+- **Create form:** the tenant field is hidden for normal users, because the server fills it in. Cross-tenant roles keep it, and can leave it empty to use the selected tenant.
+- **Edit form:** the tenant field is read-only for normal users. Cross-tenant roles can change it.
+- **Tenant filter:** cross-tenant roles get a tenant button in the table toolbar, showing only the selected tenant by default. Click it to switch to **All terkspaces**.
+- **Bulk actions:** if a selection includes records outside the selected tenant (possible under **All tenants**), the action bar says how many.
+- **Tenant switcher:** appears for cross-tenant roles. Its menu picks the tenant they are acting as, and also has **Sync schema**, which refetches the schema.
+- **Sidebar:** collections that belong to one project (set with `projectId`) show a small project label. Shared collections keep their share icon.
+
+<Callout>
+The tenant filter appears in the table, cards, kanban and custom layouts. The calendar and spreadsheet layouts don't have it yet.
+</Callout>
+
+---
+
+## Reading and deleting still use access rules
+
+A request for another tenant's record behaves like any other access rule:
+
+1. A user from `org-1` asks for `GET /api/collections/articles/doc-of-org-2`.
+2. The `read` rule adds `tenantId = 'org-1'` to the query.
+3. Nothing matches, so Dyrected returns `404 Not Found`. That also stops anyone confirming that the other tenant's record exists.
+
+The same applies to `update` and `delete`, which is why the rules in Step 2 stay in place.
+
+---
+
+## Client and SDK usage
+
+Your front end signs in and queries as usual. You never send the tenant when creating:
 
 ```ts title="client.ts"
 import { createClient } from "@dyrected/sdk";
 
-const client = createClient({
-  apiUrl: "https://cms.example.com",
-});
+const client = createClient({ apiUrl: "https://cms.example.com" });
 
-async function loadTenantContent() {
-  // 1. Authenticate user belonging to an organization
+async function createArticle() {
   await client.collection("users").login({
     email: "editor@tenant-alpha.com",
     password: "secure-password-123",
   });
 
-  // 2. Fetch articles — Dyrected automatically filters by tenantId on the server
-  const response = await client.collection("articles").find({
-    limit: 10,
+  // tenantId is stamped by the server from the signed-in user.
+  const article = await client.collection("articles").create({
+    title: "Hello from Alpha",
   });
 
-  console.log("Tenant Articles:", response.docs);
+  console.log(article.tenantId); // the editor's own tenant
 }
 
-loadTenantContent();
+createArticle();
 ```
 
 ---
 
-## AI Content Assistant Protection
+## AI Content Assistant
 
-When editors interact with the embedded AI Content Assistant:
-1. Tool executions (`queryCollection`, `getDocument`, `aggregateCollection`) automatically extract the authenticated user's `tenantId` from the session.
-2. The AI tools inject `{ tenantId: { equals: user.tenantId } }` into all database queries before retrieving records.
-3. Even if a user asks the AI: *"Summarize all articles across the platform"*, the AI can only retrieve and summarize records belonging to their active organization.
+The assistant follows the same rules:
+
+1. Its queries are scoped by your `read` access rules, so a user can only retrieve and summarise records they can read.
+2. When an editor approves a proposed create, the tenant is stamped from that editor, and a proposal naming another tenant is refused with `403`. The proposal stays pending.
+3. A proposed update that would move a record to another tenant is refused the same way.
+
+---
+
+## What it does not cover
+
+Be aware of these before relying on it:
+
+- **Reads, updates and deletes** are scoped by your `access` rules, not by `admin.multiTenant`.
+- **Seed data:** records from `initialData` and `/seed` are not stamped.
+- **Trash:** when `access.delete` returns a tenant filter (the pattern on this page), each tenant works with its own trash. Dyrected matches the filter against the stored copy of every deleted record, so you can list, restore and permanently delete your own tenant's records and nobody else's, and a cross-tenant role sees them all. That match supports `equals`, `not_equals`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte` and `exists`, combined with `AND`, `OR` and `NOT`. A filter that uses `contains`, `like` or `starts_with` can't be decided that way, so the trash refuses it instead of guessing. Keep the delete filter to those operators.
+- **Delegated-provider members**, **globals** and **workflow status transitions** are not checked.
+- **Anonymous requests** have no tenant to derive, so they are left to your `access.create` rule.
+- **Existing records** with no tenant are not migrated. They stay hidden from users whose `read` rule filters by tenant.
+
+---
+
+## Prefer a hook?
+
+If you already stamp the tenant in a `beforeChange` hook, it keeps working: the server sets the same value first. Use a hook only when your tenant comes from somewhere other than a property on the user.
+
+<Callout>
+On Dyrected Cloud, rules have to be stored as data. `admin.multiTenant` is just field names and role names, so it works there. A `beforeChange` function doesn't.
+</Callout>

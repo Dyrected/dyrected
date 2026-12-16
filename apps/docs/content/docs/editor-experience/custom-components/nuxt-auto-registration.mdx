@@ -23,7 +23,7 @@ app/
             └── reports.vue
 ```
 
-Those two files register a field component under the key `orders.statusPill` and a page component under the key `reports`. Dots in the file name are fine, so you can keep the `collection.component` style of key used elsewhere in these docs.
+Those two files register a field component under the key `orders.statusPill` and a page component under the key `reports`. The file name (without `.vue`) is used **verbatim** as the registry key, so dots, hyphens, and underscores in the file name must match the `component` string in your config character-for-character.
 
 The groups you can use are the same as in the `components` prop: `fields`, `dashboard`, `collectionList`, `collectionView`, `forms`, `viewLayouts`, `pages`, and `customComponents`. Folders with any other name are ignored, and so are files that are not `.vue`.
 
@@ -89,7 +89,8 @@ That is a handy way to override one component for a single admin page.
 
 ## Good to know
 
-- **Nuxt also auto-imports these files as components.** You will see names such as `DyrectedFieldsOrdersStatusPill` in your editor's component hints. That is Nuxt's normal behaviour for any file under `components/`. It is harmless, and you do not use those names.
+- **Nuxt also auto-imports these files as components.** You will see names such as `DyrectedFieldsOrdersStatusPill` in your editor's component hints. That is Nuxt's normal behaviour for any file under `components/`. It is harmless, and you do not use those names — **but** avoid creating two files whose names only differ by hyphens vs. underscores (for example `orders-list.vue` and `orders_list.vue` in the same group), because Nuxt normalizes both to the same PascalCase auto-import name and will report a duplicate component conflict.
+- **Explicit overrides go inside `:components`.** When overriding or registering a view layout explicitly on `<DyrectedAdmin>`, pass it inside `:components="{ viewLayouts: { 'orders.board': OrdersBoard } }"` rather than as a top-level `:viewLayouts` prop.
 - **Typed keys still work.** Auto-registration does not change what the generator reads from your config, so the keys in your config are still checked. Add [typed keys](/docs/editor-experience/custom-components/typed-keys) if you want a compile error for a key that has no file.
 - **Unused and missing keys are still flagged.** A file nobody references triggers the [unused-component warning](/docs/editor-experience/custom-components/registration-warnings), and a key with no file shows the missing-key placeholder.
 

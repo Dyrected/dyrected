@@ -69,3 +69,22 @@ export function useCalendarGroups(data: Record<string, any>[], dateField: string
 export function docsForDate(groups: Map<string, Record<string, any>[]>, date: Date): Record<string, any>[] {
   return groups.get(startOfDay(date).toISOString()) ?? []
 }
+
+/**
+ * Title shown at the top of the sheet: the collection's `admin.useAsTitle`
+ * field first, then the field the calendar uses for event chips, then the
+ * conventional `title` / `name` fields.
+ */
+export function resolveEventTitle(
+  doc: Record<string, any>,
+  useAsTitle: string | undefined,
+  titleField: string | undefined,
+): string {
+  for (const key of [useAsTitle, titleField, "title", "name"]) {
+    if (!key) continue
+    const value = doc[key]
+    if (typeof value === "string" && value.trim()) return value
+    if (typeof value === "number") return String(value)
+  }
+  return "Event Details"
+}

@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.0",
   "info": {
-    "title": "Dyrected API",
+    "title": "API",
     "version": "1.0.0",
-    "description": "Automatically generated OpenAPI specification for the Dyrected project."
+    "description": "Automatically generated OpenAPI specification for this project."
   },
   "components": {
     "schemas": {
@@ -361,11 +361,12 @@
         "tags": [
           "System"
         ],
-        "summary": "Get the serialized Dyrected schema",
+        "summary": "Get the serialized schema",
+        "description": "Signed-in users get every collection and global with its fields and access rules. Signed-out callers get a trimmed response with `partial: true`: admin branding and copy overrides, plus the collection that holds the admins, which is all the sign-in screens need. Set `exposeSchemaPublicly: true` in the config to make the full schema public.",
         "security": [],
         "responses": {
           "200": {
-            "description": "Collection and global schema definitions"
+            "description": "Collection and global schema definitions, or the sign-in subset when signed out"
           }
         }
       }
@@ -958,7 +959,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "JSON filter"
+            "description": "Filter, as JSON (`where={\"slug\":{\"equals\":\"home\"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`."
           },
           {
             "name": "search",
@@ -1155,6 +1156,50 @@
         "responses": {
           "200": {
             "description": "Deleted and failed document IDs"
+          }
+        }
+      }
+    },
+    "/api/collections/users/seed": {
+      "post": {
+        "tags": [
+          "Collection: Users"
+        ],
+        "summary": "Seed Users",
+        "description": "Creates the given documents through the normal create pipeline (defaults, hooks), but only while Users is empty. Requires create access.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "data"
+                ],
+                "properties": {
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/users"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Not empty; nothing was created"
+          },
+          "201": {
+            "description": "Seeded"
+          },
+          "400": {
+            "description": "`data` is not an array of documents"
+          },
+          "403": {
+            "description": "Create access denied"
           }
         }
       }
@@ -1681,7 +1726,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "JSON filter"
+            "description": "Filter, as JSON (`where={\"slug\":{\"equals\":\"home\"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`."
           },
           {
             "name": "search",
@@ -1878,6 +1923,50 @@
         "responses": {
           "200": {
             "description": "Deleted and failed document IDs"
+          }
+        }
+      }
+    },
+    "/api/collections/media/seed": {
+      "post": {
+        "tags": [
+          "Collection: Media"
+        ],
+        "summary": "Seed Media",
+        "description": "Creates the given documents through the normal create pipeline (defaults, hooks), but only while Media is empty. Requires create access.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "data"
+                ],
+                "properties": {
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/media"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Not empty; nothing was created"
+          },
+          "201": {
+            "description": "Seeded"
+          },
+          "400": {
+            "description": "`data` is not an array of documents"
+          },
+          "403": {
+            "description": "Create access denied"
           }
         }
       }
@@ -2193,7 +2282,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "JSON filter"
+            "description": "Filter, as JSON (`where={\"slug\":{\"equals\":\"home\"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`."
           },
           {
             "name": "search",
@@ -2390,6 +2479,50 @@
         "responses": {
           "200": {
             "description": "Deleted and failed document IDs"
+          }
+        }
+      }
+    },
+    "/api/collections/posts/seed": {
+      "post": {
+        "tags": [
+          "Collection: Posts"
+        ],
+        "summary": "Seed Posts",
+        "description": "Creates the given documents through the normal create pipeline (defaults, hooks), but only while Posts is empty. Requires create access.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "data"
+                ],
+                "properties": {
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/posts"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Not empty; nothing was created"
+          },
+          "201": {
+            "description": "Seeded"
+          },
+          "400": {
+            "description": "`data` is not an array of documents"
+          },
+          "403": {
+            "description": "Create access denied"
           }
         }
       }
@@ -2834,7 +2967,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "JSON filter"
+            "description": "Filter, as JSON (`where={\"slug\":{\"equals\":\"home\"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`."
           },
           {
             "name": "search",
@@ -3031,6 +3164,50 @@
         "responses": {
           "200": {
             "description": "Deleted and failed document IDs"
+          }
+        }
+      }
+    },
+    "/api/collections/guest-responses/seed": {
+      "post": {
+        "tags": [
+          "Collection: Guest Responses"
+        ],
+        "summary": "Seed Guest Responses",
+        "description": "Creates the given documents through the normal create pipeline (defaults, hooks), but only while Guest Responses is empty. Requires create access.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "data"
+                ],
+                "properties": {
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/guest-responses"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Not empty; nothing was created"
+          },
+          "201": {
+            "description": "Seeded"
+          },
+          "400": {
+            "description": "`data` is not an array of documents"
+          },
+          "403": {
+            "description": "Create access denied"
           }
         }
       }
@@ -3271,6 +3448,7 @@
           "Global: Site settings"
         ],
         "summary": "Update Site settings",
+        "description": "Merges the body into the stored document. Fields that are not in the body keep their value; send `null` to clear one.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3291,6 +3469,76 @@
                 }
               }
             }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Global: Site settings"
+        ],
+        "summary": "Replace Site settings",
+        "description": "Replaces the whole stored document. Fields that are not in the body are removed, except fields the caller is not allowed to write.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/settings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replaced",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/settings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/globals/settings/seed": {
+      "post": {
+        "tags": [
+          "Global: Site settings"
+        ],
+        "summary": "Seed Site settings",
+        "description": "Stores the given document through the normal update pipeline, but only while the global is empty. Requires update access.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "data"
+                ],
+                "properties": {
+                  "data": {
+                    "$ref": "#/components/schemas/settings"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Not empty; nothing was changed"
+          },
+          "201": {
+            "description": "Seeded"
+          },
+          "400": {
+            "description": "`data` is not an object"
+          },
+          "403": {
+            "description": "Update access denied"
           }
         }
       }

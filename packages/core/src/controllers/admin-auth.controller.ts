@@ -24,6 +24,7 @@ import {
   getPublicAdminAuthConfig,
 } from "../utils/admin-auth.js";
 import { mergeDynamicConfig } from "../utils/block-references.js";
+import { readProjectIdHeader } from "../utils/tenant.js";
 
 interface AdminAuthStatePayload extends JWTPayload {
   providerId: string;
@@ -89,7 +90,10 @@ export class AdminAuthController {
       );
     }
     url.searchParams.set("returnTo", returnTo);
-    if (siteId) url.searchParams.set("siteId", siteId);
+    if (siteId) {
+      url.searchParams.set("projectId", siteId);
+      url.searchParams.set("siteId", siteId);
+    }
     url.searchParams.set("provider", provider.id);
     return c.redirect(url.toString(), 302);
   }
@@ -387,7 +391,7 @@ export class AdminAuthController {
   }
 
   private getSiteId(c: Context<DyrectedContext>): string | undefined {
-    return c.req.header("X-Site-Id") || c.get("siteId");
+    return readProjectIdHeader(c.req) || c.get("siteId");
   }
 
   private async getRequestConfig(

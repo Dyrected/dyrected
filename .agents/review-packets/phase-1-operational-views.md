@@ -48,7 +48,7 @@ Rejected weak inputs: prior working notes that claimed "airtable-like builder" â
 
 - `overview.mdx` mirrors steps 1â€“3: *What you get* (nav + layouts + actions + metrics) then *When to use a view* then *Minimal example* then *Where to go next*. Keeps the progression Payload uses to avoid burying the mental model.
 - `define-view.mdx` mirrors Payload's *Config options* pattern: complete `defineView` example first (minimal, then `kanban`/`calendar` variants), then option-by-option table (with *When to set it* instead of Payload's generic Description), then *What belongs elsewhere* links (same deferral pattern Payload uses for Fields/Hooks/Upload subpages).
-- `ux-guidelines.mdx` has no clean Payload equivalent â€” synthesized from `specs/TODO-2026-08-21` visual-outcome section and docs philosophy progressive depth. Treated as Dyrected-original, not Payload-derived.
+- `ux-guidelines.mdx` has no clean Payload equivalent â€” synthesized from `specs/2026-08-21` visual-outcome section and docs philosophy progressive depth. Treated as Dyrected-original, not Payload-derived.
 
 ---
 
@@ -122,4 +122,4 @@ Rejected weak inputs: prior working notes that claimed "airtable-like builder" â
   - Enforced prose-before-code on all code fences.
   - Verified static generation build: `pnpm --filter @dyrected/docs build` (376/376 pages generated successfully).
 
-**Next gate:** Reply with approvals or line edits on the MDX files. Screenshots and knowledge generator follow-ups are tracked in `specs/TODO-2026-08-21/docs-todo-operational-views.md`.
+**Next gate:** Reply with approvals or line edits on the MDX files. Screenshots and knowledge generator follow-ups are tracked in `specs/2026-08-21/docs-todo-operational-views.md`.

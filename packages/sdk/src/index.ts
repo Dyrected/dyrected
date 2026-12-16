@@ -50,6 +50,11 @@ export type {
   NavBadgeConfig,
 };
 import { QueryBuilder, type QueryArgs } from "./query-builder.js";
+export {
+  resolveLivePreviewOrigin,
+  type LivePreviewEnvironment,
+  type LivePreviewTrust,
+} from "./live-preview-origin.js";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -96,6 +101,9 @@ export interface SerializedCollectionConfig {
   slug: string;
   labels?: { singular?: string; plural?: string };
   shared?: boolean;
+  /** The project this collection belongs to, if it is not shared. */
+  projectId?: string;
+  /** Alias for `projectId`. The server sends both. */
   siteId?: string;
   ai?: unknown;
   access?: {
@@ -120,6 +128,9 @@ export interface SerializedGlobalConfig {
   slug: string;
   label?: string;
   shared?: boolean;
+  /** The project this global belongs to, if it is not shared. */
+  projectId?: string;
+  /** Alias for `projectId`. The server sends both. */
   siteId?: string;
   access?: {
     read?: boolean | string;
@@ -137,6 +148,13 @@ export interface SerializedSchemaAIConfig {
 }
 
 export interface SchemaResponse {
+  /**
+   * `true` when the caller was not signed in. The response then holds only what
+   * the sign-in screens need (branding, copy overrides, the admin collection),
+   * not the full schema. Sign in, or set `exposeSchemaPublicly` on the server,
+   * to receive every collection and field.
+   */
+  partial?: boolean;
   blocks?: Block[];
   collections: CollectionConfig[];
   globals: GlobalConfig[];
@@ -320,16 +338,37 @@ export interface InviteResult {
 }
 
 export interface PasswordResetOptions {
+  /**
+   * Where the emailed reset link should point. The link's origin must be the
+   * server's own origin, `admin.adminUrl` / `admin.siteUrl`, an origin in
+   * `cors.origins`, or one listed in the collection's
+   * `auth.allowedActionOrigins`. Any other origin is rejected with
+   * `400 INVALID_ACTION_URL`.
+   */
   resetUrl?: string;
+  /**
+   * Set to `false` to receive the reset token and link in the response instead
+   * of emailing them. Only a signed-in administrator may do this; any other
+   * caller gets `403 ADMIN_REQUIRED`. Omit it (or leave it `true`) to send the
+   * email, which anyone may request.
+   */
   sendEmail?: boolean;
 }
 
 export interface PasswordResetResult {
   success: boolean;
   message: string;
-  emailSent: boolean;
+  /**
+   * Whether the reset email was sent. Present only for a signed-in
+   * administrator: reporting it to anyone else would reveal which addresses
+   * have an account.
+   */
+  emailSent?: boolean;
+  /** Why the email was not sent, for example that email is not configured. Administrators only. */
   emailError?: string;
+  /** Present only when an administrator requested it with `sendEmail: false`. */
   token?: string;
+  /** Present only when an administrator requested it with `sendEmail: false`. */
   resetUrl?: string;
 }
 
@@ -390,25 +429,88 @@ export type InferSchema<
  * Structured error thrown by the SDK when the server returns a non-2xx response.
  */
 export class DyrectedError extends Error {
+  /** The HTTP status of the failed request, or `0` when it never reached the server. */
   readonly statusCode: number;
+  /**
+   * Problems tied to a specific input, when the server says which one. A
+   * duplicate value in a `unique` field gives `[{ field: "slug", message }]`,
+   * so a form can show the message next to that field. Empty when the error
+   * is about the request as a whole.
+   */
   readonly errors: { field?: string; message: string }[];
+  /**
+   * The server's machine-readable error code when it sent one, for example
+   * `"UNIQUE"`, `"INVALID_WHERE"` or `"ACCESS_DENIED"`. Branch on this rather
+   * than on the message text.
+   */
+  readonly code?: string;
 
   constructor(
     message: string,
     statusCode: number,
     errors: { field?: string; message: string }[] = [],
+    code?: string,
   ) {
     super(message);
     this.name = "DyrectedError";
     this.statusCode = statusCode;
     this.errors = errors;
+    this.code = code;
   }
+}
+
+/**
+ * Reads the parts of an error response body a caller can act on: the `code`,
+ * and a list of field-level problems built from either an `errors` array or a
+ * single top-level `field`.
+ */
+function readErrorDetails(
+  body: unknown,
+  message: string,
+): { code?: string; errors: { field?: string; message: string }[] } {
+  if (body === null || typeof body !== "object") return { errors: [] };
+  const record = body as {
+    code?: unknown;
+    field?: unknown;
+    errors?: unknown;
+  };
+  const code = typeof record.code === "string" ? record.code : undefined;
+
+  if (Array.isArray(record.errors)) {
+    const errors = record.errors.filter(
+      (entry): entry is { field?: string; message: string } =>
+        !!entry &&
+        typeof entry === "object" &&
+        typeof (entry as { message?: unknown }).message === "string",
+    );
+    return { code, errors };
+  }
+  if (typeof record.field === "string" && record.field.length > 0) {
+    return { code, errors: [{ field: record.field, message }] };
+  }
+  return { code, errors: [] };
 }
 
 export interface DyrectedClientConfig {
   baseUrl: string;
   apiKey?: string;
+  /**
+   * The project (the isolated data set) every request is for. Sent as the
+   * `X-Project-Id` header. Leave it out when the API key or the address
+   * already identifies the project.
+   */
+  projectId?: string;
+  /**
+   * Alias for {@link DyrectedClientConfig.projectId}, kept so existing code
+   * keeps working. When both are set, `projectId` wins.
+   */
   siteId?: string;
+  /**
+   * The tenant a cross-tenant role is acting as inside the project. Sent as
+   * the `X-Tenant-Id` header. Only used by apps that set `admin.multiTenant`;
+   * people confined to one tenant never need it.
+   */
+  tenantId?: string;
   headers?: Record<string, string>;
   fetch?: typeof fetch;
   /**
@@ -536,10 +638,14 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
     this.fetch = (config.fetch || fetch).bind(globalThis);
     this.defaultDepth = config.defaultDepth ?? 1;
     this.onAuthError = config.onAuthError;
+    const projectId = config.projectId ?? config.siteId;
     this.headers = {
       "Content-Type": "application/json",
       ...(config.apiKey ? { "x-api-key": config.apiKey } : {}),
-      ...(config.siteId ? { "x-site-id": config.siteId } : {}),
+      // Sent under both names so a newer client still reaches an older
+      // server that only knows `x-site-id`. Servers prefer `x-project-id`.
+      ...(projectId ? { "x-project-id": projectId, "x-site-id": projectId } : {}),
+      ...(config.tenantId ? { "x-tenant-id": config.tenantId } : {}),
       ...config.headers,
     };
   }
@@ -563,11 +669,11 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
   /**
    * Returns the headers needed to authenticate raw `fetch()` calls made outside
    * the SDK client (e.g. streaming endpoints, dynamic options).  Includes the
-   * Authorization bearer token (if set), x-api-key, and x-site-id.
+   * Authorization bearer token (if set), x-api-key, the project headers and x-tenant-id.
    */
   getAuthHeaders(): Record<string, string> {
     const safe: Record<string, string> = {};
-    const fwd = ["Authorization", "x-api-key", "x-site-id"];
+    const fwd = ["Authorization", "x-api-key", "x-project-id", "x-site-id", "x-tenant-id"];
     for (const key of fwd) {
       if (this.headers[key]) safe[key] = this.headers[key];
     }
@@ -657,9 +763,21 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 
   /**
    * Fetches the dynamic runtime navigation tree compiled for the current user.
+   *
+   * The tree is already pruned by `access` and narrowed by the role menu policy.
+   * When `locked` is true an administrator has enforced the menu for the user's
+   * role and it must not be extended from personal preferences.
+   *
+   * Administrators can pass `asRole` to preview the menu another role receives
+   * (read-only). With `raw: true` the role policy is skipped, which lists every
+   * item the role could be given. Non-administrators get a 403 for `asRole`.
    */
-  async getNavigation(): Promise<CompiledNavTree> {
-    return this.request("/api/admin/navigation");
+  async getNavigation(options?: { asRole?: string; raw?: boolean }): Promise<CompiledNavTree> {
+    const params = new URLSearchParams();
+    if (options?.asRole) params.set("asRole", options.asRole);
+    if (options?.asRole && options.raw) params.set("raw", "true");
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    return this.request(`/api/admin/navigation${qs}`);
   }
 
   /**
@@ -947,12 +1065,26 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
         this.request(`/api/collections/${slug}/refresh-token`, {
           method: "POST",
         }),
-      /** Check if this auth collection has any users (initialized). */
-      isInitialized: (): Promise<{ initialized: boolean }> =>
-        this.request(`/api/collections/${slug}/init`),
-      /** Register the very first user in an empty auth collection. */
+      /**
+       * Check if this auth collection has any users (initialized).
+       *
+       * `setupTokenRequired` is `true` while the collection is empty and the
+       * server has `DYRECTED_SETUP_TOKEN` set, meaning `registerFirstUser`
+       * must include `setupToken`.
+       */
+      isInitialized: (): Promise<{
+        initialized: boolean;
+        setupTokenRequired?: boolean;
+      }> => this.request(`/api/collections/${slug}/init`),
+      /**
+       * Register the very first user in an empty auth collection.
+       *
+       * When the server has `DYRECTED_SETUP_TOKEN` set, include the same value
+       * as `setupToken` in `data`; otherwise the call fails with
+       * `403 SETUP_TOKEN_INVALID`. The token is not saved on the user.
+       */
       registerFirstUser: (
-        data: UnknownRecord,
+        data: UnknownRecord & { setupToken?: string },
       ): Promise<{ token: string; user: TSchema["collections"][K] }> =>
         this.request(`/api/collections/${slug}/first-user`, {
           method: "POST",
@@ -1071,6 +1203,10 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
       },
       /**
        * Generate a password reset token headlessly without sending an email.
+       *
+       * Requires a signed-in administrator: the token lets whoever holds it set
+       * a new password for that account. Other callers receive
+       * `403 ADMIN_REQUIRED`.
        */
       createPasswordResetToken: async (
         email: string,
@@ -1092,7 +1228,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
       sendResetLink: (
         email: string,
         resetUrl?: string,
-      ): Promise<{ success: boolean; message: string }> =>
+      ): Promise<PasswordResetResult> =>
         this.collection(slug).sendPasswordReset(email, resetUrl),
       /**
        * Reset password using a reset token.
@@ -1624,7 +1760,6 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
         (!res || isFunctionallyEmpty(res)) &&
         !isFunctionallyEmpty(initialData)
       ) {
-        console.log("[getGlobal] We are seeding", res);
         this.request(`/api/globals/${slug}/seed`, {
           method: "POST",
           body: JSON.stringify({ data: initialData }),
@@ -1658,12 +1793,55 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
     }
   }
 
+  /**
+   * Changes some fields of a global and leaves the rest alone.
+   *
+   * Sends `PATCH`. Fields you include are written (send `null` to clear one);
+   * fields you leave out keep their stored value. Use {@link replaceGlobal}
+   * when you want the whole document replaced.
+   *
+   * @example
+   * ```ts
+   * // Only the logo changes; siteName, tagline and the rest are kept.
+   * await client.updateGlobal("settings", { logo: "/media/new-logo.png" });
+   * ```
+   *
+   * @param slug The global's slug.
+   * @param data The fields to change.
+   * @returns The whole global after the update.
+   */
   async updateGlobal<T = UnknownRecord>(
     slug: string,
     data: Partial<T>,
   ): Promise<T> {
     return this.request(`/api/globals/${slug}`, {
       method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  /**
+   * Replaces a global's whole document.
+   *
+   * Sends `PUT`. Every field you leave out is removed, except fields your
+   * account is not allowed to write, which are kept. Use {@link updateGlobal}
+   * to change a few fields.
+   *
+   * @example
+   * ```ts
+   * await client.replaceGlobal("settings", { siteName: "Acme", tagline: "Hi" });
+   * ```
+   *
+   * @param slug The global's slug.
+   * @param data The complete new document.
+   * @returns The global after the replacement.
+   */
+  async replaceGlobal<T = UnknownRecord>(
+    slug: string,
+    data: T,
+  ): Promise<T> {
+    return this.request(`/api/globals/${slug}`, {
+      method: "PUT",
       body: JSON.stringify(data),
     });
   }
@@ -1850,11 +2028,15 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
             }),
           );
         }
+        const uploadMessage =
+          body.message || `Request failed with status ${xhr.status}`;
+        const details = readErrorDetails(body, uploadMessage);
         reject(
           new DyrectedError(
-            body.message || `Request failed with status ${xhr.status}`,
+            uploadMessage,
             xhr.status,
-            body.code,
+            details.errors,
+            details.code,
           ),
         );
       };
@@ -1914,11 +2096,12 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
             }),
           );
         }
+        const details = readErrorDetails(body, message);
         const error = new DyrectedError(
           message,
           res.status,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          bodyRecord?.code as any,
+          details.errors,
+          details.code,
         );
         if (
           res.status === 401 &&

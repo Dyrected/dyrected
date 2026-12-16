@@ -42,7 +42,10 @@ import {
 } from "lucide-react"
 
 import { USER_SELECTABLE_LAYOUTS } from "../../pages/collections/views/layout-registry"
+import { isUserAdmin, sanitizeNavigationLayout } from "@dyrected/core"
+import { resolveRoleOptions } from "../../utils/role-options"
 import type { CompiledNavGroup, CompiledNavItem, DefineWorkspaceOptions, NavGroup, ViewConfig, ViewLayout, ViewMetric } from "@dyrected/core"
+import { RoleMenuPolicyDialog } from "./role-menu-policy-dialog"
 import { ViewFilterBuilder } from "./view-filter-builder"
 import { ViewMetricsBuilder } from "./view-metrics-builder"
 import { cn } from "../../lib/utils"
@@ -88,7 +91,10 @@ function generateUniqueSlug(text: string, existingSlugs: string[]): string {
 
 export function NavigationCustomizer({ onClose, className }: NavigationCustomizerProps) {
   const { navigation: baseTree, schemas, client, user } = useDyrected()
-  const [prefs, setPrefs] = usePreference("admin:navigation", DEFAULT_USER_NAV_PREFERENCES)
+  const [prefs, setPrefs, resetPrefs] = usePreference("admin:navigation", DEFAULT_USER_NAV_PREFERENCES, {
+    scope: "auto",
+  })
+  const menuLocked = !!baseTree?.locked
 
   const [searchQuery, setSearchQuery] = React.useState("")
   const [expandedGroups, setExpandedGroups] = React.useState<Record<string, boolean>>({})
@@ -98,8 +104,9 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
   const [newItemOpen, setNewItemOpen] = React.useState(false)
   const [activeItemForNewView, setActiveItemForNewView] = React.useState<string | null>(null)
   const [publishRoleOpen, setPublishRoleOpen] = React.useState(false)
-  const [selectedRoleToPublish, setSelectedRoleToPublish] = React.useState<string>("editor")
+  const [selectedRoleToPublish, setSelectedRoleToPublish] = React.useState<string>("")
   const [publishStatus, setPublishStatus] = React.useState<string | null>(null)
+  const [roleMenuOpen, setRoleMenuOpen] = React.useState(false)
 
   // Form states for New Group
   const [groupName, setGroupName] = React.useState("")
@@ -139,8 +146,11 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
 
   // Reconciled tree for interactive editing
   const tree = React.useMemo(() => {
-    return reconcileNavigation(baseTree, prefs, schemas as any, { includeHidden: true })
-  }, [baseTree, prefs, schemas])
+    return reconcileNavigation(baseTree, prefs, schemas as any, {
+      includeHidden: true,
+      allowUserItems: !menuLocked,
+    })
+  }, [baseTree, prefs, schemas, menuLocked])
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -644,18 +654,18 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
 
   const handleResetToDefaults = () => {
     if (confirm("Reset all personal navigation customizations back to system defaults?")) {
-      setPrefs(DEFAULT_USER_NAV_PREFERENCES)
+      void resetPrefs()
     }
   }
 
   const handlePublishForRole = async () => {
-    if (!client || !selectedRoleToPublish) return
+    if (!client || !roleToPublish) return
     try {
-      await client.setPreference("admin:navigation", prefs, {
+      await client.setPreference("admin:navigation", sanitizeNavigationLayout(prefs, baseTree ?? { groups: [], ungrouped: [] }), {
         scope: "role",
-        role: selectedRoleToPublish,
+        role: roleToPublish,
       })
-      setPublishStatus(`Successfully published layout as default for role [${selectedRoleToPublish}]!`)
+      setPublishStatus(`Successfully published layout as default for role [${roleToPublish}]!`)
       setTimeout(() => setPublishStatus(null), 3500)
       setPublishRoleOpen(false)
     } catch (e: any) {
@@ -663,8 +673,16 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
     }
   }
 
-  const userRoles = Array.isArray(user?.roles) ? user.roles : []
-  const isUserAdmin = userRoles.includes("admin") || (user as any)?.role === "admin"
+  // Same check the server runs on PUT /api/preferences/:key?scope=role, so the
+  // button shows for exactly the users the server will accept (super_admin,
+  // owner and the collection's configured admin role, not only "admin").
+  const userCollection = (schemas?.collections as any[] | undefined)?.find((c) => c.slug === (user as any)?.collection)
+  const canPublishRoleDefault = isUserAdmin(user, userCollection)
+
+  // Offer the roles this project actually defines. When the role field has no
+  // fixed options (free text or JSON), the editor types the role instead.
+  const roleOptions = React.useMemo(() => resolveRoleOptions(userCollection), [userCollection])
+  const roleToPublish = (selectedRoleToPublish || roleOptions[0]?.value || "").trim()
 
   // Filter groups according to search input
   const filteredGroups = React.useMemo(() => {
@@ -731,6 +749,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
             <FolderPlus className="dy-h-3.5 dy-w-3.5" />
             <span>Group</span>
           </Button>
+          {!menuLocked && (
           <Button
             variant={newItemOpen ? "secondary" : "outline"}
             size="sm"
@@ -743,6 +762,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
             <Plus className="dy-h-3.5 dy-w-3.5" />
             <span>Workspace</span>
           </Button>
+          )}
         </div>
         <div className="dy-relative">
           <Search className="dy-absolute dy-left-2 dy-top-2 dy-h-3.5 dy-w-3.5 dy-text-muted-foreground/60" />
@@ -1633,17 +1653,28 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
             <p className="dy-text-[10px] dy-text-muted-foreground">
               Save layout as default for all users with this role.
             </p>
-            <Select value={selectedRoleToPublish} onValueChange={setSelectedRoleToPublish}>
-              <SelectTrigger className="dy-h-7 dy-px-2 dy-text-xs dy-bg-background">
-                <SelectValue placeholder="Select role..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="admin" className="dy-text-xs">Administrator (admin)</SelectItem>
-                <SelectItem value="editor" className="dy-text-xs">Editor (editor)</SelectItem>
-                <SelectItem value="operator" className="dy-text-xs">Operator (operator)</SelectItem>
-                <SelectItem value="compliance" className="dy-text-xs">Compliance (compliance)</SelectItem>
-              </SelectContent>
-            </Select>
+            {roleOptions.length > 0 ? (
+              <Select value={roleToPublish} onValueChange={setSelectedRoleToPublish}>
+                <SelectTrigger className="dy-h-7 dy-px-2 dy-text-xs dy-bg-background">
+                  <SelectValue placeholder="Select role..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {roleOptions.map((role) => (
+                    <SelectItem key={role.value} value={role.value} className="dy-text-xs">
+                      {role.label === role.value ? role.value : `${role.label} (${role.value})`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                value={selectedRoleToPublish}
+                onChange={(e) => setSelectedRoleToPublish(e.target.value)}
+                placeholder="Role name, e.g. field_ops"
+                aria-label="Role name"
+                className="dy-h-7 dy-px-2 dy-text-xs dy-bg-background"
+              />
+            )}
             <div className="dy-flex dy-items-center dy-justify-end dy-gap-1 dy-pt-0.5">
               <Button
                 variant="ghost"
@@ -1656,6 +1687,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
               <Button
                 size="sm"
                 className="dy-h-6 dy-px-2.5 dy-text-xs"
+                disabled={!roleToPublish}
                 onClick={handlePublishForRole}
               >
                 Publish
@@ -1675,7 +1707,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
             Reset
           </Button>
 
-          {isUserAdmin && (
+          {canPublishRoleDefault && (
             <Button
               variant={publishRoleOpen ? "secondary" : "outline"}
               size="sm"
@@ -1684,6 +1716,17 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
             >
               <Share2 className="dy-h-3 dy-w-3 dy-mr-1" />
               Role Default
+            </Button>
+          )}
+          {canPublishRoleDefault && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="dy-h-7 dy-text-[11px] dy-px-2"
+              onClick={() => setRoleMenuOpen(true)}
+            >
+              <LayoutGrid className="dy-h-3 dy-w-3 dy-mr-1" />
+              Role Menu
             </Button>
           )}
         </div>
@@ -1697,6 +1740,9 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
           <span>Done Customizing</span>
         </Button>
       </div>
+      {canPublishRoleDefault && (
+        <RoleMenuPolicyDialog open={roleMenuOpen} onOpenChange={setRoleMenuOpen} roleOptions={roleOptions} />
+      )}
     </div>
   )
 }

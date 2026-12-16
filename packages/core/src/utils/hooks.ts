@@ -9,6 +9,7 @@ import type {
   ReadonlyDatabaseAdapter,
 } from "../types/index.js";
 import jexl from "jexl";
+import { sanitizeRichText } from "./rich-text-sanitizer.js";
 import {
   defaultFunctionRuntime,
   type FunctionRef,
@@ -160,6 +161,15 @@ export async function runCollectionHooks(
  * Traverses `array`, `object`, and `blocks` fields depth-first so that nested
  * field hooks fire on every item automatically.
  */
+/**
+ * Facts about where a field hook is running, passed to every hook in the tree.
+ * `collection` is the slug of the collection (or global) the document belongs
+ * to, so one reusable hook can behave differently per collection.
+ */
+export interface FieldHookScope {
+  collection?: string;
+}
+
 export async function executeFieldBeforeChange(
   fields: Field[],
   data: Record<string, unknown>,
@@ -167,6 +177,7 @@ export async function executeFieldBeforeChange(
   user: unknown,
   db?: unknown,
   pathPrefix = "",
+  scope?: FieldHookScope,
   runtime: FunctionRuntime = defaultFunctionRuntime,
 ): Promise<Record<string, unknown>> {
   if (!data || typeof data !== "object") return data;
@@ -174,6 +185,25 @@ export async function executeFieldBeforeChange(
   const result = { ...data };
 
   for (const field of fields) {
+    // A `row` only lays its fields out side by side; they live at this level of
+    // the document, so run them against the same data.
+    if (field.type === "row" && field.fields) {
+      Object.assign(
+        result,
+        await executeFieldBeforeChange(
+          field.fields,
+          result,
+          originalDoc,
+          user,
+          db,
+          pathPrefix,
+          scope,
+          runtime,
+        ),
+      );
+      continue;
+    }
+
     if (!field.name) continue;
     const fieldPath = pathPrefix ? `${pathPrefix}.${field.name}` : field.name;
 
@@ -181,6 +211,18 @@ export async function executeFieldBeforeChange(
     const origValue = originalDoc?.[field.name];
 
     let updatedValue = value;
+
+    // Rich text is HTML that sites render unescaped, so clean it before any
+    // hook sees it. Hooks then work with, and can only add to, safe markup.
+    if (
+      field.type === "richText" &&
+      typeof updatedValue === "string" &&
+      field.sanitize !== false
+    ) {
+      updatedValue = sanitizeRichText(updatedValue, field.features);
+      result[field.name] = updatedValue;
+    }
+
     if (field.hooks?.beforeChange) {
       for (const hook of field.hooks.beforeChange) {
         const hookArgs: FieldBeforeChangeHookArgs<
@@ -192,6 +234,7 @@ export async function executeFieldBeforeChange(
           data: result,
           user: user as AuthenticatedUser | undefined,
           db: db as ReadonlyDatabaseAdapter,
+          collection: scope?.collection,
         };
         updatedValue =
           typeof hook === "string"
@@ -221,6 +264,7 @@ export async function executeFieldBeforeChange(
           user,
           db,
           fieldPath,
+          scope,
           runtime,
         );
       } else if (
@@ -242,6 +286,7 @@ export async function executeFieldBeforeChange(
               user,
               db,
               fieldPath,
+              scope,
               runtime,
             ),
           );
@@ -270,6 +315,7 @@ export async function executeFieldBeforeChange(
                 user,
                 db,
                 fieldPath,
+                scope,
                 runtime,
               ),
             );
@@ -296,6 +342,7 @@ export async function executeFieldAfterRead(
   doc: Record<string, unknown>,
   user: unknown,
   db?: unknown,
+  scope?: FieldHookScope,
   runtime: FunctionRuntime = defaultFunctionRuntime,
   pathPrefix = "",
 ): Promise<Record<string, unknown>> {
@@ -321,6 +368,7 @@ export async function executeFieldAfterRead(
           doc: result,
           user: user as AuthenticatedUser | undefined,
           db: db as ReadonlyDatabaseAdapter,
+          collection: scope?.collection,
         };
         updatedValue = await runtime.invoke(typedHook, [hookArgs], {
           surface: "field.afterRead",
@@ -338,6 +386,7 @@ export async function executeFieldAfterRead(
           updatedValue as Record<string, unknown>,
           user,
           db,
+          scope,
           runtime,
           fieldPath,
         );
@@ -354,6 +403,7 @@ export async function executeFieldAfterRead(
               item as Record<string, unknown>,
               user,
               db,
+              scope,
               runtime,
               fieldPath,
             ),
@@ -378,6 +428,7 @@ export async function executeFieldAfterRead(
                 typedBlock,
                 user,
                 db,
+                scope,
                 runtime,
                 fieldPath,
               ),

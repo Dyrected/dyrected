@@ -44,7 +44,7 @@ export async function writeVueFiles(cwd: string, adminPath: string) {
     :config="{
       baseUrl: dyrectedUrl,
       apiKey: dyrectedApiKey,
-      siteId: dyrectedSiteId,
+      projectId: dyrectedProjectId,
     }"
   />
 </template>
@@ -54,7 +54,7 @@ import { DyrectedAdmin } from '@dyrected/vue'
 
 const dyrectedUrl = import.meta.env.VITE_DYRECTED_URL
 const dyrectedApiKey = import.meta.env.VITE_DYRECTED_API_KEY
-const dyrectedSiteId = import.meta.env.VITE_DYRECTED_SITE_ID
+const dyrectedProjectId = import.meta.env.VITE_DYRECTED_PROJECT_ID || import.meta.env.VITE_DYRECTED_SITE_ID
 </script>
 `,
     );

@@ -31,7 +31,6 @@ import { useDyrected } from "../../providers/dyrected-context"
 import { isNewerVersion, useLatestRelease } from "../../hooks/use-latest-release"
 import { cn, getMediaUrl } from "../../lib/utils"
 import { isAdminIconName, resolveAdminIcon } from "../../lib/admin-icons"
-import { BrandingProvider } from "./branding-provider"
 import { SidebarControlProvider } from "./sidebar-control"
 import {
   DropdownMenu,
@@ -55,6 +54,10 @@ import type { AdminSchemas } from "../../types/admin-components"
 import { usePreference } from "../../hooks/use-preferences"
 import { DEFAULT_USER_NAV_PREFERENCES } from "../../types/preferences"
 import { reconcileNavigation } from "../../utils/navigation-reconciler"
+import { canReadSchema } from "../../utils/schema-access"
+import { isNavItemVisible } from "../../utils/nav-item-visibility"
+import { resolveSidebarBrand } from "./sidebar-brand"
+import { useAdminFeatures } from "../../hooks/use-admin-features"
 import { NavigationCustomizer } from "../navigation/navigation-customizer"
 
 function getUserString(user: Record<string, unknown> | null | undefined, key: string): string | null {
@@ -103,7 +106,7 @@ function NavItem({
       to={to}
       onClick={onClick}
       className={cn(
-        "dy-group dy-flex dy-items-center dy-gap-3 dy-rounded-md dy-px-3 dy-py-2 dy-text-[13px] dy-font-medium dy-transition-all dy-duration-150",
+        "dy-group dy-flex dy-items-center dy-gap-3 dy-rounded-md dy-px-3 dy-py-[calc(0.5rem*var(--dy-density,1))] dy-text-[13px] dy-font-medium dy-transition-all dy-duration-150",
         collapsed ? "dy-justify-center dy-px-2" : "",
         active
           ? "dy-bg-primary dy-text-primary-foreground dy-shadow-xs"
@@ -634,6 +637,9 @@ interface AdminSidebarCollection {
     default?: boolean;
   }>;
   shared?: boolean;
+  /** Project this collection belongs to. Set on project-specific collections. */
+  projectId?: string
+  siteId?: string
 }
 
 function getDefaultView(col: AdminSidebarCollection) {
@@ -682,7 +688,8 @@ function SidebarInner({
   className?: string
 }) {
   const { client, user, navigation, badges } = useDyrected()
-  const [userNavPrefs] = usePreference("admin:navigation", DEFAULT_USER_NAV_PREFERENCES)
+  const { setupPageVisible } = useAdminFeatures()
+  const [userNavPrefs] = usePreference("admin:navigation", DEFAULT_USER_NAV_PREFERENCES, { scope: "auto" })
   const [internalCustomizing, setInternalCustomizing] = useState(false)
   const isCustomizing = isCustomizingProp !== undefined ? isCustomizingProp : internalCustomizing
   const setIsCustomizing = (val: boolean) => {
@@ -695,9 +702,24 @@ function SidebarInner({
   const [userToggledOpen, setUserToggledOpen] = useState<Set<string>>(() => new Set())
   const [userToggledClosed, setUserToggledClosed] = useState<Set<string>>(() => new Set())
 
+  // Defense in depth: the server already prunes navigation per user, but user
+  // preferences are reconciled against the full schema list on the client, so
+  // drop any collection/global the user cannot read.
   const activeNavigation = React.useMemo(() => {
-    return reconcileNavigation(navigation, userNavPrefs, schemas as any)
-  }, [navigation, userNavPrefs, schemas])
+    const reconciled = reconcileNavigation(navigation, userNavPrefs, schemas as any, {
+      allowUserItems: !navigation?.locked,
+    })
+    if (!reconciled) return reconciled
+    const isVisible = (item: CompiledNavItem) => isNavItemVisible(item, schemas as any, user)
+    return {
+      ...reconciled,
+      groups: (reconciled.groups ?? [])
+        .map((g) => ({ ...g, items: (g.items ?? []).filter(isVisible) }))
+        .filter((g) => g.items.length > 0),
+      ungrouped: reconciled.ungrouped?.filter(isVisible),
+      pinnedItems: reconciled.pinnedItems?.filter(isVisible),
+    }
+  }, [navigation, userNavPrefs, schemas, user])
 
   const toggleCollection = (slug: string, isCollectionActive: boolean) => {
     if (isCollectionActive) {
@@ -717,8 +739,8 @@ function SidebarInner({
     }
   }
 
-  const collections = (schemas?.collections as unknown as AdminSidebarCollection[] | undefined)?.filter((c) => !c?.admin?.hidden && !c?.slug.startsWith('platform_')) ?? []
-  const globals = (schemas?.globals as unknown as AdminSidebarGlobal[] | undefined)?.filter((g) => !g?.admin?.hidden && !g?.slug.startsWith('platform_')) ?? []
+  const collections = (schemas?.collections as unknown as AdminSidebarCollection[] | undefined)?.filter((c) => !c?.admin?.hidden && !c?.slug.startsWith('platform_') && canReadSchema(c as any, user)) ?? []
+  const globals = (schemas?.globals as unknown as AdminSidebarGlobal[] | undefined)?.filter((g) => !g?.admin?.hidden && !g?.slug.startsWith('platform_') && canReadSchema(g as any, user)) ?? []
   const uploadCollections = collections.filter((c) => c.upload)
   const standardCollections = collections.filter((c) => !c.upload && !c.auth)
   const authCollections = collections.filter((c) => !c.upload && c.auth)
@@ -740,7 +762,15 @@ function SidebarInner({
         {!collapsed && (
           <div className="dy-flex dy-gap-1 dy-shrink-0">
             {col.auth && <Shield className="dy-h-4 dy-w-4 dy-text-primary/70" />}
-            {col.shared && <Share2 className="dy-h-4 dy-w-4 dy-text-purple-500/70" />}
+            {col.shared && <Share2 className="dy-h-4 dy-w-4 dy-text-primary/70" />}
+            {(col.projectId ?? col.siteId) && !col.shared && (
+              <span
+                className="dy-max-w-20 dy-truncate dy-rounded dy-bg-muted dy-px-1.5 dy-text-[10px] dy-font-medium dy-leading-4 dy-text-muted-foreground"
+                title={`Only in the "${col.projectId ?? col.siteId}" project`}
+              >
+                {col.projectId ?? col.siteId}
+              </span>
+            )}
             {isReadOnly && <Lock className="dy-h-4 dy-w-4 dy-text-muted-foreground/40" />}
           </div>
         )}
@@ -1057,7 +1087,7 @@ function SidebarInner({
 
   const hasCompiledDashboard = activeNavigation?.groups?.some((g) => g.items?.some((i) => i.type === "dashboard"))
   const branding = schemas?.admin?.branding;
-  const meta = schemas?.admin?.meta;
+  const { appName, brandText, logoAlt } = resolveSidebarBrand(schemas?.admin);
 
   if (isCustomizing) {
     return (
@@ -1079,12 +1109,12 @@ function SidebarInner({
           )}
         >
           <div className="dy-flex dy-items-center dy-gap-2.5 dy-min-w-0 dy-flex-1">
-            {branding?.logoText ? (
+            {brandText ? (
               collapsed ? (
                 // Collapsed: show initials in a styled pill
                 <div className="dy-h-7 dy-w-7 dy-flex dy-items-center dy-justify-center dy-rounded-md dy-bg-primary/10 dy-shrink-0">
                   <span className="dy-text-[11px] dy-font-bold dy-text-primary dy-uppercase dy-tracking-tight dy-leading-none">
-                    {branding.logoText
+                    {brandText
                       .split(" ")
                       .slice(0, 2)
                       .map((w: string) => w[0])
@@ -1094,7 +1124,7 @@ function SidebarInner({
               ) : (
                 // Expanded: full text wordmark
                 <span className="dy-font-serif dy-text-lg dy-font-bold dy-tracking-tight dy-text-foreground dy-truncate dy-leading-none">
-                  {branding.logoText}
+                  {brandText}
                 </span>
               )
             ) : branding?.logo || branding?.logoMark ? (
@@ -1106,19 +1136,29 @@ function SidebarInner({
                       : (branding.logo || branding.logoMark),
                     client?.getBaseUrl() || ""
                   )}
-                  alt="Logo"
-                  className="dy-max-h-full dy-max-w-full dy-object-contain"
+                  alt={logoAlt}
+                  className={cn(
+                    "dy-max-h-full dy-max-w-full dy-object-contain",
+                    branding.logoDark && !collapsed && "dark:dy-hidden"
+                  )}
                 />
+                {branding.logoDark && !collapsed && (
+                  <img
+                    src={getMediaUrl(branding.logoDark, client?.getBaseUrl() || "")}
+                    alt={logoAlt}
+                    className="dy-hidden dark:dy-block dy-max-h-full dy-max-w-full dy-object-contain"
+                  />
+                )}
               </div>
             ) : (
               <div className="dy-h-7 dy-w-auto dy-flex dy-items-center dy-justify-center dy-shrink-0">
-                <img src={logo} alt="Dyrected" className="dy-h-8 dy-w-auto dark:dy-hidden" />
-                <img src={logoDark} alt="Dyrected" className="dy-h-8 dy-w-auto dy-hidden dark:dy-block" />
+                <img src={logo} alt={logoAlt || "Dyrected"} className="dy-h-8 dy-w-auto dark:dy-hidden" />
+                <img src={logoDark} alt={logoAlt || "Dyrected"} className="dy-h-8 dy-w-auto dy-hidden dark:dy-block" />
               </div>
             )}
-            {!collapsed && !branding?.logoText && (
+            {!collapsed && !brandText && appName && (
               <span className="dy-font-serif dy-text-lg dy-tracking-tight dy-text-foreground dy-flex-1 dy-truncate">
-                {meta?.titleSuffix?.replace(/^- /, '') || ''}
+                {appName}
               </span>
             )}
           </div>
@@ -1373,6 +1413,7 @@ function SidebarInner({
           collapsed ? "dy-flex-col dy-gap-1.5 dy-items-center" : "dy-justify-between dy-gap-1"
         )}>
           <div className={collapsed ? "dy-w-full" : "dy-flex-1 dy-min-w-0"}>
+            {setupPageVisible && (
             <NavItem
               to="/setup"
               icon={Settings}
@@ -1389,6 +1430,7 @@ function SidebarInner({
               collapsed={collapsed}
               onClick={onNavigate}
             />
+            )}
           </div>
 
           <div className="dy-flex dy-items-center dy-gap-1">
@@ -1414,9 +1456,11 @@ function SidebarInner({
 
 function useUpdateCheck() {
   const currentVersion = (import.meta.env as Record<string, string | undefined>).DYRECTED_VERSION || "0.0.0";
-  const { data } = useLatestRelease();
+  const { systemInfo } = useAdminFeatures();
+  const { data } = useLatestRelease({ enabled: systemInfo });
 
-  if (!data?.version) return null;
+  // Update notices are for administrators who have not switched the panel off.
+  if (!systemInfo || !data?.version) return null;
 
   return {
     latestVersion: data.version,
@@ -1581,9 +1625,10 @@ export function AdminShell({
   const { schemas: contextSchemas } = useDyrected()
   const schemas = contextSchemas
   const isLoading = !schemas
+  const configuredSidebar = schemas?.admin?.branding?.sidebar
+  const sidebarStyle = configuredSidebar === "tinted" || configuredSidebar === "brand" ? configuredSidebar : "neutral"
 
   return (
-    <BrandingProvider>
       <SidebarControlProvider value={sidebarControl}>
         <TooltipProvider delayDuration={250}>
           <div
@@ -1595,6 +1640,7 @@ export function AdminShell({
             {/* Desktop Sidebar with Expand Lip Trigger */}
             <div className="dy-relative dy-hidden md:dy-flex dy-h-full dy-shrink-0">
               <aside
+                data-sidebar-style={sidebarStyle}
                 style={{ width: collapsed ? COLLAPSED_SIDEBAR_WIDTH : (isCustomizing ? Math.max(sidebarWidth, 280) : sidebarWidth) }}
                 className={cn(
                   "dy-flex dy-h-full dy-min-h-0 dy-flex-col dy-shrink-0 dy-self-stretch dy-border-r dy-border-border dy-bg-card dy-overflow-hidden",
@@ -1660,7 +1706,7 @@ export function AdminShell({
             </div>
 
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetContent side="left" className="dy-min-w-[220px] dy-max-w-[85%] dy-border-r dy-border-border dy-bg-card dy-p-0 md:dy-hidden [&>button]:dy-hidden">
+              <SheetContent side="left" data-sidebar-style={sidebarStyle} className="dy-min-w-[220px] dy-max-w-[85%] dy-border-r dy-border-border dy-bg-card dy-p-0 md:dy-hidden [&>button]:dy-hidden">
                 <SheetHeader className="dy-sr-only">
                   <SheetTitle>Navigation menu</SheetTitle>
                   <SheetDescription>Displays the mobile admin navigation.</SheetDescription>
@@ -1721,6 +1767,5 @@ export function AdminShell({
           </div>
         </TooltipProvider>
       </SidebarControlProvider>
-    </BrandingProvider>
   )
 }

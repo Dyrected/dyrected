@@ -107,6 +107,25 @@ export interface AuthConfig {
   };
 
   /**
+   * Extra origins that callers may name in `resetUrl` / `inviteUrl` when they
+   * request an invite or password reset.
+   *
+   * By default a link may only point at the origin the request arrived on,
+   * `admin.adminUrl` / `DYRECTED_ADMIN_URL`, `admin.siteUrl`, or an origin in
+   * `cors.origins`. Add an origin here when your public site (for example
+   * `https://www.example.com`) hosts the reset or invite page but is not
+   * listed in `cors`. Requests naming any other origin are rejected with
+   * `400 INVALID_ACTION_URL`, so a caller cannot send your users a genuine
+   * email whose link goes to a site they control.
+   *
+   * URLs set in `urls` above are written by you and are not checked.
+   *
+   * @example
+   * allowedActionOrigins: ['https://www.example.com']
+   */
+  allowedActionOrigins?: string[];
+
+  /**
    * Collection-specific email templates and sender overrides.
    */
   email?: CollectionEmailConfig;
@@ -196,20 +215,26 @@ export interface CollectionConfig<TDoc extends object = Record<string, unknown>>
   slug: string;
 
   /**
-   * Restricts this collection to one specific site in a multi-tenant setup.
+   * Restricts this collection to one specific project in a multi-tenant setup.
    *
-   * Use this when the collection should belong to a single site rather than
+   * Use this when the collection should belong to a single project rather than
    * the whole installation. When set, only requests bearing a matching
-   * `X-Site-Id` header can access it.
+   * `X-Project-Id` header (or its alias `X-Site-Id`) can access it.
+   */
+  projectId?: string;
+
+  /**
+   * Alias for {@link CollectionConfig.projectId}, kept so existing configs keep
+   * working. When both are set, `projectId` wins.
    */
   siteId?: string;
 
   /**
-   * If `true`, this collection is shared across all sites in a multi-tenant
-   * setup and accessible regardless of the `X-Site-Id` header.
+   * If `true`, this collection is shared across all projects in a multi-tenant
+   * setup and accessible regardless of the `X-Project-Id` header.
    *
-   * Use this for content that should stay common across sites, such as shared
-   * taxonomies, reusable assets, or centrally managed reference data.
+   * Use this for content that should stay common across projects, such as
+   * shared taxonomies, reusable assets, or centrally managed reference data.
    */
   shared?: boolean;
 
@@ -752,11 +777,21 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
    */
   slug: string;
 
-  /** Restricts this global to a specific site in a multi-tenant deployment. */
+  /**
+   * Restricts this global to a specific project in a multi-tenant deployment.
+   * Only requests bearing a matching `X-Project-Id` header (or its alias
+   * `X-Site-Id`) can access it.
+   */
+  projectId?: string;
+
+  /**
+   * Alias for {@link GlobalConfig.projectId}, kept so existing configs keep
+   * working. When both are set, `projectId` wins.
+   */
   siteId?: string;
 
   /**
-   * If `true`, this global is shared across all sites in a multi-tenant
+   * If `true`, this global is shared across all projects in a multi-tenant
    * deployment.
    */
   shared?: boolean;
@@ -772,6 +807,21 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
     read?: AccessRule<TDoc>;
     update?: AccessRule<TDoc>;
   };
+
+  /**
+   * What `PATCH /api/globals/:slug` does with fields that are not in the body.
+   *
+   * - `"merge"` (default): the body is merged into the stored document at the
+   *   top level, so `PATCH { logo }` changes the logo and leaves every other
+   *   field alone.
+   * - `"replace"`: the body replaces the stored document. This is what
+   *   SQL databases did before merge became the default; set it only if your
+   *   integration relies on it.
+   *
+   * `PUT /api/globals/:slug` always replaces. Fields the caller cannot write
+   * (field-level `access.update`) are kept in both modes.
+   */
+  patchMode?: "merge" | "replace";
 
   /**
    * Global-level lifecycle hooks.

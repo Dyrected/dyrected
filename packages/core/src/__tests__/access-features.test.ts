@@ -147,6 +147,7 @@ describe("string-valued named policies", () => {
   it("inlines a string policy into the admin schema so it can be evaluated live", async () => {
     const db = new InMemoryAdapter();
     const app = await createDyrectedApp(defineConfig({
+      exposeSchemaPublicly: true,
       db,
       accessPolicies: {
         isAdmin: "'admin' in user.roles",

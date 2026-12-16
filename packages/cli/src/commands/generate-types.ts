@@ -26,6 +26,10 @@ export function registerGenerateTypes(program: Command) {
       "Base URL of your Dyrected API (Cloud or self-hosted)",
     )
     .option(
+      "-t, --token <token>",
+      "Bearer token of a signed-in user, needed with --url (or set $DYRECTED_TOKEN)",
+    )
+    .option(
       "-c, --config <path>",
       "Path to your dyrected.config.ts (defaults to your app source dir, then the project root)",
     )
@@ -44,8 +48,8 @@ Examples:
   # Generate from local config (writes into your app source dir)
   $ npx dyrected generate:types
 
-  # Generate from a running self-hosted instance
-  $ npx dyrected generate:types --url http://localhost:3000
+  # Generate from a running self-hosted instance (needs a signed-in user's token)
+  $ npx dyrected generate:types --url http://localhost:3000 --token <token>
 
   # Generate after loading a specific env file
   $ npx dyrected generate:types --env-path ./.env.local
@@ -63,6 +67,7 @@ Examples:
         const output = options.output ?? path.join(srcDir, "dyrected-types.ts");
         await runGenerateTypes({
           url: options.url,
+          token: options.token,
           config,
           output,
         });

@@ -3,7 +3,7 @@ title: CLI
 description: The `dyrected` command-line tool — scaffold a project, generate types, sync your schema to the Cloud, emit AI rules, and upgrade packages. Every command and flag in one place.
 ---
 
-The `dyrected` CLI is how you scaffold and maintain a project from the terminal. It ships as a dev dependency (`dyrected`) and covers five jobs: bootstrapping a new project, generating types, pushing your schema to Dyrected Cloud, emitting rules for AI coding tools, and upgrading your Dyrected packages.
+The `dyrected` CLI is how you scaffold and maintain a project from the terminal. It ships as a dev dependency (`dyrected`) and covers bootstrapping a new project, generating types, syncing schemas and deploying bundles/secrets to Dyrected Cloud, emitting rules for AI coding tools, and upgrading your Dyrected packages.
 
 You don't install anything extra. Run any command with `npx`:
 
@@ -33,11 +33,13 @@ npx dyrected init
 Run it non-interactively by passing the answers as flags:
 
 ```bash
-# Dyrected Cloud, Next.js, admin at /admin
+# Dyrected Cloud, Next.js or Nuxt, admin at /admin
 npx dyrected init -y -f next -b cloud -p admin
+npx dyrected init -y -f nuxt -b cloud -p admin
 
-# Self-hosted Next.js with Postgres, S3, and a custom admin path
+# Self-hosted Next.js or Nuxt with Postgres, S3, and a custom admin path
 npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p custom-admin
+npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p custom-admin
 ```
 
 | Flag | Description |
@@ -76,7 +78,7 @@ npx dyrected generate:types --output ./types/cms.ts
 
 ## `sync:schema`
 
-Push your local schema to Dyrected Cloud so the hosted backend serves the collections, globals, and admin you defined. It reads your credentials from the environment (`DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and `DYRECTED_URL`) and regenerates your types afterward unless you tell it not to.
+Push your local schema to Dyrected Cloud so the hosted backend serves the collections, globals, and admin you defined. It reads your credentials from the environment (`DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and `DYRECTED_URL`; `DYRECTED_SITE_ID` is still accepted as an alias) and regenerates your types afterward unless you tell it not to.
 
 ```bash
 npx dyrected sync:schema
@@ -85,14 +87,15 @@ npx dyrected sync:schema
 | Flag | Description |
 | --- | --- |
 | `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
-| `-s, --site-id <id>` | Your Dyrected Site ID. Falls back to `$DYRECTED_SITE_ID`. |
+| `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
+| `-s, --site-id <id>` | Alias for `--project-id`. |
 | `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
 | `-c, --config <path>` | Path to your `dyrected.config.ts`. Defaults to `./dyrected.config.ts`. |
 | `--env-path <path>` | Load a specific env file before syncing (for example `./.env.local`). |
 | `--skip-on-error` | Don't fail the process if the sync fails. Useful in CI build steps. |
 | `--skip-types` | Don't regenerate types after a successful sync. |
 
-If your API key or Site ID is missing, `sync:schema` skips quietly rather than failing — so it's safe to leave in a self-hosted build. One caveat worth knowing: Cloud only keeps the parts of your schema it can serialize safely.
+If your API key or Project ID is missing, `sync:schema` skips quietly rather than failing — so it's safe to leave in a self-hosted build. One caveat worth knowing: Cloud only keeps the parts of your schema it can serialize safely.
 
 That means `sync:schema` now does three different things:
 
@@ -136,6 +139,69 @@ npx dyrected upgrade
 | `-w, --workspace` | Upgrade every workspace package under the repository root, not just the current one. |
 
 The command reads your `package.json`, resolves the latest published version of each Dyrected dependency it finds, and updates them together — so your `@dyrected/*` packages stay on matching versions.
+
+## `bundle`
+
+Build a content-hashed bundle of your `dyrected.config.ts` and check that your functions will run in Dyrected Cloud before deploying. Database and storage adapters are excluded because Cloud supplies its own.
+
+```bash
+npx dyrected bundle
+npx dyrected bundle --check
+```
+
+| Flag | Description |
+| --- | --- |
+| `-c, --config <path>` | Path to your `dyrected.config.ts`. |
+| `-o, --out <dir>` | Directory to write the versioned bundle into. Defaults to `.dyrected/bundles`. |
+| `--check` | Only run the Cloud compatibility check and write no files. |
+| `--env-path <path>` | Load a specific env file before inspecting. |
+
+When run without `--check`, `bundle` writes `schema.json` (functions replaced with references), `server.js` (plus `server.js.map`), and `manifest.json` inside `.dyrected/bundles/<version>/`. Use `--check` in CI to catch blocked Node built-ins (such as `fs` or `net`), native addons, or unsupported `process` calls early.
+
+## `deploy`
+
+Build your config bundle, check Cloud compatibility, upload it, and activate it on your Dyrected Cloud project. Cloud loads the bundle inside its sandbox before activating, so if the new bundle fails to start, the previous live deployment keeps serving.
+
+```bash
+npx dyrected deploy
+```
+
+| Flag | Description |
+| --- | --- |
+| `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
+| `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
+| `-s, --site-id <id>` | Alias for `--project-id`. |
+| `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
+| `-c, --config <path>` | Path to your `dyrected.config.ts`. |
+| `-o, --out <dir>` | Directory to write the bundle into. Defaults to `.dyrected/bundles`. |
+| `--env-path <path>` | Load a specific env file before deploying. |
+
+## `secrets`
+
+Manage encrypted, write-only environment variables (`process.env.NAME`) for your deployed Cloud functions. You can set, list names, and delete secrets, but you cannot read values back.
+
+```bash
+npx dyrected secrets set STRIPE_KEY sk_live_...
+echo "$TOKEN" | npx dyrected secrets set WEBHOOK_TOKEN --stdin
+npx dyrected secrets list
+npx dyrected secrets delete STRIPE_KEY
+```
+
+Subcommands:
+
+- `set <name> [value]` — create or update a secret (pass `--stdin` to read the value from standard input instead of shell history).
+- `list` — print configured secret names.
+- `delete <name>` — remove a secret.
+
+Shared parent flags (accepted on `secrets`):
+
+| Flag | Description |
+| --- | --- |
+| `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
+| `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
+| `-s, --site-id <id>` | Alias for `--project-id`. |
+| `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
+| `--env-path <path>` | Load a specific env file first. |
 
 ## The scripts `init` sets up
 

@@ -9,6 +9,7 @@ export interface CloudTarget {
 
 export interface CloudTargetOptions {
   apiKey?: string;
+  projectId?: string;
   siteId?: string;
   url?: string;
   envPath?: string;
@@ -18,9 +19,15 @@ export async function resolveCloudTarget(options: CloudTargetOptions, cwd = proc
   await loadCommandEnv({ cwd, envPath: options.envPath });
 
   const apiKey = options.apiKey || process.env.DYRECTED_API_KEY;
-  const siteId = options.siteId || process.env.DYRECTED_SITE_ID;
+  const siteId =
+    options.projectId ||
+    options.siteId ||
+    process.env.DYRECTED_PROJECT_ID ||
+    process.env.DYRECTED_SITE_ID;
   if (!apiKey || !siteId) {
-    throw new Error("Set DYRECTED_API_KEY and DYRECTED_SITE_ID (or pass --api-key and --site-id) to talk to Dyrected Cloud.");
+    throw new Error(
+      "Set DYRECTED_API_KEY and DYRECTED_PROJECT_ID (or pass --api-key and --project-id; legacy DYRECTED_SITE_ID and --site-id are also accepted) to talk to Dyrected Cloud.",
+    );
   }
 
   const apiUrl = (
@@ -52,11 +59,17 @@ export async function cloudRequest<T = any>(
   init: { method?: string; body?: unknown } = {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<T> {
-  const response = await fetchImpl(`${target.apiUrl}/cloud/workspaces/sites/${target.siteId}${path}`, {
+  const headers = { "Content-Type": "application/json", "X-API-Key": target.apiKey };
+  const requestInit: RequestInit = {
     method: init.method ?? "GET",
-    headers: { "Content-Type": "application/json", "X-API-Key": target.apiKey },
+    headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
-  });
+  };
+
+  let response = await fetchImpl(`${target.apiUrl}/cloud/workspaces/projects/${target.siteId}${path}`, requestInit);
+  if (response.status === 404) {
+    response = await fetchImpl(`${target.apiUrl}/cloud/workspaces/sites/${target.siteId}${path}`, requestInit);
+  }
 
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {

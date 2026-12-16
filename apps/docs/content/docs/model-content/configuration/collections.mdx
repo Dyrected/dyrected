@@ -218,20 +218,26 @@ export interface CollectionConfig<TDoc extends object = Record<string, unknown>>
   slug: string;
 
   /**
-   * Restricts this collection to one specific site in a multi-tenant setup.
+   * Restricts this collection to one specific project in a multi-tenant setup.
    *
-   * Use this when the collection should belong to a single site rather than
+   * Use this when the collection should belong to a single project rather than
    * the whole installation. When set, only requests bearing a matching
-   * `X-Site-Id` header can access it.
+   * `X-Project-Id` header (or its alias `X-Site-Id`) can access it.
+   */
+  projectId?: string;
+
+  /**
+   * Alias for {@link CollectionConfig.projectId}, kept so existing configs keep
+   * working. When both are set, `projectId` wins.
    */
   siteId?: string;
 
   /**
-   * If `true`, this collection is shared across all sites in a multi-tenant
-   * setup and accessible regardless of the `X-Site-Id` header.
+   * If `true`, this collection is shared across all projects in a multi-tenant
+   * setup and accessible regardless of the `X-Project-Id` header.
    *
-   * Use this for content that should stay common across sites, such as shared
-   * taxonomies, reusable assets, or centrally managed reference data.
+   * Use this for content that should stay common across projects, such as
+   * shared taxonomies, reusable assets, or centrally managed reference data.
    */
   shared?: boolean;
 
@@ -739,8 +745,9 @@ export interface CollectionConfig<TDoc extends object = Record<string, unknown>>
 | Option | Description |
 | --- | --- |
 | <code>slug</code> (required) | Unique identifier for this collection.  Dyrected uses the slug for API routes, SDK calls, Admin URLs, and as the underlying database table or collection name. Treat it as part of the long-term data contract rather than a cosmetic label.  Use kebab-case, for example &#96;'blog-posts'&#96;, &#96;'team-members'&#96;, or &#96;'contact-submissions'&#96;. |
-| <code>siteId</code> (optional) | Restricts this collection to one specific site in a multi-tenant setup.  Use this when the collection should belong to a single site rather than the whole installation. When set, only requests bearing a matching &#96;X-Site-Id&#96; header can access it. |
-| <code>shared</code> (optional) | If &#96;true&#96;, this collection is shared across all sites in a multi-tenant setup and accessible regardless of the &#96;X-Site-Id&#96; header.  Use this for content that should stay common across sites, such as shared taxonomies, reusable assets, or centrally managed reference data. |
+| <code>projectId</code> (optional) | Restricts this collection to one specific project in a multi-tenant setup.  Use this when the collection should belong to a single project rather than the whole installation. When set, only requests bearing a matching &#96;X-Project-Id&#96; header (or its alias &#96;X-Site-Id&#96;) can access it. |
+| <code>siteId</code> (optional) | Alias for &#96;CollectionConfig.projectId&#96;, kept so existing configs keep working. When both are set, &#96;projectId&#96; wins. |
+| <code>shared</code> (optional) | If &#96;true&#96;, this collection is shared across all projects in a multi-tenant setup and accessible regardless of the &#96;X-Project-Id&#96; header.  Use this for content that should stay common across projects, such as shared taxonomies, reusable assets, or centrally managed reference data. |
 | <code>labels</code> (optional) | Human-readable names for documents in this collection, shown in the Admin UI.  Use this when the slug is technical or when you want the dashboard to read more naturally. For example, &#96;slug: 'people'&#96; might use &#96;labels: &#123; singular: 'Person', plural: 'People' &#125;&#96;.  See: [Collections labels](https://dyrected.com/docs/model-content/configuration/collections#labels) |
 | <code>auth</code> (optional) | If &#96;true&#96; or an auth config object, this collection is an auth collection. It gains &#96;POST /api/collections/:slug/login&#96; and &#96;POST /api/collections/:slug/logout&#96; endpoints, and documents are expected to have a &#96;password&#96; field.  Turn this on when each document should behave like an account that can log in, hold credentials, and participate in user flows. Typical examples are &#96;users&#96;, &#96;admins&#96;, &#96;members&#96;, or &#96;customers&#96;.  Pass an object when you want to tune built-in account lockout behavior for repeated failed logins.  See: [Authentication overview](https://dyrected.com/docs/editor-experience/editor-accounts) |
 | <code>upload</code> (optional) | If &#96;true&#96; or a config object, this collection supports file uploads. Documents gain file-related fields (&#96;url&#96;, &#96;filename&#96;, &#96;mimeType&#96;, etc.) and the create endpoint accepts &#96;multipart/form-data&#96;.  Turn this on when each document in the collection should represent a stored file, such as an image, PDF, video, or downloadable asset.  See: [Upload overview](https://docs.dyrected.com/docs/self-hosted/model-content/media/overview) |
@@ -885,8 +892,9 @@ export const Customers = defineCollection({
 });
 ```
 
-- `urls.invite`: base URL used to construct invite acceptance links (`${url}?token=<token>`).
+- `urls.invite`: base URL used to construct invite acceptance links (`${url}?inviteToken=<token>`).
 - `urls.resetPassword`: base URL used to construct password reset links (`${url}?token=<token>`).
+- `allowedActionOrigins`: extra origins that a request may name in `resetUrl` or `inviteUrl`, for example `['https://store.myapp.com']`. By default a link may only point at the request's own origin, `admin.adminUrl`, `admin.siteUrl` or an entry in `cors.origins`; any other origin is rejected with `400 INVALID_ACTION_URL`. URLs you set in `urls` are not checked. See [Where emailed links may point](/docs/deployment-and-operations/authentication/operations#where-emailed-links-may-point).
 - `inviteExpiration`: lifetime of the invitation token (e.g. `'7d'`, `'24h'`, or milliseconds).
 - `resetPasswordExpiration`: lifetime of the reset token (e.g. `'1h'`, `'30m'`, or milliseconds).
 - `email.templates`: collection-specific template overrides that take precedence over global templates.
@@ -930,6 +938,10 @@ export const Categories = defineCollection({
 This is handy for reference data most projects need on day one, such as categories, tags, default pages, or demo content you want visible before an editor creates anything.
 
 Seeding only happens while the collection is still empty. Once any document exists, `initialData` no longer applies, so editors can add, edit, or delete records without Dyrected re-seeding them. Treat it as a starting point, not an ongoing sync.
+
+Seeded documents are created the same way an editor's would be. Field defaults apply, `beforeChange` hooks run (so a hook that generates a `slug` works here too), `afterChange` hooks fire, passwords on auth collections are hashed, and in a workflow collection each document starts in the workflow's `initialState`. The one thing that doesn't run is the per-request access check, because the data comes from your config rather than from a user.
+
+You can also seed from a script by calling the collection's `seed` route. See [Updating and seeding globals](/docs/deliver-content/rest-api/overview#updating-and-seeding-globals).
 
 ## `workflow`
 

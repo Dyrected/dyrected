@@ -1,3 +1,5 @@
+"use client";
+
 import { useMediaURL, type UseMediaURLOptions } from "./useMediaURL";
 
 export interface UseAddMediaFromUrlOptions extends UseMediaURLOptions {}
