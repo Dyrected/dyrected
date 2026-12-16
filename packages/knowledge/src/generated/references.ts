@@ -2887,7 +2887,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "hooks",
     "sourcePackage": "@dyrected/core",
     "description": "Minimum HTTP request context passed to every server-side hook and resolver.\n\nThe full Web Standard `Request` is available as `raw` when you need it, but\nmost hooks only need `query` (URL search parameters).",
-    "signature": "export interface HookRequestContext {\n  /** Parsed URL query-string parameters, e.g. `{ page: '2', search: 'hello' }`. */\n  query: Record<string, string>;\n  /** Incoming HTTP headers, lowercased. */\n  headers: Record<string, string>;\n  /** The raw Web Standard `Request` object. Useful for streaming or advanced header inspection. */\n  raw?: Request;\n}",
+    "signature": "export interface HookRequestContext {\n  /** Parsed URL query-string parameters, e.g. `{ page: '2', search: 'hello' }`. */\n  query: Record<string, string>;\n  /** Incoming HTTP headers, lowercased. */\n  headers: Record<string, string>;\n  /** The raw Web Standard `Request` object. Useful for streaming or advanced header inspection. */\n  raw?: Request;\n  /**\n   * `\"local\"` when the call came from server code through `createServerClient`\n   * rather than over HTTP: there are no headers or query string to read. Absent\n   * for HTTP requests.\n   */\n  source?: \"local\";\n}",
     "members": [
       {
         "name": "query",
@@ -2903,6 +2903,11 @@ export const references: readonly ReferenceEntry[] = [
         "name": "raw",
         "signature": "raw?: Request",
         "description": "The raw Web Standard `Request` object. Useful for streaming or advanced header inspection."
+      },
+      {
+        "name": "source",
+        "signature": "source?: \"local\"",
+        "description": "`\"local\"` when the call came from server code through `createServerClient`\nrather than over HTTP: there are no headers or query string to read. Absent\nfor HTTP requests."
       }
     ]
   },
@@ -3140,7 +3145,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export function materializeWorkflowDocument(\n  doc: BaseDocument,\n  workflow: WorkflowConfig,\n  user?: AuthenticatedUser,\n): BaseDocument | null",
+    "signature": "export function materializeWorkflowDocument(\n  doc: BaseDocument,\n  workflow: WorkflowConfig,\n  user?: AuthenticatedUser,\n  /** `includeDrafts` shows the working copy whatever the user's capabilities, for trusted server reads. */\n  options: { includeDrafts?: boolean } = {},\n): BaseDocument | null",
     "members": []
   },
   {

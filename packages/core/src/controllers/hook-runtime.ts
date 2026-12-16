@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { DyrectedContext } from "../app.js";
+import type { DyrectedConfig } from "../types/index.js";
 import { getFunctionRuntime, type FunctionSurface } from "../runtime/function-runtime.js";
 import { executeFieldAfterRead, executeFieldBeforeChange, runCollectionHooks } from "../utils/hooks.js";
 
@@ -28,9 +29,14 @@ export function hookSet(
 }
 
 export function runHooks(c: Context<DyrectedContext>, set: HookSet, args: HookArgs[1], options: HookArgs[2] = {}) {
+  return runHooksWithConfig(c.get("config"), set, args, options);
+}
+
+/** {@link runHooks} for code that has no HTTP context, such as the service layer. */
+export function runHooksWithConfig(config: DyrectedConfig, set: HookSet, args: HookArgs[1], options: HookArgs[2] = {}) {
   return runCollectionHooks(set.hooks, args, {
     ...options,
-    runtime: options.runtime ?? getFunctionRuntime(c.get("config")),
+    runtime: options.runtime ?? getFunctionRuntime(config),
     invocationSurface: `${set.kind}.${set.name}` as FunctionSurface,
     path: options.path ?? `${set.kind}:${set.slug}.hooks.${set.name}`,
     ...(set.kind === "collection" ? { collection: set.slug } : { global: set.slug }),

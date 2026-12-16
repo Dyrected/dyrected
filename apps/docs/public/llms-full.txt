@@ -3051,6 +3051,149 @@ Operational views set their opening order with `sort` too, but in object form ra
 
 ---
 
+## Server API
+
+Canonical URL: https://docs.dyrected.com/docs/cloud/deliver-content/server-api
+
+The Server API lets server code work with your content directly. A seed script, a background job or a server component can create, read, update and delete documents without calling `/api` over the network.
+
+It runs the same access rules and hooks as the [REST API](https://docs.dyrected.com/docs/cloud/deliver-content/rest-api/overview). If your code runs somewhere else, such as a browser or a separate app, use the [typed SDK](https://docs.dyrected.com/docs/cloud/deliver-content/sdk-api/overview) instead.
+
+## Create the client
+
+Use this when your code can import your Dyrected config, which means it runs on the same server as your content. Create the client once, in its own file, and reuse it:
+
+```ts title="server-client.ts"
+
+
+
+export const server = createServerClient(config);
+```
+
+The Server API works on your database directly, so keep this file out of anything that runs in a browser.
+
+## Read some content
+
+Calls are anonymous unless you say otherwise, so your `read` rules apply just as they would to a visitor:
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+```ts title="server/api/latest-posts.get.ts"
+
+
+export default defineEventHandler(async () => {
+  const { docs } = await server.collection("posts").find({ sort: "-createdAt", limit: 3 });
+  return docs;
+});
+```
+
+</Tab>
+<Tab value="Next.js">
+
+```tsx title="app/latest-posts.tsx"
+
+
+export default async function LatestPosts() {
+  const { docs } = await server.collection("posts").find({ sort: "-createdAt", limit: 3 });
+
+  return (
+    <ul>
+      {docs.map((post) => (
+        <li key={post.id}>{post.title}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+</Tab>
+</Tabs>
+
+You should see your three newest posts. If you get `Access denied: read on posts` instead, your collection does not allow anonymous reads, and the next section is what you need.
+
+## Say who the call is for
+
+Every method takes options as its last argument. They decide which access rules apply.
+
+| You pass | What happens | Use it for |
+| --- | --- | --- |
+| nothing | Runs as an anonymous visitor | Public pages |
+| `{ user }` | Runs as that user, with their access rules | Acting for someone who is signed in |
+| `{ overrideAccess: true }` | Skips access rules | Seeds, migrations, scheduled jobs |
+
+To act for a signed-in user, pass the user your server has already verified. It needs `sub` (the user's ID) and `collection`, plus any fields your access rules read, such as `roles`:
+
+```ts
+const user = { sub: "usr_123", collection: "users", roles: ["editor"] };
+
+await server.collection("posts").create({ title: "Hello" }, { user });
+```
+
+Dyrected does not check or look up this user for you, so never build it from data the browser sent.
+
+For your own trusted jobs, skip access rules on purpose:
+
+```ts
+await server.collection("posts").update(postId, { featured: true }, { overrideAccess: true });
+```
+
+`overrideAccess` skips access rules, tenant restrictions and project restrictions, and includes unpublished drafts. Your hooks still run, and password data is still removed from what you get back.
+
+## Methods
+
+Collections:
+
+```ts
+const posts = server.collection("posts");
+
+await posts.find({ where: { featured: { equals: true } }, page: 1, limit: 10, depth: 1 }, options);
+await posts.findOne(id, { depth: 1 }, options);
+await posts.create({ title: "Hello" }, options);
+await posts.update(id, { title: "Hello again" }, options);
+await posts.delete(id, { permanent: false }, options);
+```
+
+`find` also accepts `sort` and `search`, the same as the SDK. `find` fills relationships one level deep by default, and `findOne` does not fill them.
+
+Globals:
+
+```ts
+const settings = server.global("settings");
+
+await settings.get({ depth: 1 }, options);
+await settings.update({ siteName: "Acme" }, options);
+```
+
+Uploads, workflow transitions, password changes and bulk deletes are not part of the Server API yet. Use the SDK or REST API for those.
+
+## Handle errors
+
+A refused or failed lookup throws a `ServiceError`. Its `statusCode` matches what the REST API would answer:
+
+```ts
+
+
+
+try {
+  await server.collection("posts").findOne("missing-id");
+} catch (error) {
+  if (error instanceof ServiceError && error.statusCode === 404) {
+    console.log("No such post");
+  } else {
+    throw error;
+  }
+}
+```
+
+## Things that differ from HTTP
+
+- **Hooks get an empty request.** `req.source` is `"local"`, and `req.headers` and `req.query` are empty. A hook that needs a header should check for this first.
+- **Projects.** If one config serves several projects, pass `projectId` to `createServerClient`, or in the options of a single call.
+- **External identity providers.** If your admin users come from a provider's member list, that collection cannot be used through the Server API.
+
+---
+
 ## Operations
 
 Canonical URL: https://docs.dyrected.com/docs/cloud/deployment-and-operations/authentication/operations
@@ -8848,6 +8991,8 @@ export function materializeWorkflowDocument(
   doc: BaseDocument,
   workflow: WorkflowConfig,
   user?: AuthenticatedUser,
+  /** `includeDrafts` shows the working copy whatever the user's capabilities, for trusted server reads. */
+  options: { includeDrafts?: boolean } = {},
 ): BaseDocument | null
 ```
 
@@ -36895,6 +37040,149 @@ Operational views set their opening order with `sort` too, but in object form ra
 
 ---
 
+## Server API
+
+Canonical URL: https://docs.dyrected.com/docs/self-hosted/deliver-content/server-api
+
+The Server API lets server code work with your content directly. A seed script, a background job or a server component can create, read, update and delete documents without calling `/api` over the network.
+
+It runs the same access rules and hooks as the [REST API](https://docs.dyrected.com/docs/self-hosted/deliver-content/rest-api/overview). If your code runs somewhere else, such as a browser or a separate app, use the [typed SDK](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/overview) instead.
+
+## Create the client
+
+Use this when your code can import your Dyrected config, which means it runs on the same server as your content. Create the client once, in its own file, and reuse it:
+
+```ts title="server-client.ts"
+
+
+
+export const server = createServerClient(config);
+```
+
+The Server API works on your database directly, so keep this file out of anything that runs in a browser.
+
+## Read some content
+
+Calls are anonymous unless you say otherwise, so your `read` rules apply just as they would to a visitor:
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+```ts title="server/api/latest-posts.get.ts"
+
+
+export default defineEventHandler(async () => {
+  const { docs } = await server.collection("posts").find({ sort: "-createdAt", limit: 3 });
+  return docs;
+});
+```
+
+</Tab>
+<Tab value="Next.js">
+
+```tsx title="app/latest-posts.tsx"
+
+
+export default async function LatestPosts() {
+  const { docs } = await server.collection("posts").find({ sort: "-createdAt", limit: 3 });
+
+  return (
+    <ul>
+      {docs.map((post) => (
+        <li key={post.id}>{post.title}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+</Tab>
+</Tabs>
+
+You should see your three newest posts. If you get `Access denied: read on posts` instead, your collection does not allow anonymous reads, and the next section is what you need.
+
+## Say who the call is for
+
+Every method takes options as its last argument. They decide which access rules apply.
+
+| You pass | What happens | Use it for |
+| --- | --- | --- |
+| nothing | Runs as an anonymous visitor | Public pages |
+| `{ user }` | Runs as that user, with their access rules | Acting for someone who is signed in |
+| `{ overrideAccess: true }` | Skips access rules | Seeds, migrations, scheduled jobs |
+
+To act for a signed-in user, pass the user your server has already verified. It needs `sub` (the user's ID) and `collection`, plus any fields your access rules read, such as `roles`:
+
+```ts
+const user = { sub: "usr_123", collection: "users", roles: ["editor"] };
+
+await server.collection("posts").create({ title: "Hello" }, { user });
+```
+
+Dyrected does not check or look up this user for you, so never build it from data the browser sent.
+
+For your own trusted jobs, skip access rules on purpose:
+
+```ts
+await server.collection("posts").update(postId, { featured: true }, { overrideAccess: true });
+```
+
+`overrideAccess` skips access rules, tenant restrictions and project restrictions, and includes unpublished drafts. Your hooks still run, and password data is still removed from what you get back.
+
+## Methods
+
+Collections:
+
+```ts
+const posts = server.collection("posts");
+
+await posts.find({ where: { featured: { equals: true } }, page: 1, limit: 10, depth: 1 }, options);
+await posts.findOne(id, { depth: 1 }, options);
+await posts.create({ title: "Hello" }, options);
+await posts.update(id, { title: "Hello again" }, options);
+await posts.delete(id, { permanent: false }, options);
+```
+
+`find` also accepts `sort` and `search`, the same as the SDK. `find` fills relationships one level deep by default, and `findOne` does not fill them.
+
+Globals:
+
+```ts
+const settings = server.global("settings");
+
+await settings.get({ depth: 1 }, options);
+await settings.update({ siteName: "Acme" }, options);
+```
+
+Uploads, workflow transitions, password changes and bulk deletes are not part of the Server API yet. Use the SDK or REST API for those.
+
+## Handle errors
+
+A refused or failed lookup throws a `ServiceError`. Its `statusCode` matches what the REST API would answer:
+
+```ts
+
+
+
+try {
+  await server.collection("posts").findOne("missing-id");
+} catch (error) {
+  if (error instanceof ServiceError && error.statusCode === 404) {
+    console.log("No such post");
+  } else {
+    throw error;
+  }
+}
+```
+
+## Things that differ from HTTP
+
+- **Hooks get an empty request.** `req.source` is `"local"`, and `req.headers` and `req.query` are empty. A hook that needs a header should check for this first.
+- **Projects.** If one config serves several projects, pass `projectId` to `createServerClient`, or in the options of a single call.
+- **External identity providers.** If your admin users come from a provider's member list, that collection cannot be used through the Server API.
+
+---
+
 ## API Key Strategy
 
 Canonical URL: https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/authentication/__api-key-strategy
@@ -43199,6 +43487,12 @@ export interface HookRequestContext {
   headers: Record<string, string>;
   /** The raw Web Standard `Request` object. Useful for streaming or advanced header inspection. */
   raw?: Request;
+  /**
+   * `"local"` when the call came from server code through `createServerClient`
+   * rather than over HTTP: there are no headers or query string to read. Absent
+   * for HTTP requests.
+   */
+  source?: "local";
 }
 ```
 
@@ -43207,6 +43501,7 @@ export interface HookRequestContext {
 | <code>query</code> (required) | Parsed URL query-string parameters, e.g. &#96;&#123; page: '2', search: 'hello' &#125;&#96;. |
 | <code>headers</code> (required) | Incoming HTTP headers, lowercased. |
 | <code>raw</code> (optional) | The raw Web Standard &#96;Request&#96; object. Useful for streaming or advanced header inspection. |
+| <code>source</code> (optional) | &#96;"local"&#96; when the call came from server code through &#96;createServerClient&#96; rather than over HTTP: there are no headers or query string to read. Absent for HTTP requests. |
 
 ---
 
@@ -50616,6 +50911,8 @@ export function materializeWorkflowDocument(
   doc: BaseDocument,
   workflow: WorkflowConfig,
   user?: AuthenticatedUser,
+  /** `includeDrafts` shows the working copy whatever the user's capabilities, for trusted server reads. */
+  options: { includeDrafts?: boolean } = {},
 ): BaseDocument | null
 ```
 

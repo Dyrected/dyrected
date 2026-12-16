@@ -340,6 +340,8 @@ export function materializeWorkflowDocument(
   doc: BaseDocument,
   workflow: WorkflowConfig,
   user?: AuthenticatedUser,
+  /** `includeDrafts` shows the working copy whatever the user's capabilities, for trusted server reads. */
+  options: { includeDrafts?: boolean } = {},
 ): BaseDocument | null
 ```
 

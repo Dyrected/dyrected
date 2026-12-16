@@ -191,6 +191,8 @@ export function materializeWorkflowDocument(
   doc: BaseDocument,
   workflow: WorkflowConfig,
   user?: AuthenticatedUser,
+  /** `includeDrafts` shows the working copy whatever the user's capabilities, for trusted server reads. */
+  options: { includeDrafts?: boolean } = {},
 ): BaseDocument | null {
   const meta = doc.__workflow as WorkflowMetadata | undefined;
   const publishedState = publishedStateName(workflow);
@@ -215,7 +217,7 @@ export function materializeWorkflowDocument(
 
   const { __published, __workflow, ...working } = doc;
 
-  if (!canViewWorkflowDraft(workflow, user)) {
+  if (!options.includeDrafts && !canViewWorkflowDraft(workflow, user)) {
     if (!__published || typeof __published !== "object") {
       if (meta.state === publishedState) {
         return { ...working, _workflow: publicMetadata(meta) };

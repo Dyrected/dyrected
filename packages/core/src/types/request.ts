@@ -11,6 +11,12 @@ export interface HookRequestContext {
   headers: Record<string, string>;
   /** The raw Web Standard `Request` object. Useful for streaming or advanced header inspection. */
   raw?: Request;
+  /**
+   * `"local"` when the call came from server code through `createServerClient`
+   * rather than over HTTP: there are no headers or query string to read. Absent
+   * for HTTP requests.
+   */
+  source?: "local";
 }
 
 /**

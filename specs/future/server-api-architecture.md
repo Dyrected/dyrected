@@ -1,6 +1,6 @@
 # Server API (in-process data access) — Architecture Spec
 
-**Status:** Proposed / future
+**Status:** Phases 1–3 implemented. Phase 4 (upload, transition, changePassword, deleteMany) not started.
 **Package:** `@dyrected/core` (server-only)
 **Working name:** Server API — `createServerClient(config)`
 
@@ -191,9 +191,11 @@ Working name **Server API / `createServerClient`**, chosen over the original `cr
 
 Final name is not locked; if `createServerClient` is confused with "an SDK used on a server," reconsider `createInProcessClient`.
 
-## Open questions
+## Decisions
 
-1. `siteId` binding — at construction, per call, or both? (Recommendation: both.)
-2. Should the default (no `user`) run as unauthenticated, or should omitting `user` require an explicit `{ overrideAccess: true }` to avoid accidental public-scoped reads in server code?
-3. Do we expose `transition` (workflow) in v1, given jobs are a likely early consumer for scheduled publishing?
-4. Entry-point enforcement: separate `@dyrected/core/server` export, lint rule, or runtime guard?
+1. `projectId` can be bound at construction and overridden per call.
+2. Omitting `user` does not skip access rules. Server code must pass `overrideAccess: true` to do that, so it is never accidental.
+3. Workflow `transition` is not in v1. It is added when scheduled publishing needs it.
+4. The API is `createServerClient`, exported from a separate `@dyrected/core/server` entry point.
+5. Method arguments follow the SDK: `create(data, options)` and `update(id, data, options)`. This replaces the `{ data }` wrapper shown in Step 2, and the per-call option is `projectId`, not `siteId`.
+6. Collections whose members come from an external identity provider are refused.

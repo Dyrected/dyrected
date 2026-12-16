@@ -246,7 +246,8 @@ export function runMultiTenantE2E(
         const own = list.json.docs.find((d: any) => d.title === "Acme own task");
         const crossed = list.json.docs.find((d: any) => d.title === "Acme task on a Globex project");
         expect(own.project).toMatchObject({ name: "Acme Website" });
-        expect(crossed.project ?? null).toBeNull();
+        // The other tenant's record stays as its stored ID: nothing else about it is revealed.
+        expect(crossed.project).toBe(t.globex1.id);
         expect(list.text).not.toContain("Globex Rollout");
 
         const one = await t.call("alice", "GET", `/api/collections/tasks/${t.crossTask.id}?depth=1`);

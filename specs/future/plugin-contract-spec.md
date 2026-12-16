@@ -106,7 +106,7 @@ export default {
 
 The plugin's `config` references those keys (for example `admin.component: "paystack.amountField"`, `addPage({ component: "paystack.payments" })`).
 
-- **React only.** The Admin is React. A Vue app that installs the plugin gets the plugin's UI with no bridge work, because only *the app's own* Vue components go through the Vue-in-React bridge. Plugin authors write React once.
+- **React or Vue.** The Admin is React. A plugin written in React works in both kinds of app with no extra work. A plugin written in Vue wraps its components with the Vue-to-React bridge (`@dyrected/vue/bridge`) and compiles them when the package is built, so the app installing it needs no Vue setup.
 - **Lazy.** The loader is dynamic-imported, so plugin UI code is not in the initial admin bundle.
 - **Typed keys.** The CLI's type generation runs on the *transformed* config, so plugin keys appear in the generated key union automatically.
 
@@ -152,7 +152,31 @@ Two supported ways, in order of preference:
 
 `extendCollection` provenance is recorded, so diagnostics can say "field `taxId` on `orders` was added by plugin `paystack`".
 
-### 4.4 Ordering and dependencies
+### 4.4 Who wins a clash
+
+A clash is the app and a plugin setting the same value, for example a label, an admin option or a field with the same name added through `extendCollection`. Hooks are not a clash: both run (§5).
+
+**The app developer decides, per plugin.** Every plugin accepts a reserved `precedence` option:
+
+```ts
+plugins: [
+  notificationsPlugin({ from: "hello@acme.com" }),        // default: precedence "app"
+  seoPlugin({ precedence: "plugin" }),                     // this plugin's values replace the app's
+]
+```
+
+| `precedence` | On a clash |
+|---|---|
+| `"app"` (default) | The app's value stays. The plugin only fills what the app left unset |
+| `"plugin"` | The plugin's value replaces the app's |
+
+Two rules hold in both modes:
+- **Access rules already set by the app are never replaced.** Installing or configuring a plugin must not widen who can read or write data.
+- Every clash is reported as a diagnostic naming the plugin, the setting and the side that won.
+
+`precedence` is read by `definePlugin`, so plugin authors write no code for it, and `ctx` helpers enforce it. §4.1 still applies: adding a collection or global whose slug already exists is an error in both modes.
+
+### 4.5 Ordering and dependencies
 
 - Plugins apply in array order. `dependsOn` is validated: if `A` depends on `B`, `B` must appear earlier or config load fails with a clear message.
 - `requires.core` and `pluginApi` are checked at load. Mismatch is an error, not a warning.
@@ -247,10 +271,11 @@ To keep "works in Cloud" true for plugins, the contract already requires: a pure
 - Removal leaves data in place. Doctor reports it. Re-adding restores.
 - Conformance suite (Cloud parity spec §6.2): each first-party plugin has cases proving identical behavior in-process and in the isolate runtime.
 
-## 13. Open Questions
+## 13. Decisions
 
-1. **Config order vs app overrides.** Plugins run before the app's own post-processing (proposed) versus Payload's "plugins receive the final config and win". Proposed is friendlier to app overrides. Confirm.
-2. **Should plugins be able to register server endpoints in v1?** Webhooks (Paystack) need them, and they depend on `server-api-architecture.md`. Options: land the plugin contract first and gate `endpoints` behind that spec, or ship first-party webhook routing in core.
-3. **Plugin-owned admin theming.** Do plugins get to add CSS or tokens? Proposed: no, only components. Styling goes through the Admin's tokens.
-4. **Pure `config` vs. needing I/O at install** (for example a plugin that must call a provider once to create a resource). Proposed: install-time setup is an explicit `setup` action (a normal `defineAction`), not part of `config`.
-5. **Vue-authored plugin UI.** Out of scope now. Revisit if a large share of plugin authors are Vue developers.
+1. **Clashes between app and plugin config:** the app developer chooses per plugin with `precedence`, defaulting to the app (§4.4).
+2. **Server endpoints:** plugins register them through `endpoints`, which lands with [HTTP endpoints and webhooks](../../../dyrected-pro/specs/http-endpoints-and-webhooks-spec.md) (M15).
+3. **Theming:** plugins add components only, no CSS or tokens.
+4. **Setup that needs I/O:** an explicit `setup` action (a normal `defineAction`), never part of `config`.
+5. **Vue-authored plugin UI: supported.** The first dogfood plugin ports `thesweetunion` components, which are Vue.
+6. **First plugin:** `@dyrected/plugin-notifications`.

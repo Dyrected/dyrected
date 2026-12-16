@@ -24,6 +24,7 @@ This runtime framing is derived from the July 29, 2026 product-boundary and docs
 - [Pagination](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/pagination): Read documents a page at a time with limit and page, and use the metadata a find returns to move through the results.
 - [Run an action](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/run-action): Call a view action from code — row, bulk, or header — with the typed SDK or plain fetch.
 - [Sort](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/sort): Order the documents a find returns by one field or several, ascending or descending.
+- [Server API](https://docs.dyrected.com/docs/self-hosted/deliver-content/server-api): Read and write content from your own server code, without sending HTTP requests to yourself.
 - [API Key Strategy](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/authentication/__api-key-strategy)
 - [Custom Strategies](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/authentication/__custom-strategies)
 - [Email Verification](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/authentication/__email-verification)
