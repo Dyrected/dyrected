@@ -123,7 +123,7 @@ The SDK holds the token in memory only. Deciding where the token lives between r
 
 ## Use roles in access control
 
-The injected `roles` field is where permissions can live, but Dyrected does not enforce any role meaning on its own. Roles only matter when an access function reads them:
+The injected `roles` field is where permissions can live, but Dyrected does not enforce any role meaning on its own. Roles matter when an access function reads them. The one built-in exception is your admin collection, where [the default rules check for an administrator role](/docs/model-content/content-rules/access-control/collections#the-admin-collection-is-locked-for-you):
 
 ```ts
 export const Orders = defineCollection({
@@ -153,7 +153,7 @@ Dyrected checks these in order and uses the first match:
 2. The collection named by `adminAuth.collectionSlug`, if it exists.
 3. The first collection that has `auth` enabled.
 
-Rule 3 is a fallback, not a recommendation. If your only auth collection is `customers`, Dyrected treats it as the dashboard collection, and your customers become dashboard users. Define `__admins` explicitly whenever you add an application-user auth collection.
+Rule 3 is a fallback, not a recommendation. If your only auth collection is `customers`, Dyrected treats it as the dashboard collection, and your customers become dashboard users. It also [locks that collection](/docs/model-content/content-rules/access-control/collections#the-admin-collection-is-locked-for-you), so customers cannot sign up to it. Define `__admins` explicitly whenever you add an application-user auth collection.
 
 ### What happens with no auth collection
 

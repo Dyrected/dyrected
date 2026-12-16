@@ -375,10 +375,10 @@ Field rules also drive the admin panel, hiding or locking fields in the edit for
 
 ## Default access
 
-If you do not set a rule for an operation, that operation is **open**. A collection with no `access` block can be read, created, updated, and deleted by anyone who can reach the API.
+If you do not set a rule for an operation on a content collection, that operation is **open**. A collection with no `access` block can be read, created, updated, and deleted by anyone who can reach the API. Your admin collection is the exception: [Dyrected locks it for you](/docs/model-content/content-rules/access-control/collections#the-admin-collection-is-locked-for-you).
 
 <Warning>
-Access is open by default, not locked down. Set explicit rules on anything that holds data you would not publish publicly, and treat a missing rule as "public" while you review your config. To turn an operation off entirely, set it to `false` rather than omitting it.
+Apart from the admin collection, access is open by default, not locked down. Set explicit rules on anything that holds data you would not publish publicly, and treat a missing rule as "public" while you review your config. To turn an operation off entirely, set it to `false` rather than omitting it.
 </Warning>
 
 A good habit is to start each collection closed and open up only what an operation needs:

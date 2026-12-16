@@ -5621,6 +5621,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/model-content/content-rules/access-control/collections#example-22",
+    "page": "/model-content/content-rules/access-control/collections",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/model-content/content-rules/access-control/fields#example-1",
     "page": "/model-content/content-rules/access-control/fields",
     "language": "ts",

@@ -1,5 +1,14 @@
 # dyrected
 
+## 2.28.0
+
+### Patch Changes
+
+- Updated dependencies [42b601a]
+- Updated dependencies [2c4b7b9]
+  - @dyrected/core@2.28.0
+  - @dyrected/sdk@2.28.0
+
 ## 2.27.1
 
 ### Patch Changes

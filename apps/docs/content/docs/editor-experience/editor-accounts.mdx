@@ -224,7 +224,7 @@ The SDK holds the token in memory only. Deciding where the token lives between r
 
 ## Use roles in access control
 
-The injected `roles` field is where permissions can live, but Dyrected does not enforce any role meaning on its own. Roles only matter when an access function reads them:
+The injected `roles` field is where permissions can live, but Dyrected does not enforce any role meaning on its own. Roles matter when an access function reads them. The one built-in exception is your admin collection, where [the default rules check for an administrator role](/docs/model-content/content-rules/access-control/collections#the-admin-collection-is-locked-for-you):
 
 ```ts
 export const Orders = defineCollection({

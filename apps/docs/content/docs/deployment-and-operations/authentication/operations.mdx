@@ -306,7 +306,7 @@ export const Users = defineCollection({
 With this setup any signed-in user can invite a teammate, but only an administrator's `roles` value is saved. An editor's invite still goes out, and the new account gets no admin role.
 
 <Note>
-A collection with no `access` rules stays open, like every other collection. If you have editors, add the rules above before you let them invite people.
+If `users` is your admin collection and you declare no `access.create` rule, [only administrators can invite](/docs/model-content/content-rules/access-control/collections#the-admin-collection-is-locked-for-you). On any other auth collection, a missing rule leaves the operation open, so add your rules before you let people invite.
 </Note>
 
 ### Pre-created and pending accounts

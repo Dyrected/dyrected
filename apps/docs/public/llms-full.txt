@@ -3357,7 +3357,7 @@ export const Users = defineCollection({
 With this setup any signed-in user can invite a teammate, but only an administrator's `roles` value is saved. An editor's invite still goes out, and the new account gets no admin role.
 
 <Note>
-A collection with no `access` rules stays open, like every other collection. If you have editors, add the rules above before you let them invite people.
+If `users` is your admin collection and you declare no `access.create` rule, [only administrators can invite](https://docs.dyrected.com/docs/cloud/model-content/content-rules/access-control/collections#the-admin-collection-is-locked-for-you). On any other auth collection, a missing rule leaves the operation open, so add your rules before you let people invite.
 </Note>
 
 ### Pre-created and pending accounts
@@ -22841,13 +22841,48 @@ export const Invoices = defineCollection({
 
 ## Default access
 
-Any operation without a rule is **open**. A collection with no `access` block at all can be read, created, updated, and deleted by anyone who can reach the API.
+On your content collections, any operation without a rule is **open**. A collection with no `access` block at all can be read, created, updated, and deleted by anyone who can reach the API. The one exception is your [admin collection](#the-admin-collection-is-locked-for-you).
 
 <Warning>
-Access is open by default. Set explicit rules on every collection that holds data you would not publish publicly. To turn an operation off entirely, set it to `false` rather than omitting it.
+Apart from the admin collection, access is open by default. Set explicit rules on every collection that holds data you would not publish publicly. To turn an operation off entirely, set it to `false` rather than omitting it.
 </Warning>
 
-Dyrected tells you when this applies to you. When the app starts, it logs one warning that lists every collection and global with no `access` block, and every auth collection with no `read` rule (an open auth collection lets anyone list its accounts). Writing any `access` block, even `{ read: true }`, counts as a decision and silences the warning for that collection. The `dyrected init` starter already does this: it makes `__admins` administrator-only, lets the public read `pages`, `posts` and `media`, and limits writes to signed-in users.
+Dyrected tells you when this applies to you. When the app starts, it logs one warning that lists every collection and global with no `access` block, and every auth collection with no `read` rule (an open auth collection lets anyone list its accounts). Your admin collection does not appear, because it is already locked. Writing any `access` block, even `{ read: true }`, counts as a decision and silences the warning for that collection. The `dyrected init` starter already does this: it makes `__admins` administrator-only, lets the public read `pages`, `posts` and `media`, and limits writes to signed-in users.
+
+### The admin collection is locked for you
+
+The admin collection holds the accounts that sign in to your dashboard, so Dyrected never leaves it open by omission. It is usually `__admins`; see [how Dyrected picks it](https://docs.dyrected.com/docs/cloud/editor-experience/editor-accounts#how-dyrected-picks-the-dashboard-collection). For each operation you leave without a rule, this applies:
+
+| Who is calling | `read` | `create` | `update` | `delete` |
+|---|---|---|---|---|
+| An administrator in this collection | All accounts | Yes | All accounts | Yes |
+| Anyone else in this collection | Own account | No | Own account | No |
+| Signed out, or from another collection | No | No | No | No |
+
+An administrator is a user with the `admin`, `super_admin`, `superadmin`, or `owner` role, or the role you name in `auth.adminRole`. Users editing their own account still cannot change their own `roles` or `status`.
+
+A rule you write replaces the default for that operation only. If you set `read` and nothing else, `create`, `update`, and `delete` stay locked.
+
+If an identity provider supplies the members (`adminAuth.providers[].members`), only administrators can manage them by default, including their own record.
+
+#### Check this when you upgrade
+
+Before version 2.28.0 this collection was open like any other. Two setups may behave differently now:
+
+- **Public pages show details from an admin account**, such as a post's author name. Signed-out visitors now receive only the account's ID. Keep public author profiles in a separate collection such as `authors`. Setting `read: true` on the admin collection would also publish every account's email address and roles.
+- **Your only auth collection is for customers.** Dyrected treats it as the admin collection, so public sign-up is now refused. Add an `__admins` collection next to it:
+
+```ts
+
+
+export const Admins = defineCollection({
+  slug: "__admins",
+  auth: true,
+  fields: [],
+});
+```
+
+Your customer collection stops being the admin collection, which also means it is no longer locked for you. Give it its own `access` rules.
 
 ## Related pages
 
@@ -23279,10 +23314,10 @@ Field rules also drive the admin panel, hiding or locking fields in the edit for
 
 ## Default access
 
-If you do not set a rule for an operation, that operation is **open**. A collection with no `access` block can be read, created, updated, and deleted by anyone who can reach the API.
+If you do not set a rule for an operation on a content collection, that operation is **open**. A collection with no `access` block can be read, created, updated, and deleted by anyone who can reach the API. Your admin collection is the exception: [Dyrected locks it for you](https://docs.dyrected.com/docs/cloud/model-content/content-rules/access-control/collections#the-admin-collection-is-locked-for-you).
 
 <Warning>
-Access is open by default, not locked down. Set explicit rules on anything that holds data you would not publish publicly, and treat a missing rule as "public" while you review your config. To turn an operation off entirely, set it to `false` rather than omitting it.
+Apart from the admin collection, access is open by default, not locked down. Set explicit rules on anything that holds data you would not publish publicly, and treat a missing rule as "public" while you review your config. To turn an operation off entirely, set it to `false` rather than omitting it.
 </Warning>
 
 A good habit is to start each collection closed and open up only what an operation needs:
@@ -31445,6 +31480,18 @@ Canonical URL: https://docs.dyrected.com/docs/cloud/start-here/changelog
 
 Release notes and version history across all Dyrected packages.
 
+## v2.28.0
+
+- Security, behaviour change: the admin auth collection is now locked by default. Before, a collection with no `access` rules could be listed, and admins created, edited and deleted, without signing in.
+
+  For each operation with no rule, administrators are allowed, other users of the collection can only read and update their own record, and everyone else is refused. Rules you declare are unchanged.
+
+  Check these if you relied on the old default: a public page that shows fields from the admin collection (for example a post's author name) now receives only the ID, public sign-up into the collection used for admins is refused, and non-admins can no longer invite users into it. Declare `access.read` or `access.create` on that collection to allow them. (`@dyrected/core`)
+
+- Security: members held by an external identity provider could be listed, read, created, updated and deleted without signing in. These requests now need a signed-in user who is allowed by the admin collection's `access` rules, or, where no rule is declared, who is an administrator of that collection. (`@dyrected/core`)
+
+---
+
 ## v2.27.1
 
 - Add `webpackIgnore` and `turbopackIgnore` magic comments to the dynamic `import(objectUrl)` in `loadRemoteComponents` so Next.js 16 Turbopack and Webpack builds do not try to statically resolve the runtime Blob URL.
@@ -32538,27 +32585,6 @@ Release notes and version history across all Dyrected packages.
   - **Interactive Relationship Badge Links (`DetailRelationshipLink`)**: Relationship and author fields in Detail Views now render interactive linked badges featuring avatar images or initial icons, document titles, and direct navigation links to the target record. If received as an unpopulated ID string, the component automatically resolves the record title and avatar asynchronously.
   - **Tag and Array Badge Rendering**: Array fields, multiSelect lists, and JSON string arrays (such as `Tags: ["insights", "operations"]`) now automatically parse and render individual badge pills with support for `badgeColors` palettes, avoiding raw JSON string outputs.
   - **Comprehensive Detail Reference & Type Definitions**: Added complete JSDoc annotations and automated contract generation in `@dyrected/knowledge` for all 9 Detail View helper functions (`displayField`, `displaySection`, `displayTabs`, `displayTab`, `displayGrid`, `displayRepeat`, `displayComputed`, `displayText`, `displayDivider`, `displayCustom`) and their configuration options. (`@dyrected/admin`, `@dyrected/core`)
-
----
-
-## v2.8.0
-
-  - **Detail View System**:
-    - Added read-only Detail View pages and configurable layout renderers for collections (`/collections/:slug/:id`) and globals (`/globals/:slug`).
-    - Added layout configuration helpers in `@dyrected/core`: `defineDetailView`, `defineSection`, `defineFieldCard`, `defineRepeatCard`, `defineTab`, `defineTabs`, `defineComputedCard`, `defineDivider`, `defineInfoText`, and `defineFieldGrid`.
-    - Added support for dynamic conditional visibility on detail cards, sections, and tabs using boolean values or JEXL expressions evaluated against `{ doc, user }`.
-    - Added type-aware formatters and display variants including currency, percentages, progress bars, star ratings, tags, avatars, color swatches, and relations.
-    - Added custom component slot support for detail views in both React and Vue runtimes.
-
-  - **Collection Aggregations System**:
-    - Added `POST /api/collections/:slug/aggregate` endpoint to `@dyrected/core` and integrated it into the OpenAPI specification generator.
-    - Added collection `aggregate()` method to `@dyrected/sdk`.
-    - Implemented database aggregation queries across all adapters: `@dyrected/db-postgres`, `@dyrected/db-mysql` (with `IF()` conditional aggregation), `@dyrected/db-mongodb`, and `@dyrected/db-sqlite`.
-    - Added comprehensive security checks and access control gates for collection aggregations.
-
-  - **Knowledge & Documentation Runtime**:
-    - Added runtime-aware documentation manifest generator in `@dyrected/knowledge`.
-    - Synchronized OpenAPI endpoints, recipes, and LLM reference indexes.
 
 ---
 
@@ -37795,7 +37821,7 @@ export const Users = defineCollection({
 With this setup any signed-in user can invite a teammate, but only an administrator's `roles` value is saved. An editor's invite still goes out, and the new account gets no admin role.
 
 <Note>
-A collection with no `access` rules stays open, like every other collection. If you have editors, add the rules above before you let them invite people.
+If `users` is your admin collection and you declare no `access.create` rule, [only administrators can invite](https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/collections#the-admin-collection-is-locked-for-you). On any other auth collection, a missing rule leaves the operation open, so add your rules before you let people invite.
 </Note>
 
 ### Pre-created and pending accounts
@@ -38071,7 +38097,7 @@ The SDK holds the token in memory only. Deciding where the token lives between r
 
 ## Use roles in access control
 
-The injected `roles` field is where permissions can live, but Dyrected does not enforce any role meaning on its own. Roles only matter when an access function reads them:
+The injected `roles` field is where permissions can live, but Dyrected does not enforce any role meaning on its own. Roles matter when an access function reads them. The one built-in exception is your admin collection, where [the default rules check for an administrator role](https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/collections#the-admin-collection-is-locked-for-you):
 
 ```ts
 export const Orders = defineCollection({
@@ -38101,7 +38127,7 @@ Dyrected checks these in order and uses the first match:
 2. The collection named by `adminAuth.collectionSlug`, if it exists.
 3. The first collection that has `auth` enabled.
 
-Rule 3 is a fallback, not a recommendation. If your only auth collection is `customers`, Dyrected treats it as the dashboard collection, and your customers become dashboard users. Define `__admins` explicitly whenever you add an application-user auth collection.
+Rule 3 is a fallback, not a recommendation. If your only auth collection is `customers`, Dyrected treats it as the dashboard collection, and your customers become dashboard users. It also [locks that collection](https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/collections#the-admin-collection-is-locked-for-you), so customers cannot sign up to it. Define `__admins` explicitly whenever you add an application-user auth collection.
 
 ### What happens with no auth collection
 
@@ -60146,13 +60172,48 @@ export const Invoices = defineCollection({
 
 ## Default access
 
-Any operation without a rule is **open**. A collection with no `access` block at all can be read, created, updated, and deleted by anyone who can reach the API.
+On your content collections, any operation without a rule is **open**. A collection with no `access` block at all can be read, created, updated, and deleted by anyone who can reach the API. The one exception is your [admin collection](#the-admin-collection-is-locked-for-you).
 
 <Warning>
-Access is open by default. Set explicit rules on every collection that holds data you would not publish publicly. To turn an operation off entirely, set it to `false` rather than omitting it.
+Apart from the admin collection, access is open by default. Set explicit rules on every collection that holds data you would not publish publicly. To turn an operation off entirely, set it to `false` rather than omitting it.
 </Warning>
 
-Dyrected tells you when this applies to you. When the app starts, it logs one warning that lists every collection and global with no `access` block, and every auth collection with no `read` rule (an open auth collection lets anyone list its accounts). Writing any `access` block, even `{ read: true }`, counts as a decision and silences the warning for that collection. The `dyrected init` starter already does this: it makes `__admins` administrator-only, lets the public read `pages`, `posts` and `media`, and limits writes to signed-in users.
+Dyrected tells you when this applies to you. When the app starts, it logs one warning that lists every collection and global with no `access` block, and every auth collection with no `read` rule (an open auth collection lets anyone list its accounts). Your admin collection does not appear, because it is already locked. Writing any `access` block, even `{ read: true }`, counts as a decision and silences the warning for that collection. The `dyrected init` starter already does this: it makes `__admins` administrator-only, lets the public read `pages`, `posts` and `media`, and limits writes to signed-in users.
+
+### The admin collection is locked for you
+
+The admin collection holds the accounts that sign in to your dashboard, so Dyrected never leaves it open by omission. It is usually `__admins`; see [how Dyrected picks it](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/authentication/overview#how-dyrected-picks-the-dashboard-collection). For each operation you leave without a rule, this applies:
+
+| Who is calling | `read` | `create` | `update` | `delete` |
+|---|---|---|---|---|
+| An administrator in this collection | All accounts | Yes | All accounts | Yes |
+| Anyone else in this collection | Own account | No | Own account | No |
+| Signed out, or from another collection | No | No | No | No |
+
+An administrator is a user with the `admin`, `super_admin`, `superadmin`, or `owner` role, or the role you name in `auth.adminRole`. Users editing their own account still cannot change their own `roles` or `status`.
+
+A rule you write replaces the default for that operation only. If you set `read` and nothing else, `create`, `update`, and `delete` stay locked.
+
+If an identity provider supplies the members (`adminAuth.providers[].members`), only administrators can manage them by default, including their own record.
+
+#### Check this when you upgrade
+
+Before version 2.28.0 this collection was open like any other. Two setups may behave differently now:
+
+- **Public pages show details from an admin account**, such as a post's author name. Signed-out visitors now receive only the account's ID. Keep public author profiles in a separate collection such as `authors`. Setting `read: true` on the admin collection would also publish every account's email address and roles.
+- **Your only auth collection is for customers.** Dyrected treats it as the admin collection, so public sign-up is now refused. Add an `__admins` collection next to it:
+
+```ts
+
+
+export const Admins = defineCollection({
+  slug: "__admins",
+  auth: true,
+  fields: [],
+});
+```
+
+Your customer collection stops being the admin collection, which also means it is no longer locked for you. Give it its own `access` rules.
 
 ## Related pages
 
@@ -60656,10 +60717,10 @@ Field rules also drive the admin panel, hiding or locking fields in the edit for
 
 ## Default access
 
-If you do not set a rule for an operation, that operation is **open**. A collection with no `access` block can be read, created, updated, and deleted by anyone who can reach the API.
+If you do not set a rule for an operation on a content collection, that operation is **open**. A collection with no `access` block can be read, created, updated, and deleted by anyone who can reach the API. Your admin collection is the exception: [Dyrected locks it for you](https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/collections#the-admin-collection-is-locked-for-you).
 
 <Warning>
-Access is open by default, not locked down. Set explicit rules on anything that holds data you would not publish publicly, and treat a missing rule as "public" while you review your config. To turn an operation off entirely, set it to `false` rather than omitting it.
+Apart from the admin collection, access is open by default, not locked down. Set explicit rules on anything that holds data you would not publish publicly, and treat a missing rule as "public" while you review your config. To turn an operation off entirely, set it to `false` rather than omitting it.
 </Warning>
 
 A good habit is to start each collection closed and open up only what an operation needs:
@@ -67722,6 +67783,18 @@ Canonical URL: https://docs.dyrected.com/docs/self-hosted/start-here/changelog
 
 Release notes and version history across all Dyrected packages.
 
+## v2.28.0
+
+- Security, behaviour change: the admin auth collection is now locked by default. Before, a collection with no `access` rules could be listed, and admins created, edited and deleted, without signing in.
+
+  For each operation with no rule, administrators are allowed, other users of the collection can only read and update their own record, and everyone else is refused. Rules you declare are unchanged.
+
+  Check these if you relied on the old default: a public page that shows fields from the admin collection (for example a post's author name) now receives only the ID, public sign-up into the collection used for admins is refused, and non-admins can no longer invite users into it. Declare `access.read` or `access.create` on that collection to allow them. (`@dyrected/core`)
+
+- Security: members held by an external identity provider could be listed, read, created, updated and deleted without signing in. These requests now need a signed-in user who is allowed by the admin collection's `access` rules, or, where no rule is declared, who is an administrator of that collection. (`@dyrected/core`)
+
+---
+
 ## v2.27.1
 
 - Add `webpackIgnore` and `turbopackIgnore` magic comments to the dynamic `import(objectUrl)` in `loadRemoteComponents` so Next.js 16 Turbopack and Webpack builds do not try to statically resolve the runtime Blob URL.
@@ -68815,27 +68888,6 @@ Release notes and version history across all Dyrected packages.
   - **Interactive Relationship Badge Links (`DetailRelationshipLink`)**: Relationship and author fields in Detail Views now render interactive linked badges featuring avatar images or initial icons, document titles, and direct navigation links to the target record. If received as an unpopulated ID string, the component automatically resolves the record title and avatar asynchronously.
   - **Tag and Array Badge Rendering**: Array fields, multiSelect lists, and JSON string arrays (such as `Tags: ["insights", "operations"]`) now automatically parse and render individual badge pills with support for `badgeColors` palettes, avoiding raw JSON string outputs.
   - **Comprehensive Detail Reference & Type Definitions**: Added complete JSDoc annotations and automated contract generation in `@dyrected/knowledge` for all 9 Detail View helper functions (`displayField`, `displaySection`, `displayTabs`, `displayTab`, `displayGrid`, `displayRepeat`, `displayComputed`, `displayText`, `displayDivider`, `displayCustom`) and their configuration options. (`@dyrected/admin`, `@dyrected/core`)
-
----
-
-## v2.8.0
-
-  - **Detail View System**:
-    - Added read-only Detail View pages and configurable layout renderers for collections (`/collections/:slug/:id`) and globals (`/globals/:slug`).
-    - Added layout configuration helpers in `@dyrected/core`: `defineDetailView`, `defineSection`, `defineFieldCard`, `defineRepeatCard`, `defineTab`, `defineTabs`, `defineComputedCard`, `defineDivider`, `defineInfoText`, and `defineFieldGrid`.
-    - Added support for dynamic conditional visibility on detail cards, sections, and tabs using boolean values or JEXL expressions evaluated against `{ doc, user }`.
-    - Added type-aware formatters and display variants including currency, percentages, progress bars, star ratings, tags, avatars, color swatches, and relations.
-    - Added custom component slot support for detail views in both React and Vue runtimes.
-
-  - **Collection Aggregations System**:
-    - Added `POST /api/collections/:slug/aggregate` endpoint to `@dyrected/core` and integrated it into the OpenAPI specification generator.
-    - Added collection `aggregate()` method to `@dyrected/sdk`.
-    - Implemented database aggregation queries across all adapters: `@dyrected/db-postgres`, `@dyrected/db-mysql` (with `IF()` conditional aggregation), `@dyrected/db-mongodb`, and `@dyrected/db-sqlite`.
-    - Added comprehensive security checks and access control gates for collection aggregations.
-
-  - **Knowledge & Documentation Runtime**:
-    - Added runtime-aware documentation manifest generator in `@dyrected/knowledge`.
-    - Synchronized OpenAPI endpoints, recipes, and LLM reference indexes.
 
 ---
 
