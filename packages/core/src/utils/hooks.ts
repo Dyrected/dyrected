@@ -11,6 +11,12 @@ import type {
 import jexl from "jexl";
 import { sanitizeRichText } from "./rich-text-sanitizer.js";
 import {
+  defaultFunctionRuntime,
+  type FunctionRef,
+  type FunctionRuntime,
+  type FunctionSurface,
+} from "../runtime/function-runtime.js";
+import {
   assertValidDeclarativeHookExpression,
   assertValidDeclarativeHookResult,
 } from "./declarative-hooks.js";
@@ -20,7 +26,7 @@ import {
 // parameter contravariance would otherwise prevent specific hook types
 // (CollectionBeforeChangeHook, etc.) from being assigned here.
 type AnyHookFn = (args: any) => any;
-type AnyHook = AnyHookFn | DeclarativeHookExpression;
+type AnyHook = AnyHookFn | DeclarativeHookExpression | FunctionRef;
 
 type AnyFieldBeforeChangeHook = FieldBeforeChangeHook<
   unknown,
@@ -65,8 +71,15 @@ export async function runCollectionHooks(
       | "global.afterRead"
       | "global.beforeChange";
     path?: string;
+    /** Where the functions run. Defaults to calling them in-process. */
+    runtime?: FunctionRuntime;
+    /** Which lifecycle point this is, for runtimes that apply per-surface budgets. Defaults to `surface`. */
+    invocationSurface?: FunctionSurface;
+    collection?: string;
+    global?: string;
   } = {},
 ): Promise<any> {
+  const runtime = options.runtime ?? defaultFunctionRuntime;
   if (!hooks || hooks.length === 0) {
     return args.data ?? args.doc ?? args.query ?? undefined;
   }
@@ -100,7 +113,13 @@ export async function runCollectionHooks(
               }
               return jexl.eval(hook, hookArgs);
             })()
-          : await hook(hookArgs);
+          : await runtime.invoke(hook, [hookArgs], {
+              surface: options.invocationSurface ?? options.surface ?? "collection.beforeChange",
+              path: options.path,
+              collection: options.collection,
+              global: options.global,
+              operation: typeof args.operation === "string" ? args.operation : undefined,
+            });
 
       if (result !== undefined) {
         if (typeof hook === "string" && options.surface) {
@@ -159,6 +178,7 @@ export async function executeFieldBeforeChange(
   db?: unknown,
   pathPrefix = "",
   scope?: FieldHookScope,
+  runtime: FunctionRuntime = defaultFunctionRuntime,
 ): Promise<Record<string, unknown>> {
   if (!data || typeof data !== "object") return data;
 
@@ -178,6 +198,7 @@ export async function executeFieldBeforeChange(
           db,
           pathPrefix,
           scope,
+          runtime,
         ),
       );
       continue;
@@ -225,7 +246,10 @@ export async function executeFieldBeforeChange(
                 );
                 return jexl.eval(hook, hookArgs);
               })()
-            : await (hook as unknown as AnyFieldBeforeChangeHook)(hookArgs);
+            : await runtime.invoke(hook as unknown as AnyFieldBeforeChangeHook, [hookArgs], {
+                surface: "field.beforeChange",
+                path: fieldPath,
+              });
       }
       result[field.name] = updatedValue;
     }
@@ -241,6 +265,7 @@ export async function executeFieldBeforeChange(
           db,
           fieldPath,
           scope,
+          runtime,
         );
       } else if (
         field.type === "array" &&
@@ -262,6 +287,7 @@ export async function executeFieldBeforeChange(
               db,
               fieldPath,
               scope,
+              runtime,
             ),
           );
         }
@@ -290,6 +316,7 @@ export async function executeFieldBeforeChange(
                 db,
                 fieldPath,
                 scope,
+                runtime,
               ),
             );
           } else {
@@ -316,6 +343,8 @@ export async function executeFieldAfterRead(
   user: unknown,
   db?: unknown,
   scope?: FieldHookScope,
+  runtime: FunctionRuntime = defaultFunctionRuntime,
+  pathPrefix = "",
 ): Promise<Record<string, unknown>> {
   if (!doc || typeof doc !== "object") return doc;
 
@@ -323,6 +352,7 @@ export async function executeFieldAfterRead(
 
   for (const field of fields) {
     if (!field.name) continue;
+    const fieldPath = pathPrefix ? `${pathPrefix}.${field.name}` : field.name;
 
     const value = result[field.name];
 
@@ -340,7 +370,10 @@ export async function executeFieldAfterRead(
           db: db as ReadonlyDatabaseAdapter,
           collection: scope?.collection,
         };
-        updatedValue = await typedHook(hookArgs);
+        updatedValue = await runtime.invoke(typedHook, [hookArgs], {
+          surface: "field.afterRead",
+          path: fieldPath,
+        });
       }
       result[field.name] = updatedValue;
     }
@@ -354,6 +387,8 @@ export async function executeFieldAfterRead(
           user,
           db,
           scope,
+          runtime,
+          fieldPath,
         );
       } else if (
         field.type === "array" &&
@@ -369,6 +404,8 @@ export async function executeFieldAfterRead(
               user,
               db,
               scope,
+              runtime,
+              fieldPath,
             ),
           );
         }
@@ -392,6 +429,8 @@ export async function executeFieldAfterRead(
                 user,
                 db,
                 scope,
+                runtime,
+                fieldPath,
               ),
             );
           } else {
