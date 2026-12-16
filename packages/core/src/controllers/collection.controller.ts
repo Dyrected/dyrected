@@ -1,17 +1,15 @@
 import type { Context } from "hono";
-import type { ActionConfig, AuthenticatedUser, BaseDocument, CollectionConfig, DatabaseAdapter } from "../types/index.js";
+import type { ActionConfig, CollectionConfig } from "../types/index.js";
 import type { DyrectedContext } from "../app.js";
 import type { HookRequestContext } from "../types/request.js";
 import { CollectionService, type RequestScope } from "../services/collection.service.js";
 import { ServiceError } from "../services/errors.js";
-import { DefaultsService } from "../services/defaults.service.js";
 import { AuditService } from "../services/audit.service.js";
 import { hashPassword, verifyPassword } from "../auth/password.js";
 import { revokeAllAuthSessions } from "../auth/sessions.js";
 import { getFunctionRuntime, isFunctionRef } from "../runtime/function-runtime.js";
 import { hookSet, runFieldAfterRead, runFieldBeforeChange, runHooks } from "./hook-runtime.js";
 import { createReadonlyDb } from "../utils/readonly-db.js";
-import { assertImmutableFieldsUnchanged, normalizeMoneyFields } from "../utils/field-integrity.js";
 import {
   validateUpload,
   generateUniqueUploadFilename,
@@ -24,7 +22,6 @@ import { resolveAllCollectionViews } from "../utils/navigation.js";
 import {
   applyFieldReadAccess,
   applyFieldWriteAccess,
-  droppedFieldNames,
   mergeWhereConstraint,
   resolveBooleanAccess,
   setIgnoredFieldsHeader,
@@ -37,10 +34,7 @@ import { generateDocumentId } from "../utils/id.js";
 import { TRASH_COLLECTION, getTrashEntryId, resolveDocumentTitle, resolveTrashConfig } from "../trash.js";
 import {
   WORKFLOW_HISTORY_COLLECTION,
-  createWorkflowDocument,
-  initializeWorkflowDocument,
   materializeWorkflowDocument,
-  saveWorkflowDraft,
   transitionWorkflow,
 } from "../workflows.js";
 import { getRequestLogger } from "../observability.js";
@@ -51,7 +45,6 @@ import { invalidWhereBody, parseRequestWhere } from "../utils/request-where.js";
 import { stripAuthSecrets } from "../utils/auth-secrets.js";
 import {
   applyTenantOnCreate as applyTenantPolicyOnCreate,
-  checkTenantOnUpdate as checkTenantPolicyOnUpdate,
   resolveTenantPolicy,
   type TenantWriteResult,
 } from "../utils/multi-tenant.js";
@@ -65,6 +58,15 @@ export class CollectionController {
     this.service = new CollectionService(collection);
   }
 
+  /** {@link requestScope} plus what writes need. Call only after `checkTenantAccess`. */
+  private writeScope(c: Context<DyrectedContext>): RequestScope {
+    return {
+      ...this.requestScope(c),
+      projectId: resolveAuthorizedSiteId(c),
+      selectedTenant: readTenantIdHeader(c.req),
+    };
+  }
+
   private requestScope(c: Context<DyrectedContext>): RequestScope {
     return {
       config: c.get("config"),
@@ -76,9 +78,9 @@ export class CollectionController {
   }
 
   /** Sends a service result as JSON, and a refusal as the status and body it carries. */
-  private async respond(c: Context<DyrectedContext>, run: () => Promise<unknown>) {
+  private async respond(c: Context<DyrectedContext>, run: () => Promise<unknown>, status: 200 | 201 = 200) {
     try {
-      return c.json((await run()) as any);
+      return c.json((await run()) as any, status);
     } catch (error) {
       if (error instanceof ServiceError) return c.json(error.body, error.statusCode as any);
       throw error;
@@ -327,7 +329,7 @@ export class CollectionController {
               msg: "Auto-seeding collection from config.initialData",
               collection: this.collection.slug,
             });
-            await this.seedDocuments(c, rows);
+            await this.service.seed(rows, this.writeScope(c));
           },
         },
       ),
@@ -421,7 +423,6 @@ export class CollectionController {
       );
     }
 
-    const readonlyDb = createReadonlyDb(db);
     const contentType = c.req.header("Content-Type") || "";
 
     if (contentType.toLowerCase().includes("multipart/form-data")) {
@@ -429,169 +430,7 @@ export class CollectionController {
     }
 
     const body = await c.req.json();
-    const user = c.get("user");
-    const now = new Date().toISOString();
-
-    let data = {
-      ...body,
-      createdAt: now,
-      updatedAt: now,
-      createdBy: user?.sub ?? null,
-      updatedBy: user?.sub ?? null,
-    };
-
-    data = DefaultsService.apply(this.collection.fields, data);
-    data = normalizeMoneyFields(this.collection.fields, data);
-
-    // Stamp (or reject) the owning tenant before access rules run, so a rule
-    // like `data.tenantId === user.tenantId` sees the final value.
-    const tenantStamp = this.applyTenantOnCreate(c, data);
-    if (!tenantStamp.ok) {
-      return c.json({ error: true, message: tenantStamp.message }, tenantStamp.status);
-    }
-    data = tenantStamp.data as typeof data;
-
-    if (this.collection.workflow) {
-      data = initializeWorkflowDocument(data, this.collection.workflow);
-    }
-
-    const createAccess = await this.evaluateAccess(c, "create", { data });
-    if (!createAccess.allowed) {
-      return c.json(
-        {
-          error: true,
-          message: `Access denied: create on ${this.collection.slug}`,
-        },
-        403,
-      );
-    }
-
-    if (this.collection.auth && data.password) {
-      data.password = await hashPassword(data.password);
-    }
-
-    data = await applyFieldWriteAccess(
-      {
-        config,
-        fields: this.collection.fields,
-        user,
-        req: this.toHookRequestContext(c),
-        data,
-        operation: "create",
-      },
-      data,
-    );
-
-    // Run beforeChange hooks (field-level then collection-level)
-    data = await runFieldBeforeChange(c, 
-      this.collection.fields,
-      data,
-      null,
-      user,
-      readonlyDb,
-      "",
-      { collection: this.collection.slug },
-    );
-    data = await runHooks(c, hookSet("collection", this.collection, "beforeChange"), {
-      data,
-      req: c.req,
-      user,
-      operation: "create",
-      db: readonlyDb,
-    }, {
-      surface: "collection.beforeChange",
-      path: `collection:${this.collection.slug}.hooks.beforeChange`,
-    });
-
-    if (!data.id) {
-      data = { ...data, id: generateDocumentId(this.collection) };
-    }
-
-    const beforeCommit = this.buildBeforeCommit(c, "create", user);
-    const doc = this.collection.workflow
-      ? (
-          await createWorkflowDocument({
-            config,
-            collection: this.collection,
-            data,
-            user,
-            beforeCommit,
-          })
-        ).doc
-      : await this.persistInTransaction(db!, beforeCommit, (writer) =>
-          writer.create({ collection: this.collection.slug, data }),
-        );
-
-    if (this.collection.audit && db) {
-      AuditService.log(db, {
-        operation: "create",
-        collection: this.collection.slug,
-        documentId: doc.id,
-        user: user
-          ? { id: user.sub, collection: user.collection, email: user.email }
-          : undefined,
-        before: null,
-        after: doc,
-      }, config);
-    }
-
-    // Run afterChange collection hooks (full db access)
-    await runHooks(c, 
-      hookSet("collection", this.collection, "afterChange"),
-      {
-        doc,
-        user,
-        req: c.req,
-        operation: "create",
-        db,
-      },
-      { isolated: true },
-    );
-
-    // Auto-index into RAG vector store in background
-    if (db && config) {
-      const siteId = resolveAuthorizedSiteId(c);
-      RAGService.indexDocument({
-        db,
-        config,
-        collection: this.collection.slug,
-        doc,
-        projectId: siteId,
-      }).catch((err) => console.error(`[dyrected/rag] Auto-index create failed:`, err?.message || err));
-    }
-
-    // Run afterRead hooks on the returned doc
-    const responseDoc = this.collection.workflow
-      ? materializeWorkflowDocument(doc, this.collection.workflow, user)!
-      : doc;
-    const readDoc = await runHooks(c, hookSet("collection", this.collection, "afterRead"), {
-      doc: responseDoc,
-      req: c.req,
-      user,
-      db: readonlyDb,
-    }, {
-      surface: "collection.afterRead",
-      path: `collection:${this.collection.slug}.hooks.afterRead`,
-    });
-    const finalDoc = await runFieldAfterRead(c, 
-      this.collection.fields,
-      readDoc,
-      user,
-      readonlyDb,
-      { collection: this.collection.slug },
-    );
-    const accessibleDoc = await applyFieldReadAccess(
-      {
-        config,
-        fields: this.collection.fields,
-        user,
-        req: this.toHookRequestContext(c),
-        doc: finalDoc,
-      },
-      finalDoc,
-    );
-
-    return c.json(this.sanitizeDoc(accessibleDoc), 201);
+    return this.respond(c, () => this.service.create(body, this.writeScope(c)), 201);
   }
 
   async upload(c: Context<DyrectedContext>) {
@@ -818,14 +657,9 @@ export class CollectionController {
     return this.performUpdate(c, id, body);
   }
 
-  /** Tenant policy for this collection, or `null` when it does not apply. */
-  private tenantPolicy(c: Context<DyrectedContext>) {
-    return resolveTenantPolicy(c.get("config")?.admin?.multiTenant, this.collection.fields);
-  }
-
-  /** Stamps the owning tenant on a create, or rejects a mismatch. See `admin.multiTenant`. */
+  /** Stamps the owning tenant on an upload, or rejects a mismatch. See `admin.multiTenant`. */
   private applyTenantOnCreate(c: Context<DyrectedContext>, data: Record<string, unknown>): TenantWriteResult {
-    const policy = this.tenantPolicy(c);
+    const policy = resolveTenantPolicy(c.get("config")?.admin?.multiTenant, this.collection.fields);
     if (!policy) return { ok: true, data };
     return applyTenantPolicyOnCreate({
       policy,
@@ -835,250 +669,17 @@ export class CollectionController {
     });
   }
 
-  /** Rejects an update that would move a record to another tenant. */
-  private checkTenantOnUpdate(
-    c: Context<DyrectedContext>,
-    data: Record<string, unknown>,
-    original: Record<string, unknown>,
-  ): TenantWriteResult {
-    const policy = this.tenantPolicy(c);
-    if (!policy) return { ok: true, data };
-    return checkTenantPolicyOnUpdate({ policy, data, original, user: c.get("user") });
-  }
-
-  /**
-   * Builds the callback that runs the collection's `beforeCommit` hooks inside
-   * the write transaction, or `undefined` when the collection has none.
-   */
-  private buildBeforeCommit(
-    c: Context<DyrectedContext>,
-    operation: "create" | "update",
-    user: AuthenticatedUser | undefined,
-    previousDoc?: BaseDocument,
-  ): ((tx: DatabaseAdapter, doc: BaseDocument) => Promise<void>) | undefined {
-    const hooks = this.collection.hooks?.beforeCommit;
-    if (!hooks?.length) return undefined;
-    return async (tx, doc) => {
-      for (const hook of hooks) {
-        await hook({ doc, previousDoc, req: this.toHookRequestContext(c), user, operation, tx });
-      }
-    };
-  }
-
-  /**
-   * Runs a single write. When `beforeCommit` hooks exist the write and the
-   * hooks share one transaction, so a throwing hook rolls the write back.
-   */
-  private async persistInTransaction(
-    db: DatabaseAdapter,
-    beforeCommit: ((tx: DatabaseAdapter, doc: BaseDocument) => Promise<void>) | undefined,
-    write: (writer: DatabaseAdapter) => Promise<BaseDocument>,
-  ): Promise<BaseDocument> {
-    if (!beforeCommit) return write(db);
-    if (!db.transaction) {
-      throw new Error(
-        `Collection "${this.collection.slug}" defines beforeCommit hooks but the configured database adapter does not support transactions.`,
-      );
-    }
-    return db.transaction(async (tx) => {
-      const doc = await write(tx);
-      await beforeCommit(tx, doc);
-      return doc;
-    });
-  }
-
-  /**
-   * Core update pipeline shared by PATCH requests and operational actions:
-   * auth-field stripping, timestamps, access enforcement, field write access,
-   * beforeChange hooks, persistence (or workflow draft), audit logging,
-   * afterChange/afterRead hooks, and field read access on the response.
-   */
-  private async performUpdate(
+  /** The update pipeline shared by PATCH requests and operational actions. */
+  private performUpdate(
     c: Context<DyrectedContext>,
     id: string,
-    rawData: Record<string, unknown>,
+    data: Record<string, unknown>,
   ): Promise<Response> {
-    const config = c.get("config");
-    const db = config.db;
-    if (!db) return c.json({ message: "Database not configured" }, 500);
-
-    const readonlyDb = createReadonlyDb(db);
-    const user = c.get("user");
-
-    // Strip auth-only fields from general updates — use /change-password for that
-    let data = { ...rawData };
-    if (this.collection.auth) {
-      delete data.password;
-      delete data.oldPassword;
-      delete data.confirmPassword;
-    }
-
-    Object.assign(data, {
-      updatedAt: new Date().toISOString(),
-      updatedBy: user?.sub ?? null,
-    });
-
-    const originalDoc = await db!.findOne({
-      collection: this.collection.slug,
-      id,
-    });
-    if (!originalDoc) return c.json({ message: "Not Found" }, 404);
-
-    const tenantCheck = this.checkTenantOnUpdate(c, data, originalDoc);
-    if (!tenantCheck.ok) {
-      return c.json({ error: true, message: tenantCheck.message }, tenantCheck.status);
-    }
-
-    const updateAccess = await this.evaluateAccess(c, "update", {
-      id,
-      doc: originalDoc,
-      data,
-    });
-    if (!updateAccess.allowed) {
-      return c.json(
-        {
-          error: true,
-          message: `Access denied: update on ${this.collection.slug}`,
-        },
-        403,
-      );
-    }
-
-    data = normalizeMoneyFields(this.collection.fields, data);
-
-    let before: any = null;
-    if (this.collection.audit) {
-      before = originalDoc;
-    }
-
-    const requestedData = data;
-    data = await applyFieldWriteAccess(
-      {
-        config,
-        fields: this.collection.fields,
-        user,
-        req: this.toHookRequestContext(c),
-        doc: originalDoc,
-        data,
-      },
-      data,
+    return this.respond(c, () =>
+      this.service.update({ id, data }, this.writeScope(c), {
+        onIgnoredFields: (fields) => setIgnoredFieldsHeader(c, fields),
+      }),
     );
-    setIgnoredFieldsHeader(c, droppedFieldNames(requestedData, data));
-
-    // Run beforeChange hooks (field-level then collection-level)
-    data = await runFieldBeforeChange(c, 
-      this.collection.fields,
-      data,
-      originalDoc,
-      user,
-      readonlyDb,
-      "",
-      { collection: this.collection.slug },
-    );
-    data = await runHooks(c, hookSet("collection", this.collection, "beforeChange"), {
-      data,
-      doc: originalDoc,
-      req: c.req,
-      user,
-      operation: "update",
-      db: readonlyDb,
-    }, {
-      surface: "collection.beforeChange",
-      path: `collection:${this.collection.slug}.hooks.beforeChange`,
-    });
-
-    // Checked on the final payload so hooks cannot bypass immutability either.
-    assertImmutableFieldsUnchanged(this.collection.fields, data, originalDoc);
-
-    const beforeCommit = this.buildBeforeCommit(c, "update", user, originalDoc);
-    const doc = this.collection.workflow
-      ? (
-          await saveWorkflowDraft({
-            config,
-            collection: this.collection,
-            id,
-            originalDoc,
-            data,
-            user,
-            beforeCommit,
-          })
-        ).doc
-      : await this.persistInTransaction(db!, beforeCommit, (writer) =>
-          writer.update({ collection: this.collection.slug, id, data }),
-        );
-
-    if (this.collection.audit && db) {
-      AuditService.log(db, {
-        operation: "update",
-        collection: this.collection.slug,
-        documentId: id,
-        user: user
-          ? { id: user.sub, collection: user.collection, email: user.email }
-          : undefined,
-        before,
-        after: doc,
-      }, config);
-    }
-
-    // Run afterChange collection hooks (full db access)
-    await runHooks(c, 
-      hookSet("collection", this.collection, "afterChange"),
-      {
-        doc,
-        previousDoc: originalDoc,
-        user,
-        req: c.req,
-        operation: "update",
-        db,
-      },
-      { isolated: true },
-    );
-
-    // Auto-index into RAG vector store in background
-    if (db && config) {
-      const siteId = resolveAuthorizedSiteId(c);
-      RAGService.indexDocument({
-        db,
-        config,
-        collection: this.collection.slug,
-        doc,
-        projectId: siteId,
-      }).catch((err) => console.error(`[dyrected/rag] Auto-index update failed:`, err?.message || err));
-    }
-
-    const responseDoc = this.collection.workflow
-      ? materializeWorkflowDocument(doc, this.collection.workflow, user)!
-      : doc;
-
-    // Run afterRead hooks
-    const readDoc = await runHooks(c, hookSet("collection", this.collection, "afterRead"), {
-      doc: responseDoc,
-      req: c.req,
-      user,
-      db: readonlyDb,
-    }, {
-      surface: "collection.afterRead",
-      path: `collection:${this.collection.slug}.hooks.afterRead`,
-    });
-    const finalDoc = await runFieldAfterRead(c, 
-      this.collection.fields,
-      readDoc,
-      user,
-      readonlyDb,
-      { collection: this.collection.slug },
-    );
-    const accessibleDoc = await applyFieldReadAccess(
-      {
-        config,
-        fields: this.collection.fields,
-        user,
-        req: this.toHookRequestContext(c),
-        doc: finalDoc,
-      },
-      finalDoc,
-    );
-
-    return c.json(this.sanitizeDoc(accessibleDoc));
   }
 
   /**
@@ -1510,221 +1111,11 @@ export class CollectionController {
       return c.json({ message: "Deleted" });
     }
 
-    const readonlyDb = createReadonlyDb(db);
     const id = c.req.param("id");
     if (!id) return c.json({ message: "Missing ID" }, 400);
+    const permanent = c.req.query("permanent") === "true" || c.req.query("permanent") === "1";
 
-    const user = c.get("user");
-
-    const doc = await db!.findOne({ collection: this.collection.slug, id });
-    if (!doc) return c.json({ message: "Not Found" }, 404);
-
-    const isPermanent = c.req.query("permanent") === "true" || c.req.query("permanent") === "1";
-    const resolvedTrash = resolveTrashConfig(this.collection, config);
-
-    if (resolvedTrash.enabled && !isPermanent) {
-      const deleteAccess = await this.evaluateAccess(c, "delete", { id, doc });
-      if (!deleteAccess.allowed) {
-        return c.json(
-          {
-            error: true,
-            message: `Access denied: delete on ${this.collection.slug}`,
-          },
-          403,
-        );
-      }
-
-      // Run beforeDelete collection hook with mode: "trash"
-      await runHooks(c, hookSet("collection", this.collection, "beforeDelete"), {
-        id,
-        doc,
-        user,
-        req: c.req,
-        db: readonlyDb,
-        mode: "trash",
-      });
-
-      // Run beforeTrash collection hook
-      await runHooks(c, hookSet("collection", this.collection, "beforeTrash"), {
-        id,
-        doc,
-        user,
-        req: c.req,
-        db: readonlyDb,
-      });
-
-      const deletedAt = Date.now();
-      const purgeAt =
-        resolvedTrash.retentionDays !== null && resolvedTrash.retentionDays !== undefined
-          ? deletedAt + resolvedTrash.retentionDays * 86_400_000
-          : null;
-      const title = resolveDocumentTitle(this.collection, doc);
-      const trashId = getTrashEntryId(this.collection.slug, id);
-      const deletedBy = user?.sub ?? (user as any)?.id ?? null;
-
-      const trashData = {
-        id: trashId,
-        collection: this.collection.slug,
-        docId: id,
-        deletedAt,
-        purgeAt,
-        deletedBy,
-        title,
-        snapshot: doc,
-        createdAt: doc.createdAt ?? new Date(deletedAt).toISOString(),
-      };
-
-      if (db.transaction) {
-        await db.transaction(async (tx) => {
-          await tx.create({ collection: TRASH_COLLECTION, data: trashData });
-          await tx.delete({ collection: this.collection.slug, id });
-        });
-      } else {
-        await db.create({ collection: TRASH_COLLECTION, data: trashData });
-        await db.delete({ collection: this.collection.slug, id });
-      }
-
-      if (this.collection.audit && db) {
-        AuditService.log(
-          db,
-          {
-            operation: "trash",
-            collection: this.collection.slug,
-            documentId: id,
-            user: user
-              ? { id: user.sub, collection: user.collection, email: user.email }
-              : undefined,
-            before: doc,
-            after: null,
-          },
-          config,
-        );
-      }
-
-      // Run afterTrash collection hook
-      await runHooks(c, 
-        hookSet("collection", this.collection, "afterTrash"),
-        {
-          id,
-          doc,
-          user,
-          req: c.req,
-          db,
-        },
-        { isolated: true },
-      );
-
-      // Remove vector chunks for deleted document in background
-      if (db) {
-        const siteId = resolveAuthorizedSiteId(c);
-        RAGService.deleteDocumentChunks({
-          db,
-          collection: this.collection.slug,
-          documentId: id,
-          projectId: siteId,
-        }).catch((err) => console.error(`[dyrected/rag] Auto-delete chunks failed:`, err?.message || err));
-      }
-
-      return c.json({ message: "Trashed", trashed: true, trashId, purgeAt });
-    }
-
-    // Permanent deletion path
-    if (resolvedTrash.enabled && resolvedTrash.allowPermanentDelete === false) {
-      return c.json(
-        {
-          error: true,
-          message: `Permanent deletion is not allowed for collection "${this.collection.slug}"`,
-        },
-        403,
-      );
-    }
-
-    const deleteAccess = await this.evaluateAccess(c, "delete", { id, doc });
-    if (!deleteAccess.allowed) {
-      return c.json(
-        {
-          error: true,
-          message: `Access denied: delete on ${this.collection.slug}`,
-        },
-        403,
-      );
-    }
-
-    let before: any = null;
-    if (this.collection.audit) {
-      before = doc;
-    }
-
-    // Run beforeDelete collection hook with mode: "permanent"
-    await runHooks(c, hookSet("collection", this.collection, "beforeDelete"), {
-      id,
-      doc,
-      user,
-      req: c.req,
-      db: readonlyDb,
-      mode: "permanent",
-    });
-
-    if (this.collection.upload && config.storage && doc.filename) {
-      try {
-        await config.storage.delete({ filename: doc.filename as string });
-        if (doc.sizes && typeof doc.sizes === "object") {
-          for (const size of Object.values(doc.sizes) as any[]) {
-            if (size?.filename) {
-              await config.storage.delete({ filename: size.filename });
-            }
-          }
-        }
-      } catch (err: any) {
-        console.error(`[dyrected/media] Failed to delete file on hard delete:`, err?.message || err);
-      }
-    }
-
-    await db!.delete({ collection: this.collection.slug, id });
-
-    if (this.collection.audit && db) {
-      AuditService.log(
-        db,
-        {
-          operation: "delete",
-          collection: this.collection.slug,
-          documentId: id,
-          user: user
-            ? { id: user.sub, collection: user.collection, email: user.email }
-            : undefined,
-          before,
-          after: null,
-        },
-        config,
-      );
-    }
-
-    // Run afterDelete collection hook (full db access)
-    await runHooks(c, 
-      hookSet("collection", this.collection, "afterDelete"),
-      {
-        id,
-        doc,
-        user,
-        req: c.req,
-        db,
-        mode: "permanent",
-      },
-      { isolated: true },
-    );
-
-    // Remove vector chunks for deleted document in background
-    if (db) {
-      const siteId = resolveAuthorizedSiteId(c);
-      RAGService.deleteDocumentChunks({
-        db,
-        collection: this.collection.slug,
-        documentId: id,
-        projectId: siteId,
-      }).catch((err) => console.error(`[dyrected/rag] Auto-delete chunks failed:`, err?.message || err));
-    }
-
-    return c.json({ message: "Deleted", permanent: isPermanent });
+    return this.respond(c, () => this.service.delete({ id, permanent }, this.writeScope(c)));
   }
 
   async deleteMany(c: Context<DyrectedContext>) {
@@ -2794,110 +2185,6 @@ export class CollectionController {
   }
 
   /**
-   * Creates `rows` through the normal create pipeline, as the system rather
-   * than as the caller: defaults, workflow `initialState`, password hashing,
-   * field and collection `beforeChange` hooks, `afterChange` hooks and audit
-   * logging all run. Per-request access rules are NOT evaluated here; callers
-   * that act on behalf of a request must check `create` access first.
-   *
-   * Used for `initialData` (config-defined, so trusted) and the seed route.
-   */
-  private async seedDocuments(
-    c: Context<DyrectedContext>,
-    rows: readonly Record<string, unknown>[],
-  ): Promise<BaseDocument[]> {
-    const config = c.get("config");
-    const db = config.db!;
-    const readonlyDb = createReadonlyDb(db);
-    const user = c.get("user");
-    const created: BaseDocument[] = [];
-
-    for (const row of rows) {
-      const now = new Date().toISOString();
-      let data: Record<string, unknown> = {
-        ...row,
-        createdAt: now,
-        updatedAt: now,
-        createdBy: user?.sub ?? null,
-        updatedBy: user?.sub ?? null,
-      };
-
-      data = DefaultsService.apply(this.collection.fields, data);
-      data = normalizeMoneyFields(this.collection.fields, data);
-      if (this.collection.workflow) {
-        data = initializeWorkflowDocument(data, this.collection.workflow);
-      }
-      if (this.collection.auth && typeof data.password === "string") {
-        data.password = await hashPassword(data.password);
-      }
-
-      data = await runFieldBeforeChange(c, 
-        this.collection.fields,
-        data,
-        null,
-        user,
-        readonlyDb,
-        "",
-        { collection: this.collection.slug },
-      );
-      data = await runHooks(c, hookSet("collection", this.collection, "beforeChange"), {
-        data,
-        req: c.req,
-        user,
-        operation: "create",
-        db: readonlyDb,
-      });
-
-      if (!data.id) {
-        data = { ...data, id: generateDocumentId(this.collection) };
-      }
-
-      const beforeCommit = this.buildBeforeCommit(c, "create", user);
-      const doc = this.collection.workflow
-        ? (
-            await createWorkflowDocument({
-              config,
-              collection: this.collection,
-              data,
-              user,
-              beforeCommit,
-            })
-          ).doc
-        : await this.persistInTransaction(db, beforeCommit, (writer) =>
-            writer.create({ collection: this.collection.slug, data }),
-          );
-
-      if (this.collection.audit) {
-        AuditService.log(
-          db,
-          {
-            operation: "create",
-            collection: this.collection.slug,
-            documentId: doc.id,
-            user: user
-              ? { id: user.sub, collection: user.collection, email: user.email }
-              : undefined,
-            before: null,
-            after: doc,
-          },
-          config,
-        );
-      }
-
-      await runHooks(
-        c,
-        hookSet("collection", this.collection, "afterChange"),
-        { doc, user, req: c.req, operation: "create", db },
-        { isolated: true },
-      );
-
-      created.push(doc);
-    }
-
-    return created;
-  }
-
-  /**
    * `POST /api/collections/:slug/seed` — creates the given documents, but only
    * when the collection is empty. Requires `create` access.
    */
@@ -2948,7 +2235,7 @@ export class CollectionController {
       msg: "Seeding collection",
       collection: this.collection.slug,
     });
-    const created = await this.seedDocuments(c, initialData);
+    const created = await this.service.seed(initialData, this.writeScope(c));
     return c.json({ message: "Seed successful", count: created.length }, 201);
   }
 

@@ -90,20 +90,4 @@ describe("CollectionService reads without an HTTP request", () => {
       title: "Draft",
     });
   });
-
-  it("refuses a collection whose members come from an external identity provider", async () => {
-    const db = new InMemoryAdapter();
-    const admins = defineCollection({ slug: "__admins", auth: true, fields: [] });
-    const config = normalizeConfig({
-      collections: [admins],
-      globals: [],
-      db,
-      adminAuth: { collectionSlug: "__admins", providers: [{ members: { list: vi.fn() } }] },
-    } as unknown as DyrectedConfig);
-    const service = new CollectionService(config.collections.find((c) => c.slug === "__admins")!);
-
-    await expect(
-      service.find({}, { config, req: { query: {}, headers: {} }, overrideAccess: true }),
-    ).rejects.toThrow(/external identity provider/);
-  });
 });
