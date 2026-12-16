@@ -1,5 +1,34 @@
 # @dyrected/db-sqlite
 
+## 2.27.0
+
+### Patch Changes
+
+- 9ead7d9: Close a cross-tenant write through approved AI proposals. When a collection's `access.update` or `access.delete` rule returned a query constraint (a tenant filter), approving an AI proposal read that constraint as "allowed" and could edit or delete a record from another tenant. The approve endpoint now matches the rule against the stored record by id, the same way the REST routes do, and judges the live record instead of the snapshot the proposal carries.
+
+  Also fixes AI approvals and proposals failing on SQLite with "SQLite3 can only bind numbers, strings, bigints, buffers, and null": the adapter now stores a `Date` as the ISO string it already uses for timestamps.
+
+- Updated dependencies [54ab9c8]
+- Updated dependencies [9ead7d9]
+- Updated dependencies [0ff26c4]
+- Updated dependencies [f521443]
+- Updated dependencies [f1e9442]
+- Updated dependencies [f1e9442]
+- Updated dependencies [5e34357]
+- Updated dependencies [247802d]
+- Updated dependencies [9b6f16e]
+- Updated dependencies [0e123da]
+- Updated dependencies [5856826]
+- Updated dependencies [fe47d47]
+- Updated dependencies [eb7ccbd]
+- Updated dependencies [2f54d43]
+- Updated dependencies [a45de74]
+- Updated dependencies [d7af274]
+- Updated dependencies [0950352]
+- Updated dependencies [547d2c0]
+- Updated dependencies [a7f74bc]
+  - @dyrected/core@2.27.0
+
 ## 2.26.0
 
 ### Patch Changes

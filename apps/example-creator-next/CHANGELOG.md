@@ -1,5 +1,40 @@
 # example-creator-next
 
+## 0.1.60
+
+### Patch Changes
+
+- Updated dependencies [54ab9c8]
+- Updated dependencies [9ead7d9]
+- Updated dependencies [0ff26c4]
+- Updated dependencies [f521443]
+- Updated dependencies [f1e9442]
+- Updated dependencies [f1e9442]
+- Updated dependencies [5e34357]
+- Updated dependencies [247802d]
+- Updated dependencies [9b6f16e]
+- Updated dependencies [4812bbc]
+- Updated dependencies [bc22781]
+- Updated dependencies [0e123da]
+- Updated dependencies [5856826]
+- Updated dependencies [fe47d47]
+- Updated dependencies [6318919]
+- Updated dependencies [eb7ccbd]
+- Updated dependencies [2f54d43]
+- Updated dependencies [a45de74]
+- Updated dependencies [9e6bc74]
+- Updated dependencies [d7af274]
+- Updated dependencies [0950352]
+- Updated dependencies [547d2c0]
+- Updated dependencies [a7f74bc]
+  - @dyrected/core@2.27.0
+  - @dyrected/admin@2.27.0
+  - @dyrected/sdk@2.27.0
+  - @dyrected/db-postgres@2.27.0
+  - @dyrected/storage-cloudinary@2.27.0
+  - @dyrected/next@2.27.0
+  - @dyrected/react@2.27.0
+
 ## 0.1.59
 
 ### Patch Changes

@@ -1,5 +1,147 @@
 # @dyrected/sdk
 
+## 2.27.0
+
+### Minor Changes
+
+- 0ff26c4: Fix API behavior that silently returned the wrong thing: a leaked credential, a filter that vanished, a global that lost its fields, and seeding that never ran.
+
+  **Security: credentials no longer leak through populated relationships**
+
+  - A relationship to an auth collection (for example a post whose `author` points at `__admins`) returned the author's password hash and lockout fields when read at `depth` 1 or more, even on a public collection. Auth collections are now stripped wherever they are populated. The same helper now backs every place that returns an auth document.
+  - Populated documents also respect the **target** collection's `access.read`; see the "Populated relationships follow access rules" changeset.
+
+  **Fixed: a broken `where` returned every document**
+
+  - `where` now accepts the bracket form (`?where[slug][equals]=home`, `where[or][0][...]`, `where[status][in][]=a`) as well as JSON. Anything unreadable returns `400 INVALID_WHERE` instead of being ignored. Conditions on fields that do not exist or cannot be filtered are covered by the "Strict filters" changeset.
+
+  **Changed (breaking): `PATCH /api/globals/:slug` merges**
+
+  - `PATCH` now merges the body into the stored document, so `PATCH { logo }` keeps every other field. Before, SQL databases replaced the whole document and MongoDB merged. `PUT /api/globals/:slug` replaces. In both cases fields the caller cannot write are kept.
+  - If an integration relied on `PATCH` replacing, set `patchMode: "replace"` on that global, then move it to `PUT`.
+  - `@dyrected/db-mongodb`: `updateGlobal` now replaces the document, like the SQL adapters (it used to merge with `$set`). The core controller and the AI action path now send the merged document, so the API behaves the same on every adapter.
+  - New SDK method `replaceGlobal(slug, data)` sends `PUT`; `updateGlobal` is documented as a merge.
+
+  **Fixed: `initialData` and the seed routes**
+
+  - `initialData` (collections and globals) now runs through the normal create/update pipeline: field defaults, `beforeChange` and `afterChange` hooks, password hashing, audit logging, and a workflow collection's `initialState`. Before, it wrote straight to the database, so a hook that generated a `slug` never ran. Per-request access is not checked, because the data comes from your config.
+  - `POST /api/collections/:slug/seed` and `POST /api/globals/:slug/seed` are now mounted (the SDK was already calling them and getting `405`). They need `create` (collections) or `update` (globals) access and do nothing once content exists.
+
+  **Fixed: other correctness issues**
+
+  - A unique-constraint violation answers `409` with `{ code: "UNIQUE", field, message }`. The message no longer contains table or constraint names.
+  - The first admin's `roles` is stored as a string for a single-value select and as an array for a `hasMany` select. It was always an array, which the admin's select input showed as empty.
+  - `@dyrected/storage-cloudinary`: deleting a video or raw file now works. `delete` receives the stored `mimeType` (new optional argument on `StorageAdapter.delete`) and tries the image, video and raw buckets, instead of only looking for images.
+  - Uploads read `width`, `height` and `aspectRatio` from the file header when neither storage nor an `ImageService` reports them. EXIF rotation is respected.
+  - `@dyrected/db-postgres`: server notices such as "relation already exists, skipping" are silenced by default. A new `postgres` option passes any options through to the underlying client, including your own `onnotice`.
+  - The OpenAPI document describes the bracket `where` form, `PUT` on globals and the seed routes. The generated reference no longer labels required SDK and adapter methods "(optional)" just because an argument inside them is optional.
+
+- 0e123da: Reject filters that name a field that cannot be used, and make field-level API errors reach the Admin.
+
+  **Changed (breaking): a filter on an unusable field is a 400**
+
+  - A `where` that names a field that does not exist, or one that cannot be filtered (`admin.filterable: false`, or a `password`, `richText`, `json`, `file` or `join` field), now fails with `400 INVALID_WHERE`, a message naming the field, and `fields: [...]`. Before, the condition was silently dropped, so `where[staus][equals]=live` returned every document. The same applies to each aggregate's `where`, and to filtering a collection with `admin.filterable: false`.
+  - To keep an older client working while you fix it, set `strictFilters: false` in `dyrected.config.ts`. Unusable conditions are then dropped as before and listed in an `x-dyrected-ignored-filters` response header. The Admin only builds filters from filterable fields and is not affected.
+
+  **Fixed: field errors from the API never reached the form**
+
+  - `DyrectedError.errors` was always empty: the SDK passed the response's `code` in its place. It is now built from the response (`errors` array, or the single `field` of a `409 UNIQUE`), and the code is available as `error.code`. The Admin already applied `error.errors` to the matching input, so a duplicate `slug` now shows its message next to the `slug` field.
+  - `DyrectedError`'s constructor takes `code` as a fourth argument; the third stays the `errors` list.
+
+- eb7ccbd: Name the project and the tenant with separate headers, following the site-to-project rename.
+
+  - `X-Project-Id` names the project (the isolated data set a request is for). `X-Site-Id` is the same header under its old name and is still accepted, so nothing breaks. When both are sent, `X-Project-Id` wins.
+  - `X-Tenant-Id` names the tenant a cross-tenant role is acting as inside a project (`admin.multiTenant`). The server never reads the tenant from the project headers, so a project id can no longer be stamped on a record as a tenant.
+  - SDK: new `projectId` and `tenantId` client options. `siteId` still works as an alias for `projectId`. The client sends both project header names so a newer client still reaches an older server.
+  - Admin: the switcher picks the tenant (sent as `X-Tenant-Id`) when `admin.multiTenant` is set, and only for cross-tenant roles. Without it, the switcher picks the project as before. The tenant filter, bulk warning and errors now say "tenant" instead of "workspace".
+
+- 2f54d43: Accept `projectId` wherever `siteId` named a project, following the site-to-project rename. Nothing is removed: `siteId` keeps working as an alias, and when both are set `projectId` wins.
+
+  - Core: `projectId` on `CollectionConfig` and `GlobalConfig` restricts the item to one project. `/api/schemas` now sends both `projectId` and `siteId` for each collection and global.
+  - SDK: the serialized collection and global types include `projectId`.
+  - Admin: `<AdminUI>` and `<AdminStandalone>` take a `projectId` prop (`siteId` still works), the standalone app reads `VITE_PROJECT_ID`, and the sidebar badge on project-specific collections says "project".
+  - CLI: `sync:schema` and `nav push` accept `--project-id` and `DYRECTED_PROJECT_ID`. `--site-id` and `DYRECTED_SITE_ID` still work, and the messages say "project".
+
+- d7af274: Keep the content model private until sign-in, make generated types match what the API returns, and close several small gaps found in a self-hosted review.
+
+  **Changed (breaking): `GET /api/schemas` is trimmed for signed-out callers**
+
+  - A caller who is not signed in now gets only what the admin's sign-in and first-user screens need: `admin.branding`, `admin.strings`, `admin.meta`, `adminAuth`, and the collection that holds the admins, with `partial: true`. Every other collection, field, access rule, workflow and diagnostic needs a signed-in user. The Admin is unaffected: it loads the short version for the login screen and the full one after sign-in.
+  - `dyrected generate:types --url ...` now takes `--token` (or `DYRECTED_TOKEN`) and stops with a clear message if it receives the trimmed schema, instead of writing empty types.
+  - To keep an older integration working while you give it a token, set `exposeSchemaPublicly: true`. It publishes every field name and access rule, so treat it as a bridge.
+  - `SchemaResponse` gains `partial?: boolean`.
+
+  **Changed (breaking): rich text is cleaned when it is saved**
+
+  - `richText` values are sanitized on create and update, through the admin and the REST API. Scripts, `<iframe>`/`<object>` tags, event handlers, `javascript:` URLs and tags outside the field's `features` are removed. Existing documents are cleaned the next time they are saved.
+  - Set `sanitize: false` on a field to store its HTML exactly as sent, only when every author is trusted.
+  - `@dyrected/core` gains the `xss` dependency and exports `sanitizeRichText`.
+  - Field `beforeChange` hooks now also run for fields inside `row` layouts, where they were skipped before.
+
+  **Fixed: generated types**
+
+  - `richText` is typed `string` (it is stored as HTML), not `Record<string, unknown>`.
+  - Join fields are included as optional `{ docs, hasNextPage, totalDocs }`.
+  - A block that declares `variants` gets a typed `variant`.
+
+  **Added**
+
+  - `minRows` and `maxRows` on array fields. The admin disables Add at the limit, caps bulk add, and reports the limit on the field. Like other field constraints they are checked by the admin form, not the REST API.
+  - `x-dyrected-ignored-fields` response header on collection and global `PATCH`/`PUT` when a field was skipped because the caller can't write it. Dyrected now also lists its custom response headers (`x-dyrected-ignored-fields`, `x-dyrected-ignored-filters`, and the rate-limit headers) in `Access-Control-Expose-Headers`, so a browser on another origin can read them.
+  - `interpolateUrlPattern` is exported from `@dyrected/core`.
+  - Field `beforeChange` and `afterRead` hooks receive `collection`, the slug of the collection or global the document belongs to, so one shared hook can behave differently per collection.
+  - `media.restrictTransforms` now does what its docs said. With it on in production, a custom size or format, or an unknown `?key=`, answers `400 TRANSFORM_NOT_ALLOWED` and never reaches the storage backend; registered presets and plain originals still work. It is off by default and has no effect outside production.
+
+  **Fixed**
+
+  - `urlPattern` and `previewUrl` now resolve `{field}`, as the docs showed, as well as `{{field}}` and `:field`. A port number in an absolute pattern (`https://example.com:3000/`) is no longer mistaken for a placeholder.
+  - Fields in a `blocks` row resolve to their own block's schema. Two blocks with a field of the same name no longer share the first block's label and type.
+  - `useLivePreview` (React and Vue) no longer accepts messages from any origin by default. It trusts the window that framed the page, accepts a full admin URL for `serverURL`, and falls back to the direct parent window when the browser can't say. `"*"` still works if passed explicitly. The new `resolveLivePreviewOrigin` helper is exported from `@dyrected/sdk`.
+  - Rate limiting now logs one warning when requests carry forwarding headers that are ignored because `rateLimit.trustProxy` is off, since every visitor then shares one bucket. The abuse-prevention docs explain `trustProxy` and how to exempt your own server's requests.
+
+- 0950352: Make a new self-hosted project safe by default, and stop reporting email that was never sent.
+
+  **New: protect the first admin with a setup token**
+
+  - Set `DYRECTED_SETUP_TOKEN` and `POST /first-user` refuses requests that do not send the same value (`setupToken` in the body, or the `x-dyrected-setup-token` header) with `403 SETUP_TOKEN_INVALID`. While the collection is empty, `GET /init` returns `setupTokenRequired: true` and the admin's setup screen shows a **Setup token** field. The token is never saved on the account.
+  - Without a token in production, Dyrected logs one warning the first time the admin checks an empty collection. Behaviour without the variable is unchanged.
+
+  **Fixed: an email that could not be sent was reported as sent**
+
+  - In production with no `email` transport, `invite` returns `emailSent: false` with an `emailError`, and the template **Send Test** returns `400 EMAIL_NOT_CONFIGURED`. The admin's **Send reset link** button now warns instead of showing "Reset link sent".
+  - `forgot-password` no longer returns `emailSent` or `emailError` to anyone who is not a signed-in administrator. Those fields were only present for real accounts, so they let an anonymous caller tell which addresses are registered. `PasswordResetResult.emailSent` is now optional in the SDK.
+
+  **Changed: development email stays on your machine**
+
+  - With no `email` configured, outside production, emails are printed to the log with their links instead of being uploaded to an Ethereal inbox. Set `DYRECTED_EMAIL_DEV=ethereal` to get the old preview-inbox behaviour.
+
+  **Changed: the `dyrected init` starter is no longer open**
+
+  - `__admins` is administrator-only for every operation, and only administrators can set `roles`. New accounts default to `editor` (the first account is still made an admin). `media`, `pages` and `posts` are publicly readable and writable only by signed-in users; the `navigation` and `settings` globals are publicly readable and updatable only by signed-in users.
+  - The self-hosted `.env.example` no longer points at Dyrected Cloud or lists `ENCRYPTION_KEY`, `DYRECTED_SITE_ID` and `DYRECTED_API_KEY`, which a self-hosted project never reads. `NEXT_PUBLIC_DYRECTED_URL` now includes `/dyrected` for Next. It also documents `DYRECTED_ADMIN_URL`, `DYRECTED_SETUP_TOKEN` and `DYRECTED_EMAIL_DEV`.
+  - Existing projects are not changed. If you started from the old starter, add `access` rules to `__admins` and your other collections.
+  - At start-up Dyrected now logs one warning listing collections and globals that have no `access` block, and auth collections with no `read` rule. Writing any `access` block silences it for that collection.
+
+  **Fixed: a single-value `roles` field was ignored by access rules**
+
+  - A `select` field named `roles` stores one string, such as `"admin"`. Request hydration and `/me` turned that into an empty list, so `'admin' in user.roles` was false for any account created through the admin's role dropdown. A string `roles` value is now read as `[value]`, the same as an array.
+
+### Patch Changes
+
+- f521443: Close four holes in the auth endpoints. Upgrade promptly if your site has signed-in editors or lets anyone reach `/api`.
+
+  **Security fixes**
+
+  - **Reset tokens are no longer handed to anonymous callers.** `POST /forgot-password` with `sendEmail: false` used to return a working reset token and link to anyone who knew an account's email. It now returns `403 ADMIN_REQUIRED` unless the caller is a signed-in administrator. Normal requests (no `sendEmail: false`) are unchanged: the email is sent and no token is returned. `createPasswordResetToken()` in the SDK therefore needs an administrator's session.
+  - **Invite and reset links can only point at an allowed origin.** `resetUrl` and `inviteUrl` from a request body used to be accepted as-is, so a caller could trigger a genuine email whose link went to their own site. A link must now use the server's own origin, `admin.adminUrl` / `DYRECTED_ADMIN_URL`, `admin.siteUrl`, an origin in `cors.origins`, or one listed in the new `auth.allowedActionOrigins`. Anything else returns `400 INVALID_ACTION_URL`. Links set in `auth.urls` are unchanged.
+  - **Invites follow the collection's access rules.** `POST /invite` used to write the request's `data` straight onto the new account, so any signed-in user could invite an account with `roles: 'admin'`. It now runs the collection's `create` rule (or `update` when re-inviting a pending user) and each field's write access, drops fields the caller may not write, and ignores `password`, `id` and lockout keys. Callers the rules refuse get `403`.
+  - **Password hashes are no longer returned in create, update or transition responses** for auth collections. Reads and lists already stripped them.
+
+  **Check before upgrading**
+
+  - If your front end sends `resetUrl` or `inviteUrl` for an origin that is not your API origin, add that origin to `cors.origins`, `admin.siteUrl` or `auth.allowedActionOrigins`, or the request now fails with `400`.
+  - If editors invite teammates, make sure your auth collection's `roles` field (or whichever field grants privilege) has `access.create` / `access.update` limited to administrators. With no rules the collection stays open, as before.
+
 ## 2.26.0
 
 ## 2.25.0

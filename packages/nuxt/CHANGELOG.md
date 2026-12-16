@@ -1,5 +1,47 @@
 # @dyrected/nuxt
 
+## 2.27.0
+
+### Minor Changes
+
+- a45de74: Read `*_PROJECT_ID` environment variables first with fallback to `*_SITE_ID`, emit `*_PROJECT_ID` and `projectId` in CLI scaffolds, and use the Cloud `/projects` schema sync endpoint with a 404 fallback to `/sites`.
+
+  - `@dyrected/core`: admin-auth provider redirects include both `projectId` and legacy `siteId` query params.
+  - `@dyrected/knowledge`: Cloud setup prompts ask for `Project ID` and `Project API key`.
+  - `@dyrected/next`: `DyrectedAdmin` reads `NEXT_PUBLIC_DYRECTED_PROJECT_ID` before `NEXT_PUBLIC_DYRECTED_SITE_ID` and forwards `projectId`.
+  - `@dyrected/nuxt`: `ModuleOptions` accepts `projectId` (`siteId` alias kept), runtime config reads `NUXT_PUBLIC_DYRECTED_PROJECT_ID` / `DYRECTED_PROJECT_ID` before `*_SITE_ID`, and exposes both `projectId` and `siteId`.
+  - `@dyrected/vue`: `DyrectedAdmin` config and `useDyrectedAuth` accept `projectId` alongside `siteId`.
+  - `@dyrected/admin`: standalone dev entry reads `VITE_DYRECTED_PROJECT_ID` before `VITE_PROJECT_ID` and `SITE_ID` fallbacks, and setup prompts use `Project ID` / `Project API key`.
+  - `dyrected` CLI: `init` templates and instructions write `*_PROJECT_ID` and `projectId`; `sync:schema` and `nav push` post to `/cloud/workspaces/projects/:id/schema/sync` first and fall back to `/sites` on 404.
+
+### Patch Changes
+
+- Updated dependencies [54ab9c8]
+- Updated dependencies [9ead7d9]
+- Updated dependencies [0ff26c4]
+- Updated dependencies [f521443]
+- Updated dependencies [f1e9442]
+- Updated dependencies [f1e9442]
+- Updated dependencies [5e34357]
+- Updated dependencies [247802d]
+- Updated dependencies [9b6f16e]
+- Updated dependencies [4812bbc]
+- Updated dependencies [bc22781]
+- Updated dependencies [0e123da]
+- Updated dependencies [5856826]
+- Updated dependencies [fe47d47]
+- Updated dependencies [eb7ccbd]
+- Updated dependencies [2f54d43]
+- Updated dependencies [a45de74]
+- Updated dependencies [d7af274]
+- Updated dependencies [0950352]
+- Updated dependencies [547d2c0]
+- Updated dependencies [a7f74bc]
+  - @dyrected/core@2.27.0
+  - @dyrected/admin@2.27.0
+  - @dyrected/sdk@2.27.0
+  - @dyrected/vue@2.27.0
+
 ## 2.26.0
 
 ### Patch Changes

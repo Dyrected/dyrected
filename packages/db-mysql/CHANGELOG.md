@@ -1,5 +1,36 @@
 # @dyrected/db-mysql
 
+## 2.27.0
+
+### Patch Changes
+
+- 6318919: Read promoted `number` fields back as numbers, and MySQL timestamps back as UTC.
+
+  Postgres returned a promoted `number` column (NUMERIC) as a string, and MySQL returned its DECIMAL column as one (`"1797231717314.0000"`), so a field typed `number` came back as text. Both now return a number, like the JSON copy of the value and like SQLite and MongoDB.
+
+  On MySQL, `find` and `findOne` returned `createdAt` and `updatedAt` as the raw `"2025-01-15 10:00:00.000"` string, which JavaScript reads as local time. On a server or app not running in UTC the value shifted by the UTC offset. They are now returned as UTC ISO strings, as `create` and `update` already did.
+
+- Updated dependencies [54ab9c8]
+- Updated dependencies [9ead7d9]
+- Updated dependencies [0ff26c4]
+- Updated dependencies [f521443]
+- Updated dependencies [f1e9442]
+- Updated dependencies [f1e9442]
+- Updated dependencies [5e34357]
+- Updated dependencies [247802d]
+- Updated dependencies [9b6f16e]
+- Updated dependencies [0e123da]
+- Updated dependencies [5856826]
+- Updated dependencies [fe47d47]
+- Updated dependencies [eb7ccbd]
+- Updated dependencies [2f54d43]
+- Updated dependencies [a45de74]
+- Updated dependencies [d7af274]
+- Updated dependencies [0950352]
+- Updated dependencies [547d2c0]
+- Updated dependencies [a7f74bc]
+  - @dyrected/core@2.27.0
+
 ## 2.26.0
 
 ### Patch Changes

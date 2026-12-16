@@ -1,5 +1,145 @@
 # dyrected
 
+## 2.27.0
+
+### Minor Changes
+
+- 5e34357: `dyrected bundle` builds a deployable bundle of your config and tells you, before you deploy, anything that would not run in Dyrected Cloud.
+
+  Run `npx dyrected bundle` and you get a folder named after a content hash, so identical source always gives an identical version. It contains `schema.json` (your config with every function replaced by a reference), `server.js` (one self-contained module exporting those functions, with a source map) and `manifest.json` (the version, the function ids and the compatibility report). Your database and storage adapters are left out on purpose, since Cloud supplies its own.
+
+  Use `npx dyrected bundle --check` in CI to run only the compatibility check. It fails the build, with a suggested fix for each problem, when your code or a dependency needs something Cloud does not provide: Node core modules such as `fs` or `net`, native addons, `process` APIs other than `process.env.KEY`, `eval`, or a bundle over 5 MB. `Buffer` use is reported as a warning.
+
+  `@dyrected/core/runtime` is a new, dependency-free entry point exporting the function-runtime types and `extractFunctionRefs`, so tooling can use them without loading the whole server.
+
+- 52db3ef: `dyrected deploy` builds your config, checks it will run in Dyrected Cloud, uploads it, and makes it live. `dyrected secrets` manages the values your deployed functions read as `process.env.NAME`.
+
+  Run `npx dyrected deploy` with `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID` set (`DYRECTED_SITE_ID` also works). Cloud loads the bundle in its sandbox before activating it, so a bundle that cannot start is rejected and your current code keeps running. Uploading identical code again simply makes it live again, which is also how you roll back.
+
+  `npx dyrected secrets set STRIPE_KEY sk_live_...` stores a value encrypted at rest. Values are write-only: you can set, list (names only) and delete them, but never read them back. Pipe a value in with `--stdin` to keep it out of your shell history.
+
+- 247802d: The admin can now load your custom components from a URL, so a host that cannot import them at build time (such as the Cloud-hosted admin) still shows your custom fields, forms, pages and slots.
+
+  **For app developers**
+
+  - **Build the components.** Put your registry (`defineAdminComponents({...})`) in `dyrected.components.ts` next to your config, or point to it with `admin.componentsEntry`. `npx dyrected bundle` (and `deploy`) then builds `components.js` alongside the server bundle, with a Subresource Integrity hash in `manifest.json`. React and Vue are both supported; see below.
+  - **Load them.** `<AdminUI componentsUrl="https://…/components.js" componentsIntegrity="sha384-…" />`. The registry is merged with any `components` you pass directly, and yours win for a key both define. While the bundle loads the admin shows its splash; if it cannot load, the admin still opens with the defaults and a notice.
+  - **Safe by construction.** The bundle is downloaded, checked against its integrity hash, and only then run, from the verified bytes (never a second download). Plain `http:` URLs are refused unless you set `allowInsecureComponents` for local development.
+
+  **How React is shared.** The bundle does not ship its own React. `react`, `react-dom`, the JSX runtimes and `@dyrected/admin` (and its `@dyrected/admin/public` entry) are read from the admin that loads it, so hooks work. Packages such as `@dyrected/react` and `@dyrected/vue` are bundled as normal, and what they re-export from the admin resolves to the admin's own copy. Import everything as you always have.
+
+  **Vue components work too.** Write your registry with `.vue` components as you do for Nuxt. `dyrected bundle` compiles the single-file components (`<script setup>`, plain `<script>`, TypeScript, scoped and global CSS), applies Vue's usual auto-imports (`ref`, `computed`, `onMounted`, ...), resolves the `~/`, `~~/` and `@/` path aliases, and wraps each component with the Vue-to-React bridge, so the Cloud-hosted admin renders it like any other. The bundle carries Vue's runtime-only build, and templates are compiled at build time, so nothing evaluates code at run time.
+
+  - A new `@dyrected/vue/bridge` entry point contains only the bridge and `defineAdminComponents`, so a components bundle does not drag in the Nuxt-facing components. `@dyrected/vue` must be a version that has it.
+  - Anything that only exists inside a Nuxt app (`#imports`, `#app`, `nuxt/app`, `useRuntimeConfig`, ...) cannot run in the hosted admin. The build reports each one as an error naming the import and what to use instead (props, the Dyrected composables, or the Dyrected client), rather than failing at run time.
+  - Sass, Less and Pug in a component are rejected with a clear message; use plain CSS and HTML.
+
+- 2f54d43: Accept `projectId` wherever `siteId` named a project, following the site-to-project rename. Nothing is removed: `siteId` keeps working as an alias, and when both are set `projectId` wins.
+
+  - Core: `projectId` on `CollectionConfig` and `GlobalConfig` restricts the item to one project. `/api/schemas` now sends both `projectId` and `siteId` for each collection and global.
+  - SDK: the serialized collection and global types include `projectId`.
+  - Admin: `<AdminUI>` and `<AdminStandalone>` take a `projectId` prop (`siteId` still works), the standalone app reads `VITE_PROJECT_ID`, and the sidebar badge on project-specific collections says "project".
+  - CLI: `sync:schema` and `nav push` accept `--project-id` and `DYRECTED_PROJECT_ID`. `--site-id` and `DYRECTED_SITE_ID` still work, and the messages say "project".
+
+- a45de74: Read `*_PROJECT_ID` environment variables first with fallback to `*_SITE_ID`, emit `*_PROJECT_ID` and `projectId` in CLI scaffolds, and use the Cloud `/projects` schema sync endpoint with a 404 fallback to `/sites`.
+
+  - `@dyrected/core`: admin-auth provider redirects include both `projectId` and legacy `siteId` query params.
+  - `@dyrected/knowledge`: Cloud setup prompts ask for `Project ID` and `Project API key`.
+  - `@dyrected/next`: `DyrectedAdmin` reads `NEXT_PUBLIC_DYRECTED_PROJECT_ID` before `NEXT_PUBLIC_DYRECTED_SITE_ID` and forwards `projectId`.
+  - `@dyrected/nuxt`: `ModuleOptions` accepts `projectId` (`siteId` alias kept), runtime config reads `NUXT_PUBLIC_DYRECTED_PROJECT_ID` / `DYRECTED_PROJECT_ID` before `*_SITE_ID`, and exposes both `projectId` and `siteId`.
+  - `@dyrected/vue`: `DyrectedAdmin` config and `useDyrectedAuth` accept `projectId` alongside `siteId`.
+  - `@dyrected/admin`: standalone dev entry reads `VITE_DYRECTED_PROJECT_ID` before `VITE_PROJECT_ID` and `SITE_ID` fallbacks, and setup prompts use `Project ID` / `Project API key`.
+  - `dyrected` CLI: `init` templates and instructions write `*_PROJECT_ID` and `projectId`; `sync:schema` and `nav push` post to `/cloud/workspaces/projects/:id/schema/sync` first and fall back to `/sites` on 404.
+
+- d7af274: Keep the content model private until sign-in, make generated types match what the API returns, and close several small gaps found in a self-hosted review.
+
+  **Changed (breaking): `GET /api/schemas` is trimmed for signed-out callers**
+
+  - A caller who is not signed in now gets only what the admin's sign-in and first-user screens need: `admin.branding`, `admin.strings`, `admin.meta`, `adminAuth`, and the collection that holds the admins, with `partial: true`. Every other collection, field, access rule, workflow and diagnostic needs a signed-in user. The Admin is unaffected: it loads the short version for the login screen and the full one after sign-in.
+  - `dyrected generate:types --url ...` now takes `--token` (or `DYRECTED_TOKEN`) and stops with a clear message if it receives the trimmed schema, instead of writing empty types.
+  - To keep an older integration working while you give it a token, set `exposeSchemaPublicly: true`. It publishes every field name and access rule, so treat it as a bridge.
+  - `SchemaResponse` gains `partial?: boolean`.
+
+  **Changed (breaking): rich text is cleaned when it is saved**
+
+  - `richText` values are sanitized on create and update, through the admin and the REST API. Scripts, `<iframe>`/`<object>` tags, event handlers, `javascript:` URLs and tags outside the field's `features` are removed. Existing documents are cleaned the next time they are saved.
+  - Set `sanitize: false` on a field to store its HTML exactly as sent, only when every author is trusted.
+  - `@dyrected/core` gains the `xss` dependency and exports `sanitizeRichText`.
+  - Field `beforeChange` hooks now also run for fields inside `row` layouts, where they were skipped before.
+
+  **Fixed: generated types**
+
+  - `richText` is typed `string` (it is stored as HTML), not `Record<string, unknown>`.
+  - Join fields are included as optional `{ docs, hasNextPage, totalDocs }`.
+  - A block that declares `variants` gets a typed `variant`.
+
+  **Added**
+
+  - `minRows` and `maxRows` on array fields. The admin disables Add at the limit, caps bulk add, and reports the limit on the field. Like other field constraints they are checked by the admin form, not the REST API.
+  - `x-dyrected-ignored-fields` response header on collection and global `PATCH`/`PUT` when a field was skipped because the caller can't write it. Dyrected now also lists its custom response headers (`x-dyrected-ignored-fields`, `x-dyrected-ignored-filters`, and the rate-limit headers) in `Access-Control-Expose-Headers`, so a browser on another origin can read them.
+  - `interpolateUrlPattern` is exported from `@dyrected/core`.
+  - Field `beforeChange` and `afterRead` hooks receive `collection`, the slug of the collection or global the document belongs to, so one shared hook can behave differently per collection.
+  - `media.restrictTransforms` now does what its docs said. With it on in production, a custom size or format, or an unknown `?key=`, answers `400 TRANSFORM_NOT_ALLOWED` and never reaches the storage backend; registered presets and plain originals still work. It is off by default and has no effect outside production.
+
+  **Fixed**
+
+  - `urlPattern` and `previewUrl` now resolve `{field}`, as the docs showed, as well as `{{field}}` and `:field`. A port number in an absolute pattern (`https://example.com:3000/`) is no longer mistaken for a placeholder.
+  - Fields in a `blocks` row resolve to their own block's schema. Two blocks with a field of the same name no longer share the first block's label and type.
+  - `useLivePreview` (React and Vue) no longer accepts messages from any origin by default. It trusts the window that framed the page, accepts a full admin URL for `serverURL`, and falls back to the direct parent window when the browser can't say. `"*"` still works if passed explicitly. The new `resolveLivePreviewOrigin` helper is exported from `@dyrected/sdk`.
+  - Rate limiting now logs one warning when requests carry forwarding headers that are ignored because `rateLimit.trustProxy` is off, since every visitor then shares one bucket. The abuse-prevention docs explain `trustProxy` and how to exempt your own server's requests.
+
+- 0950352: Make a new self-hosted project safe by default, and stop reporting email that was never sent.
+
+  **New: protect the first admin with a setup token**
+
+  - Set `DYRECTED_SETUP_TOKEN` and `POST /first-user` refuses requests that do not send the same value (`setupToken` in the body, or the `x-dyrected-setup-token` header) with `403 SETUP_TOKEN_INVALID`. While the collection is empty, `GET /init` returns `setupTokenRequired: true` and the admin's setup screen shows a **Setup token** field. The token is never saved on the account.
+  - Without a token in production, Dyrected logs one warning the first time the admin checks an empty collection. Behaviour without the variable is unchanged.
+
+  **Fixed: an email that could not be sent was reported as sent**
+
+  - In production with no `email` transport, `invite` returns `emailSent: false` with an `emailError`, and the template **Send Test** returns `400 EMAIL_NOT_CONFIGURED`. The admin's **Send reset link** button now warns instead of showing "Reset link sent".
+  - `forgot-password` no longer returns `emailSent` or `emailError` to anyone who is not a signed-in administrator. Those fields were only present for real accounts, so they let an anonymous caller tell which addresses are registered. `PasswordResetResult.emailSent` is now optional in the SDK.
+
+  **Changed: development email stays on your machine**
+
+  - With no `email` configured, outside production, emails are printed to the log with their links instead of being uploaded to an Ethereal inbox. Set `DYRECTED_EMAIL_DEV=ethereal` to get the old preview-inbox behaviour.
+
+  **Changed: the `dyrected init` starter is no longer open**
+
+  - `__admins` is administrator-only for every operation, and only administrators can set `roles`. New accounts default to `editor` (the first account is still made an admin). `media`, `pages` and `posts` are publicly readable and writable only by signed-in users; the `navigation` and `settings` globals are publicly readable and updatable only by signed-in users.
+  - The self-hosted `.env.example` no longer points at Dyrected Cloud or lists `ENCRYPTION_KEY`, `DYRECTED_SITE_ID` and `DYRECTED_API_KEY`, which a self-hosted project never reads. `NEXT_PUBLIC_DYRECTED_URL` now includes `/dyrected` for Next. It also documents `DYRECTED_ADMIN_URL`, `DYRECTED_SETUP_TOKEN` and `DYRECTED_EMAIL_DEV`.
+  - Existing projects are not changed. If you started from the old starter, add `access` rules to `__admins` and your other collections.
+  - At start-up Dyrected now logs one warning listing collections and globals that have no `access` block, and auth collections with no `read` rule. Writing any `access` block silences it for that collection.
+
+  **Fixed: a single-value `roles` field was ignored by access rules**
+
+  - A `select` field named `roles` stores one string, such as `"admin"`. Request hydration and `/me` turned that into an empty list, so `'admin' in user.roles` was false for any account created through the admin's role dropdown. A string `roles` value is now read as `[value]`, the same as an array.
+
+### Patch Changes
+
+- Updated dependencies [54ab9c8]
+- Updated dependencies [9ead7d9]
+- Updated dependencies [0ff26c4]
+- Updated dependencies [f521443]
+- Updated dependencies [f1e9442]
+- Updated dependencies [f1e9442]
+- Updated dependencies [5e34357]
+- Updated dependencies [247802d]
+- Updated dependencies [9b6f16e]
+- Updated dependencies [0e123da]
+- Updated dependencies [5856826]
+- Updated dependencies [fe47d47]
+- Updated dependencies [eb7ccbd]
+- Updated dependencies [2f54d43]
+- Updated dependencies [a45de74]
+- Updated dependencies [d7af274]
+- Updated dependencies [0950352]
+- Updated dependencies [547d2c0]
+- Updated dependencies [a7f74bc]
+  - @dyrected/core@2.27.0
+  - @dyrected/sdk@2.27.0
+  - @dyrected/knowledge@0.6.0
+
 ## 2.26.0
 
 ### Patch Changes

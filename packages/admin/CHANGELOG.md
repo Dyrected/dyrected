@@ -1,5 +1,186 @@
 # @dyrected/admin
 
+## 2.27.0
+
+### Minor Changes
+
+- 54ab9c8: Add `admin.multiTenant`, so the server owns who a record belongs to in a row-level multi-tenant app.
+
+  - New `admin.multiTenant: { tenantField, userTenantField?, crossTenantRoles? }`. It applies to every collection that declares `tenantField`; shared collections are untouched.
+  - On create, the server stamps the signed-in user's tenant, and rejects a different tenant with `403` instead of overwriting it. Cross-tenant roles create into the tenant selected in the admin (the `X-Tenant-Id` header) (`X-Site-Id`), or the tenant they name; with neither, the request fails with `400`. Anonymous requests are left to `access.create`.
+  - On update, only cross-tenant roles can move a record to another tenant (`403` otherwise). Sending the unchanged value is allowed.
+  - The same checks cover REST creates and updates, media uploads (before the file is stored), view-action updates and approved AI proposals.
+  - Admin: the tenant field is hidden on create and read-only on edit for people confined to one tenant. Cross-tenant roles get a tenant filter in the table, cards, kanban and custom layouts (with an "All workspaces" option), and a warning in the bulk action bar when a selection includes records from other workspaces.
+  - Admin: a **Sync schema** item in the tenant switcher, AI threads cached per tenant, and a project label on project-specific collections in the sidebar.
+  - `applyTenantOnCreate`, `checkTenantOnUpdate`, `resolveTenantPolicy` and `isCrossTenantUser` are exported from `@dyrected/core`.
+  - Fix: users limited to certain sites (`allowedSites`) were always refused with `403` when approving or rejecting AI actions, because the site check was called with its arguments in the wrong order.
+
+  This guards writes only. Keep `access` rules on tenant collections to scope reads, updates and deletes.
+
+- f1e9442: Make the brand colors apply across the admin, and keep links readable.
+
+  - Hover and selected backgrounds, secondary buttons, muted panels, borders and helper text are now derived from the configured primary and accent colors, instead of staying on Dyrected's violet and lime tints. Installs that set no colors look exactly as before.
+  - Links in rich text and other accent text use a new `--link` color: the accent, then the primary, whichever is readable as text on the background. If neither is, the first is darkened (or lightened in dark mode) just enough to reach WCAG AA contrast, keeping its hue. Previously rich text links used the primary, which is neon green on the default theme.
+  - New optional `admin.branding.linkColor` to choose the link color explicitly. It follows the same readability rule.
+  - `primaryColor` and `accentColor` now also accept `hsl(...)` values, which previously produced an invalid variable.
+  - The shared-collection icon in the sidebar follows the accent color instead of a fixed purple.
+
+- f1e9442: Let brands carry their second colour and shape the admin, and warn about colours that will not work.
+
+  - `admin.branding.sidebar` (`"neutral"`, `"tinted"`, `"brand"`): the sidebar can use the accent colour as its background, with white or near-black text chosen automatically and the shade adjusted to stay readable. The active menu item keeps the primary colour, giving a neutral page, a branded sidebar and a primary for actions. When primary and accent are the same, the active item switches to the text colour.
+  - `admin.branding.radius` (`"none"` to `"xl"`, or any CSS length) and `admin.branding.density` (`"compact"`, `"comfortable"`, `"spacious"`). Density scales the padding of table rows, sidebar items and cards.
+  - Branding checks join the configuration diagnostics shown in **Needs attention**: unreadable colour values and primary colours that blend into the page, and unknown `radius`, `density` or `sidebar` values. They are warnings, not errors.
+  - Neutral surfaces now follow the accent when only an accent is configured, so no violet or lime greys remain.
+  - Selected cells in rich-text tables use the accent colour instead of a fixed periwinkle.
+  - The colour helpers (`parseHsl`, `contrastRatio`, `pickLinkColor`, `sidebarTokens` and others) are exported from `@dyrected/core`.
+  - Dashboard items no longer link to the Setup page when it is switched off.
+  - The page, cards, pop-ups and text colours take a faint tint of the brand hue (saturation capped at 12% in light mode and 14% in dark), instead of Dyrected's lime-tinted page and charcoal. Link legibility is checked against these tinted backgrounds.
+  - Every corner size (`xl`, `2xl`, `3xl` as well as `sm`, `md` and `lg`) now follows `branding.radius`, so `radius: "none"` squares inputs, tables and the calendar too. At the default radius the sizes are unchanged.
+  - The brand colours also apply to the sign-in, first-user and single sign-on screens.
+  - Text on the primary colour (button labels, the active menu item) is now chosen by measured contrast: white whenever it reaches 4.5:1, otherwise whichever of white and near-black reads better. Previously a rule of thumb about warm colours was used.
+
+- 247802d: The admin can now load your custom components from a URL, so a host that cannot import them at build time (such as the Cloud-hosted admin) still shows your custom fields, forms, pages and slots.
+
+  **For app developers**
+
+  - **Build the components.** Put your registry (`defineAdminComponents({...})`) in `dyrected.components.ts` next to your config, or point to it with `admin.componentsEntry`. `npx dyrected bundle` (and `deploy`) then builds `components.js` alongside the server bundle, with a Subresource Integrity hash in `manifest.json`. React and Vue are both supported; see below.
+  - **Load them.** `<AdminUI componentsUrl="https://…/components.js" componentsIntegrity="sha384-…" />`. The registry is merged with any `components` you pass directly, and yours win for a key both define. While the bundle loads the admin shows its splash; if it cannot load, the admin still opens with the defaults and a notice.
+  - **Safe by construction.** The bundle is downloaded, checked against its integrity hash, and only then run, from the verified bytes (never a second download). Plain `http:` URLs are refused unless you set `allowInsecureComponents` for local development.
+
+  **How React is shared.** The bundle does not ship its own React. `react`, `react-dom`, the JSX runtimes and `@dyrected/admin` (and its `@dyrected/admin/public` entry) are read from the admin that loads it, so hooks work. Packages such as `@dyrected/react` and `@dyrected/vue` are bundled as normal, and what they re-export from the admin resolves to the admin's own copy. Import everything as you always have.
+
+  **Vue components work too.** Write your registry with `.vue` components as you do for Nuxt. `dyrected bundle` compiles the single-file components (`<script setup>`, plain `<script>`, TypeScript, scoped and global CSS), applies Vue's usual auto-imports (`ref`, `computed`, `onMounted`, ...), resolves the `~/`, `~~/` and `@/` path aliases, and wraps each component with the Vue-to-React bridge, so the Cloud-hosted admin renders it like any other. The bundle carries Vue's runtime-only build, and templates are compiled at build time, so nothing evaluates code at run time.
+
+  - A new `@dyrected/vue/bridge` entry point contains only the bridge and `defineAdminComponents`, so a components bundle does not drag in the Nuxt-facing components. `@dyrected/vue` must be a version that has it.
+  - Anything that only exists inside a Nuxt app (`#imports`, `#app`, `nuxt/app`, `useRuntimeConfig`, ...) cannot run in the hosted admin. The build reports each one as an error naming the import and what to use instead (props, the Dyrected composables, or the Dyrected client), rather than failing at run time.
+  - Sass, Less and Pug in a component are rejected with a clear message; use plain CSS and HTML.
+
+- eb7ccbd: Name the project and the tenant with separate headers, following the site-to-project rename.
+
+  - `X-Project-Id` names the project (the isolated data set a request is for). `X-Site-Id` is the same header under its old name and is still accepted, so nothing breaks. When both are sent, `X-Project-Id` wins.
+  - `X-Tenant-Id` names the tenant a cross-tenant role is acting as inside a project (`admin.multiTenant`). The server never reads the tenant from the project headers, so a project id can no longer be stamped on a record as a tenant.
+  - SDK: new `projectId` and `tenantId` client options. `siteId` still works as an alias for `projectId`. The client sends both project header names so a newer client still reaches an older server.
+  - Admin: the switcher picks the tenant (sent as `X-Tenant-Id`) when `admin.multiTenant` is set, and only for cross-tenant roles. Without it, the switcher picks the project as before. The tenant filter, bulk warning and errors now say "tenant" instead of "workspace".
+
+- 2f54d43: Accept `projectId` wherever `siteId` named a project, following the site-to-project rename. Nothing is removed: `siteId` keeps working as an alias, and when both are set `projectId` wins.
+
+  - Core: `projectId` on `CollectionConfig` and `GlobalConfig` restricts the item to one project. `/api/schemas` now sends both `projectId` and `siteId` for each collection and global.
+  - SDK: the serialized collection and global types include `projectId`.
+  - Admin: `<AdminUI>` and `<AdminStandalone>` take a `projectId` prop (`siteId` still works), the standalone app reads `VITE_PROJECT_ID`, and the sidebar badge on project-specific collections says "project".
+  - CLI: `sync:schema` and `nav push` accept `--project-id` and `DYRECTED_PROJECT_ID`. `--site-id` and `DYRECTED_SITE_ID` still work, and the messages say "project".
+
+- a45de74: Read `*_PROJECT_ID` environment variables first with fallback to `*_SITE_ID`, emit `*_PROJECT_ID` and `projectId` in CLI scaffolds, and use the Cloud `/projects` schema sync endpoint with a 404 fallback to `/sites`.
+
+  - `@dyrected/core`: admin-auth provider redirects include both `projectId` and legacy `siteId` query params.
+  - `@dyrected/knowledge`: Cloud setup prompts ask for `Project ID` and `Project API key`.
+  - `@dyrected/next`: `DyrectedAdmin` reads `NEXT_PUBLIC_DYRECTED_PROJECT_ID` before `NEXT_PUBLIC_DYRECTED_SITE_ID` and forwards `projectId`.
+  - `@dyrected/nuxt`: `ModuleOptions` accepts `projectId` (`siteId` alias kept), runtime config reads `NUXT_PUBLIC_DYRECTED_PROJECT_ID` / `DYRECTED_PROJECT_ID` before `*_SITE_ID`, and exposes both `projectId` and `siteId`.
+  - `@dyrected/vue`: `DyrectedAdmin` config and `useDyrectedAuth` accept `projectId` alongside `siteId`.
+  - `@dyrected/admin`: standalone dev entry reads `VITE_DYRECTED_PROJECT_ID` before `VITE_PROJECT_ID` and `SITE_ID` fallbacks, and setup prompts use `Project ID` / `Project API key`.
+  - `dyrected` CLI: `init` templates and instructions write `*_PROJECT_ID` and `projectId`; `sync:schema` and `nav push` post to `/cloud/workspaces/projects/:id/schema/sync` first and fall back to `/sites` on 404.
+
+- d7af274: Keep the content model private until sign-in, make generated types match what the API returns, and close several small gaps found in a self-hosted review.
+
+  **Changed (breaking): `GET /api/schemas` is trimmed for signed-out callers**
+
+  - A caller who is not signed in now gets only what the admin's sign-in and first-user screens need: `admin.branding`, `admin.strings`, `admin.meta`, `adminAuth`, and the collection that holds the admins, with `partial: true`. Every other collection, field, access rule, workflow and diagnostic needs a signed-in user. The Admin is unaffected: it loads the short version for the login screen and the full one after sign-in.
+  - `dyrected generate:types --url ...` now takes `--token` (or `DYRECTED_TOKEN`) and stops with a clear message if it receives the trimmed schema, instead of writing empty types.
+  - To keep an older integration working while you give it a token, set `exposeSchemaPublicly: true`. It publishes every field name and access rule, so treat it as a bridge.
+  - `SchemaResponse` gains `partial?: boolean`.
+
+  **Changed (breaking): rich text is cleaned when it is saved**
+
+  - `richText` values are sanitized on create and update, through the admin and the REST API. Scripts, `<iframe>`/`<object>` tags, event handlers, `javascript:` URLs and tags outside the field's `features` are removed. Existing documents are cleaned the next time they are saved.
+  - Set `sanitize: false` on a field to store its HTML exactly as sent, only when every author is trusted.
+  - `@dyrected/core` gains the `xss` dependency and exports `sanitizeRichText`.
+  - Field `beforeChange` hooks now also run for fields inside `row` layouts, where they were skipped before.
+
+  **Fixed: generated types**
+
+  - `richText` is typed `string` (it is stored as HTML), not `Record<string, unknown>`.
+  - Join fields are included as optional `{ docs, hasNextPage, totalDocs }`.
+  - A block that declares `variants` gets a typed `variant`.
+
+  **Added**
+
+  - `minRows` and `maxRows` on array fields. The admin disables Add at the limit, caps bulk add, and reports the limit on the field. Like other field constraints they are checked by the admin form, not the REST API.
+  - `x-dyrected-ignored-fields` response header on collection and global `PATCH`/`PUT` when a field was skipped because the caller can't write it. Dyrected now also lists its custom response headers (`x-dyrected-ignored-fields`, `x-dyrected-ignored-filters`, and the rate-limit headers) in `Access-Control-Expose-Headers`, so a browser on another origin can read them.
+  - `interpolateUrlPattern` is exported from `@dyrected/core`.
+  - Field `beforeChange` and `afterRead` hooks receive `collection`, the slug of the collection or global the document belongs to, so one shared hook can behave differently per collection.
+  - `media.restrictTransforms` now does what its docs said. With it on in production, a custom size or format, or an unknown `?key=`, answers `400 TRANSFORM_NOT_ALLOWED` and never reaches the storage backend; registered presets and plain originals still work. It is off by default and has no effect outside production.
+
+  **Fixed**
+
+  - `urlPattern` and `previewUrl` now resolve `{field}`, as the docs showed, as well as `{{field}}` and `:field`. A port number in an absolute pattern (`https://example.com:3000/`) is no longer mistaken for a placeholder.
+  - Fields in a `blocks` row resolve to their own block's schema. Two blocks with a field of the same name no longer share the first block's label and type.
+  - `useLivePreview` (React and Vue) no longer accepts messages from any origin by default. It trusts the window that framed the page, accepts a full admin URL for `serverURL`, and falls back to the direct parent window when the browser can't say. `"*"` still works if passed explicitly. The new `resolveLivePreviewOrigin` helper is exported from `@dyrected/sdk`.
+  - Rate limiting now logs one warning when requests carry forwarding headers that are ignored because `rateLimit.trustProxy` is off, since every visitor then shares one bucket. The abuse-prevention docs explain `trustProxy` and how to exempt your own server's requests.
+
+- 0950352: Make a new self-hosted project safe by default, and stop reporting email that was never sent.
+
+  **New: protect the first admin with a setup token**
+
+  - Set `DYRECTED_SETUP_TOKEN` and `POST /first-user` refuses requests that do not send the same value (`setupToken` in the body, or the `x-dyrected-setup-token` header) with `403 SETUP_TOKEN_INVALID`. While the collection is empty, `GET /init` returns `setupTokenRequired: true` and the admin's setup screen shows a **Setup token** field. The token is never saved on the account.
+  - Without a token in production, Dyrected logs one warning the first time the admin checks an empty collection. Behaviour without the variable is unchanged.
+
+  **Fixed: an email that could not be sent was reported as sent**
+
+  - In production with no `email` transport, `invite` returns `emailSent: false` with an `emailError`, and the template **Send Test** returns `400 EMAIL_NOT_CONFIGURED`. The admin's **Send reset link** button now warns instead of showing "Reset link sent".
+  - `forgot-password` no longer returns `emailSent` or `emailError` to anyone who is not a signed-in administrator. Those fields were only present for real accounts, so they let an anonymous caller tell which addresses are registered. `PasswordResetResult.emailSent` is now optional in the SDK.
+
+  **Changed: development email stays on your machine**
+
+  - With no `email` configured, outside production, emails are printed to the log with their links instead of being uploaded to an Ethereal inbox. Set `DYRECTED_EMAIL_DEV=ethereal` to get the old preview-inbox behaviour.
+
+  **Changed: the `dyrected init` starter is no longer open**
+
+  - `__admins` is administrator-only for every operation, and only administrators can set `roles`. New accounts default to `editor` (the first account is still made an admin). `media`, `pages` and `posts` are publicly readable and writable only by signed-in users; the `navigation` and `settings` globals are publicly readable and updatable only by signed-in users.
+  - The self-hosted `.env.example` no longer points at Dyrected Cloud or lists `ENCRYPTION_KEY`, `DYRECTED_SITE_ID` and `DYRECTED_API_KEY`, which a self-hosted project never reads. `NEXT_PUBLIC_DYRECTED_URL` now includes `/dyrected` for Next. It also documents `DYRECTED_ADMIN_URL`, `DYRECTED_SETUP_TOKEN` and `DYRECTED_EMAIL_DEV`.
+  - Existing projects are not changed. If you started from the old starter, add `access` rules to `__admins` and your other collections.
+  - At start-up Dyrected now logs one warning listing collections and globals that have no `access` block, and auth collections with no `read` rule. Writing any `access` block silences it for that collection.
+
+  **Fixed: a single-value `roles` field was ignored by access rules**
+
+  - A `select` field named `roles` stores one string, such as `"admin"`. Request hydration and `/me` turned that into an empty list, so `'admin' in user.roles` was false for any account created through the admin's role dropdown. A string `roles` value is now read as `[value]`, the same as an array.
+
+### Patch Changes
+
+- 4812bbc: Polish the metric description sheet on touch screens.
+
+  - The bottom sheet now has side padding, a grab handle, a left-aligned title with a properly aligned close button, and room for the iPhone home bar. Content scrolls inside the sheet instead of growing past the screen.
+  - Breakdown notes are set apart under a "Breakdown" heading, with each row's label above its explanation, instead of running into the main text.
+  - The info icon keeps its size but has a larger tap area, and the desktop tooltip and link popover use the same compact layout.
+
+- bc22781: Fix four gaps in the kanban and calendar views.
+
+  - Kanban: dragging a card into **Unassigned** now clears the record's group field. Before, the card moved on screen but nothing was saved. If the field is required, the save is rejected and the card returns to its column with a **Move failed** message.
+  - Calendar: every record in the loaded date window now appears. The calendar used to stop at 100 records; it now requests further pages until the window is complete.
+  - Calendar: the event panel's title uses the collection's `admin.useAsTitle` field, falling back to the calendar's title field, then `title` and `name`. Before, collections without a `title` or `name` field showed "Event Details".
+  - Calendar: the view shortcuts shown in the view menu now work while the calendar has focus — `M`, `W`, `D`, `A`, `G` (Time Grid) and the N-day digit. They are ignored while typing in a field or when a modifier key is held.
+
+- Updated dependencies [54ab9c8]
+- Updated dependencies [9ead7d9]
+- Updated dependencies [0ff26c4]
+- Updated dependencies [f521443]
+- Updated dependencies [f1e9442]
+- Updated dependencies [f1e9442]
+- Updated dependencies [5e34357]
+- Updated dependencies [247802d]
+- Updated dependencies [9b6f16e]
+- Updated dependencies [0e123da]
+- Updated dependencies [5856826]
+- Updated dependencies [fe47d47]
+- Updated dependencies [eb7ccbd]
+- Updated dependencies [2f54d43]
+- Updated dependencies [a45de74]
+- Updated dependencies [d7af274]
+- Updated dependencies [0950352]
+- Updated dependencies [547d2c0]
+- Updated dependencies [a7f74bc]
+  - @dyrected/core@2.27.0
+  - @dyrected/sdk@2.27.0
+  - @dyrected/knowledge@0.6.0
+
 ## 2.26.0
 
 ### Minor Changes

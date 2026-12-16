@@ -1,5 +1,60 @@
 # @dyrected/next
 
+## 2.27.0
+
+### Minor Changes
+
+- a45de74: Read `*_PROJECT_ID` environment variables first with fallback to `*_SITE_ID`, emit `*_PROJECT_ID` and `projectId` in CLI scaffolds, and use the Cloud `/projects` schema sync endpoint with a 404 fallback to `/sites`.
+
+  - `@dyrected/core`: admin-auth provider redirects include both `projectId` and legacy `siteId` query params.
+  - `@dyrected/knowledge`: Cloud setup prompts ask for `Project ID` and `Project API key`.
+  - `@dyrected/next`: `DyrectedAdmin` reads `NEXT_PUBLIC_DYRECTED_PROJECT_ID` before `NEXT_PUBLIC_DYRECTED_SITE_ID` and forwards `projectId`.
+  - `@dyrected/nuxt`: `ModuleOptions` accepts `projectId` (`siteId` alias kept), runtime config reads `NUXT_PUBLIC_DYRECTED_PROJECT_ID` / `DYRECTED_PROJECT_ID` before `*_SITE_ID`, and exposes both `projectId` and `siteId`.
+  - `@dyrected/vue`: `DyrectedAdmin` config and `useDyrectedAuth` accept `projectId` alongside `siteId`.
+  - `@dyrected/admin`: standalone dev entry reads `VITE_DYRECTED_PROJECT_ID` before `VITE_PROJECT_ID` and `SITE_ID` fallbacks, and setup prompts use `Project ID` / `Project API key`.
+  - `dyrected` CLI: `init` templates and instructions write `*_PROJECT_ID` and `projectId`; `sync:schema` and `nav push` post to `/cloud/workspaces/projects/:id/schema/sync` first and fall back to `/sites` on 404.
+
+- 9e6bc74: Make the display components safe to use in React Server Components, and let bundlers drop what a page doesn't use.
+
+  **Added: a render-only entry**
+
+  - `@dyrected/react/render` and `@dyrected/next/render` export only the components that turn content into markup: `DyrectedImage`, `DyrectedMedia`, `DyrectedIcon`, `DyrectedRichText` and `Blocks` (and their prop types). They load no hooks, providers, admin toolkit or server handler.
+  - Use them in Server Components, such as the Next.js App Router. The existing `@dyrected/react` and `@dyrected/next` entries are unchanged, so nothing breaks.
+
+  **Fixed: hooks and providers are marked as client modules**
+
+  - Every hook (`useLivePreview`, `useDyrected`, `useDyPath`, `useAdminSchemas`, `useMediaUpload`, `useMediaLibrary`, `useMediaURL`, `useAddMediaFromUrl`, `useTrash`), both providers, and `DyrectedAdmin` now start with `"use client"`. Before, importing anything from `@dyrected/react` in a Server Component failed with "`createContext` only works in Client Components". Importing the main entry from a Server Component now loads, as long as you only call hooks inside client components.
+
+  **Changed: `sideEffects`**
+
+  - `@dyrected/react` is marked `sideEffects: false`, and `@dyrected/next` marks only its stylesheet and config as side-effectful, so bundlers can drop whatever you import but don't use. `import "@dyrected/next/styles"` still works.
+
+### Patch Changes
+
+- Updated dependencies [54ab9c8]
+- Updated dependencies [9ead7d9]
+- Updated dependencies [0ff26c4]
+- Updated dependencies [f521443]
+- Updated dependencies [f1e9442]
+- Updated dependencies [f1e9442]
+- Updated dependencies [5e34357]
+- Updated dependencies [247802d]
+- Updated dependencies [9b6f16e]
+- Updated dependencies [0e123da]
+- Updated dependencies [5856826]
+- Updated dependencies [fe47d47]
+- Updated dependencies [eb7ccbd]
+- Updated dependencies [2f54d43]
+- Updated dependencies [a45de74]
+- Updated dependencies [9e6bc74]
+- Updated dependencies [d7af274]
+- Updated dependencies [0950352]
+- Updated dependencies [547d2c0]
+- Updated dependencies [a7f74bc]
+  - @dyrected/core@2.27.0
+  - @dyrected/sdk@2.27.0
+  - @dyrected/react@2.27.0
+
 ## 2.26.0
 
 ### Patch Changes
