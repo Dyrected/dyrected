@@ -85,7 +85,7 @@ export interface LoadRemoteComponentsOptions {
 export async function loadRemoteComponents(options: LoadRemoteComponentsOptions): Promise<AdminComponents> {
   const { url, integrity, shared, signal } = options;
   const fetchImpl = options.fetchImpl ?? fetch;
-  const importModule = options.importModule ?? ((objectUrl: string) => import(/* @vite-ignore */ objectUrl));
+  const importModule = options.importModule ?? ((objectUrl: string) => import(/* @vite-ignore */ /* webpackIgnore: true */ /* turbopackIgnore: true */ objectUrl));
 
   const parsed = new URL(url, typeof location === "undefined" ? undefined : location.href);
   if (parsed.protocol !== "https:" && !(options.allowInsecure && parsed.protocol === "http:")) {
