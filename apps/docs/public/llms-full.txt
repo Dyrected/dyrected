@@ -13112,6 +13112,8 @@ Every Cloud-backed setup depends on the same three values:
 - `Project API key`
 - `Base URL`
 
+(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+
 These values identify the Cloud project and tell the app where to send content requests.
 
 Create and manage the project in `app.dyrected.com`. That hosted dashboard is the control surface. The `Base URL` is the backend URL your frontend or embedded admin uses when it sends requests to that Dyrected project.
@@ -13224,7 +13226,7 @@ If you are installing Dyrected manually instead, start with
 
 ## Before you begin
 
-For Dyrected Cloud, create the project and keep its Project ID, Project API key, and Base
+For Dyrected Cloud, create the project and keep its Project ID, Project API key (may still be labeled Site ID and Site API key in the Cloud dashboard), and Base
 URL ready. The prompt waits until the content plan is approved before asking
 for them.
 
@@ -14470,6 +14472,8 @@ Before you run the CLI, open your project in [app.dyrected.com](https://app.dyre
 - `Project API key`
 - `Base URL`
 
+(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+
 <Steps>
 <Step>
 ### Run the installer
@@ -14591,7 +14595,6 @@ For a self-hosted quick start, the first variables that matter most are:
 
 - `DATABASE_URL`
 - `DYRECTED_JWT_SECRET`
-- `ENCRYPTION_KEY`
 
 Those are the values that let the backend boot inside your Next.js app.
 
@@ -14624,7 +14627,7 @@ If something goes wrong, check these first:
 - if `/admin` does not load, confirm the admin path you chose during `init`
 - if Cloud content or login is not working, re-check the values you copied into `.env`
 - if schema changes are not showing up in Cloud, run `npm run dyrected:sync-schema`
-- if the self-hosted path does not boot, re-check `DATABASE_URL`, `DYRECTED_JWT_SECRET`, and `ENCRYPTION_KEY`
+- if the self-hosted path does not boot, re-check `DATABASE_URL` and `DYRECTED_JWT_SECRET`
 
 For the full troubleshooting guide, see [Troubleshooting](https://docs.dyrected.com/docs/cloud/troubleshooting/overview). That is the right top-level home for deeper error-by-error fixes.
 
@@ -15043,6 +15046,8 @@ Create the project in [app.dyrected.com](https://app.dyrected.com), then keep th
 - `Project ID`
 - `Project API key`
 - `Base URL`
+
+(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
 
 Those are the values the Next.js install flow will need when you wire the generated environment variables.
 
@@ -15843,6 +15848,8 @@ Before you run the CLI, open your project in [app.dyrected.com](https://app.dyre
 - `Project ID`
 - `Project API key`
 - `Base URL`
+
+(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
 
 <Steps>
 <Step>
@@ -17154,6 +17161,8 @@ Before you run the CLI, open your project in [app.dyrected.com](https://app.dyre
 - `Project API key`
 - `Base URL`
 
+(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+
 ## What this install path does
 
 On the React SPA path, the CLI does not scaffold a local backend, but it does create a local `dyrected.config.ts`.
@@ -18311,6 +18320,8 @@ Before you run the CLI, open your project in [app.dyrected.com](https://app.dyre
 - `Project ID`
 - `Project API key`
 - `Base URL`
+
+(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
 
 ## What this install path does
 
@@ -32628,7 +32639,6 @@ Self-hosted projects need the backend runtime pieces in place:
 ```bash
 DATABASE_URL=
 DYRECTED_JWT_SECRET=
-ENCRYPTION_KEY=
 ```
 
 If the app boots but auth, preview tokens, or persistence behave strangely, start by re-checking these before you change feature code.
@@ -54927,7 +54937,7 @@ If you are installing Dyrected manually instead, start with
 
 ## Before you begin
 
-For Dyrected Cloud, create the project and keep its Project ID, Project API key, and Base
+For Dyrected Cloud, create the project and keep its Project ID, Project API key (may still be labeled Site ID and Site API key in the Cloud dashboard), and Base
 URL ready. The prompt waits until the content plan is approved before asking
 for them.
 
@@ -68509,7 +68519,6 @@ Self-hosted projects need the backend runtime pieces in place:
 ```bash
 DATABASE_URL=
 DYRECTED_JWT_SECRET=
-ENCRYPTION_KEY=
 ```
 
 If the app boots but auth, preview tokens, or persistence behave strangely, start by re-checking these before you change feature code.
