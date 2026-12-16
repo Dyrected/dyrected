@@ -6,6 +6,7 @@ import { useAdminFeatures } from "../../hooks/use-admin-features";
 
 export interface SetupPromptConfig {
   siteName?: string;
+  projectId?: string;
   siteId?: string;
   apiKey?: string;
   baseUrl?: string;
@@ -28,7 +29,7 @@ const steps = [
 const stepsNoCredentials = [
   "Paste the prompt into your AI builder — the same one that owns the website code.",
   'Review the content list the AI sends back. Correct anything missing or wrong, then say "approved".',
-  "When the AI reaches Stage 4, it will ask for your Site ID, Site API key, and Base URL.",
+  "When the AI reaches Stage 4, it will ask for your Project ID, Project API key, and Base URL.",
   "Test one real edit in the admin. If the change appears on the website, invite the client.",
 ];
 
@@ -42,10 +43,11 @@ const stepsSelfHosted = [
 export function SetupPromptUI({ config }: SetupPromptProps) {
   const { setupPrompt, systemInfo, docsUrl } = useAdminFeatures();
   const [copied, setCopied] = useState(false);
+  const projectId = config.projectId ?? config.siteId;
   const guideUrl = buildGuideUrl(config);
   const hasCredentials = !!(
     !config.isSelfHosted &&
-    config.siteId &&
+    projectId &&
     config.apiKey &&
     config.baseUrl
   );
@@ -169,7 +171,7 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
             </p>
             {hasCredentials && (
               <p className="dy-mt-0.5 dy-text-xs dy-text-muted-foreground">
-                Credentials pre-filled for {config.siteName || config.siteId}
+                Credentials pre-filled for {config.siteName || projectId}
               </p>
             )}
           </div>

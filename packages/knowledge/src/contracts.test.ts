@@ -168,12 +168,12 @@ describe("generated knowledge contracts", () => {
     expect(siteSnapshot).toBe(GENERATE_SITE_PROMPT);
     expect(GENERATE_CMS_PROMPT_CLOUD).toBe(GENERATE_CMS_PROMPT);
     expect(GENERATE_CMS_PROMPT).toContain(CMS_PROMPT_CLOUD_CREDENTIAL_REQUEST);
-    expect(GENERATE_CMS_PROMPT).toContain("- Site ID");
+    expect(GENERATE_CMS_PROMPT).toContain("- Project ID");
     expect(GENERATE_CMS_PROMPT).not.toContain("Database adapter (e.g.");
     expect(GENERATE_CMS_PROMPT_SELF_HOSTED).toContain(
       "Database adapter (e.g. SQLite, PostgreSQL)",
     );
-    expect(GENERATE_CMS_PROMPT_SELF_HOSTED).not.toContain("- Site ID");
+    expect(GENERATE_CMS_PROMPT_SELF_HOSTED).not.toContain("- Project ID");
     expect(GENERATE_CMS_PROMPT).not.toContain(
       "{{DYRECTED_INSTALL_REQUIREMENTS}}",
     );
