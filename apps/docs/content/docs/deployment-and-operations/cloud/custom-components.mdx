@@ -161,7 +161,7 @@ Set the two values that tie the command to your project. You can copy both from 
 
 ```bash
 export DYRECTED_API_KEY="<your project API key>"
-export DYRECTED_SITE_ID="<your project ID>"
+export DYRECTED_PROJECT_ID="<your project ID>"
 npx dyrected deploy
 ```
 
@@ -274,7 +274,7 @@ The two are joined by links: **Open admin** in the dashboard takes you to your p
 | `-o, --out <dir>` | Where to write builds. Defaults to `.dyrected/bundles`. |
 | `--env-path <path>` | An env file to load first. |
 
-`deploy` also accepts `-k, --api-key`, `-s, --site-id` and `-u, --url`. They default to `DYRECTED_API_KEY`, `DYRECTED_SITE_ID`, and `DYRECTED_URL` (then Dyrected Cloud).
+`deploy` also accepts `-k, --api-key`, `--project-id` (or `-s, --site-id`), and `-u, --url`. They default to `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID` (with `DYRECTED_SITE_ID` accepted as an alias), and `DYRECTED_URL` (then Dyrected Cloud).
 
 ### How Dyrected finds your registry
 

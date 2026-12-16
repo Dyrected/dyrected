@@ -139,6 +139,16 @@ export interface AdminConfig {
   homePage?: string;
   /** Custom component slots around the built-in dashboard. */
   components?: AdminDashboardComponentSlots;
+  /**
+   * Path to the file whose default export is your admin component registry (`defineAdminComponents({...})`),
+   * relative to this config file. Only `dyrected bundle` and `dyrected deploy` read it: they build that file into
+   * the `components.js` the Cloud-hosted admin loads. Omit it to use `dyrected.components.ts` next to the config,
+   * or to have no custom components in Cloud.
+   *
+   * @example
+   * admin: { componentsEntry: "./src/admin-components.ts" }
+   */
+  componentsEntry?: string;
   branding?: {
     /**
      * The name editors know your product by, for example `"Acme Studio"`.
@@ -313,6 +323,7 @@ export interface AdminConfig {
 | <code>navigation</code> (optional) | Custom navigation layout for the admin sidebar. If omitted, all collections and globals appear in default sections. |
 | <code>homePage</code> (optional) | Optional custom landing page slug replacing the dashboard as the root view. |
 | <code>components</code> (optional) | Custom component slots around the built-in dashboard. |
+| <code>componentsEntry</code> (optional) | Path to the file whose default export is your admin component registry (&#96;defineAdminComponents(&#123;...&#125;)&#96;), relative to this config file. Only &#96;dyrected bundle&#96; and &#96;dyrected deploy&#96; read it: they build that file into the &#96;components.js&#96; the Cloud-hosted admin loads. Omit it to use &#96;dyrected.components.ts&#96; next to the config, or to have no custom components in Cloud. |
 | <code>branding</code> (optional) |  |
 | <code>meta</code> (optional) |  |
 | <code>features</code> (optional) | Switches for parts of the admin that are aimed at developers rather than editors. Turn them off when you ship the admin to clients under your own brand. |

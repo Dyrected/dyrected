@@ -315,6 +315,21 @@
     "status": "classified"
   },
   {
+    "id": "deployment-and-operations--cloud--custom-components",
+    "relativePath": "deployment-and-operations/cloud/custom-components",
+    "title": "Custom Components in Dyrected Cloud",
+    "description": "Take the custom fields, forms and pages you already use in your own app and run them in the admin that Dyrected Cloud hosts for your project, with React or Vue.",
+    "runtime": "cloud",
+    "runtimeGroup": "",
+    "runtimeNotes": "",
+    "sectionPath": "deployment-and-operations/cloud",
+    "sourceFile": "apps/docs/content/docs/deployment-and-operations/cloud/custom-components.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/cloud/custom-components",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/deployment-and-operations/cloud/custom-components",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/cloud/custom-components",
+    "status": "classified"
+  },
+  {
     "id": "deployment-and-operations--cloud--overview",
     "relativePath": "deployment-and-operations/cloud/overview",
     "title": "Cloud Operations",

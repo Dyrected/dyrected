@@ -11443,6 +11443,7 @@ Once you have components, these pages cover the rest:
 - [Custom Create & Edit Forms](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/custom-document-forms): replace a collection's create or edit screen and keep Dyrected's save pipeline.
 - [Replacing a Built-in Layout](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/replacing-built-in-layouts): swap the kanban, table, or another layout everywhere.
 - [Nuxt Auto-Registration](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/nuxt-auto-registration): register components by dropping files in a folder.
+- [Custom Components in Dyrected Cloud](https://docs.dyrected.com/docs/self-hosted/start-here/what-is-dyrected): build your components into a bundle and run them in the admin that Cloud hosts.
 
 ## Custom field components
 
@@ -25246,6 +25247,16 @@ export interface AdminConfig {
   homePage?: string;
   /** Custom component slots around the built-in dashboard. */
   components?: AdminDashboardComponentSlots;
+  /**
+   * Path to the file whose default export is your admin component registry (`defineAdminComponents({...})`),
+   * relative to this config file. Only `dyrected bundle` and `dyrected deploy` read it: they build that file into
+   * the `components.js` the Cloud-hosted admin loads. Omit it to use `dyrected.components.ts` next to the config,
+   * or to have no custom components in Cloud.
+   *
+   * @example
+   * admin: { componentsEntry: "./src/admin-components.ts" }
+   */
+  componentsEntry?: string;
   branding?: {
     /**
      * The name editors know your product by, for example `"Acme Studio"`.
@@ -25420,6 +25431,7 @@ export interface AdminConfig {
 | <code>navigation</code> (optional) | Custom navigation layout for the admin sidebar. If omitted, all collections and globals appear in default sections. |
 | <code>homePage</code> (optional) | Optional custom landing page slug replacing the dashboard as the root view. |
 | <code>components</code> (optional) | Custom component slots around the built-in dashboard. |
+| <code>componentsEntry</code> (optional) | Path to the file whose default export is your admin component registry (&#96;defineAdminComponents(&#123;...&#125;)&#96;), relative to this config file. Only &#96;dyrected bundle&#96; and &#96;dyrected deploy&#96; read it: they build that file into the &#96;components.js&#96; the Cloud-hosted admin loads. Omit it to use &#96;dyrected.components.ts&#96; next to the config, or to have no custom components in Cloud. |
 | <code>branding</code> (optional) |  |
 | <code>meta</code> (optional) |  |
 | <code>features</code> (optional) | Switches for parts of the admin that are aimed at developers rather than editors. Turn them off when you ship the admin to clients under your own brand. |
@@ -33126,10 +33138,11 @@ npx dyrected bundle --check
 | --- | --- |
 | `-c, --config <path>` | Path to your `dyrected.config.ts`. |
 | `-o, --out <dir>` | Directory to write the versioned bundle into. Defaults to `.dyrected/bundles`. |
+| `--components <path>` | Entry file whose default export is your admin component registry. |
 | `--check` | Only run the Cloud compatibility check and write no files. |
 | `--env-path <path>` | Load a specific env file before inspecting. |
 
-When run without `--check`, `bundle` writes `schema.json` (functions replaced with references), `server.js` (plus `server.js.map`), and `manifest.json` inside `.dyrected/bundles/<version>/`. Use `--check` in CI to catch blocked Node built-ins (such as `fs` or `net`), native addons, or unsupported `process` calls early.
+When run without `--check`, `bundle` writes `schema.json` (functions replaced with references), `server.js` (plus `server.js.map`), `components.js` (when you have custom components), and `manifest.json` inside `.dyrected/bundles/<version>/`. Use `--check` in CI to catch blocked Node built-ins (such as `fs` or `net`), native addons, or unsupported `process` calls early.
 
 ## `deploy`
 
@@ -33146,6 +33159,7 @@ npx dyrected deploy
 | `-s, --site-id <id>` | Alias for `--project-id`. |
 | `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
 | `-c, --config <path>` | Path to your `dyrected.config.ts`. |
+| `--components <path>` | Entry file whose default export is your admin component registry. |
 | `-o, --out <dir>` | Directory to write the bundle into. Defaults to `.dyrected/bundles`. |
 | `--env-path <path>` | Load a specific env file before deploying. |
 

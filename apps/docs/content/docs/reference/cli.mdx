@@ -153,10 +153,11 @@ npx dyrected bundle --check
 | --- | --- |
 | `-c, --config <path>` | Path to your `dyrected.config.ts`. |
 | `-o, --out <dir>` | Directory to write the versioned bundle into. Defaults to `.dyrected/bundles`. |
+| `--components <path>` | Entry file whose default export is your admin component registry. |
 | `--check` | Only run the Cloud compatibility check and write no files. |
 | `--env-path <path>` | Load a specific env file before inspecting. |
 
-When run without `--check`, `bundle` writes `schema.json` (functions replaced with references), `server.js` (plus `server.js.map`), and `manifest.json` inside `.dyrected/bundles/<version>/`. Use `--check` in CI to catch blocked Node built-ins (such as `fs` or `net`), native addons, or unsupported `process` calls early.
+When run without `--check`, `bundle` writes `schema.json` (functions replaced with references), `server.js` (plus `server.js.map`), `components.js` (when you have custom components), and `manifest.json` inside `.dyrected/bundles/<version>/`. Use `--check` in CI to catch blocked Node built-ins (such as `fs` or `net`), native addons, or unsupported `process` calls early.
 
 ## `deploy`
 
@@ -173,6 +174,7 @@ npx dyrected deploy
 | `-s, --site-id <id>` | Alias for `--project-id`. |
 | `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
 | `-c, --config <path>` | Path to your `dyrected.config.ts`. |
+| `--components <path>` | Entry file whose default export is your admin component registry. |
 | `-o, --out <dir>` | Directory to write the bundle into. Defaults to `.dyrected/bundles`. |
 | `--env-path <path>` | Load a specific env file before deploying. |
 
