@@ -28,6 +28,16 @@ function heldRoles(user: UserLike): Set<string> {
 }
 
 /**
+ * True when `admin.multiTenant` is set and the user holds one of its
+ * cross-tenant roles, so the tenant switcher is worth showing them.
+ */
+export function canActAcrossTenants(admin: AdminConfig | undefined, user: UserLike): boolean {
+  const roles = admin?.multiTenant?.crossTenantRoles ?? []
+  const held = heldRoles(user)
+  return roles.some((role) => held.has(role))
+}
+
+/**
  * Resolves the tenant behaviour for one collection, or `null` when it does not
  * apply: no `admin.multiTenant`, or the collection does not declare the tenant
  * field (a shared collection). Mirrors the server's `resolveTenantPolicy`, so the
@@ -55,7 +65,7 @@ export function resolveTenantUi(
  * - People confined to their own tenant do not see it when creating, and see it
  *   read-only when editing.
  * - Cross-tenant roles keep it editable, so they can name a tenant or move a
- *   record. Left empty on create, the server uses the selected workspace.
+ *   record. Left empty on create, the server uses the selected tenant.
  *
  * Returns `fields` untouched when the policy does not apply, so memoised
  * callers keep a stable reference.
@@ -77,12 +87,12 @@ export function applyTenantFieldPolicy<T extends TenantFieldLike>(
   })
 }
 
-/** True when a record belongs to the given workspace. Ids compare as strings. */
-export function belongsToWorkspace(
+/** True when a record belongs to the given tenant. Ids compare as strings. */
+export function belongsToTenant(
   doc: Record<string, unknown>,
   tenantField: string,
-  workspace: string,
+  tenant: string,
 ): boolean {
   const value = doc[tenantField]
-  return value !== undefined && value !== null && String(value) === workspace
+  return value !== undefined && value !== null && String(value) === tenant
 }

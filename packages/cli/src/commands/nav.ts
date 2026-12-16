@@ -189,7 +189,8 @@ Examples:
     .option("-t, --token <token>", "Bearer token for authentication")
     .option("-s, --scope <scope>", "Preference scope to push: 'global' | 'role'", "global")
     .option("-r, --role <role>", "Role name (required if scope is 'role')")
-    .option("--site-id <id>", "Your Dyrected Site ID (for Cloud sync)")
+    .option("--project-id <id>", "Your Dyrected Project ID (for Cloud sync)")
+    .option("--site-id <id>", "Alias for --project-id")
     .option("-o, --output <path>", "Export navigation preferences to a local JSON file instead of pushing to server")
     .option("--env-path <path>", "Path to an env file to load")
     .addHelpText(
@@ -200,7 +201,7 @@ Examples:
   $ npx dyrected nav push
 
   # Push code navigation to Dyrected Cloud dashboard
-  $ npx dyrected nav push --site-id <id>
+  $ npx dyrected nav push --project-id <id>
 
   # Push code navigation as default for a specific role
   $ npx dyrected nav push --scope role --role manager
@@ -224,7 +225,11 @@ Examples:
         const config = configModule.default || configModule;
 
         const siteId =
+          options.projectId ||
           options.siteId ||
+          process.env.DYRECTED_PROJECT_ID ||
+          process.env.NUXT_PUBLIC_DYRECTED_PROJECT_ID ||
+          process.env.NEXT_PUBLIC_DYRECTED_PROJECT_ID ||
           process.env.DYRECTED_SITE_ID ||
           process.env.NUXT_PUBLIC_DYRECTED_SITE_ID ||
           process.env.NEXT_PUBLIC_DYRECTED_SITE_ID;
@@ -241,7 +246,7 @@ Examples:
             process.env.NUXT_PUBLIC_DYRECTED_URL ||
             "https://cloud.dyrected.com";
 
-          console.log(chalk.blue(`Syncing navigation to Dyrected Cloud for site ${siteId}...`));
+          console.log(chalk.blue(`Syncing navigation to Dyrected Cloud for project ${siteId}...`));
 
           const { payload: cloudPayload } = sanitizeSchemaForCloudSync({
             blocks: config.blocks || [],
@@ -267,7 +272,7 @@ Examples:
             throw new Error(`Cloud sync failed: ${error.message || response.statusText}`);
           }
 
-          console.log(chalk.green(`✔  Navigation successfully pushed to Dyrected Cloud for site ${siteId}`));
+          console.log(chalk.green(`✔  Navigation successfully pushed to Dyrected Cloud for project ${siteId}`));
           return;
         }
 

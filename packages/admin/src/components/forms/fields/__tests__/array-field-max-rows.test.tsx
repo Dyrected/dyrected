@@ -41,7 +41,7 @@ function Harness({ rows, extra }: { rows: number; extra: Record<string, unknown>
       schema={schema}
       basePath="links"
       control={control}
-      renderField={(field: { name?: string }) => <span>{field.name}</span>}
+      renderField={(field) => <span>{field.name}</span>}
     />
   )
 }

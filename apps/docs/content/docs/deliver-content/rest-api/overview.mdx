@@ -25,7 +25,8 @@ Depending on your access rules, requests carry a site API key, a user JWT, and â
 |---|---|---|
 | Site API key | `x-api-key` | Trusted server-to-server access |
 | User JWT | `Authorization: Bearer â€¦` | User-scoped and admin operations |
-| Site ID | `x-site-id` | Cloud tenant selection |
+| Project ID | `x-project-id` (alias `x-site-id`) | Choosing the project in Cloud or a header-scoped app |
+| Tenant ID | `x-tenant-id` | A cross-tenant role choosing which tenant it acts as (`admin.multiTenant`) |
 
 An endpoint is public only when its access rule allows the operation.
 

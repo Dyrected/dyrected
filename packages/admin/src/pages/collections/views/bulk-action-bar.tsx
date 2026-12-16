@@ -17,7 +17,7 @@ interface BulkActionBarProps {
   onClearSelection: () => void
   /**
    * A caution shown beside the selection count, for example that some selected
-   * records belong to another workspace. Plain text; omit when there is none.
+   * records belong to another tenant. Plain text; omit when there is none.
    */
   notice?: string
 }

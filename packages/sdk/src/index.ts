@@ -101,6 +101,9 @@ export interface SerializedCollectionConfig {
   slug: string;
   labels?: { singular?: string; plural?: string };
   shared?: boolean;
+  /** The project this collection belongs to, if it is not shared. */
+  projectId?: string;
+  /** Alias for `projectId`. The server sends both. */
   siteId?: string;
   ai?: unknown;
   access?: {
@@ -125,6 +128,9 @@ export interface SerializedGlobalConfig {
   slug: string;
   label?: string;
   shared?: boolean;
+  /** The project this global belongs to, if it is not shared. */
+  projectId?: string;
+  /** Alias for `projectId`. The server sends both. */
   siteId?: string;
   access?: {
     read?: boolean | string;
@@ -488,7 +494,23 @@ function readErrorDetails(
 export interface DyrectedClientConfig {
   baseUrl: string;
   apiKey?: string;
+  /**
+   * The project (the isolated data set) every request is for. Sent as the
+   * `X-Project-Id` header. Leave it out when the API key or the address
+   * already identifies the project.
+   */
+  projectId?: string;
+  /**
+   * Alias for {@link DyrectedClientConfig.projectId}, kept so existing code
+   * keeps working. When both are set, `projectId` wins.
+   */
   siteId?: string;
+  /**
+   * The tenant a cross-tenant role is acting as inside the project. Sent as
+   * the `X-Tenant-Id` header. Only used by apps that set `admin.multiTenant`;
+   * people confined to one tenant never need it.
+   */
+  tenantId?: string;
   headers?: Record<string, string>;
   fetch?: typeof fetch;
   /**
@@ -616,10 +638,14 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
     this.fetch = (config.fetch || fetch).bind(globalThis);
     this.defaultDepth = config.defaultDepth ?? 1;
     this.onAuthError = config.onAuthError;
+    const projectId = config.projectId ?? config.siteId;
     this.headers = {
       "Content-Type": "application/json",
       ...(config.apiKey ? { "x-api-key": config.apiKey } : {}),
-      ...(config.siteId ? { "x-site-id": config.siteId } : {}),
+      // Sent under both names so a newer client still reaches an older
+      // server that only knows `x-site-id`. Servers prefer `x-project-id`.
+      ...(projectId ? { "x-project-id": projectId, "x-site-id": projectId } : {}),
+      ...(config.tenantId ? { "x-tenant-id": config.tenantId } : {}),
       ...config.headers,
     };
   }
@@ -643,11 +669,11 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
   /**
    * Returns the headers needed to authenticate raw `fetch()` calls made outside
    * the SDK client (e.g. streaming endpoints, dynamic options).  Includes the
-   * Authorization bearer token (if set), x-api-key, and x-site-id.
+   * Authorization bearer token (if set), x-api-key, the project headers and x-tenant-id.
    */
   getAuthHeaders(): Record<string, string> {
     const safe: Record<string, string> = {};
-    const fwd = ["Authorization", "x-api-key", "x-site-id"];
+    const fwd = ["Authorization", "x-api-key", "x-project-id", "x-site-id", "x-tenant-id"];
     for (const key of fwd) {
       if (this.headers[key]) safe[key] = this.headers[key];
     }

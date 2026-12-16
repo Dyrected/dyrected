@@ -295,14 +295,14 @@ export function runMultiTenantE2E(
         expect((await t.rows("projects")).length).toBe(before);
       });
 
-      it("makes a cross-tenant role pick a workspace, then stamps it", async () => {
+      it("makes a cross-tenant role pick a tenant, then stamps it", async () => {
         const t = await setup();
         const before = (await t.rows("projects")).length;
         const none = await t.call("root", "POST", "/api/collections/projects", { name: "Nowhere" });
         expect(none.status).toBe(400);
         expect((await t.rows("projects")).length).toBe(before);
 
-        const picked = await t.call("root", "POST", "/api/collections/projects", { name: "Into Globex" }, { "X-Site-Id": "globex" });
+        const picked = await t.call("root", "POST", "/api/collections/projects", { name: "Into Globex" }, { "X-Tenant-Id": "globex" });
         expect(picked.status).toBeLessThan(300);
         expect(picked.json.tenantId).toBe("globex");
         const gus = await t.call("gus", "GET", "/api/collections/projects");
@@ -495,7 +495,7 @@ export function runMultiTenantE2E(
         expect((await t.rows("projects")).some((r) => r.id === t.globex1.id)).toBe(true);
       });
 
-      it("creates into the selected workspace for a cross-tenant role", async () => {
+      it("creates into the selected tenant for a cross-tenant role", async () => {
         const t = await setup();
         const id = await seedAction(t, {
           type: "createDocument",
@@ -503,7 +503,7 @@ export function runMultiTenantE2E(
           projectId: "globex",
           proposedData: { name: "AI Into Globex" },
         });
-        const res = await approve(t, "root", id, { "X-Site-Id": "globex" });
+        const res = await approve(t, "root", id, { "X-Tenant-Id": "globex" });
         expect(res.status, res.text).toBe(200);
         expect((await t.rows("projects")).find((r) => r.name === "AI Into Globex")?.tenantId).toBe("globex");
       });

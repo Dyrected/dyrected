@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "../../../../components/ui/dropdown-menu"
 import { cn } from "../../../../lib/utils"
-import type { WorkspaceScope } from "../toolbar/use-view-toolbar-state"
+import type { TenantScope } from "../toolbar/use-view-toolbar-state"
 
 /**
  * Shared look for toolbar filter controls: dashed border + muted background so
@@ -41,10 +41,10 @@ interface DataTableToolbarProps<TData> extends React.ComponentProps<"div"> {
   joinOperator?: "and" | "or"
   onJoinOperatorChange?: (op: "and" | "or") => void
   /**
-   * Workspace filter for cross-tenant roles on a tenant-scoped collection
+   * Tenant filter for cross-tenant roles on a tenant-scoped collection
    * (`admin.multiTenant`). Omit when it does not apply.
    */
-  workspaceScope?: WorkspaceScope | null
+  tenantScope?: TenantScope | null
 }
 
 /**
@@ -63,7 +63,7 @@ export function DataTableToolbar<TData>({
   isFetching,
   joinOperator = "and",
   onJoinOperatorChange,
-  workspaceScope,
+  tenantScope,
   children,
   className,
   ...props
@@ -216,21 +216,21 @@ export function DataTableToolbar<TData>({
             Reset sort
           </Button>
         )}
-        {workspaceScope && (
+        {tenantScope && (
           <Button
             variant="outline"
             size="sm"
             className={cn("dy-h-8 dy-gap-1.5", FILTER_INPUT_CLASSES)}
-            aria-pressed={workspaceScope.allWorkspaces}
+            aria-pressed={tenantScope.allTenants}
             title={
-              workspaceScope.allWorkspaces
-                ? "Showing records from every workspace. Click to show only the selected workspace."
-                : "Showing only the selected workspace. Click to show every workspace."
+              tenantScope.allTenants
+                ? "Showing records from every tenant. Click to show only the selected tenant."
+                : "Showing only the selected tenant. Click to show every tenant."
             }
-            onClick={() => workspaceScope.setAllWorkspaces(!workspaceScope.allWorkspaces)}
+            onClick={() => tenantScope.setAllTenants(!tenantScope.allTenants)}
           >
             <Building2 className="dy-h-3.5 dy-w-3.5" />
-            {workspaceScope.allWorkspaces ? "All workspaces" : workspaceScope.workspace}
+            {tenantScope.allTenants ? "All tenants" : tenantScope.tenant}
           </Button>
         )}
         {isFetching && (

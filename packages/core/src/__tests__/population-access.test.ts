@@ -7,7 +7,7 @@ import { InMemoryAdapter } from "./mocks.js";
 process.env.DYRECTED_JWT_SECRET = "my-test-secret-that-is-at-least-32-chars-long";
 
 describe("Cross-Collection & Field-Level Access in Relationship & Join Population", () => {
-  it("filters out related document when user lacks collection read access", async () => {
+  it("keeps only the ID of a related document the user cannot read", async () => {
     const db = new InMemoryAdapter();
 
     db.seed("authors", [
@@ -58,7 +58,7 @@ describe("Cross-Collection & Field-Level Access in Relationship & Join Populatio
     const res2 = await app.request("/api/collections/posts/post-2?depth=1");
     const doc2 = await res2.json();
     expect(res2.status).toBe(200);
-    expect(doc2.author).toBeNull();
+    expect(doc2.author).toBe("author-secret");
   });
 
   it("strips protected fields on related documents via applyFieldReadAccess", async () => {
@@ -229,7 +229,7 @@ describe("Population respects a row-level (tenant) read rule", () => {
     expect(direct.status).toBe(403);
 
     const detail = await (await app.request("/api/collections/notes/n-one?depth=1", { headers })).json();
-    expect(detail.secret).toBeNull();
+    expect(detail.secret).toBe("s-globex");
     expect(JSON.stringify(detail)).not.toContain("GLOBEX PRIVATE");
 
     const list = await (await app.request("/api/collections/notes?depth=1", { headers })).json();
@@ -242,11 +242,12 @@ describe("Population respects a row-level (tenant) read rule", () => {
     expect(detail.secret).toMatchObject({ id: "s-acme", label: "ACME NOTE" });
   });
 
-  it("leaves unreadable records out of a hasMany list", async () => {
+  it("keeps an unreadable record as its ID in a hasMany list", async () => {
     const { app, headers } = await setup();
     const detail = await (await app.request("/api/collections/notes/n-many?depth=1", { headers })).json();
-    expect(detail.secrets).toHaveLength(1);
+    expect(detail.secrets).toHaveLength(2);
     expect(detail.secrets[0]).toMatchObject({ id: "s-acme" });
+    expect(detail.secrets[1]).toBe("s-globex");
   });
 
   it("leaves the raw id alone when depth is 0", async () => {
