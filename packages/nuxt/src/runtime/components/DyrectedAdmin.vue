@@ -51,7 +51,7 @@ const mergedComponents = computed(() => {
 const runtimeConfig = useRuntimeConfig();
 const config = {
   apiKey: String(runtimeConfig.public.dyrected.apiKey || ""),
-  siteId: String(runtimeConfig.public.dyrected.siteId || ""),
+  projectId: String(runtimeConfig.public.dyrected.projectId || runtimeConfig.public.dyrected.siteId || ""),
   baseUrl: String(runtimeConfig.public.dyrected.baseUrl || ""),
 };
 </script>

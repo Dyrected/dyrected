@@ -130,6 +130,12 @@ definePageMeta({ layout: false });
 
 Use `ClientOnly` here because the admin UI needs the browser DOM.
 
+If your environment variables follow the usual Nuxt naming, the module reads them automatically into `runtimeConfig.public.dyrected`:
+
+- `NUXT_PUBLIC_DYRECTED_URL` (falls back to `DYRECTED_URL`)
+- `NUXT_PUBLIC_DYRECTED_API_KEY` (falls back to `DYRECTED_API_KEY`)
+- `NUXT_PUBLIC_DYRECTED_PROJECT_ID` (falls back to `DYRECTED_PROJECT_ID`, with the older `*_SITE_ID` names still accepted as aliases)
+
 ## `DyrectedAdmin` theme props
 
 When the Nuxt app already owns a dark, light, or system preference, pass that state into `DyrectedAdmin` instead of letting the embedded admin keep a separate theme preference.

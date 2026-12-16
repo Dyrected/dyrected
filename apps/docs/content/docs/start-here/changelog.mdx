@@ -6,6 +6,131 @@ runtime: shared
 
 Release notes and version history across all Dyrected packages.
 
+## v2.26.0
+
+- Explain metrics with `description`.
+
+  - `ViewMetric` and `ViewSubMetric` accept an optional `description`. Cards that have one show an info icon: a tooltip on hover (or keyboard focus) for mouse and trackpad users, and a bottom sheet on touch screens. The choice follows the input device, not the window width.
+  - Descriptions support `**bold**`, `*italic*`, `` `code` `` and `[links](https://…)`. Only `http`, `https` and `mailto` links are active, and everything is rendered as React elements, never HTML.
+  - Sub-metric descriptions are listed under the card's description in the same tooltip or sheet.
+  - `InfoHint` and `InlineMarkdown` are exported from `@dyrected/admin` and `@dyrected/admin/public` so custom React dashboard components can reuse the same behaviour. (`@dyrected/admin`, `@dyrected/core`)
+
+---
+
+## v2.25.0
+
+- White-label the admin and enforce role menus.
+
+  **Behaviour changes to know about**
+
+  - The admin no longer adds `- Dyrected` to the browser tab title. The suffix is now `meta.titleSuffix` if set, otherwise `- <app name>`, otherwise nothing. Projects that set `titleSuffix` or `branding.logoText` see no change.
+  - Transactional emails, the API docs page, the OpenAPI title and the AI assistant no longer name "Dyrected" when no app name is configured. Set `admin.branding.appName` to name your product.
+  - Cached navigation preferences are now kept per signed-in user and cleared on sign-out. Previously one user's layout could appear for the next user on the same browser, including items they should not see.
+  - A `null` response from the preferences endpoint now resets to the default instead of keeping a stale local copy.
+
+  **New**
+
+  - `admin.branding.appName`, `logoDark`, `logoAlt`, `hidePoweredBy`; `admin.features.systemInfo` / `setupPrompt`; `admin.links.docs`; `admin.strings` for sign-in and storage copy. New helpers `resolveAppName`, `resolveTitleSuffix` and `resolveAdminString` in `@dyrected/core`.
+  - Sign-in, first-user and single sign-on screens show the configured logo and app name, and the title and favicon apply before login.
+  - Role menus: administrators can design and enforce the sidebar for a role (`admin:navigation-policy`, role scope), and preview any role with `GET /api/admin/navigation?asRole=<role>` (`client.getNavigation({ asRole, raw })`). Menus only narrow `access`, never grant it. Personal layouts cannot add items to an enforced menu.
+  - "Role Default" now takes effect: the sidebar reads personal, then role, then global, and publishing a role or global default strips the publisher's pins and own items.
+  - `silent` option for `@dyrected/nuxt` to skip the dev-server URL banner.
+  - The version lookup only runs for administrators when `features.systemInfo` is on. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/nuxt`, `@dyrected/sdk`)
+
+---
+
+## v2.24.3
+
+- The "Protecting your own endpoints" section of the Custom Admin Pages guide now has a Nuxt server route next to the Next.js route handler. Both verify the session with `me()` and check the user's role, and both build the SDK client per request so one editor's token is never shared with another request. (`@dyrected/admin`)
+
+- The "Publish as Role Default" dropdown in the navigation editor now lists your project's own roles instead of four fixed names.
+
+  **What was wrong**
+
+  The dropdown only offered `admin`, `editor`, `operator` and `compliance`, so you could not publish a menu for a role like `external`, `finance` or `field_ops` from the admin.
+
+  **What changed**
+
+  - The roles come from the role field on your auth collection: the field named `roles` or `role`, or a select marked `admin.inviteRole`. Plain string options and `{ label, value }` options both work, and the first role is selected by default.
+  - If the role field has no fixed options (for example a free-text or JSON field), the dropdown becomes a text box where you type the role name. **Publish** stays disabled until you enter one.
+  - @dyrected/core@2.24.3
+  - @dyrected/sdk@2.24.3 (`@dyrected/admin`)
+
+- @dyrected/core@2.24.3
+
+- @dyrected/sdk@2.24.3 (`dyrected`, `@dyrected/next`)
+
+- @dyrected/react@2.24.3 (`@dyrected/next`)
+
+---
+
+## v2.24.2
+
+- The Custom Admin Pages guide now says clearly what a page's `access` rule does and does not protect.
+
+  `access` decides who sees a page in the sidebar and who can open it by address. It is not a security boundary, because the page's code ships with the admin. If a page calls an endpoint in your own app, that endpoint has to check who is asking. The guide has a new "Protecting your own endpoints" section with a Next.js route handler that verifies the session with `me()` and checks the user's role. (`@dyrected/admin`)
+
+- The "Role Default" button in the navigation editor now shows for every user the server will accept, not only users whose role is exactly `admin`.
+
+  **What was wrong**
+
+  The server lets `admin`, `super_admin`, `superadmin`, `owner` and the collection's configured admin role publish a navigation layout for a role. The editor only checked for `admin`, so a `super_admin` could never see the button, even though saving would have worked.
+
+  **What changed**
+
+  The editor now uses the same `isUserAdmin` check as the server, so the button and the permission always agree.
+  - @dyrected/core@2.24.2
+  - @dyrected/sdk@2.24.2 (`@dyrected/admin`)
+
+- @dyrected/core@2.24.2
+
+- @dyrected/sdk@2.24.2 (`dyrected`, `@dyrected/next`)
+
+- @dyrected/react@2.24.2 (`@dyrected/next`)
+
+---
+
+## v2.24.1
+
+- The admin no longer shows navigation entries a user can't open. Collections, globals, custom pages, workspaces, views and actions are now hidden when your access rules deny them, and opening one by URL shows a "no access" page instead of the screen.
+
+  **What was wrong**
+
+  Navigation was only filtered by role arrays like `access: ['admin']`. Rules written as functions, Jexl strings or named policies were ignored, so the sidebar listed collections and globals the user couldn't read. View and action access rules were sent to the admin but never used to hide anything, and a global's `access.read` never reached the navigation at all.
+
+  **What changed**
+
+  - `/api/admin/navigation` evaluates every kind of rule with the same resolver the API uses. A rule that throws hides the item. A rule that returns a row-level filter (`{ owner: { equals: user.sub } }`) keeps it visible, because the user can read some rows.
+  - `/api/schemas` leaves out views the user can't read, and `/api/admin/navigation/badges` no longer counts items they can't see, including when they've customized their navigation.
+  - Workspaces whose views are all hidden disappear, and so do groups left empty.
+  - The admin sidebar and routes hide collections, globals and views you can't read, and hide actions you can't run. This uses `access.update`, the rule the server already checks when an action runs.
+
+  This only affects what people see. Your access rules were already enforced by the API, so no data was exposed before and none is newly protected now.
+
+  **Docs fix**
+
+  The `AccessFunction` example used `user.roles contains 'editor'`, but Jexl has no `contains` operator, so that rule always denied. Use `'editor' in user.roles`. (`@dyrected/admin`, `@dyrected/core`)
+
+- Production Nuxt builds no longer return a 500 on `/admin` with `ERR_MODULE_NOT_FOUND` for `react-router/dist/development/dom-export.mjs`.
+
+  **What was wrong**
+
+  `@dyrected/admin` lists `react-router-dom` as a peer dependency, so a server install decides which copy of it you get. On a server with no lockfile (for example when you deploy only one app out of a monorepo), Nitro could leave `react-router` as an external import and then not copy its files into `.output/server/node_modules`. The server started, then failed on the first request to any Admin route. Local builds with a lockfile bundled the router and never showed the problem.
+
+  **What changed**
+
+  `@dyrected/nuxt` now tells Nitro to bundle `react-router` and `react-router-dom` into the server build, so the result no longer depends on how your server lays out `node_modules`. You can remove this workaround from `nuxt.config.ts` if you added it:
+
+  ```ts
+  nitro: {
+    externals: { inline: [/^react-router(-dom)?($|\/)/] },
+  }
+  ```
+
+  Rules you already have in `nitro.externals.inline` are kept. (`@dyrected/nuxt`)
+
+---
+
 ## v2.24.0
 
 - A collection or global can now replace its create and edit screens with your own component, while saving still goes through the normal pipeline: validation, access rules, hooks and drafts.
@@ -719,179 +844,6 @@ Release notes and version history across all Dyrected packages.
 - @dyrected/react@2.7.0 (`@dyrected/next`)
 
 - @dyrected/sdk@2.7.0 (`@dyrected/next`)
-
----
-
-## v2.6.4
-
-- Improve admin safety and auth onboarding across admin, core, and SDK.
-
-  - add a professional invite dialog in admin with copyable invite URLs and role selection for new invites
-  - support invite acceptance directly from admin invite links
-  - pre-create pending invited users in auth collections so they appear in admin lists before acceptance
-  - let invite and reset emails use clickable URLs with stronger email-client-safe HTML and visible link fallbacks
-  - expand dashboard "Needs attention" checks with backend health and invite-related signals
-  - replace browser delete alerts with admin dialogs, including typed confirmation before deleting auth users (`@dyrected/admin`, `@dyrected/core`, `@dyrected/sdk`)
-
-- Add Cloud-safe declarative hooks, broader declarative-expression validation, and clearer config diagnostics across core, admin, Nuxt, SDK, and CLI.
-
-  - add declarative string hook support for collection/global `beforeRead`, `afterRead`, and `beforeChange`, field `beforeChange`, and field `admin.hooks.onChange`
-  - preserve supported declarative hook strings during `sync:schema`, strip function hooks from Cloud payloads intentionally, and warn with exact schema paths
-  - validate declarative access rules, string access policies, declarative hooks, `admin.condition`, and `admin.previewUrl` early with exact config paths and cleaner diagnostics
-  - expose config diagnostics from `/api/schemas` so admin surfaces can consume them, and improve admin dashboard attention signals around config issues
-  - improve Nuxt startup and reload reporting for invalid declarative config with formatted diagnostics instead of noisy raw errors
-  - document the Cloud-safe access and hooks model more clearly, including synced string policies, `createdByCurrentUser` vs `isOwner`, declarative hook contexts, and short notes about early validation for access, hooks, preview, and `admin.condition`
-
----
-
-## v2.6.3
-
-- Polish the admin editing experience with better loading and layout behavior.
-
-  - replace branded and text-only loading states with skeleton loaders across bootstrap, collections, globals, dashboard, and media views
-  - add professional not-found states for missing collections, globals, routes, and missing edit entries after loading resolves
-  - keep the desktop sidebar pinned to the viewport while the main content scrolls independently
-  - remove the nested media-page scroll container so the page uses a single parent scroll area
-  - debounce admin list and media search while keeping existing results mounted so only the results region refreshes during server-side search
-  - add a draggable desktop split view for resizing the live preview and form editor on collection edit pages
-  - make rich text editor prose respect dark mode typography tokens
-  - use configured global `admin.icon` values in the global edit header
-  - @dyrected/core@2.6.3
-  - @dyrected/sdk@2.6.3 (`@dyrected/admin`)
-
-- @dyrected/core@2.6.3
-
-- @dyrected/sdk@2.6.3 (`dyrected`, `@dyrected/next`)
-
-- @dyrected/react@2.6.3 (`@dyrected/next`)
-
----
-
-## v2.6.2
-
-- Add controlled theme props to `DyrectedAdmin` across the admin and framework wrappers:
-
-  - `theme` sets the preferred admin theme to `system`, `light`, or `dark`.
-  - `systemTheme` supplies the currently resolved system theme for React and Next hosts.
-  - `onThemeChange` lets embedded admin theme controls update host-managed theme state in React and Next.
-  - Nuxt and Vue wrappers expose the same controlled theme surface through `theme`, `system-theme`, and `on-theme-change`.
-
-  This makes it possible for host apps to keep one shared dark and light mode preference while the embedded admin stays in sync.
-
-- Dogfood the public admin controller APIs inside the built-in UI:
-
-  - Move `MediaLibraryDialog` onto `useMediaLibrary` for internal library loading, paging, and selection state.
-  - Use the public field/form APIs inside the built-in form renderer so nested field state flows through `useField` and `useDyrectedForm`.
-  - Replace manual nested path string building in array, block, form, and nested-editor internals with the exported path helpers.
-  - Align internal nested field targeting with full field paths, improving consistency with the public custom-field contract. (`@dyrected/admin`)
-
-- Implemented the framework-level public API first, which was the right prerequisite for docs.
-  Added a framework-level public API across the admin, React, and Vue packages.
-
-  - `@dyrected/admin` now ships a side-effect-free public entrypoint for controllers, helpers, and React admin primitives, without pulling in the admin app entry or its CSS.
-  - `@dyrected/react` now exposes the intended top-level admin and media hooks, and re-exports the form, field, and theme React APIs from the admin public surface.
-  - `@dyrected/vue` now exposes first-class composables for admin schemas, media flows, forms, fields, and theming, and includes a Vue module shim so plain TypeScript validation works. (`@dyrected/admin`, `@dyrected/react`, `@dyrected/vue`)
-
-- Add a reusable public form and field API foundation to `@dyrected/admin`:
-
-  - Introduce framework-agnostic form and field controllers:
-    - `createDyrectedFormController`
-    - `createDyrectedFieldController`
-  - Add React adapters for the shared controller layer:
-    - `DyrectedFormProvider`
-    - `DyrectedFieldPathProvider`
-    - `useDyrectedForm`
-    - `useField`
-  - Publish custom field component prop/context types so host apps can build `admin.component` field overrides against a stable contract.
-  - Export form utility helpers (`buildSchemaShape`, `buildDefaultValues`, `getFlatErrors`, `formatPath`, `resolveContainerPath`) for advanced custom form surfaces.
-  - Keep the existing admin form engine on `react-hook-form` internally while syncing its state into the shared controller layer so public consumers and built-in forms use the same source of truth. (`@dyrected/admin`)
-
-- Add a reusable public media API foundation to `@dyrected/admin`:
-
-  - Introduce framework-agnostic media controllers for uploads, URL imports, and media library state:
-    - `createMediaUploadController`
-    - `createMediaURLController`
-    - `createMediaLibraryController`
-  - Refactor the React media hooks to become adapters over the shared controller layer:
-    - `useMediaUpload`
-    - `useMediaURL`
-    - `useMediaLibrary`
-  - Keep `useAddMediaFromUrl` as a backward-compatible alias while shifting the preferred public naming to `useMediaURL`.
-  - Export the new media controllers, React hooks, and supporting media utilities from `@dyrected/admin` so host apps can build custom media interfaces without reimplementing ingestion logic.
-  - Preserve the existing admin media experience by keeping `MediaLibraryDialog`, `MediaPicker`, and `MediaPage` on the same controller-backed upload and URL import pipeline. (`@dyrected/admin`)
-
-- Extend the public admin API with theme controller support and field-path ergonomics:
-
-  - Introduce `createAdminThemeController` as a framework-agnostic theme state foundation for React, Vue, and other host apps.
-  - Export the public React theme adapter surface:
-    - `AdminThemeProvider`
-    - `AdminThemedRoot`
-    - `useAdminTheme`
-  - Export pure theme helpers:
-    - `resolveAdminTheme`
-    - `adminThemeClassName`
-    - `getSystemAdminTheme`
-  - Add higher-level nested field path helpers for custom field authors:
-    - `normalizeFieldPath`
-    - `getFieldPathSegments`
-    - `joinFieldPath`
-    - `getParentFieldPath`
-  - Extend `useField` with object/array convenience helpers so nested custom fields can work with child and item paths without hand-building dot-path strings.
-  - Document the controller-first public API pattern in `packages/admin/docs/public-controller-pattern.md`. (`@dyrected/admin`)
-
-- Refine workflow action behavior in the admin collection editor:
-
-  - Prefer `Save draft` as the primary workflow button when an entry is currently in a published workflow state.
-  - Keep unpublish-style workflow transitions out of the primary button and available from the workflow dropdown instead.
-  - Preserve normal forward workflow transitions as the primary action for non-published entries.
-  - Remove the workflow comment dialog's effect-based local state reset to satisfy React Hooks lint rules without changing the required-comment flow. (`@dyrected/admin`)
-
-- Overhaul media library upload experience with a unified media ingestion pipeline and non-technical storage notices:
-  - Add multi-file drag-and-drop dropzone with live byte-level upload progress queue in `MediaLibraryDialog`.
-  - Unify file ingestion across `MediaLibraryDialog`, `MediaPicker`, and `MediaPage` using `useMediaUpload`.
-  - Add client-side Canvas API image compression (`compressImage`) capping long edges to 2048px before network transfer.
-  - Add safe upload collection resolution (`resolveActiveMediaCollection`) falling back to `"media"` for non-upload collections.
-  - Optimize URL media import pipeline with 0-byte bandwidth transfer for YouTube/Vimeo embeds and direct remote video CDN links, with client-side fetch and CORS fallbacks for direct images.
-  - Add semantic source classification and visual badges (`getMediaSourceInfo`) for internal vs external media items across grid, list, and detail views.
-  - Add non-technical, user-friendly `StorageNotConfiguredNotice` banner on `MediaPage` and `MediaLibraryDialog` when media storage is not configured.
-  - Add "Media storage is not set up" alert item to the Dashboard "Needs attention" section when an upload collection exists without a configured storage provider.
-  - Catch `Storage not configured` errors gracefully across upload forms and format them into clear instructions asking the user to contact their developer. (`@dyrected/admin`)
-
-- Rewrite the public API docs around end-user goals instead of internal architecture.
-
-  - Rework the overview for hooks and composables so it starts from the jobs developers are trying to get done, such as media uploads, media picking, document editing, custom fields, and theme-aware shells.
-  - Add focused documentation pages for media, form and field, and theme APIs in `apps/docs`, with practical guidance for custom components, dashboards, and host apps rather than framing them only as admin internals.
-  - Keep the lower-level controller layer documented only as supporting context, while steering most readers toward the public React hooks in `@dyrected/react` and Vue composables in `@dyrected/vue`.
-  - @dyrected/core@2.6.2
-  - @dyrected/sdk@2.6.2 (`@dyrected/admin`)
-
-- @dyrected/core@2.6.2
-
-- @dyrected/sdk@2.6.2 (`dyrected`)
-
-- Rewrite the public API docs around end-user goals instead of internal architecture.
-
-  - Rework the overview for hooks and composables so it starts from the jobs developers are trying to get done, such as media uploads, media picking, document editing, custom fields, and theme-aware shells.
-  - Add focused documentation pages for media, form and field, and theme APIs in `apps/docs`, with practical guidance for custom components, dashboards, and host apps rather than framing them only as admin internals.
-  - Keep the lower-level controller layer documented only as supporting context, while steering most readers toward the public React hooks in `@dyrected/react` and Vue composables in `@dyrected/vue`. (`@dyrected/react`, `@dyrected/vue`)
-
----
-
-## v2.6.1
-
-- Improve workflow editing UX in the Admin for workflow-enabled and `drafts: true` collections. Editors now get faster transition actions in the entry header and list view, clearer live-vs-draft status messaging, desktop labels for header action buttons, and a manual "save draft" fallback alongside workflow transitions.
-
-  Add workflow-aware draft autosave config to collection admin options with `admin.autosave` and `admin.autosaveDelayMs`. Workflow-enabled collections now default to autosaving draft revisions without changing the published snapshot, while projects can still disable autosave per collection when they need explicit manual saves. (`@dyrected/admin`, `@dyrected/core`)
-
----
-
-## v2.6.0
-
-- Add typed collection search config and backend-powered admin search across core, admin, and SDK.
-
-  Improve admin document titles and list cell rendering for relationship, object, and array values, including nested relation title chains and nested field `admin.useAsTitle`.
-
-  Add join-field admin actions to show or hide `Create new` and `View all`, with `View all` opening the related collection list pre-filtered by the join relationship. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/sdk`)
 
 ---
 

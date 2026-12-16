@@ -269,7 +269,7 @@
         "name": "where",
         "in": "query",
         "required": false,
-        "description": "JSON filter"
+        "description": "Filter, as JSON (`where={\"slug\":{\"equals\":\"home\"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`."
       },
       {
         "name": "search",
@@ -400,6 +400,23 @@
     ]
   },
   {
+    "id": "POST /api/collections/guest-responses/seed",
+    "method": "POST",
+    "path": "/api/collections/guest-responses/seed",
+    "summary": "Seed Guest Responses",
+    "tags": [
+      "Collection: Guest Responses"
+    ],
+    "authenticated": true,
+    "parameters": [],
+    "responses": [
+      "200",
+      "201",
+      "400",
+      "403"
+    ]
+  },
+  {
     "id": "GET /api/collections/media",
     "method": "GET",
     "path": "/api/collections/media",
@@ -423,7 +440,7 @@
         "name": "where",
         "in": "query",
         "required": false,
-        "description": "JSON filter"
+        "description": "Filter, as JSON (`where={\"slug\":{\"equals\":\"home\"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`."
       },
       {
         "name": "search",
@@ -603,6 +620,23 @@
     ]
   },
   {
+    "id": "POST /api/collections/media/seed",
+    "method": "POST",
+    "path": "/api/collections/media/seed",
+    "summary": "Seed Media",
+    "tags": [
+      "Collection: Media"
+    ],
+    "authenticated": true,
+    "parameters": [],
+    "responses": [
+      "200",
+      "201",
+      "400",
+      "403"
+    ]
+  },
+  {
     "id": "GET /api/collections/posts",
     "method": "GET",
     "path": "/api/collections/posts",
@@ -626,7 +660,7 @@
         "name": "where",
         "in": "query",
         "required": false,
-        "description": "JSON filter"
+        "description": "Filter, as JSON (`where={\"slug\":{\"equals\":\"home\"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`."
       },
       {
         "name": "search",
@@ -849,6 +883,23 @@
     ]
   },
   {
+    "id": "POST /api/collections/posts/seed",
+    "method": "POST",
+    "path": "/api/collections/posts/seed",
+    "summary": "Seed Posts",
+    "tags": [
+      "Collection: Posts"
+    ],
+    "authenticated": true,
+    "parameters": [],
+    "responses": [
+      "200",
+      "201",
+      "400",
+      "403"
+    ]
+  },
+  {
     "id": "GET /api/collections/users",
     "method": "GET",
     "path": "/api/collections/users",
@@ -872,7 +923,7 @@
         "name": "where",
         "in": "query",
         "required": false,
-        "description": "JSON filter"
+        "description": "Filter, as JSON (`where={\"slug\":{\"equals\":\"home\"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`."
       },
       {
         "name": "search",
@@ -1175,6 +1226,23 @@
     ]
   },
   {
+    "id": "POST /api/collections/users/seed",
+    "method": "POST",
+    "path": "/api/collections/users/seed",
+    "summary": "Seed Users",
+    "tags": [
+      "Collection: Users"
+    ],
+    "authenticated": true,
+    "parameters": [],
+    "responses": [
+      "200",
+      "201",
+      "400",
+      "403"
+    ]
+  },
+  {
     "id": "GET /api/collections/users/tokens/verify",
     "method": "GET",
     "path": "/api/collections/users/tokens/verify",
@@ -1264,6 +1332,37 @@
     "parameters": [],
     "responses": [
       "200"
+    ]
+  },
+  {
+    "id": "PUT /api/globals/settings",
+    "method": "PUT",
+    "path": "/api/globals/settings",
+    "summary": "Replace Site settings",
+    "tags": [
+      "Global: Site settings"
+    ],
+    "authenticated": true,
+    "parameters": [],
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "id": "POST /api/globals/settings/seed",
+    "method": "POST",
+    "path": "/api/globals/settings/seed",
+    "summary": "Seed Site settings",
+    "tags": [
+      "Global: Site settings"
+    ],
+    "authenticated": true,
+    "parameters": [],
+    "responses": [
+      "200",
+      "201",
+      "400",
+      "403"
     ]
   },
   {
@@ -1379,7 +1478,7 @@
     "id": "GET /api/schemas",
     "method": "GET",
     "path": "/api/schemas",
-    "summary": "Get the serialized Dyrected schema",
+    "summary": "Get the serialized schema",
     "tags": [
       "System"
     ],

@@ -1,5 +1,72 @@
 # example-creator-next
 
+## 0.1.59
+
+### Patch Changes
+
+- Updated dependencies [4f0c3e6]
+  - @dyrected/core@2.26.0
+  - @dyrected/admin@2.26.0
+  - @dyrected/db-postgres@2.26.0
+  - @dyrected/next@2.26.0
+  - @dyrected/react@2.26.0
+  - @dyrected/sdk@2.26.0
+  - @dyrected/storage-cloudinary@2.26.0
+
+## 0.1.58
+
+### Patch Changes
+
+- Updated dependencies [d5ce626]
+  - @dyrected/core@2.25.0
+  - @dyrected/admin@2.25.0
+  - @dyrected/sdk@2.25.0
+  - @dyrected/db-postgres@2.25.0
+  - @dyrected/next@2.25.0
+  - @dyrected/react@2.25.0
+  - @dyrected/storage-cloudinary@2.25.0
+
+## 0.1.57
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [e10cada]
+  - @dyrected/admin@2.24.3
+  - @dyrected/react@2.24.3
+  - @dyrected/next@2.24.3
+  - @dyrected/core@2.24.3
+  - @dyrected/db-postgres@2.24.3
+  - @dyrected/sdk@2.24.3
+  - @dyrected/storage-cloudinary@2.24.3
+
+## 0.1.56
+
+### Patch Changes
+
+- Updated dependencies [26cbfb7]
+- Updated dependencies [584b404]
+  - @dyrected/admin@2.24.2
+  - @dyrected/react@2.24.2
+  - @dyrected/next@2.24.2
+  - @dyrected/core@2.24.2
+  - @dyrected/db-postgres@2.24.2
+  - @dyrected/sdk@2.24.2
+  - @dyrected/storage-cloudinary@2.24.2
+
+## 0.1.55
+
+### Patch Changes
+
+- Updated dependencies [0f6cd54]
+  - @dyrected/core@2.24.1
+  - @dyrected/admin@2.24.1
+  - @dyrected/db-postgres@2.24.1
+  - @dyrected/next@2.24.1
+  - @dyrected/react@2.24.1
+  - @dyrected/sdk@2.24.1
+  - @dyrected/storage-cloudinary@2.24.1
+
 ## 0.1.54
 
 ### Patch Changes

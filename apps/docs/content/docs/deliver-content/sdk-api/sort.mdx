@@ -48,3 +48,7 @@ Sorting happens in the database, on a single stored field at a time:
 - You can't sort on a nested path like `address.city` or on a related document's fields. A `sort` value only accepts a flat field name; anything with a dot in it is ignored and Dyrected falls back to the default `createdAt` order.
 
 If an order matters for how a page reads — a blog index, a leaderboard, a price list — set `sort` explicitly rather than relying on the default. To narrow *which* documents come back before you order them, reach for [filter](/docs/deliver-content/sdk-api/filter); to control how many you get per request, see [pagination](/docs/deliver-content/sdk-api/pagination).
+
+## Sorting in the admin
+
+Operational views set their opening order with `sort` too, but in object form rather than the string shown above: `sort: { field: "publishedAt", direction: "desc" }`. The same single-field rule applies. See [Define a view](/docs/model-content/operational-views/define-view).

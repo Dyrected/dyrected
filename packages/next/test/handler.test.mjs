@@ -21,21 +21,17 @@ test("awaits app initialization and mounts routes at /dyrected", async () => {
   const second = await GET(new Request("http://localhost/dyrected/health"));
 
   assert.equal(first.status, 200);
+  // Nobody is signed in, so only what the sign-in screens need comes back: the
+  // diagnostics (`adminHealth`, `configDiagnostics`) and `hasStorage` need a user.
   assert.deepEqual(await first.json(), {
+    partial: true,
+    blocks: [],
     collections: [],
     globals: [],
     admin: {},
     adminAuth: {
       mode: "local",
       providers: [],
-    },
-    hasStorage: false,
-    configDiagnostics: [],
-    adminHealth: {
-      emailConfigured: false,
-      secureAuthSecretConfigured: false,
-      authCollectionConfigured: false,
-      uploadCollectionConfigured: false,
     },
   });
   assert.equal(second.status, 200);

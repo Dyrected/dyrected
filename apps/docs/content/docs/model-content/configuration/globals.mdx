@@ -129,9 +129,11 @@ export const SiteSettings = defineGlobal({
 
 After that first fetch, editors own the value and `initialData` no longer applies.
 
-### Scope with `siteId` and `shared`
+The starting value is saved the same way an editor's save would be: field `defaultValue`s fill in anything you left out, and your `beforeChange` and `afterChange` hooks run. The per-request access check is skipped, because the data comes from your config rather than from a user.
 
-Skip these unless you run a multi-site deployment. `siteId` restricts a global to one site, and `shared: true` makes one global common to every site. In a single-site project, leave both unset.
+### Scope with `projectId` and `shared`
+
+Skip these unless you run a multi-site deployment. `projectId` restricts a global to one project (`siteId` is the older name and still works), and `shared: true` makes one global common to every site. In a single-site project, leave both unset.
 
 {/* GENERATED:REFERENCE-CONFIGURATION-GLOBALS:START */}
 ## GlobalConfig
@@ -153,11 +155,21 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
    */
   slug: string;
 
-  /** Restricts this global to a specific site in a multi-tenant deployment. */
+  /**
+   * Restricts this global to a specific project in a multi-tenant deployment.
+   * Only requests bearing a matching `X-Project-Id` header (or its alias
+   * `X-Site-Id`) can access it.
+   */
+  projectId?: string;
+
+  /**
+   * Alias for {@link GlobalConfig.projectId}, kept so existing configs keep
+   * working. When both are set, `projectId` wins.
+   */
   siteId?: string;
 
   /**
-   * If `true`, this global is shared across all sites in a multi-tenant
+   * If `true`, this global is shared across all projects in a multi-tenant
    * deployment.
    */
   shared?: boolean;
@@ -173,6 +185,21 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
     read?: AccessRule<TDoc>;
     update?: AccessRule<TDoc>;
   };
+
+  /**
+   * What `PATCH /api/globals/:slug` does with fields that are not in the body.
+   *
+   * - `"merge"` (default): the body is merged into the stored document at the
+   *   top level, so `PATCH { logo }` changes the logo and leaves every other
+   *   field alone.
+   * - `"replace"`: the body replaces the stored document. This is what
+   *   SQL databases did before merge became the default; set it only if your
+   *   integration relies on it.
+   *
+   * `PUT /api/globals/:slug` always replaces. Fields the caller cannot write
+   * (field-level `access.update`) are kept in both modes.
+   */
+  patchMode?: "merge" | "replace";
 
   /**
    * Global-level lifecycle hooks.
@@ -241,11 +268,13 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
 | Option | Description |
 | --- | --- |
 | <code>slug</code> (required) | Unique identifier for this global. Used as the URL segment (&#96;/api/globals/:slug&#96;) and the storage key. |
-| <code>siteId</code> (optional) | Restricts this global to a specific site in a multi-tenant deployment. |
-| <code>shared</code> (optional) | If &#96;true&#96;, this global is shared across all sites in a multi-tenant deployment. |
+| <code>projectId</code> (optional) | Restricts this global to a specific project in a multi-tenant deployment. Only requests bearing a matching &#96;X-Project-Id&#96; header (or its alias &#96;X-Site-Id&#96;) can access it. |
+| <code>siteId</code> (optional) | Alias for &#96;GlobalConfig.projectId&#96;, kept so existing configs keep working. When both are set, &#96;projectId&#96; wins. |
+| <code>shared</code> (optional) | If &#96;true&#96;, this global is shared across all projects in a multi-tenant deployment. |
 | <code>label</code> (optional) | Human-readable label shown in the Admin UI sidebar. |
 | <code>fields</code> (required) | Field definitions for this global's document schema. |
 | <code>access</code> (optional) | Access control for reading and updating this global. |
+| <code>patchMode</code> (optional) | What &#96;PATCH /api/globals/:slug&#96; does with fields that are not in the body.  - &#96;"merge"&#96; (default): the body is merged into the stored document at the   top level, so &#96;PATCH &#123; logo &#125;&#96; changes the logo and leaves every other   field alone. - &#96;"replace"&#96;: the body replaces the stored document. This is what   SQL databases did before merge became the default; set it only if your   integration relies on it.  &#96;PUT /api/globals/:slug&#96; always replaces. Fields the caller cannot write (field-level &#96;access.update&#96;) are kept in both modes. |
 | <code>hooks</code> (optional) | Global-level lifecycle hooks. Globals support &#96;beforeRead&#96;, &#96;afterRead&#96;, &#96;beforeChange&#96;, and &#96;afterChange&#96;. There are no delete hooks since globals cannot be deleted. |
 | <code>admin</code> (optional) | Admin UI configuration for this global. |
 | <code>ai</code> (optional) | Optional custom AI assistant instructions for this global singleton. |
@@ -262,6 +291,20 @@ The generated contract above lists every option. A few carry more nuance than a 
 Global access rules run on the server and decide who can read or update the singleton. Because there is nothing to create or delete, a global only has `read` and `update`.
 
 Use `update` to keep shared settings in trusted hands, for example letting any signed-in user read navigation while only editors change it. See [Access Control](/docs/model-content/content-rules/access-control/overview) for the full model.
+
+### `patchMode`
+
+Controls what `PATCH /api/globals/:slug` does with fields that aren't in the request. The default, `"merge"`, changes only the fields you send, so `PATCH { logo }` updates the logo and leaves everything else alone. That is what most people expect, and it is what the SDK's `updateGlobal` relies on.
+
+```ts
+export const SiteSettings = defineGlobal({
+  slug: "site-settings",
+  fields: [/* ... */],
+  patchMode: "replace", // only if an existing integration needs the old behavior
+});
+```
+
+Set `"replace"` only when an integration you can't change today depends on `PATCH` replacing the whole document. `PUT /api/globals/:slug` and the SDK's `replaceGlobal` always replace, in either mode. In both modes, fields the caller isn't allowed to write are kept.
 
 ### `hooks`
 

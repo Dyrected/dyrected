@@ -297,12 +297,51 @@ export function sanitizeSchemaForCloudSync(config: CloudSyncConfig) {
   };
 }
 
+export async function postCloudSchemaSync({
+  apiUrl,
+  projectId,
+  apiKey,
+  payload,
+  fetchFn = fetch,
+}: {
+  apiUrl: string;
+  projectId: string;
+  apiKey: string;
+  payload: unknown;
+  fetchFn?: typeof fetch;
+}): Promise<Response> {
+  const baseUrl = apiUrl.replace(/\/$/, "");
+  const init: RequestInit = {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+      "X-API-Key": apiKey,
+    },
+    body: JSON.stringify(payload),
+  };
+
+  const projectResponse = await fetchFn(
+    `${baseUrl}/cloud/workspaces/projects/${projectId}/schema/sync`,
+    init,
+  );
+  if (projectResponse.status !== 404) {
+    return projectResponse;
+  }
+
+  return fetchFn(
+    `${baseUrl}/cloud/workspaces/sites/${projectId}/schema/sync`,
+    init,
+  );
+}
+
 export function registerSyncSchema(program: Command) {
   program
     .command("sync:schema")
     .description("Sync your local Dyrected schema with the Cloud dashboard")
     .option("-k, --api-key <key>", "Your Dyrected API Key")
-    .option("-s, --site-id <id>", "Your Dyrected Site ID")
+    .option("--project-id <id>", "Your Dyrected Project ID")
+    .option("-s, --site-id <id>", "Alias for --project-id")
     .option("-u, --url <url>", "Cloud API URL (defaults to $DYRECTED_URL, then Dyrected Cloud)")
     .option("-c, --config <path>", "Path to your dyrected.config.ts", "./dyrected.config.ts")
     .option("--env-path <path>", "Path to an env file to load before syncing")
@@ -312,14 +351,14 @@ export function registerSyncSchema(program: Command) {
       "after",
       `
 Examples:
-  # Sync using env vars (DYRECTED_API_KEY, DYRECTED_SITE_ID)
+  # Sync using env vars (DYRECTED_API_KEY, DYRECTED_PROJECT_ID)
   $ npx dyrected sync:schema
 
   # Sync using a specific env file
   $ npx dyrected sync:schema --env-path ./.env.local
 
   # Sync with explicit credentials
-  $ npx dyrected sync:schema --api-key <key> --site-id <id>
+  $ npx dyrected sync:schema --api-key <key> --project-id <id>
 
   # Sync in CI without failing the build on error
   $ npx dyrected sync:schema --skip-on-error
@@ -333,7 +372,11 @@ Examples:
         await loadCommandEnv({ cwd: process.cwd(), envPath: options.envPath });
 
         const apiKey = options.apiKey || process.env.DYRECTED_API_KEY;
-        const siteId = options.siteId || process.env.DYRECTED_SITE_ID;
+        const siteId =
+          options.projectId ||
+          options.siteId ||
+          process.env.DYRECTED_PROJECT_ID ||
+          process.env.DYRECTED_SITE_ID;
         const apiUrl =
           options.url ||
           process.env.DYRECTED_URL ||
@@ -346,7 +389,7 @@ Examples:
         if (!apiKey || !siteId) {
           console.warn(
             chalk.yellow(
-              "\n⚠  Skipping schema sync: API Key or Site ID missing. (Required for Cloud sync, but optional for self-hosted builds)\n",
+              "\n⚠  Skipping schema sync: API Key or Project ID missing. (Required for Cloud sync, but optional for self-hosted builds)\n",
             ),
           );
           return;
@@ -392,14 +435,11 @@ Examples:
           );
         }
 
-        const response = await fetch(`${apiUrl}/cloud/workspaces/sites/${siteId}/schema/sync`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${apiKey}`,
-            "X-API-Key": apiKey,
-          },
-          body: JSON.stringify(payload),
+        const response = await postCloudSchemaSync({
+          apiUrl,
+          projectId: siteId,
+          apiKey,
+          payload,
         });
 
         if (!response.ok) {
@@ -407,7 +447,7 @@ Examples:
           throw new Error(`Sync failed: ${error.message || response.statusText}`);
         }
 
-        console.log(chalk.green(`✔  Schema synced successfully for site ${siteId}`));
+        console.log(chalk.green(`✔  Schema synced successfully for project ${siteId}`));
 
         if (!options.skipTypes) {
           console.log(chalk.blue("\nGenerating types from synced schema..."));

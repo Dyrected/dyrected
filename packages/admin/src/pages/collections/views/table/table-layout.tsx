@@ -26,6 +26,7 @@ import { loadToolbarState, persistToolbarState } from "../toolbar-persistence"
 import { resolveViewSort } from "../resolve-view-filter"
 import { useViewToolbarState } from "../toolbar/use-view-toolbar-state"
 import { useViewData } from "../use-view-data"
+import { belongsToTenant } from "../../../../lib/multi-tenant"
 import { getToolbarStateKey, getLegacyToolbarStateKey } from "../view-preference-keys"
 import type { SerializedView } from "../types"
 
@@ -394,6 +395,21 @@ export function TableLayout({
 
   const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id as keyof typeof rowSelection])
 
+  // With "All tenants" on, a bulk action can reach records outside the
+  // tenant the user selected. Say so before they run it.
+  const otherTenantCount = React.useMemo(() => {
+    const scope = toolbar.tenantScope
+    if (!scope || !selectedIds.length) return 0
+    const selected = new Set(selectedIds)
+    return publishedDocs.filter(
+      (doc) => selected.has(String(doc.id)) && !belongsToTenant(doc, scope.field, scope.tenant),
+    ).length
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- selectedIds is derived from rowSelection
+  }, [toolbar.tenantScope, rowSelection, publishedDocs])
+  const tenantNotice = otherTenantCount
+    ? `${otherTenantCount} ${otherTenantCount === 1 ? "record is" : "records are"} outside "${toolbar.tenantScope?.tenant}"`
+    : undefined
+
   const isInitialLoad =
     !serverDocs.length &&
     !globalFilter &&
@@ -424,6 +440,7 @@ export function TableLayout({
         isFetching={isGrouped ? isGroupFetching : isFetching}
         joinOperator={joinOperator}
         onJoinOperatorChange={handleJoinOperatorChange}
+        tenantScope={toolbar.tenantScope}
       >
         <ExportMenu
           slug={slug}
@@ -464,6 +481,7 @@ export function TableLayout({
               onRun={onRunAction}
               isRunning={isRunningAction}
               onClearSelection={() => setRowSelection({})}
+              notice={tenantNotice}
             />
           }
         />
@@ -478,6 +496,7 @@ export function TableLayout({
               onRun={onRunAction}
               isRunning={isRunningAction}
               onClearSelection={() => setRowSelection({})}
+              notice={tenantNotice}
             />
           }
         />

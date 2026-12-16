@@ -1,6 +1,6 @@
 import * as React from "react"
 import type { Table } from "@tanstack/react-table"
-import { X, Loader2, ChevronDown, Check } from "lucide-react"
+import { X, Loader2, ChevronDown, Check, Building2 } from "lucide-react"
 
 import { DataTableFilterMenu } from "./data-table-filter-menu"
 import { DataTableSort } from "./data-table-sort"
@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "../../../../components/ui/dropdown-menu"
 import { cn } from "../../../../lib/utils"
+import type { TenantScope } from "../toolbar/use-view-toolbar-state"
 
 /**
  * Shared look for toolbar filter controls: dashed border + muted background so
@@ -39,6 +40,11 @@ interface DataTableToolbarProps<TData> extends React.ComponentProps<"div"> {
   isFetching?: boolean
   joinOperator?: "and" | "or"
   onJoinOperatorChange?: (op: "and" | "or") => void
+  /**
+   * Tenant filter for cross-tenant roles on a tenant-scoped collection
+   * (`admin.multiTenant`). Omit when it does not apply.
+   */
+  tenantScope?: TenantScope | null
 }
 
 /**
@@ -57,6 +63,7 @@ export function DataTableToolbar<TData>({
   isFetching,
   joinOperator = "and",
   onJoinOperatorChange,
+  tenantScope,
   children,
   className,
   ...props
@@ -207,6 +214,23 @@ export function DataTableToolbar<TData>({
             onClick={() => table.resetSorting()}
           >
             Reset sort
+          </Button>
+        )}
+        {tenantScope && (
+          <Button
+            variant="outline"
+            size="sm"
+            className={cn("dy-h-8 dy-gap-1.5", FILTER_INPUT_CLASSES)}
+            aria-pressed={tenantScope.allTenants}
+            title={
+              tenantScope.allTenants
+                ? "Showing records from every tenant. Click to show only the selected tenant."
+                : "Showing only the selected tenant. Click to show every tenant."
+            }
+            onClick={() => tenantScope.setAllTenants(!tenantScope.allTenants)}
+          >
+            <Building2 className="dy-h-3.5 dy-w-3.5" />
+            {tenantScope.allTenants ? "All tenants" : tenantScope.tenant}
           </Button>
         )}
         {isFetching && (

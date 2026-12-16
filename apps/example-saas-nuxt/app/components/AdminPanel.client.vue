@@ -19,7 +19,7 @@ const customComponents = {
 const runtimeConfig = useRuntimeConfig();
 const dyrectedUrl = runtimeConfig.public.dyrected.baseUrl;
 const dyrectedApiKey = runtimeConfig.public.dyrected.apiKey;
-const dyrectedSiteId = runtimeConfig.public.dyrected.siteId;
+const dyrectedProjectId = runtimeConfig.public.dyrected.projectId || runtimeConfig.public.dyrected.siteId;
 </script>
 
 <template>
@@ -27,7 +27,7 @@ const dyrectedSiteId = runtimeConfig.public.dyrected.siteId;
     :config="{
       baseUrl: dyrectedUrl,
       apiKey: dyrectedApiKey,
-      siteId: dyrectedSiteId,
+      projectId: dyrectedProjectId,
     }"
     :components="customComponents"
     :theme="preference"

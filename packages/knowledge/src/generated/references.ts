@@ -65,8 +65,13 @@ export const references: readonly ReferenceEntry[] = [
     "category": "configuration",
     "sourcePackage": "@dyrected/core",
     "description": "Branding and metadata options for the Dyrected Admin UI.",
-    "signature": "export interface AdminConfig {\n  /**\n   * Custom navigation layout for the admin sidebar.\n   * If omitted, all collections and globals appear in default sections.\n   */\n  navigation?: DefineWorkspaceOptions[];\n  /** Optional custom landing page slug replacing the dashboard as the root view. */\n  homePage?: string;\n  /** Custom component slots around the built-in dashboard. */\n  components?: AdminDashboardComponentSlots;\n  branding?: {\n    /** Full logo image shown in the expanded sidebar. URL or imported image asset. */\n    logo?: string;\n    /** Compact logo mark used in the collapsed sidebar state. */\n    logoMark?: string;\n    /** Text alternative or addition to the logo image. */\n    logoText?: string;\n    /**\n     * Brand colour used for committed, filled actions — Save, Create, Upload —\n     * and active/selected states. Accepts a hex string, a named colour\n     * (`amber`, `lime`, `violet`, `green`, `blue`, `red`, `purple`, `orange`),\n     * or a raw HSL triplet (`\"217 91% 60%\"`). Applied in both light and dark mode.\n     *\n     * This is one half of the two-colour brand model. Use {@link accentColor}\n     * for links and navigation accents. If you only set `primaryColor`, it is\n     * reused for accents too, matching the single-brand-colour look.\n     * @example '#6366f1'\n     * @example 'blue'\n     * @example 'hsl(240 50% 60%)'\n     */\n    primaryColor?: string;\n    /**\n     * Brand colour used for links, active navigation details, hover text, and\n     * focus rings — the \"accent\" half of the two-colour brand model, mapped to\n     * the admin's `--intelligence` token. Accepts the same formats as\n     * {@link primaryColor} and applies in both light and dark mode.\n     *\n     * Set this when your brand has a distinct link/accent colour separate from\n     * your primary action colour. When omitted, accents fall back to\n     * `primaryColor` (if set) or the built-in default.\n     * @example '#8b5cf6'\n     * @example 'violet'\n     */\n    accentColor?: string;\n    /** Browser tab favicon URL. */\n    favicon?: string;\n    /** Font family for body and UI text. Must be loaded separately. */\n    fontSans?: string;\n    /** Font family for headings. Must be loaded separately. */\n    fontSerif?: string;\n  };\n  meta?: {\n    /**\n     * String appended to every Admin page's `<title>`.\n     * @default '- Dyrected'\n     */\n    titleSuffix?: string;\n  };\n  /**\n   * The canonical/base URL of the frontend website for links and iframe live previews.\n   */\n  siteUrl?: string;\n  /**\n   * Public URL of the Admin UI, used for links in invite and password-reset emails.\n   * Falls back to the `DYRECTED_ADMIN_URL` env var, then the page the admin is running on,\n   * then `/admin` (resolved against the request origin).\n   */\n  adminUrl?: string;\n}",
+    "signature": "export interface AdminConfig {\n  /**\n   * Row-level multi-tenancy: which field stores a record's tenant, and which\n   * roles may work across tenants. See {@link MultiTenantConfig}.\n   */\n  multiTenant?: MultiTenantConfig;\n  /**\n   * Custom navigation layout for the admin sidebar.\n   * If omitted, all collections and globals appear in default sections.\n   */\n  navigation?: DefineWorkspaceOptions[];\n  /** Optional custom landing page slug replacing the dashboard as the root view. */\n  homePage?: string;\n  /** Custom component slots around the built-in dashboard. */\n  components?: AdminDashboardComponentSlots;\n  branding?: {\n    /**\n     * The name editors know your product by, for example `\"Acme Studio\"`.\n     *\n     * This is the one place to set it. It is used in the browser tab title, the\n     * sign-in screens, the sidebar (when no logo is set), transactional emails,\n     * the API documentation page and the AI assistant. When omitted, Dyrected\n     * falls back to {@link logoText}, then to the name in `meta.titleSuffix`, and\n     * finally shows no product name at all. It never falls back to \"Dyrected\".\n     * @example 'Acme Studio'\n     */\n    appName?: string;\n    /** Full logo image shown in the expanded sidebar. URL or imported image asset. */\n    logo?: string;\n    /**\n     * Logo variant for dark mode, used wherever {@link logo} is shown (sidebar and\n     * sign-in screens). When omitted, {@link logo} is used in both themes.\n     */\n    logoDark?: string;\n    /**\n     * Accessible description of the logo image (its `alt` text). Defaults to the\n     * resolved app name.\n     */\n    logoAlt?: string;\n    /**\n     * Hide the \"Dyrected CMS\" credit shown at the bottom of the sign-in and\n     * first-user screens.\n     * @default false\n     */\n    hidePoweredBy?: boolean;\n    /** Compact logo mark used in the collapsed sidebar state. */\n    logoMark?: string;\n    /** Text alternative or addition to the logo image. */\n    logoText?: string;\n    /**\n     * Brand colour used for committed, filled actions — Save, Create, Upload —\n     * and active/selected states. Accepts a hex string, a named colour\n     * (`amber`, `lime`, `violet`, `green`, `blue`, `red`, `purple`, `orange`),\n     * or a raw HSL triplet (`\"217 91% 60%\"`). Applied in both light and dark mode.\n     *\n     * This is one half of the two-colour brand model. Use {@link accentColor}\n     * for links and navigation accents. If you only set `primaryColor`, it is\n     * reused for accents too, matching the single-brand-colour look.\n     * @example '#6366f1'\n     * @example 'blue'\n     * @example 'hsl(240 50% 60%)'\n     */\n    primaryColor?: string;\n    /**\n     * Brand colour used for links, active navigation details, hover text, and\n     * focus rings — the \"accent\" half of the two-colour brand model, mapped to\n     * the admin's `--intelligence` token. Accepts the same formats as\n     * {@link primaryColor} and applies in both light and dark mode.\n     *\n     * Set this when your brand has a distinct link/accent colour separate from\n     * your primary action colour. When omitted, accents fall back to\n     * `primaryColor` (if set) or the built-in default.\n     * @example '#8b5cf6'\n     * @example 'violet'\n     */\n    accentColor?: string;\n    /**\n     * Colour for links and accent text, for brands that want a specific one. Accepts the same\n     * formats as {@link primaryColor}.\n     *\n     * You usually do not need this. By default the admin picks the first of the accent and\n     * primary colours that is readable as text on the theme's background, and darkens or lightens\n     * it slightly (keeping its hue) when neither is, so a neon brand colour still gives legible links.\n     * A colour set here is used the same way: as it is when readable, adjusted when not.\n     * @example '#0057d9'\n     */\n    linkColor?: string;\n    /**\n     * How the sidebar uses your brand colour.\n     *\n     * - `\"neutral\"` (default): a plain card-coloured sidebar.\n     * - `\"tinted\"`: a pale tint of your accent colour, with normal dark text.\n     * - `\"brand\"`: your accent colour as the sidebar background, with white or near-black text\n     *   chosen automatically so it stays readable. The active item keeps the primary colour, so the\n     *   page reads as a neutral content area, a branded sidebar, and a primary colour for actions.\n     *\n     * When the primary and accent are the same colour, the active item switches to the sidebar's text\n     * colour so it still stands out.\n     * @default 'neutral'\n     */\n    sidebar?: \"neutral\" | \"tinted\" | \"brand\";\n    /**\n     * Corner roundness of cards, inputs and buttons. A preset (`\"none\"`, `\"sm\"`, `\"md\"`, `\"lg\"`,\n     * `\"xl\"`) or any CSS length such as `\"6px\"` or `\"0.4rem\"`. Presets are 0, 0.25, 0.5, 0.75 and 1rem.\n     * An invalid value is ignored and shown as a configuration warning.\n     * @default 'md'\n     */\n    radius?: \"none\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | (string & {});\n    /**\n     * How much room the admin gives its content: `\"compact\"` (about 15% tighter), `\"comfortable\"`\n     * (default) or `\"spacious\"` (about 15% roomier). It scales the padding of table rows, sidebar\n     * items and cards. Type size is not affected.\n     * @default 'comfortable'\n     */\n    density?: \"compact\" | \"comfortable\" | \"spacious\";\n    /** Browser tab favicon URL. */\n    favicon?: string;\n    /** Font family for body and UI text. Must be loaded separately. */\n    fontSans?: string;\n    /** Font family for headings. Must be loaded separately. */\n    fontSerif?: string;\n  };\n  meta?: {\n    /**\n     * String appended to every Admin page's `<title>`, for example `'- Acme Studio'`.\n     *\n     * When omitted it is derived from `branding.appName` (as `- <appName>`), so most\n     * projects only need to set the app name. If no name is configured anywhere the\n     * title has no suffix.\n     */\n    titleSuffix?: string;\n  };\n  /**\n   * Switches for parts of the admin that are aimed at developers rather than editors.\n   * Turn them off when you ship the admin to clients under your own brand.\n   */\n  features?: {\n    /**\n     * Show the \"System Info & Updates\" panel (version, update notices, upgrade command).\n     * The panel is only ever shown to administrators.\n     * @default true\n     */\n    systemInfo?: boolean;\n    /**\n     * Show the \"Set up\" screen that generates an AI prompt for wiring a website to this CMS.\n     * @default true\n     */\n    setupPrompt?: boolean;\n  };\n  /**\n   * Where help links in the admin point.\n   */\n  links?: {\n    /**\n     * Documentation URL used by \"Help\" and \"Docs\" links. Set to `false` to hide them.\n     * @default 'https://docs.dyrected.com'\n     */\n    docs?: string | false;\n  };\n  /**\n   * Overrides for the user-facing wording of the admin. Every key is optional; missing\n   * keys use the built-in text. `{appName}` in a value is replaced with the resolved app name.\n   *\n   * @example\n   * strings: {\n   *   'auth.signIn.title': 'Welcome to {appName}',\n   *   'auth.signIn.subtitle': 'Sign in to manage your content.',\n   * }\n   */\n  strings?: AdminStrings;\n  /**\n   * The canonical/base URL of the frontend website for links and iframe live previews.\n   */\n  siteUrl?: string;\n  /**\n   * Public URL of the Admin UI, used for links in invite and password-reset emails.\n   * Falls back to the `DYRECTED_ADMIN_URL` env var, then the page the admin is running on,\n   * then `/admin` (resolved against the request origin).\n   */\n  adminUrl?: string;\n}",
     "members": [
+      {
+        "name": "multiTenant",
+        "signature": "multiTenant?: MultiTenantConfig",
+        "description": "Row-level multi-tenancy: which field stores a record's tenant, and which\nroles may work across tenants. See `MultiTenantConfig`."
+      },
       {
         "name": "navigation",
         "signature": "navigation?: DefineWorkspaceOptions[]",
@@ -84,13 +89,28 @@ export const references: readonly ReferenceEntry[] = [
       },
       {
         "name": "branding",
-        "signature": "branding?: {\n    /** Full logo image shown in the expanded sidebar. URL or imported image asset. */\n    logo?: string;\n    /** Compact logo mark used in the collapsed sidebar state. */\n    logoMark?: string;\n    /** Text alternative or addition to the logo image. */\n    logoText?: string;\n    /**\n     * Brand colour used for committed, filled actions — Save, Create, Upload —\n     * and active/selected states. Accepts a hex string, a named colour\n     * (`amber`, `lime`, `violet`, `green`, `blue`, `red`, `purple`, `orange`),\n     * or a raw HSL triplet (`\"217 91% 60%\"`). Applied in both light and dark mode.\n     *\n     * This is one half of the two-colour brand model. Use {@link accentColor}\n     * for links and navigation accents. If you only set `primaryColor`, it is\n     * reused for accents too, matching the single-brand-colour look.\n     * @example '#6366f1'\n     * @example 'blue'\n     * @example 'hsl(240 50% 60%)'\n     */\n    primaryColor?: string;\n    /**\n     * Brand colour used for links, active navigation details, hover text, and\n     * focus rings — the \"accent\" half of the two-colour brand model, mapped to\n     * the admin's `--intelligence` token. Accepts the same formats as\n     * {@link primaryColor} and applies in both light and dark mode.\n     *\n     * Set this when your brand has a distinct link/accent colour separate from\n     * your primary action colour. When omitted, accents fall back to\n     * `primaryColor` (if set) or the built-in default.\n     * @example '#8b5cf6'\n     * @example 'violet'\n     */\n    accentColor?: string;\n    /** Browser tab favicon URL. */\n    favicon?: string;\n    /** Font family for body and UI text. Must be loaded separately. */\n    fontSans?: string;\n    /** Font family for headings. Must be loaded separately. */\n    fontSerif?: string;\n  }",
+        "signature": "branding?: {\n    /**\n     * The name editors know your product by, for example `\"Acme Studio\"`.\n     *\n     * This is the one place to set it. It is used in the browser tab title, the\n     * sign-in screens, the sidebar (when no logo is set), transactional emails,\n     * the API documentation page and the AI assistant. When omitted, Dyrected\n     * falls back to {@link logoText}, then to the name in `meta.titleSuffix`, and\n     * finally shows no product name at all. It never falls back to \"Dyrected\".\n     * @example 'Acme Studio'\n     */\n    appName?: string;\n    /** Full logo image shown in the expanded sidebar. URL or imported image asset. */\n    logo?: string;\n    /**\n     * Logo variant for dark mode, used wherever {@link logo} is shown (sidebar and\n     * sign-in screens). When omitted, {@link logo} is used in both themes.\n     */\n    logoDark?: string;\n    /**\n     * Accessible description of the logo image (its `alt` text). Defaults to the\n     * resolved app name.\n     */\n    logoAlt?: string;\n    /**\n     * Hide the \"Dyrected CMS\" credit shown at the bottom of the sign-in and\n     * first-user screens.\n     * @default false\n     */\n    hidePoweredBy?: boolean;\n    /** Compact logo mark used in the collapsed sidebar state. */\n    logoMark?: string;\n    /** Text alternative or addition to the logo image. */\n    logoText?: string;\n    /**\n     * Brand colour used for committed, filled actions — Save, Create, Upload —\n     * and active/selected states. Accepts a hex string, a named colour\n     * (`amber`, `lime`, `violet`, `green`, `blue`, `red`, `purple`, `orange`),\n     * or a raw HSL triplet (`\"217 91% 60%\"`). Applied in both light and dark mode.\n     *\n     * This is one half of the two-colour brand model. Use {@link accentColor}\n     * for links and navigation accents. If you only set `primaryColor`, it is\n     * reused for accents too, matching the single-brand-colour look.\n     * @example '#6366f1'\n     * @example 'blue'\n     * @example 'hsl(240 50% 60%)'\n     */\n    primaryColor?: string;\n    /**\n     * Brand colour used for links, active navigation details, hover text, and\n     * focus rings — the \"accent\" half of the two-colour brand model, mapped to\n     * the admin's `--intelligence` token. Accepts the same formats as\n     * {@link primaryColor} and applies in both light and dark mode.\n     *\n     * Set this when your brand has a distinct link/accent colour separate from\n     * your primary action colour. When omitted, accents fall back to\n     * `primaryColor` (if set) or the built-in default.\n     * @example '#8b5cf6'\n     * @example 'violet'\n     */\n    accentColor?: string;\n    /**\n     * Colour for links and accent text, for brands that want a specific one. Accepts the same\n     * formats as {@link primaryColor}.\n     *\n     * You usually do not need this. By default the admin picks the first of the accent and\n     * primary colours that is readable as text on the theme's background, and darkens or lightens\n     * it slightly (keeping its hue) when neither is, so a neon brand colour still gives legible links.\n     * A colour set here is used the same way: as it is when readable, adjusted when not.\n     * @example '#0057d9'\n     */\n    linkColor?: string;\n    /**\n     * How the sidebar uses your brand colour.\n     *\n     * - `\"neutral\"` (default): a plain card-coloured sidebar.\n     * - `\"tinted\"`: a pale tint of your accent colour, with normal dark text.\n     * - `\"brand\"`: your accent colour as the sidebar background, with white or near-black text\n     *   chosen automatically so it stays readable. The active item keeps the primary colour, so the\n     *   page reads as a neutral content area, a branded sidebar, and a primary colour for actions.\n     *\n     * When the primary and accent are the same colour, the active item switches to the sidebar's text\n     * colour so it still stands out.\n     * @default 'neutral'\n     */\n    sidebar?: \"neutral\" | \"tinted\" | \"brand\";\n    /**\n     * Corner roundness of cards, inputs and buttons. A preset (`\"none\"`, `\"sm\"`, `\"md\"`, `\"lg\"`,\n     * `\"xl\"`) or any CSS length such as `\"6px\"` or `\"0.4rem\"`. Presets are 0, 0.25, 0.5, 0.75 and 1rem.\n     * An invalid value is ignored and shown as a configuration warning.\n     * @default 'md'\n     */\n    radius?: \"none\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | (string & {});\n    /**\n     * How much room the admin gives its content: `\"compact\"` (about 15% tighter), `\"comfortable\"`\n     * (default) or `\"spacious\"` (about 15% roomier). It scales the padding of table rows, sidebar\n     * items and cards. Type size is not affected.\n     * @default 'comfortable'\n     */\n    density?: \"compact\" | \"comfortable\" | \"spacious\";\n    /** Browser tab favicon URL. */\n    favicon?: string;\n    /** Font family for body and UI text. Must be loaded separately. */\n    fontSans?: string;\n    /** Font family for headings. Must be loaded separately. */\n    fontSerif?: string;\n  }",
         "description": ""
       },
       {
         "name": "meta",
-        "signature": "meta?: {\n    /**\n     * String appended to every Admin page's `<title>`.\n     * @default '- Dyrected'\n     */\n    titleSuffix?: string;\n  }",
+        "signature": "meta?: {\n    /**\n     * String appended to every Admin page's `<title>`, for example `'- Acme Studio'`.\n     *\n     * When omitted it is derived from `branding.appName` (as `- <appName>`), so most\n     * projects only need to set the app name. If no name is configured anywhere the\n     * title has no suffix.\n     */\n    titleSuffix?: string;\n  }",
         "description": ""
+      },
+      {
+        "name": "features",
+        "signature": "features?: {\n    /**\n     * Show the \"System Info & Updates\" panel (version, update notices, upgrade command).\n     * The panel is only ever shown to administrators.\n     * @default true\n     */\n    systemInfo?: boolean;\n    /**\n     * Show the \"Set up\" screen that generates an AI prompt for wiring a website to this CMS.\n     * @default true\n     */\n    setupPrompt?: boolean;\n  }",
+        "description": "Switches for parts of the admin that are aimed at developers rather than editors.\nTurn them off when you ship the admin to clients under your own brand."
+      },
+      {
+        "name": "links",
+        "signature": "links?: {\n    /**\n     * Documentation URL used by \"Help\" and \"Docs\" links. Set to `false` to hide them.\n     * @default 'https://docs.dyrected.com'\n     */\n    docs?: string | false;\n  }",
+        "description": "Where help links in the admin point."
+      },
+      {
+        "name": "strings",
+        "signature": "strings?: AdminStrings",
+        "description": "Overrides for the user-facing wording of the admin. Every key is optional; missing\nkeys use the built-in text. `{appName}` in a value is replaced with the resolved app name."
       },
       {
         "name": "siteUrl",
@@ -157,7 +177,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "fields",
     "sourcePackage": "@dyrected/core",
     "description": "A repeatable list of rows that all share the same `fields`, stored as an array of objects.\nRequires `fields` to define the structure of each row.",
-    "signature": "export type ArrayField = TypedField<\"array\", unknown> & {\n  /** Child fields that make up each row in the array (required). */\n  fields: Field[];\n};",
+    "signature": "export type ArrayField = TypedField<\"array\", unknown> & {\n  /** Child fields that make up each row in the array (required). */\n  fields: Field[];\n  /**\n   * Fewest rows the list may have. The admin form reports an error under the\n   * field until the list has at least this many. A missing value passes unless\n   * the field is `required`; an empty list does not pass when `minRows` is 1 or more.\n   *\n   * Like other field constraints (`required`, `minLength`), this is checked by\n   * the admin form, not by the REST API.\n   * @example 1\n   */\n  minRows?: number;\n  /**\n   * Most rows the list may have. The admin form disables \"Add\" once the list\n   * is full and reports an error if a value arrives with more rows.\n   *\n   * Like other field constraints, this is checked by the admin form, not by the REST API.\n   * @example 6\n   */\n  maxRows?: number;\n};",
     "members": []
   },
   {
@@ -334,7 +354,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "interface",
     "category": "fields",
     "sourcePackage": "@dyrected/core",
-    "description": "",
+    "description": "A single presentation variant of a `Block`. Variants are a layout choice\nover a shared field set — for example a Hero rendered \"centered\" vs \"split\".",
     "signature": "export interface BlockVariant {\n  /** Stable identifier stored on the block row as `variant`. */\n  slug: string;\n  /** Human-readable label shown in the variant switcher. Defaults to `slug`. */\n  label?: string;\n  /** Lucide icon name shown beside the variant label. */\n  icon?: AdminIconName;\n  /** Short one-line summary of what this variant looks like. */\n  description?: string;\n}",
     "members": [
       {
@@ -572,7 +592,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "configuration",
     "sourcePackage": "@dyrected/core",
     "description": "Use this contract when you want the exact shape of a collection config.\n\nMost collection work comes down to a small set of top-level options: giving\nthe collection a stable slug, defining its fields, deciding how it should\nappear in the Admin UI, and choosing whether it also handles access, hooks,\nauth, uploads, workflows, or other optional behavior.\n\nPass your document's TypeScript type as the generic parameter `TDoc` to get\nfully typed hooks and access functions.\n\nSee: [Collections documentation](https://dyrected.com/docs/model-content/configuration/collections)",
-    "signature": "export interface CollectionConfig<TDoc extends object = Record<string, unknown>> {\n  /**\n   * Unique identifier for this collection.\n   *\n   * Dyrected uses the slug for API routes, SDK calls, Admin URLs, and as the\n   * underlying database table or collection name. Treat it as part of the\n   * long-term data contract rather than a cosmetic label.\n   *\n   * Use kebab-case, for example `'blog-posts'`, `'team-members'`, or\n   * `'contact-submissions'`.\n   */\n  slug: string;\n\n  /**\n   * Restricts this collection to one specific site in a multi-tenant setup.\n   *\n   * Use this when the collection should belong to a single site rather than\n   * the whole installation. When set, only requests bearing a matching\n   * `X-Site-Id` header can access it.\n   */\n  siteId?: string;\n\n  /**\n   * If `true`, this collection is shared across all sites in a multi-tenant\n   * setup and accessible regardless of the `X-Site-Id` header.\n   *\n   * Use this for content that should stay common across sites, such as shared\n   * taxonomies, reusable assets, or centrally managed reference data.\n   */\n  shared?: boolean;\n\n  /**\n   * Human-readable names for documents in this collection, shown in the Admin UI.\n   *\n   * Use this when the slug is technical or when you want the dashboard to read\n   * more naturally. For example, `slug: 'people'` might use\n   * `labels: { singular: 'Person', plural: 'People' }`.\n   *\n   * @see {@link https://dyrected.com/docs/model-content/configuration/collections#labels Collections labels}\n   */\n  labels?: {\n    singular: string;\n    plural: string;\n  };\n\n  /**\n   * If `true` or an auth config object, this collection is an auth collection. It gains\n   * `POST /api/collections/:slug/login` and `POST /api/collections/:slug/logout`\n   * endpoints, and documents are expected to have a `password` field.\n   *\n   * Turn this on when each document should behave like an account that can log\n   * in, hold credentials, and participate in user flows. Typical examples are\n   * `users`, `admins`, `members`, or `customers`.\n   *\n   * Pass an object when you want to tune built-in account lockout behavior for\n   * repeated failed logins.\n   *\n   * @see {@link https://dyrected.com/docs/editor-experience/editor-accounts Authentication overview}\n   */\n  auth?: boolean | AuthConfig;\n\n  /**\n   * If `true` or a config object, this collection supports file uploads.\n   * Documents gain file-related fields (`url`, `filename`, `mimeType`, etc.)\n   * and the create endpoint accepts `multipart/form-data`.\n   *\n   * Turn this on when each document in the collection should represent a\n   * stored file, such as an image, PDF, video, or downloadable asset.\n   *\n   * @see {@link https://docs.dyrected.com/docs/self-hosted/model-content/media/overview Upload overview}\n   */\n  upload?: boolean | UploadConfig;\n\n  /**\n   * Field definitions that make up the document schema for this collection.\n   *\n   * This is the main schema contract for every document in the collection. It\n   * decides what editors can fill in, how data is validated, how records are\n   * stored, and what the API and SDK return.\n   *\n   * In practice, fields are where you model the actual content structure of the\n   * collection: simple values such as text and dates, relationships to other\n   * collections, nested objects and arrays, and flexible `blocks` fields for\n   * reusable page sections or long-form layouts.\n   *\n   * @see {@link https://dyrected.com/docs/model-content/fields/overview Fields overview}\n   * @see {@link https://dyrected.com/docs/model-content/fields/blocks Blocks and page sections}\n   */\n  fields: Field[];\n\n  /**\n   * Database indexes to create on this collection.\n   *\n   * Fields participating in indexes are automatically promoted to physical columns.\n   */\n  indexes?: CollectionIndex[];\n\n  /**\n   * Optional custom prefix for auto-generated document IDs (e.g. `'usr'`, `'cob'`, `'sub'`).\n   * When using the default prefixed ID generator, IDs will follow the format `${idPrefix}_${random}`.\n   */\n  idPrefix?: string;\n\n  /**\n   * Strategy for generating document IDs when not explicitly provided.\n   * - `'prefixed-nanoid'`: Stripe-style prefixed NanoID (default), e.g. `cob_8xK2p9LmQwRt9a`\n   * - `'nanoid'`: Compact URL-friendly random ID, e.g. `V1StGXR8_Z5jdHi6B-myT`\n   * - `'ulid'`: 26-character Crockford Base32 time-sortable ID, e.g. `01J8K3R4Q7V9N2M1P6W0XYZA3C`\n   * - `'uuid'`: 36-character RFC 4122 UUIDv4, e.g. `f47ac10b-58cc-4372-a567-0e02b2c3d479`\n   *\n   * Defaults to `'prefixed-nanoid'`.\n   */\n  idType?: IdStrategy;\n\n  /**\n   * Custom function to generate document IDs. Overrides `idType` and `idPrefix`.\n   */\n  idGenerator?: (slug: string) => string;\n\n  /**\n   * If `true`, Dyrected automatically adds the built-in system fields\n   * `createdAt`, `updatedAt`, `createdBy`, and `updatedBy` to every document.\n   * Defaults to `true`.\n   */\n  timestamps?: boolean;\n\n  /**\n   * Initial documents to seed into this collection the first time it is\n   * fetched and found to be empty.\n   *\n   * Use this for starter records, demo content, or sensible defaults that\n   * should appear automatically before editors create anything themselves.\n   */\n  initialData?: Partial<TDoc>[];\n\n  /**\n   * If `true`, every create, update, and delete operation on this collection\n   * is logged to the `__audit` collection with before/after snapshots and the\n   * acting user's identity.\n   *\n   * Turn this on when you need accountability around changes, such as knowing\n   * who changed what, inspecting before-and-after state, or supporting\n   * compliance and operational review.\n   */\n  audit?: boolean;\n\n  /**\n   * Optional state-machine workflow for this collection. Workflow-enabled\n   * entries keep an editable working revision and an independent public\n   * snapshot, so editing published content never changes the live response.\n   *\n   * Use this when content moves through stages such as draft, review, and\n   * published, or when teams need an approval process before changes go live.\n   */\n  workflow?: WorkflowConfig<TDoc>;\n\n  /**\n   * If `true`, enables zero-config draft and publish functionality.\n   * Documents start as drafts, editors can save working drafts without affecting\n   * live content, and any authorized editor can publish or unpublish entries.\n   */\n  drafts?: boolean;\n\n  /**\n   * Trash & retention settings for this collection.\n   * If `true` or an object, deleting a document moves it to trash rather than destroying it.\n   * If `false`, hard deletes immediately.\n   */\n  trash?: boolean | TrashConfig;\n\n  /**\n   * Collection-level access control.\n   *\n   * Each key is an operation; the value can be a function, a Jexl string, a\n   * boolean, or a named policy reference. Returning `true` allows access and\n   * `false` denies it. Returning a `where`-style object grants access only to\n   * matching documents.\n   *\n   * @example\n   * access: {\n   *   read: () => true,\n   *   create: ({ user }) => !!user,\n   *   update: ({ user }) => user?.roles?.includes('editor') ?? false,\n   *   delete: ({ user }) => user?.roles?.includes('admin') ?? false,\n   * }\n   *\n   * @see {@link https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/overview Access control overview}\n   */\n  access?: {\n    read?: AccessRule<TDoc>;\n    create?: AccessRule<TDoc>;\n    update?: AccessRule<TDoc>;\n    delete?: AccessRule<TDoc>;\n    /**\n     * Controls who can restore a trashed document in this collection.\n     * Falls back to `delete` access if omitted.\n     */\n    restore?: AccessRule<TDoc>;\n    /**\n     * Controls who can read this collection's audit log (`GET /:slug/__audit`),\n     * for collections with `audit` enabled. Falls back to the `read` rule when\n     * omitted, so the audit trail is visible to whoever can read the documents.\n     * Set it explicitly to gate the audit log separately — for example, admins\n     * only, even on a collection anyone can read.\n     */\n    readAudit?: AccessRule<TDoc>;\n  };\n\n  /**\n   * Collection-level lifecycle hooks.\n   *\n   * Hooks run in the order they appear in the array. The return value of each\n   * hook is passed as the input to the next. Throwing inside any hook aborts\n   * the operation and returns a `500` error.\n   *\n   * See the Hooks reference for the full lifecycle diagram.\n   *\n   * @see {@link https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/hooks Hooks overview}\n   * @see {@link https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/server-runtime/hooks/collections Collection hooks}\n   */\n  hooks?: {\n    /**\n     * Runs before the database is queried. Return a modified `where` object\n     * to override the query filter.\n     */\n    beforeRead?: CollectionBeforeReadHookEntry[];\n\n    /**\n     * Runs after documents are fetched. Return a modified doc to change what\n     * the client receives. Runs on every document in a list response.\n     */\n    afterRead?: CollectionAfterReadHookEntry<TDoc>[];\n\n    /**\n     * Runs before create or update. Return modified data to change what is\n     * written to the database. Throw to abort the write entirely.\n     */\n    beforeChange?: CollectionBeforeChangeHookEntry<TDoc>[];\n\n    /**\n     * Runs after create or update is committed. For side-effects only:\n     * webhooks, cache busting, and notifications. Return value is ignored.\n     *\n     * Errors are isolated: caught, logged, and discarded so a failing\n     * side-effect never turns a successful write into an HTTP 500.\n     * See `CollectionAfterChangeHook` for await-vs-fire-and-forget guidance.\n     */\n    afterChange?: CollectionAfterChangeHook<TDoc>[];\n\n    /**\n     * Runs inside the database transaction that persists a create or update,\n     * before it commits. `tx` is writable, so secondary writes commit or roll\n     * back atomically with the document. Throw to abort the whole operation.\n     * Requires a transactional database adapter.\n     */\n    beforeCommit?: CollectionBeforeCommitHook<TDoc>[];\n\n    /** Runs before a document is deleted. Throw to cancel the deletion. */\n    beforeDelete?: CollectionBeforeDeleteHook<TDoc>[];\n\n    /**\n     * Runs after a document has been deleted. For cleanup side-effects only.\n     *\n     * Errors are isolated: caught, logged, and discarded. The deletion is\n     * already committed and will not be undone.\n     */\n    afterDelete?: CollectionAfterDeleteHook<TDoc>[];\n\n    /** Runs before a document is moved to trash. Throw to cancel trashing. */\n    beforeTrash?: CollectionBeforeTrashHook<TDoc>[];\n\n    /** Runs after a document has been moved to trash. Side effects only. */\n    afterTrash?: CollectionAfterTrashHook<TDoc>[];\n\n    /** Runs before a trashed document is restored. Throw to cancel restoration. */\n    beforeRestore?: CollectionBeforeRestoreHook<TDoc>[];\n\n    /** Runs after a document has been restored from trash. Side effects only. */\n    afterRestore?: CollectionAfterRestoreHook<TDoc>[];\n  };\n\n  /**\n   * Admin UI configuration for this collection.\n   *\n   * @see {@link https://dyrected.com/docs/model-content/configuration/collections#admin-options Admin options}\n   */\n  admin?: {\n    /**\n     * Lucide icon displayed beside this collection in the Admin sidebar.\n     * Uses Lucide component names, e.g. `'Newspaper'` or `'ShoppingBag'`.\n     */\n    icon?: AdminIconName;\n\n    /** Custom component slots for this collection's list view. */\n    components?: CollectionListComponentSlots;\n\n    /**\n     * The field name used as the document's display title in the Admin list\n     * view and breadcrumbs. Defaults to `'title'` if the field exists.\n     */\n    useAsTitle?: string;\n\n    /**\n     * Field names to show as columns in the Admin list view.\n     * Defaults to a sensible set of the first few non-structural fields.\n     */\n    defaultColumns?: string[];\n\n    /** Short helper copy rendered under the collection title in the Admin list view. */\n    description?: string;\n\n    /**\n     * Field names included in backend free-text search for this collection.\n     * When omitted, Dyrected searches `useAsTitle` plus every visible `text`, `textarea`,\n     * `richText`, `email` and `url` field (up to eight), chosen by field type, not name.\n     * Relationship fields are searched only when listed here. Matching is case-insensitive.\n     */\n    searchableFields?: string[];\n\n    /**\n     * Groups this collection under a named section in the Admin sidebar.\n     * Collections with the same `group` are visually grouped together.\n     */\n    group?: string;\n\n    /**\n     * Numeric sort order within navigation or sidebar group (lower numbers appear first).\n     */\n    order?: number;\n\n    /**\n     * Slug of the view to render by default when navigating to `/collections/:slug`.\n     * If not specified, defaults to the view with `default: true` or the all-records table view.\n     */\n    defaultView?: string;\n\n    /** If `true`, this collection is not shown in the Admin UI sidebar. */\n    hidden?: boolean;\n\n    /** If `false`, disables the filter UI entirely for this collection. Defaults to `true`. */\n    filterable?: boolean;\n\n    /**\n     * Base query filter applied to this collection's default list view,\n     * before user toolbar filters (e.g. `{ status: { equals: \"published\" } }`\n     * or a JEXL string). Equivalent to `filter` on `defineView`, without\n     * having to define a separate view and set it as the default.\n     */\n    filter?: Record<string, any> | string;\n\n    /**\n     * Default sort applied to this collection's default list view when first\n     * opened. Equivalent to `sort` on `defineView`.\n     */\n    sort?: { field: string; direction: \"asc\" | \"desc\" };\n\n    /**\n     * KPI summary cards rendered above this collection's default list view.\n     * Equivalent to `metrics` on `defineView`.\n     */\n    metrics?: ViewMetric[];\n\n    /**\n     * Field name used to organize this collection's default list view into\n     * collapsible grouped sections. Equivalent to `groupBy` on `defineView`.\n     */\n    groupBy?: string;\n\n    /**\n     * Enables draft autosave in the Admin editor for workflow-enabled\n     * collections. Defaults to `true` when the collection uses `workflow` or\n     * `drafts: true`.\n     */\n    autosave?: boolean;\n\n    /**\n     * Debounce duration in milliseconds for Admin draft autosave.\n     * Defaults to `1500`.\n     */\n    autosaveDelayMs?: number;\n\n    /**\n     * URL to open in the Live Preview pane when editing a document.\n     *\n     * Pass a Jexl string to keep the config serializable, for example\n     * `'slug == \"home\" ? \"/\" : \"/\" + slug'`. This is usually the best\n     * default, especially when the schema needs to stay portable across\n     * environments such as Dyrected Cloud.\n     *\n     * Pass a function when you need custom runtime logic in a self-hosted\n     * project.\n     *\n     * @example\n     * previewUrl: 'slug == \"home\" ? \"/\" : \"/\" + slug'\n     *\n     * @example\n     * previewUrl: (doc) => `/blog/${doc.slug}`\n     */\n    previewUrl?: string | ((doc: TDoc, opts: { locale?: string }) => string | null);\n\n    /**\n     * How the Live Preview pane communicates with the frontend.\n     * - `postMessage` sends a `postMessage` with the current doc data.\n     * - `token` passes a short-lived preview token as a query parameter.\n     */\n    previewMode?: \"postMessage\" | \"token\";\n\n    /**\n     * Frontend URL pattern for this collection, used by `url` fields to\n     * resolve internal links. Use `{fieldName}` placeholders.\n     *\n     * This is a plain route pattern string, not a Jexl expression.\n     *\n     * @example\n     * urlPattern: '/blog/{slug}' // /blog/my-post\n     * urlPattern: '/{slug}' // /about\n     */\n    urlPattern?: string;\n  };\n\n  /**\n   * Optional custom AI assistant instructions and RAG indexing options for this collection.\n   */\n  ai?: {\n    /** Specific editorial guidelines, brand voice, or instructions for this collection. */\n    prompt?: string;\n    /** Collection-level RAG (Retrieval-Augmented Generation) indexing settings. */\n    rag?: import(\"./ai.js\").CollectionRAGConfig;\n    /** Field names to completely omit from AI context and RAG indexing. */\n    excludeFields?: string[];\n    /** Field names to mask (e.g. j***@example.com) before sending to AI. */\n    redactFields?: string[];\n    /** Custom hook to transform/sanitize/pseudonymize documents before AI inspection. */\n    sanitizeDoc?: (doc: Record<string, unknown>) => Record<string, unknown>;\n  };\n\n  /**\n   * Detail view layout configuration for the Admin UI.\n   *\n   * By default, collections are **Edit-First** (`detail: false`). Clicking a record in the\n   * table or cards view navigates directly to the editing form with Live Preview.\n   *\n   * Set to `true` to enable the automatic read-only summary layout, or provide a `DetailSchema`\n   * array using display helpers (`displaySection`, `displayField`, `displayTabs`, etc.) for a\n   * custom operational dashboard layout.\n   *\n   * @default false\n   * @example\n   * ```ts\n   * // Enable automatic summary detail view\n   * detail: true\n   *\n   * // Or define a custom operational detail view\n   * detail: [\n   *   displaySection(\"Customer Overview\", [\n   *     displayField(\"name\", { span: 8 }),\n   *     displayField(\"status\", { span: 4, display: \"badge\" }),\n   *   ]),\n   * ]\n   * ```\n   */\n  detail?: DetailSchema<TDoc> | boolean;\n\n  /**\n   * Slug of the operational view to render by default when navigating to `/collections/:slug`.\n   *\n   * When set:\n   * 1. Navigating to `/collections/:slug` automatically redirects to `/collections/:slug/views/:defaultView`.\n   * 2. The main collection link in the sidebar directly opens this default view.\n   * 3. The sidebar submenu cleanly lists only your defined views without showing a generic `All [Collection]` item.\n   *\n   * @example\n   * ```ts\n   * export const GuestResponses = defineCollection({\n   *   slug: \"guest-responses\",\n   *   defaultView: \"attending-guests\",\n   *   views: [attendingGuests, seatingMatrix],\n   *   fields: [...],\n   * });\n   * ```\n   */\n  defaultView?: string;\n\n  /**\n   * Tailored operational workspaces for this collection (`table`, `spreadsheet`, `kanban`, `calendar`, `cards`, `gantt`).\n   * Each view provides curated columns, filters, metrics, and workflow buttons for a specific job.\n   *\n   * @example\n   * ```ts\n   * views: [\n   *   defineView({\n   *     slug: \"attending-guests\",\n   *     label: \"Attending Guests\",\n   *     icon: \"UserCheck\",\n   *     layout: \"table\",\n   *     groupBy: \"tableNumber\",\n   *     filter: { attending: { equals: true } },\n   *     columns: [\"name\", \"email\", \"guestCount\", \"checkedIn\"],\n   *   }),\n   * ]\n   * ```\n   *\n   * @see {@link https://dyrected.com/docs/model-content/operational-views/overview Operational views overview}\n   */\n  views?: ViewConfig[];\n\n  /**\n   * Custom workflow actions for this collection, independent of any single view.\n   * These run against one document at a time (no `viewSlug` required), so they\n   * work anywhere a document is in scope — most notably the read-only Detail\n   * View, where they can render in the header toolbar (`type: 'header'`) and/or\n   * inline via `displayAction(name)` in the `detail` schema. The same action\n   * definitions can also be referenced from a `defineView`'s own `actions` for\n   * list-page use — they are not mutually exclusive.\n   *\n   * @example\n   * ```ts\n   * actions: [\n   *   defineAction({\n   *     name: \"markShipped\",\n   *     label: \"Mark as shipped\",\n   *     type: \"header\",\n   *     confirm: \"Mark this order as shipped?\",\n   *     mutation: { status: \"shipped\" },\n   *   }),\n   * ]\n   * ```\n   */\n  actions?: ActionConfig[];\n}",
+    "signature": "export interface CollectionConfig<TDoc extends object = Record<string, unknown>> {\n  /**\n   * Unique identifier for this collection.\n   *\n   * Dyrected uses the slug for API routes, SDK calls, Admin URLs, and as the\n   * underlying database table or collection name. Treat it as part of the\n   * long-term data contract rather than a cosmetic label.\n   *\n   * Use kebab-case, for example `'blog-posts'`, `'team-members'`, or\n   * `'contact-submissions'`.\n   */\n  slug: string;\n\n  /**\n   * Restricts this collection to one specific project in a multi-tenant setup.\n   *\n   * Use this when the collection should belong to a single project rather than\n   * the whole installation. When set, only requests bearing a matching\n   * `X-Project-Id` header (or its alias `X-Site-Id`) can access it.\n   */\n  projectId?: string;\n\n  /**\n   * Alias for {@link CollectionConfig.projectId}, kept so existing configs keep\n   * working. When both are set, `projectId` wins.\n   */\n  siteId?: string;\n\n  /**\n   * If `true`, this collection is shared across all projects in a multi-tenant\n   * setup and accessible regardless of the `X-Project-Id` header.\n   *\n   * Use this for content that should stay common across projects, such as\n   * shared taxonomies, reusable assets, or centrally managed reference data.\n   */\n  shared?: boolean;\n\n  /**\n   * Human-readable names for documents in this collection, shown in the Admin UI.\n   *\n   * Use this when the slug is technical or when you want the dashboard to read\n   * more naturally. For example, `slug: 'people'` might use\n   * `labels: { singular: 'Person', plural: 'People' }`.\n   *\n   * @see {@link https://dyrected.com/docs/model-content/configuration/collections#labels Collections labels}\n   */\n  labels?: {\n    singular: string;\n    plural: string;\n  };\n\n  /**\n   * If `true` or an auth config object, this collection is an auth collection. It gains\n   * `POST /api/collections/:slug/login` and `POST /api/collections/:slug/logout`\n   * endpoints, and documents are expected to have a `password` field.\n   *\n   * Turn this on when each document should behave like an account that can log\n   * in, hold credentials, and participate in user flows. Typical examples are\n   * `users`, `admins`, `members`, or `customers`.\n   *\n   * Pass an object when you want to tune built-in account lockout behavior for\n   * repeated failed logins.\n   *\n   * @see {@link https://dyrected.com/docs/editor-experience/editor-accounts Authentication overview}\n   */\n  auth?: boolean | AuthConfig;\n\n  /**\n   * If `true` or a config object, this collection supports file uploads.\n   * Documents gain file-related fields (`url`, `filename`, `mimeType`, etc.)\n   * and the create endpoint accepts `multipart/form-data`.\n   *\n   * Turn this on when each document in the collection should represent a\n   * stored file, such as an image, PDF, video, or downloadable asset.\n   *\n   * @see {@link https://docs.dyrected.com/docs/self-hosted/model-content/media/overview Upload overview}\n   */\n  upload?: boolean | UploadConfig;\n\n  /**\n   * Field definitions that make up the document schema for this collection.\n   *\n   * This is the main schema contract for every document in the collection. It\n   * decides what editors can fill in, how data is validated, how records are\n   * stored, and what the API and SDK return.\n   *\n   * In practice, fields are where you model the actual content structure of the\n   * collection: simple values such as text and dates, relationships to other\n   * collections, nested objects and arrays, and flexible `blocks` fields for\n   * reusable page sections or long-form layouts.\n   *\n   * @see {@link https://dyrected.com/docs/model-content/fields/overview Fields overview}\n   * @see {@link https://dyrected.com/docs/model-content/fields/blocks Blocks and page sections}\n   */\n  fields: Field[];\n\n  /**\n   * Database indexes to create on this collection.\n   *\n   * Fields participating in indexes are automatically promoted to physical columns.\n   */\n  indexes?: CollectionIndex[];\n\n  /**\n   * Optional custom prefix for auto-generated document IDs (e.g. `'usr'`, `'cob'`, `'sub'`).\n   * When using the default prefixed ID generator, IDs will follow the format `${idPrefix}_${random}`.\n   */\n  idPrefix?: string;\n\n  /**\n   * Strategy for generating document IDs when not explicitly provided.\n   * - `'prefixed-nanoid'`: Stripe-style prefixed NanoID (default), e.g. `cob_8xK2p9LmQwRt9a`\n   * - `'nanoid'`: Compact URL-friendly random ID, e.g. `V1StGXR8_Z5jdHi6B-myT`\n   * - `'ulid'`: 26-character Crockford Base32 time-sortable ID, e.g. `01J8K3R4Q7V9N2M1P6W0XYZA3C`\n   * - `'uuid'`: 36-character RFC 4122 UUIDv4, e.g. `f47ac10b-58cc-4372-a567-0e02b2c3d479`\n   *\n   * Defaults to `'prefixed-nanoid'`.\n   */\n  idType?: IdStrategy;\n\n  /**\n   * Custom function to generate document IDs. Overrides `idType` and `idPrefix`.\n   */\n  idGenerator?: (slug: string) => string;\n\n  /**\n   * If `true`, Dyrected automatically adds the built-in system fields\n   * `createdAt`, `updatedAt`, `createdBy`, and `updatedBy` to every document.\n   * Defaults to `true`.\n   */\n  timestamps?: boolean;\n\n  /**\n   * Initial documents to seed into this collection the first time it is\n   * fetched and found to be empty.\n   *\n   * Use this for starter records, demo content, or sensible defaults that\n   * should appear automatically before editors create anything themselves.\n   */\n  initialData?: Partial<TDoc>[];\n\n  /**\n   * If `true`, every create, update, and delete operation on this collection\n   * is logged to the `__audit` collection with before/after snapshots and the\n   * acting user's identity.\n   *\n   * Turn this on when you need accountability around changes, such as knowing\n   * who changed what, inspecting before-and-after state, or supporting\n   * compliance and operational review.\n   */\n  audit?: boolean;\n\n  /**\n   * Optional state-machine workflow for this collection. Workflow-enabled\n   * entries keep an editable working revision and an independent public\n   * snapshot, so editing published content never changes the live response.\n   *\n   * Use this when content moves through stages such as draft, review, and\n   * published, or when teams need an approval process before changes go live.\n   */\n  workflow?: WorkflowConfig<TDoc>;\n\n  /**\n   * If `true`, enables zero-config draft and publish functionality.\n   * Documents start as drafts, editors can save working drafts without affecting\n   * live content, and any authorized editor can publish or unpublish entries.\n   */\n  drafts?: boolean;\n\n  /**\n   * Trash & retention settings for this collection.\n   * If `true` or an object, deleting a document moves it to trash rather than destroying it.\n   * If `false`, hard deletes immediately.\n   */\n  trash?: boolean | TrashConfig;\n\n  /**\n   * Collection-level access control.\n   *\n   * Each key is an operation; the value can be a function, a Jexl string, a\n   * boolean, or a named policy reference. Returning `true` allows access and\n   * `false` denies it. Returning a `where`-style object grants access only to\n   * matching documents.\n   *\n   * @example\n   * access: {\n   *   read: () => true,\n   *   create: ({ user }) => !!user,\n   *   update: ({ user }) => user?.roles?.includes('editor') ?? false,\n   *   delete: ({ user }) => user?.roles?.includes('admin') ?? false,\n   * }\n   *\n   * @see {@link https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/access-control/overview Access control overview}\n   */\n  access?: {\n    read?: AccessRule<TDoc>;\n    create?: AccessRule<TDoc>;\n    update?: AccessRule<TDoc>;\n    delete?: AccessRule<TDoc>;\n    /**\n     * Controls who can restore a trashed document in this collection.\n     * Falls back to `delete` access if omitted.\n     */\n    restore?: AccessRule<TDoc>;\n    /**\n     * Controls who can read this collection's audit log (`GET /:slug/__audit`),\n     * for collections with `audit` enabled. Falls back to the `read` rule when\n     * omitted, so the audit trail is visible to whoever can read the documents.\n     * Set it explicitly to gate the audit log separately — for example, admins\n     * only, even on a collection anyone can read.\n     */\n    readAudit?: AccessRule<TDoc>;\n  };\n\n  /**\n   * Collection-level lifecycle hooks.\n   *\n   * Hooks run in the order they appear in the array. The return value of each\n   * hook is passed as the input to the next. Throwing inside any hook aborts\n   * the operation and returns a `500` error.\n   *\n   * See the Hooks reference for the full lifecycle diagram.\n   *\n   * @see {@link https://docs.dyrected.com/docs/self-hosted/model-content/content-rules/hooks Hooks overview}\n   * @see {@link https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/server-runtime/hooks/collections Collection hooks}\n   */\n  hooks?: {\n    /**\n     * Runs before the database is queried. Return a modified `where` object\n     * to override the query filter.\n     */\n    beforeRead?: CollectionBeforeReadHookEntry[];\n\n    /**\n     * Runs after documents are fetched. Return a modified doc to change what\n     * the client receives. Runs on every document in a list response.\n     */\n    afterRead?: CollectionAfterReadHookEntry<TDoc>[];\n\n    /**\n     * Runs before create or update. Return modified data to change what is\n     * written to the database. Throw to abort the write entirely.\n     */\n    beforeChange?: CollectionBeforeChangeHookEntry<TDoc>[];\n\n    /**\n     * Runs after create or update is committed. For side-effects only:\n     * webhooks, cache busting, and notifications. Return value is ignored.\n     *\n     * Errors are isolated: caught, logged, and discarded so a failing\n     * side-effect never turns a successful write into an HTTP 500.\n     * See `CollectionAfterChangeHook` for await-vs-fire-and-forget guidance.\n     */\n    afterChange?: CollectionAfterChangeHook<TDoc>[];\n\n    /**\n     * Runs inside the database transaction that persists a create or update,\n     * before it commits. `tx` is writable, so secondary writes commit or roll\n     * back atomically with the document. Throw to abort the whole operation.\n     * Requires a transactional database adapter.\n     */\n    beforeCommit?: CollectionBeforeCommitHook<TDoc>[];\n\n    /** Runs before a document is deleted. Throw to cancel the deletion. */\n    beforeDelete?: CollectionBeforeDeleteHook<TDoc>[];\n\n    /**\n     * Runs after a document has been deleted. For cleanup side-effects only.\n     *\n     * Errors are isolated: caught, logged, and discarded. The deletion is\n     * already committed and will not be undone.\n     */\n    afterDelete?: CollectionAfterDeleteHook<TDoc>[];\n\n    /** Runs before a document is moved to trash. Throw to cancel trashing. */\n    beforeTrash?: CollectionBeforeTrashHook<TDoc>[];\n\n    /** Runs after a document has been moved to trash. Side effects only. */\n    afterTrash?: CollectionAfterTrashHook<TDoc>[];\n\n    /** Runs before a trashed document is restored. Throw to cancel restoration. */\n    beforeRestore?: CollectionBeforeRestoreHook<TDoc>[];\n\n    /** Runs after a document has been restored from trash. Side effects only. */\n    afterRestore?: CollectionAfterRestoreHook<TDoc>[];\n  };\n\n  /**\n   * Admin UI configuration for this collection.\n   *\n   * @see {@link https://dyrected.com/docs/model-content/configuration/collections#admin-options Admin options}\n   */\n  admin?: {\n    /**\n     * Lucide icon displayed beside this collection in the Admin sidebar.\n     * Uses Lucide component names, e.g. `'Newspaper'` or `'ShoppingBag'`.\n     */\n    icon?: AdminIconName;\n\n    /** Custom component slots for this collection's list view. */\n    components?: CollectionListComponentSlots;\n\n    /**\n     * The field name used as the document's display title in the Admin list\n     * view and breadcrumbs. Defaults to `'title'` if the field exists.\n     */\n    useAsTitle?: string;\n\n    /**\n     * Field names to show as columns in the Admin list view.\n     * Defaults to a sensible set of the first few non-structural fields.\n     */\n    defaultColumns?: string[];\n\n    /** Short helper copy rendered under the collection title in the Admin list view. */\n    description?: string;\n\n    /**\n     * Field names included in backend free-text search for this collection.\n     * When omitted, Dyrected searches `useAsTitle` plus every visible `text`, `textarea`,\n     * `richText`, `email` and `url` field (up to eight), chosen by field type, not name.\n     * Relationship fields are searched only when listed here. Matching is case-insensitive.\n     */\n    searchableFields?: string[];\n\n    /**\n     * Groups this collection under a named section in the Admin sidebar.\n     * Collections with the same `group` are visually grouped together.\n     */\n    group?: string;\n\n    /**\n     * Numeric sort order within navigation or sidebar group (lower numbers appear first).\n     */\n    order?: number;\n\n    /**\n     * Slug of the view to render by default when navigating to `/collections/:slug`.\n     * If not specified, defaults to the view with `default: true` or the all-records table view.\n     */\n    defaultView?: string;\n\n    /** If `true`, this collection is not shown in the Admin UI sidebar. */\n    hidden?: boolean;\n\n    /** If `false`, disables the filter UI entirely for this collection. Defaults to `true`. */\n    filterable?: boolean;\n\n    /**\n     * Base query filter applied to this collection's default list view,\n     * before user toolbar filters (e.g. `{ status: { equals: \"published\" } }`\n     * or a JEXL string). Equivalent to `filter` on `defineView`, without\n     * having to define a separate view and set it as the default.\n     */\n    filter?: Record<string, any> | string;\n\n    /**\n     * Default sort applied to this collection's default list view when first\n     * opened. Equivalent to `sort` on `defineView`.\n     */\n    sort?: { field: string; direction: \"asc\" | \"desc\" };\n\n    /**\n     * KPI summary cards rendered above this collection's default list view.\n     * Equivalent to `metrics` on `defineView`.\n     */\n    metrics?: ViewMetric[];\n\n    /**\n     * Field name used to organize this collection's default list view into\n     * collapsible grouped sections. Equivalent to `groupBy` on `defineView`.\n     */\n    groupBy?: string;\n\n    /**\n     * Enables draft autosave in the Admin editor for workflow-enabled\n     * collections. Defaults to `true` when the collection uses `workflow` or\n     * `drafts: true`.\n     */\n    autosave?: boolean;\n\n    /**\n     * Debounce duration in milliseconds for Admin draft autosave.\n     * Defaults to `1500`.\n     */\n    autosaveDelayMs?: number;\n\n    /**\n     * URL to open in the Live Preview pane when editing a document.\n     *\n     * Pass a Jexl string to keep the config serializable, for example\n     * `'slug == \"home\" ? \"/\" : \"/\" + slug'`. This is usually the best\n     * default, especially when the schema needs to stay portable across\n     * environments such as Dyrected Cloud.\n     *\n     * Pass a function when you need custom runtime logic in a self-hosted\n     * project.\n     *\n     * @example\n     * previewUrl: 'slug == \"home\" ? \"/\" : \"/\" + slug'\n     *\n     * @example\n     * previewUrl: (doc) => `/blog/${doc.slug}`\n     */\n    previewUrl?: string | ((doc: TDoc, opts: { locale?: string }) => string | null);\n\n    /**\n     * How the Live Preview pane communicates with the frontend.\n     * - `postMessage` sends a `postMessage` with the current doc data.\n     * - `token` passes a short-lived preview token as a query parameter.\n     */\n    previewMode?: \"postMessage\" | \"token\";\n\n    /**\n     * Frontend URL pattern for this collection, used by `url` fields to\n     * resolve internal links. Use `{fieldName}` placeholders.\n     *\n     * This is a plain route pattern string, not a Jexl expression.\n     *\n     * @example\n     * urlPattern: '/blog/{slug}' // /blog/my-post\n     * urlPattern: '/{slug}' // /about\n     */\n    urlPattern?: string;\n  };\n\n  /**\n   * Optional custom AI assistant instructions and RAG indexing options for this collection.\n   */\n  ai?: {\n    /** Specific editorial guidelines, brand voice, or instructions for this collection. */\n    prompt?: string;\n    /** Collection-level RAG (Retrieval-Augmented Generation) indexing settings. */\n    rag?: import(\"./ai.js\").CollectionRAGConfig;\n    /** Field names to completely omit from AI context and RAG indexing. */\n    excludeFields?: string[];\n    /** Field names to mask (e.g. j***@example.com) before sending to AI. */\n    redactFields?: string[];\n    /** Custom hook to transform/sanitize/pseudonymize documents before AI inspection. */\n    sanitizeDoc?: (doc: Record<string, unknown>) => Record<string, unknown>;\n  };\n\n  /**\n   * Detail view layout configuration for the Admin UI.\n   *\n   * By default, collections are **Edit-First** (`detail: false`). Clicking a record in the\n   * table or cards view navigates directly to the editing form with Live Preview.\n   *\n   * Set to `true` to enable the automatic read-only summary layout, or provide a `DetailSchema`\n   * array using display helpers (`displaySection`, `displayField`, `displayTabs`, etc.) for a\n   * custom operational dashboard layout.\n   *\n   * @default false\n   * @example\n   * ```ts\n   * // Enable automatic summary detail view\n   * detail: true\n   *\n   * // Or define a custom operational detail view\n   * detail: [\n   *   displaySection(\"Customer Overview\", [\n   *     displayField(\"name\", { span: 8 }),\n   *     displayField(\"status\", { span: 4, display: \"badge\" }),\n   *   ]),\n   * ]\n   * ```\n   */\n  detail?: DetailSchema<TDoc> | boolean;\n\n  /**\n   * Slug of the operational view to render by default when navigating to `/collections/:slug`.\n   *\n   * When set:\n   * 1. Navigating to `/collections/:slug` automatically redirects to `/collections/:slug/views/:defaultView`.\n   * 2. The main collection link in the sidebar directly opens this default view.\n   * 3. The sidebar submenu cleanly lists only your defined views without showing a generic `All [Collection]` item.\n   *\n   * @example\n   * ```ts\n   * export const GuestResponses = defineCollection({\n   *   slug: \"guest-responses\",\n   *   defaultView: \"attending-guests\",\n   *   views: [attendingGuests, seatingMatrix],\n   *   fields: [...],\n   * });\n   * ```\n   */\n  defaultView?: string;\n\n  /**\n   * Tailored operational workspaces for this collection (`table`, `spreadsheet`, `kanban`, `calendar`, `cards`, `gantt`).\n   * Each view provides curated columns, filters, metrics, and workflow buttons for a specific job.\n   *\n   * @example\n   * ```ts\n   * views: [\n   *   defineView({\n   *     slug: \"attending-guests\",\n   *     label: \"Attending Guests\",\n   *     icon: \"UserCheck\",\n   *     layout: \"table\",\n   *     groupBy: \"tableNumber\",\n   *     filter: { attending: { equals: true } },\n   *     columns: [\"name\", \"email\", \"guestCount\", \"checkedIn\"],\n   *   }),\n   * ]\n   * ```\n   *\n   * @see {@link https://dyrected.com/docs/model-content/operational-views/overview Operational views overview}\n   */\n  views?: ViewConfig[];\n\n  /**\n   * Custom workflow actions for this collection, independent of any single view.\n   * These run against one document at a time (no `viewSlug` required), so they\n   * work anywhere a document is in scope — most notably the read-only Detail\n   * View, where they can render in the header toolbar (`type: 'header'`) and/or\n   * inline via `displayAction(name)` in the `detail` schema. The same action\n   * definitions can also be referenced from a `defineView`'s own `actions` for\n   * list-page use — they are not mutually exclusive.\n   *\n   * @example\n   * ```ts\n   * actions: [\n   *   defineAction({\n   *     name: \"markShipped\",\n   *     label: \"Mark as shipped\",\n   *     type: \"header\",\n   *     confirm: \"Mark this order as shipped?\",\n   *     mutation: { status: \"shipped\" },\n   *   }),\n   * ]\n   * ```\n   */\n  actions?: ActionConfig[];\n}",
     "members": [
       {
         "name": "slug",
@@ -580,14 +600,19 @@ export const references: readonly ReferenceEntry[] = [
         "description": "Unique identifier for this collection.\n\nDyrected uses the slug for API routes, SDK calls, Admin URLs, and as the\nunderlying database table or collection name. Treat it as part of the\nlong-term data contract rather than a cosmetic label.\n\nUse kebab-case, for example `'blog-posts'`, `'team-members'`, or\n`'contact-submissions'`."
       },
       {
+        "name": "projectId",
+        "signature": "projectId?: string",
+        "description": "Restricts this collection to one specific project in a multi-tenant setup.\n\nUse this when the collection should belong to a single project rather than\nthe whole installation. When set, only requests bearing a matching\n`X-Project-Id` header (or its alias `X-Site-Id`) can access it."
+      },
+      {
         "name": "siteId",
         "signature": "siteId?: string",
-        "description": "Restricts this collection to one specific site in a multi-tenant setup.\n\nUse this when the collection should belong to a single site rather than\nthe whole installation. When set, only requests bearing a matching\n`X-Site-Id` header can access it."
+        "description": "Alias for `CollectionConfig.projectId`, kept so existing configs keep\nworking. When both are set, `projectId` wins."
       },
       {
         "name": "shared",
         "signature": "shared?: boolean",
-        "description": "If `true`, this collection is shared across all sites in a multi-tenant\nsetup and accessible regardless of the `X-Site-Id` header.\n\nUse this for content that should stay common across sites, such as shared\ntaxonomies, reusable assets, or centrally managed reference data."
+        "description": "If `true`, this collection is shared across all projects in a multi-tenant\nsetup and accessible regardless of the `X-Project-Id` header.\n\nUse this for content that should stay common across projects, such as\nshared taxonomies, reusable assets, or centrally managed reference data."
       },
       {
         "name": "labels",
@@ -924,7 +949,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "function",
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
-    "description": "",
+    "description": "Build a `draft → in review → published` editorial workflow, mapping your own\nrole values onto its capability tiers. Reach for this instead of\n`publishingWorkflow` when your roles aren't named\n`editor`/`publisher`/`admin`.",
     "signature": "export function definePublishingWorkflow(options: PublishingWorkflowOptions = {}): WorkflowConfig",
     "members": []
   },
@@ -2064,7 +2089,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "configuration",
     "sourcePackage": "@dyrected/core",
     "description": "The root configuration object passed to `createDyrectedApp`.\n\nThis is the single source of truth for your entire Dyrected instance —\ncollections, globals, database adapter, storage, email, and more.",
-    "signature": "export interface DyrectedConfig<\n  TUser extends AuthenticatedUser = AuthenticatedUser,\n> {\n  /**\n   * Reusable block definitions that `blocks` fields can reference by slug via\n   * `blockReferences`.\n   */\n  blocks?: Block[];\n\n  /** Collection definitions. Each collection maps to a database table/collection. */\n  collections: CollectionConfig<any>[];\n\n  /** Global (singleton) definitions. Each global maps to a single document. */\n  globals: GlobalConfig<any>[];\n\n  /**\n   * The database adapter. Required for all data operations.\n   * @see DatabaseAdapter\n   */\n  db?: DatabaseAdapter;\n\n  /**\n   * The storage adapter for file uploads.\n   * Required when any collection has `upload: true`.\n   * @see StorageAdapter\n   */\n  storage?: StorageAdapter;\n\n  /**\n   * The image processing service. Required when any upload collection\n   * defines `imageSizes`.\n   * @see ImageService\n   */\n  image?: ImageService;\n\n  /**\n   * Media management, dynamic transformations, and transformation preset configurations.\n   */\n  media?: {\n    /** Whether to restrict dynamic transformations to registered preset keys in production. */\n    restrictTransforms?: boolean;\n    /** Named transformation presets available via `?key=name`. */\n    presets?: Record<string, ImageTransformOptions>;\n  };\n\n  /**\n   * Runtime logger configuration. Accepts either logger options/destination or\n   * a fully-instantiated Pino logger.\n   */\n  logger?: DyrectedLoggerConfig;\n\n  /**\n   * Request logging, redaction, sampling, tracing, metrics, and transport\n   * configuration for the Dyrected server runtime.\n   */\n  observability?: DyrectedObservabilityConfig;\n\n  /** Admin UI branding and metadata. */\n  admin?: AdminConfig;\n\n  /**\n   * Deployment-level authentication strategy for the CMS dashboard (`/admin`).\n   * This is separate from collection-level `auth: true`, which continues to\n   * power application/customer auth independently.\n   */\n  adminAuth?: AdminAuthConfig;\n\n  /**\n   * Named access policies available to collection, global, and field access\n   * rules via `{ policy: 'name' }`.\n   *\n   * A policy can be a **function** (full server logic, evaluated to a static\n   * boolean when serialized for the admin panel) or a **Jexl string** (or\n   * boolean). String policies are inlined when the schema is sent to the admin,\n   * so the admin panel evaluates them live against the current form — the same\n   * way it evaluates inline Jexl rules.\n   */\n  accessPolicies?: Record<\n    string,\n    AccessPolicyResolver<Record<string, unknown>, TUser> | string | boolean\n  >;\n\n  /**\n   * Email transport configuration. Required for welcome emails, password\n   * resets, and invite links.\n   *\n   * @example\n   * email: {\n   *   from: 'no-reply@myapp.com',\n   *   send: async ({ to, subject, html }) => {\n   *     await resend.emails.send({ from, to, subject, html })\n   *   },\n   * }\n   */\n  email?: {\n    /** The `From` address for all outbound emails. */\n    from: string;\n\n    /**\n     * Whether admins can edit email templates via the Admin UI.\n     * Defaults to true.\n     */\n    adminEditable?: boolean;\n\n    /** The send function. Wire in any email provider (Resend, SendGrid, SES, Seamailer, Postmark, etc.). */\n    send: (args: OutboundEmail) => Promise<void>;\n\n    /** Global default email templates. */\n    templates?: {\n      welcome?: (args: EmailTemplateArgs<{ email: string }>) => EmailTemplateResult;\n      invite?: (args: EmailTemplateArgs<{\n        token: string;\n        invitedByEmail?: string;\n        url?: string;\n        data?: Record<string, unknown>;\n      }>) => EmailTemplateResult;\n      resetPassword?: (\n        args: EmailTemplateArgs<{ token: string; url?: string }>\n      ) => EmailTemplateResult;\n      passwordChanged?: (\n        args: EmailTemplateArgs<{ email: string }>\n      ) => EmailTemplateResult;\n    };\n\n    /**\n     * Additional transactional email purposes beyond the built-in auth lifecycle events.\n     * Each entry appears as a selectable option in the Admin UI email template editor,\n     * allowing admins to manage and test templates for business domain events\n     * (e.g. order confirmations, booking reminders, webhook notifications).\n     *\n     * @example\n     * email: {\n     *   purposes: [\n     *     { label: \"Order Confirmation\", value: \"order_confirmation\" },\n     *     { label: \"Booking Reminder\", value: \"booking_reminder\" },\n     *   ],\n     * }\n     */\n    purposes?: Array<{ label: string; value: string }>;\n  };\n\n  /**\n   * Redis connection URL. Required for distributed caching of dynamic option\n   * resolvers and other server-side caches in multi-instance deployments.\n   *\n   * @example\n   * redis: { url: process.env.REDIS_URL }\n   */\n  redis?: {\n    url: string;\n  };\n\n  /**\n   * Background tasks. Define each with `defineTask`, then run them with\n   * `createTaskRunner(config)`.\n   */\n  tasks?: TaskConfig[];\n\n  /** Durable lifecycle-event delivery configuration. */\n  events?: {\n    handlers: LifecycleEventHandler[];\n\n    /** Maximum delivery attempts before an event remains failed. Defaults to 8. */\n    maxAttempts?: number;\n\n    /** Initial exponential-backoff delay in milliseconds. Defaults to 1000. */\n    retryDelayMs?: number;\n  };\n\n  /**\n   * Cross-Origin Resource Sharing (CORS) configuration.\n   * List all origins that are allowed to call the Dyrected API.\n   *\n   * @example\n   * cors: { origins: ['https://myapp.com', 'https://www.myapp.com'] }\n   */\n  cors?: {\n    origins: string[];\n  };\n\n  /**\n   * App-level HTTP request rate limiting.\n   *\n   * Similar to Payload's `rateLimit` option, this counts requests by client IP\n   * over a rolling time window and returns `429` responses once the limit is\n   * exhausted.\n   */\n  rateLimit?: RateLimitConfig;\n\n  /**\n   * Callback to dynamically fetch additional collections and globals for a\n   * given site ID at request time. Used in multi-tenant deployments where each\n   * site has its own schema stored in the database.\n   */\n  onSchemaFetch?: (siteId: string) => Promise<{\n    blocks?: Block[];\n    collections?: CollectionConfig<any>[];\n    globals?: GlobalConfig<any>[];\n    accessPolicies?: Record<\n      string,\n      AccessPolicyResolver<Record<string, unknown>, TUser> | string | boolean\n    >;\n    admin?: AdminConfig;\n    adminAuth?: AdminAuthConfig;\n  }>;\n\n  /**\n   * AI Assistant and LLM tools configuration.\n   */\n  ai?: AIConfig;\n\n  /**\n   * App-wide trash & retention configuration.\n   */\n  trash?: AppTrashConfig;\n}",
+    "signature": "export interface DyrectedConfig<\n  TUser extends AuthenticatedUser = AuthenticatedUser,\n> {\n  /**\n   * Reusable block definitions that `blocks` fields can reference by slug via\n   * `blockReferences`.\n   */\n  blocks?: Block[];\n\n  /** Collection definitions. Each collection maps to a database table/collection. */\n  collections: CollectionConfig<any>[];\n\n  /** Global (singleton) definitions. Each global maps to a single document. */\n  globals: GlobalConfig<any>[];\n\n  /**\n   * The database adapter. Required for all data operations.\n   * @see DatabaseAdapter\n   */\n  db?: DatabaseAdapter;\n\n  /**\n   * The storage adapter for file uploads.\n   * Required when any collection has `upload: true`.\n   * @see StorageAdapter\n   */\n  storage?: StorageAdapter;\n\n  /**\n   * The image processing service. Required when any upload collection\n   * defines `imageSizes`.\n   * @see ImageService\n   */\n  image?: ImageService;\n\n  /**\n   * Media management, dynamic transformations, and transformation preset configurations.\n   */\n  media?: {\n    /**\n     * Only serve registered presets in production. When `true` and\n     * `NODE_ENV` is `production`, a request that asks for a custom size or format\n     * (`?width=`, `?format=`, ...) or an unknown `?key=` answers\n     * `400 TRANSFORM_NOT_ALLOWED`, and only `?key=` values from {@link presets} work.\n     * Outside production every transform is still allowed, so development is unchanged.\n     *\n     * Turn this on when the storage backend bills per transformation (Cloudinary,\n     * for example), so visitors can't generate unlimited variants.\n     * @defaultValue false\n     */\n    restrictTransforms?: boolean;\n    /** Named transformation presets available via `?key=name`. */\n    presets?: Record<string, ImageTransformOptions>;\n  };\n\n  /**\n   * Runtime logger configuration. Accepts either logger options/destination or\n   * a fully-instantiated Pino logger.\n   */\n  logger?: DyrectedLoggerConfig;\n\n  /**\n   * Request logging, redaction, sampling, tracing, metrics, and transport\n   * configuration for the Dyrected server runtime.\n   */\n  observability?: DyrectedObservabilityConfig;\n\n  /** Admin UI branding and metadata. */\n  admin?: AdminConfig;\n\n  /**\n   * Deployment-level authentication strategy for the CMS dashboard (`/admin`).\n   * This is separate from collection-level `auth: true`, which continues to\n   * power application/customer auth independently.\n   */\n  adminAuth?: AdminAuthConfig;\n\n  /**\n   * Named access policies available to collection, global, and field access\n   * rules via `{ policy: 'name' }`.\n   *\n   * A policy can be a **function** (full server logic, evaluated to a static\n   * boolean when serialized for the admin panel) or a **Jexl string** (or\n   * boolean). String policies are inlined when the schema is sent to the admin,\n   * so the admin panel evaluates them live against the current form — the same\n   * way it evaluates inline Jexl rules.\n   */\n  accessPolicies?: Record<\n    string,\n    AccessPolicyResolver<Record<string, unknown>, TUser> | string | boolean\n  >;\n\n  /**\n   * Email transport configuration. Required for welcome emails, password\n   * resets, and invite links.\n   *\n   * @example\n   * email: {\n   *   from: 'no-reply@myapp.com',\n   *   send: async ({ to, subject, html }) => {\n   *     await resend.emails.send({ from, to, subject, html })\n   *   },\n   * }\n   */\n  email?: {\n    /** The `From` address for all outbound emails. */\n    from: string;\n\n    /**\n     * Whether admins can edit email templates via the Admin UI.\n     * Defaults to true.\n     */\n    adminEditable?: boolean;\n\n    /** The send function. Wire in any email provider (Resend, SendGrid, SES, Seamailer, Postmark, etc.). */\n    send: (args: OutboundEmail) => Promise<void>;\n\n    /** Global default email templates. */\n    templates?: {\n      welcome?: (args: EmailTemplateArgs<{ email: string }>) => EmailTemplateResult;\n      invite?: (args: EmailTemplateArgs<{\n        token: string;\n        invitedByEmail?: string;\n        url?: string;\n        data?: Record<string, unknown>;\n      }>) => EmailTemplateResult;\n      resetPassword?: (\n        args: EmailTemplateArgs<{ token: string; url?: string }>\n      ) => EmailTemplateResult;\n      passwordChanged?: (\n        args: EmailTemplateArgs<{ email: string }>\n      ) => EmailTemplateResult;\n    };\n\n    /**\n     * Additional transactional email purposes beyond the built-in auth lifecycle events.\n     * Each entry appears as a selectable option in the Admin UI email template editor,\n     * allowing admins to manage and test templates for business domain events\n     * (e.g. order confirmations, booking reminders, webhook notifications).\n     *\n     * @example\n     * email: {\n     *   purposes: [\n     *     { label: \"Order Confirmation\", value: \"order_confirmation\" },\n     *     { label: \"Booking Reminder\", value: \"booking_reminder\" },\n     *   ],\n     * }\n     */\n    purposes?: Array<{ label: string; value: string }>;\n  };\n\n  /**\n   * Redis connection URL. Required for distributed caching of dynamic option\n   * resolvers and other server-side caches in multi-instance deployments.\n   *\n   * @example\n   * redis: { url: process.env.REDIS_URL }\n   */\n  redis?: {\n    url: string;\n  };\n\n  /**\n   * Background tasks. Define each with `defineTask`, then run them with\n   * `createTaskRunner(config)`.\n   */\n  tasks?: TaskConfig[];\n\n  /** Durable lifecycle-event delivery configuration. */\n  events?: {\n    handlers: LifecycleEventHandler[];\n\n    /** Maximum delivery attempts before an event remains failed. Defaults to 8. */\n    maxAttempts?: number;\n\n    /** Initial exponential-backoff delay in milliseconds. Defaults to 1000. */\n    retryDelayMs?: number;\n  };\n\n  /**\n   * Cross-Origin Resource Sharing (CORS) configuration.\n   * List all origins that are allowed to call the Dyrected API.\n   *\n   * @example\n   * cors: { origins: ['https://myapp.com', 'https://www.myapp.com'] }\n   */\n  cors?: {\n    origins: string[];\n  };\n\n  /**\n   * App-level HTTP request rate limiting.\n   *\n   * Similar to Payload's `rateLimit` option, this counts requests by client IP\n   * over a rolling time window and returns `429` responses once the limit is\n   * exhausted.\n   */\n  rateLimit?: RateLimitConfig;\n\n  /**\n   * Who may reach a site when a request names one. Leave it out to keep the\n   * default, where a user with no site list can reach every site. See\n   * {@link ProjectAssignmentConfig}.\n   */\n  projectAssignment?: ProjectAssignmentConfig;\n\n  /**\n   * What list and aggregate requests do when their `where` filter names a field\n   * that does not exist or cannot be filtered.\n   *\n   * - `true` (default): the request fails with `400 INVALID_WHERE` and a message\n   *   naming the field. A typo such as `where[staus][equals]=live` is caught\n   *   instead of silently returning every document.\n   * - `false`: the condition is dropped and the rest of the filter still\n   *   applies. The response lists what was dropped in an\n   *   `x-dyrected-ignored-filters` header. Use this only to keep an older\n   *   client working while you fix its filters.\n   *\n   * @defaultValue true\n   */\n  strictFilters?: boolean;\n\n  /**\n   * Whether `GET /api/schemas` returns the full schema to callers who are not\n   * signed in.\n   *\n   * - `false` (default): signed-out callers get only what the sign-in screens\n   *   need (branding, copy overrides and which collection holds the admins),\n   *   with `partial: true`. Every collection, field, access rule and workflow\n   *   needs a signed-in user.\n   * - `true`: the full schema is public, as it was in earlier releases. Use this only\n   *   to keep an older integration working while you give it a token.\n   *\n   * @defaultValue false\n   */\n  exposeSchemaPublicly?: boolean;\n\n  /**\n   * Callback to dynamically fetch additional collections and globals for a\n   * given site ID at request time. Used in multi-tenant deployments where each\n   * site has its own schema stored in the database.\n   *\n   * `siteId` comes from the `X-Site-Id` header. On content and audit routes\n   * Dyrected has already checked it against the signed-in user's site list. On\n   * the sign-in routes (`/api/admin-auth/*`) nobody is signed in yet, so it is\n   * whatever the caller sent: return only what is safe to show on a login\n   * screen for an unknown site, and return nothing (or throw) for a site you\n   * do not serve.\n   */\n  onSchemaFetch?: (siteId: string) => Promise<{\n    blocks?: Block[];\n    collections?: CollectionConfig<any>[];\n    globals?: GlobalConfig<any>[];\n    accessPolicies?: Record<\n      string,\n      AccessPolicyResolver<Record<string, unknown>, TUser> | string | boolean\n    >;\n    admin?: AdminConfig;\n    adminAuth?: AdminAuthConfig;\n  }>;\n\n  /**\n   * AI Assistant and LLM tools configuration.\n   */\n  ai?: AIConfig;\n\n  /**\n   * App-wide trash & retention configuration.\n   */\n  trash?: AppTrashConfig;\n}",
     "members": [
       {
         "name": "blocks",
@@ -2098,7 +2123,7 @@ export const references: readonly ReferenceEntry[] = [
       },
       {
         "name": "media",
-        "signature": "media?: {\n    /** Whether to restrict dynamic transformations to registered preset keys in production. */\n    restrictTransforms?: boolean;\n    /** Named transformation presets available via `?key=name`. */\n    presets?: Record<string, ImageTransformOptions>;\n  }",
+        "signature": "media?: {\n    /**\n     * Only serve registered presets in production. When `true` and\n     * `NODE_ENV` is `production`, a request that asks for a custom size or format\n     * (`?width=`, `?format=`, ...) or an unknown `?key=` answers\n     * `400 TRANSFORM_NOT_ALLOWED`, and only `?key=` values from {@link presets} work.\n     * Outside production every transform is still allowed, so development is unchanged.\n     *\n     * Turn this on when the storage backend bills per transformation (Cloudinary,\n     * for example), so visitors can't generate unlimited variants.\n     * @defaultValue false\n     */\n    restrictTransforms?: boolean;\n    /** Named transformation presets available via `?key=name`. */\n    presets?: Record<string, ImageTransformOptions>;\n  }",
         "description": "Media management, dynamic transformations, and transformation preset configurations."
       },
       {
@@ -2157,9 +2182,24 @@ export const references: readonly ReferenceEntry[] = [
         "description": "App-level HTTP request rate limiting.\n\nSimilar to Payload's `rateLimit` option, this counts requests by client IP\nover a rolling time window and returns `429` responses once the limit is\nexhausted."
       },
       {
+        "name": "projectAssignment",
+        "signature": "projectAssignment?: ProjectAssignmentConfig",
+        "description": "Who may reach a site when a request names one. Leave it out to keep the\ndefault, where a user with no site list can reach every site. See\n`ProjectAssignmentConfig`."
+      },
+      {
+        "name": "strictFilters",
+        "signature": "strictFilters?: boolean",
+        "description": "What list and aggregate requests do when their `where` filter names a field\nthat does not exist or cannot be filtered.\n\n- `true` (default): the request fails with `400 INVALID_WHERE` and a message\n  naming the field. A typo such as `where[staus][equals]=live` is caught\n  instead of silently returning every document.\n- `false`: the condition is dropped and the rest of the filter still\n  applies. The response lists what was dropped in an\n  `x-dyrected-ignored-filters` header. Use this only to keep an older\n  client working while you fix its filters."
+      },
+      {
+        "name": "exposeSchemaPublicly",
+        "signature": "exposeSchemaPublicly?: boolean",
+        "description": "Whether `GET /api/schemas` returns the full schema to callers who are not\nsigned in.\n\n- `false` (default): signed-out callers get only what the sign-in screens\n  need (branding, copy overrides and which collection holds the admins),\n  with `partial: true`. Every collection, field, access rule and workflow\n  needs a signed-in user.\n- `true`: the full schema is public, as it was in earlier releases. Use this only\n  to keep an older integration working while you give it a token."
+      },
+      {
         "name": "onSchemaFetch",
         "signature": "onSchemaFetch?: (siteId: string) => Promise<{\n    blocks?: Block[];\n    collections?: CollectionConfig<any>[];\n    globals?: GlobalConfig<any>[];\n    accessPolicies?: Record<\n      string,\n      AccessPolicyResolver<Record<string, unknown>, TUser> | string | boolean\n    >;\n    admin?: AdminConfig;\n    adminAuth?: AdminAuthConfig;\n  }>",
-        "description": "Callback to dynamically fetch additional collections and globals for a\ngiven site ID at request time. Used in multi-tenant deployments where each\nsite has its own schema stored in the database."
+        "description": "Callback to dynamically fetch additional collections and globals for a\ngiven site ID at request time. Used in multi-tenant deployments where each\nsite has its own schema stored in the database.\n\n`siteId` comes from the `X-Site-Id` header. On content and audit routes\nDyrected has already checked it against the signed-in user's site list. On\nthe sign-in routes (`/api/admin-auth/*`) nobody is signed in yet, so it is\nwhatever the caller sent: return only what is safe to show on a login\nscreen for an unknown site, and return nothing (or throw) for a site you\ndo not serve."
       },
       {
         "name": "ai",
@@ -2357,7 +2397,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "hooks",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export interface FieldAfterReadHookArgs<\n  TValue = unknown,\n  TDoc extends object = Record<string, unknown>,\n> {\n  /** Raw stored field value before this hook transforms it. */\n  value: TValue;\n  /** Full document currently being returned to the caller. */\n  doc: TDoc;\n  /** Authenticated user requesting the document, if any. */\n  user?: AuthenticatedUser;\n  /** Read-only database adapter for related lookups. */\n  db: ReadonlyDatabaseAdapter;\n}",
+    "signature": "export interface FieldAfterReadHookArgs<\n  TValue = unknown,\n  TDoc extends object = Record<string, unknown>,\n> {\n  /** Raw stored field value before this hook transforms it. */\n  value: TValue;\n  /** Full document currently being returned to the caller. */\n  doc: TDoc;\n  /** Authenticated user requesting the document, if any. */\n  user?: AuthenticatedUser;\n  /** Read-only database adapter for related lookups. */\n  db: ReadonlyDatabaseAdapter;\n  /** Slug of the collection or global this document belongs to. */\n  collection?: string;\n}",
     "members": [
       {
         "name": "value",
@@ -2378,6 +2418,11 @@ export const references: readonly ReferenceEntry[] = [
         "name": "db",
         "signature": "db: ReadonlyDatabaseAdapter",
         "description": "Read-only database adapter for related lookups."
+      },
+      {
+        "name": "collection",
+        "signature": "collection?: string",
+        "description": "Slug of the collection or global this document belongs to."
       }
     ]
   },
@@ -2509,7 +2554,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "hooks",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export interface FieldBeforeChangeHookArgs<\n  TValue = unknown,\n  TDoc extends object = Record<string, unknown>,\n> {\n  /** Current field value after previous hooks in the chain. */\n  value: TValue;\n  /** Existing stored document before the write, if this is an update. */\n  originalDoc?: TDoc;\n  /** Full incoming payload being written. */\n  data: Record<string, unknown>;\n  /** Authenticated user performing the write, if any. */\n  user?: AuthenticatedUser;\n  /** Read-only database adapter for related lookups. */\n  db: ReadonlyDatabaseAdapter;\n}",
+    "signature": "export interface FieldBeforeChangeHookArgs<\n  TValue = unknown,\n  TDoc extends object = Record<string, unknown>,\n> {\n  /** Current field value after previous hooks in the chain. */\n  value: TValue;\n  /** Existing stored document before the write, if this is an update. */\n  originalDoc?: TDoc;\n  /** Full incoming payload being written. */\n  data: Record<string, unknown>;\n  /** Authenticated user performing the write, if any. */\n  user?: AuthenticatedUser;\n  /** Read-only database adapter for related lookups. */\n  db: ReadonlyDatabaseAdapter;\n  /**\n   * Slug of the collection or global this document belongs to. Lets one shared\n   * hook behave differently per collection, for example to build a slug that\n   * is unique within `collection`.\n   */\n  collection?: string;\n}",
     "members": [
       {
         "name": "value",
@@ -2535,6 +2580,11 @@ export const references: readonly ReferenceEntry[] = [
         "name": "db",
         "signature": "db: ReadonlyDatabaseAdapter",
         "description": "Read-only database adapter for related lookups."
+      },
+      {
+        "name": "collection",
+        "signature": "collection?: string",
+        "description": "Slug of the collection or global this document belongs to. Lets one shared\nhook behave differently per collection, for example to build a slug that\nis unique within `collection`."
       }
     ]
   },
@@ -2741,7 +2791,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "configuration",
     "sourcePackage": "@dyrected/core",
     "description": "Defines a Dyrected global — a singleton document without pagination or IDs.\n\nGlobals are ideal for site-wide settings, feature flags, or any data where\nthere is always exactly one record, such as `site-settings`, `navigation`,\nor `theme`.\n\nPass your document's TypeScript type as the generic parameter `TDoc` to get\nfully typed hooks.",
-    "signature": "export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {\n  /**\n   * Unique identifier for this global.\n   * Used as the URL segment (`/api/globals/:slug`) and the storage key.\n   */\n  slug: string;\n\n  /** Restricts this global to a specific site in a multi-tenant deployment. */\n  siteId?: string;\n\n  /**\n   * If `true`, this global is shared across all sites in a multi-tenant\n   * deployment.\n   */\n  shared?: boolean;\n\n  /** Human-readable label shown in the Admin UI sidebar. */\n  label?: string;\n\n  /** Field definitions for this global's document schema. */\n  fields: Field[];\n\n  /** Access control for reading and updating this global. */\n  access?: {\n    read?: AccessRule<TDoc>;\n    update?: AccessRule<TDoc>;\n  };\n\n  /**\n   * Global-level lifecycle hooks.\n   * Globals support `beforeRead`, `afterRead`, `beforeChange`, and `afterChange`.\n   * There are no delete hooks since globals cannot be deleted.\n   */\n  hooks?: {\n    beforeRead?: GlobalBeforeReadHookEntry[];\n    afterRead?: GlobalAfterReadHookEntry<TDoc>[];\n    beforeChange?: GlobalBeforeChangeHookEntry<TDoc>[];\n    afterChange?: GlobalAfterChangeHook<TDoc>[];\n  };\n\n  /** Admin UI configuration for this global. */\n  admin?: {\n    /**\n     * Lucide icon displayed beside this global in the Admin sidebar.\n     * Uses Lucide component names, e.g. `'Settings2'` or `'Palette'`.\n     */\n    icon?: AdminIconName;\n\n    /** Groups this global under a named section in the Admin sidebar. */\n    group?: string;\n\n    /**\n     * Numeric sort order within navigation or sidebar group (lower numbers appear first).\n     */\n    order?: number;\n\n    /** If `true`, this global is not shown in the Admin UI sidebar. */\n    hidden?: boolean;\n\n    /** Custom components that replace this global's edit form. */\n    components?: GlobalFormComponentSlots;\n  };\n\n  /**\n   * Optional custom AI assistant instructions for this global singleton.\n   */\n  ai?: {\n    /** Specific guidelines, context, or instructions when interacting with this global. */\n    prompt?: string;\n  };\n\n  /**\n   * Initial data to seed this global with the first time it is fetched and\n   * found to be empty.\n   */\n  initialData?: Partial<TDoc>;\n\n  /**\n   * Detail view layout configuration for the Admin UI.\n   *\n   * By default, globals are **Edit-First** (`detail: false`). Clicking the global in the\n   * sidebar navigates directly to the editing form.\n   *\n   * Set to `true` to enable the automatic read-only summary layout, or provide a `DetailSchema`\n   * array for a custom operational dashboard layout.\n   *\n   * @default false\n   */\n  detail?: DetailSchema<TDoc> | boolean;\n}",
+    "signature": "export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {\n  /**\n   * Unique identifier for this global.\n   * Used as the URL segment (`/api/globals/:slug`) and the storage key.\n   */\n  slug: string;\n\n  /**\n   * Restricts this global to a specific project in a multi-tenant deployment.\n   * Only requests bearing a matching `X-Project-Id` header (or its alias\n   * `X-Site-Id`) can access it.\n   */\n  projectId?: string;\n\n  /**\n   * Alias for {@link GlobalConfig.projectId}, kept so existing configs keep\n   * working. When both are set, `projectId` wins.\n   */\n  siteId?: string;\n\n  /**\n   * If `true`, this global is shared across all projects in a multi-tenant\n   * deployment.\n   */\n  shared?: boolean;\n\n  /** Human-readable label shown in the Admin UI sidebar. */\n  label?: string;\n\n  /** Field definitions for this global's document schema. */\n  fields: Field[];\n\n  /** Access control for reading and updating this global. */\n  access?: {\n    read?: AccessRule<TDoc>;\n    update?: AccessRule<TDoc>;\n  };\n\n  /**\n   * What `PATCH /api/globals/:slug` does with fields that are not in the body.\n   *\n   * - `\"merge\"` (default): the body is merged into the stored document at the\n   *   top level, so `PATCH { logo }` changes the logo and leaves every other\n   *   field alone.\n   * - `\"replace\"`: the body replaces the stored document. This is what\n   *   SQL databases did before merge became the default; set it only if your\n   *   integration relies on it.\n   *\n   * `PUT /api/globals/:slug` always replaces. Fields the caller cannot write\n   * (field-level `access.update`) are kept in both modes.\n   */\n  patchMode?: \"merge\" | \"replace\";\n\n  /**\n   * Global-level lifecycle hooks.\n   * Globals support `beforeRead`, `afterRead`, `beforeChange`, and `afterChange`.\n   * There are no delete hooks since globals cannot be deleted.\n   */\n  hooks?: {\n    beforeRead?: GlobalBeforeReadHookEntry[];\n    afterRead?: GlobalAfterReadHookEntry<TDoc>[];\n    beforeChange?: GlobalBeforeChangeHookEntry<TDoc>[];\n    afterChange?: GlobalAfterChangeHook<TDoc>[];\n  };\n\n  /** Admin UI configuration for this global. */\n  admin?: {\n    /**\n     * Lucide icon displayed beside this global in the Admin sidebar.\n     * Uses Lucide component names, e.g. `'Settings2'` or `'Palette'`.\n     */\n    icon?: AdminIconName;\n\n    /** Groups this global under a named section in the Admin sidebar. */\n    group?: string;\n\n    /**\n     * Numeric sort order within navigation or sidebar group (lower numbers appear first).\n     */\n    order?: number;\n\n    /** If `true`, this global is not shown in the Admin UI sidebar. */\n    hidden?: boolean;\n\n    /** Custom components that replace this global's edit form. */\n    components?: GlobalFormComponentSlots;\n  };\n\n  /**\n   * Optional custom AI assistant instructions for this global singleton.\n   */\n  ai?: {\n    /** Specific guidelines, context, or instructions when interacting with this global. */\n    prompt?: string;\n  };\n\n  /**\n   * Initial data to seed this global with the first time it is fetched and\n   * found to be empty.\n   */\n  initialData?: Partial<TDoc>;\n\n  /**\n   * Detail view layout configuration for the Admin UI.\n   *\n   * By default, globals are **Edit-First** (`detail: false`). Clicking the global in the\n   * sidebar navigates directly to the editing form.\n   *\n   * Set to `true` to enable the automatic read-only summary layout, or provide a `DetailSchema`\n   * array for a custom operational dashboard layout.\n   *\n   * @default false\n   */\n  detail?: DetailSchema<TDoc> | boolean;\n}",
     "members": [
       {
         "name": "slug",
@@ -2749,14 +2799,19 @@ export const references: readonly ReferenceEntry[] = [
         "description": "Unique identifier for this global.\nUsed as the URL segment (`/api/globals/:slug`) and the storage key."
       },
       {
+        "name": "projectId",
+        "signature": "projectId?: string",
+        "description": "Restricts this global to a specific project in a multi-tenant deployment.\nOnly requests bearing a matching `X-Project-Id` header (or its alias\n`X-Site-Id`) can access it."
+      },
+      {
         "name": "siteId",
         "signature": "siteId?: string",
-        "description": "Restricts this global to a specific site in a multi-tenant deployment."
+        "description": "Alias for `GlobalConfig.projectId`, kept so existing configs keep\nworking. When both are set, `projectId` wins."
       },
       {
         "name": "shared",
         "signature": "shared?: boolean",
-        "description": "If `true`, this global is shared across all sites in a multi-tenant\ndeployment."
+        "description": "If `true`, this global is shared across all projects in a multi-tenant\ndeployment."
       },
       {
         "name": "label",
@@ -2772,6 +2827,11 @@ export const references: readonly ReferenceEntry[] = [
         "name": "access",
         "signature": "access?: {\n    read?: AccessRule<TDoc>;\n    update?: AccessRule<TDoc>;\n  }",
         "description": "Access control for reading and updating this global."
+      },
+      {
+        "name": "patchMode",
+        "signature": "patchMode?: \"merge\" | \"replace\"",
+        "description": "What `PATCH /api/globals/:slug` does with fields that are not in the body.\n\n- `\"merge\"` (default): the body is merged into the stored document at the\n  top level, so `PATCH { logo }` changes the logo and leaves every other\n  field alone.\n- `\"replace\"`: the body replaces the stored document. This is what\n  SQL databases did before merge became the default; set it only if your\n  integration relies on it.\n\n`PUT /api/globals/:slug` always replaces. Fields the caller cannot write\n(field-level `access.update`) are kept in both modes."
       },
       {
         "name": "hooks",
@@ -3256,7 +3316,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "function",
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
-    "description": "",
+    "description": "The default `draft → in review → published` editorial workflow, using the\nconventional role names `editor`, `publisher`, and `admin`. Shorthand for\n`definePublishingWorkflow()` — use `definePublishingWorkflow` to map\nyour own role names onto its capability tiers.",
     "signature": "export function publishingWorkflow(): WorkflowConfig",
     "members": []
   },
@@ -3266,7 +3326,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "interface",
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
-    "description": "",
+    "description": "Role mapping for `definePublishingWorkflow`. Map your app's own role\nvalues onto the publishing workflow's two capability tiers.",
     "signature": "export interface PublishingWorkflowOptions {\n  /** Role values allowed to edit and submit for review. Defaults to `[\"editor\"]`. */\n  editors?: string[];\n  /** Role values allowed to also publish and unpublish. Defaults to `[\"publisher\", \"admin\"]`. */\n  publishers?: string[];\n}",
     "members": [
       {
@@ -3307,7 +3367,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "type",
     "category": "adapters",
     "sourcePackage": "@dyrected/core",
-    "description": "",
+    "description": "Read-only view of the database adapter. Exposes only `find`, `findOne`,\n`getGlobal`, and `aggregate` — no write operations.\n\nPassed to `beforeChange`, `beforeDelete`, `beforeRead`, `afterRead`,\nand field-level hooks. Write operations are available in `afterChange`\nand `afterDelete` hooks where the full `DatabaseAdapter` is provided.",
     "signature": "export type ReadonlyDatabaseAdapter = Pick<DatabaseAdapter, \"find\" | \"findOne\" | \"getGlobal\" | \"aggregate\">;",
     "members": []
   },
@@ -3388,7 +3448,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "adapters",
     "sourcePackage": "@dyrected/core",
     "description": "The interface every storage adapter must implement.\n\nDyrected ships adapters for local disk, AWS S3 and other S3-compatible\nservices through the S3 adapter, Cloudinary, and Backblaze B2. Implement\nthis interface to use any other storage provider.",
-    "signature": "export interface StorageAdapter {\n  /**\n   * Upload a file and return its metadata (URL, dimensions, etc.).\n   * The `prefix` is a path prefix used for multi-tenant setups.\n   */\n  upload(args: { filename: string; buffer: Uint8Array; mimeType: string; prefix?: string }): Promise<FileData>;\n\n  /** Delete a file by its stored filename. */\n  delete(args: { filename: string }): Promise<void>;\n\n  /** Return the public URL for a stored file, with optional dynamic transformations. */\n  getURL(args: { filename: string; transform?: ImageTransformOptions }): string;\n\n  /**\n   * Retrieve the file's raw bytes and MIME type for serving via the API.\n   * Only needed by adapters that serve files through the Dyrected API\n   * (e.g. `LocalStorage`). Cloud adapters return `null` here and rely on\n   * direct CDN URLs instead.\n   */\n  resolve?(args: { filename: string }): Promise<{ buffer: Uint8Array; mimeType: string } | null>;\n}",
+    "signature": "export interface StorageAdapter {\n  /**\n   * Upload a file and return its metadata (URL, dimensions, etc.).\n   * The `prefix` is a path prefix used for multi-tenant setups.\n   */\n  upload(args: { filename: string; buffer: Uint8Array; mimeType: string; prefix?: string }): Promise<FileData>;\n\n  /**\n   * Delete a file by its stored filename.\n   *\n   * `mimeType` is the file's stored MIME type, passed when known. Providers that\n   * address files by type (Cloudinary keeps images, videos and raw files apart)\n   * use it to find the right object; others can ignore it.\n   */\n  delete(args: { filename: string; mimeType?: string }): Promise<void>;\n\n  /** Return the public URL for a stored file, with optional dynamic transformations. */\n  getURL(args: { filename: string; transform?: ImageTransformOptions }): string;\n\n  /**\n   * Retrieve the file's raw bytes and MIME type for serving via the API.\n   * Only needed by adapters that serve files through the Dyrected API\n   * (e.g. `LocalStorage`). Cloud adapters return `null` here and rely on\n   * direct CDN URLs instead.\n   */\n  resolve?(args: { filename: string }): Promise<{ buffer: Uint8Array; mimeType: string } | null>;\n}",
     "members": [
       {
         "name": "upload",
@@ -3397,8 +3457,8 @@ export const references: readonly ReferenceEntry[] = [
       },
       {
         "name": "delete",
-        "signature": "delete(args: { filename: string }): Promise<void>",
-        "description": "Delete a file by its stored filename."
+        "signature": "delete(args: { filename: string; mimeType?: string }): Promise<void>",
+        "description": "Delete a file by its stored filename.\n\n`mimeType` is the file's stored MIME type, passed when known. Providers that\naddress files by type (Cloudinary keeps images, videos and raw files apart)\nuse it to find the right object; others can ignore it."
       },
       {
         "name": "getURL",
@@ -3449,7 +3509,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "fields",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export type TextField = TypedField<\"text\", string, TextFieldAdmin> &\n  CharacterLimitFieldConfig &\n  WordLimitFieldConfig;",
+    "signature": "export type TextField =TypedField<\"text\", string, TextFieldAdmin> &\n  CharacterLimitFieldConfig &\n  WordLimitFieldConfig;",
     "members": []
   },
   {
@@ -3631,12 +3691,17 @@ export const references: readonly ReferenceEntry[] = [
     "category": "operational-views",
     "sourcePackage": "@dyrected/core",
     "description": "Configuration for a KPI summary card rendered at the top of an operational view.\n\nAll aggregations run directly on the database engine for maximum performance.",
-    "signature": "export interface ViewMetric {\n  /** Title displayed on the metric card header. Supports `{{group.label}}` and `{{group.value}}` when `groupBy` is used. */\n  label: string;\n  /** Accent color for the card's visual indicator. */\n  color?: MetricColor;\n  /** Unit badge shown alongside the numeric value (e.g. `\"Guests\"`, `\"Orders\"`, `\"Tables\"`). */\n  unit?: string;\n  /**\n   * Filter scope for this metric card:\n   * - `'view'`: evaluates within the view's base filter (default)\n   * - `'filtered'`: live summary reflecting active table/toolbar filters & search\n   * - `'collection'`: global collection totals ignoring view filters\n   * Defaults to view's `metricsScope` (or `'view'`).\n   */\n  scope?: 'view' | 'filtered' | 'collection';\n  /** Dynamic breakdown: groups this metric by a field or relationship, expanding into 1 card per group. */\n  groupBy?: ViewMetricGroupBy;\n  /** Single database aggregate operation (`count`, `distinctCount`, `sum`, `avg`, `min`, `max`). */\n  aggregate?: AggregateOperation;\n  /** Map of named aggregate operations referenced in `expression` as `aggregates.key`. */\n  aggregates?: Record<string, AggregateOperation>;\n  /** JEXL math formula evaluated over `value` for a single aggregate (e.g. `\"value * 25000\"`). */\n  transform?: string;\n  /** JEXL math formula evaluated over `aggregates` (e.g. `\"(aggregates.paid / aggregates.total) * 100\"`). */\n  expression?: string;\n  /** Display formatter: `'currency' | 'number' | 'percent'`. */\n  format?: 'currency' | 'number' | 'percent' | string;\n  /** 3-letter currency code (e.g. `\"USD\"`, `\"NGN\"`, `\"EUR\"`) used when `format: \"currency\"`. */\n  currency?: string;\n  /** Period-over-period trend delta comparison configuration. */\n  trend?: ViewMetricTrendConfig;\n  /**\n   * Responsive column span for this metric card in the metrics grid:\n   * - `1`: standard single card width (default)\n   * - `2`: spans 2 columns on medium screens and up\n   * - `3`: spans 3 columns on large screens and up\n   * - `4`: spans 4 columns on extra large screens\n   * - `'full'`: spans the full width of the metrics grid\n   */\n  span?: 1 | 2 | 3 | 4 | 'full';\n  /**\n   * Controls the horizontal segmented distribution bar for sub-metrics.\n   * Defaults to `true` when 2 or more sub-metrics have numerical values. Set to `false` to disable.\n   */\n  showDistribution?: boolean;\n  /** Optional secondary breakdown items shown in the card footer. */\n  subMetrics?: ViewSubMetric[];\n}",
+    "signature": "export interface ViewMetric {\n  /** Title displayed on the metric card header. Supports `{{group.label}}` and `{{group.value}}` when `groupBy` is used. */\n  label: string;\n  /**\n   * Explains what this number means, so people do not have to guess. Adds an info icon to the card:\n   * hovering it shows a tooltip on desktop, and tapping it opens a bottom sheet on touch screens.\n   * Supports `**bold**`, `*italic*`, `` `code` `` and `[links](https://…)`. Keep it to a short definition:\n   * what is counted, over what period, and with which filter.\n   *\n   * @example \"Payments **received** in the last `30` days, before refunds.\"\n   */\n  description?: string;\n  /** Accent color for the card's visual indicator. */\n  color?: MetricColor;\n  /** Unit badge shown alongside the numeric value (e.g. `\"Guests\"`, `\"Orders\"`, `\"Tables\"`). */\n  unit?: string;\n  /**\n   * Filter scope for this metric card:\n   * - `'view'`: evaluates within the view's base filter (default)\n   * - `'filtered'`: live summary reflecting active table/toolbar filters & search\n   * - `'collection'`: global collection totals ignoring view filters\n   * Defaults to view's `metricsScope` (or `'view'`).\n   */\n  scope?: 'view' | 'filtered' | 'collection';\n  /** Dynamic breakdown: groups this metric by a field or relationship, expanding into 1 card per group. */\n  groupBy?: ViewMetricGroupBy;\n  /** Single database aggregate operation (`count`, `distinctCount`, `sum`, `avg`, `min`, `max`). */\n  aggregate?: AggregateOperation;\n  /** Map of named aggregate operations referenced in `expression` as `aggregates.key`. */\n  aggregates?: Record<string, AggregateOperation>;\n  /** JEXL math formula evaluated over `value` for a single aggregate (e.g. `\"value * 25000\"`). */\n  transform?: string;\n  /** JEXL math formula evaluated over `aggregates` (e.g. `\"(aggregates.paid / aggregates.total) * 100\"`). */\n  expression?: string;\n  /** Display formatter: `'currency' | 'number' | 'percent'`. */\n  format?: 'currency' | 'number' | 'percent' | string;\n  /** 3-letter currency code (e.g. `\"USD\"`, `\"NGN\"`, `\"EUR\"`) used when `format: \"currency\"`. */\n  currency?: string;\n  /** Period-over-period trend delta comparison configuration. */\n  trend?: ViewMetricTrendConfig;\n  /**\n   * Responsive column span for this metric card in the metrics grid:\n   * - `1`: standard single card width (default)\n   * - `2`: spans 2 columns on medium screens and up\n   * - `3`: spans 3 columns on large screens and up\n   * - `4`: spans 4 columns on extra large screens\n   * - `'full'`: spans the full width of the metrics grid\n   */\n  span?: 1 | 2 | 3 | 4 | 'full';\n  /**\n   * Controls the horizontal segmented distribution bar for sub-metrics.\n   * Defaults to `true` when 2 or more sub-metrics have numerical values. Set to `false` to disable.\n   */\n  showDistribution?: boolean;\n  /** Optional secondary breakdown items shown in the card footer. */\n  subMetrics?: ViewSubMetric[];\n}",
     "members": [
       {
         "name": "label",
         "signature": "label: string",
         "description": "Title displayed on the metric card header. Supports `{{group.label}}` and `{{group.value}}` when `groupBy` is used."
+      },
+      {
+        "name": "description",
+        "signature": "description?: string",
+        "description": "Explains what this number means, so people do not have to guess. Adds an info icon to the card:\nhovering it shows a tooltip on desktop, and tapping it opens a bottom sheet on touch screens.\nSupports `**bold**`, `*italic*`, `` `code` `` and `[links](https://…)`. Keep it to a short definition:\nwhat is counted, over what period, and with which filter."
       },
       {
         "name": "color",
@@ -3717,12 +3782,17 @@ export const references: readonly ReferenceEntry[] = [
     "category": "operational-views",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export interface ViewSubMetric {\n  /** Short label for the sub-metric (e.g. \"Pending\", \"Collected\"). Supports `{{group.label}}` and `{{group.value}}` when `groupBy` is used. */\n  label: string;\n  /** Filter scope override for this sub-metric: `'view' | 'filtered' | 'collection'`. Defaults to parent metric's scope. */\n  scope?: 'view' | 'filtered' | 'collection';\n  /** Dynamic breakdown: groups this sub-metric by a field or relationship, expanding into multiple sub-metric rows in the card footer. */\n  groupBy?: ViewMetricGroupBy;\n  /** Single database aggregate operation. */\n  aggregate?: AggregateOperation;\n  /** Map of named aggregate operations referenced in `expression` as `aggregates.key`. */\n  aggregates?: Record<string, AggregateOperation>;\n  /** JEXL math formula evaluated over `value` for a single aggregate (e.g. `\"value * 100\"`). */\n  transform?: string;\n  /** JEXL math formula evaluated over `aggregates` (e.g. `\"aggregates.a - aggregates.b\"`). */\n  expression?: string;\n  /** Optional accent color for this sub-metric item and its distribution bar segment. */\n  color?: MetricColor;\n  /** Display formatter: `'currency' | 'number' | 'percent'`. */\n  format?: 'currency' | 'number' | 'percent' | string;\n  /** 3-letter currency code (e.g. `\"USD\"`, `\"NGN\"`, `\"EUR\"`) used when `format: \"currency\"`. */\n  currency?: string;\n  /** Period-over-period trend delta comparison configuration. */\n  trend?: ViewMetricTrendConfig;\n}",
+    "signature": "export interface ViewSubMetric {\n  /** Short label for the sub-metric (e.g. \"Pending\", \"Collected\"). Supports `{{group.label}}` and `{{group.value}}` when `groupBy` is used. */\n  label: string;\n  /**\n   * Explains what this breakdown row means. Shown in the card's info popover (a tooltip on desktop,\n   * a bottom sheet on touch screens) next to the main metric description.\n   * Supports `**bold**`, `*italic*`, `` `code` `` and `[links](https://…)`.\n   */\n  description?: string;\n  /** Filter scope override for this sub-metric: `'view' | 'filtered' | 'collection'`. Defaults to parent metric's scope. */\n  scope?: 'view' | 'filtered' | 'collection';\n  /** Dynamic breakdown: groups this sub-metric by a field or relationship, expanding into multiple sub-metric rows in the card footer. */\n  groupBy?: ViewMetricGroupBy;\n  /** Single database aggregate operation. */\n  aggregate?: AggregateOperation;\n  /** Map of named aggregate operations referenced in `expression` as `aggregates.key`. */\n  aggregates?: Record<string, AggregateOperation>;\n  /** JEXL math formula evaluated over `value` for a single aggregate (e.g. `\"value * 100\"`). */\n  transform?: string;\n  /** JEXL math formula evaluated over `aggregates` (e.g. `\"aggregates.a - aggregates.b\"`). */\n  expression?: string;\n  /** Optional accent color for this sub-metric item and its distribution bar segment. */\n  color?: MetricColor;\n  /** Display formatter: `'currency' | 'number' | 'percent'`. */\n  format?: 'currency' | 'number' | 'percent' | string;\n  /** 3-letter currency code (e.g. `\"USD\"`, `\"NGN\"`, `\"EUR\"`) used when `format: \"currency\"`. */\n  currency?: string;\n  /** Period-over-period trend delta comparison configuration. */\n  trend?: ViewMetricTrendConfig;\n}",
     "members": [
       {
         "name": "label",
         "signature": "label: string",
         "description": "Short label for the sub-metric (e.g. \"Pending\", \"Collected\"). Supports `{{group.label}}` and `{{group.value}}` when `groupBy` is used."
+      },
+      {
+        "name": "description",
+        "signature": "description?: string",
+        "description": "Explains what this breakdown row means. Shown in the card's info popover (a tooltip on desktop,\na bottom sheet on touch screens) next to the main metric description.\nSupports `**bold**`, `*italic*`, `` `code` `` and `[links](https://…)`."
       },
       {
         "name": "scope",
@@ -4228,7 +4298,7 @@ export const references: readonly ReferenceEntry[] = [
       {
         "name": "getAuthHeaders",
         "signature": "getAuthHeaders(): Record<string, string>",
-        "description": "Returns the headers needed to authenticate raw `fetch()` calls made outside\nthe SDK client (e.g. streaming endpoints, dynamic options).  Includes the\nAuthorization bearer token (if set), x-api-key, and x-site-id."
+        "description": "Returns the headers needed to authenticate raw `fetch()` calls made outside\nthe SDK client (e.g. streaming endpoints, dynamic options).  Includes the\nAuthorization bearer token (if set), x-api-key, the project headers and x-tenant-id."
       },
       {
         "name": "getBaseUrl",
@@ -4267,8 +4337,8 @@ export const references: readonly ReferenceEntry[] = [
       },
       {
         "name": "getNavigation",
-        "signature": "getNavigation(): Promise<CompiledNavTree>",
-        "description": "Fetches the dynamic runtime navigation tree compiled for the current user."
+        "signature": "getNavigation(options?: { asRole?: string; raw?: boolean }): Promise<CompiledNavTree>",
+        "description": "Fetches the dynamic runtime navigation tree compiled for the current user.\n\nThe tree is already pruned by `access` and narrowed by the role menu policy.\nWhen `locked` is true an administrator has enforced the menu for the user's\nrole and it must not be extended from personal preferences.\n\nAdministrators can pass `asRole` to preview the menu another role receives\n(read-only). With `raw: true` the role policy is skipped, which lists every\nitem the role could be given. Non-administrators get a 403 for `asRole`."
       },
       {
         "name": "getNavigationBadges",
@@ -4363,7 +4433,12 @@ export const references: readonly ReferenceEntry[] = [
       {
         "name": "updateGlobal",
         "signature": "updateGlobal<T = UnknownRecord>(slug: string, data: Partial<T>): Promise<T>",
-        "description": ""
+        "description": "Changes some fields of a global and leaves the rest alone.\n\nSends `PATCH`. Fields you include are written (send `null` to clear one);\nfields you leave out keep their stored value. Use `replaceGlobal`\nwhen you want the whole document replaced."
+      },
+      {
+        "name": "replaceGlobal",
+        "signature": "replaceGlobal<T = UnknownRecord>(slug: string, data: T): Promise<T>",
+        "description": "Replaces a global's whole document.\n\nSends `PUT`. Every field you leave out is removed, except fields your\naccount is not allowed to write, which are kept. Use `updateGlobal`\nto change a few fields."
       },
       {
         "name": "listMedia",
@@ -4414,7 +4489,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "",
-    "signature": "export interface DyrectedClientConfig {\n  baseUrl: string;\n  apiKey?: string;\n  siteId?: string;\n  headers?: Record<string, string>;\n  fetch?: typeof fetch;\n  /**\n   * Callback invoked when a 401 Unauthorized response is returned from an authenticated endpoint.\n   */\n  onAuthError?: (error: DyrectedError) => void;\n  /**\n   * Default relationship population depth applied to document reads\n   * (`find`, `findOne`, `global().get()`, and media listing) when a call\n   * does not pass its own `depth`. Defaults to `1`.\n   */\n  defaultDepth?: number;\n}",
+    "signature": "export interface DyrectedClientConfig {\n  baseUrl: string;\n  apiKey?: string;\n  /**\n   * The project (the isolated data set) every request is for. Sent as the\n   * `X-Project-Id` header. Leave it out when the API key or the address\n   * already identifies the project.\n   */\n  projectId?: string;\n  /**\n   * Alias for {@link DyrectedClientConfig.projectId}, kept so existing code\n   * keeps working. When both are set, `projectId` wins.\n   */\n  siteId?: string;\n  /**\n   * The tenant a cross-tenant role is acting as inside the project. Sent as\n   * the `X-Tenant-Id` header. Only used by apps that set `admin.multiTenant`;\n   * people confined to one tenant never need it.\n   */\n  tenantId?: string;\n  headers?: Record<string, string>;\n  fetch?: typeof fetch;\n  /**\n   * Callback invoked when a 401 Unauthorized response is returned from an authenticated endpoint.\n   */\n  onAuthError?: (error: DyrectedError) => void;\n  /**\n   * Default relationship population depth applied to document reads\n   * (`find`, `findOne`, `global().get()`, and media listing) when a call\n   * does not pass its own `depth`. Defaults to `1`.\n   */\n  defaultDepth?: number;\n}",
     "members": [
       {
         "name": "baseUrl",
@@ -4427,9 +4502,19 @@ export const references: readonly ReferenceEntry[] = [
         "description": ""
       },
       {
+        "name": "projectId",
+        "signature": "projectId?: string",
+        "description": "The project (the isolated data set) every request is for. Sent as the\n`X-Project-Id` header. Leave it out when the API key or the address\nalready identifies the project."
+      },
+      {
         "name": "siteId",
         "signature": "siteId?: string",
-        "description": ""
+        "description": "Alias for `DyrectedClientConfig.projectId`, kept so existing code\nkeeps working. When both are set, `projectId` wins."
+      },
+      {
+        "name": "tenantId",
+        "signature": "tenantId?: string",
+        "description": "The tenant a cross-tenant role is acting as inside the project. Sent as\nthe `X-Tenant-Id` header. Only used by apps that set `admin.multiTenant`;\npeople confined to one tenant never need it."
       },
       {
         "name": "headers",
@@ -4465,12 +4550,17 @@ export const references: readonly ReferenceEntry[] = [
       {
         "name": "statusCode",
         "signature": "readonly statusCode: number",
-        "description": ""
+        "description": "The HTTP status of the failed request, or `0` when it never reached the server."
       },
       {
         "name": "errors",
         "signature": "readonly errors: { field?: string; message: string }[]",
-        "description": ""
+        "description": "Problems tied to a specific input, when the server says which one. A\nduplicate value in a `unique` field gives `[{ field: \"slug\", message }]`,\nso a form can show the message next to that field. Empty when the error\nis about the request as a whole."
+      },
+      {
+        "name": "code",
+        "signature": "readonly code?: string",
+        "description": "The server's machine-readable error code when it sent one, for example\n`\"UNIQUE\"`, `\"INVALID_WHERE\"` or `\"ACCESS_DENIED\"`. Branch on this rather\nthan on the message text."
       }
     ]
   },
@@ -4624,17 +4714,17 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "",
-    "signature": "export interface PasswordResetOptions {\n  resetUrl?: string;\n  sendEmail?: boolean;\n}",
+    "signature": "export interface PasswordResetOptions {\n  /**\n   * Where the emailed reset link should point. The link's origin must be the\n   * server's own origin, `admin.adminUrl` / `admin.siteUrl`, an origin in\n   * `cors.origins`, or one listed in the collection's\n   * `auth.allowedActionOrigins`. Any other origin is rejected with\n   * `400 INVALID_ACTION_URL`.\n   */\n  resetUrl?: string;\n  /**\n   * Set to `false` to receive the reset token and link in the response instead\n   * of emailing them. Only a signed-in administrator may do this; any other\n   * caller gets `403 ADMIN_REQUIRED`. Omit it (or leave it `true`) to send the\n   * email, which anyone may request.\n   */\n  sendEmail?: boolean;\n}",
     "members": [
       {
         "name": "resetUrl",
         "signature": "resetUrl?: string",
-        "description": ""
+        "description": "Where the emailed reset link should point. The link's origin must be the\nserver's own origin, `admin.adminUrl` / `admin.siteUrl`, an origin in\n`cors.origins`, or one listed in the collection's\n`auth.allowedActionOrigins`. Any other origin is rejected with\n`400 INVALID_ACTION_URL`."
       },
       {
         "name": "sendEmail",
         "signature": "sendEmail?: boolean",
-        "description": ""
+        "description": "Set to `false` to receive the reset token and link in the response instead\nof emailing them. Only a signed-in administrator may do this; any other\ncaller gets `403 ADMIN_REQUIRED`. Omit it (or leave it `true`) to send the\nemail, which anyone may request."
       }
     ]
   },
@@ -4645,7 +4735,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "",
-    "signature": "export interface PasswordResetResult {\n  success: boolean;\n  message: string;\n  emailSent: boolean;\n  emailError?: string;\n  token?: string;\n  resetUrl?: string;\n}",
+    "signature": "export interface PasswordResetResult {\n  success: boolean;\n  message: string;\n  /**\n   * Whether the reset email was sent. Present only for a signed-in\n   * administrator: reporting it to anyone else would reveal which addresses\n   * have an account.\n   */\n  emailSent?: boolean;\n  /** Why the email was not sent, for example that email is not configured. Administrators only. */\n  emailError?: string;\n  /** Present only when an administrator requested it with `sendEmail: false`. */\n  token?: string;\n  /** Present only when an administrator requested it with `sendEmail: false`. */\n  resetUrl?: string;\n}",
     "members": [
       {
         "name": "success",
@@ -4659,23 +4749,23 @@ export const references: readonly ReferenceEntry[] = [
       },
       {
         "name": "emailSent",
-        "signature": "emailSent: boolean",
-        "description": ""
+        "signature": "emailSent?: boolean",
+        "description": "Whether the reset email was sent. Present only for a signed-in\nadministrator: reporting it to anyone else would reveal which addresses\nhave an account."
       },
       {
         "name": "emailError",
         "signature": "emailError?: string",
-        "description": ""
+        "description": "Why the email was not sent, for example that email is not configured. Administrators only."
       },
       {
         "name": "token",
         "signature": "token?: string",
-        "description": ""
+        "description": "Present only when an administrator requested it with `sendEmail: false`."
       },
       {
         "name": "resetUrl",
         "signature": "resetUrl?: string",
-        "description": ""
+        "description": "Present only when an administrator requested it with `sendEmail: false`."
       }
     ]
   },
@@ -4695,7 +4785,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "interface",
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
-    "description": "",
+    "description": "Global registration seam for your generated schema.\n\n`dyrected generate:types` emits a module augmentation that registers your\n`DyrectedSchema` here:\n\n```ts\ndeclare module \"@dyrected/sdk\" {\n  interface Register {\n    schema: DyrectedSchema;\n    componentKeys: {\n      fields: \"check_ins.checkInScanner\" | \"rsvp_records.sendWhatsApp\";\n      forms: \"check_ins.scanForm\";\n      viewLayouts: \"guests.seatingChart\";\n      pages: \"door-checkin\";\n    };\n  }\n}\n```\n\nOnce that generated file is part of your compilation, every client and\nframework hook is typed against your schema automatically — no per-call\ngenerics. Until then, this stays empty and everything falls back to the\nloosely-typed `BaseSchema`.",
     "signature": "export interface Register {}",
     "members": []
   },
@@ -4715,7 +4805,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "type",
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
-    "description": "",
+    "description": "The schema the SDK and framework hooks type themselves against. Resolves to\nyour registered `Register` schema when the generated types are present,\notherwise to `BaseSchema`. This is the default type parameter for\n`DyrectedClient` and `createClient`, so `client.collection(\"...\")`\nand the React/Vue hooks pick up your collections and document shapes with no\nexplicit generic.",
     "signature": "export type RegisteredSchema = Register extends { schema: infer S }\n  ? S extends SchemaShape\n    ? S\n    : BaseSchema\n  : BaseSchema;",
     "members": []
   },
@@ -4752,8 +4842,13 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "",
-    "signature": "export interface SchemaResponse {\n  blocks?: Block[];\n  collections: CollectionConfig[];\n  globals: GlobalConfig[];\n  admin?: AdminConfig;\n  adminAuth?: PublicAdminAuthConfig;\n  hasStorage?: boolean;\n  configDiagnostics?: ConfigDiagnostic[];\n  ai?: SerializedSchemaAIConfig;\n  trash?: {\n    enabled?: boolean;\n    retentionDays?: number | null;\n    allowPermanentDelete?: boolean;\n  };\n  adminHealth?: {\n    emailConfigured?: boolean;\n    secureAuthSecretConfigured?: boolean;\n    authCollectionConfigured?: boolean;\n    uploadCollectionConfigured?: boolean;\n    trashPurgeOverdue?: boolean;\n  };\n}",
+    "signature": "export interface SchemaResponse {\n  /**\n   * `true` when the caller was not signed in. The response then holds only what\n   * the sign-in screens need (branding, copy overrides, the admin collection),\n   * not the full schema. Sign in, or set `exposeSchemaPublicly` on the server,\n   * to receive every collection and field.\n   */\n  partial?: boolean;\n  blocks?: Block[];\n  collections: CollectionConfig[];\n  globals: GlobalConfig[];\n  admin?: AdminConfig;\n  adminAuth?: PublicAdminAuthConfig;\n  hasStorage?: boolean;\n  configDiagnostics?: ConfigDiagnostic[];\n  ai?: SerializedSchemaAIConfig;\n  trash?: {\n    enabled?: boolean;\n    retentionDays?: number | null;\n    allowPermanentDelete?: boolean;\n  };\n  adminHealth?: {\n    emailConfigured?: boolean;\n    secureAuthSecretConfigured?: boolean;\n    authCollectionConfigured?: boolean;\n    uploadCollectionConfigured?: boolean;\n    trashPurgeOverdue?: boolean;\n  };\n}",
     "members": [
+      {
+        "name": "partial",
+        "signature": "partial?: boolean",
+        "description": "`true` when the caller was not signed in. The response then holds only what\nthe sign-in screens need (branding, copy overrides, the admin collection),\nnot the full schema. Sign in, or set `exposeSchemaPublicly` on the server,\nto receive every collection and field."
+      },
       {
         "name": "blocks",
         "signature": "blocks?: Block[]",
@@ -4812,7 +4907,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "interface",
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
-    "description": "",
+    "description": "The structural bound used as the generic *constraint* for `DyrectedClient`\nand the framework hooks. Its map values are `object` rather than\n`Record<string, unknown>`.\n\nThis matters because a generated `DyrectedSchema` is built from named\n`interface`s (one per collection/global), and TypeScript interfaces have **no\nimplicit index signature** — so they are assignable to `object` but *not* to\n`Record<string, unknown>`. Constraining against `BaseSchema` would\nreject every real generated schema; constraining against `SchemaShape`\naccepts them while `BaseSchema` remains the rich fallback default.",
     "signature": "export interface SchemaShape {\n  collections: Record<string, object>;\n  globals: Record<string, object>;\n}",
     "members": [
       {
@@ -4834,7 +4929,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "",
-    "signature": "export interface SerializedCollectionConfig {\n  slug: string;\n  labels?: { singular?: string; plural?: string };\n  shared?: boolean;\n  siteId?: string;\n  ai?: unknown;\n  access?: {\n    read?: boolean | string;\n    create?: boolean | string;\n    update?: boolean | string;\n    delete?: boolean | string;\n  };\n  fields: SerializedField[];\n  upload?: boolean;\n  auth?: boolean;\n  audit?: boolean;\n  drafts?: boolean;\n  defaultView?: string;\n  views?: unknown[];\n  admin?: Record<string, unknown>;\n  detail?: unknown;\n  workflow?: unknown;\n}",
+    "signature": "export interface SerializedCollectionConfig {\n  slug: string;\n  labels?: { singular?: string; plural?: string };\n  shared?: boolean;\n  /** The project this collection belongs to, if it is not shared. */\n  projectId?: string;\n  /** Alias for `projectId`. The server sends both. */\n  siteId?: string;\n  ai?: unknown;\n  access?: {\n    read?: boolean | string;\n    create?: boolean | string;\n    update?: boolean | string;\n    delete?: boolean | string;\n  };\n  fields: SerializedField[];\n  upload?: boolean;\n  auth?: boolean;\n  audit?: boolean;\n  drafts?: boolean;\n  defaultView?: string;\n  views?: unknown[];\n  admin?: Record<string, unknown>;\n  detail?: unknown;\n  workflow?: unknown;\n}",
     "members": [
       {
         "name": "slug",
@@ -4852,9 +4947,14 @@ export const references: readonly ReferenceEntry[] = [
         "description": ""
       },
       {
+        "name": "projectId",
+        "signature": "projectId?: string",
+        "description": "The project this collection belongs to, if it is not shared."
+      },
+      {
         "name": "siteId",
         "signature": "siteId?: string",
-        "description": ""
+        "description": "Alias for `projectId`. The server sends both."
       },
       {
         "name": "ai",
@@ -5076,7 +5176,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "",
-    "signature": "export interface SerializedGlobalConfig {\n  slug: string;\n  label?: string;\n  shared?: boolean;\n  siteId?: string;\n  access?: {\n    read?: boolean | string;\n    update?: boolean | string;\n  };\n  fields: SerializedField[];\n  admin?: Record<string, unknown>;\n  detail?: unknown;\n}",
+    "signature": "export interface SerializedGlobalConfig {\n  slug: string;\n  label?: string;\n  shared?: boolean;\n  /** The project this global belongs to, if it is not shared. */\n  projectId?: string;\n  /** Alias for `projectId`. The server sends both. */\n  siteId?: string;\n  access?: {\n    read?: boolean | string;\n    update?: boolean | string;\n  };\n  fields: SerializedField[];\n  admin?: Record<string, unknown>;\n  detail?: unknown;\n}",
     "members": [
       {
         "name": "slug",
@@ -5094,9 +5194,14 @@ export const references: readonly ReferenceEntry[] = [
         "description": ""
       },
       {
+        "name": "projectId",
+        "signature": "projectId?: string",
+        "description": "The project this global belongs to, if it is not shared."
+      },
+      {
         "name": "siteId",
         "signature": "siteId?: string",
-        "description": ""
+        "description": "Alias for `projectId`. The server sends both."
       },
       {
         "name": "access",
@@ -5775,7 +5880,7 @@ export const endpoints: readonly EndpointReference[] = [
         "name": "where",
         "in": "query",
         "required": false,
-        "description": "JSON filter"
+        "description": "Filter, as JSON (`where={\"slug\":{\"equals\":\"home\"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`."
       },
       {
         "name": "search",
@@ -5906,6 +6011,23 @@ export const endpoints: readonly EndpointReference[] = [
     ]
   },
   {
+    "id": "POST /api/collections/guest-responses/seed",
+    "method": "POST",
+    "path": "/api/collections/guest-responses/seed",
+    "summary": "Seed Guest Responses",
+    "tags": [
+      "Collection: Guest Responses"
+    ],
+    "authenticated": true,
+    "parameters": [],
+    "responses": [
+      "200",
+      "201",
+      "400",
+      "403"
+    ]
+  },
+  {
     "id": "GET /api/collections/media",
     "method": "GET",
     "path": "/api/collections/media",
@@ -5929,7 +6051,7 @@ export const endpoints: readonly EndpointReference[] = [
         "name": "where",
         "in": "query",
         "required": false,
-        "description": "JSON filter"
+        "description": "Filter, as JSON (`where={\"slug\":{\"equals\":\"home\"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`."
       },
       {
         "name": "search",
@@ -6109,6 +6231,23 @@ export const endpoints: readonly EndpointReference[] = [
     ]
   },
   {
+    "id": "POST /api/collections/media/seed",
+    "method": "POST",
+    "path": "/api/collections/media/seed",
+    "summary": "Seed Media",
+    "tags": [
+      "Collection: Media"
+    ],
+    "authenticated": true,
+    "parameters": [],
+    "responses": [
+      "200",
+      "201",
+      "400",
+      "403"
+    ]
+  },
+  {
     "id": "GET /api/collections/posts",
     "method": "GET",
     "path": "/api/collections/posts",
@@ -6132,7 +6271,7 @@ export const endpoints: readonly EndpointReference[] = [
         "name": "where",
         "in": "query",
         "required": false,
-        "description": "JSON filter"
+        "description": "Filter, as JSON (`where={\"slug\":{\"equals\":\"home\"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`."
       },
       {
         "name": "search",
@@ -6355,6 +6494,23 @@ export const endpoints: readonly EndpointReference[] = [
     ]
   },
   {
+    "id": "POST /api/collections/posts/seed",
+    "method": "POST",
+    "path": "/api/collections/posts/seed",
+    "summary": "Seed Posts",
+    "tags": [
+      "Collection: Posts"
+    ],
+    "authenticated": true,
+    "parameters": [],
+    "responses": [
+      "200",
+      "201",
+      "400",
+      "403"
+    ]
+  },
+  {
     "id": "GET /api/collections/users",
     "method": "GET",
     "path": "/api/collections/users",
@@ -6378,7 +6534,7 @@ export const endpoints: readonly EndpointReference[] = [
         "name": "where",
         "in": "query",
         "required": false,
-        "description": "JSON filter"
+        "description": "Filter, as JSON (`where={\"slug\":{\"equals\":\"home\"}}`) or in bracket form (`where[slug][equals]=home`). An unreadable filter returns `400 INVALID_WHERE`."
       },
       {
         "name": "search",
@@ -6681,6 +6837,23 @@ export const endpoints: readonly EndpointReference[] = [
     ]
   },
   {
+    "id": "POST /api/collections/users/seed",
+    "method": "POST",
+    "path": "/api/collections/users/seed",
+    "summary": "Seed Users",
+    "tags": [
+      "Collection: Users"
+    ],
+    "authenticated": true,
+    "parameters": [],
+    "responses": [
+      "200",
+      "201",
+      "400",
+      "403"
+    ]
+  },
+  {
     "id": "GET /api/collections/users/tokens/verify",
     "method": "GET",
     "path": "/api/collections/users/tokens/verify",
@@ -6770,6 +6943,37 @@ export const endpoints: readonly EndpointReference[] = [
     "parameters": [],
     "responses": [
       "200"
+    ]
+  },
+  {
+    "id": "PUT /api/globals/settings",
+    "method": "PUT",
+    "path": "/api/globals/settings",
+    "summary": "Replace Site settings",
+    "tags": [
+      "Global: Site settings"
+    ],
+    "authenticated": true,
+    "parameters": [],
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "id": "POST /api/globals/settings/seed",
+    "method": "POST",
+    "path": "/api/globals/settings/seed",
+    "summary": "Seed Site settings",
+    "tags": [
+      "Global: Site settings"
+    ],
+    "authenticated": true,
+    "parameters": [],
+    "responses": [
+      "200",
+      "201",
+      "400",
+      "403"
     ]
   },
   {
@@ -6885,7 +7089,7 @@ export const endpoints: readonly EndpointReference[] = [
     "id": "GET /api/schemas",
     "method": "GET",
     "path": "/api/schemas",
-    "summary": "Get the serialized Dyrected schema",
+    "summary": "Get the serialized schema",
     "tags": [
       "System"
     ],

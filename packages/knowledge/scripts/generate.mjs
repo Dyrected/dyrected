@@ -246,12 +246,40 @@ function formatSeeTag(tag, sourceFile) {
   return "";
 }
 
+/**
+ * Flattens a JSDoc comment to markdown text.
+ *
+ * `comment` is a plain string only when the text has no inline tags. Once it
+ * contains `{@link Name}` TypeScript returns a list of parts instead, and
+ * reading it as a string would silently drop the whole description. Link parts
+ * become inline code (`Name`), because a literal `{@link ...}` breaks MDX.
+ */
+function jsDocCommentText(comment, sourceFile) {
+  if (!comment) return "";
+  if (typeof comment === "string") return comment.trim();
+  return comment
+    .map((part) => {
+      if (
+        part.kind === ts.SyntaxKind.JSDocLink ||
+        part.kind === ts.SyntaxKind.JSDocLinkCode ||
+        part.kind === ts.SyntaxKind.JSDocLinkPlain
+      ) {
+        const label = part.text?.trim() || part.name?.getText(sourceFile) || "";
+        return label ? `\`${label}\`` : "";
+      }
+      return part.text ?? "";
+    })
+    .join("")
+    .trim();
+}
+
 function nodeDescription(node, sourceFile) {
   return (node.jsDoc ?? [])
     .flatMap((doc) => {
       const parts = [];
-      if (typeof doc.comment === "string" && doc.comment.trim()) {
-        parts.push(doc.comment.trim());
+      const comment = jsDocCommentText(doc.comment, sourceFile);
+      if (comment) {
+        parts.push(comment);
       }
 
       const seeLinks = (doc.tags ?? [])
@@ -865,8 +893,17 @@ function escapeTable(value) {
     .replaceAll("\n", " ");
 }
 
+/**
+ * A member is optional when its own name is followed by `?` (`name?: T` or
+ * `name?(): T`). A `?:` further in, such as an optional property of a method's
+ * argument object (`delete(args: { mimeType?: string })`), says nothing about
+ * the member itself.
+ */
 function isOptionalMember(signature) {
-  return typeof signature === "string" && signature.includes("?:");
+  return (
+    typeof signature === "string" &&
+    /^\s*(?:readonly\s+)?[^\s:(<?]+\?\s*[:(<]/.test(signature)
+  );
 }
 
 function renderMemberLabel(member) {
@@ -1344,8 +1381,8 @@ const installRequirementsToken = "{{DYRECTED_INSTALL_REQUIREMENTS}}";
 const cloudInstallRequirements = `If credentials are not already configured, ask me for the following in one
 message:
 
-- Site ID
-- Site API key
+- Project ID
+- Project API key
 - Base URL
 
 Wait for my reply before using credentials.`;

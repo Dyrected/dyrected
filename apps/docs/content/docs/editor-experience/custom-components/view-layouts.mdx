@@ -26,10 +26,10 @@ Because the shell is shared, every custom view gets the same toolbar the table h
 
 ## Step 1: define the view
 
-Declare the view on the collection like any other, with `layout: "custom"` and a `component` key that you will register in step 3. The key is yours to name.
+Declare the view on the collection using `defineView` (or the `defineCustomView` helper) with `layout: "custom"` and a `component` key that you will register in step 3. The key is yours to name.
 
 ```ts
-import { defineAction, defineView } from "@dyrected/core";
+import { defineAction, defineCustomView } from "@dyrected/core";
 
 const checkInAction = defineAction({
   name: "checkIn",
@@ -38,7 +38,7 @@ const checkInAction = defineAction({
   mutation: { checkedIn: true },
 });
 
-export const seatingChart = defineView({
+export const seatingChart = defineCustomView({
   slug: "seating-chart",
   label: "Seating Chart",
   icon: "Armchair",
@@ -52,7 +52,10 @@ export const seatingChart = defineView({
 
 Add `seatingChart` to the collection's `views` array, and to a workspace if you use [navigation workspaces](/docs/model-content/operational-views/workspaces-and-navigation). `filter`, `sort`, `metrics`, `actions`, `access`, and `badge` work exactly as they do on any other view.
 
-`component` is required. If you leave it out, `defineView` throws when your config loads, so you find out immediately rather than in the admin.
+Keep two details in mind when defining the view:
+
+- **`layout: "custom"` and `component` are both required.** Even when using `defineCustomView`, you still pass `layout: "custom"` explicitly. If `component` is missing, `defineView` / `defineCustomView` throws when your config loads.
+- **Declare `actions` explicitly on the view.** Custom views do not automatically inherit actions from other views; include any action you want exposed via `useViewActions()` in the view's `actions` array.
 
 The `data: { fetchAll: true }` line asks Dyrected to load every matching record instead of one page, which a seating chart needs. More on that in [Choosing how records load](#choosing-how-records-load).
 
@@ -184,7 +187,20 @@ State and operations for the view your component is mounted in.
 
 Pass `{ silent: true }` to `updateDocument` if you report failures yourself and do not want the default error toast.
 
-`filters.where` is the full filter Dyrected is sending to the server. `filters.set(where)` adds a filter that belongs to your layout, such as "only unseated guests". It is combined with the toolbar's filters, and `filters.set(undefined)` clears it.
+`filters.where` is the combined filter Dyrected sends to the server. Dyrected runs a two-tier filter pipeline: the toolbar search and column dropdowns produce a toolbar filter, and `filters.set(where)` sets a separate **layout filter** that is automatically AND-merged with the toolbar (`{ AND: [toolbarWhere, layoutWhere] }`).
+
+Pass an operator-based `where` object to `filters.set(...)`, or `undefined` to clear only your layout filter without wiping out the editor's active toolbar search:
+
+```ts
+// Filter to pending records while preserving toolbar search
+filters.set({ status: { equals: "pending" } });
+
+// Match multiple values
+filters.set({ status: { in: ["pending", "investigating"] } });
+
+// Clear the layout filter (keeps active toolbar filters)
+filters.set(undefined);
+```
 
 <Callout type="info">
   `permissions` and the `useAccess()` hook are hints for showing or hiding controls. They are not security. The server
@@ -241,33 +257,55 @@ Options travel from your server to the admin as JSON, so keep functions and clas
 
 ## In Vue and Nuxt
 
-Register the component the same way. The Vue integration wraps it, and the same three composables work with no setup. State comes back as refs. In `<script>` read them through `.value`; templates unwrap them for you:
+Register the component the same way (or drop a `.vue` file in `components/dyrected/viewLayouts/` when using [Nuxt auto-registration](/docs/editor-experience/custom-components/nuxt-auto-registration)). The Vue integration wraps it, and the same three composables work with no setup.
+
+Unlike React, `@dyrected/vue` wraps all reactive state properties (`documents`, `total`, `filters`, `pagination`, `permissions`, etc.) in Vue `ComputedRef`s. In `<script>`, read them through `.value` — including `filters.value.set(...)` — while templates unwrap them for you:
 
 ```vue
 <script setup lang="ts">
 import { useCollectionView, useGroupedDocuments } from "@dyrected/vue";
 
-const { permissions, updateDocument } = useCollectionView();
+const { documents, filters, permissions, updateDocument } = useCollectionView();
 const grouped = useGroupedDocuments("tableNumber");
+
+function showUncheckedOnly() {
+  filters.value.set({ checkedIn: { equals: false } });
+}
+
+function clearLayoutFilter() {
+  filters.value.set(undefined);
+}
 </script>
 
 <template>
-  <section v-for="group in grouped.groups" :key="group.key">
-    <h3>Table {{ group.label }}</h3>
-    <ul>
-      <li v-for="guest in group.docs" :key="guest.id">
-        {{ guest.name }}
-        <button
-          v-if="permissions.canUpdate"
-          @click="updateDocument(guest.id, { tableNumber: null })"
-        >
-          Unseat
-        </button>
-      </li>
-    </ul>
-  </section>
+  <div>
+    <button type="button" @click="showUncheckedOnly">Unchecked only</button>
+    <button type="button" @click="clearLayoutFilter">Show all</button>
+
+    <p v-if="documents.length === 0">No matching guests.</p>
+
+    <section v-for="group in grouped.groups" :key="group.key">
+      <h3>Table {{ group.label }}</h3>
+      <ul>
+        <li v-for="guest in group.docs" :key="guest.id">
+          {{ guest.name }}
+          <button
+            v-if="permissions.canUpdate"
+            @click="updateDocument(guest.id, { tableNumber: null })"
+          >
+            Unseat
+          </button>
+        </li>
+      </ul>
+    </section>
+  </div>
 </template>
 ```
+
+Keep two Vue details in mind:
+
+- **Avoid guarding state updates with `if (documents.value.length > 0)`.** When a filter narrows results to zero matches, `documents.value` transitions to `[]`; let your template render an empty state rather than skipping updates.
+- **Manage your own scroll container for split-pane layouts.** Your component renders inside the view shell directly below the header and filter toolbar. If you build a fixed-height split view (such as an inbox list alongside a detail pane), set an explicit height and `overflow-hidden` on your outer wrapper with scrollable inner panes.
 
 ## When something is wrong
 

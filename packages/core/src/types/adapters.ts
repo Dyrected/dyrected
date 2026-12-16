@@ -158,8 +158,14 @@ export interface StorageAdapter {
    */
   upload(args: { filename: string; buffer: Uint8Array; mimeType: string; prefix?: string }): Promise<FileData>;
 
-  /** Delete a file by its stored filename. */
-  delete(args: { filename: string }): Promise<void>;
+  /**
+   * Delete a file by its stored filename.
+   *
+   * `mimeType` is the file's stored MIME type, passed when known. Providers that
+   * address files by type (Cloudinary keeps images, videos and raw files apart)
+   * use it to find the right object; others can ignore it.
+   */
+  delete(args: { filename: string; mimeType?: string }): Promise<void>;
 
   /** Return the public URL for a stored file, with optional dynamic transformations. */
   getURL(args: { filename: string; transform?: ImageTransformOptions }): string;

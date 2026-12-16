@@ -608,8 +608,7 @@ const Pages = defineCollection({
   admin: {
     useAsTitle: "title",
     // The home page lives at "/", and the assessment results page sits under /assessment.
-    previewUrl:
-      'slug == "home" ? "/" : slug == "assessment-results" ? "/assessment/results" : "/" + slug',
+    previewUrl: 'slug == "home" ? "/" : slug == "assessment-results" ? "/assessment/results" : "/" + slug',
   },
   detail: false,
   /*[
@@ -1282,6 +1281,8 @@ const attendingGuestsView = defineView({
   metrics: [
     {
       label: "Attending Guests",
+      description:
+        "Everyone who said **yes**, counting each guest plus their plus-ones: `leads + plus-ones`. Follows the filters you have applied.",
       color: "purple",
       unit: "Headcount",
       scope: "filtered",
@@ -1297,6 +1298,7 @@ const attendingGuestsView = defineView({
       subMetrics: [
         {
           label: "Leads",
+          description: "Guests who replied yes, not counting their plus-ones.",
           aggregate: { count: "*", where: { attending: { equals: true } } },
           trend: { dateField: "appointmentDate", period: "previous_week" },
         },
@@ -1384,6 +1386,8 @@ const asoebiPipelineView = defineKanbanView({
   metrics: [
     {
       label: "Total Orders",
+      description:
+        "Outfits requested for the family fabric. See the [ordering guide](https://example.com/asoebi) for how orders move to *ready*.",
       color: "purple",
       unit: "Outfits",
       aggregate: { count: "*", where: { asoebi: { equals: true } } },
@@ -1894,10 +1898,21 @@ export default defineConfig({
   }),
   admin: {
     branding: {
-      logoText: "Future You Coaching",
+      // One name for the tab title, sign-in screens, sidebar, emails and API docs.
+      appName: "Future You Coaching",
+      logo: "/favicon.svg",
+      hidePoweredBy: true,
+      // Two brand colours: the primary fills actions and the active menu item, the accent
+      // carries the sidebar and links. Remove these lines to see the default look.
+      primaryColor: "#e11d48", // rose
+      accentColor: "#0f766e", // teal
+      sidebar: "tinted",
+      radius: "xl",
+      density: "spacious",
     },
-    meta: {
-      titleSuffix: "- Future You Coaching",
+    strings: {
+      "auth.signIn.title": "Welcome to {appName}",
+      "auth.signIn.subtitle": "Sign in to manage your coaching site.",
     },
     navigation: [
       // 1. Multi-view Operational Workspace:

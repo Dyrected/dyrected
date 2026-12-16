@@ -28,7 +28,9 @@ export interface ModuleOptions extends DyrectedConfig {
   apiBase?: string;
   /** API key passed to the SDK client for request authentication. */
   apiKey?: string;
-  /** Site ID used to scope content to a specific tenant site. */
+  /** Project ID used to scope content to a specific project. */
+  projectId?: string;
+  /** Alias for `projectId`. When both are set, `projectId` wins. */
   siteId?: string;
   /** Optional manual path to the dyrected config file (absolute or relative to root). */
   configPath?: string;
@@ -47,10 +49,17 @@ export interface ModuleOptions extends DyrectedConfig {
    * @default false
    */
   runTasks?: boolean;
+  /**
+   * Skip the "admin" and "API" URLs that are printed when the dev server starts.
+   * @default false
+   */
+  silent?: boolean;
 }
 
 import { NuxtModule } from "@nuxt/schema";
 import { discoverComponents, renderComponentRegistry } from "./utils/component-registry";
+import { addNitroInlineExternals } from "./utils/nitro-externals";
+import { formatStartupLines } from "./utils/startup-log";
 
 const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
   meta: {
@@ -352,14 +361,11 @@ export default defineNitroPlugin(async (nitroApp) => {
     }
 
     // Log admin + API URLs when the dev server starts listening
-    nuxt.hook("listen", (_server, listener) => {
-      const base = listener.url.replace(/\/$/, "");
-      const adminSlug = options.adminPath || "cms";
-      const apiSlug = options.apiBase || "/dyrected";
-      const apiUrl = apiSlug.startsWith("http") ? apiSlug : `${base}${apiSlug}`;
-      console.log(`\n  ➜  Dyrected admin:  ${base}/${adminSlug}`);
-      console.log(`  ➜  Dyrected API:    ${apiUrl}\n`);
-    });
+    if (!options.silent) {
+      nuxt.hook("listen", (_server, listener) => {
+        for (const line of formatStartupLines(listener.url, options)) console.log(line);
+      });
+    }
 
     // Teardown database adapters & connection pools when Nuxt closes (e.g. after build or shutdown)
     nuxt.hook("close", async () => {
@@ -413,11 +419,21 @@ export default defineNitroPlugin(async (nitroApp) => {
       baseUrl = baseUrl.replace(/\/$/, "") + apiBase;
     }
 
+    const projectId =
+      process.env.NUXT_PUBLIC_DYRECTED_PROJECT_ID ||
+      process.env.DYRECTED_PROJECT_ID ||
+      process.env.NUXT_PUBLIC_DYRECTED_SITE_ID ||
+      process.env.DYRECTED_SITE_ID ||
+      options.projectId ||
+      options.siteId ||
+      "default";
+
     // 5. Public config for client-side
     nuxt.options.runtimeConfig.public.dyrected = {
       baseUrl,
       apiKey: process.env.NUXT_PUBLIC_DYRECTED_API_KEY || process.env.DYRECTED_API_KEY || options.apiKey || "local-dev",
-      siteId: process.env.NUXT_PUBLIC_DYRECTED_SITE_ID || process.env.DYRECTED_SITE_ID || options.siteId || "default",
+      projectId,
+      siteId: projectId,
     };
 
     // 6. Ensure @dyrected/admin is resolved by Vite/Nuxt
@@ -490,14 +506,12 @@ export default defineNitroPlugin(async (nitroApp) => {
     // 8. Transpile Dyrected packages
     nuxt.options.build.transpile.push("@dyrected/sdk", "@dyrected/vue", "@dyrected/admin");
 
-    // Inline `@dyrected/nuxt` in Nitro so its server plugin resolves `#imports` correctly
+    // Inline `@dyrected/nuxt` in Nitro so its server plugin resolves `#imports`
+    // correctly, and bundle the Admin's router so production builds don't depend
+    // on how a server install happens to lay out `react-router`.
     const optionsAny = nuxt.options as any;
     optionsAny.nitro = optionsAny.nitro || {};
-    optionsAny.nitro.externals = optionsAny.nitro.externals || {};
-    optionsAny.nitro.externals.inline = optionsAny.nitro.externals.inline || [];
-    if (!optionsAny.nitro.externals.inline.includes("@dyrected/nuxt")) {
-      optionsAny.nitro.externals.inline.push("@dyrected/nuxt");
-    }
+    addNitroInlineExternals(optionsAny.nitro);
 
     // 9. Patch the unctx:transform plugin to skip @dyrected/admin's dist bundle.
     // unctx injects Vue composable identifiers (toValue, h, ref, …) at the top of

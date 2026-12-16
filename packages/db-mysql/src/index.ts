@@ -625,20 +625,21 @@ FIX INSTRUCTIONS:
     );
 
     const dateCols = this.dateColumns(args.collection);
+    const numberCols = this.numberColumns(args.collection);
     const docs = rows.map((r: any) => {
       const parsedData = JSON.parse(typeof r.data === "string" ? r.data : JSON.stringify(r.data));
       const promotedOverlay: Record<string, any> = {};
       for (const col of existingCols) {
         if (!["id", "data", "created_at", "updated_at"].includes(col) && r[col] !== undefined && r[col] !== null) {
-          promotedOverlay[col] = dateCols.has(col) ? fromDatetimeColumn(r[col]) : r[col];
+          promotedOverlay[col] = this.promotedValue(r[col], dateCols.has(col), numberCols.has(col));
         }
       }
       return {
         id: r.id,
         ...parsedData,
         ...promotedOverlay,
-        createdAt: r.created_at,
-        updatedAt: r.updated_at,
+        createdAt: fromDatetimeColumn(r.created_at),
+        updatedAt: fromDatetimeColumn(r.updated_at),
       };
     });
 
@@ -670,18 +671,19 @@ FIX INSTRUCTIONS:
     const parsedData = JSON.parse(typeof row.data === "string" ? row.data : JSON.stringify(row.data));
     const existingCols = await this.getTableColumns(tableName);
     const dateCols = this.dateColumns(params.collection);
+    const numberCols = this.numberColumns(params.collection);
     const promotedOverlay: Record<string, any> = {};
     for (const col of existingCols) {
       if (!["id", "data", "created_at", "updated_at"].includes(col) && row[col] !== undefined && row[col] !== null) {
-        promotedOverlay[col] = dateCols.has(col) ? fromDatetimeColumn(row[col]) : row[col];
+        promotedOverlay[col] = this.promotedValue(row[col], dateCols.has(col), numberCols.has(col));
       }
     }
     return {
       id: row.id,
       ...parsedData,
       ...promotedOverlay,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
+      createdAt: fromDatetimeColumn(row.created_at),
+      updatedAt: fromDatetimeColumn(row.updated_at),
     };
   }
 
@@ -851,6 +853,28 @@ FIX INSTRUCTIONS:
         .filter((f: any) => DATE_TYPES.has(f.type) && f.name)
         .map((f: any) => f.name),
     );
+  }
+
+  /**
+   * Promoted `number` fields sit in DECIMAL columns, which the driver returns as
+   * strings ("1797231717314.0000"). Read them back as numbers, like the JSON copy.
+   */
+  private numberColumns(collection: string): Set<string> {
+    return new Set<string>(
+      (this.collectionConfigs.get(collection)?.fields ?? [])
+        .filter((f: any) => f.type === "number" && f.name)
+        .map((f: any) => f.name),
+    );
+  }
+
+  /** One promoted column value as the API exposes it: ISO dates, real numbers, everything else as stored. */
+  private promotedValue(value: unknown, isDate: boolean, isNumber: boolean): unknown {
+    if (isDate) return fromDatetimeColumn(value);
+    if (isNumber && (typeof value === "string" || typeof value === "bigint")) {
+      const asNumber = Number(value);
+      return Number.isNaN(asNumber) ? value : asNumber;
+    }
+    return value;
   }
 
   /** Applies {@link coerceBooleanWhere} using the collection's declared field types. */

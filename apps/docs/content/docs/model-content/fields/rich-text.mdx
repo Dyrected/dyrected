@@ -9,7 +9,7 @@ The rich text field stores formatted content — headings, bold, links, lists, t
 defineRichTextField({ name: 'body', label: 'Body' })
 ```
 
-On your frontend, render the stored HTML with the [`DyrectedRichText` component](/docs/deliver-content/displaying-content/overview). Because the value is HTML authored through the admin panel, render content you trust and sanitize it upstream if untrusted users can edit it.
+On your frontend, render the stored HTML with the [`DyrectedRichText` component](/docs/deliver-content/displaying-content/overview). Dyrected cleans the HTML when a document is saved (see [Safe by default](#safe-by-default)), so you don't need to sanitize it again on the way out.
 
 ## Choosing which controls editors get
 
@@ -24,6 +24,31 @@ defineRichTextField({
 ```
 
 When you enable the `image` feature, editors can insert images from an upload-enabled collection. Set `uploadCollection` to choose which one; it defaults to your first collection configured with `upload: true`.
+
+## Safe by default
+
+Rich text ends up in a visitor's browser, usually through `dangerouslySetInnerHTML` or `v-html`. So Dyrected cleans the HTML every time a document is saved, whether the value came from the admin editor or from a request sent straight to the REST API.
+
+It removes:
+
+- `<script>`, `<style>`, `<iframe>`, `<object>` and similar tags, along with what's inside them
+- event handlers such as `onclick` and `onerror`
+- links and images that use `javascript:` or other unsafe schemes. Only `http`, `https`, `mailto`, `tel` and relative URLs are kept
+- any tag your field's `features` don't allow. A field with `features: ['bold', 'italic']` won't keep a table or an image, even if one is sent
+
+Content the editor produces, such as headings, lists, links, tables, alignment and images, passes through unchanged.
+
+If you need markup the editor doesn't offer, such as an embed, and every author is fully trusted, turn cleaning off for that field:
+
+```ts
+defineRichTextField({ name: 'embedCode', label: 'Embed code', sanitize: false })
+```
+
+<Warning>
+With `sanitize: false`, content is stored exactly as sent. Anyone who can write to the field can run script in your visitors' browsers, so use it only for fields that trusted administrators alone can edit.
+</Warning>
+
+Existing documents aren't rewritten. They're cleaned the next time they're saved.
 
 ## Generated reference
 

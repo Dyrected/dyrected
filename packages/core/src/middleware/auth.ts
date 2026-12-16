@@ -9,6 +9,7 @@ import {
   touchAuthSession,
 } from '../auth/sessions.js';
 import { getConfigLogger, getRequestLogger } from '../observability.js';
+import { resolveUserRoles } from '../utils/user-roles.js';
 
 function getBearerToken(c: Context<DyrectedContext>): string | undefined {
   const authHeader = c.req.header('Authorization');
@@ -69,11 +70,7 @@ async function resolveUser(
 
   const { password: _password, ...safe } = doc;
 
-  const roles = Array.isArray(safe.roles)
-    ? safe.roles
-    : typeof safe.role === 'string'
-      ? [safe.role]
-      : [];
+  const roles = resolveUserRoles(safe);
   const role = typeof safe.role === 'string' ? safe.role : roles[0];
 
   // Token identity claims win over the stored document so `sub`/`collection` always

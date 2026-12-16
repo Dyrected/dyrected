@@ -17,27 +17,29 @@ export function normalizeTechStack(techStack?: string): string | undefined {
 export function buildGuideUrl(config: SetupPromptConfig): string {
   const url = new URL(GUIDE_URL);
   const stack = normalizeTechStack(config.defaultTechStack);
+  const projectId = config.projectId ?? config.siteId;
 
   url.searchParams.set("source", "admin");
   if (stack) url.searchParams.set("stack", stack);
-  if (config.siteId) url.searchParams.set("siteId", config.siteId);
+  if (projectId) url.searchParams.set("projectId", projectId);
   if (config.baseUrl) url.searchParams.set("endpoint", config.baseUrl);
 
   return url.toString();
 }
 
 export function buildPrompt(config: SetupPromptConfig): string {
-  const { siteId, apiKey, baseUrl, isSelfHosted } = config;
+  const { apiKey, baseUrl, isSelfHosted } = config;
+  const projectId = config.projectId ?? config.siteId;
   if (isSelfHosted) return GENERATE_CMS_PROMPT_SELF_HOSTED;
 
-  const hasCredentials = siteId && apiKey && baseUrl;
+  const hasCredentials = projectId && apiKey && baseUrl;
 
   if (!hasCredentials) return GENERATE_CMS_PROMPT;
 
   const replacement = `Use the following credentials:
 
-- Site ID: ${siteId}
-- Site API key: ${apiKey}
+- Project ID: ${projectId}
+- Project API key: ${apiKey}
 - Base URL: ${baseUrl}`;
 
   return GENERATE_CMS_PROMPT.replace(

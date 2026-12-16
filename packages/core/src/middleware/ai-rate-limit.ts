@@ -3,6 +3,7 @@ import type { DyrectedContext } from '../app.js';
 import type { DyrectedConfig } from '../types/index.js';
 import type { AIRateLimitStore, AIRateLimitResult } from '../types/ai.js';
 import { DyrectedAIError } from '../types/ai-errors.js';
+import { readProjectIdHeader } from '../utils/tenant.js';
 
 interface RateLimitRecord {
   timestamps: number[];
@@ -85,7 +86,7 @@ export function aiRateLimit(config?: DyrectedConfig) {
       c.get('clientIp') ||
       'anonymous';
 
-    const projectId = c.req.header('X-Site-Id') || c.get('siteId') || 'default';
+    const projectId = readProjectIdHeader(c.req) || c.get('siteId') || 'default';
 
     // 1. Check user rate limit
     const userResult = await store.consume(`user:${userId}`, userLimit, windowMs);

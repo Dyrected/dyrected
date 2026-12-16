@@ -1,6 +1,6 @@
 ---
-title: Setting Up Your Cloud Site
-description: Create a Dyrected Cloud site, collect the credentials your Next.js install needs, and choose whether editors will use hosted or embedded admin.
+title: Setting Up Your Cloud Project
+description: Create a Dyrected Cloud project, collect the credentials your Next.js install needs, and choose whether editors will use hosted or embedded admin.
 runtime: cloud
 runtimeGroup: cloud-site-setup-nextjs
 runtimeNotes: Cloud-only preflight for Next.js projects that use Dyrected Cloud as the managed content backend.
@@ -8,7 +8,7 @@ runtimeNotes: Cloud-only preflight for Next.js projects that use Dyrected Cloud 
 
 Use this page when you already know the Next.js project will use Dyrected Cloud and you want the short Cloud-specific prep before running the full install flow.
 
-By the end, you should have one Dyrected Cloud site, the three values the install needs, and a clear answer to one practical question: will editors use hosted admin or your own `/admin` route?
+By the end, you should have one Dyrected Cloud project, the three values the install needs, and a clear answer to one practical question: will editors use hosted admin or your own `/admin` route?
 
 ## What this page is for
 
@@ -20,11 +20,13 @@ This page is only the Cloud-specific preflight for readers who already know they
 
 ## What to prepare before install
 
-Create the site in [app.dyrected.com](https://app.dyrected.com), then keep these three values together:
+Create the project in [app.dyrected.com](https://app.dyrected.com), then keep these three values together:
 
-- `Site ID`
-- `Site API key`
+- `Project ID`
+- `Project API key`
 - `Base URL`
+
+(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
 
 Those are the values the Next.js install flow will need when you wire the generated environment variables.
 
@@ -39,14 +41,14 @@ Both options use the same Cloud backend.
 
 ## Continue with the full setup
 
-Once you have the Cloud site and those three values, continue to [Installing Dyrected](/docs/guides/nextjs/installing-dyrected), which now covers the full Next.js setup flow.
+Once you have the Cloud project and those three values, continue to [Installing Dyrected](/docs/guides/nextjs/installing-dyrected), which now covers the full Next.js setup flow.
 
 ## Success check
 
 You are ready to continue when:
 
-- the site exists in Dyrected Cloud
-- you have the `Site ID`, `Site API key`, and `Base URL`
+- the project exists in Dyrected Cloud
+- you have the `Project ID`, `Project API key`, and `Base URL`
 - you know whether editors will use hosted admin or your own `/admin` route
 
 Once those are true, continue to [Installing Dyrected](/docs/guides/nextjs/installing-dyrected).

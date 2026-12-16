@@ -7,6 +7,7 @@ import type { AdminSchemas } from "../types/admin-components";
 import type { Block, Field } from "@dyrected/core";
 import { decodeTokenPayload, getAdminCollectionSlug, normalizeAdminUser, type AdminUser } from "./admin-auth";
 import { DyrectedContext, type DyrectedContextType } from "./dyrected-context";
+import { clearCachedUserPreferences } from "../hooks/use-preferences";
 
 function resolveBlock(block: Block, registry: Map<string, Block>): Block {
   return {
@@ -161,7 +162,29 @@ export function DyrectedProvider({
       undefined,
   );
 
+  const [tenantId, setTenantIdState] = useState<string | undefined>(
+    () =>
+      (typeof window !== "undefined"
+        ? localStorage.getItem("dyrected_tenant_id")
+        : null) || undefined,
+  );
+
   const queryClient = useQueryClient();
+
+  const setTenantId = useCallback(
+    (newTenantId: string | undefined) => {
+      setTenantIdState(newTenantId);
+      if (typeof window !== "undefined") {
+        if (newTenantId) {
+          localStorage.setItem("dyrected_tenant_id", newTenantId);
+        } else {
+          localStorage.removeItem("dyrected_tenant_id");
+        }
+      }
+      void queryClient.invalidateQueries();
+    },
+    [queryClient],
+  );
 
   const setSiteId = useCallback(
     (newSiteId: string | undefined) => {
@@ -200,13 +223,14 @@ export function DyrectedProvider({
       baseUrl,
       apiKey: apiKey || undefined,
       siteId: siteId || undefined,
+      tenantId: tenantId || undefined,
     });
     const tokenToUse = initialToken || storedToken;
     if (tokenToUse) {
       instance.setToken(tokenToUse);
     }
     return instance;
-  }, [apiKey, baseUrl, initialToken, siteId, storedToken]);
+  }, [apiKey, baseUrl, initialToken, siteId, storedToken, tenantId]);
 
   const authUserId =
     (user?.id as string | undefined) ??
@@ -301,6 +325,7 @@ export function DyrectedProvider({
     (nextClient?: DyrectedClient | null) => {
       localStorage.removeItem("dyrected_token");
       localStorage.removeItem("dyrected_admin_auth_collection");
+      clearCachedUserPreferences();
       try {
         document.cookie = "__dyrected_token=; path=/; max-age=0; SameSite=Lax";
         document.cookie = "dyrected_token=; path=/; max-age=0; SameSite=Lax";
@@ -629,9 +654,10 @@ export function DyrectedProvider({
     <DyrectedContext.Provider
       value={{
         client,
-        config: { baseUrl, apiKey, siteId, defaultTechStack },
+        config: { baseUrl, apiKey, siteId, tenantId, defaultTechStack },
         setAuth,
         setSiteId,
+        setTenantId,
         setToken,
         logout,
         isAuthenticated: !!baseUrl && !!apiKey,

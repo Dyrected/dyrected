@@ -738,7 +738,7 @@
     "id": "deployment-and-operations--plugins-and-extensions--multi-tenant--row-level",
     "relativePath": "deployment-and-operations/plugins-and-extensions/multi-tenant/row-level",
     "title": "Pattern 1: Row-Level Multi-Tenancy",
-    "description": "Configure workspace and team-level data isolation using collection access control rules and tenantId fields.",
+    "description": "Keep every tenant's records apart in one shared database, with admin.multiTenant stamping the owner on create and access rules scoping everything else.",
     "runtime": "self-hosted",
     "runtimeGroup": "",
     "runtimeNotes": "",
@@ -957,6 +957,36 @@
     "urlCurrent": "https://docs.dyrected.com/docs/editor-experience/audit-history",
     "urlCloud": "https://docs.dyrected.com/docs/cloud/editor-experience/audit-history",
     "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/editor-experience/audit-history",
+    "status": "classified"
+  },
+  {
+    "id": "editor-experience--calendar-view",
+    "relativePath": "editor-experience/calendar-view",
+    "title": "Calendar View",
+    "description": "See dated records on a month, week, or day grid, reschedule by dragging, and open any event to review it and run actions.",
+    "runtime": "variant",
+    "runtimeGroup": "",
+    "runtimeNotes": "",
+    "sectionPath": "editor-experience",
+    "sourceFile": "apps/docs/content/docs/editor-experience/calendar-view.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/editor-experience/calendar-view",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/editor-experience/calendar-view",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/editor-experience/calendar-view",
+    "status": "classified"
+  },
+  {
+    "id": "editor-experience--cards-view",
+    "relativePath": "editor-experience/cards-view",
+    "title": "Cards View",
+    "description": "Browse records as a gallery of cards with cover images — search, filter, group, and run quick actions from each card.",
+    "runtime": "variant",
+    "runtimeGroup": "",
+    "runtimeNotes": "",
+    "sectionPath": "editor-experience",
+    "sourceFile": "apps/docs/content/docs/editor-experience/cards-view.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/editor-experience/cards-view",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/editor-experience/cards-view",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/editor-experience/cards-view",
     "status": "classified"
   },
   {
@@ -1320,10 +1350,25 @@
     "status": "classified"
   },
   {
+    "id": "editor-experience--kanban-view",
+    "relativePath": "editor-experience/kanban-view",
+    "title": "Kanban View",
+    "description": "Move records through a pipeline by dragging cards between columns — each column is one status, and dropping a card saves the change.",
+    "runtime": "variant",
+    "runtimeGroup": "",
+    "runtimeNotes": "",
+    "sectionPath": "editor-experience",
+    "sourceFile": "apps/docs/content/docs/editor-experience/kanban-view.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/editor-experience/kanban-view",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/editor-experience/kanban-view",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/editor-experience/kanban-view",
+    "status": "classified"
+  },
+  {
     "id": "editor-experience--list-view",
     "relativePath": "editor-experience/list-view",
-    "title": "The Collection List",
-    "description": "The list page is where editors find, filter, and manage records — including selecting several at once to delete them in one step.",
+    "title": "Table View",
+    "description": "The table is where editors find, filter, and manage records — including selecting several at once to act on them in one step.",
     "runtime": "variant",
     "runtimeGroup": "",
     "runtimeNotes": "",
@@ -1575,6 +1620,21 @@
     "status": "classified"
   },
   {
+    "id": "editor-experience--role-menus",
+    "relativePath": "editor-experience/role-menus",
+    "title": "Role Menus",
+    "description": "Design the sidebar menu a role receives, enforce it so editors cannot add anything back, and preview it as that role.",
+    "runtime": "variant",
+    "runtimeGroup": "",
+    "runtimeNotes": "",
+    "sectionPath": "editor-experience",
+    "sourceFile": "apps/docs/content/docs/editor-experience/role-menus.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/editor-experience/role-menus",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/editor-experience/role-menus",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/editor-experience/role-menus",
+    "status": "classified"
+  },
+  {
     "id": "editor-experience--spreadsheet-view",
     "relativePath": "editor-experience/spreadsheet-view",
     "title": "Spreadsheet View",
@@ -1602,6 +1662,21 @@
     "urlCurrent": "https://docs.dyrected.com/docs/editor-experience/theme-hooks",
     "urlCloud": "https://docs.dyrected.com/docs/cloud/editor-experience/theme-hooks",
     "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/editor-experience/theme-hooks",
+    "status": "classified"
+  },
+  {
+    "id": "editor-experience--white-labeling",
+    "relativePath": "editor-experience/white-labeling",
+    "title": "White-Labeling",
+    "description": "Make the admin read as your product with one app name for the tab, sign-in screens, sidebar, emails and API docs, plus switches to hide the developer-facing parts.",
+    "runtime": "variant",
+    "runtimeGroup": "",
+    "runtimeNotes": "",
+    "sectionPath": "editor-experience",
+    "sourceFile": "apps/docs/content/docs/editor-experience/white-labeling.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/editor-experience/white-labeling",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/editor-experience/white-labeling",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/editor-experience/white-labeling",
     "status": "classified"
   },
   {
@@ -2447,8 +2522,8 @@
   {
     "id": "guides--ai-and-coding-agents--setting-up-your-cloud-site",
     "relativePath": "guides/ai-and-coding-agents/setting-up-your-cloud-site",
-    "title": "Setting Up Your Cloud Site",
-    "description": "Create a Dyrected Cloud site, collect the right credentials, and choose the right editor entry point before you connect an AI-built site.",
+    "title": "Setting Up Your Cloud Project",
+    "description": "Create a Dyrected Cloud project, collect the right credentials, and choose the right editor entry point before you connect an AI-built site.",
     "runtime": "cloud",
     "runtimeGroup": "cloud-site-setup-ai-builders",
     "runtimeNotes": "Cloud-only preflight for AI-builder projects that connect to Dyrected Cloud as the managed content backend.",
@@ -2612,8 +2687,8 @@
   {
     "id": "guides--nextjs--setting-up-your-cloud-site",
     "relativePath": "guides/nextjs/setting-up-your-cloud-site",
-    "title": "Setting Up Your Cloud Site",
-    "description": "Create a Dyrected Cloud site, collect the credentials your Next.js install needs, and choose whether editors will use hosted or embedded admin.",
+    "title": "Setting Up Your Cloud Project",
+    "description": "Create a Dyrected Cloud project, collect the credentials your Next.js install needs, and choose whether editors will use hosted or embedded admin.",
     "runtime": "cloud",
     "runtimeGroup": "cloud-site-setup-nextjs",
     "runtimeNotes": "Cloud-only preflight for Next.js projects that use Dyrected Cloud as the managed content backend.",
@@ -4227,6 +4302,21 @@
     "urlCurrent": "https://docs.dyrected.com/docs/troubleshooting/overview",
     "urlCloud": "https://docs.dyrected.com/docs/cloud/troubleshooting/overview",
     "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/troubleshooting/overview",
+    "status": "classified"
+  },
+  {
+    "id": "troubleshooting--upgrading-from-2-26",
+    "relativePath": "troubleshooting/upgrading-from-2-26",
+    "title": "Upgrading from 2.26",
+    "description": "What changed in the security and correctness release after 2.26, who it affects, and the exact change to make if a page, a client, or a sign-in flow stopped working.",
+    "runtime": "shared",
+    "runtimeGroup": "",
+    "runtimeNotes": "",
+    "sectionPath": "troubleshooting",
+    "sourceFile": "apps/docs/content/docs/troubleshooting/upgrading-from-2-26.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/troubleshooting/upgrading-from-2-26",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/troubleshooting/upgrading-from-2-26",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/troubleshooting/upgrading-from-2-26",
     "status": "classified"
   }
 ]

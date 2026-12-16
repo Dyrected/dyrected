@@ -1,3 +1,4 @@
+import { matchesWhere } from "./where-match.js";
 import type {
   HookRequestContext,
   Field,
@@ -41,6 +42,28 @@ export async function resolveBooleanAccess<
   return typeof result === "boolean" ? result : false;
 }
 
+/**
+ * How far a rule reaches when no single record is in hand, for example before
+ * listing the trash or emptying it.
+ *
+ * - `"all"`: the rule allows everyone it is asked about (a plain `true`, or no rule).
+ * - `"none"`: the rule refuses outright.
+ * - `"per-record"`: the rule is a query constraint such as a tenant filter. It
+ *   cannot be decided without a record, so the caller must check each record.
+ */
+export async function resolveAccessScope<
+  TDoc extends object = Record<string, unknown>,
+>(
+  config: DyrectedConfig,
+  access: AccessRule<TDoc> | undefined | null,
+  args: AccessArgs<TDoc>,
+): Promise<"all" | "none" | "per-record"> {
+  const result = await resolveAccess(config, access, args);
+  if (result === undefined) return "all";
+  if (typeof result === "boolean") return result ? "all" : "none";
+  return "per-record";
+}
+
 export async function matchesAccessConstraint(
   config: DyrectedConfig,
   collection: string,
@@ -65,7 +88,15 @@ export async function resolveCollectionAccess<
   collection: string,
   action: "read" | "create" | "update" | "delete",
   access: AccessRule<TDoc> | undefined | null,
-  args: AccessArgs<TDoc> & { id?: string },
+  args: AccessArgs<TDoc> & {
+    id?: string;
+    /**
+     * The record is in the trash, so it is no longer in its collection and a
+     * query constraint cannot be looked up in the database. Match the constraint
+     * against `doc` (its snapshot) in memory instead.
+     */
+    inTrash?: boolean;
+  },
 ): Promise<{ allowed: boolean; constraint?: Record<string, unknown> }> {
   const result = await resolveAccess(config, access, args);
   if (result === undefined) return { allowed: true };
@@ -73,6 +104,10 @@ export async function resolveCollectionAccess<
 
   if (action === "read" && !args.id) {
     return { allowed: true, constraint: result };
+  }
+
+  if (args.inTrash) {
+    return { allowed: matchesWhere(args.doc as Record<string, unknown> | undefined, result) };
   }
 
   if (!args.id) {
@@ -192,6 +227,35 @@ export async function applyFieldReadAccess(
   }
 
   return result;
+}
+
+/**
+ * Names of the top-level fields present in `before` that are missing from
+ * `after`. Used right after {@link applyFieldWriteAccess} to report which
+ * fields a caller sent but was not allowed to write.
+ */
+export function droppedFieldNames(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): string[] {
+  if (!before || typeof before !== "object") return [];
+  return Object.keys(before).filter((key) => !(key in (after ?? {})));
+}
+
+/**
+ * Tells the caller which fields of their request were ignored because field
+ * access did not let them write them, via the `x-dyrected-ignored-fields`
+ * header (a comma-separated list). Sends nothing when no field was dropped.
+ *
+ * A header, not a body property, so a document is never polluted and a field
+ * that happens to be called `ignoredFields` cannot clash with it.
+ */
+export function setIgnoredFieldsHeader(
+  c: { header: (name: string, value: string) => void },
+  names: string[],
+): void {
+  if (names.length === 0) return;
+  c.header("x-dyrected-ignored-fields", names.join(","));
 }
 
 export async function applyFieldWriteAccess(

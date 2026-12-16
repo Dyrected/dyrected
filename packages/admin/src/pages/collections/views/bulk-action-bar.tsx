@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Loader2, X } from "lucide-react"
+import { Loader2, TriangleAlert, X } from "lucide-react"
 
 import { Button } from "../../../components/ui/button"
 import { Separator } from "../../../components/ui/separator"
@@ -15,13 +15,18 @@ interface BulkActionBarProps {
   /** Returns true while this action × selection is executing. */
   isRunning?: (action: SerializedAction, ids: string[]) => boolean
   onClearSelection: () => void
+  /**
+   * A caution shown beside the selection count, for example that some selected
+   * records belong to another tenant. Plain text; omit when there is none.
+   */
+  notice?: string
 }
 
 /**
  * Floating bar shown at the bottom while rows are selected.
  * Runs `bulk`-type actions against the whole selection.
  */
-export function BulkActionBar({ actions, selectedIds, onRun, isRunning, onClearSelection }: BulkActionBarProps) {
+export function BulkActionBar({ actions, selectedIds, onRun, isRunning, onClearSelection, notice }: BulkActionBarProps) {
   const bulkActions = actions.filter((action) => (action.type ?? "row") === "bulk")
 
   if (!selectedIds.length) {
@@ -33,6 +38,12 @@ export function BulkActionBar({ actions, selectedIds, onRun, isRunning, onClearS
       <p className="dy-whitespace-nowrap dy-text-xs dy-font-medium dy-tabular-nums">
         {selectedIds.length} selected
       </p>
+      {notice && (
+        <p role="status" className="dy-flex dy-items-center dy-gap-1 dy-text-xs dy-font-medium dy-text-amber-600 dark:dy-text-amber-400">
+          <TriangleAlert className="dy-h-3.5 dy-w-3.5 dy-shrink-0" aria-hidden />
+          {notice}
+        </p>
+      )}
       <Separator orientation="vertical" className="data-[orientation=vertical]:dy-h-5" />
       <div className="dy-flex dy-items-center dy-gap-1.5">
         {bulkActions.length ? (

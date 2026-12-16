@@ -29,11 +29,11 @@ import type { DyrectedSchema } from "./dyrected-types";
 export const client = createClient<DyrectedSchema>({
   baseUrl: process.env.DYRECTED_URL!,
   apiKey: process.env.DYRECTED_API_KEY,
-  siteId: process.env.DYRECTED_SITE_ID,
+  projectId: process.env.DYRECTED_PROJECT_ID,
 });
 ```
 
-If you already generated `dyrected-types.ts`, use `DyrectedSchema` directly instead of manually inferring the same contract again.
+`siteId` and `DYRECTED_SITE_ID` are still accepted as aliases for `projectId` and `DYRECTED_PROJECT_ID`. If you already generated `dyrected-types.ts`, use `DyrectedSchema` directly instead of manually inferring the same contract again.
 
 ## Read content
 

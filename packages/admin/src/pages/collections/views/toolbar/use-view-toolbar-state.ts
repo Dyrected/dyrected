@@ -2,6 +2,8 @@ import * as React from "react"
 import { useSearchParams } from "react-router-dom"
 import type { ColumnFiltersState } from "@tanstack/react-table"
 
+import { useDyrected } from "../../../../providers/dyrected-context"
+import { resolveTenantUi } from "../../../../lib/multi-tenant"
 import { buildServerWhere } from "../build-server-where"
 import { resolveViewFilter } from "../resolve-view-filter"
 import { loadToolbarState, persistToolbarState } from "../toolbar-persistence"
@@ -26,6 +28,22 @@ export interface UseViewToolbarStateOptions {
   onFilterChange?: () => void
 }
 
+/**
+ * Tenant scoping for cross-tenant roles on a tenant-scoped collection
+ * (`admin.multiTenant`). Present only when it applies: the collection declares
+ * the tenant field, the user holds a cross-tenant role, and a tenant is
+ * selected.
+ */
+export interface TenantScope {
+  /** Tenant field the view is filtered on. */
+  field: string
+  /** The tenant selected in the switcher. */
+  tenant: string
+  /** True when the user asked to see every tenant, not just the selected one. */
+  allTenants: boolean
+  setAllTenants: (all: boolean) => void
+}
+
 export interface ViewToolbarState {
   columnFilters: ColumnFiltersState
   setColumnFilters: (
@@ -39,6 +57,8 @@ export interface ViewToolbarState {
   serverWhere: Record<string, any> | undefined
   /** True when the user has narrowed the view with search or filters. */
   isNarrowed: boolean
+  /** Tenant filter for cross-tenant roles, or `null` when it does not apply. */
+  tenantScope: TenantScope | null
 }
 
 function parseFilters(raw: string | null): ColumnFiltersState {
@@ -72,6 +92,7 @@ export function useViewToolbarState({
   const stateKey = getToolbarStateKey(slug, viewSlug, variant)
   const legacyStateKey = getLegacyToolbarStateKey(slug, viewSlug, variant)
   const [searchParams, setSearchParams] = useSearchParams()
+  const { schemas, user, config } = useDyrected()
 
   const urlFilters = searchParams.get("filters")
   const urlSearch = searchParams.get("search") ?? ""
@@ -160,17 +181,57 @@ export function useViewToolbarState({
     persistToolbarState(stateKey, { columnFilters, joinOperator })
   }, [search, columnFilters, joinOperator, setSearchParams, stateKey])
 
-  const serverWhere = React.useMemo(
+  // Cross-tenant roles see the selected tenant by default, with an "All
+  // tenants" choice kept in the URL like the other toolbar state.
+  const tenantField = React.useMemo(
     () =>
-      buildServerWhere({
-        baseFilter: resolveViewFilter(baseFilter),
-        columnFilters,
-        search: foldSearchIntoWhere ? search : undefined,
-        schema,
-        joinOperator,
-      }),
-    [baseFilter, columnFilters, search, foldSearchIntoWhere, schema, joinOperator],
+      resolveTenantUi(
+        schemas?.admin,
+        (schema as { fields?: Array<{ name?: string }> } | undefined)?.fields,
+        user,
+      ),
+    [schemas?.admin, schema, user],
   )
+  const selectedTenant = config?.tenantId
+  const scopeApplies = Boolean(tenantField?.crossTenant && selectedTenant)
+  const allTenants = searchParams.get("tenant") === "all"
+
+  const setAllTenants = React.useCallback(
+    (all: boolean) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (all) next.set("tenant", "all")
+          else next.delete("tenant")
+          return next.toString() === prev.toString() ? prev : next
+        },
+        { replace: true },
+      )
+      onFilterChangeRef.current?.()
+    },
+    [setSearchParams],
+  )
+
+  const tenantScope = React.useMemo<TenantScope | null>(
+    () =>
+      scopeApplies && tenantField && selectedTenant
+        ? { field: tenantField.tenantField, tenant: selectedTenant, allTenants, setAllTenants }
+        : null,
+    [scopeApplies, tenantField, selectedTenant, allTenants, setAllTenants],
+  )
+
+  const serverWhere = React.useMemo(() => {
+    const where = buildServerWhere({
+      baseFilter: resolveViewFilter(baseFilter),
+      columnFilters,
+      search: foldSearchIntoWhere ? search : undefined,
+      schema,
+      joinOperator,
+    })
+    if (!tenantScope || tenantScope.allTenants) return where
+    const inTenant = { [tenantScope.field]: { equals: tenantScope.tenant } }
+    return where ? { AND: [where, inTenant] } : inTenant
+  }, [baseFilter, columnFilters, search, foldSearchIntoWhere, schema, joinOperator, tenantScope])
 
   return {
     columnFilters,
@@ -181,5 +242,6 @@ export function useViewToolbarState({
     setSearch,
     serverWhere,
     isNarrowed: columnFilters.length > 0 || Boolean(search),
+    tenantScope,
   }
 }

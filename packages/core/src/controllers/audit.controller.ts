@@ -11,6 +11,7 @@ import {
   toHookRequestContext,
 } from "../utils/access-control.js";
 import { mergeDynamicConfig } from "../utils/block-references.js";
+import { resolveAuthorizedSiteId } from "../utils/tenant.js";
 
 type AuditQuery = {
   limit: number;
@@ -139,7 +140,10 @@ export class AuditController {
       collections.set(collection.slug, collection);
     }
 
-    const siteId = c.req.header("X-Site-Id") || c.get("siteId");
+    // Validate the site against the signed-in user's site list (and the
+    // `projectAssignment` policy) before it reaches `onSchemaFetch`, so a restricted
+    // user cannot read another site's dynamic collection definitions.
+    const siteId = resolveAuthorizedSiteId(c);
     if (config.onSchemaFetch && siteId) {
       const requestConfig = mergeDynamicConfig(
         config,

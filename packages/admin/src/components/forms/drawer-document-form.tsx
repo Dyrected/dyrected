@@ -1,6 +1,7 @@
 import * as React from "react"
 import type { FormShell } from "@dyrected/core"
 import { useDyrected } from "../../providers/dyrected-context"
+import { applyTenantFieldPolicy, resolveTenantUi } from "../../lib/multi-tenant"
 import {
   AdminComponentErrorBoundary,
   AdminComponentFallback,
@@ -53,11 +54,18 @@ export function DrawerDocumentForm({
   submitLabel,
   onSubmit,
 }: DrawerDocumentFormProps) {
-  const { components, user } = useDyrected()
+  const { components, user, schemas } = useDyrected()
   const mode = documentId ? "edit" : "create"
   const formEngineRef = React.useRef<FormEngineHandle | null>(null)
   const viaSubmitRef = React.useRef(false)
   const [useDefaultForm, setUseDefaultForm] = React.useState(false)
+
+  // The server fills in the tenant field (`admin.multiTenant`): hide it on
+  // create and lock it on edit for people confined to one tenant.
+  const formFields = React.useMemo(
+    () => applyTenantFieldPolicy(schema.fields, resolveTenantUi(schemas?.admin, schema.fields, user), !!documentId),
+    [schema.fields, schemas?.admin, user, documentId],
+  )
 
   const resolved = React.useMemo(
     () => resolveFormComponent(schema.admin?.components, mode, "drawer"),
@@ -146,7 +154,7 @@ export function DrawerDocumentForm({
       <FormEngine
         ref={formEngineRef}
         collection={collection}
-        fields={schema.fields}
+        fields={formFields}
         defaultValues={defaultValues}
         documentId={documentId}
         onSubmit={handleSubmit}

@@ -49,7 +49,20 @@ export function buildSchemaShape(fields: FieldSchema[], isEdit: boolean = false)
     }
 
     if (field.type === "array" && field.fields) {
-      validator = z.array(z.object(buildSchemaShape(field.fields, isEdit)))
+      let rows = z.array(z.object(buildSchemaShape(field.fields, isEdit)))
+      if (typeof field.minRows === "number" && field.minRows > 0) {
+        rows = rows.min(
+          field.minRows,
+          `${label} needs at least ${field.minRows} ${field.minRows === 1 ? "row" : "rows"}`,
+        )
+      }
+      if (typeof field.maxRows === "number" && field.maxRows >= 0) {
+        rows = rows.max(
+          field.maxRows,
+          `${label} allows at most ${field.maxRows} ${field.maxRows === 1 ? "row" : "rows"}`,
+        )
+      }
+      validator = rows
       if (!field.required) validator = validator.nullable().optional()
       shape[name] = validator
       return

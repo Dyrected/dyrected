@@ -1,5 +1,95 @@
 # @dyrected/nuxt
 
+## 2.26.0
+
+### Patch Changes
+
+- Updated dependencies [4f0c3e6]
+  - @dyrected/core@2.26.0
+  - @dyrected/admin@2.26.0
+  - @dyrected/sdk@2.26.0
+  - @dyrected/vue@2.26.0
+
+## 2.25.0
+
+### Minor Changes
+
+- d5ce626: White-label the admin and enforce role menus.
+
+  **Behaviour changes to know about**
+
+  - The admin no longer adds `- Dyrected` to the browser tab title. The suffix is now `meta.titleSuffix` if set, otherwise `- <app name>`, otherwise nothing. Projects that set `titleSuffix` or `branding.logoText` see no change.
+  - Transactional emails, the API docs page, the OpenAPI title and the AI assistant no longer name "Dyrected" when no app name is configured. Set `admin.branding.appName` to name your product.
+  - Cached navigation preferences are now kept per signed-in user and cleared on sign-out. Previously one user's layout could appear for the next user on the same browser, including items they should not see.
+  - A `null` response from the preferences endpoint now resets to the default instead of keeping a stale local copy.
+
+  **New**
+
+  - `admin.branding.appName`, `logoDark`, `logoAlt`, `hidePoweredBy`; `admin.features.systemInfo` / `setupPrompt`; `admin.links.docs`; `admin.strings` for sign-in and storage copy. New helpers `resolveAppName`, `resolveTitleSuffix` and `resolveAdminString` in `@dyrected/core`.
+  - Sign-in, first-user and single sign-on screens show the configured logo and app name, and the title and favicon apply before login.
+  - Role menus: administrators can design and enforce the sidebar for a role (`admin:navigation-policy`, role scope), and preview any role with `GET /api/admin/navigation?asRole=<role>` (`client.getNavigation({ asRole, raw })`). Menus only narrow `access`, never grant it. Personal layouts cannot add items to an enforced menu.
+  - "Role Default" now takes effect: the sidebar reads personal, then role, then global, and publishing a role or global default strips the publisher's pins and own items.
+  - `silent` option for `@dyrected/nuxt` to skip the dev-server URL banner.
+  - The version lookup only runs for administrators when `features.systemInfo` is on.
+
+### Patch Changes
+
+- Updated dependencies [d5ce626]
+  - @dyrected/core@2.25.0
+  - @dyrected/admin@2.25.0
+  - @dyrected/sdk@2.25.0
+  - @dyrected/vue@2.25.0
+
+## 2.24.3
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [e10cada]
+  - @dyrected/admin@2.24.3
+  - @dyrected/vue@2.24.3
+  - @dyrected/core@2.24.3
+  - @dyrected/sdk@2.24.3
+
+## 2.24.2
+
+### Patch Changes
+
+- Updated dependencies [26cbfb7]
+- Updated dependencies [584b404]
+  - @dyrected/admin@2.24.2
+  - @dyrected/vue@2.24.2
+  - @dyrected/core@2.24.2
+  - @dyrected/sdk@2.24.2
+
+## 2.24.1
+
+### Patch Changes
+
+- 8585473: Production Nuxt builds no longer return a 500 on `/admin` with `ERR_MODULE_NOT_FOUND` for `react-router/dist/development/dom-export.mjs`.
+
+  **What was wrong**
+
+  `@dyrected/admin` lists `react-router-dom` as a peer dependency, so a server install decides which copy of it you get. On a server with no lockfile (for example when you deploy only one app out of a monorepo), Nitro could leave `react-router` as an external import and then not copy its files into `.output/server/node_modules`. The server started, then failed on the first request to any Admin route. Local builds with a lockfile bundled the router and never showed the problem.
+
+  **What changed**
+
+  `@dyrected/nuxt` now tells Nitro to bundle `react-router` and `react-router-dom` into the server build, so the result no longer depends on how your server lays out `node_modules`. You can remove this workaround from `nuxt.config.ts` if you added it:
+
+  ```ts
+  nitro: {
+    externals: { inline: [/^react-router(-dom)?($|\/)/] },
+  }
+  ```
+
+  Rules you already have in `nitro.externals.inline` are kept.
+
+- Updated dependencies [0f6cd54]
+  - @dyrected/core@2.24.1
+  - @dyrected/admin@2.24.1
+  - @dyrected/sdk@2.24.1
+  - @dyrected/vue@2.24.1
+
 ## 2.24.0
 
 ### Patch Changes

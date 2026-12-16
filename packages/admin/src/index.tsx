@@ -47,9 +47,11 @@ import { MediaPage } from "./pages/media/media-page";
 import { GlobalDetailPage } from "./pages/globals/detail-page";
 import { GlobalEditorPage } from "./pages/globals/editor-page";
 import { SetupPromptUI } from "./pages/setup/setup-prompt";
+import { useAdminFeatures } from "./hooks/use-admin-features";
 import { ErrorBoundary } from "./components/error-boundary";
 import { DocumentMeta } from "./components/document-meta";
 import { AuthGate } from "./components/auth/auth-gate";
+import { BrandingProvider } from "./components/layout/branding-provider";
 import { AdminSplash } from "./components/layout/admin-splash";
 import { AdminNotFound, AdminNotFoundSkeleton } from "./components/layout/admin-not-found";
 import { Toaster } from "./components/ui/sonner";
@@ -57,6 +59,7 @@ import { AdminThemeProvider, AdminThemedRoot } from "./hooks/admin-theme-provide
 import type { AdminThemePreference, ResolvedAdminTheme } from "./hooks/admin-theme";
 import { AdminBridgeProvider } from "./providers/admin-bridge-provider";
 import { cn } from "./lib/utils";
+import { ReadAccessGuard } from "./components/auth/read-access-guard";
 import { createAdminThemeController, type AdminThemeController } from "./controllers/theme";
 
 export type {
@@ -125,6 +128,8 @@ export {
   isExternalMedia,
   resolveActiveMediaCollection,
 } from "./lib/media-utils";
+export { InfoHint, type InfoHintItem, type InfoHintProps } from "./components/ui/info-hint";
+export { InlineMarkdown } from "./lib/inline-markdown";
 export {
   DyrectedMedia,
   isMediaValue,
@@ -310,6 +315,9 @@ function CollectionRoute() {
 
 function SetupPage() {
   const { config } = useDyrected();
+  const { setupPageVisible } = useAdminFeatures();
+  // The host switched off everything this page shows; send editors home instead of an empty page.
+  if (!setupPageVisible) return <Navigate to="/" replace />;
   return <SetupPromptUI config={config} />;
 }
 
@@ -348,14 +356,17 @@ function RootLandingRoute() {
 
 function AdminRoutes({ onNavigate, isEmbedded = false }: { onNavigate?: (path: string) => void, isEmbedded?: boolean }) {
   return (
+    // The brand colours wrap the sign-in screens as well as the admin itself.
+    <BrandingProvider>
+    <DocumentMeta />
     <AuthGate>
       <AdminShell isEmbedded={isEmbedded}>
         <NavigationSync onNavigate={onNavigate} />
-        <DocumentMeta />
         <ErrorBoundary>
           <Routes>
             <Route path="/" element={<RootLandingRoute />} />
             <Route path="/trash" element={<GlobalTrashPage />} />
+            <Route element={<ReadAccessGuard kind="collections" />}>
             <Route path="/collections/:slug" element={<CollectionRoute />} />
             <Route path="/collections/:slug/views/:viewSlug" element={<OperationalViewRoute />} />
             <Route path="/collections/:slug/trash" element={<CollectionTrashPage />} />
@@ -363,8 +374,11 @@ function AdminRoutes({ onNavigate, isEmbedded = false }: { onNavigate?: (path: s
             <Route path="/collections/:slug/new" element={<EditEntryPage />} />
             <Route path="/collections/:slug/edit/:id" element={<LegacyCollectionEditRedirect />} />
             <Route path="/collections/:slug/:id/edit" element={<EditEntryPage />} />
+            </Route>
+            <Route element={<ReadAccessGuard kind="globals" />}>
             <Route path="/globals/:slug" element={<GlobalDetailPage />} />
             <Route path="/globals/:slug/edit" element={<GlobalEditorPage />} />
+            </Route>
             <Route path="/setup" element={<SetupPage />} />
             {/* Custom Admin Pages under reserved /pages prefix */}
             <Route path="/pages/:slug/*" element={<CustomPageRoute />} />
@@ -377,6 +391,7 @@ function AdminRoutes({ onNavigate, isEmbedded = false }: { onNavigate?: (path: s
         </ErrorBoundary>
       </AdminShell>
     </AuthGate>
+    </BrandingProvider>
   );
 }
 
@@ -396,7 +411,9 @@ export interface AdminUIProps {
    * Defaults to `"/dyrected"` (same-origin).
    */
   baseUrl?: string;
-  /** Site ID for multi-tenant deployments. Omit for single-site setups. */
+  /** Project ID for multi-tenant deployments. Omit for single-project setups. */
+  projectId?: string;
+  /** Alias for `projectId`. When both are set, `projectId` wins. */
   siteId?: string;
   /**
    * Called whenever the internal admin route changes.
@@ -449,6 +466,7 @@ export interface AdminUIProps {
 export function AdminUI({
   apiKey,
   baseUrl = "/dyrected",
+  projectId,
   siteId,
   onNavigate,
   isEmbedded,
@@ -498,7 +516,7 @@ export function AdminUI({
     <div className="dy-admin-ui dy-h-full">
       <ErrorBoundary>
         <QueryProvider>
-          <DyrectedProvider apiKey={apiKey} baseUrl={baseUrl} siteId={siteId} components={components} warnUnusedComponents={warnUnusedComponents} initialToken={initialToken} defaultTechStack={defaultTechStack}>
+          <DyrectedProvider apiKey={apiKey} baseUrl={baseUrl} siteId={projectId ?? siteId} components={components} warnUnusedComponents={warnUnusedComponents} initialToken={initialToken} defaultTechStack={defaultTechStack}>
             <AdminThemeProvider controller={activeThemeController}>
               <AdminThemedRoot>
                 <HashRouter>
@@ -550,7 +568,9 @@ export interface AdminStandaloneProps {
   apiKey: string;
   /** Base URL of the Dyrected backend API. */
   baseUrl: string;
-  /** Site ID for multi-tenant deployments. */
+  /** Project ID for multi-tenant deployments. */
+  projectId?: string;
+  /** Alias for `projectId`. When both are set, `projectId` wins. */
   siteId?: string;
   /** Optional externally controlled admin theme controller. */
   themeController?: AdminThemeController;
@@ -570,6 +590,7 @@ export interface AdminStandaloneProps {
 export function AdminStandalone({
   apiKey,
   baseUrl,
+  projectId,
   siteId,
   themeController,
   theme,
@@ -608,7 +629,7 @@ export function AdminStandalone({
   return (
     <div className="dy-admin-ui dy-h-full">
       <QueryProvider>
-        <DyrectedProvider apiKey={apiKey} baseUrl={baseUrl} siteId={siteId}>
+        <DyrectedProvider apiKey={apiKey} baseUrl={baseUrl} siteId={projectId ?? siteId}>
           <AdminThemeProvider controller={activeThemeController}>
             <AdminThemedRoot>
               <MemoryRouter>
