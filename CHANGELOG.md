@@ -2,6 +2,20 @@
 
 All notable changes to the Dyrected platform are documented in this file.
 
+## v2.27.1
+
+- Add `webpackIgnore` and `turbopackIgnore` magic comments to the dynamic `import(objectUrl)` in `loadRemoteComponents` so Next.js 16 Turbopack and Webpack builds do not try to statically resolve the runtime Blob URL.
+  - @dyrected/core@2.27.1
+  - @dyrected/sdk@2.27.1 (`@dyrected/admin`)
+
+- @dyrected/core@2.27.1
+
+- @dyrected/sdk@2.27.1 (`dyrected`, `@dyrected/next`)
+
+- @dyrected/react@2.27.1 (`@dyrected/next`)
+
+---
+
 ## v2.27.0
 
 - Add `admin.multiTenant`, so the server owns who a record belongs to in a row-level multi-tenant app.

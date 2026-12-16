@@ -1,5 +1,13 @@
 # @dyrected/admin
 
+## 2.27.1
+
+### Patch Changes
+
+- 66cf6c2: Add `webpackIgnore` and `turbopackIgnore` magic comments to the dynamic `import(objectUrl)` in `loadRemoteComponents` so Next.js 16 Turbopack and Webpack builds do not try to statically resolve the runtime Blob URL.
+  - @dyrected/core@2.27.1
+  - @dyrected/sdk@2.27.1
+
 ## 2.27.0
 
 ### Minor Changes

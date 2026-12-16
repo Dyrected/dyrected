@@ -1,5 +1,11 @@
 # @dyrected/db-mongodb
 
+## 2.27.1
+
+### Patch Changes
+
+- @dyrected/core@2.27.1
+
 ## 2.27.0
 
 ### Minor Changes

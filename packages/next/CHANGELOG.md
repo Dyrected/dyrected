@@ -1,5 +1,13 @@
 # @dyrected/next
 
+## 2.27.1
+
+### Patch Changes
+
+- @dyrected/react@2.27.1
+- @dyrected/core@2.27.1
+- @dyrected/sdk@2.27.1
+
 ## 2.27.0
 
 ### Minor Changes

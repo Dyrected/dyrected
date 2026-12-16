@@ -1,5 +1,14 @@
 # @dyrected/react
 
+## 2.27.1
+
+### Patch Changes
+
+- Updated dependencies [66cf6c2]
+  - @dyrected/admin@2.27.1
+  - @dyrected/core@2.27.1
+  - @dyrected/sdk@2.27.1
+
 ## 2.27.0
 
 ### Minor Changes

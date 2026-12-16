@@ -1,5 +1,18 @@
 # example-creator-next
 
+## 0.1.61
+
+### Patch Changes
+
+- Updated dependencies [66cf6c2]
+  - @dyrected/admin@2.27.1
+  - @dyrected/react@2.27.1
+  - @dyrected/next@2.27.1
+  - @dyrected/core@2.27.1
+  - @dyrected/db-postgres@2.27.1
+  - @dyrected/sdk@2.27.1
+  - @dyrected/storage-cloudinary@2.27.1
+
 ## 0.1.60
 
 ### Patch Changes

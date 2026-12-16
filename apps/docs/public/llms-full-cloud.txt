@@ -31443,6 +31443,20 @@ Canonical URL: https://docs.dyrected.com/docs/cloud/start-here/changelog
 
 Release notes and version history across all Dyrected packages.
 
+## v2.27.1
+
+- Add `webpackIgnore` and `turbopackIgnore` magic comments to the dynamic `import(objectUrl)` in `loadRemoteComponents` so Next.js 16 Turbopack and Webpack builds do not try to statically resolve the runtime Blob URL.
+  - @dyrected/core@2.27.1
+  - @dyrected/sdk@2.27.1 (`@dyrected/admin`)
+
+- @dyrected/core@2.27.1
+
+- @dyrected/sdk@2.27.1 (`dyrected`, `@dyrected/next`)
+
+- @dyrected/react@2.27.1 (`@dyrected/next`)
+
+---
+
 ## v2.27.0
 
 - Add `admin.multiTenant`, so the server owns who a record belongs to in a row-level multi-tenant app.
@@ -32543,18 +32557,6 @@ Release notes and version history across all Dyrected packages.
   - **Knowledge & Documentation Runtime**:
     - Added runtime-aware documentation manifest generator in `@dyrected/knowledge`.
     - Synchronized OpenAPI endpoints, recipes, and LLM reference indexes.
-
----
-
-## v2.7.1
-
-- - Scoped split-pane edit page width calculation exclusively to desktop screen breakpoints, preventing form compression on mobile viewports
-  - Replaced zero-based index array warnings with human-readable collection and field slug names in CLI `sync:schema` outputs
-  - Added direct documentation links to CLI schema sync warning messages and core config validation outputs
-  - Added comprehensive built-in Jexl helper utility functions (`slugify`, `lower`, `upper`, `trim`, `capitalize`, `truncate`, `readingTime`, `wordCount`, `replace`, `startsWith`, `endsWith`, `now`, `today`, `formatDate`, `addDays`, `diffDays`, `isPast`, `isFuture`, `includes`, `join`, `first`, `last`, `compact`, `unique`, `length`, `round`, `clamp`, `default`, `coalesce`, `isEmpty`, `get`) across `@dyrected/core`, `@dyrected/admin`, and CLI declarative validation (`@dyrected/admin`, `dyrected`, `@dyrected/core`)
-
-- - Isolated server observability and logger runtime dependencies under `@dyrected/core/server` to prevent Node core modules (`fs`, `worker_threads`, `stream`) and Pino from leaking into frontend client bundles.
-  - Added browser fallback module configurations for Next.js (`withDyrected`) and Nuxt module Vite build hooks to ensure clean client component compilation across Turbopack and Vite. (`@dyrected/core`, `@dyrected/next`, `@dyrected/nuxt`)
 
 ---
 
