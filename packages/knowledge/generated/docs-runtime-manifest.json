@@ -180,6 +180,21 @@
     "status": "classified"
   },
   {
+    "id": "deliver-content--server-api",
+    "relativePath": "deliver-content/server-api",
+    "title": "Server API",
+    "description": "Read and write content from your own server code, without sending HTTP requests to yourself.",
+    "runtime": "shared",
+    "runtimeGroup": "",
+    "runtimeNotes": "",
+    "sectionPath": "deliver-content",
+    "sourceFile": "apps/docs/content/docs/deliver-content/server-api.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/deliver-content/server-api",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/deliver-content/server-api",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deliver-content/server-api",
+    "status": "classified"
+  },
+  {
     "id": "deployment-and-operations--authentication--__api-key-strategy",
     "relativePath": "deployment-and-operations/authentication/__api-key-strategy",
     "title": "API Key Strategy",

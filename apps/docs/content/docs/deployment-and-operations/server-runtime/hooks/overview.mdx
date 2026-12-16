@@ -785,6 +785,12 @@ export interface HookRequestContext {
   headers: Record<string, string>;
   /** The raw Web Standard `Request` object. Useful for streaming or advanced header inspection. */
   raw?: Request;
+  /**
+   * `"local"` when the call came from server code through `createServerClient`
+   * rather than over HTTP: there are no headers or query string to read. Absent
+   * for HTTP requests.
+   */
+  source?: "local";
 }
 ```
 
@@ -793,4 +799,5 @@ export interface HookRequestContext {
 | <code>query</code> (required) | Parsed URL query-string parameters, e.g. &#96;&#123; page: '2', search: 'hello' &#125;&#96;. |
 | <code>headers</code> (required) | Incoming HTTP headers, lowercased. |
 | <code>raw</code> (optional) | The raw Web Standard &#96;Request&#96; object. Useful for streaming or advanced header inspection. |
+| <code>source</code> (optional) | &#96;"local"&#96; when the call came from server code through &#96;createServerClient&#96; rather than over HTTP: there are no headers or query string to read. Absent for HTTP requests. |
 {/* GENERATED:REFERENCE-HOOKS:END */}
