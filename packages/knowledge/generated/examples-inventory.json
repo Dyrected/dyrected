@@ -100,6 +100,13 @@
   {
     "id": "/deliver-content/displaying-content/overview#example-7",
     "page": "/deliver-content/displaying-content/overview",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deliver-content/displaying-content/overview#example-8",
+    "page": "/deliver-content/displaying-content/overview",
     "language": "vue",
     "classification": "syntax-checked",
     "validation": "Inventoried vue example"

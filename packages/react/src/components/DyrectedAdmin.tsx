@@ -1,3 +1,5 @@
+"use client";
+
 import { AdminUI, type AdminUIProps } from '@dyrected/admin';
 import '@dyrected/admin/styles';
 

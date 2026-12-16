@@ -439,7 +439,7 @@ A [rich text](https://docs.dyrected.com/docs/cloud/model-content/fields/rich-tex
 <DyrectedRichText content={post.body} className="prose" />;
 ```
 
-Because the value is HTML authored through the admin panel, render content you trust — and sanitize it upstream if untrusted users can edit it.
+Dyrected cleans the HTML when a document is saved, so scripts and event handlers never reach this component. See [Safe by default](https://docs.dyrected.com/docs/cloud/model-content/fields/rich-text#safe-by-default).
 
 ## Blocks
 
@@ -454,6 +454,38 @@ A [blocks](https://docs.dyrected.com/docs/cloud/model-content/fields/blocks) fie
 ```
 
 `Blocks` renders each item in order and scopes it for live-preview click-to-edit. The `path` prop defaults to `"body"`; set it to match the field's name if your blocks live under a different key.
+
+## Using them in Server Components
+
+In the Next.js App Router, pages are Server Components by default, and they can't load code that uses React state or context. The main `@dyrected/react` and `@dyrected/next` entries also include hooks like `useLivePreview` and providers, which only work in the browser.
+
+So in a Server Component, import the rendering components from the `/render` entry instead. It holds only the pieces that turn content into markup, and it keeps the rest out of your page's bundle:
+
+```tsx
+// app/blog/[slug]/page.tsx — a Server Component
+
+
+
+export default async function Post({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const post = await getPost(slug); // however you fetch it with the SDK
+  return (
+    <article>
+      <DyrectedImage media={post.coverImage} alt="" />
+      <DyrectedRichText content={post.body} />
+      <Blocks items={post.blocks} components={{ hero: Hero }} />
+    </article>
+  );
+}
+```
+
+Hooks and providers stay where they were. Import `useLivePreview`, `useDyrected` and `DyrectedProvider` from `@dyrected/react` (or `@dyrected/next`) inside a file that starts with `"use client"`.
+
+<Callout>
+Nuxt and Vue don't need this. Their components render the same way on the server and in the browser, so there is no separate entry to remember.
+</Callout>
+
+Not sure which entry you're using? If you see "`createContext` only works in Client Components" or "You're importing a component that needs `useState`" in a Server Component, switch that import to `/render`.
 
 ## Which package exports what
 
