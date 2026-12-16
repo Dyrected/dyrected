@@ -411,7 +411,9 @@ export interface AdminUIProps {
    * Defaults to `"/dyrected"` (same-origin).
    */
   baseUrl?: string;
-  /** Site ID for multi-tenant deployments. Omit for single-site setups. */
+  /** Project ID for multi-tenant deployments. Omit for single-project setups. */
+  projectId?: string;
+  /** Alias for `projectId`. When both are set, `projectId` wins. */
   siteId?: string;
   /**
    * Called whenever the internal admin route changes.
@@ -464,6 +466,7 @@ export interface AdminUIProps {
 export function AdminUI({
   apiKey,
   baseUrl = "/dyrected",
+  projectId,
   siteId,
   onNavigate,
   isEmbedded,
@@ -513,7 +516,7 @@ export function AdminUI({
     <div className="dy-admin-ui dy-h-full">
       <ErrorBoundary>
         <QueryProvider>
-          <DyrectedProvider apiKey={apiKey} baseUrl={baseUrl} siteId={siteId} components={components} warnUnusedComponents={warnUnusedComponents} initialToken={initialToken} defaultTechStack={defaultTechStack}>
+          <DyrectedProvider apiKey={apiKey} baseUrl={baseUrl} siteId={projectId ?? siteId} components={components} warnUnusedComponents={warnUnusedComponents} initialToken={initialToken} defaultTechStack={defaultTechStack}>
             <AdminThemeProvider controller={activeThemeController}>
               <AdminThemedRoot>
                 <HashRouter>
@@ -565,7 +568,9 @@ export interface AdminStandaloneProps {
   apiKey: string;
   /** Base URL of the Dyrected backend API. */
   baseUrl: string;
-  /** Site ID for multi-tenant deployments. */
+  /** Project ID for multi-tenant deployments. */
+  projectId?: string;
+  /** Alias for `projectId`. When both are set, `projectId` wins. */
   siteId?: string;
   /** Optional externally controlled admin theme controller. */
   themeController?: AdminThemeController;
@@ -585,6 +590,7 @@ export interface AdminStandaloneProps {
 export function AdminStandalone({
   apiKey,
   baseUrl,
+  projectId,
   siteId,
   themeController,
   theme,
@@ -623,7 +629,7 @@ export function AdminStandalone({
   return (
     <div className="dy-admin-ui dy-h-full">
       <QueryProvider>
-        <DyrectedProvider apiKey={apiKey} baseUrl={baseUrl} siteId={siteId}>
+        <DyrectedProvider apiKey={apiKey} baseUrl={baseUrl} siteId={projectId ?? siteId}>
           <AdminThemeProvider controller={activeThemeController}>
             <AdminThemedRoot>
               <MemoryRouter>

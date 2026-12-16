@@ -13,14 +13,16 @@ import { mergeWhereConstraint } from '../utils/access-control.js';
 import { RAGService } from './rag/rag.service.js';
 import { sanitizeDocForAI } from '../utils/ai-pii.js';
 import { TRASH_COLLECTION } from '../trash.js';
+import { resolveProjectId } from '../utils/tenant.js';
 
 function generateActionId(): string {
   return `act_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 9)}`;
 }
 
-function isCollectionVisibleToProject(col: { siteId?: string; shared?: boolean }, projectId: string): boolean {
-  if (!col.siteId || col.shared || projectId === 'default') return true;
-  return col.siteId === projectId;
+function isCollectionVisibleToProject(col: { projectId?: string; siteId?: string; shared?: boolean }, projectId: string): boolean {
+  const owner = resolveProjectId(col);
+  if (!owner || col.shared || projectId === 'default') return true;
+  return owner === projectId;
 }
 
 function getAvailableCollectionSlugs(config: DyrectedConfig, projectId?: string): string {
@@ -31,9 +33,10 @@ function getAvailableCollectionSlugs(config: DyrectedConfig, projectId?: string)
     .join(', ');
 }
 
-function isGlobalVisibleToProject(glb: { siteId?: string; shared?: boolean }, projectId: string): boolean {
-  if (!glb.siteId || glb.shared || projectId === 'default') return true;
-  return glb.siteId === projectId;
+function isGlobalVisibleToProject(glb: { projectId?: string; siteId?: string; shared?: boolean }, projectId: string): boolean {
+  const owner = resolveProjectId(glb);
+  if (!owner || glb.shared || projectId === 'default') return true;
+  return owner === projectId;
 }
 
 function getAvailableGlobalSlugs(config: DyrectedConfig, projectId?: string): string {

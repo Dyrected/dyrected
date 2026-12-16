@@ -541,7 +541,7 @@ export function ArrayFieldRenderer({ schema, basePath, control, renderField }: A
 
   // `maxRows` stops the list growing: Add is disabled once it is full, and
   // bulk add only takes as many images as there is room for.
-  const maxRows = typeof schema.maxRows === "number" ? schema.maxRows : undefined
+  const maxRows = schema.type === "array" && typeof schema.maxRows === "number" ? schema.maxRows : undefined
   const isFull = maxRows !== undefined && fields.length >= maxRows
 
   const handleBulkAdd = (ids: string[]) => {

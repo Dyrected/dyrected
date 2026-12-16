@@ -850,7 +850,8 @@ Depending on your access rules, requests carry a site API key, a user JWT, and â
 |---|---|---|
 | Site API key | `x-api-key` | Trusted server-to-server access |
 | User JWT | `Authorization: Bearer â€¦` | User-scoped and admin operations |
-| Site ID | `x-site-id` | Cloud tenant selection |
+| Project ID | `x-project-id` (alias `x-site-id`) | Choosing the project in Cloud or a header-scoped app |
+| Tenant ID | `x-tenant-id` | A cross-tenant role choosing which tenant it acts as (`admin.multiTenant`) |
 
 An endpoint is public only when its access rule allows the operation.
 
@@ -1829,7 +1830,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 | --- | --- |
 | <code>setToken</code> (required) | Update the Authorization header with a Bearer token. Call this after a successful login. |
 | <code>clearToken</code> (required) | Remove the Authorization header. Call this after logout. |
-| <code>getAuthHeaders</code> (required) | Returns the headers needed to authenticate raw &#96;fetch()&#96; calls made outside the SDK client (e.g. streaming endpoints, dynamic options).  Includes the Authorization bearer token (if set), x-api-key, and x-site-id. |
+| <code>getAuthHeaders</code> (required) | Returns the headers needed to authenticate raw &#96;fetch()&#96; calls made outside the SDK client (e.g. streaming endpoints, dynamic options).  Includes the Authorization bearer token (if set), x-api-key, the project headers and x-tenant-id. |
 | <code>getBaseUrl</code> (required) |  |
 | <code>getSchemas</code> (required) |  |
 | <code>getAdminAuthConfig</code> (required) |  |
@@ -1876,7 +1877,23 @@ Exported interface from @dyrected/sdk.
 export interface DyrectedClientConfig {
   baseUrl: string;
   apiKey?: string;
+  /**
+   * The project (the isolated data set) every request is for. Sent as the
+   * `X-Project-Id` header. Leave it out when the API key or the address
+   * already identifies the project.
+   */
+  projectId?: string;
+  /**
+   * Alias for {@link DyrectedClientConfig.projectId}, kept so existing code
+   * keeps working. When both are set, `projectId` wins.
+   */
   siteId?: string;
+  /**
+   * The tenant a cross-tenant role is acting as inside the project. Sent as
+   * the `X-Tenant-Id` header. Only used by apps that set `admin.multiTenant`;
+   * people confined to one tenant never need it.
+   */
+  tenantId?: string;
   headers?: Record<string, string>;
   fetch?: typeof fetch;
   /**
@@ -1896,7 +1913,9 @@ export interface DyrectedClientConfig {
 | --- | --- |
 | <code>baseUrl</code> (required) |  |
 | <code>apiKey</code> (optional) |  |
-| <code>siteId</code> (optional) |  |
+| <code>projectId</code> (optional) | The project (the isolated data set) every request is for. Sent as the &#96;X-Project-Id&#96; header. Leave it out when the API key or the address already identifies the project. |
+| <code>siteId</code> (optional) | Alias for &#96;DyrectedClientConfig.projectId&#96;, kept so existing code keeps working. When both are set, &#96;projectId&#96; wins. |
+| <code>tenantId</code> (optional) | The tenant a cross-tenant role is acting as inside the project. Sent as the &#96;X-Tenant-Id&#96; header. Only used by apps that set &#96;admin.multiTenant&#96;; people confined to one tenant never need it. |
 | <code>headers</code> (optional) |  |
 | <code>fetch</code> (optional) |  |
 | <code>onAuthError</code> (optional) | Callback invoked when a 401 Unauthorized response is returned from an authenticated endpoint. |
@@ -2282,6 +2301,9 @@ export interface SerializedCollectionConfig {
   slug: string;
   labels?: { singular?: string; plural?: string };
   shared?: boolean;
+  /** The project this collection belongs to, if it is not shared. */
+  projectId?: string;
+  /** Alias for `projectId`. The server sends both. */
   siteId?: string;
   ai?: unknown;
   access?: {
@@ -2308,7 +2330,8 @@ export interface SerializedCollectionConfig {
 | <code>slug</code> (required) |  |
 | <code>labels</code> (optional) |  |
 | <code>shared</code> (optional) |  |
-| <code>siteId</code> (optional) |  |
+| <code>projectId</code> (optional) | The project this collection belongs to, if it is not shared. |
+| <code>siteId</code> (optional) | Alias for &#96;projectId&#96;. The server sends both. |
 | <code>ai</code> (optional) |  |
 | <code>access</code> (optional) |  |
 | <code>fields</code> (required) |  |
@@ -2409,6 +2432,9 @@ export interface SerializedGlobalConfig {
   slug: string;
   label?: string;
   shared?: boolean;
+  /** The project this global belongs to, if it is not shared. */
+  projectId?: string;
+  /** Alias for `projectId`. The server sends both. */
   siteId?: string;
   access?: {
     read?: boolean | string;
@@ -2425,7 +2451,8 @@ export interface SerializedGlobalConfig {
 | <code>slug</code> (required) |  |
 | <code>label</code> (optional) |  |
 | <code>shared</code> (optional) |  |
-| <code>siteId</code> (optional) |  |
+| <code>projectId</code> (optional) | The project this global belongs to, if it is not shared. |
+| <code>siteId</code> (optional) | Alias for &#96;projectId&#96;. The server sends both. |
 | <code>access</code> (optional) |  |
 | <code>fields</code> (required) |  |
 | <code>admin</code> (optional) |  |
@@ -6682,15 +6709,19 @@ Canonical URL: https://docs.dyrected.com/docs/self-hosted/deployment-and-operati
 
 When you operate a single Dyrected deployment that powers multiple distinct client websites, regional portals, or sub-brands, you often need separate collections or globals per site alongside shared content.
 
-Dyrected enables this with the `siteId` property on collections and globals, paired with the `X-Site-Id` HTTP header and server-side anti-spoofing verification.
+Dyrected enables this with the `projectId` property on collections and globals, paired with the `X-Project-Id` HTTP header and server-side anti-spoofing verification.
+
+<Callout type="info">
+`X-Project-Id` and `X-Site-Id` are the same header under two names, and both are accepted. A site is now called a project. If a request sends both, `X-Project-Id` wins. The same goes for `siteId` on a collection or global, which is an alias for `projectId` (`projectId` wins if both are set). Examples on this page use `X-Site-Id` in headers; use `X-Project-Id` in new code.
+</Callout>
 
 ---
 
 ## Mental Model
 
 In header-scoped multi-tenancy:
-- **Site-Specific Collections & Globals:** Tagged with `siteId: "site-a"`. Only accessible when requests provide `X-Site-Id: site-a`.
-- **Shared Collections & Globals:** Omit `siteId`. Accessible across all sites.
+- **Project-Specific Collections & Globals:** Tagged with `projectId: "site-a"`. Only accessible when requests provide `X-Site-Id: site-a`.
+- **Shared Collections & Globals:** Omit `projectId`. Accessible across all sites.
 - **Client Requests:** Frontend applications or API consumers send the `X-Site-Id` HTTP header to declare their target site.
 - **Security & Anti-Spoofing:** Authenticated users have an `allowedSites` list. If a user attempts to send an `X-Site-Id` they are not permitted to access, Dyrected immediately rejects the request with `403 Forbidden`.
 
@@ -6750,7 +6781,7 @@ export default defineConfig({
     // 3. Articles collection exclusive to Brand US
     {
       slug: "articles",
-      siteId: "brand-us",
+      projectId: "brand-us",
       fields: [
         defineTextField({
           name: "title",
@@ -6767,7 +6798,7 @@ export default defineConfig({
     // 4. Articles collection exclusive to Brand EU
     {
       slug: "articles",
-      siteId: "brand-eu",
+      projectId: "brand-eu",
       fields: [
         defineTextField({
           name: "title",
@@ -6786,7 +6817,7 @@ export default defineConfig({
     // Site-specific navigation global for Brand US
     {
       slug: "site-navigation",
-      siteId: "brand-us",
+      projectId: "brand-us",
       fields: [
         defineTextField({
           name: "logoUrl",
@@ -6802,7 +6833,7 @@ export default defineConfig({
     // Site-specific navigation global for Brand EU
     {
       slug: "site-navigation",
-      siteId: "brand-eu",
+      projectId: "brand-eu",
       fields: [
         defineTextField({
           name: "logoUrl",
@@ -6849,11 +6880,11 @@ If an unauthenticated request (or a consumer without access) tries to query `/ap
 
 By default, a signed-in user who has no site list (no `allowedSites`, `siteIds`, `siteAccess` or `siteId` on their record) is treated as a platform admin and can reach every site. That is handy for an owner account, but it also means that forgetting to fill in `allowedSites` for a new editor quietly gives them access to all of your sites.
 
-If you would rather grant that access on purpose, turn on `siteAccess.requireAssignment`:
+If you would rather grant that access on purpose, turn on `projectAssignment.requireAssignment`:
 
 ```ts title="dyrected.config.ts"
 export default defineConfig({
-  siteAccess: {
+  projectAssignment: {
     requireAssignment: true,
     // Roles that may still reach every site without a site list.
     unrestrictedRoles: ["superadmin"],
@@ -7030,7 +7061,7 @@ In row-level multi-tenancy, every tenant shares the same collections and tables.
 
 By the end of this page, an editor at one organization will be able to create records that are always stamped with their own organization, and nobody can create or move a record into someone else's.
 
-This is the recommended default for B2B SaaS apps, member portals and team workspaces.
+This is the recommended default for B2B SaaS apps, member portals and team accounts.
 
 ---
 
@@ -7068,7 +7099,7 @@ export default defineConfig({
 | Option | Required | What it does |
 |---|---|---|
 | `tenantField` | Yes | The field on each collection that stores the owning tenant. |
-| `userTenantField` | No | The property on the signed-in user that holds their tenant. Defaults to `tenantField`. Set it if your user records use a different name, for example `"workspaceId"`. |
+| `userTenantField` | No | The property on the signed-in user that holds their tenant. Defaults to `tenantField`. Set it if your user records use a different name, for example `"companyId"`. |
 | `crossTenantRoles` | No | Roles allowed to work across tenants, for example `["superadmin"]`. Defaults to none. |
 
 The rule applies to every collection that declares a field named `tenantField`. A collection without it, such as a shared `plans` or `categories` collection, is left alone.
@@ -7150,7 +7181,7 @@ export default defineConfig({
 You don't need a `beforeChange` hook to fill in `tenantId`, and the field doesn't need to be `required`: Dyrected stamps it on the server before your access rules and validation run.
 
 <Callout>
-The value stored in the tenant field has to match the identifier the admin's workspace switcher uses for that workspace: its `slug` if it has one, otherwise its `id`. That is how "the selected workspace" turns into a tenant value.
+The value stored in the tenant field has to match the identifier the admin's tenant switcher uses for that tenant: its `slug` if it has one, otherwise its `id`. That is how "the selected tenant" turns into a tenant value.
 </Callout>
 
 ---
@@ -7166,11 +7197,29 @@ The value stored in the tenant field has to match the identifier the admin's wor
 | A normal user | A different tenant | **`403`**. The request is rejected, never silently overwritten. |
 | A normal user with no tenant on their account | Anything | **`403`**. |
 | A cross-tenant role | A tenant | Accepted as sent. |
-| A cross-tenant role | No tenant, workspace selected | The selected workspace (the `X-Site-Id` header) is stamped. |
-| A cross-tenant role | No tenant, no workspace selected | **`400`** asking them to choose a workspace. |
+| A cross-tenant role | No tenant, tenant selected | The selected tenant (the `X-Tenant-Id` header) is stamped. |
+| A cross-tenant role | No tenant, no tenant selected | **`400`** asking them to choose a tenant. |
 | No signed-in user (a public form, an API key) | Anything | Passed through, so your `access.create` rule decides. |
 
 Tenant ids are compared as strings, so `7` and `"7"` count as the same tenant.
+
+### Which header names the tenant
+
+Two headers can be on a request, and they mean different things:
+
+| Header | Names | Used by |
+|---|---|---|
+| `X-Project-Id` (or its alias `X-Site-Id`) | The project, the isolated data set the request is for | [Header-scoped projects](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped) |
+| `X-Tenant-Id` | The tenant a cross-tenant role is acting as inside the project | `admin.multiTenant` |
+
+The server never reads the tenant from the project headers. A superadmin who sends only `X-Project-Id` still gets the `400` above when they create a record, so a project id can never be stamped as a tenant by accident. The admin's tenant switcher sets `X-Tenant-Id` for you. From code, pass `tenantId` to the SDK client:
+
+```ts
+const client = createClient({
+  baseUrl: "https://cms.example.com",
+  tenantId: "globex",
+});
+```
 
 The same check runs on direct creates, media uploads (before anything is stored), CSV import, and AI-proposed creates once an editor approves them.
 
@@ -7188,15 +7237,15 @@ If your own front end sends the wrong tenant, you want to hear about it. Overwri
 
 Once `admin.multiTenant` is set, the admin matches the server:
 
-- **Create form:** the tenant field is hidden for normal users, because the server fills it in. Cross-tenant roles keep it, and can leave it empty to use the selected workspace.
+- **Create form:** the tenant field is hidden for normal users, because the server fills it in. Cross-tenant roles keep it, and can leave it empty to use the selected tenant.
 - **Edit form:** the tenant field is read-only for normal users. Cross-tenant roles can change it.
-- **Workspace filter:** cross-tenant roles get a workspace button in the table toolbar, showing only the selected workspace by default. Click it to switch to **All workspaces**.
-- **Bulk actions:** if a selection includes records outside the selected workspace (possible under **All workspaces**), the action bar says how many.
-- **Workspace switcher:** appears for multi-tenant installs. Its menu also has **Sync schema**, which refetches the schema for the current workspace.
-- **Sidebar:** collections that belong to one workspace (set with `siteId`) show a small workspace label. Shared collections keep their share icon.
+- **Tenant filter:** cross-tenant roles get a tenant button in the table toolbar, showing only the selected tenant by default. Click it to switch to **All terkspaces**.
+- **Bulk actions:** if a selection includes records outside the selected tenant (possible under **All tenants**), the action bar says how many.
+- **Tenant switcher:** appears for cross-tenant roles. Its menu picks the tenant they are acting as, and also has **Sync schema**, which refetches the schema.
+- **Sidebar:** collections that belong to one project (set with `projectId`) show a small project label. Shared collections keep their share icon.
 
 <Callout>
-The workspace filter appears in the table, cards, kanban and custom layouts. The calendar and spreadsheet layouts don't have it yet.
+The tenant filter appears in the table, cards, kanban and custom layouts. The calendar and spreadsheet layouts don't have it yet.
 </Callout>
 
 ---
@@ -23754,20 +23803,26 @@ export interface CollectionConfig<TDoc extends object = Record<string, unknown>>
   slug: string;
 
   /**
-   * Restricts this collection to one specific site in a multi-tenant setup.
+   * Restricts this collection to one specific project in a multi-tenant setup.
    *
-   * Use this when the collection should belong to a single site rather than
+   * Use this when the collection should belong to a single project rather than
    * the whole installation. When set, only requests bearing a matching
-   * `X-Site-Id` header can access it.
+   * `X-Project-Id` header (or its alias `X-Site-Id`) can access it.
+   */
+  projectId?: string;
+
+  /**
+   * Alias for {@link CollectionConfig.projectId}, kept so existing configs keep
+   * working. When both are set, `projectId` wins.
    */
   siteId?: string;
 
   /**
-   * If `true`, this collection is shared across all sites in a multi-tenant
-   * setup and accessible regardless of the `X-Site-Id` header.
+   * If `true`, this collection is shared across all projects in a multi-tenant
+   * setup and accessible regardless of the `X-Project-Id` header.
    *
-   * Use this for content that should stay common across sites, such as shared
-   * taxonomies, reusable assets, or centrally managed reference data.
+   * Use this for content that should stay common across projects, such as
+   * shared taxonomies, reusable assets, or centrally managed reference data.
    */
   shared?: boolean;
 
@@ -24275,8 +24330,9 @@ export interface CollectionConfig<TDoc extends object = Record<string, unknown>>
 | Option | Description |
 | --- | --- |
 | <code>slug</code> (required) | Unique identifier for this collection.  Dyrected uses the slug for API routes, SDK calls, Admin URLs, and as the underlying database table or collection name. Treat it as part of the long-term data contract rather than a cosmetic label.  Use kebab-case, for example &#96;'blog-posts'&#96;, &#96;'team-members'&#96;, or &#96;'contact-submissions'&#96;. |
-| <code>siteId</code> (optional) | Restricts this collection to one specific site in a multi-tenant setup.  Use this when the collection should belong to a single site rather than the whole installation. When set, only requests bearing a matching &#96;X-Site-Id&#96; header can access it. |
-| <code>shared</code> (optional) | If &#96;true&#96;, this collection is shared across all sites in a multi-tenant setup and accessible regardless of the &#96;X-Site-Id&#96; header.  Use this for content that should stay common across sites, such as shared taxonomies, reusable assets, or centrally managed reference data. |
+| <code>projectId</code> (optional) | Restricts this collection to one specific project in a multi-tenant setup.  Use this when the collection should belong to a single project rather than the whole installation. When set, only requests bearing a matching &#96;X-Project-Id&#96; header (or its alias &#96;X-Site-Id&#96;) can access it. |
+| <code>siteId</code> (optional) | Alias for &#96;CollectionConfig.projectId&#96;, kept so existing configs keep working. When both are set, &#96;projectId&#96; wins. |
+| <code>shared</code> (optional) | If &#96;true&#96;, this collection is shared across all projects in a multi-tenant setup and accessible regardless of the &#96;X-Project-Id&#96; header.  Use this for content that should stay common across projects, such as shared taxonomies, reusable assets, or centrally managed reference data. |
 | <code>labels</code> (optional) | Human-readable names for documents in this collection, shown in the Admin UI.  Use this when the slug is technical or when you want the dashboard to read more naturally. For example, &#96;slug: 'people'&#96; might use &#96;labels: &#123; singular: 'Person', plural: 'People' &#125;&#96;.  See: [Collections labels](https://dyrected.com/docs/model-content/configuration/collections#labels) |
 | <code>auth</code> (optional) | If &#96;true&#96; or an auth config object, this collection is an auth collection. It gains &#96;POST /api/collections/:slug/login&#96; and &#96;POST /api/collections/:slug/logout&#96; endpoints, and documents are expected to have a &#96;password&#96; field.  Turn this on when each document should behave like an account that can log in, hold credentials, and participate in user flows. Typical examples are &#96;users&#96;, &#96;admins&#96;, &#96;members&#96;, or &#96;customers&#96;.  Pass an object when you want to tune built-in account lockout behavior for repeated failed logins.  See: [Authentication overview](https://dyrected.com/docs/editor-experience/editor-accounts) |
 | <code>upload</code> (optional) | If &#96;true&#96; or a config object, this collection supports file uploads. Documents gain file-related fields (&#96;url&#96;, &#96;filename&#96;, &#96;mimeType&#96;, etc.) and the create endpoint accepts &#96;multipart/form-data&#96;.  Turn this on when each document in the collection should represent a stored file, such as an image, PDF, video, or downloadable asset.  See: [Upload overview](https://docs.dyrected.com/docs/self-hosted/model-content/media/overview) |
@@ -24772,9 +24828,9 @@ After that first fetch, editors own the value and `initialData` no longer applie
 
 The starting value is saved the same way an editor's save would be: field `defaultValue`s fill in anything you left out, and your `beforeChange` and `afterChange` hooks run. The per-request access check is skipped, because the data comes from your config rather than from a user.
 
-### Scope with `siteId` and `shared`
+### Scope with `projectId` and `shared`
 
-Skip these unless you run a multi-site deployment. `siteId` restricts a global to one site, and `shared: true` makes one global common to every site. In a single-site project, leave both unset.
+Skip these unless you run a multi-site deployment. `projectId` restricts a global to one project (`siteId` is the older name and still works), and `shared: true` makes one global common to every site. In a single-site project, leave both unset.
 
 
 ## GlobalConfig
@@ -24796,11 +24852,21 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
    */
   slug: string;
 
-  /** Restricts this global to a specific site in a multi-tenant deployment. */
+  /**
+   * Restricts this global to a specific project in a multi-tenant deployment.
+   * Only requests bearing a matching `X-Project-Id` header (or its alias
+   * `X-Site-Id`) can access it.
+   */
+  projectId?: string;
+
+  /**
+   * Alias for {@link GlobalConfig.projectId}, kept so existing configs keep
+   * working. When both are set, `projectId` wins.
+   */
   siteId?: string;
 
   /**
-   * If `true`, this global is shared across all sites in a multi-tenant
+   * If `true`, this global is shared across all projects in a multi-tenant
    * deployment.
    */
   shared?: boolean;
@@ -24899,8 +24965,9 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
 | Option | Description |
 | --- | --- |
 | <code>slug</code> (required) | Unique identifier for this global. Used as the URL segment (&#96;/api/globals/:slug&#96;) and the storage key. |
-| <code>siteId</code> (optional) | Restricts this global to a specific site in a multi-tenant deployment. |
-| <code>shared</code> (optional) | If &#96;true&#96;, this global is shared across all sites in a multi-tenant deployment. |
+| <code>projectId</code> (optional) | Restricts this global to a specific project in a multi-tenant deployment. Only requests bearing a matching &#96;X-Project-Id&#96; header (or its alias &#96;X-Site-Id&#96;) can access it. |
+| <code>siteId</code> (optional) | Alias for &#96;GlobalConfig.projectId&#96;, kept so existing configs keep working. When both are set, &#96;projectId&#96; wins. |
+| <code>shared</code> (optional) | If &#96;true&#96;, this global is shared across all projects in a multi-tenant deployment. |
 | <code>label</code> (optional) | Human-readable label shown in the Admin UI sidebar. |
 | <code>fields</code> (required) | Field definitions for this global's document schema. |
 | <code>access</code> (optional) | Access control for reading and updating this global. |
@@ -25579,9 +25646,9 @@ export interface DyrectedConfig<
   /**
    * Who may reach a site when a request names one. Leave it out to keep the
    * default, where a user with no site list can reach every site. See
-   * {@link SiteAccessConfig}.
+   * {@link ProjectAssignmentConfig}.
    */
-  siteAccess?: SiteAccessConfig;
+  projectAssignment?: ProjectAssignmentConfig;
 
   /**
    * What list and aggregate requests do when their `where` filter names a field
@@ -25670,7 +25737,7 @@ export interface DyrectedConfig<
 | <code>events</code> (optional) | Durable lifecycle-event delivery configuration. |
 | <code>cors</code> (optional) | Cross-Origin Resource Sharing (CORS) configuration. List all origins that are allowed to call the Dyrected API. |
 | <code>rateLimit</code> (optional) | App-level HTTP request rate limiting.  Similar to Payload's &#96;rateLimit&#96; option, this counts requests by client IP over a rolling time window and returns &#96;429&#96; responses once the limit is exhausted. |
-| <code>siteAccess</code> (optional) | Who may reach a site when a request names one. Leave it out to keep the default, where a user with no site list can reach every site. See &#96;SiteAccessConfig&#96;. |
+| <code>projectAssignment</code> (optional) | Who may reach a site when a request names one. Leave it out to keep the default, where a user with no site list can reach every site. See &#96;ProjectAssignmentConfig&#96;. |
 | <code>strictFilters</code> (optional) | What list and aggregate requests do when their &#96;where&#96; filter names a field that does not exist or cannot be filtered.  - &#96;true&#96; (default): the request fails with &#96;400 INVALID_WHERE&#96; and a message   naming the field. A typo such as &#96;where[staus][equals]=live&#96; is caught   instead of silently returning every document. - &#96;false&#96;: the condition is dropped and the rest of the filter still   applies. The response lists what was dropped in an   &#96;x-dyrected-ignored-filters&#96; header. Use this only to keep an older   client working while you fix its filters. |
 | <code>exposeSchemaPublicly</code> (optional) | Whether &#96;GET /api/schemas&#96; returns the full schema to callers who are not signed in.  - &#96;false&#96; (default): signed-out callers get only what the sign-in screens   need (branding, copy overrides and which collection holds the admins),   with &#96;partial: true&#96;. Every collection, field, access rule and workflow   needs a signed-in user. - &#96;true&#96;: the full schema is public, as it was in earlier releases. Use this only   to keep an older integration working while you give it a token. |
 | <code>onSchemaFetch</code> (optional) | Callback to dynamically fetch additional collections and globals for a given site ID at request time. Used in multi-tenant deployments where each site has its own schema stored in the database.  &#96;siteId&#96; comes from the &#96;X-Site-Id&#96; header. On content and audit routes Dyrected has already checked it against the signed-in user's site list. On the sign-in routes (&#96;/api/admin-auth/*&#96;) nobody is signed in yet, so it is whatever the caller sent: return only what is safe to show on a login screen for an unknown site, and return nothing (or throw) for a site you do not serve. |

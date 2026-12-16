@@ -1659,6 +1659,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/row-level#example-4",
+    "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/row-level",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/deployment-and-operations/production/building-without-a-db-connection#example-1",
     "page": "/deployment-and-operations/production/building-without-a-db-connection",
     "language": "bash",
