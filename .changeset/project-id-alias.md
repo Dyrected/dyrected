@@ -2,7 +2,7 @@
 "@dyrected/core": minor
 "@dyrected/sdk": minor
 "@dyrected/admin": minor
-"@dyrected/cli": minor
+"dyrected": minor
 ---
 
 Accept `projectId` wherever `siteId` named a project, following the site-to-project rename. Nothing is removed: `siteId` keeps working as an alias, and when both are set `projectId` wins.
