@@ -20,3 +20,4 @@ export * from './services/rag/embedding.service.js';
 export * from './middleware/ai-rate-limit.js';
 export * from './observability.js';
 
+export * from './server-client.js';
