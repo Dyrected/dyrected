@@ -1,3 +1,5 @@
+"use client";
+
 import { useDyrectedContext } from '../providers/DyrectedProvider';
 
 /**
