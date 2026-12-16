@@ -2,7 +2,8 @@ import type { Context } from "hono";
 import type { ActionConfig, AuthenticatedUser, BaseDocument, CollectionConfig, DatabaseAdapter } from "../types/index.js";
 import type { DyrectedContext } from "../app.js";
 import type { HookRequestContext } from "../types/request.js";
-import { PopulationService } from "../services/population.service.js";
+import { CollectionService, type RequestScope } from "../services/collection.service.js";
+import { ServiceError } from "../services/errors.js";
 import { DefaultsService } from "../services/defaults.service.js";
 import { AuditService } from "../services/audit.service.js";
 import { hashPassword, verifyPassword } from "../auth/password.js";
@@ -37,15 +38,12 @@ import { TRASH_COLLECTION, getTrashEntryId, resolveDocumentTitle, resolveTrashCo
 import {
   WORKFLOW_HISTORY_COLLECTION,
   createWorkflowDocument,
-  canViewWorkflowDraft,
   initializeWorkflowDocument,
   materializeWorkflowDocument,
-  publishedStateName,
   saveWorkflowDraft,
   transitionWorkflow,
 } from "../workflows.js";
 import { getRequestLogger } from "../observability.js";
-import { evaluateDetailComputed } from "../detail.js";
 import { RAGService } from "../services/rag/rag.service.js";
 import { HTTPException } from "hono/http-exception";
 import { getAllowedSitesForUser, readProjectIdHeader, readTenantIdHeader, resolveAuthorizedSiteId, resolveProjectId } from "../utils/tenant.js";
@@ -60,9 +58,31 @@ import {
 
 export class CollectionController {
   private collection: CollectionConfig;
+  private service: CollectionService;
 
   constructor(collection: CollectionConfig) {
     this.collection = collection;
+    this.service = new CollectionService(collection);
+  }
+
+  private requestScope(c: Context<DyrectedContext>): RequestScope {
+    return {
+      config: c.get("config"),
+      user: c.get("user"),
+      req: this.toHookRequestContext(c),
+      // Collection hooks have always received the Hono request.
+      hookReq: c.req,
+    };
+  }
+
+  /** Sends a service result as JSON, and a refusal as the status and body it carries. */
+  private async respond(c: Context<DyrectedContext>, run: () => Promise<unknown>) {
+    try {
+      return c.json((await run()) as any);
+    } catch (error) {
+      if (error instanceof ServiceError) return c.json(error.body, error.statusCode as any);
+      throw error;
+    }
   }
 
   private checkTenantAccess(c: Context<DyrectedContext>): { ok: boolean; response?: any } {
@@ -277,7 +297,6 @@ export class CollectionController {
       });
     }
 
-    const readonlyDb = createReadonlyDb(db);
     // Cap the page size so a caller can't request an unbounded result set.
     const limit = Math.min(Number(c.req.query("limit")) || 10, 100);
     const page = Number(c.req.query("page")) || 1;
@@ -286,7 +305,6 @@ export class CollectionController {
       c.req.query("depth") !== undefined ? Number(c.req.query("depth")) : 1;
     const sort = c.req.query("sort") || undefined;
     const search = c.req.query("search") || undefined;
-    const user = c.get("user");
 
     let where: any = undefined;
     try {
@@ -297,218 +315,23 @@ export class CollectionController {
       throw error;
     }
 
-    let ignoredFilters: string[] = [];
-    if (where) {
-      if (this.collection.admin?.filterable === false) {
-        if (config.strictFilters !== false) {
-          return c.json(
-            {
-              error: true,
-              code: "INVALID_WHERE",
-              message: `${this.collection.slug} cannot be filtered.`,
-            },
-            400,
-          );
-        }
-        ignoredFilters = Object.keys(where);
-        where = undefined;
-      } else {
-        const { analyzeWhereClause, describeRejectedWhere } =
-          await import("../utils/where-sanitizer.js");
-        const analysis = analyzeWhereClause(where, this.collection.fields);
-        if (analysis.rejected.length > 0 && config.strictFilters !== false) {
-          return c.json(
-            {
-              error: true,
-              code: "INVALID_WHERE",
-              message: describeRejectedWhere(analysis.rejected),
-              fields: analysis.rejected.map((entry) => entry.field),
-            },
-            400,
-          );
-        }
-        ignoredFilters = analysis.rejected.map((entry) => entry.field);
-        where = analysis.where;
-        // If where ends up being an empty object after sanitization, drop it
-        if (Object.keys(where).length === 0) {
-          where = undefined;
-        }
-      }
-    }
-    if (ignoredFilters.length > 0) {
-      c.header("x-dyrected-ignored-filters", [...new Set(ignoredFilters)].join(","));
-    }
-
-    const searchWhere = await buildCollectionSearchWhere({
-      collection: this.collection,
-      search,
-      db: readonlyDb,
-      collections: config.collections,
-    });
-    if (searchWhere) {
-      where = mergeWhereConstraint(where, searchWhere);
-    }
-
-    // Run beforeRead collection hook
-    const beforeReadResult = await runHooks(c, 
-      hookSet("collection", this.collection, "beforeRead"),
-      {
-        req: c.req,
-        query: where,
-        user,
-        db: readonlyDb,
-      },
-      {
-        surface: "collection.beforeRead",
-        path: `collection:${this.collection.slug}.hooks.beforeRead`,
-      },
+    return this.respond(c, () =>
+      this.service.find(
+        { where, search, limit, page, sort, depth },
+        this.requestScope(c),
+        {
+          onIgnoredFilters: (fields) =>
+            c.header("x-dyrected-ignored-filters", [...new Set(fields)].join(",")),
+          seedEmpty: async (rows) => {
+            getRequestLogger(c, "collection").info({
+              msg: "Auto-seeding collection from config.initialData",
+              collection: this.collection.slug,
+            });
+            await this.seedDocuments(c, rows);
+          },
+        },
+      ),
     );
-    if (beforeReadResult !== undefined) {
-      where = beforeReadResult;
-    }
-
-    // Workflow drafts are never visible to unauthenticated readers. The public
-    // response is materialized from the last promoted snapshot below.
-    if (
-      this.collection.workflow &&
-      !canViewWorkflowDraft(this.collection.workflow, user)
-    ) {
-      const publicWorkflowState = publishedStateName(this.collection.workflow);
-      where = where
-        ? {
-            AND: [
-              where,
-              {
-                OR: [
-                  { __published: { exists: true } },
-                  { __workflow: { exists: false } },
-                  { "__workflow.state": { equals: publicWorkflowState } },
-                ],
-              },
-            ],
-          }
-        : {
-            OR: [
-              { __published: { exists: true } },
-              { __workflow: { exists: false } },
-              { "__workflow.state": { equals: publicWorkflowState } },
-            ],
-          };
-    }
-
-    const access = await this.evaluateAccess(c, "read");
-    if (!access.allowed) {
-      return c.json(
-        {
-          error: true,
-          message: `Access denied: read on ${this.collection.slug}`,
-        },
-        403,
-      );
-    }
-    if (access.constraint) {
-      where = mergeWhereConstraint(where, access.constraint);
-    }
-
-    let result = await db!.find({
-      collection: this.collection.slug,
-      limit,
-      page,
-      sort,
-      where,
-      fields: this.collection.fields,
-    });
-
-    // Auto-seeding if empty and initialData is provided
-    if (
-      result.total === 0 &&
-      this.collection.initialData &&
-      !where &&
-      page === 1
-    ) {
-      getRequestLogger(c, "collection").info({
-        msg: "Auto-seeding collection from config.initialData",
-        collection: this.collection.slug,
-      });
-      await this.seedDocuments(c, this.collection.initialData);
-      // Re-fetch result after seeding
-      result = await db!.find({
-        collection: this.collection.slug,
-        limit,
-        page,
-        sort,
-        where,
-        fields: this.collection.fields,
-      });
-    }
-
-    result.docs = result.docs
-      .map((doc) =>
-        this.collection.workflow
-          ? materializeWorkflowDocument(
-              doc as any,
-              this.collection.workflow,
-              user,
-            )
-          : doc,
-      )
-      .filter((doc): doc is NonNullable<typeof doc> => doc !== null);
-
-    // Run afterRead hooks (both collection and field levels)
-    const processedDocs = [];
-    for (const doc of result.docs) {
-      const docWithDefaults = DefaultsService.apply(
-        this.collection.fields,
-        doc,
-      );
-      const docWithCollectionHooks = await runHooks(c, 
-        hookSet("collection", this.collection, "afterRead"),
-        {
-          doc: docWithDefaults,
-          req: c.req,
-          user,
-          db: readonlyDb,
-        },
-      );
-      const docWithFieldHooks = await runFieldAfterRead(c, 
-        this.collection.fields,
-        docWithCollectionHooks,
-        user,
-        readonlyDb,
-        { collection: this.collection.slug },
-      );
-      const docWithFieldAccess = await applyFieldReadAccess(
-        {
-          config,
-          fields: this.collection.fields,
-          user,
-          req: this.toHookRequestContext(c),
-          doc: docWithFieldHooks,
-        },
-        docWithFieldHooks,
-      );
-      processedDocs.push(docWithFieldAccess);
-    }
-    result.docs = processedDocs;
-
-    if (depth > 0) {
-      const populationService = new PopulationService(db!, config.collections, {
-        config,
-        user,
-        req: this.toHookRequestContext(c),
-      });
-      result = await populationService.populateResult(
-        result,
-        this.collection.fields,
-        depth,
-      );
-    }
-
-    if (this.collection.auth && result.docs && Array.isArray(result.docs)) {
-      result.docs = result.docs.map((d: any) => this.sanitizeDoc(d));
-    }
-
-    return c.json(result);
   }
 
   async findOne(c: Context<DyrectedContext>) {
@@ -562,91 +385,8 @@ export class CollectionController {
     if (!id) return c.json({ message: "Missing ID" }, 400);
 
     const depth = Number.parseInt(c.req.query("depth") || "0", 10);
-    const user = c.get("user");
 
-    const doc = await db.findOne({
-      collection: this.collection.slug,
-      id,
-    });
-
-    if (!doc) {
-      return c.json({ message: "Document not found" }, 404);
-    }
-
-    let effectiveDoc: any = doc;
-    if (this.collection.workflow) {
-      effectiveDoc = materializeWorkflowDocument(
-        doc as any,
-        this.collection.workflow,
-        user,
-      );
-      if (!effectiveDoc) return c.json({ message: "Document not found" }, 404);
-    }
-
-    const access = await this.evaluateAccess(c, "read", { id, doc: effectiveDoc });
-    if (!access.allowed) {
-      return c.json(
-        {
-          error: true,
-          message: `Access denied: read on ${this.collection.slug}`,
-        },
-        403,
-      );
-    }
-
-    const docWithDefaults = DefaultsService.apply(
-      this.collection.fields,
-      effectiveDoc,
-    );
-    const readonlyDb = createReadonlyDb(db);
-    const docWithCollectionHooks = await runHooks(c, 
-      hookSet("collection", this.collection, "afterRead"),
-      {
-        doc: docWithDefaults,
-        req: c.req,
-        user,
-        db: readonlyDb,
-      },
-    );
-    const docWithFieldHooks = await runFieldAfterRead(c, 
-      this.collection.fields,
-      docWithCollectionHooks,
-      user,
-      readonlyDb,
-      { collection: this.collection.slug },
-    );
-    const docWithFieldAccess = await applyFieldReadAccess(
-      {
-        config,
-        fields: this.collection.fields,
-        user,
-        req: this.toHookRequestContext(c),
-        doc: docWithFieldHooks,
-      },
-      docWithFieldHooks,
-    );
-
-    let finalDoc = docWithFieldAccess;
-
-    if (depth > 0 && docWithFieldAccess) {
-      const populationService = new PopulationService(db!, config.collections, {
-        config,
-        user,
-        req: this.toHookRequestContext(c),
-      });
-      finalDoc = await populationService.populate({
-        data: docWithFieldAccess,
-        fields: this.collection.fields,
-        currentDepth: 0,
-        maxDepth: depth,
-      });
-    }
-
-    if (finalDoc && this.collection.detail) {
-      finalDoc = await evaluateDetailComputed(this.collection.detail, finalDoc, user, readonlyDb, getFunctionRuntime(c.get("config")));
-    }
-
-    return c.json(this.sanitizeDoc(finalDoc));
+    return this.respond(c, () => this.service.findOne({ id, depth }, this.requestScope(c)));
   }
 
   async create(c: Context<DyrectedContext>) {
