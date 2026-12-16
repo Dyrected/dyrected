@@ -17,6 +17,7 @@ import {
 } from "../utils/upload-validation.js";
 import { resolveAccess } from "../auth/access.js";
 import { getAdminAuthCollection, isUserAdmin } from "../utils/admin-auth.js";
+import { isCollectionAdmin, isDefaultAdminRule } from "../utils/admin-collection-access.js";
 import { buildCollectionSearchWhere } from "../utils/collection-search.js";
 import { resolveAllCollectionViews } from "../utils/navigation.js";
 import {
@@ -107,6 +108,45 @@ export class CollectionController {
     return config.adminAuth?.providers?.find((p: any) => p.members) || null;
   }
 
+  /**
+   * Gate for members held by an external identity provider. Those requests are
+   * answered by the provider and never reach the database path, so the checks
+   * have to happen before the hand-off.
+   *
+   * The caller must be signed in. A declared access rule then decides; without
+   * one, only an administrator of this collection is let through. A rule that
+   * returns a query constraint is matched against the local record, and is
+   * refused when there is none to match (listing and creating).
+   *
+   * Returns the response to send when refused, or `null` to continue.
+   */
+  private async refuseProviderAccess(
+    c: Context<DyrectedContext>,
+    action: "read" | "create" | "update" | "delete",
+    options: { id?: string; data?: Record<string, unknown> } = {},
+  ) {
+    const user = c.get("user");
+    if (!user) {
+      return c.json({ error: true, message: "Authentication required." }, 401);
+    }
+
+    let allowed: boolean;
+    const rule = this.collection.access?.[action];
+    // The provider applies no field access, so the own-record default is not enough here: it would let
+    // users change their own roles.
+    if (rule === undefined || isDefaultAdminRule(rule)) {
+      allowed = isCollectionAdmin(user, this.collection);
+    } else {
+      const access = await this.evaluateAccess(c, action, options);
+      // A list has no record to match a constraint against, and the provider cannot be trusted to apply it.
+      allowed = access.allowed && !access.constraint;
+    }
+
+    return allowed
+      ? null
+      : c.json({ error: true, message: `Access denied: ${action} on ${this.collection.slug}` }, 403);
+  }
+
   private toHookRequestContext(
     c: Context<DyrectedContext>,
   ): HookRequestContext {
@@ -178,6 +218,9 @@ export class CollectionController {
 
     const provider = this.getDelegatedProvider(c);
     if (provider && provider.members?.list) {
+      const refused = await this.refuseProviderAccess(c, "read");
+      if (refused) return refused;
+
       const hookReq = this.toHookRequestContext(c);
       const limit = Number(c.req.query("limit")) || 10;
       const page = Number(c.req.query("page")) || 1;
@@ -482,6 +525,9 @@ export class CollectionController {
       const id = c.req.param("id");
       if (!id) return c.json({ message: "Missing ID" }, 400);
 
+      const refused = await this.refuseProviderAccess(c, "read", { id });
+      if (refused) return refused;
+
       const localDoc = await db.findOne({
         collection: this.collection.slug,
         id,
@@ -619,6 +665,8 @@ export class CollectionController {
         return this.upload(c);
       }
       const body = await c.req.json();
+      const refused = await this.refuseProviderAccess(c, "create", { data: body });
+      if (refused) return refused;
       const member = await provider.members.create({
         data: body,
         req: hookReq,
@@ -1002,6 +1050,8 @@ export class CollectionController {
       const id = c.req.param("id");
       if (!id) return c.json({ message: "Missing ID" }, 400);
       const body = await c.req.json();
+      const refused = await this.refuseProviderAccess(c, "update", { id, data: body });
+      if (refused) return refused;
 
       const localDoc = await db.findOne({
         collection: this.collection.slug,
@@ -1706,6 +1756,9 @@ export class CollectionController {
       const hookReq = this.toHookRequestContext(c);
       const id = c.req.param("id");
       if (!id) return c.json({ message: "Missing ID" }, 400);
+
+      const refused = await this.refuseProviderAccess(c, "delete", { id });
+      if (refused) return refused;
 
       const localDoc = await db.findOne({
         collection: this.collection.slug,
