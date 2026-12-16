@@ -1225,6 +1225,90 @@
     "validation": "Contains placeholders or intentionally partial source"
   },
   {
+    "id": "/deployment-and-operations/cloud/custom-components#example-1",
+    "page": "/deployment-and-operations/cloud/custom-components",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/custom-components#example-2",
+    "page": "/deployment-and-operations/cloud/custom-components",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/custom-components#example-3",
+    "page": "/deployment-and-operations/cloud/custom-components",
+    "language": "vue",
+    "classification": "syntax-checked",
+    "validation": "Inventoried vue example"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/custom-components#example-4",
+    "page": "/deployment-and-operations/cloud/custom-components",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/custom-components#example-5",
+    "page": "/deployment-and-operations/cloud/custom-components",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/custom-components#example-6",
+    "page": "/deployment-and-operations/cloud/custom-components",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/custom-components#example-7",
+    "page": "/deployment-and-operations/cloud/custom-components",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/custom-components#example-8",
+    "page": "/deployment-and-operations/cloud/custom-components",
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/custom-components#example-9",
+    "page": "/deployment-and-operations/cloud/custom-components",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/custom-components#example-10",
+    "page": "/deployment-and-operations/cloud/custom-components",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/custom-components#example-11",
+    "page": "/deployment-and-operations/cloud/custom-components",
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/custom-components#example-12",
+    "page": "/deployment-and-operations/cloud/custom-components",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/deployment-and-operations/infrastructure/database/indexes#example-1",
     "page": "/deployment-and-operations/infrastructure/database/indexes",
     "language": "ts",
@@ -5197,8 +5281,8 @@
     "id": "/model-content/configuration/overview#example-2",
     "page": "/model-content/configuration/overview",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/model-content/configuration/overview#example-3",
