@@ -7,19 +7,38 @@ runtimeNotes: The plugin sends from a scheduled task, and tasks run in the app y
 
 {/* NEEDS-HUMAN-VERIFY: this page was drafted from the plugin source and tests, then run once against a local webhook receiver in the Nuxt and Next example apps. Email and WhatsApp were NOT sent through the real services. See the review packet in the PR. */}
 
-`@dyrected/plugin-notifications` adds a message outbox to your app. You queue a message, a background task sends it, and you can watch it go from `pending` to `sent` in the admin. If a send fails, the plugin tries again with a growing delay and keeps the error so you can see what went wrong.
+By the end of this page, a message you create in your admin will leave your app and show as `sent`, and you will have watched it arrive.
 
-By the end of this page you will have the plugin installed, one channel configured, and a test message delivered.
+`@dyrected/plugin-notifications` works like a post office inside your app. You drop a message in the **outbox**, a background task picks it up and delivers it, and the admin shows what happened to each one. If a delivery fails, the plugin tries again later and keeps the error so you can read it.
 
-## Pick a channel
+You will start with the **webhook** channel, which posts each message to a URL you control. It needs no outside account, so you can see the whole flow working in a few minutes. Email and WhatsApp use the same steps, and you can switch to them afterwards in [Channel details](#channel-details).
 
-The plugin sends through three channels. Turn on the ones you need by giving each its settings. You must set at least one.
+<Steps>
+<Step>
 
-- **Webhook** posts each message as JSON to a URL you control. It needs no outside account, so it is the quickest way to see the plugin work.
-- **Email** sends through [Resend](https://resend.com). You need a Resend API key and a sender address on a domain you have verified there.
-- **WhatsApp** sends text messages through the WhatsApp Business Cloud API. You need a business phone number ID and an access token.
+### Start a place for messages to arrive
 
-## Install the plugin
+A webhook needs something to receive it. This tiny script listens on port 4010 and prints whatever it is sent. Save it as `receiver.mjs` and run `node receiver.mjs` in a separate terminal:
+
+```js title="receiver.mjs"
+import { createServer } from "node:http";
+
+createServer((req, res) => {
+  let body = "";
+  req.on("data", (chunk) => (body += chunk));
+  req.on("end", () => {
+    console.log(req.headers["x-dyrected-signature"], body);
+    res.end("ok");
+  });
+}).listen(4010, () => console.log("listening on 4010"));
+```
+
+You should see `listening on 4010`. Leave it running.
+
+</Step>
+<Step>
+
+### Install the plugin
 
 Add the package to your project:
 
@@ -29,7 +48,12 @@ pnpm add @dyrected/plugin-notifications
 
 {/* NEEDS-HUMAN-VERIFY: the package is at version 0.1.0 and has not been published to npm yet. Confirm the install command once it is. */}
 
-Then add it to the `plugins` list in your config. This example turns on the webhook channel and points it at a receiver on your own machine, which is allowed over plain `http` for `localhost` only:
+</Step>
+<Step>
+
+### Add it to your config
+
+Add the plugin to the `plugins` list. The `url` points at the receiver from step one, and plain `http` is allowed because it is on `localhost`:
 
 ```ts title="dyrected.config.ts"
 import { defineConfig } from "@dyrected/core";
@@ -42,24 +66,29 @@ export default defineConfig({
     notificationsPlugin({
       webhook: {
         url: "http://localhost:4010/hook",
-        secret: process.env.NOTIFICATIONS_WEBHOOK_SECRET!,
+        secret: "dev-signing-secret",
       },
     }),
   ],
 });
 ```
 
-Your own collections go in `collections` as usual. The plugin adds its own collection, `notifications_messages`, an **Outbox** page and a compose form next to them.
+Your own collections go in `collections` as usual. The `secret` is how your receiver can tell a message really came from your app, and a real project should read it from an environment variable, which [Keep secrets out of your config](#keep-secrets-out-of-your-config) shows.
+
+Restart your app and open the admin. You should see a **Notifications** group in the sidebar with an **Outbox** page and a **Messages** collection. If you do not, check that the plugin is in the `plugins` list of the config your app actually loads.
 
 <Callout>
-You can also run `npx dyrected plugin add @dyrected/plugin-notifications`. It installs the package and adds the call to your config for you. It cannot guess which channel you want, so open the file afterwards and give it one. Until you do, your app stops at startup with "needs at least one channel", which is the plugin asking for exactly that.
+`npx dyrected plugin add @dyrected/plugin-notifications` installs the package and adds the call for you. It cannot guess which channel you want, so open your config afterwards and give it one. Until you do, your app stops at startup with "needs at least one channel", which is the plugin asking for exactly that.
 </Callout>
 
 {/* NEEDS-HUMAN-VERIFY: run `dyrected plugin add` against a real project and confirm the output and the startup message. */}
 
-## Start the sender
+</Step>
+<Step>
 
-Messages are sent by a background task named `notifications:deliver`, which runs every minute. Dyrected does not start tasks for you, so this step is what makes messages actually leave. If your messages sit in `pending`, this is the step to check.
+### Turn on the sender
+
+The plugin queues messages, but a background task named `notifications:deliver` is what actually sends them. Dyrected does not start background tasks until you ask, so this step is the one people miss. If your messages stay `pending`, come back here.
 
 <Tabs items={['Nuxt', 'Next.js']}>
 <Tab value="Nuxt">
@@ -75,12 +104,12 @@ export default defineNuxtConfig({
 });
 ```
 
-Nuxt also picks up the plugin's admin screens from your config, so there is nothing to wire for the Outbox page.
+That is all Nuxt needs. It also finds the plugin's admin screens from your config, so there is nothing to wire for them.
 
 </Tab>
 <Tab value="Next.js">
 
-Next.js apps often run on serverless hosting, where no process stays alive to keep a timer. Instead, add a route that runs whatever is due, and call it every minute from your platform's cron:
+Next.js has no long-running process to keep a timer, so you add a route that runs whatever tasks are due. Something else calls it every minute:
 
 ```ts title="src/app/api/cron/route.ts"
 import { dyrectedNextCronHandler } from "@dyrected/next/server";
@@ -89,9 +118,51 @@ import config from "../../../../dyrected.config";
 export const { GET, POST } = dyrectedNextCronHandler(config);
 ```
 
-Set `CRON_SECRET` in production so only your scheduler can call the route.
+While you are developing, you are the scheduler. Open `/api/cron` on your dev server (or run `curl` against it) once a minute. The first call can answer "not-due", and the next minute's call runs the task. When you deploy, a platform cron does this for you, which [Deploy on Vercel](#deploy-on-vercel) shows.
 
-On Vercel, register the route as a cron job in `vercel.json`. Vercel sends the `CRON_SECRET` environment variable as a bearer token on each call, which is what the route checks:
+Next.js also needs one line to show the plugin's admin screens. If your admin component takes no custom components yet, pass the plugin's directly:
+
+```tsx title="src/app/admin/admin-client.tsx"
+"use client";
+
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import notificationsAdmin from "@dyrected/plugin-notifications/admin";
+
+export function AdminClient(props: { baseUrl?: string; apiKey?: string }) {
+  return <DyrectedAdmin {...props} components={notificationsAdmin} />;
+}
+```
+
+If you already register your own components, merge them instead. Yours come last, so yours win if a key matches:
+
+```tsx
+components={mergeAdminComponents(notificationsAdmin, myComponents)}
+```
+
+`mergeAdminComponents` comes from `@dyrected/react`.
+
+</Tab>
+</Tabs>
+
+On a long-lived Node server without Nuxt, or on serverless Nuxt, see [Background Tasks](/docs/deployment-and-operations/server-runtime/tasks#start-the-runner) for how to start the runner.
+
+</Step>
+<Step>
+
+### Send your first message
+
+In the admin, open **Messages** and create one. Choose the `webhook` channel, type any label in **To** (for a webhook it is just a name for you, such as `my-receiver`), write a short message, and save.
+
+Within a minute the message changes from `pending` to `sent`, and your receiver terminal prints a signature and a JSON body. That is the whole loop working.
+
+If it stays `pending`, the sender is not running, so go back to the previous step. If it says `failed`, open the message and read **Last error**, which says what the receiver answered.
+
+</Step>
+</Steps>
+
+## Deploy on Vercel
+
+On Vercel, register the cron route in `vercel.json`. Vercel calls it on the schedule you give, and sends your `CRON_SECRET` environment variable as a bearer token, which is what the route checks:
 
 ```json title="vercel.json"
 {
@@ -99,55 +170,13 @@ On Vercel, register the route as a cron job in `vercel.json`. Vercel sends the `
 }
 ```
 
-Vercel Cron runs once a minute on the Pro plan. On the Hobby plan a cron job can run only once a day, and Vercel may start it at any point in that hour, so messages would wait up to a day. Hobby projects can use Vercel's newer Schedules feature, which allows a run every 15 minutes, or call the route from another scheduler you trust.
+Set `CRON_SECRET` in your Vercel project so only Vercel can call the route.
+
+How often this runs depends on your Vercel plan. The Pro plan runs once a minute. The Hobby plan can run a cron job only once a day, and Vercel may start it at any point in that hour, so messages would wait up to a day. Hobby projects can use Vercel's newer Schedules feature, which allows a run every 15 minutes, or call the route from another scheduler you trust.
 
 {/* NEEDS-HUMAN-VERIFY: plan limits and the CRON_SECRET bearer header were checked against Vercel's docs on 2026-12-17 (vercel.com/docs/cron-jobs/usage-and-pricing, vercel.com/docs/schedules/limits). Vercel says Cron Jobs are being migrated to Schedules, so recheck before publishing. Not tested: a real deploy to Vercel. */}
 
-If your host's cron runs less often than once a minute, messages wait for the next run. Nothing is lost, and each run sends up to 50 of the messages that are due.
-
-Next.js also needs one line to show the plugin's admin screens. Merge them into the components you give `DyrectedAdmin`. Your own components come last, so yours win if a key matches:
-
-```tsx title="src/app/admin/admin-client.tsx"
-"use client";
-
-import { DyrectedAdmin } from "@dyrected/next/admin";
-import { defineAdminComponents, mergeAdminComponents } from "@dyrected/react";
-import notificationsAdmin from "@dyrected/plugin-notifications/admin";
-
-const appComponents = defineAdminComponents({});
-
-const components = mergeAdminComponents(notificationsAdmin, appComponents);
-
-export function AdminClient(props: { baseUrl?: string; apiKey?: string }) {
-  return <DyrectedAdmin {...props} components={components} />;
-}
-```
-
-</Tab>
-</Tabs>
-
-On a long-lived Node server without Nuxt, or on serverless Nuxt, see [Background Tasks](/docs/deployment-and-operations/server-runtime/tasks#start-the-runner) for how to start the runner.
-
-## Send your first message
-
-Start your app and open the admin. You will see a **Notifications** group with an **Outbox** page. Open **Messages**, create one with the `webhook` channel, any label in **To**, and a short message, then save.
-
-Within a minute the message moves from `pending` to `sent`, and your receiver gets a request. To try it without writing a receiver, this script prints whatever it is sent:
-
-```js title="receiver.mjs"
-import { createServer } from "node:http";
-
-createServer((req, res) => {
-  let body = "";
-  req.on("data", (chunk) => (body += chunk));
-  req.on("end", () => {
-    console.log(req.headers["x-dyrected-signature"], body);
-    res.end("ok");
-  });
-}).listen(4010, () => console.log("listening on 4010"));
-```
-
-Run it with `node receiver.mjs` before you save the message. When it works you will see a signature and a JSON body in that terminal, and the message shows `sent` in the Outbox.
+If your host runs the route less often than once a minute, messages wait for the next run. Nothing is lost, and each run sends up to 50 of the messages that are due.
 
 ## Send from your own code
 
