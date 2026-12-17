@@ -11,14 +11,18 @@ import type { DyrectedConfig } from "../types/app-config.js";
 
 export type ServerClientFactory = (config: DyrectedConfig, options: ServerClientOptions) => ServerClient;
 
-let factory: ServerClientFactory | undefined;
+// Held on globalThis, not in a module variable: the package ships several entry points (`index`, `server`,
+// the framework adapters bundle their own copy), and each bundle would otherwise get a registry of its own,
+// so the factory registered by one would be invisible to the plugin context in another.
+const KEY = Symbol.for("@dyrected/core.serverClientFactory");
+type Holder = { [KEY]?: ServerClientFactory };
 
 /** Called by the Server API module when it loads. */
 export function registerServerClientFactory(next: ServerClientFactory): void {
-  factory = next;
+  (globalThis as Holder)[KEY] = next;
 }
 
 /** The registered factory, or `undefined` when no server code has loaded the Server API. */
 export function getServerClientFactory(): ServerClientFactory | undefined {
-  return factory;
+  return (globalThis as Holder)[KEY];
 }

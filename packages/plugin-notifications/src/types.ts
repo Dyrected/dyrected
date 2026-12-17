@@ -1,4 +1,5 @@
 import type { PluginBaseOptions, SecretRef } from "@dyrected/core";
+import type { NotificationRule } from "./rules.js";
 
 /** How a message is delivered. */
 export type Channel = "email" | "whatsapp" | "slack" | "telegram" | "webhook";
@@ -43,6 +44,23 @@ export interface NotificationsOptions extends PluginBaseOptions {
     secret?: string | SecretRef;
   };
   /**
+   * Messages to send when content changes. Each rule watches a collection and builds a message from the
+   * document, so "email the customer when an order is paid" is one entry here and no custom code.
+   *
+   * @example
+   * notify: [{
+   *   name: "Order paid",
+   *   collection: "orders",
+   *   on: "update",
+   *   when: "doc.status == 'paid' && previous.status != 'paid'",
+   *   channel: "email",
+   *   to: "{{ doc.email }}",
+   *   subject: "We got your payment",
+   *   body: "Hi {{ doc.name }}, order {{ doc.number }} is paid.",
+   * }]
+   */
+  notify?: NotificationRule[];
+  /**
    * How many times a message is tried before it is marked `failed`. A failed message can be retried
    * from the admin.
    * @default 5
@@ -65,6 +83,8 @@ export interface NotificationMessage {
   subject?: string;
   body: string;
   status: MessageStatus;
+  /** The rule that made this message, when one did. */
+  rule?: string;
   attempts: number;
   nextAttemptAt?: string | null;
   sentAt?: string | null;

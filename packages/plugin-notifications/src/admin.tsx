@@ -86,7 +86,7 @@ const RECIPIENT_HINTS: Record<Channel, { placeholder: string; help: string }> = 
 };
 
 const CHANNEL_LABELS: Record<Channel, string> = { email: "Email", whatsapp: "WhatsApp", telegram: "Telegram", slack: "Slack", webhook: "Webhook" };
-const WITH_SUBJECT: Channel[] = ["email", "slack", "telegram"];
+const TEST_BODY = "If you can read this, this channel works. You asked for this test from the Notifications page.";
 
 type ChannelOption = { label: string; value: Channel };
 type Loaded =
@@ -121,7 +121,7 @@ function detail(message: NotificationMessage): string {
   return "";
 }
 
-/** Send a message, see what happened to the ones you sent, and see which channels are switched on. */
+/** See what each rule sent and what happened to it, and send a test message to check a channel. */
 export function NotificationsCenter() {
   const client = useAdminClient() as any;
   const notify = useAdminNotify();
@@ -130,8 +130,6 @@ export function NotificationsCenter() {
 
   const [channel, setChannel] = useState<Channel | "">("");
   const [to, setTo] = useState("");
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState("");
 
@@ -168,13 +166,12 @@ export function NotificationsCenter() {
         await client.create(MESSAGES, {
           channel: selected,
           to,
-          ...(WITH_SUBJECT.includes(selected) && subject ? { subject } : {}),
-          body,
+          subject: "Test message from Dyrected",
+          body: TEST_BODY,
+          rule: "Test message",
         });
         setTo("");
-        setSubject("");
-        setBody("");
-        notify.success("Queued. It will be sent within a minute.");
+        notify.success("Test message queued. It will be sent within a minute.");
         setReload((count) => count + 1);
       } catch (error) {
         setProblem(error instanceof Error ? error.message : "Could not queue this message.");
@@ -182,7 +179,7 @@ export function NotificationsCenter() {
         setSending(false);
       }
     },
-    [client, selected, to, subject, body, notify],
+    [client, selected, to, notify],
   );
 
   async function retry(id: string) {
@@ -216,7 +213,7 @@ export function NotificationsCenter() {
           Channels
         </h2>
         <p style={styles.help}>
-          Channels are switched on in your <code>dyrected.config.ts</code>, because they hold API keys that should not live in the database.
+          Channels are switched on in your <code>dyrected.config.ts</code>, because they hold API keys that should not live in the database. Messages are sent by the rules in its <code>notify</code> list.
         </p>
         <div style={{ ...styles.row, marginTop: 12 }}>
           {loaded.channels.map((option) => (
@@ -229,8 +226,9 @@ export function NotificationsCenter() {
 
       <form style={styles.card} onSubmit={send} aria-labelledby="notifications-send">
         <h2 id="notifications-send" style={styles.heading}>
-          Send a message
+          Send a test message
         </h2>
+        <p style={styles.help}>Check a channel works before you rely on it. Your rules send the real messages.</p>
         <div style={{ ...styles.row, marginTop: 12 }}>
           <label style={styles.field}>
             <span style={styles.label}>Channel</span>
@@ -259,16 +257,6 @@ export function NotificationsCenter() {
             </span>
           </div>
         </div>
-        {WITH_SUBJECT.includes(selected) && (
-          <label style={{ ...styles.field, marginTop: 12 }}>
-            <span style={styles.label}>Subject (optional)</span>
-            <input style={styles.input} value={subject} onChange={(event) => setSubject(event.target.value)} />
-          </label>
-        )}
-        <label style={{ ...styles.field, marginTop: 12 }}>
-          <span style={styles.label}>Message</span>
-          <textarea style={{ ...styles.input, minHeight: 90, resize: "vertical" }} value={body} onChange={(event) => setBody(event.target.value)} required />
-        </label>
         {problem && (
           <p role="alert" style={{ color: "#b91c1c", fontSize: 13, margin: "12px 0 0" }}>
             {problem}
@@ -276,23 +264,24 @@ export function NotificationsCenter() {
         )}
         <div style={{ marginTop: 16 }}>
           <button type="submit" style={{ ...styles.button, opacity: sending ? 0.6 : 1 }} disabled={sending}>
-            {sending ? "Queuing…" : "Send message"}
+            {sending ? "Queuing…" : "Send test message"}
           </button>
         </div>
       </form>
 
       <section style={styles.card} aria-labelledby="notifications-history">
         <h2 id="notifications-history" style={styles.heading}>
-          Recent messages
+          Delivery log
         </h2>
         {loaded.recent.length === 0 ? (
-          <p style={styles.help}>No messages yet. Send one above, or queue one from your code, and it appears here.</p>
+          <p style={styles.help}>No messages yet. Send a test message above, or change a document that one of your rules watches, and the message appears here.</p>
         ) : (
           <table style={{ ...styles.table, marginTop: 12 }}>
             <thead>
               <tr>
                 <th style={styles.th}>To</th>
                 <th style={styles.th}>Channel</th>
+                <th style={styles.th}>Rule</th>
                 <th style={styles.th}>Status</th>
                 <th style={styles.th}>Detail</th>
                 <th style={styles.th} />
@@ -303,6 +292,7 @@ export function NotificationsCenter() {
                 <tr key={message.id}>
                   <td style={styles.td}>{message.to}</td>
                   <td style={styles.td}>{CHANNEL_LABELS[message.channel] ?? message.channel}</td>
+                  <td style={{ ...styles.td, color: theme.mutedText }}>{message.rule ?? "Sent from code"}</td>
                   <td style={styles.td}>
                     <span style={{ ...statusColors[message.status], fontSize: 12, fontWeight: 600, padding: "2px 8px", borderRadius: 999 }}>
                       {message.status}

@@ -36,7 +36,7 @@ afterEach(cleanup);
 describe("the Notifications page", () => {
   it("lists only the channels the app switched on, and what to type for each", async () => {
     render(<NotificationsCenter />);
-    await screen.findByText("Send a message");
+    await screen.findByText("Send a test message");
     expect(screen.getAllByText("Slack").length).toBeGreaterThan(0);
     expect(screen.queryByText("WhatsApp")).toBeNull();
     // Slack is first, so its hint is shown.
@@ -46,35 +46,37 @@ describe("the Notifications page", () => {
     expect(screen.getByPlaceholderText("123456789 or @mychannel")).toBeTruthy();
   });
 
-  it("queues a message and shows the server's reason when it is refused", async () => {
+  it("queues a test message and shows the server's reason when it is refused", async () => {
     render(<NotificationsCenter />);
-    await screen.findByText("Send a message");
+    await screen.findByText("Send a test message");
     fireEvent.change(screen.getByLabelText("Channel"), { target: { value: "email" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "ada@example.com" } });
-    fireEvent.change(screen.getByLabelText("Subject (optional)"), { target: { value: "Hi" } });
-    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hello Ada" } });
-    fireEvent.click(screen.getByText("Send message"));
+    fireEvent.click(screen.getByText("Send test message"));
 
     await waitFor(() =>
-      expect(client.create).toHaveBeenCalledWith("notifications_messages", { channel: "email", to: "ada@example.com", subject: "Hi", body: "Hello Ada" }),
+      expect(client.create).toHaveBeenCalledWith(
+        "notifications_messages",
+        expect.objectContaining({ channel: "email", to: "ada@example.com", subject: "Test message from Dyrected", rule: "Test message" }),
+      ),
     );
     await waitFor(() => expect(notify.success).toHaveBeenCalled());
 
     client.create.mockRejectedValueOnce(new Error("Enter a valid email address."));
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "nope" } });
-    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "x" } });
-    fireEvent.click(screen.getByText("Send message"));
+    fireEvent.click(screen.getByText("Send test message"));
     expect((await screen.findByRole("alert")).textContent).toBe("Enter a valid email address.");
   });
 
   it("shows counts and recent messages, and only offers Retry for a failed one", async () => {
     client = makeClient([
-      { id: "a", channel: "email", to: "ada@example.com", status: "sent", sentAt: "2026-01-01T00:00:00Z" },
+      { id: "a", channel: "email", to: "ada@example.com", rule: "Order paid", status: "sent", sentAt: "2026-01-01T00:00:00Z" },
       { id: "b", channel: "slack", to: "#alerts", status: "failed", lastError: "Slack answered 404: no_service" },
     ]);
     render(<NotificationsCenter />);
-    await screen.findByText("Recent messages");
+    await screen.findByText("Delivery log");
     expect(screen.getByText("Slack answered 404: no_service")).toBeTruthy();
+    expect(screen.getByText("Order paid")).toBeTruthy();
+    expect(screen.getByText("Sent from code")).toBeTruthy();
     expect(screen.getAllByText("Retry")).toHaveLength(1);
 
     fireEvent.click(screen.getByText("Retry"));

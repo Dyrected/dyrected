@@ -84,6 +84,13 @@ export interface EnqueueInput {
   body: string;
   /** Anything you want back later, for example the order the message is about. Sent to webhooks. */
   meta?: unknown;
+  /** Which rule made this message, shown in the delivery log. */
+  rule?: string;
+  /**
+   * Records the message as `failed` with this reason and never sends it. Rules use it when they matched
+   * but could not build a usable message, so the mistake is visible in the log.
+   */
+  failure?: string;
 }
 
 /**
@@ -99,5 +106,7 @@ export async function enqueueNotification(
   message: EnqueueInput,
   call: ServerCallOptions = {},
 ): Promise<NotificationMessage> {
-  return messages(server).create({ ...message, status: "pending", attempts: 0 }, call);
+  const { failure, ...fields } = message;
+  const state = failure ? { status: "failed" as const, lastError: failure } : { status: "pending" as const };
+  return messages(server).create({ ...fields, ...state, attempts: 0 }, call);
 }

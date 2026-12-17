@@ -1,11 +1,16 @@
 import { definePlugin, ValidationError } from "@dyrected/core";
 import type { PluginOptionField, PluginPermissions, SecretRef } from "@dyrected/core";
-import { sendEmail, sendSlack, sendTelegram, sendWebhook, sendWhatsApp, TELEGRAM_MAX_LENGTH, type OutgoingMessage } from "./channels.js";
+import { sendEmail, sendSlack, sendTelegram, sendWebhook, sendWhatsApp, type OutgoingMessage } from "./channels.js";
 import { deliverPending, MESSAGES } from "./deliver.js";
+import { fireRules, watchedCollections } from "./engine.js";
+import { lengthProblem, recipientProblem } from "./recipients.js";
+import { ruleProblems } from "./rules.js";
 import type { Channel, NotificationsOptions } from "./types.js";
 
 export { enqueueNotification, deliverPending, backoffMs } from "./deliver.js";
 export type { DeliverOptions, DeliverResult, EnqueueInput } from "./deliver.js";
+export type { NotificationRule, RuleEvent } from "./rules.js";
+export { renderTemplate } from "./template.js";
 export type { Channel, MessageStatus, NotificationMessage, NotificationsOptions } from "./types.js";
 
 const DEFAULT_MAX_ATTEMPTS = 5;
@@ -80,28 +85,10 @@ const CHANNEL_OPTIONS = [
   { label: "Webhook", value: "webhook" },
 ];
 
-/** A recipient the channel can deliver to. Anything else is rejected when the message is saved. */
-function checkRecipient(channel: Channel, to: unknown): void {
-  const value = typeof to === "string" ? to.trim() : "";
-  if (channel === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-    throw new ValidationError("Enter a valid email address.");
-  }
-  if (channel === "whatsapp" && !/^\+?\d{7,15}$/.test(value.replace(/[\s-]/g, ""))) {
-    throw new ValidationError("Enter a phone number with country code, for example +2348012345678.");
-  }
-  if (channel === "slack" && value === "") throw new ValidationError("Enter a label for the Slack channel, for example #alerts.");
-  if (channel === "telegram" && !/^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31})$/.test(value)) {
-    throw new ValidationError("Enter a Telegram chat ID such as 123456789, or a public channel such as @mychannel.");
-  }
-  if (channel === "webhook" && value === "") throw new ValidationError("Enter a label for the receiver, for example the system it belongs to.");
-}
-
-/** Telegram refuses long messages, so say so when the message is saved instead of failing every retry. */
-function checkTelegramLength(subject: unknown, body: unknown): void {
-  const length = (typeof subject === "string" && subject ? subject.length + 1 : 0) + (typeof body === "string" ? body.length : 0);
-  if (length > TELEGRAM_MAX_LENGTH) {
-    throw new ValidationError(`Telegram messages can be at most ${TELEGRAM_MAX_LENGTH} characters, and this one is ${length}.`);
-  }
+/** Throws the first problem with a message's recipient or length, so a bad message is refused when it is saved. */
+function assertDeliverable(channel: Channel, to: unknown, subject: unknown, body: unknown): void {
+  const problem = recipientProblem(channel, to) ?? lengthProblem(channel, subject, body);
+  if (problem) throw new ValidationError(problem);
 }
 
 /** https everywhere, plus plain http to this machine so you can try a webhook locally. */
@@ -157,6 +144,16 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
       if (options.webhook && !isSecureWebhookUrl(options.webhook.url)) {
         throw new Error("notificationsPlugin: `webhook.url` must start with https:// (http:// is allowed only for localhost).");
       }
+      const rules = options.notify ?? [];
+      const watched = watchedCollections(rules);
+      const problems = rules.flatMap((rule, index) =>
+        ruleProblems(rule, {
+          collections: (config.collections ?? []).map((collection) => collection.slug),
+          channels: channels.map((channel) => channel.value as Channel),
+        }).map((problem) => `notify[${index}] ("${rule.name ?? ""}"): ${problem}`),
+      );
+      if (problems.length > 0) throw new Error(`notificationsPlugin has rules that cannot work:\n- ${problems.join("\n- ")}`);
+
       const send = async (message: OutgoingMessage) => {
         if (message.channel === "email" && options.email) {
           return sendEmail(message, options.email, await ctx.resolveSecret(options.email.apiKey));
@@ -186,9 +183,12 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
           hooks: {
             beforeChange: [
               ({ data, doc }) => {
+                // A rule that could not build a usable message records it as failed so it shows in the log.
+                if ((data.status ?? doc?.status) === "failed") return;
                 const channel = (data.channel ?? doc?.channel) as Channel | undefined;
-                if (channel && (data.to !== undefined || !doc)) checkRecipient(channel, data.to ?? doc?.to);
-                if (channel === "telegram") checkTelegramLength(data.subject ?? doc?.subject, data.body ?? doc?.body);
+                if (channel && (data.to !== undefined || !doc)) {
+                  assertDeliverable(channel, data.to ?? doc?.to, data.subject ?? doc?.subject, data.body ?? doc?.body);
+                }
               },
             ],
           },
@@ -201,7 +201,7 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
           },
           fields: [
             { name: "channel", type: "select", label: "Channel", required: true, options: channels, defaultValue: channels[0]!.value },
-            { name: "to", type: "text", label: "To", required: true },
+            { name: "to", type: "text", label: "To" },
             { name: "subject", type: "text", label: "Subject" },
             { name: "body", type: "textarea", label: "Message", required: true },
             {
@@ -212,6 +212,7 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
               options: ["pending", "sending", "sent", "failed"],
               admin: { readOnly: true },
             },
+            { name: "rule", type: "text", label: "Rule", admin: { readOnly: true } },
             { name: "attempts", type: "number", label: "Attempts", defaultValue: 0, admin: { readOnly: true } },
             { name: "nextAttemptAt", type: "date", label: "Next attempt", admin: { readOnly: true } },
             { name: "sentAt", type: "date", label: "Sent at", admin: { readOnly: true } },
@@ -234,6 +235,14 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
             });
           },
         }),
+        ...watched.flatMap((collection) => [
+          ctx.addHook(collection, "afterChange", async ({ doc, previousDoc, user, operation }) => {
+            await fireRules(await ctx.serverClient(), rules, { collection, event: operation, doc, previous: previousDoc, user });
+          }),
+          ctx.addHook(collection, "afterDelete", async ({ doc, user }) => {
+            await fireRules(await ctx.serverClient(), rules, { collection, event: "delete", doc, user });
+          }),
+        ]),
         ctx.addPage({ slug: "notifications-center", label: "Notifications", icon: "Bell", component: "notifications.center" }),
       );
     },
