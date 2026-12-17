@@ -8,4 +8,6 @@ Add the plugin contract. `definePlugin` packages collections, fields, tasks, pag
 - `@dyrected/core/testing` adds `testPlugin` for plugin authors.
 - `dyrected generate:types` includes plugin collections and component keys, and `dyrected doctor` lists each plugin and its clashes.
 
-A plugin's admin components are not yet delivered to the admin for you: pass them to `<DyrectedAdmin components={…} />` as before.
+- Plugins can read and write content with `ctx.serverClient()`, ship admin components through `adminEntry`, and record installs so `dyrected doctor` can report data left by a removed plugin.
+- Nuxt apps pick up plugin admin components from the config. Next and React apps add one line: `components={mergeAdminComponents(pluginAdmin, myComponents)}`.
+- `dyrected plugin add <package>` installs a plugin and adds it to your config.

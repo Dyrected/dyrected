@@ -1076,6 +1076,7 @@ export * from "./types/index.js";
 export * from "./runtime/index.js";
 export * from "./utils/config.js";
 export * from "./plugins/index.js";
+export type { ServerCallOptions, ServerClient, ServerCollection, ServerGlobal } from "./server-client.js";
 export { CORE_VERSION } from "./version.js";
 export * from "./utils/admin-auth.js";
 export * from "./utils/errors.js";

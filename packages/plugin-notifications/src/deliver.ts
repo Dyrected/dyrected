@@ -1,0 +1,97 @@
+import type { ServerCallOptions, ServerClient } from "@dyrected/core";
+import type { OutgoingMessage } from "./channels.js";
+import type { NotificationMessage } from "./types.js";
+
+export const MESSAGES = "notifications_messages";
+
+/** A message left `sending` this long ago was interrupted, so it is tried again. */
+const STALE_SENDING_MS = 10 * 60 * 1000;
+const MAX_BACKOFF_MS = 60 * 60 * 1000;
+
+export interface DeliverOptions {
+  maxAttempts: number;
+  /** Sends one message. Throw to mark the attempt as failed. */
+  send: (message: OutgoingMessage) => Promise<void>;
+  now?: Date;
+  /** Most messages handled per run. */
+  batch?: number;
+}
+
+export interface DeliverResult {
+  sent: number;
+  retrying: number;
+  failed: number;
+}
+
+/** One minute, doubling each attempt, for at most an hour. */
+export function backoffMs(attempts: number): number {
+  return Math.min(60_000 * 2 ** Math.max(0, attempts - 1), MAX_BACKOFF_MS);
+}
+
+function isDue(message: NotificationMessage, now: Date): boolean {
+  if (message.status === "sending") {
+    return !!message.updatedAt && now.getTime() - new Date(message.updatedAt).getTime() > STALE_SENDING_MS;
+  }
+  return !message.nextAttemptAt || new Date(message.nextAttemptAt).getTime() <= now.getTime();
+}
+
+/**
+ * Sends the messages that are due. Delivery is at least once: a run that stops between sending and
+ * saving the result will send that message again, so receivers should tolerate a repeat.
+ */
+export async function deliverPending(server: ServerClient, options: DeliverOptions): Promise<DeliverResult> {
+  const now = options.now ?? new Date();
+  const outbox = server.collection<NotificationMessage>(MESSAGES);
+  const trusted = { overrideAccess: true };
+  const result: DeliverResult = { sent: 0, retrying: 0, failed: 0 };
+
+  const waiting = await outbox.find(
+    { where: { status: { in: ["pending", "sending"] } }, sort: "createdAt", limit: options.batch ?? 50, depth: 0 },
+    trusted,
+  );
+
+  for (const message of waiting.docs.filter((doc) => isDue(doc, now))) {
+    const attempts = (message.attempts ?? 0) + 1;
+    await outbox.update(message.id, { status: "sending", attempts }, trusted);
+    try {
+      await options.send({ id: message.id, channel: message.channel, to: message.to, subject: message.subject, body: message.body, meta: message.meta });
+      await outbox.update(message.id, { status: "sent", sentAt: now.toISOString(), lastError: null, nextAttemptAt: null }, trusted);
+      result.sent++;
+    } catch (error) {
+      const lastError = error instanceof Error ? error.message : String(error);
+      if (attempts >= options.maxAttempts) {
+        await outbox.update(message.id, { status: "failed", lastError, nextAttemptAt: null }, trusted);
+        result.failed++;
+      } else {
+        const nextAttemptAt = new Date(now.getTime() + backoffMs(attempts)).toISOString();
+        await outbox.update(message.id, { status: "pending", lastError, nextAttemptAt }, trusted);
+        result.retrying++;
+      }
+    }
+  }
+  return result;
+}
+
+export interface EnqueueInput {
+  channel: NotificationMessage["channel"];
+  to: string;
+  subject?: string;
+  body: string;
+  /** Anything you want back later, for example the order the message is about. Sent to webhooks. */
+  meta?: unknown;
+}
+
+/**
+ * Queues a message for delivery. The `notifications:deliver` task sends it within a minute.
+ *
+ * @example
+ * const server = createServerClient(config);
+ * await enqueueNotification(server, { channel: "email", to: "ada@example.com", subject: "Welcome", body: "Hi Ada" }, { overrideAccess: true });
+ */
+export async function enqueueNotification(
+  server: ServerClient,
+  message: EnqueueInput,
+  call: ServerCallOptions = {},
+): Promise<NotificationMessage> {
+  return server.collection<NotificationMessage>(MESSAGES).create({ ...message, status: "pending", attempts: 0 }, call);
+}

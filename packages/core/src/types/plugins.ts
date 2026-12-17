@@ -52,10 +52,16 @@ export interface SecretsProvider {
  * A field describing one plugin option. It is an ordinary {@link Field}, so the same definition
  * can validate the option at load and draw an install form.
  */
-export type PluginOptionField = Field & {
-  /** The value is a secret: UIs mask it and it may be given as a {@link SecretRef}. */
-  secret?: boolean;
-};
+export type PluginOptionField = Field extends infer Member
+  ? Member extends Field
+    ? Omit<Member, "fields"> & {
+        /** The value is a secret: UIs mask it and it may be given as a {@link SecretRef}. */
+        secret?: boolean;
+        /** Fields of an `object` option. They can be secrets too. */
+        fields?: PluginOptionField[];
+      }
+    : never
+  : never;
 
 /**
  * What a plugin's code reaches outside the app. Informational when you host Dyrected yourself:
