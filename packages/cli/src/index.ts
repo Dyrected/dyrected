@@ -10,6 +10,7 @@ import { registerDoctor } from "./commands/doctor.js";
 import { registerBundle } from "./commands/bundle.js";
 import { registerDeploy } from "./commands/deploy.js";
 import { registerSecrets } from "./commands/secrets.js";
+import { registerPlugin } from "./commands/plugin.js";
 
 const program = new Command();
 program
@@ -46,5 +47,6 @@ registerDoctor(program);
 registerBundle(program);
 registerDeploy(program);
 registerSecrets(program);
+registerPlugin(program);
 
 program.parse();

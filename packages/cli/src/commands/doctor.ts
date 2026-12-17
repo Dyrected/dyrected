@@ -3,7 +3,7 @@ import chalk from "chalk";
 import fs from "fs-extra";
 import path from "path";
 import { createJiti } from "jiti";
-import { applyPlugins, type PluginState } from "@dyrected/core";
+import { applyPlugins, findOrphanedPluginData, type OrphanedPluginData, type PluginState } from "@dyrected/core";
 import { resolveAppSrcDir } from "../utils/detect.js";
 import { loadCommandEnv } from "../utils/env.js";
 
@@ -33,6 +33,19 @@ export function describePlugins(config: { pluginState?: PluginState }): string[]
     ];
   });
   return [...lines, ...state.diagnostics.map((issue) => chalk.blue(`ℹ [plugins] ${issue.message}`))];
+}
+
+/**
+ * Data a removed plugin left behind. Removing a plugin never drops its tables, so the data is kept and
+ * comes back if the plugin is added again. Deleting it is a separate, deliberate step.
+ */
+export function describeOrphanedData(orphans: OrphanedPluginData[]): string[] {
+  return orphans.map((orphan) =>
+    chalk.blue(
+      `ℹ [plugins] Orphaned plugin data: "${orphan.collection}" (${orphan.rows} ${orphan.rows === 1 ? "row" : "rows"}) from the removed plugin "${orphan.plugin}". ` +
+        `It is kept, and comes back if you add the plugin again.`,
+    ),
+  );
 }
 
 export function registerDoctor(program: Command) {
@@ -100,6 +113,13 @@ Examples:
       }
 
       for (const line of describePlugins(config)) console.log(line);
+      if (config.db) {
+        try {
+          for (const line of describeOrphanedData(await findOrphanedPluginData(config))) console.log(line);
+        } catch {
+          // The database is not reachable from here; the other checks say so.
+        }
+      }
 
       // Check 1: Trash & Retention
       const trashConfig = config.trash;

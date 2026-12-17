@@ -4,7 +4,7 @@ import fs from "fs-extra";
 import { afterAll, describe, expect, it } from "vitest";
 import { applyPlugins, definePlugin } from "@dyrected/core";
 import { runGenerateTypes } from "../../utils/type-generator.js";
-import { describePlugins } from "../doctor.js";
+import { describeOrphanedData, describePlugins } from "../doctor.js";
 
 const reviews = definePlugin(() => ({
   name: "reviews",
@@ -57,5 +57,12 @@ describe("CLI with plugins", () => {
     expect(report).toContain('reviews (precedence "app")');
     expect(report).toContain("api.example.com");
     expect(report).toContain("collections.orders.labels.singular");
+  });
+
+  it("has doctor describe data a removed plugin left behind", () => {
+    const [line] = describeOrphanedData([{ plugin: "reviews", collection: "reviews_entries", rows: 1204 }]);
+    expect(line).toContain('"reviews_entries" (1204 rows)');
+    expect(line).toContain('"reviews"');
+    expect(describeOrphanedData([])).toEqual([]);
   });
 });
