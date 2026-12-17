@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useAdminClient, useAdminNotify } from "@dyrected/react";
 import type { Channel, MessageStatus, NotificationMessage } from "../types.js";
-import { MESSAGES, messageOf } from "./data.js";
+import { MESSAGES, messageOf, type Destination } from "./data.js";
 import { Badge, Button, CHANNEL_LABELS, EmptyState, Field, Notice, RECIPIENT_HINTS, STATUS_LABEL, STATUS_TONE, Time, card, fieldProps, heading, helpText, theme } from "./kit.js";
 
 const STATUSES: MessageStatus[] = ["failed", "pending", "sending", "sent"];
@@ -35,10 +35,12 @@ function detail(message: NotificationMessage) {
   return null;
 }
 
-function TestMessage({ channels, onDone }: { channels: Array<{ value: Channel; label: string }>; onDone: () => void }) {
+function TestMessage({ channels, onDone }: { channels: Destination[]; onDone: () => void }) {
   const client = useAdminClient() as any;
   const notify = useAdminNotify();
-  const [channel, setChannel] = useState<Channel>(channels[0]!.value);
+  const [key, setKey] = useState(channels[0]!.key);
+  const through = channels.find((entry) => entry.key === key) ?? channels[0]!;
+  const channel = through.channel;
   const [to, setTo] = useState("");
   const [problem, setProblem] = useState("");
   const [sending, setSending] = useState(false);
@@ -49,7 +51,7 @@ function TestMessage({ channels, onDone }: { channels: Array<{ value: Channel; l
     setSending(true);
     setProblem("");
     try {
-      await client.create(MESSAGES, { channel, to, subject: "Test message from Dyrected", body: TEST_BODY, rule: "Test message" });
+      await client.create(MESSAGES, { channel, ...(through.destination ? { destination: through.destination } : {}), to, subject: "Test message from Dyrected", body: TEST_BODY, rule: "Test message" });
       notify.success("Test message queued. It is sent within a minute.");
       onDone();
     } catch (error) {
@@ -67,9 +69,9 @@ function TestMessage({ channels, onDone }: { channels: Array<{ value: Channel; l
       <p style={helpText}>Check a channel works before you rely on it. Your rules send the real messages.</p>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 12 }}>
         <Field id="ntf-test-channel" label="Channel">
-          <select {...fieldProps("ntf-test-channel")} className="ntf-input" value={channel} onChange={(event) => setChannel(event.target.value as Channel)}>
+          <select {...fieldProps("ntf-test-channel")} className="ntf-input" value={through.key} onChange={(event) => setKey(event.target.value)}>
             {channels.map((option) => (
-              <option key={option.value} value={option.value}>
+              <option key={option.key} value={option.key}>
                 {option.label}
               </option>
             ))}
@@ -89,7 +91,7 @@ function TestMessage({ channels, onDone }: { channels: Array<{ value: Channel; l
   );
 }
 
-export function HistoryTab({ channels, onGoTo }: { channels: Array<{ value: Channel; label: string }>; onGoTo: (tab: "rules" | "channels") => void }) {
+export function HistoryTab({ channels, onGoTo }: { channels: Destination[]; onGoTo: (tab: "rules" | "channels") => void }) {
   const client = useAdminClient() as any;
   const notify = useAdminNotify();
   const [filter, setFilter] = useState<Filter>("all");
@@ -217,7 +219,7 @@ export function HistoryTab({ channels, onGoTo }: { channels: Array<{ value: Chan
                     <td style={cell}><Badge tone={STATUS_TONE[message.status]}>{STATUS_LABEL[message.status]}</Badge></td>
                     <td style={cell}>
                       <div>{message.to}</div>
-                      <div style={helpText}>{CHANNEL_LABELS[message.channel] ?? message.channel}</div>
+                      <div style={helpText}>{message.destination ? `${message.destination} · ` : ""}{CHANNEL_LABELS[message.channel] ?? message.channel}</div>
                     </td>
                     <td style={{ ...cell, color: theme.mutedText }}>{message.rule ?? "Sent from code"}</td>
                     <td style={{ ...cell, color: theme.mutedText, whiteSpace: "nowrap" }}><Time iso={(message as { createdAt?: string }).createdAt} /></td>

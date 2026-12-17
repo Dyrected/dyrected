@@ -4,15 +4,17 @@ import { useAdminClient } from "@dyrected/react";
 import type { AdminComponents } from "@dyrected/react";
 import { ChannelsTab } from "./ui/channels.js";
 import { loadSetup, usableChannels, type Setup } from "./ui/data.js";
+import { GuideTab } from "./ui/guide.js";
 import { HistoryTab } from "./ui/history.js";
 import { Badge, Notice, Styles, card, heading, helpText, Button } from "./ui/kit.js";
 import { RulesTab } from "./ui/rules.js";
 
-type Tab = "log" | "rules" | "channels";
+type Tab = "log" | "rules" | "channels" | "guide";
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "log", label: "Delivery log" },
   { id: "rules", label: "Rules" },
   { id: "channels", label: "Channels" },
+  { id: "guide", label: "Developer guide" },
 ];
 
 /** The tab lives in the address (`?tab=rules`), so a refresh or a shared link lands in the same place. */
@@ -73,7 +75,7 @@ export function NotificationsCenter() {
   );
 
   const channels = usableChannels(setup);
-  const tabs = setup.managed ? TABS : TABS.slice(0, 1);
+  const tabs = setup.managed ? TABS.filter((entry) => entry.id !== "guide" || setup.guide) : TABS.slice(0, 1);
   const active = tabs.some((entry) => entry.id === tab) ? tab : "log";
   const firstRun = setup.managed && channels.length === 0 && ruleCount === 0;
 
@@ -136,7 +138,8 @@ export function NotificationsCenter() {
 
       <div id="ntf-panel" role={tabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={tabs.length > 1 ? `ntf-tab-${active}` : undefined} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         {active === "log" && <HistoryTab channels={channels} onGoTo={setTab} />}
-        {active === "rules" && <RulesTab setup={setup} channelsReady={channels.map((channel) => channel.value)} onGoToChannels={() => setTab("channels")} />}
+        {active === "rules" && <RulesTab setup={setup} channelsReady={channels} onGoToChannels={() => setTab("channels")} />}
+        {active === "guide" && <GuideTab setup={setup} channels={channels} />}
         {active === "channels" && <ChannelsTab setup={setup} onChanged={() => setReload((count) => count + 1)} />}
       </div>
     </div>

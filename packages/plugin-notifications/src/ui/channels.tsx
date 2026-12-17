@@ -21,8 +21,7 @@ const BLURB: Record<Channel, string> = {
   webhook: "POST each message as signed JSON to your own endpoint.",
 };
 
-function summary(channel: Channel, doc: Doc | undefined, inCode: boolean): string {
-  if (inCode) return "Set in dyrected.config.ts";
+function summary(channel: Channel, doc: Doc | undefined): string {
   if (!doc) return BLURB[channel];
   if (channel === "email" && doc.from) return `Sends as ${doc.from}`;
   if (channel === "whatsapp" && doc.phoneNumberId) return `Phone number ID ${doc.phoneNumberId}`;
@@ -30,9 +29,20 @@ function summary(channel: Channel, doc: Doc | undefined, inCode: boolean): strin
   return doc.secret ? "Secret saved" : BLURB[channel];
 }
 
+/** A name for a new channel that no saved one has: "Webhook", then "Webhook 2", and so on. */
+function suggestName(channel: Channel, stored: Doc[], codeNames: string[]): string {
+  const taken = new Set([...stored.map((doc) => doc.name), ...codeNames]);
+  const base = CHANNEL_LABELS[channel];
+  if (!taken.has(base)) return base;
+  let count = 2;
+  while (taken.has(`${base} ${count}`)) count++;
+  return `${base} ${count}`;
+}
+
 function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Channel; setup: Setup; doc?: Doc; onClose: () => void; onChanged: () => void }) {
   const client = useAdminClient() as any;
   const notify = useAdminNotify();
+  const [name, setName] = useState<string>(doc?.name ?? suggestName(channel, setup.stored, setup.codeChannels.map((entry) => entry.name)));
   const [enabled, setEnabled] = useState(doc?.enabled !== false);
   const [from, setFrom] = useState<string>(doc?.from ?? "");
   const [phoneNumberId, setPhoneNumberId] = useState<string>(doc?.phoneNumberId ?? "");
@@ -43,7 +53,7 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
   const info = SECRET[channel];
   const hasSecret = doc?.secret === SECRET_MASK;
   const blocked = !setup.canStoreSecrets && !info.optional;
-  const id = `ntf-${channel}`;
+  const id = `ntf-${doc?.id ?? channel}`;
   const secretHelp = blocked
     ? "Storing a secret here needs the plugin's encryptionKey option. Until it is set, put this channel in dyrected.config.ts."
     : hasSecret
@@ -55,6 +65,8 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
     setSaving(true);
     setProblem("");
     const values: Record<string, unknown> = { channel, enabled };
+    // A name is fixed once saved, because rules refer to it.
+    if (!doc) values.name = name;
     if (channel === "email") values.from = from;
     if (channel === "whatsapp") values.phoneNumberId = phoneNumberId;
     if (channel === "webhook") values.url = url;
@@ -62,7 +74,7 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
     try {
       if (doc) await client.update(CHANNELS, doc.id, values);
       else await client.create(CHANNELS, values);
-      notify.success(`${CHANNEL_LABELS[channel]} saved.`);
+      notify.success(`${name} saved.`);
       onChanged();
       onClose();
     } catch (error) {
@@ -73,21 +85,24 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
   }
 
   return (
-    <form onSubmit={save} aria-label={CHANNEL_LABELS[channel]} style={{ padding: "4px 0 8px" }}>
+    <form onSubmit={save} aria-label={name || CHANNEL_LABELS[channel]} style={{ padding: "4px 0 8px" }}>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <Field id={`${id}-name`} label="Name" help={doc ? "Rules refer to a channel by its name, so it cannot be changed. Add a new channel to use a different one." : "How you will pick this channel in a rule, for example Orders webhook."}>
+          <input {...fieldProps(`${id}-name`, { help: true })} className="ntf-input" value={name} onChange={(event) => setName(event.target.value)} readOnly={!!doc} required autoFocus={!doc} />
+        </Field>
         {channel === "email" && (
           <Field id={`${id}-from`} label="Sender" help="For example Acme <hello@acme.com>. The domain must be verified in Resend.">
-            <input {...fieldProps(`${id}-from`, { help: true })} className="ntf-input" value={from} onChange={(event) => setFrom(event.target.value)} autoFocus />
+            <input {...fieldProps(`${id}-from`, { help: true })} className="ntf-input" value={from} onChange={(event) => setFrom(event.target.value)} />
           </Field>
         )}
         {channel === "whatsapp" && (
           <Field id={`${id}-phone`} label="Phone number ID" help="The ID of the business number messages are sent from.">
-            <input {...fieldProps(`${id}-phone`, { help: true })} className="ntf-input" value={phoneNumberId} onChange={(event) => setPhoneNumberId(event.target.value)} autoFocus />
+            <input {...fieldProps(`${id}-phone`, { help: true })} className="ntf-input" value={phoneNumberId} onChange={(event) => setPhoneNumberId(event.target.value)} />
           </Field>
         )}
         {channel === "webhook" && (
           <Field id={`${id}-url`} label="URL" help="Where each message is POSTed as JSON. Must start with https://.">
-            <input {...fieldProps(`${id}-url`, { help: true })} className="ntf-input" type="url" value={url} onChange={(event) => setUrl(event.target.value)} autoFocus />
+            <input {...fieldProps(`${id}-url`, { help: true })} className="ntf-input" type="url" value={url} onChange={(event) => setUrl(event.target.value)} />
           </Field>
         )}
         <Field id={`${id}-secret`} label={info.label} help={secretHelp}>
@@ -100,12 +115,11 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
             disabled={blocked}
             placeholder={hasSecret ? SECRET_MASK : ""}
             onChange={(event) => setSecret(event.target.value)}
-            autoFocus={channel === "slack" || channel === "telegram"}
           />
         </Field>
       </div>
       <label style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 14, fontSize: 14 }}>
-        <Switch checked={enabled} onChange={setEnabled} label={`Use ${CHANNEL_LABELS[channel]}`} />
+        <Switch checked={enabled} onChange={setEnabled} label={`Use ${name || CHANNEL_LABELS[channel]}`} />
         Use this channel for messages
       </label>
       {problem && (
@@ -123,16 +137,18 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
   );
 }
 
+type Open = { mode: "new"; channel: Channel } | { mode: "edit"; id: string };
+
 export function ChannelsTab({ setup, onChanged }: { setup: Setup; onChanged: () => void }) {
   const client = useAdminClient() as any;
   const notify = useAdminNotify();
-  const [open, setOpen] = useState<Channel | undefined>();
-  const [confirming, setConfirming] = useState<Channel | undefined>();
+  const [open, setOpen] = useState<Open | undefined>();
+  const [confirming, setConfirming] = useState<string | undefined>();
 
-  async function remove(channel: Channel, doc: Doc) {
+  async function remove(doc: Doc) {
     try {
       await client.delete(CHANNELS, doc.id, { permanent: true });
-      notify.success(`${CHANNEL_LABELS[channel]} removed.`);
+      notify.success(`${doc.name || CHANNEL_LABELS[doc.channel as Channel]} removed.`);
       setConfirming(undefined);
       onChanged();
     } catch (error) {
@@ -146,41 +162,49 @@ export function ChannelsTab({ setup, onChanged }: { setup: Setup; onChanged: () 
         Channels
       </h2>
       <p style={helpText}>
-        A channel is a service your messages go through. Secrets are encrypted before they are stored and are never shown again. Channels in your config file show here too, but only the config can change them.
+        A channel is a place your messages go. Add as many as you need, even several of one type, such as one webhook for orders and another for support. Secrets are encrypted before they are stored and are never shown again. Channels in your config file show here too, but only the config can change them.
       </p>
       <ul style={{ listStyle: "none", margin: "12px 0 0", padding: 0 }}>
-        {CHANNELS_ORDER.map((channel) => {
-          const doc = setup.stored.find((candidate) => candidate.channel === channel);
-          const inCode = setup.codeChannels.includes(channel);
-          const isOpen = open === channel;
+        {setup.codeChannels.map((entry) => (
+          <li key={`code-${entry.name}`} style={{ borderTop: `1px solid ${theme.border}`, padding: "14px 0" }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <strong>{entry.name}</strong>
+              <Badge tone="neutral">{CHANNEL_LABELS[entry.channel]}</Badge>
+              <Badge tone="info">Set in code</Badge>
+            </div>
+            <div style={helpText}>{entry.detail ? `${entry.detail}. ` : ""}Set in dyrected.config.ts, so only the config can change it.</div>
+          </li>
+        ))}
+        {setup.stored.map((doc) => {
+          const channel = doc.channel as Channel;
+          const isOpen = open?.mode === "edit" && open.id === doc.id;
+          const title = doc.name || CHANNEL_LABELS[channel];
           return (
-            <li key={channel} style={{ borderTop: `1px solid ${theme.border}`, padding: "14px 0" }}>
+            <li key={doc.id} style={{ borderTop: `1px solid ${theme.border}`, padding: "14px 0" }}>
               <div style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <strong>{CHANNEL_LABELS[channel]}</strong>
-                    {inCode ? <Badge tone="info">Set in code</Badge> : doc ? doc.enabled === false ? <Badge tone="neutral">Off</Badge> : <Badge tone="good">Connected</Badge> : <Badge tone="neutral">Not set up</Badge>}
+                    <strong>{title}</strong>
+                    <Badge tone="neutral">{CHANNEL_LABELS[channel]}</Badge>
+                    {doc.enabled === false ? <Badge tone="neutral">Off</Badge> : <Badge tone="good">Connected</Badge>}
                   </div>
-                  <div style={helpText}>{summary(channel, doc, inCode)}</div>
+                  <div style={helpText}>{summary(channel, doc)}</div>
                 </div>
-                {!inCode && !isOpen && (
+                {!isOpen && (
                   <div style={{ display: "flex", gap: 8 }}>
-                    <Button onClick={() => setOpen(channel)} aria-label={`${doc ? "Edit" : "Set up"} ${CHANNEL_LABELS[channel]}`}>
-                      {doc ? "Edit" : "Set up"}
-                    </Button>
-                    {doc &&
-                      (confirming === channel ? (
-                        <>
-                          <Button variant="danger" onClick={() => void remove(channel, doc)}>Remove it</Button>
-                          <Button onClick={() => setConfirming(undefined)}>Keep</Button>
-                        </>
-                      ) : (
-                        <Button onClick={() => setConfirming(channel)} aria-label={`Remove ${CHANNEL_LABELS[channel]}`}>Remove</Button>
-                      ))}
+                    <Button onClick={() => setOpen({ mode: "edit", id: doc.id })} aria-label={`Edit ${title}`}>Edit</Button>
+                    {confirming === doc.id ? (
+                      <>
+                        <Button variant="danger" onClick={() => void remove(doc)}>Remove it</Button>
+                        <Button onClick={() => setConfirming(undefined)}>Keep</Button>
+                      </>
+                    ) : (
+                      <Button onClick={() => setConfirming(doc.id)} aria-label={`Remove ${title}`}>Remove</Button>
+                    )}
                   </div>
                 )}
               </div>
-              {confirming === channel && <p style={{ ...helpText, color: theme.danger }}>Rules that send by {CHANNEL_LABELS[channel]} will fail until it is set up again.</p>}
+              {confirming === doc.id && <p style={{ ...helpText, color: theme.danger }}>Rules that send through {title} will fail until it is set up again.</p>}
               {isOpen && (
                 <div style={{ marginTop: 12 }}>
                   <ChannelForm channel={channel} setup={setup} doc={doc} onClose={() => setOpen(undefined)} onChanged={onChanged} />
@@ -190,6 +214,22 @@ export function ChannelsTab({ setup, onChanged }: { setup: Setup; onChanged: () 
           );
         })}
       </ul>
+      <div style={{ borderTop: `1px solid ${theme.border}`, paddingTop: 14 }}>
+        {open?.mode === "new" ? (
+          <ChannelForm key={open.channel} channel={open.channel} setup={setup} onClose={() => setOpen(undefined)} onChanged={onChanged} />
+        ) : (
+          <>
+            <h3 style={{ ...heading, fontSize: 14 }}>Add a channel</h3>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+              {CHANNELS_ORDER.map((channel) => (
+                <Button key={channel} onClick={() => setOpen({ mode: "new", channel })} aria-label={`Add ${CHANNEL_LABELS[channel]}`} title={BLURB[channel]}>
+                  {CHANNEL_LABELS[channel]}
+                </Button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
     </section>
   );
 }

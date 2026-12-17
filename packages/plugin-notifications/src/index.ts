@@ -1,5 +1,6 @@
 import { definePlugin, ValidationError } from "@dyrected/core";
 import type { PluginOptionField, PluginPermissions, SecretRef } from "@dyrected/core";
+import { codeChannelsOf } from "./code-channels.js";
 import { sendEmail, sendSlack, sendTelegram, sendWebhook, sendWhatsApp, type OutgoingMessage } from "./channels.js";
 import { encryptSecret, isEncrypted } from "./crypto.js";
 import { deliverPending, MESSAGES } from "./deliver.js";
@@ -13,7 +14,17 @@ export { enqueueNotification, deliverPending, backoffMs } from "./deliver.js";
 export type { DeliverOptions, DeliverResult, EnqueueInput } from "./deliver.js";
 export type { NotificationRule, RuleEvent } from "./rules.js";
 export { renderTemplate } from "./template.js";
-export type { Channel, MessageStatus, NotificationMessage, NotificationsOptions } from "./types.js";
+export type {
+  Channel,
+  EmailChannel,
+  MessageStatus,
+  NotificationMessage,
+  NotificationsOptions,
+  SlackChannel,
+  TelegramChannel,
+  WebhookChannel,
+  WhatsAppChannel,
+} from "./types.js";
 
 const DEFAULT_MAX_ATTEMPTS = 5;
 /** How long rules saved in the admin are reused. Writes in this process refresh them at once; other processes catch up within this time. */
@@ -23,6 +34,7 @@ const optionsSchema: PluginOptionField[] = [
   {
     name: "email",
     type: "object",
+    many: true,
     label: "Email (Resend)",
     fields: [
       { name: "from", type: "text", required: true, label: "From" },
@@ -32,6 +44,7 @@ const optionsSchema: PluginOptionField[] = [
   {
     name: "whatsapp",
     type: "object",
+    many: true,
     label: "WhatsApp Business",
     fields: [
       { name: "phoneNumberId", type: "text", required: true, label: "Phone number ID" },
@@ -41,18 +54,21 @@ const optionsSchema: PluginOptionField[] = [
   {
     name: "slack",
     type: "object",
+    many: true,
     label: "Slack",
     fields: [{ name: "webhookUrl", type: "text", required: true, label: "Incoming webhook URL", secret: true }],
   },
   {
     name: "telegram",
     type: "object",
+    many: true,
     label: "Telegram",
     fields: [{ name: "botToken", type: "text", required: true, label: "Bot token", secret: true }],
   },
   {
     name: "webhook",
     type: "object",
+    many: true,
     label: "Webhook",
     fields: [
       { name: "url", type: "url", required: true, label: "URL" },
@@ -60,6 +76,7 @@ const optionsSchema: PluginOptionField[] = [
     ],
   },
   { name: "manageInAdmin", type: "boolean", label: "Manage rules and channels in the admin" },
+  { name: "developerGuide", type: "boolean", label: "Show the developer guide tab" },
   { name: "encryptionKey", type: "text", label: "Encryption key", secret: true },
   { name: "manageAccess", type: "text", label: "Who can change rules and channels" },
   { name: "maxAttempts", type: "number", label: "Attempts before failing" },
@@ -73,22 +90,41 @@ function managedCollections(options: NotificationsOptions): NonNullable<PluginPe
 
 /** Hosts the plugin sends to, and the secrets it reads, worked out from the options. */
 function permissionsFor(options: NotificationsOptions): PluginPermissions {
-  const secretNames = [options.encryptionKey, options.email?.apiKey, options.whatsapp?.token, options.slack?.webhookUrl, options.telegram?.botToken, options.webhook?.secret]
+  const code = codeChannelsOf(options).channels;
+  const values = code.flatMap(({ channel, settings }) => {
+    if (channel === "email") return [settings.apiKey];
+    if (channel === "whatsapp") return [settings.token];
+    if (channel === "slack") return [settings.webhookUrl];
+    if (channel === "telegram") return [settings.botToken];
+    return [settings.secret];
+  });
+  const secretNames = [options.encryptionKey, ...values]
     .filter((value): value is SecretRef => typeof value === "object" && value !== null)
     .map((ref) => ref.$secret);
+  const hosts = code.flatMap(({ channel, settings }) => {
+    if (channel === "email") return ["api.resend.com"];
+    if (channel === "whatsapp") return ["graph.facebook.com"];
+    if (channel === "slack") return ["hooks.slack.com"];
+    if (channel === "telegram") return ["api.telegram.org"];
+    return typeof settings.url === "string" && isSecureWebhookUrl(settings.url) ? [new URL(settings.url).host] : [];
+  });
   return {
     egress: [
       // Channels an admin sets up later can use any provider, and a webhook can be any host.
       ...(options.manageInAdmin === false ? [] : ["api.resend.com", "graph.facebook.com", "hooks.slack.com", "api.telegram.org", "*"]),
-      ...(options.email ? ["api.resend.com"] : []),
-      ...(options.whatsapp ? ["graph.facebook.com"] : []),
-      ...(options.slack ? ["hooks.slack.com"] : []),
-      ...(options.telegram ? ["api.telegram.org"] : []),
-      ...(options.webhook && isSecureWebhookUrl(options.webhook.url) ? [new URL(options.webhook.url).host] : []),
+      ...hosts,
     ],
     collections: managedCollections(options),
     secrets: secretNames,
   };
+}
+
+/** Something safe to show next to a channel set in code: never a key or token. */
+function describeCodeChannel(channel: Channel, settings: Record<string, unknown>): string | undefined {
+  if (channel === "email") return typeof settings.from === "string" ? `Sends as ${settings.from}` : undefined;
+  if (channel === "whatsapp") return typeof settings.phoneNumberId === "string" ? `Phone number ID ${settings.phoneNumberId}` : undefined;
+  if (channel === "webhook" && typeof settings.url === "string" && isSecureWebhookUrl(settings.url)) return `Posts to ${new URL(settings.url).host}`;
+  return undefined;
 }
 
 const CHANNEL_OPTIONS = [
@@ -139,7 +175,8 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
   const signedIn = options.access ?? "user != null";
   const manage = options.manageAccess ?? signedIn;
-  const codeChannels = CHANNEL_OPTIONS.map((channel) => channel.value as Channel).filter((channel) => options[channel]);
+  const { channels: code, problems: codeChannelProblems } = codeChannelsOf(options);
+  const codeChannels = [...new Set(code.map((entry) => entry.channel))];
 
   return {
     name: "notifications",
@@ -154,22 +191,30 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
       if (!managed && codeChannels.length === 0) {
         throw new Error("notificationsPlugin needs at least one channel: set `email`, `whatsapp`, `slack`, `telegram` or `webhook`, or leave `manageInAdmin` on so admins can set one up.");
       }
-      if (typeof options.slack?.webhookUrl === "string" && !/^https:\/\//.test(options.slack.webhookUrl)) {
-        throw new Error("notificationsPlugin: `slack.webhookUrl` must start with https://.");
-      }
-      if (options.webhook && !isSecureWebhookUrl(options.webhook.url)) {
-        throw new Error("notificationsPlugin: `webhook.url` must start with https:// (http:// is allowed only for localhost).");
+      if (codeChannelProblems.length > 0) throw new Error(`notificationsPlugin has channels that cannot work:\n- ${codeChannelProblems.join("\n- ")}`);
+      for (const { channel, name, settings } of code) {
+        if (channel === "slack" && typeof settings.webhookUrl === "string" && !/^https:\/\//.test(settings.webhookUrl)) {
+          throw new Error(`notificationsPlugin: the Slack channel "${name}" needs a \`webhookUrl\` that starts with https://.`);
+        }
+        if (channel === "webhook" && !isSecureWebhookUrl(String(settings.url ?? ""))) {
+          throw new Error(`notificationsPlugin: the webhook "${name}" needs a \`url\` that starts with https:// (http:// is allowed only for localhost).`);
+        }
       }
 
       const collectionSlugs = (config.collections ?? []).map((collection) => collection.slug);
       // Rules written in code can only use channels set up in code; rules written in the admin can use any,
       // and a message to a channel nobody has set up fails with a message that says so.
       const codeRules = options.notify ?? [];
-      const problems = codeRules.flatMap((rule, index) =>
-        ruleProblems(rule, { collections: collectionSlugs, channels: managed ? CHANNEL_OPTIONS.map((channel) => channel.value as Channel) : codeChannels }).map(
-          (problem) => `notify[${index}] ("${rule.name ?? ""}"): ${problem}`,
-        ),
-      );
+      const problems = codeRules.flatMap((rule, index) => {
+        const found = ruleProblems(rule, { collections: collectionSlugs, channels: managed ? CHANNEL_OPTIONS.map((channel) => channel.value as Channel) : codeChannels });
+        if (rule.destination) {
+          const named = code.find((entry) => entry.name === rule.destination);
+          if (named && named.channel !== rule.channel) found.push(`"${rule.destination}" is a ${named.channel} channel, but the rule sends by ${rule.channel}.`);
+          // Without admin-managed channels the only channels are the ones in code, so a name that is not there can never work.
+          if (!named && !managed) found.push(`There is no ${rule.channel} channel called "${rule.destination}". Channels: ${code.filter((entry) => entry.channel === rule.channel).map((entry) => `"${entry.name}"`).join(", ") || "none"}.`);
+        }
+        return found.map((problem) => `notify[${index}] ("${rule.name ?? ""}"): ${problem}`);
+      });
       if (problems.length > 0) throw new Error(`notificationsPlugin has rules that cannot work:\n- ${problems.join("\n- ")}`);
 
       // Every collection can be watched by a rule an admin writes later, except this plugin's own and system ones.
@@ -188,43 +233,40 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
         }
       };
 
-      /** How to reach a channel: its settings in code win, then what an admin saved. */
+      /** How to reach a channel: the one a message names, then a channel set in code, then what an admin saved. */
       const send = async (message: OutgoingMessage) => {
         const notSetUp = () =>
-          new Error(`The ${message.channel} channel is not set up. Set it up on the Notifications page, under Channels${managed ? "" : ", or in the plugin options"}.`);
-        const stored = async () => {
-          if (!managed) return undefined;
-          return loadStoredChannel(await ctx.serverClient(), message.channel, await encryptionKey());
-        };
+          new Error(
+            message.destination
+              ? `There is no ${message.channel} channel called "${message.destination}", or it is switched off. Check the Channels tab on the Notifications page.`
+              : `The ${message.channel} channel is not set up. Set it up on the Notifications page, under Channels${managed ? "" : ", or in the plugin options"}.`,
+          );
+        const fromCode = code.find((entry) => entry.channel === message.channel && (!message.destination || entry.name === message.destination));
+        if (fromCode) {
+          const settings = fromCode.settings as any;
+          if (message.channel === "email") return sendEmail(message, settings, await ctx.resolveSecret(settings.apiKey));
+          if (message.channel === "whatsapp") return sendWhatsApp(message, settings, await ctx.resolveSecret(settings.token));
+          if (message.channel === "slack") return sendSlack(message, await ctx.resolveSecret(settings.webhookUrl));
+          if (message.channel === "telegram") return sendTelegram(message, await ctx.resolveSecret(settings.botToken));
+          return sendWebhook(message, settings, settings.secret === undefined ? undefined : await ctx.resolveSecret(settings.secret));
+        }
+        const saved = managed ? await loadStoredChannel(await ctx.serverClient(), message.channel, message.destination, await encryptionKey()) : undefined;
         if (message.channel === "email") {
-          if (options.email) return sendEmail(message, options.email, await ctx.resolveSecret(options.email.apiKey));
-          const saved = await stored();
           if (!saved?.from || !saved.secret) throw notSetUp();
           return sendEmail(message, { from: saved.from, apiKey: saved.secret }, saved.secret);
         }
         if (message.channel === "whatsapp") {
-          if (options.whatsapp) return sendWhatsApp(message, options.whatsapp, await ctx.resolveSecret(options.whatsapp.token));
-          const saved = await stored();
           if (!saved?.phoneNumberId || !saved.secret) throw notSetUp();
           return sendWhatsApp(message, { phoneNumberId: saved.phoneNumberId, token: saved.secret }, saved.secret);
         }
         if (message.channel === "slack") {
-          if (options.slack) return sendSlack(message, await ctx.resolveSecret(options.slack.webhookUrl));
-          const saved = await stored();
           if (!saved?.secret) throw notSetUp();
           return sendSlack(message, saved.secret);
         }
         if (message.channel === "telegram") {
-          if (options.telegram) return sendTelegram(message, await ctx.resolveSecret(options.telegram.botToken));
-          const saved = await stored();
           if (!saved?.secret) throw notSetUp();
           return sendTelegram(message, saved.secret);
         }
-        if (options.webhook) {
-          const secret = options.webhook.secret === undefined ? undefined : await ctx.resolveSecret(options.webhook.secret);
-          return sendWebhook(message, options.webhook, secret);
-        }
-        const saved = await stored();
         if (!saved?.url) throw notSetUp();
         return sendWebhook(message, { url: saved.url }, saved.secret);
       };
@@ -238,7 +280,7 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
         }),
       ];
 
-      const capabilities = { codeChannels, canStoreSecrets: options.encryptionKey !== undefined, collections: watchable };
+      const capabilities = { codeChannels: code.map(({ channel, name, settings }) => ({ channel, name, detail: describeCodeChannel(channel, settings) })), canStoreSecrets: options.encryptionKey !== undefined, guide: options.developerGuide !== false, collections: watchable };
 
       return ctx.compose(
         config,
@@ -279,6 +321,7 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
               admin: { readOnly: true },
             },
             { name: "rule", type: "text", label: "Rule", admin: { readOnly: true } },
+            { name: "destination", type: "text", label: "Through", admin: { readOnly: true } },
             { name: "attempts", type: "number", label: "Attempts", defaultValue: 0, admin: { readOnly: true } },
             { name: "nextAttemptAt", type: "date", label: "Next attempt", admin: { readOnly: true } },
             { name: "sentAt", type: "date", label: "Sent at", admin: { readOnly: true } },
@@ -292,10 +335,20 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
                 slug: CHANNELS,
                 labels: { singular: "Channel", plural: "Channels" },
                 access: { read: manage, create: manage, update: manage, delete: manage },
-                admin: { hidden: true, useAsTitle: "channel" },
+                admin: { hidden: true, useAsTitle: "name" },
                 hooks: {
                   beforeChange: [
                     async ({ data, doc }) => {
+                      // Rules and messages refer to a channel by name and type, so neither can change once it exists.
+                      if (!doc && typeof data.name === "string" && code.some((entry) => entry.name === data.name.trim())) {
+                        throw new ValidationError(`"${data.name}" is already a channel set in dyrected.config.ts. Pick another name.`);
+                      }
+                      if (!doc && typeof data.name === "string") {
+                        const same = await (await ctx.serverClient()).collection(CHANNELS).find({ where: { name: { equals: data.name } }, limit: 1, depth: 0 }, { overrideAccess: true });
+                        if (same.docs.length > 0) throw new ValidationError(`A channel called "${data.name}" already exists. Pick another name.`);
+                      }
+                      if (doc && data.name !== undefined && data.name !== doc.name) throw new ValidationError("A channel's name cannot change, because rules refer to it. Add a new channel instead.");
+                      if (doc && data.channel !== undefined && data.channel !== doc.channel) throw new ValidationError("A channel's type cannot change. Add a new channel instead.");
                       const channel = (data.channel ?? doc?.channel) as Channel;
                       const merged = { ...doc, ...data } as Record<string, unknown>;
                       const incoming = data.secret;
@@ -321,7 +374,8 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
                   ],
                 },
                 fields: [
-                  { name: "channel", type: "select", label: "Channel", required: true, unique: true, options: CHANNEL_OPTIONS },
+                  { name: "name", type: "text", label: "Name", required: true, unique: true },
+                  { name: "channel", type: "select", label: "Type", required: true, options: CHANNEL_OPTIONS },
                   { name: "enabled", type: "boolean", label: "Enabled", defaultValue: true },
                   { name: "from", type: "text", label: "Sender", admin: { condition: "data.channel == 'email'" } },
                   { name: "phoneNumberId", type: "text", label: "Phone number ID", admin: { condition: "data.channel == 'whatsapp'" } },
@@ -338,10 +392,16 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
                 admin: { hidden: true, useAsTitle: "name", defaultColumns: ["name", "collection", "on", "channel", "enabled"] },
                 hooks: {
                   beforeChange: [
-                    ({ data, doc }) => {
+                    async ({ data, doc }) => {
                       const rule = { ...doc, ...data } as Partial<NotificationRule> & Record<string, unknown>;
                       const found = ruleProblems(rule as NotificationRule, { collections: collectionSlugs, channels: CHANNEL_OPTIONS.map((channel) => channel.value as Channel) });
                       if (found.length > 0) throw new ValidationError(found.join(" "));
+                      const inCode = code.find((entry) => entry.name === rule.destination);
+                      if (inCode && inCode.channel !== rule.channel) throw new ValidationError(`"${rule.destination}" is a ${inCode.channel} channel, not ${rule.channel}.`);
+                      if (rule.destination && !inCode) {
+                        const saved = await (await ctx.serverClient()).collection(CHANNELS).find({ where: { name: { equals: rule.destination }, channel: { equals: rule.channel } }, limit: 1, depth: 0 }, { overrideAccess: true });
+                        if (saved.docs.length === 0) throw new ValidationError(`There is no ${rule.channel} channel called "${rule.destination}". Add it on the Channels tab first.`);
+                      }
                     },
                   ],
                   afterChange: [() => storedRules.clear()],
@@ -354,6 +414,7 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
                   { name: "on", type: "select", label: "When it is", required: true, options: RULE_EVENTS.map((event) => ({ label: event === "create" ? "Created" : event === "update" ? "Updated" : "Deleted", value: event })), defaultValue: "create" },
                   { name: "when", type: "text", label: "Only if" },
                   { name: "channel", type: "select", label: "Send by", required: true, options: CHANNEL_OPTIONS },
+                  { name: "destination", type: "text", label: "Through", admin: { description: "The name of the saved channel to use. Empty means the channel set in code, or the first one saved." } },
                   { name: "to", type: "text", label: "To", required: true },
                   { name: "subject", type: "text", label: "Subject" },
                   { name: "body", type: "textarea", label: "Message", required: true },

@@ -178,15 +178,16 @@ The preview beside the form shows what this would send for your latest document,
 
 ## What the Notifications page shows
 
-The **Notifications** page is the one place to work with messages. It has three tabs:
+The **Notifications** page is the one place to work with messages. It has four tabs:
 
 - **Delivery log** shows the latest messages with their status, the rule that made each one, when, and the reason when one failed, with a **Retry** button. Filter by Failed, Waiting or Sent. **Send a test message** checks a channel before you rely on it.
 - **Rules** is where you write, switch off and delete the rules that send messages.
-- **Channels** is where you set up email, WhatsApp, Slack, Telegram and webhook.
+- **Channels** is where you set up email, WhatsApp, Slack, Telegram and webhook. You can add several of one type, such as one webhook for orders and one for support.
+- **Developer guide** explains how to use the plugin from code, using your own collection and channel names. Hide it with `developerGuide: false` when the page is for editors only.
 
 The first time you open the page with no channel and no rule, a short **Get started** panel walks you through the three steps. The tab you are on is kept in the address (`?tab=rules`), so you can link a teammate straight to it.
 
-The Rules and Channels tabs appear when admins are allowed to manage them, which is the default. Set `manageInAdmin: false` to keep everything in your config, and the page shows only the delivery log.
+The Rules, Channels and Developer guide tabs appear when admins are allowed to manage them, which is the default. Set `manageInAdmin: false` to keep everything in your config, and the page shows only the delivery log.
 
 Messages, rules and channels are stored in collections named `notifications_messages`, `notifications_rules` and `notifications_channels`. They are hidden from the sidebar so there is only one place to look, but they are normal collections for your own code and the API.
 
@@ -274,7 +275,38 @@ On the **Channels** tab, or in your `dyrected.config.ts`. Use whichever suits yo
 - **In the admin.** Pick a channel, fill in its settings, paste its API key or token, and save. Secrets are encrypted before they are stored, they are never shown again, and the page only shows that one is saved. To replace a secret, type a new one. To keep it, leave the field empty.
 - **In your config.** Give the channel its settings in `notificationsPlugin({ ... })` and its secret as an environment variable. Use this when you want secrets to stay out of the database completely.
 
-A channel set in your config wins over the same channel saved in the admin, and the Channels tab shows it as **Set in code** and read-only.
+Every channel has a **name**, such as "Orders webhook". The name is what you pick when you write a rule, so give each channel one that says what it is for. Names are unique across your config and the admin, and a saved channel's name cannot change, because rules refer to it. A channel set in your config shows on the Channels tab as **Set in code**, with the host it posts to, and only the config can change it.
+
+#### Use more than one channel of a type
+
+Give a list instead of one object, and name every entry:
+
+```ts title="dyrected.config.ts"
+notificationsPlugin({
+  webhook: [
+    { name: "Orders webhook", url: "https://example.com/hooks/orders" },
+    { name: "Support webhook", url: "https://example.com/hooks/support", secret: process.env.SUPPORT_HOOK_SECRET },
+  ],
+});
+```
+
+In the admin, a rule's **Send by** list shows each channel by name. In code, pick one with `destination`:
+
+```ts
+notify: [{
+  name: "New ticket",
+  collection: "tickets",
+  on: "create",
+  channel: "webhook",
+  destination: "Support webhook",
+  to: "support",
+  body: "Ticket {{ doc.id }} was opened.",
+}]
+```
+
+Leave `destination` out and the message goes through the channel set in code for that type, or else the oldest enabled one saved in the admin. If the channel a message names is gone or switched off, the delivery fails with a message that says which one.
+
+{/* NEEDS-HUMAN-VERIFY: named and multiple channels, and `destination`, were tested with an in-memory database and the page tests. Not tried against a real receiver for two webhooks at once. */}
 
 To store secrets from the admin you need to give the plugin an encryption key, which it uses to protect them in your database:
 
@@ -388,7 +420,7 @@ Each message is sent as a `POST` with a JSON body like this:
 }
 ```
 
-For a webhook, the `to` field is just a label for you, such as the name of the system that receives it. The message always goes to the URL in your config.
+For a webhook, the `to` field is just a label for you, such as the name of the system that receives it. The message goes to the URL of the channel it is sent through.
 
 When you set a `secret`, every request carries an `X-Dyrected-Signature` header: `sha256=` followed by an HMAC-SHA256 of the raw request body, written as lowercase hex. Check it on your side so you know the call came from your app:
 
@@ -524,8 +556,11 @@ If you remove the plugin from `plugins`, its screens and task disappear but the 
 
 ## All options
 
+Each channel option takes one object, or a list of objects when you have more than one. Give every entry of a list a `name`.
+
 | Option | Type | What it does |
 |---|---|---|
+| `<channel>.name` | `string` | What admins and rules call the channel. Required in a list, unique everywhere. |
 | `email.from` | `string` | Sender address. The domain must be verified in Resend. |
 | `email.apiKey` | `string` or `secretRef` | Your Resend API key. |
 | `whatsapp.phoneNumberId` | `string` | The business phone number messages are sent from. |
@@ -535,6 +570,7 @@ If you remove the plugin from `plugins`, its screens and task disappear but the 
 | `webhook.url` | `string` | Where to `POST`. `https`, or `http` for `localhost` only. |
 | `webhook.secret` | `string` or `secretRef` | Turns on the `X-Dyrected-Signature` header. |
 | `notify` | `NotificationRule[]` | Rules that send messages when content changes. [Rules in your config](#rules-in-your-config). |
+| `developerGuide` | `boolean` | Shows the Developer guide tab on the Notifications page. Defaults to `true`. |
 | `manageInAdmin` | `boolean` | Lets admins write rules and set up channels on the Notifications page. Defaults to `true`. |
 | `encryptionKey` | `string` or `secretRef` | Protects secrets saved from the admin. At least 32 random characters. |
 | `manageAccess` | `string` | Access rule for who can change rules and channels. Defaults to the `access` rule. |

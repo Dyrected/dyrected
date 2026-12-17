@@ -6,7 +6,7 @@ import { runRule, type NotificationRule, type RuleEvent } from "../rules.js";
 import { templatePaths } from "../template.js";
 import type { Channel } from "../types.js";
 import { compileCondition, parseCondition, type ConditionDraft } from "./condition.js";
-import { RULES, messageOf, type Doc, type Setup } from "./data.js";
+import { RULES, destinationKey, isReady, messageOf, usableChannels, type Destination, type Doc, type Setup } from "./data.js";
 import { Badge, Button, CHANNEL_LABELS, CHANNELS_ORDER, EmptyState, Field, Notice, RECIPIENT_HINTS, Switch, card, fieldProps, heading, helpText, theme } from "./kit.js";
 
 const EVENT_VERB: Record<RuleEvent, string> = { create: "created", update: "updated", delete: "deleted" };
@@ -19,14 +19,30 @@ interface Draft {
   on: RuleEvent;
   condition: ConditionDraft;
   channel: Channel;
+  /** Name of the saved channel to send through. Empty means the one set in code. */
+  destination: string;
   to: string;
   subject: string;
   body: string;
 }
 
-const blank = (collection: string, channel: Channel): Draft => ({ name: "", enabled: true, collection, on: "create", condition: { mode: "always" }, channel, to: "", subject: "", body: "" });
+const blank = (collection: string, through: Destination | undefined): Draft => ({
+  name: "",
+  enabled: true,
+  collection,
+  on: "create",
+  condition: { mode: "always" },
+  channel: through?.channel ?? "email",
+  destination: through?.destination ?? "",
+  to: "",
+  subject: "",
+  body: "",
+});
 
 function fromDoc(doc: Doc, setup: Setup): Draft {
+  // A rule saved before channels had names has no destination. Show the one it would use, so the select is never blank.
+  const options = usableChannels(setup);
+  const fallback = doc.destination ? undefined : options.find((entry) => entry.channel === doc.channel);
   const fields = setup.collections.find((collection) => collection.slug === doc.collection)?.fields ?? [];
   return {
     id: doc.id,
@@ -36,6 +52,7 @@ function fromDoc(doc: Doc, setup: Setup): Draft {
     on: doc.on,
     condition: parseCondition(doc.when ?? "", doc.on, fields),
     channel: doc.channel,
+    destination: doc.destination ?? fallback?.destination ?? "",
     to: doc.to,
     subject: doc.subject ?? "",
     body: doc.body,
@@ -58,7 +75,7 @@ function previewOf(draft: Draft, expression: string, sample: Doc | undefined): P
   return { tone: "good", title: `For your latest ${draft.collection} document`, text: `${header}\n\n${outcome.body}` };
 }
 
-function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { setup: Setup; channelsReady: Channel[]; initial: Draft; onClose: (saved: boolean) => void; onGoToChannels: () => void }) {
+function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { setup: Setup; channelsReady: Destination[]; initial: Draft; onClose: (saved: boolean) => void; onGoToChannels: () => void }) {
   const client = useAdminClient() as any;
   const notify = useAdminNotify();
   const [draft, setDraft] = useState<Draft>(initial);
@@ -92,7 +109,16 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
   const unknown = [...new Set([...templatePaths(draft.to), ...templatePaths(draft.subject), ...templatePaths(draft.body)])].filter(
     (path) => path.startsWith("doc.") && fields.length > 0 && !fields.some((field) => field.name === (path.slice(4).split(/[.[]/)[0] ?? "")),
   );
-  const channelMissing = !channelsReady.includes(draft.channel);
+  const channelMissing = !isReady(channelsReady, draft.channel, draft.destination);
+  const currentKey = destinationKey(draft.channel, draft.destination || undefined);
+  // Every saved channel, then the types nothing is set up for, so a rule can still be drafted before the channel exists.
+  const options: Array<{ key: string; label: string }> = [
+    ...channelsReady,
+    ...CHANNELS_ORDER.filter((channel) => !channelsReady.some((entry) => entry.channel === channel)).map((channel) => ({ key: destinationKey(channel), label: `${CHANNEL_LABELS[channel]} (not set up)` })),
+  ];
+  if (!options.some((option) => option.key === currentKey)) {
+    options.push({ key: currentKey, label: `${draft.destination || CHANNEL_LABELS[draft.channel]} (not found)` });
+  }
   const hint = RECIPIENT_HINTS[draft.channel];
 
   function insert(name: string) {
@@ -203,11 +229,18 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
           <legend style={{ ...heading, padding: 0, marginBottom: 8 }}>2. Send</legend>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <Field id="ntf-rule-channel" label="Send by">
-              <select {...fieldProps("ntf-rule-channel")} className="ntf-input" value={draft.channel} onChange={(event) => set("channel", event.target.value as Channel)}>
-                {CHANNELS_ORDER.map((channel) => (
-                  <option key={channel} value={channel}>
-                    {CHANNEL_LABELS[channel]}
-                    {channelsReady.includes(channel) ? "" : " (not set up)"}
+              <select
+                {...fieldProps("ntf-rule-channel")}
+                className="ntf-input"
+                value={currentKey}
+                onChange={(event) => {
+                  const [channel = "email", ...rest] = event.target.value.split(":");
+                  setDraft((current) => ({ ...current, channel: channel as Channel, destination: rest.join(":") }));
+                }}
+              >
+                {options.map((option) => (
+                  <option key={option.key} value={option.key}>
+                    {option.label}
                   </option>
                 ))}
               </select>
@@ -218,7 +251,7 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
           </div>
           {channelMissing && (
             <Notice tone="warn">
-              {CHANNEL_LABELS[draft.channel]} is not set up yet, so this rule's messages would fail.{" "}
+              {draft.destination ? `There is no enabled ${CHANNEL_LABELS[draft.channel]} channel called "${draft.destination}"` : `${CHANNEL_LABELS[draft.channel]} is not set up yet`}, so this rule's messages would fail.{" "}
               <button type="button" className="ntf-btn-link" onClick={onGoToChannels}>Set it up</button>
             </Notice>
           )}
@@ -280,7 +313,7 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
   );
 }
 
-export function RulesTab({ setup, channelsReady, onGoToChannels }: { setup: Setup; channelsReady: Channel[]; onGoToChannels: () => void }) {
+export function RulesTab({ setup, channelsReady, onGoToChannels }: { setup: Setup; channelsReady: Destination[]; onGoToChannels: () => void }) {
   const client = useAdminClient() as any;
   const notify = useAdminNotify();
   const [rules, setRules] = useState<Doc[] | undefined>();
@@ -347,7 +380,7 @@ export function RulesTab({ setup, channelsReady, onGoToChannels }: { setup: Setu
   if (!rules) return <p role="status" style={helpText}>Loading rules…</p>;
 
   const first = setup.collections[0]?.slug;
-  const start = () => first && setEditing(blank(first, channelsReady[0] ?? "email"));
+  const start = () => first && setEditing(blank(first, channelsReady[0]));
 
   return (
     <section style={card} aria-labelledby="ntf-rules-title">
@@ -384,11 +417,11 @@ export function RulesTab({ setup, channelsReady, onGoToChannels }: { setup: Setu
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                   <strong>{rule.name}</strong>
                   {rule.enabled === false && <Badge tone="neutral">Off</Badge>}
-                  {!channelsReady.includes(rule.channel) && <Badge tone="warn">{CHANNEL_LABELS[rule.channel as Channel]} not set up</Badge>}
+                  {!isReady(channelsReady, rule.channel, rule.destination) && <Badge tone="warn">{rule.destination || CHANNEL_LABELS[rule.channel as Channel]} not set up</Badge>}
                 </div>
                 <div style={helpText}>
                   When a <code>{rule.collection}</code> is {EVENT_VERB[rule.on as RuleEvent] ?? rule.on}
-                  {rule.when ? ", and the condition holds" : ""}, send {CHANNEL_LABELS[rule.channel as Channel] ?? rule.channel} to {rule.to}.
+                  {rule.when ? ", and the condition holds" : ""}, send {rule.destination || CHANNEL_LABELS[rule.channel as Channel] || rule.channel} to {rule.to}.
                 </div>
               </div>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

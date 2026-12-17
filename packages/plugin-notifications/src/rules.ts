@@ -25,6 +25,11 @@ export interface NotificationRule {
    */
   when?: string;
   channel: Channel;
+  /**
+   * Which saved channel to send through, by the name it has on the Channels tab, for example `"Orders webhook"`.
+   * Leave it out to use the channel set in code, or the first one saved for this `channel`.
+   */
+  destination?: string;
   /** Who to send to, as a template, for example `"{{ doc.email }}"`. */
   to: string;
   /** Subject line, as a template. Used by email, Slack and Telegram. */
@@ -44,9 +49,9 @@ export interface RuleContext {
 
 export type RuleOutcome =
   | { status: "skip" }
-  | { status: "message"; channel: Channel; to: string; subject?: string; body: string }
+  | { status: "message"; channel: Channel; destination?: string; to: string; subject?: string; body: string }
   /** The rule matched but could not make a usable message. The reason is kept so it shows in the log. */
-  | { status: "error"; error: string; channel: Channel; to: string; subject?: string; body: string };
+  | { status: "error"; error: string; channel: Channel; destination?: string; to: string; subject?: string; body: string };
 
 /** The events a rule reacts to, as a list. */
 export function eventsOf(rule: Pick<NotificationRule, "on">): RuleEvent[] {
@@ -66,7 +71,7 @@ export function runRule(rule: NotificationRule, context: RuleContext): RuleOutco
   const to = renderTemplate(rule.to, scope).trim();
   const subject = rule.subject ? renderTemplate(rule.subject, scope) : undefined;
   const body = renderTemplate(rule.body, scope);
-  const made = { channel: rule.channel, to, ...(subject ? { subject } : {}), body };
+  const made = { channel: rule.channel, ...(rule.destination ? { destination: rule.destination } : {}), to, ...(subject ? { subject } : {}), body };
 
   if (!body.trim()) return { status: "error", error: "The message came out empty.", ...made };
   const problem = recipientProblem(rule.channel, to) ?? lengthProblem(rule.channel, subject, body);

@@ -517,6 +517,18 @@ describe("options and secrets", () => {
     expect(() => app([mail({ from: "a@b.co", apiKey: secretRef("KEY") })])).not.toThrow();
   });
 
+  it("accepts one object or a list of them for an option marked many, and checks every entry", () => {
+    const hooks = (options: Record<string, unknown>) =>
+      plugin("hooks", undefined, options, {
+        optionsSchema: [{ name: "target", type: "object" as const, many: true, fields: [{ name: "url", type: "url" as const, required: true }] }],
+      });
+    expect(() => app([hooks({ target: { url: "https://a.test" } })])).not.toThrow();
+    expect(() => app([hooks({ target: [{ url: "https://a.test" }, { url: "https://b.test" }] })])).not.toThrow();
+    expect(() => app([hooks({ target: [{ url: "https://a.test" }, {}] })])).toThrow(/"url" is required/);
+    expect(() => app([hooks({ target: ["nope"] })])).toThrow(/list of objects/);
+    expect(() => app([hooks({ target: "nope" })])).toThrow(/object or a list of objects/);
+  });
+
   it("warns about an unknown option", () => {
     expect(messages(app([mail({ from: "a@b.co", fromm: "x" })]))).toEqual([`Unknown option "fromm".`]);
   });

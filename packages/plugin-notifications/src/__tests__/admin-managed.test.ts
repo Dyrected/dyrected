@@ -75,7 +75,7 @@ describe("channels set up in the admin", () => {
   it("encrypts the secret on save and keeps it when the browser sends the mask back", async () => {
     const { table } = await app();
     const channels = table(CHANNELS);
-    const saved = await channels.create({ channel: "slack", secret: "https://hooks.slack.com/services/T/B/x" }, trusted);
+    const saved = await channels.create({ name: "Slack", channel: "slack", secret: "https://hooks.slack.com/services/T/B/x" }, trusted);
     const [stored] = (await channels.find({}, trusted)).docs;
     expect(stored).toMatchObject({ channel: "slack", enabled: true });
     expect(isEncrypted(stored?.secret)).toBe(true);
@@ -105,22 +105,22 @@ describe("channels set up in the admin", () => {
 
   it("refuses to store a secret without an encryption key, and says how to fix it", async () => {
     const { table } = await app({ encryptionKey: undefined });
-    await expect(table(CHANNELS).create({ channel: "slack", secret: "https://hooks.slack.com/services/T/B/x" }, trusted)).rejects.toThrow(/encryptionKey/);
+    await expect(table(CHANNELS).create({ name: "Slack", channel: "slack", secret: "https://hooks.slack.com/services/T/B/x" }, trusted)).rejects.toThrow(/encryptionKey/);
   });
 
   it("checks what each channel needs", async () => {
     const { table } = await app();
-    await expect(table(CHANNELS).create({ channel: "email", from: "a@b.co" }, trusted)).rejects.toThrow(/Resend API key/);
-    await expect(table(CHANNELS).create({ channel: "webhook", url: "http://example.com" }, trusted)).rejects.toThrow(/https/);
-    await expect(table(CHANNELS).create({ channel: "whatsapp", enabled: false }, trusted)).resolves.toBeTruthy();
+    await expect(table(CHANNELS).create({ name: "Email", channel: "email", from: "a@b.co" }, trusted)).rejects.toThrow(/Resend API key/);
+    await expect(table(CHANNELS).create({ name: "Webhook", channel: "webhook", url: "http://example.com" }, trusted)).rejects.toThrow(/https/);
+    await expect(table(CHANNELS).create({ name: "Whatsapp", channel: "whatsapp", enabled: false }, trusted)).resolves.toBeTruthy();
   });
 
   it("is used to send, and decrypted only then", async () => {
     const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const { table, deliver } = await app();
-    await table(CHANNELS).create({ channel: "telegram", secret: "123456:ABC" }, trusted);
-    await table(MESSAGES).create({ channel: "telegram", to: "@mychannel", body: "Hello", status: "pending", attempts: 0 }, trusted);
+    await table(CHANNELS).create({ name: "Telegram", channel: "telegram", secret: "123456:ABC" }, trusted);
+    await table(MESSAGES).create({ name: "Telegram", channel: "telegram", to: "@mychannel", body: "Hello", status: "pending", attempts: 0 }, trusted);
 
     await deliver();
     expect(String((fetchMock.mock.calls[0] as unknown as [string])[0])).toBe("https://api.telegram.org/bot123456%3AABC/sendMessage");
@@ -129,7 +129,7 @@ describe("channels set up in the admin", () => {
 
   it("fails with a clear reason when the channel is not set up anywhere", async () => {
     const { table, deliver } = await app();
-    await table(MESSAGES).create({ channel: "slack", to: "#alerts", body: "Hello", status: "pending", attempts: 0 }, trusted);
+    await table(MESSAGES).create({ name: "Slack", channel: "slack", to: "#alerts", body: "Hello", status: "pending", attempts: 0 }, trusted);
     await deliver();
     expect((await table(MESSAGES).find({}, trusted)).docs[0]?.lastError).toMatch(/slack channel is not set up/);
   });
@@ -138,8 +138,8 @@ describe("channels set up in the admin", () => {
     const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const { table, deliver } = await app({ slack: { webhookUrl: "https://hooks.slack.com/services/CODE" } });
-    await table(CHANNELS).create({ channel: "slack", secret: "https://hooks.slack.com/services/ADMIN" }, trusted);
-    await table(MESSAGES).create({ channel: "slack", to: "#a", body: "Hi", status: "pending", attempts: 0 }, trusted);
+    await table(CHANNELS).create({ name: "Admin slack", channel: "slack", secret: "https://hooks.slack.com/services/ADMIN" }, trusted);
+    await table(MESSAGES).create({ name: "Slack", channel: "slack", to: "#a", body: "Hi", status: "pending", attempts: 0 }, trusted);
     await deliver();
     expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe("https://hooks.slack.com/services/CODE");
   });
@@ -183,5 +183,96 @@ describe("rules written in the admin", () => {
 
   it("can use secretRef for the encryption key", () => {
     expect(() => notificationsPlugin({ encryptionKey: secretRef("NOTIFICATIONS_KEY") })).not.toThrow();
+  });
+});
+
+describe("more than one channel of a type", () => {
+  const hooks = (fetchMock: { mock: { calls: unknown[][] } }) => fetchMock.mock.calls.map((call) => String((call as unknown as [string])[0]));
+  const queue = (table: (slug: string) => Table, destination?: string) =>
+    table(MESSAGES).create({ channel: "webhook", ...(destination ? { destination } : {}), to: "x", body: "Hi", status: "pending", attempts: 0 }, trusted);
+
+  it("sends through the webhook a message names, among several set in code", async () => {
+    const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { table, deliver } = await app({
+      webhook: [
+        { name: "Orders webhook", url: "https://orders.example.com/in" },
+        { name: "Support webhook", url: "https://support.example.com/in" },
+      ],
+    });
+    await queue(table, "Support webhook");
+    await queue(table);
+    await deliver();
+    expect(hooks(fetchMock)).toEqual(["https://support.example.com/in", "https://orders.example.com/in"]);
+  });
+
+  it("sends through the saved webhook a message names, even when one is set in code", async () => {
+    const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { table, deliver } = await app({ webhook: { url: "https://code.example.com/in" } });
+    await table(CHANNELS).create({ name: "Billing webhook", channel: "webhook", url: "https://billing.example.com/in" }, trusted);
+    await table(CHANNELS).create({ name: "Support webhook", channel: "webhook", url: "https://support.example.com/in" }, trusted);
+    await queue(table, "Support webhook");
+    await deliver();
+    expect(hooks(fetchMock)).toEqual(["https://support.example.com/in"]);
+  });
+
+  it("uses the oldest enabled saved channel when a message names none, and says so when the named one is gone", async () => {
+    const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { table, deliver } = await app();
+    await table(CHANNELS).create({ name: "Old", channel: "webhook", url: "https://old.example.com/in", enabled: false }, trusted);
+    await table(CHANNELS).create({ name: "First", channel: "webhook", url: "https://first.example.com/in" }, trusted);
+    await queue(table);
+    await queue(table, "Missing");
+    await deliver();
+    expect(hooks(fetchMock)).toEqual(["https://first.example.com/in"]);
+    const failed = (await table(MESSAGES).find({}, trusted)).docs.find((doc) => doc.destination === "Missing");
+    expect(failed?.lastError).toMatch(/no webhook channel called "Missing"/);
+  });
+
+  it("keeps names unique, fixed, and apart from the ones in code", async () => {
+    const { table } = await app({ webhook: { name: "Orders webhook", url: "https://orders.example.com/in" } });
+    const saved = await table(CHANNELS).create({ name: "Support webhook", channel: "webhook", url: "https://s.example.com/in" }, trusted);
+    await expect(table(CHANNELS).create({ name: "Support webhook", channel: "webhook", url: "https://t.example.com/in" }, trusted)).rejects.toThrow();
+    await expect(table(CHANNELS).create({ name: "Orders webhook", channel: "webhook", url: "https://t.example.com/in" }, trusted)).rejects.toThrow(/dyrected\.config\.ts/);
+    await expect(table(CHANNELS).update(saved.id, { name: "Renamed" }, trusted)).rejects.toThrow(/cannot change/);
+  });
+
+  it("checks that the channel a rule names exists and is of the right type", async () => {
+    const { table } = await app({ webhook: { name: "Orders webhook", url: "https://orders.example.com/in" } });
+    const rule = { name: "Ping", collection: "orders", on: "create", channel: "webhook", to: "x", body: "Hi" };
+    await expect(table(RULES).create({ ...rule, destination: "Nope" }, trusted)).rejects.toThrow(/no webhook channel called "Nope"/);
+    await expect(table(RULES).create({ ...rule, channel: "slack", destination: "Orders webhook" }, trusted)).rejects.toThrow(/is a webhook channel/);
+    await expect(table(RULES).create({ ...rule, destination: "Orders webhook" }, trusted)).resolves.toBeTruthy();
+  });
+
+  it("asks every entry to be named when a type is set more than once, with no repeats", async () => {
+    await expect(app({ webhook: [{ url: "https://a.example.com" }, { name: "B", url: "https://b.example.com" }] })).rejects.toThrow(/needs a `name`/);
+    await expect(app({ webhook: [{ name: "A", url: "https://a.example.com" }, { name: "A", url: "https://b.example.com" }] })).rejects.toThrow(/Two channels are called "A"/);
+  });
+
+  it("refuses a code rule that names a channel which cannot exist", async () => {
+    const rule = { name: "Ping", collection: "orders", on: "create" as const, channel: "webhook" as const, destination: "Nope", to: "x", body: "Hi" };
+    await expect(app({ manageInAdmin: false, webhook: { name: "Orders webhook", url: "https://a.example.com" }, notify: [rule] })).rejects.toThrow(/no webhook channel called "Nope"/);
+  });
+});
+
+describe("what the Notifications page is told", () => {
+  const capabilities = async (options: NotificationsOptions) => {
+    const { config } = await app(options);
+    const channels = (config.collections as unknown as Array<{ slug: string; fields: Array<{ name: string; defaultValue?: any }> }>).find((collection) => collection.slug === CHANNELS)!;
+    return channels.fields.find((field) => field.name === "capabilities")!.defaultValue;
+  };
+
+  it("lists channels set in code by name, with nothing secret, and whether to show the developer guide", async () => {
+    const found = await capabilities({ webhook: [{ name: "Orders", url: "https://orders.example.com/secret-path?token=abc" }, { name: "Support", url: "https://support.example.com/in" }], developerGuide: false });
+    expect(found.codeChannels).toEqual([
+      { channel: "webhook", name: "Orders", detail: "Posts to orders.example.com" },
+      { channel: "webhook", name: "Support", detail: "Posts to support.example.com" },
+    ]);
+    expect(JSON.stringify(found)).not.toContain("token=abc");
+    expect(found.guide).toBe(false);
+    expect((await capabilities({})).guide).toBe(true);
   });
 });

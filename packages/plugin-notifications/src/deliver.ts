@@ -59,7 +59,7 @@ export async function deliverPending(server: ServerClient, options: DeliverOptio
     const attempts = (message.attempts ?? 0) + 1;
     await outbox.update(message.id, { status: "sending", attempts }, trusted);
     try {
-      await options.send({ id: message.id, channel: message.channel, to: message.to, subject: message.subject, body: message.body, meta: message.meta });
+      await options.send({ id: message.id, channel: message.channel, destination: message.destination, to: message.to, subject: message.subject, body: message.body, meta: message.meta });
       await outbox.update(message.id, { status: "sent", sentAt: now.toISOString(), lastError: null, nextAttemptAt: null }, trusted);
       result.sent++;
     } catch (error) {
@@ -79,6 +79,8 @@ export async function deliverPending(server: ServerClient, options: DeliverOptio
 
 export interface EnqueueInput {
   channel: NotificationMessage["channel"];
+  /** The name of a saved channel to send through. Leave it out for the channel set in code, or the first one saved. */
+  destination?: string;
   to: string;
   subject?: string;
   body: string;

@@ -12,6 +12,8 @@ export const SECRET_MASK = "••••••••";
 /** One channel as an admin configured it. */
 export interface StoredChannel {
   id: string;
+  /** What admins call it, and what rules refer to. Unique, and fixed once saved. */
+  name?: string;
   channel: Channel;
   enabled?: boolean;
   from?: string;
@@ -29,6 +31,7 @@ export interface StoredRule {
   on: RuleEvent;
   when?: string;
   channel: Channel;
+  destination?: string;
   to: string;
   subject?: string;
   body: string;
@@ -47,7 +50,7 @@ function table<T>(server: ServerClient, slug: string): Table<T> {
 /** The enabled rules an admin wrote, as plain rules the engine can run. */
 export async function loadStoredRules(server: ServerClient): Promise<NotificationRule[]> {
   const { docs } = await table<StoredRule>(server, RULES).find({ where: { enabled: { equals: true } }, limit: 500, depth: 0 }, trusted);
-  return docs.map(({ name, collection, on, when, channel, to, subject, body }) => ({
+  return docs.map(({ name, collection, on, when, channel, destination, to, subject, body }) => ({
     name,
     collection,
     on,
@@ -55,19 +58,25 @@ export async function loadStoredRules(server: ServerClient): Promise<Notificatio
     to,
     body,
     ...(when ? { when } : {}),
+    ...(destination ? { destination } : {}),
     ...(subject ? { subject } : {}),
   }));
 }
 
-/** The enabled setting for one channel, with its secret decrypted, or `undefined` when an admin has not set it up. */
+/**
+ * The enabled channel a message should go through, with its secret decrypted, or `undefined` when there is none.
+ * With a `destination` it is the channel of that name. Without one it is the oldest enabled channel of that type.
+ */
 export async function loadStoredChannel(
   server: ServerClient,
   channel: Channel,
+  destination: string | undefined,
   encryptionKey: string | undefined,
 ): Promise<(Omit<StoredChannel, "secret"> & { secret?: string }) | undefined> {
-  const { docs } = await table<StoredChannel>(server, CHANNELS).find({ where: { channel: { equals: channel } }, limit: 1, depth: 0 }, trusted);
-  const doc = docs[0];
-  if (!doc || doc.enabled === false) return undefined;
+  const where = destination ? { channel: { equals: channel }, name: { equals: destination } } : { channel: { equals: channel } };
+  const { docs } = await table<StoredChannel>(server, CHANNELS).find({ where, sort: "createdAt", limit: 50, depth: 0 }, trusted);
+  const doc = docs.find((candidate) => candidate.enabled !== false);
+  if (!doc) return undefined;
   if (!isEncrypted(doc.secret)) return doc;
   if (!encryptionKey) throw new Error("This channel has a stored secret, but the plugin has no encryptionKey to read it with.");
   return { ...doc, secret: await decryptSecret(doc.secret, encryptionKey) };

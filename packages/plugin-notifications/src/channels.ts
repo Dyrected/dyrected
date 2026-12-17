@@ -1,9 +1,11 @@
 /** One function per way of reaching someone. Each sends one message or throws with a reason safe to store. */
-import type { Channel, NotificationsOptions } from "./types.js";
+import type { Channel, EmailChannel, WebhookChannel, WhatsAppChannel } from "./types.js";
 
 export interface OutgoingMessage {
   id: string;
   channel: Channel;
+  /** The name of the saved channel to send through, when the message names one. */
+  destination?: string;
   to: string;
   subject?: string;
   body: string;
@@ -18,7 +20,7 @@ async function failure(service: string, response: Response): Promise<Error> {
 
 export async function sendEmail(
   message: OutgoingMessage,
-  options: NonNullable<NotificationsOptions["email"]>,
+  options: EmailChannel,
   apiKey: string,
 ): Promise<void> {
   const response = await fetch("https://api.resend.com/emails", {
@@ -31,7 +33,7 @@ export async function sendEmail(
 
 export async function sendWhatsApp(
   message: OutgoingMessage,
-  options: NonNullable<NotificationsOptions["whatsapp"]>,
+  options: WhatsAppChannel,
   token: string,
 ): Promise<void> {
   const response = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(options.phoneNumberId)}/messages`, {
@@ -83,7 +85,7 @@ export async function sign(secret: string, payload: string): Promise<string> {
 
 export async function sendWebhook(
   message: OutgoingMessage,
-  options: NonNullable<NotificationsOptions["webhook"]>,
+  options: WebhookChannel,
   secret: string | undefined,
 ): Promise<void> {
   const body = JSON.stringify({ id: message.id, channel: message.channel, to: message.to, subject: message.subject, body: message.body, meta: message.meta });

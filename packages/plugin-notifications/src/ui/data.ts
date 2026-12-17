@@ -10,13 +10,23 @@ export const SECRET_MASK = "••••••••";
 
 export type Doc = Record<string, any>;
 
+/** A channel set in `dyrected.config.ts`, as the page is told about it. Never carries a secret. */
+export interface CodeChannelInfo {
+  channel: Channel;
+  name: string;
+  /** Something safe to show, such as the host a webhook posts to. */
+  detail?: string;
+}
+
 /** What the page knows about how the plugin is set up. */
 export interface Setup {
   /** Whether admins can write rules and set up channels here (`manageInAdmin`). */
   managed: boolean;
   /** Channels set in `dyrected.config.ts`. They cannot be edited here. */
-  codeChannels: Channel[];
+  codeChannels: CodeChannelInfo[];
   canStoreSecrets: boolean;
+  /** Whether to show the developer guide tab (`developerGuide`). */
+  guide: boolean;
   /** Collections a rule can watch, with their fields for the template helper. */
   collections: Array<{ slug: string; fields: FieldInfo[] }>;
   /** Channels an admin saved. */
@@ -27,17 +37,19 @@ export async function loadSetup(client: any): Promise<Setup> {
   const schemas = await client.getSchemas();
   const all: any[] = schemas?.collections ?? [];
   const channels = all.find((collection) => collection.slug === CHANNELS);
-  if (!channels) return { managed: false, codeChannels: [], canStoreSecrets: false, collections: [], stored: [] };
+  if (!channels) return { managed: false, codeChannels: [], canStoreSecrets: false, guide: false, collections: [], stored: [] };
   const capabilities = (channels.fields?.find((field: any) => field.name === "capabilities")?.defaultValue ?? {}) as {
-    codeChannels?: Channel[];
+    codeChannels?: CodeChannelInfo[];
     canStoreSecrets?: boolean;
+    guide?: boolean;
     collections?: string[];
   };
-  const stored = (await client.find(CHANNELS, { limit: 20, depth: 0 })).docs as Doc[];
+  const stored = (await client.find(CHANNELS, { limit: 100, sort: "createdAt", depth: 0 })).docs as Doc[];
   return {
     managed: true,
     codeChannels: capabilities.codeChannels ?? [],
     canStoreSecrets: !!capabilities.canStoreSecrets,
+    guide: capabilities.guide !== false,
     collections: (capabilities.collections ?? []).map((slug) => ({
       slug,
       fields: ((all.find((collection) => collection.slug === slug)?.fields ?? []) as Array<{ name?: string; type?: string }>).flatMap((field) =>
@@ -48,11 +60,38 @@ export async function loadSetup(client: any): Promise<Setup> {
   };
 }
 
-/** The channels a message can be sent through right now: set in code, or saved and switched on here. */
-export function usableChannels(setup: Setup): Array<{ value: Channel; label: string }> {
-  const live = new Set<Channel>(setup.codeChannels);
-  for (const doc of setup.stored) if (doc.enabled !== false) live.add(doc.channel);
-  return CHANNELS_ORDER.filter((channel) => live.has(channel)).map((channel) => ({ value: channel, label: CHANNEL_LABELS[channel] }));
+/** One way to send a message: the channel set in code for a type, or one an admin saved and named. */
+export interface Destination {
+  /** Identifies this option in a select. */
+  key: string;
+  channel: Channel;
+  /** The saved channel's name. Empty for the channel set in code. */
+  destination?: string;
+  label: string;
+}
+
+export const destinationKey = (channel: Channel, destination?: string): string => `${channel}:${destination ?? ""}`;
+
+/** Everything a message can be sent through right now: set in code, or saved and switched on here. */
+export function usableChannels(setup: Setup): Destination[] {
+  const list: Destination[] = [];
+  for (const channel of CHANNELS_ORDER) {
+    for (const entry of setup.codeChannels) {
+      if (entry.channel !== channel) continue;
+      list.push({ key: destinationKey(channel, entry.name), channel, destination: entry.name, label: entry.name === CHANNEL_LABELS[channel] ? `${entry.name} (set in code)` : `${entry.name} · ${CHANNEL_LABELS[channel]} (set in code)` });
+    }
+    for (const doc of setup.stored) {
+      if (doc.channel !== channel || doc.enabled === false) continue;
+      const name: string | undefined = doc.name || undefined;
+      list.push({ key: destinationKey(channel, name), channel, destination: name, label: name && name !== CHANNEL_LABELS[channel] ? `${name} · ${CHANNEL_LABELS[channel]}` : CHANNEL_LABELS[channel] });
+    }
+  }
+  return list;
+}
+
+/** Whether a rule that names this channel and destination has something to send through. An empty destination matches any of the type. */
+export function isReady(list: Destination[], channel: Channel, destination?: string): boolean {
+  return list.some((entry) => entry.channel === channel && (!destination || entry.destination === destination));
 }
 
 export function messageOf(error: unknown, fallback: string): string {

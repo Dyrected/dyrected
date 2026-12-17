@@ -74,7 +74,16 @@ function validateFields(fields: PluginOptionField[], values: Record<string, unkn
       case "array":
         return expect(Array.isArray(value), "a list");
       case "object": {
-        if (typeof value !== "object" || Array.isArray(value)) return error(`Option "${field.name}" must be an object.`);
+        if (field.many && Array.isArray(value)) {
+          return value.flatMap((entry, index) =>
+            typeof entry !== "object" || entry === null || Array.isArray(entry)
+              ? [{ severity: "error" as const, path: `${at}[${index}]`, message: `Option "${field.name}" must be a list of objects.` }]
+              : validateFields(field.fields ?? [], entry as Record<string, unknown>, `${at}[${index}]`),
+          );
+        }
+        if (typeof value !== "object" || value === null || Array.isArray(value)) {
+          return error(`Option "${field.name}" must be an object${field.many ? " or a list of objects" : ""}.`);
+        }
         return validateFields(field.fields ?? [], value as Record<string, unknown>, at);
       }
       default:

@@ -59,6 +59,8 @@ export type PluginOptionField = Field extends infer Member
         secret?: boolean;
         /** Fields of an `object` option. They can be secrets too. */
         fields?: PluginOptionField[];
+        /** An `object` option may also be given as a list of such objects, for example several webhooks. */
+        many?: boolean;
       }
     : never
   : never;

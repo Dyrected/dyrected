@@ -7,6 +7,7 @@ import { InMemoryAdapter } from "@dyrected/core/conformance";
 import { notificationsPlugin } from "../index.js";
 import { backoffMs, deliverPending, enqueueNotification, MESSAGES } from "../deliver.js";
 import { sendEmail, sendSlack, sendTelegram, sendWebhook, sendWhatsApp } from "../channels.js";
+import type { WebhookChannel } from "../types.js";
 
 const options = {
   email: { from: "Shop <shop@example.com>", apiKey: "re_key" },
@@ -44,7 +45,7 @@ describe("channels", () => {
 
   it("signs webhook bodies so the receiver can verify them", async () => {
     const fetchMock = stubFetch();
-    await sendWebhook({ ...message, channel: "webhook", to: "x" }, options.webhook, "shh");
+    await sendWebhook({ ...message, channel: "webhook", to: "x" }, options.webhook as WebhookChannel, "shh");
     const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect((init.headers as Record<string, string>)["X-Dyrected-Signature"]).toMatch(/^[a-f0-9]{64}$|^sha256=/);
   });
@@ -179,7 +180,7 @@ describe("plugin contract", () => {
 
   it("can be created with no options, so tools can read its settings", () => {
     const plugin = notificationsPlugin();
-    expect(plugin.optionsSchema?.map((field) => field.name)).toEqual(["email", "whatsapp", "slack", "telegram", "webhook", "manageInAdmin", "encryptionKey", "manageAccess", "maxAttempts", "access"]);
+    expect(plugin.optionsSchema?.map((field) => field.name)).toEqual(["email", "whatsapp", "slack", "telegram", "webhook", "manageInAdmin", "developerGuide", "encryptionKey", "manageAccess", "maxAttempts", "access"]);
     expect(plugin.adminEntry).toBe("@dyrected/plugin-notifications/admin");
   });
 
@@ -188,7 +189,7 @@ describe("plugin contract", () => {
     // With the admin on, a channel can be set up later on the Notifications page.
     expect(() => testPlugin(() => notificationsPlugin({}))).not.toThrow();
     expect(() => testPlugin(() => notificationsPlugin({ webhook: { url: "http://x.test" } }))).toThrow(/https/);
-    expect(() => testPlugin(() => notificationsPlugin({ slack: { webhookUrl: "http://hooks.slack.com/x" } }))).toThrow(/slack\.webhookUrl/);
+    expect(() => testPlugin(() => notificationsPlugin({ slack: { webhookUrl: "http://hooks.slack.com/x" } }))).toThrow(/Slack channel/);
     expect(() => testPlugin(() => notificationsPlugin({ webhook: { url: "http://localhost:4010/hook" } }))).not.toThrow();
   });
 });

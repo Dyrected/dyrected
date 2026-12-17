@@ -4,45 +4,77 @@ import type { NotificationRule } from "./rules.js";
 /** How a message is delivered. */
 export type Channel = "email" | "whatsapp" | "slack" | "telegram" | "webhook";
 
+/** Fields every channel set in code can have. */
+export interface ChannelName {
+  /**
+   * What admins and rules call this channel, for example `"Orders webhook"`. It shows on the Channels tab and
+   * in the rule form, and a rule picks it with `destination`. Must be unique. Defaults to the type's name
+   * (`"Webhook"`), which is only allowed when you set one of that type.
+   */
+  name?: string;
+}
+
+export interface EmailChannel extends ChannelName {
+  /** The sender, for example `"Acme <hello@acme.com>"`. The domain must be verified in Resend. */
+  from: string;
+  /** Your Resend API key. */
+  apiKey: string | SecretRef;
+}
+
+export interface WhatsAppChannel extends ChannelName {
+  /** The ID of the business phone number messages are sent from. */
+  phoneNumberId: string;
+  /** A permanent access token for the WhatsApp Business account. */
+  token: string | SecretRef;
+}
+
+export interface SlackChannel extends ChannelName {
+  /**
+   * The incoming-webhook URL from your Slack app, which starts `https://hooks.slack.com/services/`.
+   * Anyone who has it can post to the channel, so treat it as a secret.
+   */
+  webhookUrl: string | SecretRef;
+}
+
+export interface TelegramChannel extends ChannelName {
+  /** The bot token that BotFather gave you, for example `"123456:ABC-DEF..."`. */
+  botToken: string | SecretRef;
+}
+
+export interface WebhookChannel extends ChannelName {
+  /** Where to POST. Must be `https`, except that `http` is allowed for `localhost` so you can try it locally. */
+  url: string;
+  /** When set, each request carries an `X-Dyrected-Signature: sha256=<hex>` HMAC of the body. */
+  secret?: string | SecretRef;
+}
+
 /**
  * Options for `notificationsPlugin`. Turn on each channel you want by giving its settings, and
  * give secrets as `process.env.NAME` or `secretRef("NAME")`.
  */
 export interface NotificationsOptions extends PluginBaseOptions {
-  /** Send email through Resend (https://resend.com). */
-  email?: {
-    /** The sender, for example `"Acme <hello@acme.com>"`. The domain must be verified in Resend. */
-    from: string;
-    /** Your Resend API key. */
-    apiKey: string | SecretRef;
-  };
-  /** Send WhatsApp text messages through the WhatsApp Business Cloud API. */
-  whatsapp?: {
-    /** The ID of the business phone number messages are sent from. */
-    phoneNumberId: string;
-    /** A permanent access token for the WhatsApp Business account. */
-    token: string | SecretRef;
-  };
-  /** Post each message to a Slack channel through an incoming webhook. */
-  slack?: {
-    /**
-     * The incoming-webhook URL from your Slack app, which starts `https://hooks.slack.com/services/`.
-     * Anyone who has it can post to the channel, so treat it as a secret.
-     */
-    webhookUrl: string | SecretRef;
-  };
-  /** Send messages from a Telegram bot. */
-  telegram?: {
-    /** The bot token that BotFather gave you, for example `"123456:ABC-DEF..."`. */
-    botToken: string | SecretRef;
-  };
-  /** Post each message as JSON to your own endpoint. */
-  webhook?: {
-    /** Where to POST. Must be `https`, except that `http` is allowed for `localhost` so you can try it locally. */
-    url: string;
-    /** When set, each request carries an `X-Dyrected-Signature: sha256=<hex>` HMAC of the body. */
-    secret?: string | SecretRef;
-  };
+  /**
+   * Send email through Resend (https://resend.com). Give one object, or a list to have several senders.
+   * With a list, give each a `name` so rules and admins can tell them apart.
+   */
+  email?: EmailChannel | EmailChannel[];
+  /** Send WhatsApp text messages through the WhatsApp Business Cloud API. One object, or a named list. */
+  whatsapp?: WhatsAppChannel | WhatsAppChannel[];
+  /** Post each message to a Slack channel through an incoming webhook. One object, or a named list. */
+  slack?: SlackChannel | SlackChannel[];
+  /** Send messages from a Telegram bot. One object, or a named list. */
+  telegram?: TelegramChannel | TelegramChannel[];
+  /**
+   * Post each message as JSON to your own endpoint. Give one object, or a list when you have more than one
+   * endpoint, such as one for orders and one for support. Name each, then pick it in a rule with `destination`.
+   *
+   * @example
+   * webhook: [
+   *   { name: "Orders webhook", url: "https://example.com/hooks/orders" },
+   *   { name: "Support webhook", url: "https://example.com/hooks/support", secret: process.env.SUPPORT_HOOK_SECRET },
+   * ]
+   */
+  webhook?: WebhookChannel | WebhookChannel[];
   /**
    * Messages to send when content changes. Each rule watches a collection and builds a message from the
    * document, so "email the customer when an order is paid" is one entry here and no custom code.
@@ -67,6 +99,12 @@ export interface NotificationsOptions extends PluginBaseOptions {
    * @default true
    */
   manageInAdmin?: boolean;
+  /**
+   * Shows the "Developer guide" tab on the Notifications page: how to use this plugin from code, written with
+   * your own collections and channel names. Turn it off when the page is for editors only.
+   * @default true
+   */
+  developerGuide?: boolean;
   /**
    * The key that protects secrets admins type into the Channels tab (API keys, bot tokens). They are
    * encrypted with it before they reach the database. Give it as `process.env.NAME!` or `secretRef("NAME")`,
@@ -105,6 +143,8 @@ export interface NotificationMessage {
   status: MessageStatus;
   /** The rule that made this message, when one did. */
   rule?: string;
+  /** The name of the saved channel to send through. Empty means the channel set in code, or the first one saved. */
+  destination?: string;
   attempts: number;
   nextAttemptAt?: string | null;
   sentAt?: string | null;
