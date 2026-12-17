@@ -57,7 +57,27 @@ function escapePgIdentifier(identifier: string) {
   return `"${identifier.replace(/"/g, '""')}"`;
 }
 
-function normalizePgSort(sort: string | undefined, existingCols: string[]) {
+/**
+ * Reads a field out of the JSON `data` column with the SQL type its schema declares.
+ * `->>` always yields text, so number and money fields would otherwise order as strings
+ * ("50" before "20" before "5"). Values that are not valid numbers become NULL.
+ */
+function pgJsonFieldExpr(field: string, type: string | undefined) {
+  const text = `(data->>'${field.replace(/'/g, "''")}')`;
+  if (type === "number") {
+    return `CASE WHEN ${text} ~ '^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$' THEN ${text}::NUMERIC ELSE NULL END`;
+  }
+  if (type === "money") {
+    return `CASE WHEN ${text} ~ '^-?[0-9]+$' THEN ${text}::BIGINT ELSE NULL END`;
+  }
+  return text;
+}
+
+function normalizePgSort(
+  sort: string | undefined,
+  existingCols: string[],
+  fields: Array<{ name: string; type?: string }> = [],
+) {
   return parseSort(sort)
     .map(({ field, direction }) => {
       if (field === "createdAt" || field === "created_at")
@@ -68,7 +88,8 @@ function normalizePgSort(sort: string | undefined, existingCols: string[]) {
         return `${escapePgIdentifier(field)} ${direction}`;
       }
 
-      return `(data->>'${field.replace(/'/g, "''")}') ${direction}`;
+      const type = fields.find((f) => f.name === field)?.type;
+      return `${pgJsonFieldExpr(field, type)} ${direction}`;
     })
     .join(", ");
 }
@@ -470,7 +491,11 @@ export class PostgresAdapter implements DatabaseAdapter {
     const countRes = await this.sql.unsafe(countQuery, params);
     const total = parseInt(countRes[0].total);
 
-    const sort = normalizePgSort(args.sort, existingCols);
+    const sort = normalizePgSort(
+      args.sort,
+      existingCols,
+      this.collectionConfigs.get(args.collection)?.fields,
+    );
     const lockSql = (this.inTransaction || args.lock === "for-update") ? " FOR UPDATE" : "";
 
     const rowsQuery = `

@@ -98,7 +98,27 @@ function escapeMysqlIdentifier(identifier: string) {
   return `\`${identifier.replace(/`/g, "``")}\``;
 }
 
-function normalizeMysqlSort(sort: string | undefined, existingCols: string[]) {
+/**
+ * Reads a field out of the JSON `data` column with the SQL type its schema declares.
+ * `JSON_UNQUOTE` always yields text, so number and money fields would otherwise order as
+ * strings ("50" before "20" before "5"). Values that are not valid numbers become NULL.
+ */
+function mysqlJsonFieldExpr(field: string, type: string | undefined) {
+  const text = `JSON_UNQUOTE(JSON_EXTRACT(data, '$.${field}'))`;
+  if (type === "number") {
+    return `IF(${text} REGEXP '^-?[0-9]+(\\\\.[0-9]+)?([eE][+-]?[0-9]+)?$', CAST(${text} AS DECIMAL(19,4)), NULL)`;
+  }
+  if (type === "money") {
+    return `IF(${text} REGEXP '^-?[0-9]+$', CAST(${text} AS SIGNED), NULL)`;
+  }
+  return text;
+}
+
+function normalizeMysqlSort(
+  sort: string | undefined,
+  existingCols: string[],
+  fields: Array<{ name: string; type?: string }> = [],
+) {
   return parseSort(sort)
     .map(({ field, direction }) => {
       if (field === "createdAt" || field === "created_at") return `\`created_at\` ${direction}`;
@@ -107,7 +127,8 @@ function normalizeMysqlSort(sort: string | undefined, existingCols: string[]) {
         return `${escapeMysqlIdentifier(field)} ${direction}`;
       }
 
-      return `JSON_UNQUOTE(JSON_EXTRACT(data, '$.${field}')) ${direction}`;
+      const type = fields.find((f) => f.name === field)?.type;
+      return `${mysqlJsonFieldExpr(field, type)} ${direction}`;
     })
     .join(", ");
 }
@@ -608,7 +629,11 @@ FIX INSTRUCTIONS:
       whereParams = result.params;
     }
 
-    const sort = normalizeMysqlSort(args.sort, existingCols);
+    const sort = normalizeMysqlSort(
+      args.sort,
+      existingCols,
+      this.collectionConfigs.get(args.collection)?.fields,
+    );
     const lock = (this.inTransaction || args.lock === "for-update") ? " FOR UPDATE" : "";
 
     // Count with filter applied for accurate pagination
