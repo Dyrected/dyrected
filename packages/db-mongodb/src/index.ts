@@ -5,7 +5,7 @@ import {
   DuplicateKeyError,
   generateDocumentId,
   normalizeGroupKey,
-  coerceBooleanWhere,
+  coerceTypedWhere,
   parseMongoWhere,
   parseSort,
 } from "@dyrected/core";
@@ -292,7 +292,7 @@ export class MongoAdapter implements DatabaseAdapter {
   /** Translate a where clause to a Mongo filter, mapping the public `id` field to `_id`. */
   private buildFilter(collection: string, where: Record<string, unknown>): Record<string, any> {
     const filter = parseMongoWhere(
-      coerceBooleanWhere(where, this.collectionConfigs.get(collection)?.fields),
+      coerceTypedWhere(where, this.collectionConfigs.get(collection)?.fields),
     );
     const mapId = (node: any): any => {
       if (Array.isArray(node)) return node.map(mapId);

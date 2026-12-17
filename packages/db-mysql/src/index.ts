@@ -1,4 +1,4 @@
-import { DatabaseAdapter, PaginatedResult, parseSort, parseSqlWhere, DuplicateKeyError, generateDocumentId, resolveIndexName, coerceBooleanWhere, normalizeGroupKey } from "@dyrected/core";
+import { DatabaseAdapter, PaginatedResult, parseSort, parseSqlWhere, DuplicateKeyError, generateDocumentId, resolveIndexName, coerceTypedWhere, normalizeGroupKey } from "@dyrected/core";
 import mysql from "mysql2/promise";
 
 function parseMysqlDuplicateKey(message: string): { field?: string; value?: string } {
@@ -19,9 +19,11 @@ function parseMysqlDuplicateKey(message: string): { field?: string; value?: stri
  * Expression used to compare an unpromoted JSON field in a WHERE clause. JSON booleans unquote to
  * the strings 'true'/'false', which never equal the 1/0 the where translator binds, so they are
  * normalized to 1/0, JSON null becomes SQL NULL (as on Postgres, where `->>` yields NULL), and
- * every other value keeps its unquoted form.
+ * every other value keeps its unquoted form. Number and money fields are cast so they compare by
+ * value instead of as text.
  */
-function jsonWhereExpr(field: string): string {
+function jsonWhereExpr(field: string, type?: string): string {
+  if (type === "number" || type === "money") return mysqlJsonFieldExpr(field, type);
   const path = `JSON_EXTRACT(data, '$.${field}')`;
   return `IF(JSON_TYPE(${path}) = 'NULL', NULL, IF(JSON_TYPE(${path}) = 'BOOLEAN', IF(${path} = TRUE, 1, 0), JSON_UNQUOTE(${path})))`;
 }
@@ -613,7 +615,7 @@ FIX INSTRUCTIONS:
     let whereParams: any[] = [];
     if (args.where && Object.keys(args.where).length > 0) {
       const result = parseSqlWhere(
-        this.coerceBooleanWhere(args.collection, args.where),
+        this.coerceWhereValues(args.collection, args.where),
         (field: string) => {
           if (field === "id") return "`id`";
           if (field === "createdAt" || field === "created_at") return "`created_at`";
@@ -621,7 +623,7 @@ FIX INSTRUCTIONS:
           if (existingCols.includes(field) && !["id", "data"].includes(field)) {
             return `\`${field}\``;
           }
-          return jsonWhereExpr(field);
+          return jsonWhereExpr(field, this.fieldType(args.collection, field));
         },
         "?",
       );
@@ -762,7 +764,7 @@ FIX INSTRUCTIONS:
       whereParams = [params.id];
       if (params.where && Object.keys(params.where).length > 0) {
         const parsed = parseSqlWhere(
-          this.coerceBooleanWhere(params.collection, params.where),
+          this.coerceWhereValues(params.collection, params.where),
           (field: string) => {
             if (field === "id") return "`id`";
             if (field === "createdAt" || field === "created_at") return "`created_at`";
@@ -770,7 +772,7 @@ FIX INSTRUCTIONS:
             if (existingCols.includes(field) && !["id", "data"].includes(field)) {
               return `\`${field}\``;
             }
-            return jsonWhereExpr(field);
+            return jsonWhereExpr(field, this.fieldType(params.collection, field));
           },
           "?",
         );
@@ -779,7 +781,7 @@ FIX INSTRUCTIONS:
       }
     } else if (params.where && Object.keys(params.where).length > 0) {
       const parsed = parseSqlWhere(
-        this.coerceBooleanWhere(params.collection, params.where),
+        this.coerceWhereValues(params.collection, params.where),
         (field: string) => {
           if (field === "id") return "`id`";
           if (field === "createdAt" || field === "created_at") return "`created_at`";
@@ -787,7 +789,7 @@ FIX INSTRUCTIONS:
           if (existingCols.includes(field) && !["id", "data"].includes(field)) {
             return `\`${field}\``;
           }
-          return jsonWhereExpr(field);
+          return jsonWhereExpr(field, this.fieldType(params.collection, field));
         },
         "?",
       );
@@ -902,9 +904,14 @@ FIX INSTRUCTIONS:
     return value;
   }
 
-  /** Applies {@link coerceBooleanWhere} using the collection's declared field types. */
-  private coerceBooleanWhere(collection: string, where: any): any {
-    return coerceBooleanWhere(where, this.collectionConfigs.get(collection)?.fields);
+  /** The declared type of a field, which decides how JSON-stored values are cast in SQL. */
+  private fieldType(collection: string, field: string): string | undefined {
+    return (this.collectionConfigs.get(collection)?.fields ?? []).find((f: any) => f.name === field)?.type;
+  }
+
+  /** Applies {@link coerceTypedWhere} using the collection's declared field types. */
+  private coerceWhereValues(collection: string, where: any): any {
+    return coerceTypedWhere(where, this.collectionConfigs.get(collection)?.fields);
   }
 
   async sync(collections: any[]) {
@@ -1020,7 +1027,7 @@ FIX INSTRUCTIONS:
     for (const [name, op] of Object.entries(args.aggregates)) {
       let whereSql: string | null = null;
       if (op.where && Object.keys(op.where).length > 0) {
-        const parsed = parseSqlWhere(this.coerceBooleanWhere(args.collection, op.where), toFieldExpr, "?");
+        const parsed = parseSqlWhere(this.coerceWhereValues(args.collection, op.where), toFieldExpr, "?");
         whereSql = parsed.sql;
         allParams.push(...parsed.params);
       }

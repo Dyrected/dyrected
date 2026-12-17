@@ -1,4 +1,4 @@
-import { DatabaseAdapter, CollectionConfig, GlobalConfig, parseSort, parseSqlWhere, DuplicateKeyError, generateDocumentId, coerceBooleanWhere, normalizeGroupKey } from '@dyrected/core';
+import { DatabaseAdapter, CollectionConfig, GlobalConfig, parseSort, parseSqlWhere, DuplicateKeyError, generateDocumentId, coerceTypedWhere, normalizeGroupKey } from '@dyrected/core';
 import Database from 'better-sqlite3';
 
 function handleSqliteError(err: any): never {
@@ -206,7 +206,7 @@ export class SqliteAdapter implements DatabaseAdapter {
     let whereParams: any[] = [];
     if (args.where && Object.keys(args.where).length > 0) {
       const result = parseSqlWhere(
-        this.coerceBooleanWhere(args.collection, args.where),
+        this.coerceWhereValues(args.collection, args.where),
         (field: string) => {
           if (field === 'id') return 'id';
           if (field === 'createdAt') return 'created_at';
@@ -352,7 +352,7 @@ export class SqliteAdapter implements DatabaseAdapter {
       whereParams = [params.id];
       if (params.where && Object.keys(params.where).length > 0) {
         const parsed = parseSqlWhere(
-          this.coerceBooleanWhere(params.collection, params.where),
+          this.coerceWhereValues(params.collection, params.where),
           (field: string) => {
             if (field === 'id') return 'id';
             if (field === 'createdAt') return 'created_at';
@@ -369,7 +369,7 @@ export class SqliteAdapter implements DatabaseAdapter {
       }
     } else if (params.where && Object.keys(params.where).length > 0) {
       const parsed = parseSqlWhere(
-        this.coerceBooleanWhere(params.collection, params.where),
+        this.coerceWhereValues(params.collection, params.where),
         (field: string) => {
           if (field === 'id') return 'id';
           if (field === 'createdAt') return 'created_at';
@@ -464,9 +464,9 @@ export class SqliteAdapter implements DatabaseAdapter {
     stmt.run(params.id);
   }
 
-  /** Applies {@link coerceBooleanWhere} using the collection's declared field types. */
-  private coerceBooleanWhere(collection: string, where: any): any {
-    return coerceBooleanWhere(where, this.collectionConfigs.get(collection)?.fields);
+  /** Applies {@link coerceTypedWhere} using the collection's declared field types. */
+  private coerceWhereValues(collection: string, where: any): any {
+    return coerceTypedWhere(where, this.collectionConfigs.get(collection)?.fields);
   }
 
   async sync(collections: any[]) {
@@ -553,7 +553,7 @@ export class SqliteAdapter implements DatabaseAdapter {
     for (const [name, op] of Object.entries(args.aggregates)) {
       let filterClause = '';
       if (op.where && Object.keys(op.where).length > 0) {
-        const parsed = parseSqlWhere(this.coerceBooleanWhere(args.collection, op.where), toFieldExpr, '?');
+        const parsed = parseSqlWhere(this.coerceWhereValues(args.collection, op.where), toFieldExpr, '?');
         filterClause = `FILTER (WHERE ${parsed.sql})`;
         allParams.push(...parsed.params);
       }
