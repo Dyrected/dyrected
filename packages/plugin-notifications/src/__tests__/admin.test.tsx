@@ -99,7 +99,7 @@ describe("the Notifications page", () => {
     client = makeClient({ codeChannels: [] });
     render(<NotificationsCenter />);
     expect(await screen.findByText("Get started")).toBeTruthy();
-    expect((screen.getByText("Send a test message").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    expect(((await screen.findByText("Send a test message")).closest("button") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByText("Go to Channels"));
     expect(tab("Channels").getAttribute("aria-selected")).toBe("true");
   });
@@ -451,15 +451,29 @@ describe("channels set in code", () => {
 });
 
 describe("the developer guide", () => {
-  it("explains the plugin with this app's own collection and channel names", async () => {
+  it("uses the app's collection, names the same channels in every example, and lists the real ones", async () => {
     client = makeClient({ codeChannels: [{ channel: "webhook", name: "Orders webhook" }] });
     render(<NotificationsCenter />);
     await openTab("Developer guide");
     const rule = screen.getByLabelText("A rule in code").textContent ?? "";
     expect(rule).toContain('collection: "orders"');
-    expect(rule).toContain('destination: "Orders webhook"');
-    expect(rule).toContain("{{ doc.email }}");
+    const config = screen.getByLabelText("Channels in dyrected.config.ts").textContent ?? "";
+    const queued = screen.getByLabelText("Queue a message").textContent ?? "";
+    for (const snippet of [rule, queued]) {
+      expect(snippet).toContain('destination: "Support webhook"');
+      expect(config).toContain('name: "Support webhook"');
+    }
+    expect(screen.getByText("Orders webhook", { selector: "strong" })).toBeTruthy();
     expect(window.location.search).toBe("?tab=guide");
+  });
+
+  it("shows what a webhook receives and how to check it", async () => {
+    render(<NotificationsCenter />);
+    await openTab("Developer guide");
+    const received = screen.getByLabelText("What a webhook receives").textContent ?? "";
+    expect(received).toContain("X-Dyrected-Signature");
+    expect(received).toContain('"meta"');
+    expect(screen.getByLabelText("Check the signature and ignore repeats").textContent).toContain("timingSafeEqual");
   });
 
   it("copies a snippet", async () => {
