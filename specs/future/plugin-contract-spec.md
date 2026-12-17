@@ -258,7 +258,7 @@ To keep "works in Cloud" true for plugins, the contract already requires: a pure
 - [x] Vue-authored plugin UI (wrapped with `@dyrected/vue/bridge` at package build).
 
 **Phase 3: proof.**
-- [x] `@dyrected/plugin-notifications`: collection, scheduled delivery task with retry and backoff, one Notifications admin page (send, history, retry; the messages collection is hidden), outbound HTTP (Slack, Telegram, Resend email, WhatsApp Cloud API, signed webhooks).
+- [x] `@dyrected/plugin-notifications`: collection, scheduled delivery task with retry and backoff, rules that send on create, update and delete (in code through `notify`, or in the admin) with safe templates and JEXL conditions, channels set up in code or in the admin (secrets encrypted with AES-GCM from an `encryptionKey`, write-only in the browser), and one Notifications admin page with Delivery log, Rules and Channels tabs (the plugin's collections are hidden); outbound HTTP (Slack, Telegram, Resend email, WhatsApp Cloud API, signed webhooks).
 - [x] Run it in the example apps. `apps/example-saas-nuxt` and `apps/example-creator-next` install it with one config line. Checked against a local SQLite database and a local signed-webhook receiver: the plugin's collection, page, form and retry action reach the schema, a queued message is delivered with a valid HMAC signature, a failing receiver leaves the message `pending` with the error stored and a backed-off retry time, and a bad recipient is rejected. Not checked: the admin screens in a real browser.
 - Two things an app must do for any task-based plugin: start the scheduler (Nuxt: `dyrected: { runTasks: true }`; Next: a route that calls `dyrectedNextCronHandler`, called every minute by a platform cron). The examples now do both.
 - [ ] Dogfood port of two `thesweetunion` components (`CheckInScanner`, `SendWhatsAppButton`). Not done: that app is outside this repo. A Vue-authored plugin test in `@dyrected/vue` covers the registry merge in the meantime.
@@ -270,7 +270,7 @@ To keep "works in Cloud" true for plugins, the contract already requires: a pure
 - [~] Docs pages in `apps/docs/content/docs/deployment-and-operations/plugins-and-extensions/`: `notifications`, `build-your-own` and the section overview are drafted and pass the docs contract check, but are awaiting human verification (see the review packet in PR #43). Generated per-plugin pages and the "Works in Cloud" badge are not built.
 - [ ] Cloud installation (separate spec in `dyrected-pro`).
 
-**Known limits.** Plugin `endpoints` wait on M15. Admin component render tests for the notifications plugin are not written yet. `testPlugin`'s egress lint reads the whole built file, so it can warn about a provider host for a channel the app did not enable.
+**Known limits.** Plugin `endpoints` wait on M15. Admin render tests for the notifications page use jsdom with a mocked client; the page has not been exercised in a real browser. Secrets saved from the admin are encrypted at rest only. Cloud's `SecretRef` store (see the Cloud plugin installation spec) replaces that path when it ships. `testPlugin`'s egress lint reads the whole built file, so it can warn about a provider host for a channel the app did not enable.
 
 ## 12. Testing
 

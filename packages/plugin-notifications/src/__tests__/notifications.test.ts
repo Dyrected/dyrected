@@ -157,7 +157,7 @@ describe("plugin contract", () => {
 
   it("declares the hosts and secrets of the channels it uses", () => {
     const { config } = testPlugin(() =>
-      notificationsPlugin({ slack: { webhookUrl: secretRef("SLACK_URL") }, telegram: { botToken: secretRef("TELEGRAM_TOKEN") } }),
+      notificationsPlugin({ manageInAdmin: false, slack: { webhookUrl: secretRef("SLACK_URL") }, telegram: { botToken: secretRef("TELEGRAM_TOKEN") } }),
     );
     expect(config.pluginState!.plugins[0]!.permissions).toMatchObject({
       egress: ["hooks.slack.com", "api.telegram.org"],
@@ -179,12 +179,14 @@ describe("plugin contract", () => {
 
   it("can be created with no options, so tools can read its settings", () => {
     const plugin = notificationsPlugin();
-    expect(plugin.optionsSchema?.map((field) => field.name)).toEqual(["email", "whatsapp", "slack", "telegram", "webhook", "maxAttempts", "access"]);
+    expect(plugin.optionsSchema?.map((field) => field.name)).toEqual(["email", "whatsapp", "slack", "telegram", "webhook", "manageInAdmin", "encryptionKey", "manageAccess", "maxAttempts", "access"]);
     expect(plugin.adminEntry).toBe("@dyrected/plugin-notifications/admin");
   });
 
   it("asks for at least one channel and an https webhook when the config loads", () => {
-    expect(() => testPlugin(() => notificationsPlugin({}))).toThrow(/at least one channel/);
+    expect(() => testPlugin(() => notificationsPlugin({ manageInAdmin: false }))).toThrow(/at least one channel/);
+    // With the admin on, a channel can be set up later on the Notifications page.
+    expect(() => testPlugin(() => notificationsPlugin({}))).not.toThrow();
     expect(() => testPlugin(() => notificationsPlugin({ webhook: { url: "http://x.test" } }))).toThrow(/https/);
     expect(() => testPlugin(() => notificationsPlugin({ slack: { webhookUrl: "http://hooks.slack.com/x" } }))).toThrow(/slack\.webhookUrl/);
     expect(() => testPlugin(() => notificationsPlugin({ webhook: { url: "http://localhost:4010/hook" } }))).not.toThrow();

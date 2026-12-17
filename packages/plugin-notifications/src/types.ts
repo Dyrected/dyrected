@@ -61,6 +61,26 @@ export interface NotificationsOptions extends PluginBaseOptions {
    */
   notify?: NotificationRule[];
   /**
+   * Lets admins write rules and set up channels from the Notifications page, with no code change.
+   * Turn it off to keep everything in this config. Rules and channels from this config always work,
+   * and a channel set here wins over the same channel set in the admin.
+   * @default true
+   */
+  manageInAdmin?: boolean;
+  /**
+   * The key that protects secrets admins type into the Channels tab (API keys, bot tokens). They are
+   * encrypted with it before they reach the database. Give it as `process.env.NAME!` or `secretRef("NAME")`,
+   * at least 32 random characters. Without it, admins can still set up channels that have no secret and
+   * everything else, but the Channels tab refuses to store a secret and says why. Changing the key
+   * later means entering the secrets again.
+   */
+  encryptionKey?: string | SecretRef;
+  /**
+   * Who may change rules and channels in the admin. Defaults to the `access` rule. Narrow it for production,
+   * for example `"'admin' in user.roles"`, because anyone who can change a channel can change where messages go.
+   */
+  manageAccess?: string;
+  /**
    * How many times a message is tried before it is marked `failed`. A failed message can be retried
    * from the admin.
    * @default 5
