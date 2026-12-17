@@ -7890,6 +7890,8 @@ On Vercel, register the route as a cron job in `vercel.json`. Vercel sends the `
 }
 ```
 
+Vercel Cron runs once a minute on the Pro plan. On the Hobby plan a cron job can run only once a day, and Vercel may start it at any point in that hour, so messages would wait up to a day. Hobby projects can use Vercel's newer Schedules feature, which allows a run every 15 minutes, or call the route from another scheduler you trust.
+
 
 
 If your host's cron runs less often than once a minute, messages wait for the next run. Nothing is lost, and each run sends up to 50 of the messages that are due.

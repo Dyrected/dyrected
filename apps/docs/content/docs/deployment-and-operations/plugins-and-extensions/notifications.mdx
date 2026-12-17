@@ -99,7 +99,9 @@ On Vercel, register the route as a cron job in `vercel.json`. Vercel sends the `
 }
 ```
 
-{/* NEEDS-HUMAN-VERIFY: confirm Vercel's cron limits for each plan. As far as I know the Hobby plan allows one run per day, so one-minute delivery needs a plan that allows it, and a run must finish inside the function's time limit. Also confirm Vercel sends CRON_SECRET as a bearer token. */}
+Vercel Cron runs once a minute on the Pro plan. On the Hobby plan a cron job can run only once a day, and Vercel may start it at any point in that hour, so messages would wait up to a day. Hobby projects can use Vercel's newer Schedules feature, which allows a run every 15 minutes, or call the route from another scheduler you trust.
+
+{/* NEEDS-HUMAN-VERIFY: plan limits and the CRON_SECRET bearer header were checked against Vercel's docs on 2026-12-17 (vercel.com/docs/cron-jobs/usage-and-pricing, vercel.com/docs/schedules/limits). Vercel says Cron Jobs are being migrated to Schedules, so recheck before publishing. Not tested: a real deploy to Vercel. */}
 
 If your host's cron runs less often than once a minute, messages wait for the next run. Nothing is lost, and each run sends up to 50 of the messages that are due.
 
