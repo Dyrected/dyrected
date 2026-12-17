@@ -56,74 +56,130 @@ function makeClient(seed: Seed = {}) {
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
   notify.success.mockReset();
   notify.error.mockReset();
   client = makeClient();
 });
 afterEach(cleanup);
 
-const tab = (name: string) => screen.getByRole("tab", { name });
-const save = (channel: string) => fireEvent.click(within(screen.getByRole("form", { name: channel })).getByText("Save"));
+const tab = (name: string) => screen.getByRole("tab", { name: new RegExp(`^${name}`) });
+const openTab = async (name: string) => {
+  await screen.findByRole("tablist");
+  fireEvent.click(tab(name));
+};
 
 describe("the Notifications page", () => {
+  it("starts on the delivery log, and keeps the chosen tab in the address", async () => {
+    render(<NotificationsCenter />);
+    expect(await screen.findByText("Delivery log", { selector: "h2" })).toBeTruthy();
+    await openTab("Rules");
+    expect(window.location.search).toBe("?tab=rules");
+    fireEvent.click(tab("Delivery log"));
+    expect(window.location.search).toBe("");
+  });
+
+  it("opens on the tab named in the address", async () => {
+    window.history.replaceState(null, "", "/?tab=channels");
+    render(<NotificationsCenter />);
+    expect(await screen.findByText("A channel is a service your messages go through.", { exact: false })).toBeTruthy();
+  });
+
+  it("moves between tabs with the arrow keys", async () => {
+    render(<NotificationsCenter />);
+    await screen.findByRole("tablist");
+    fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
+    expect(tab("Rules").getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowLeft" });
+    expect(tab("Delivery log").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("guides a first run: no channel and no rule yet", async () => {
+    client = makeClient({ codeChannels: [] });
+    render(<NotificationsCenter />);
+    expect(await screen.findByText("Get started")).toBeTruthy();
+    expect((screen.getByText("Send a test message").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByText("Go to Channels"));
+    expect(tab("Channels").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("shows only the log when the admin is not managing rules and channels", async () => {
+    client = makeClient({ managed: false });
+    render(<NotificationsCenter />);
+    await screen.findByText("Delivery log", { selector: "h2" });
+    expect(screen.queryByRole("tab")).toBeNull();
+  });
+
+  it("says plainly when the page cannot load", async () => {
+    client.getSchemas.mockRejectedValueOnce(new Error("Network down"));
+    render(<NotificationsCenter />);
+    expect((await screen.findByRole("alert")).textContent).toContain("Network down");
+  });
+});
+
+describe("the delivery log", () => {
   it("lists only the channels that can send, and what to type for each", async () => {
     render(<NotificationsCenter />);
-    await screen.findByText("Send a test message");
+    fireEvent.click(await screen.findByText("Send a test message"));
     const options = Array.from((screen.getByLabelText("Channel") as HTMLSelectElement).options).map((option) => option.value);
     expect(options).toEqual(["email", "slack"]);
     fireEvent.change(screen.getByLabelText("Channel"), { target: { value: "slack" } });
     expect(screen.getByPlaceholderText("#alerts")).toBeTruthy();
   });
 
-  it("queues a test message and shows the server's reason when it is refused", async () => {
+  it("queues a test message and shows the server's reason, beside the field, when it is refused", async () => {
     render(<NotificationsCenter />);
-    await screen.findByText("Send a test message");
+    fireEvent.click(await screen.findByText("Send a test message"));
     fireEvent.change(screen.getByLabelText("Channel"), { target: { value: "email" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "nope" } });
+    client.create.mockRejectedValueOnce(new Error("Enter a valid email address."));
+    fireEvent.click(screen.getByText("Send test message"));
+    const reason = await screen.findByRole("alert");
+    expect(reason.textContent).toBe("Enter a valid email address.");
+    expect(screen.getByLabelText("To").getAttribute("aria-invalid")).toBe("true");
+
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "ada@example.com" } });
     fireEvent.click(screen.getByText("Send test message"));
-
     await waitFor(() =>
-      expect(client.create).toHaveBeenCalledWith(
+      expect(client.create).toHaveBeenLastCalledWith(
         "notifications_messages",
         expect.objectContaining({ channel: "email", to: "ada@example.com", subject: "Test message from Dyrected", rule: "Test message" }),
       ),
     );
     await waitFor(() => expect(notify.success).toHaveBeenCalled());
-
-    client.create.mockRejectedValueOnce(new Error("Enter a valid email address."));
-    fireEvent.change(screen.getByLabelText("To"), { target: { value: "nope" } });
-    fireEvent.click(screen.getByText("Send test message"));
-    expect((await screen.findByRole("alert")).textContent).toBe("Enter a valid email address.");
   });
 
-  it("shows counts and the log, names the rule behind each message, and only offers Retry for a failed one", async () => {
+  it("names the rule behind each message, explains failures, and only offers Retry for a failed one", async () => {
     client = makeClient({
       messages: [
-        { id: "a", channel: "email", to: "ada@example.com", rule: "Order paid", status: "sent", sentAt: "2026-01-01T00:00:00Z" },
-        { id: "b", channel: "slack", to: "#alerts", status: "failed", lastError: "Slack answered 404: no_service" },
+        { id: "a", channel: "email", to: "ada@example.com", rule: "Order paid", status: "sent", sentAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:00Z" },
+        { id: "b", channel: "slack", to: "#alerts", status: "failed", lastError: "Slack answered 404: no_service", createdAt: "2026-01-01T00:00:00Z" },
       ],
     });
     render(<NotificationsCenter />);
-    await screen.findByText("Delivery log");
+    await screen.findByText("Order paid");
     expect(screen.getByText("Slack answered 404: no_service")).toBeTruthy();
-    expect(screen.getByText("Order paid")).toBeTruthy();
     expect(screen.getByText("Sent from code")).toBeTruthy();
+    expect(screen.getByText("1 message failed.", { exact: false })).toBeTruthy();
     expect(screen.getAllByText("Retry")).toHaveLength(1);
 
     fireEvent.click(screen.getByText("Retry"));
     await waitFor(() => expect(client.update).toHaveBeenCalledWith("notifications_messages", "b", expect.objectContaining({ status: "pending", attempts: 0 })));
   });
 
-  it("explains an empty log", async () => {
+  it("filters by status", async () => {
+    client = makeClient({ messages: [{ id: "b", channel: "slack", to: "#alerts", status: "failed", lastError: "x", createdAt: "2026-01-01T00:00:00Z" }] });
     render(<NotificationsCenter />);
-    expect(await screen.findByText(/No messages yet/)).toBeTruthy();
+    await screen.findByRole("group", { name: "Filter by status" });
+    fireEvent.click(within(screen.getByRole("group", { name: "Filter by status" })).getByText("Failed"));
+    await waitFor(() => expect(client.find).toHaveBeenCalledWith("notifications_messages", expect.objectContaining({ where: { status: { equals: "failed" } }, limit: 25 })));
   });
 
-  it("shows only the log when the admin is not managing rules and channels", async () => {
-    client = makeClient({ managed: false });
+  it("points an empty log at the next step", async () => {
     render(<NotificationsCenter />);
-    await screen.findByText(/No channel is set up yet|Delivery log/);
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(await screen.findByText("Nothing has been sent yet")).toBeTruthy();
+    fireEvent.click(screen.getByText("Write a rule"));
+    expect(tab("Rules").getAttribute("aria-selected")).toBe("true");
   });
 });
 
@@ -131,17 +187,16 @@ describe("the Channels tab", () => {
   it("shows code channels as read-only and lets an admin set up another, without ever showing a secret", async () => {
     client = makeClient({ channels: [{ id: "t1", channel: "telegram", enabled: true, secret: "••••••••", updatedAt: "x" }] });
     render(<NotificationsCenter />);
-    await screen.findByText("Send a test message");
-    fireEvent.click(tab("Channels"));
+    await openTab("Channels");
+    expect(screen.getAllByText("Set in code")).toHaveLength(2);
+    expect(screen.queryByLabelText("Edit Slack")).toBeNull();
 
-    expect(await screen.findAllByText("Set in code")).toHaveLength(2);
-    // The saved Telegram secret is a mask: it is a placeholder, never a value.
+    fireEvent.click(screen.getByLabelText("Edit Telegram"));
     const token = screen.getByLabelText("Bot token") as HTMLInputElement;
     expect(token.value).toBe("");
     expect(token.placeholder).toBe("••••••••");
-
     fireEvent.change(token, { target: { value: "123456:NEW" } });
-    save("Telegram");
+    fireEvent.click(within(screen.getByRole("form", { name: "Telegram" })).getByText("Save"));
     await waitFor(() =>
       expect(client.update).toHaveBeenCalledWith("notifications_channels", "t1", expect.objectContaining({ channel: "telegram", secret: "123456:NEW" })),
     );
@@ -150,10 +205,9 @@ describe("the Channels tab", () => {
   it("leaves the secret out of the save when the field is empty, so the saved one is kept", async () => {
     client = makeClient({ channels: [{ id: "t1", channel: "telegram", enabled: true, secret: "••••••••", updatedAt: "x" }] });
     render(<NotificationsCenter />);
-    await screen.findByText("Send a test message");
-    fireEvent.click(tab("Channels"));
-    await screen.findByLabelText("Bot token");
-    save("Telegram");
+    await openTab("Channels");
+    fireEvent.click(screen.getByLabelText("Edit Telegram"));
+    fireEvent.click(within(screen.getByRole("form", { name: "Telegram" })).getByText("Save"));
     await waitFor(() => expect(client.update).toHaveBeenCalled());
     expect((client.update.mock.calls[0] as unknown[])[2]).not.toHaveProperty("secret");
   });
@@ -161,70 +215,148 @@ describe("the Channels tab", () => {
   it("explains why a secret cannot be stored when the app has no encryption key", async () => {
     client = makeClient({ canStoreSecrets: false });
     render(<NotificationsCenter />);
-    await screen.findByText("Send a test message");
-    fireEvent.click(tab("Channels"));
-    expect(((await screen.findByLabelText("Bot token")) as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getAllByText(/needs the plugin's encryptionKey option/).length).toBeGreaterThan(0);
+    await openTab("Channels");
+    fireEvent.click(screen.getByLabelText("Set up Telegram"));
+    expect((screen.getByLabelText("Bot token") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(/needs the plugin's encryptionKey option/)).toBeTruthy();
   });
 
-  it("shows the server's reason when a channel is refused", async () => {
+  it("shows the server's reason when a channel is refused, and keeps the form open", async () => {
     render(<NotificationsCenter />);
-    await screen.findByText("Send a test message");
-    fireEvent.click(tab("Channels"));
+    await openTab("Channels");
+    fireEvent.click(screen.getByLabelText("Set up Telegram"));
     client.create.mockRejectedValueOnce(new Error("Telegram needs the bot token from BotFather."));
-    await screen.findByLabelText("Bot token");
-    save("Telegram");
+    fireEvent.click(within(screen.getByRole("form", { name: "Telegram" })).getByText("Save"));
     expect((await screen.findByRole("alert")).textContent).toBe("Telegram needs the bot token from BotFather.");
+    expect(screen.getByRole("form", { name: "Telegram" })).toBeTruthy();
+  });
+
+  it("asks before removing a channel", async () => {
+    client = makeClient({ channels: [{ id: "t1", channel: "telegram", enabled: true, secret: "••••••••", updatedAt: "x" }] });
+    render(<NotificationsCenter />);
+    await openTab("Channels");
+    fireEvent.click(screen.getByLabelText("Remove Telegram"));
+    expect(client.delete).not.toHaveBeenCalled();
+    expect(screen.getByText(/Rules that send by Telegram will fail/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Remove it"));
+    await waitFor(() => expect(client.delete).toHaveBeenCalledWith("notifications_channels", "t1", { permanent: true }));
   });
 });
 
 describe("the Rules tab", () => {
-  const existing = { id: "r1", name: "Order paid", enabled: true, collection: "orders", on: "update", channel: "email", to: "{{ doc.email }}", body: "Hi" };
+  const existing = { id: "r1", name: "Order paid", enabled: true, collection: "orders", on: "update", channel: "email", to: "{{ doc.email }}", body: "Hi", when: "doc.status == 'paid' && previous.status != 'paid'" };
 
-  it("lists rules and turns one off", async () => {
+  it("describes each rule in a sentence and turns one off at once", async () => {
     client = makeClient({ rules: [existing] });
     render(<NotificationsCenter />);
-    await screen.findByText("Send a test message");
-    fireEvent.click(tab("Rules"));
+    await openTab("Rules");
     expect(await screen.findByText("Order paid")).toBeTruthy();
-    fireEvent.click(screen.getByLabelText("Turn Order paid on or off"));
+    expect(screen.getByText(/and the condition holds/)).toBeTruthy();
+    const toggle = screen.getByRole("switch", { name: "Turn Order paid on or off" });
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
     await waitFor(() => expect(client.update).toHaveBeenCalledWith("notifications_rules", "r1", { enabled: false }));
+  });
+
+  it("puts the switch back when the server refuses", async () => {
+    client = makeClient({ rules: [existing] });
+    client.update.mockRejectedValueOnce(new Error("Not allowed"));
+    render(<NotificationsCenter />);
+    await openTab("Rules");
+    const toggle = await screen.findByRole("switch", { name: "Turn Order paid on or off" });
+    fireEvent.click(toggle);
+    await waitFor(() => expect(notify.error).toHaveBeenCalledWith("Not allowed"));
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("asks before deleting a rule", async () => {
+    client = makeClient({ rules: [existing] });
+    render(<NotificationsCenter />);
+    await openTab("Rules");
+    fireEvent.click(await screen.findByLabelText("Delete Order paid"));
+    expect(client.delete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Delete it"));
+    await waitFor(() => expect(client.delete).toHaveBeenCalledWith("notifications_rules", "r1", { permanent: true }));
   });
 
   it("previews a rule against the latest document before it is saved, then saves it", async () => {
     client = makeClient({ orders: [{ id: "o1", email: "ada@example.com", status: "paid" }] });
     render(<NotificationsCenter />);
-    await screen.findByText("Send a test message");
-    fireEvent.click(tab("Rules"));
-    fireEvent.click(await screen.findByText("New rule"));
+    await openTab("Rules");
+    fireEvent.click(await screen.findByText("Write your first rule"));
 
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Order confirmation" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "{{ doc.email }}" } });
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Order is {{ doc.status }}" } });
-    await waitFor(() => expect(screen.getByLabelText("Preview").textContent).toContain("this would send to ada@example.com"));
-    expect(screen.getByLabelText("Preview").textContent).toContain("Order is paid");
+    const preview = screen.getByLabelText("Preview");
+    await waitFor(() => expect(preview.textContent).toContain("To: ada@example.com"));
+    expect(preview.textContent).toContain("Order is paid");
 
     fireEvent.click(screen.getByText("Save rule"));
     await waitFor(() =>
       expect(client.create).toHaveBeenCalledWith(
         "notifications_rules",
-        expect.objectContaining({ name: "Order confirmation", collection: "orders", on: "create", channel: "email", to: "{{ doc.email }}" }),
+        expect.objectContaining({ name: "Order confirmation", collection: "orders", on: "create", channel: "email", to: "{{ doc.email }}", when: "" }),
       ),
     );
+    expect(await screen.findByText("Rules", { selector: "h2" })).toBeTruthy();
   });
 
-  it("flags an unreadable condition and a placeholder that is not a field", async () => {
+  it("builds the condition from plain controls, so nobody has to write an expression", async () => {
+    client = makeClient({ orders: [{ id: "o1", email: "ada@example.com", status: "paid" }] });
+    render(<NotificationsCenter />);
+    await openTab("Rules");
+    fireEvent.click(await screen.findByText("Write your first rule"));
+    fireEvent.change(screen.getByLabelText("When one is"), { target: { value: "update" } });
+    expect(screen.getByText(/sends every time someone saves/i)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Send"), { target: { value: "becomes" } });
+    fireEvent.change(screen.getByLabelText("Field"), { target: { value: "status" } });
+    fireEvent.change(screen.getByLabelText("Is"), { target: { value: "paid" } });
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Paid" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "x@y.co" } });
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "hi" } });
+    expect(screen.getByLabelText("Preview").textContent).toContain("doc.status == 'paid' && previous.status != 'paid'");
+    fireEvent.click(screen.getByText("Save rule"));
+    await waitFor(() => expect(client.create).toHaveBeenCalledWith("notifications_rules", expect.objectContaining({ when: "doc.status == 'paid' && previous.status != 'paid'" })));
+  });
+
+  it("opens a saved rule with its simple condition filled back in", async () => {
+    client = makeClient({ rules: [existing] });
+    render(<NotificationsCenter />);
+    await openTab("Rules");
+    fireEvent.click(await screen.findByLabelText("Edit Order paid"));
+    expect((screen.getByLabelText("Send") as HTMLSelectElement).value).toBe("becomes");
+    expect((screen.getByLabelText("Is") as HTMLInputElement).value).toBe("paid");
+  });
+
+  it("flags an unreadable condition, a placeholder that is not a field, and a channel that is not set up", async () => {
     client = makeClient({ orders: [{ id: "o1", email: "ada@example.com" }] });
     render(<NotificationsCenter />);
-    await screen.findByText("Send a test message");
-    fireEvent.click(tab("Rules"));
-    fireEvent.click(await screen.findByText("New rule"));
+    await openTab("Rules");
+    fireEvent.click(await screen.findByText("Write your first rule"));
 
-    fireEvent.change(screen.getByLabelText("Only if (optional)"), { target: { value: "doc.status ==" } });
-    await waitFor(() => expect(screen.getByLabelText("Preview").textContent).toContain("cannot be read"));
+    fireEvent.change(screen.getByLabelText("Send"), { target: { value: "custom" } });
+    fireEvent.change(screen.getByLabelText("Condition"), { target: { value: "doc.status ==" } });
+    await waitFor(() => expect(screen.getByLabelText("Preview").textContent).toContain("The condition cannot be read"));
 
-    fireEvent.change(screen.getByLabelText("Only if (optional)"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hi {{ doc.nmae }}" } });
-    expect((await screen.findByRole("status")).textContent).toContain("doc.nmae is not a field of orders");
+    expect((await screen.findByText(/doc\.nmae is not a field of orders/)).textContent).toContain("would come out empty");
+
+    fireEvent.change(screen.getByLabelText("Send by"), { target: { value: "telegram" } });
+    expect(screen.getByText(/Telegram is not set up yet/)).toBeTruthy();
+  });
+
+  it("asks before throwing away edits", async () => {
+    render(<NotificationsCenter />);
+    await openTab("Rules");
+    fireEvent.click(await screen.findByText("Write your first rule"));
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(screen.queryByText("Discard your changes?")).toBeNull();
+    fireEvent.click(await screen.findByText("Write your first rule"));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "x" } });
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(screen.getByText("Discard your changes?")).toBeTruthy();
+    fireEvent.click(screen.getByText("Discard"));
+    expect(await screen.findByText("Write your first rule")).toBeTruthy();
   });
 });

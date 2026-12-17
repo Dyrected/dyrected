@@ -41987,7 +41987,7 @@ On a long-lived Node server without Nuxt, or on serverless Nuxt, see [Background
 
 ### Send your first message
 
-In the admin, open **Notifications**. Under **Send a test message**, the channel is already `Webhook`, so type any label in **To** (for a webhook it is just a name for you, such as `my-receiver`) and press **Send test message**.
+In the admin, open **Notifications** and press **Send a test message**. The channel is already `Webhook`, so type any label in **To** (for a webhook it is just a name for you, such as `my-receiver`) and press **Send test message**.
 
 The message appears in the **Delivery log**. Within a minute it changes from `pending` to `sent`, and your receiver terminal prints a signature and a JSON body. The page checks for updates every few seconds, so you can watch it change. That is the delivery loop working, and it is the same loop every rule uses.
 
@@ -41998,14 +41998,14 @@ If it stays `pending`, the sender is not running, so go back to the previous ste
 
 ### Send a message when something changes
 
-A test message proves the channel works. Rules are what make the plugin useful, because they send messages for you. Open the **Rules** tab, press **New rule**, and fill in:
+A test message proves the channel works. Rules are what make the plugin useful, because they send messages for you. Open the **Rules** tab, press **Write your first rule**, and fill in:
 
 - **Name:** `New comment`.
 - **Watch:** a collection in your app, such as `article-comments`, and **When one is** `created`.
 - **Send by:** `Webhook`, with `comments` in **To**.
-- **Message:** `Comment by {{ doc.authorName }}: {{ doc.comment }}`.
+- **Message:** `Comment by {{ doc.authorName }}: {{ doc.comment }}`. The buttons under the box insert a field of the collection where your cursor is.
 
-The preview under the form shows what this would send for your latest document, so you can fix a typo in a field name before saving. Press **Save rule**, then create a document in that collection. A message appears in the **Delivery log** with the rule's name beside it, and your receiver prints it a minute later. [Write rules](#write-rules) has everything a rule can do.
+The preview beside the form shows what this would send for your latest document, so you can fix a typo in a field name before saving. Press **Save rule**, then create a document in that collection. A message appears in the **Delivery log** with the rule's name beside it, and your receiver prints it a minute later. [Write rules](#write-rules) has everything a rule can do.
 
 
 
@@ -42016,9 +42016,11 @@ The preview under the form shows what this would send for your latest document, 
 
 The **Notifications** page is the one place to work with messages. It has three tabs:
 
-- **Delivery log** shows counts of messages that are `pending`, `sending`, `sent` and `failed`, then the latest messages with the rule that made each one, the reason when one failed, and a **Retry** button. A **Send a test message** form lets you check a channel before you rely on it.
-- **Rules** is where you write and switch off the rules that send messages.
+- **Delivery log** shows the latest messages with their status, the rule that made each one, when, and the reason when one failed, with a **Retry** button. Filter by Failed, Waiting or Sent. **Send a test message** checks a channel before you rely on it.
+- **Rules** is where you write, switch off and delete the rules that send messages.
 - **Channels** is where you set up email, WhatsApp, Slack, Telegram and webhook.
+
+The first time you open the page with no channel and no rule, a short **Get started** panel walks you through the three steps. The tab you are on is kept in the address (`?tab=rules`), so you can link a teammate straight to it.
 
 The Rules and Channels tabs appear when admins are allowed to manage them, which is the default. Set `manageInAdmin: false` to keep everything in your config, and the page shows only the delivery log.
 
@@ -42052,7 +42054,12 @@ In the admin, the rule form lists the fields of the collection you picked. Click
 
 ### Conditions
 
-**Only if** uses the same expression language as access rules. These examples show the most common uses:
+By default a rule sends every time. Under **Send** you can narrow it:
+
+- **Only when a field has a value** is the one most rules need. Pick a field and a value, such as `status` is `paid`. On an update the rule sends once, when the field changes to that value, and not every time someone edits the order afterwards.
+- **Only when my condition is true** takes an expression, for the cases the first option cannot say. It uses the same language as access rules.
+
+These examples show what the expressions look like. The first is exactly what the first option writes for you:
 
 ```text
 doc.status == 'paid' && previous.status != 'paid'   → only when an order becomes paid
@@ -42060,7 +42067,7 @@ doc.total > 100                                     → only for large orders
 'vip' in doc.tags                                   → only for tagged documents
 ```
 
-The first one matters. An update rule without a condition sends every time anyone saves the document, so checking that `previous.status` was not already `paid` makes it send once. A condition that cannot be read is refused when you save the rule, and the message says why.
+The first one matters. An update rule without a condition sends every time anyone saves the document, so checking that `previous.status` was not already `paid` makes it send once. A condition that cannot be read is refused when you save the rule, and the preview shows why before you try.
 
 
 
