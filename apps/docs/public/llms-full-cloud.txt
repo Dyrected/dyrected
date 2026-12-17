@@ -3184,11 +3184,32 @@ try {
 }
 ```
 
+## Types come from your config
+
+`createServerClient(config)` reads your config's types, so `server.collection("posts")` knows the fields of `posts`. A slug your config does not define is a compile error, and so is a field that does not exist:
+
+```ts
+const post = await server.collection("posts").findOne(id);
+post.title; // string
+
+await server.collection("posts").create({ title: "Hello", views: "many" });
+// Error: views is a number.
+```
+
+This works when `config` is the value `defineConfig()` returned. If you annotate it as plain `DyrectedConfig`, TypeScript forgets your collections, and documents fall back to an object with an `id` and unknown fields. In that case, give the schema yourself, the same way you do for the SDK. Either an [`InferSchema`](https://docs.dyrected.com/docs/cloud/reference/typescript/infer-schema) type or your generated `DyrectedSchema` works:
+
+```ts
+
+
+export const server = createServerClient<DyrectedSchema>(config);
+```
+
 ## Things that differ from HTTP
 
-- **Hooks get an empty request.** `req.source` is `"local"`, and `req.headers` and `req.query` are empty. A hook that needs a header should check for this first.
+- **Hooks get a request with nothing in it.** It is the same kind of request hooks get over HTTP, so `req.header("x-api-key")` returns `undefined`, `req.query()` returns `{}`, and `req.raw.headers.get(...)` returns `null`. `req.source` is `"local"`, so a hook can tell the call did not come from a browser. `req.method` and `req.path` describe the call, for example `POST /api/collections/posts`.
 - **Projects.** If one config serves several projects, pass `projectId` to `createServerClient`, or in the options of a single call.
 - **External identity providers.** If your admin users come from a provider's member list, that collection cannot be used through the Server API.
+- **MongoDB.** Trash, workflows and `beforeCommit` hooks use transactions, which MongoDB only runs on a replica set. A bare local `mongod` cannot, the same as over HTTP.
 
 ---
 

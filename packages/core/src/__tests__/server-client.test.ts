@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createDyrectedApp } from "../app.js";
 import { createServerClient } from "../server-client.js";
 import { defineCollection, defineGlobal } from "../index.js";
 import type { DyrectedConfig } from "../types/index.js";
@@ -103,6 +104,73 @@ describe("createServerClient", () => {
     await expect(invoiceList.find({}, { projectId: "globex" })).rejects.toMatchObject({ statusCode: 404 });
     await expect(invoiceList.find({}, { projectId: "acme" })).resolves.toMatchObject({ total: 0 });
     await expect(invoiceList.find({}, { overrideAccess: true })).resolves.toMatchObject({ total: 0 });
+  });
+
+  it("gives hooks a request they can read the way they would over HTTP", async () => {
+    const seen: Record<string, unknown>[] = [];
+    const notes = defineCollection({
+      slug: "notes",
+      fields: [{ name: "title", type: "text" }],
+      hooks: {
+        beforeChange: [
+          ({ data, req }: any) => {
+            seen.push({
+              header: req.header("x-api-key"),
+              allHeaders: req.header(),
+              query: req.query(),
+              property: req.headers?.["x-api-key"],
+              raw: req.raw.headers.get("x-api-key"),
+              method: req.method,
+              path: req.path,
+              source: req.source,
+            });
+            return data;
+          },
+        ],
+      },
+    });
+    const server = createServerClient({ collections: [notes], globals: [], db: new InMemoryAdapter() } as unknown as DyrectedConfig);
+
+    const created = await server.collection("notes").create({ title: "A" }, { overrideAccess: true });
+    await server.collection("notes").update(created.id, { title: "B" }, { overrideAccess: true });
+
+    expect(seen).toEqual([
+      { header: undefined, allHeaders: {}, query: {}, property: undefined, raw: null, method: "POST", path: "/api/collections/notes", source: "local" },
+      { header: undefined, allHeaders: {}, query: {}, property: undefined, raw: null, method: "PATCH", path: `/api/collections/notes/${created.id}`, source: "local" },
+    ]);
+  });
+
+  it("hands a hook the same kind of request over HTTP and locally", async () => {
+    const kinds: string[][] = [];
+    const notes = defineCollection({
+      slug: "notes",
+      fields: [{ name: "title", type: "text" }],
+      hooks: {
+        beforeChange: [
+          ({ data, req }: any) => {
+            kinds.push([typeof req.header, typeof req.query, typeof req.raw?.headers?.get, req.method]);
+            return { ...data, key: req.header("x-api-key") ?? null };
+          },
+        ],
+      },
+    });
+    const config = { collections: [notes], globals: [], db: new InMemoryAdapter() } as unknown as DyrectedConfig;
+
+    const app = await createDyrectedApp(config);
+    const res = await app.request("/api/collections/notes", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": "k1" },
+      body: JSON.stringify({ title: "A" }),
+    });
+    expect((await res.json()).key).toBe("k1");
+
+    const local = await createServerClient(config).collection("notes").create({ title: "B" }, { overrideAccess: true });
+    expect(local.key).toBeNull();
+
+    expect(kinds).toEqual([
+      ["function", "function", "function", "POST"],
+      ["function", "function", "function", "POST"],
+    ]);
   });
 
   it("refuses a collection whose members come from an external identity provider", async () => {
