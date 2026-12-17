@@ -30,7 +30,7 @@ function setup(extra: Partial<DyrectedConfig> = {}) {
     ],
   });
   const config = { collections: [posts], globals: [settings], db: new InMemoryAdapter(), ...extra } as DyrectedConfig;
-  return { server: createServerClient(config), beforeChange };
+  return { server: createServerClient(config, { allowOverrideAccess: true }), beforeChange };
 }
 
 describe("createServerClient", () => {
@@ -97,7 +97,7 @@ describe("createServerClient", () => {
   it("hides another project's collection unless access is overridden", async () => {
     const invoices = defineCollection({ slug: "invoices", projectId: "acme", fields: [] });
     const config = { collections: [invoices], globals: [], db: new InMemoryAdapter() } as unknown as DyrectedConfig;
-    const server = createServerClient(config);
+    const server = createServerClient(config, { allowOverrideAccess: true });
     const invoiceList = server.collection("invoices");
 
     await expect(invoiceList.find()).rejects.toMatchObject({ statusCode: 404 });
@@ -129,7 +129,7 @@ describe("createServerClient", () => {
         ],
       },
     });
-    const server = createServerClient({ collections: [notes], globals: [], db: new InMemoryAdapter() } as unknown as DyrectedConfig);
+    const server = createServerClient({ collections: [notes], globals: [], db: new InMemoryAdapter() } as unknown as DyrectedConfig, { allowOverrideAccess: true });
 
     const created = await server.collection("notes").create({ title: "A" }, { overrideAccess: true });
     await server.collection("notes").update(created.id, { title: "B" }, { overrideAccess: true });
@@ -164,7 +164,7 @@ describe("createServerClient", () => {
     });
     expect((await res.json()).key).toBe("k1");
 
-    const local = await createServerClient(config).collection("notes").create({ title: "B" }, { overrideAccess: true });
+    const local = await createServerClient(config, { allowOverrideAccess: true }).collection("notes").create({ title: "B" }, { overrideAccess: true });
     expect(local.key).toBeNull();
 
     expect(kinds).toEqual([
@@ -180,10 +180,40 @@ describe("createServerClient", () => {
       globals: [],
       db: new InMemoryAdapter(),
       adminAuth: { collectionSlug: "__admins", providers: [{ members: { list: vi.fn() } }] },
-    } as unknown as DyrectedConfig);
+    } as unknown as DyrectedConfig, { allowOverrideAccess: true });
 
     await expect(server.collection("__admins").find({}, { overrideAccess: true })).rejects.toThrow(
       /external identity provider/,
     );
+  });
+
+  describe("overrideAccess must be switched on for the client", () => {
+    const build = (allowOverrideAccess?: boolean) => {
+      const posts = defineCollection({ slug: "posts", access: { read: () => false, create: () => false }, fields: [{ name: "title", type: "text" }] });
+      return createServerClient(
+        { collections: [posts], globals: [], db: new InMemoryAdapter() } as unknown as DyrectedConfig,
+        { allowOverrideAccess },
+      );
+    };
+
+    it("throws on any method when the client was not created with allowOverrideAccess", async () => {
+      const posts = build().collection("posts");
+      const message = /overrideAccess is not enabled on this server client/;
+      await expect(posts.find({}, { overrideAccess: true })).rejects.toThrow(message);
+      await expect(posts.create({ title: "A" }, { overrideAccess: true })).rejects.toThrow(message);
+      await expect(posts.findOne("x", {}, { overrideAccess: true })).rejects.toThrow(message);
+    });
+
+    it("still applies the access rules to ordinary calls", async () => {
+      const posts = build().collection("posts");
+      await expect(posts.find({})).rejects.toMatchObject({ statusCode: 403 });
+      await expect(posts.create({ title: "A" })).rejects.toMatchObject({ statusCode: 403 });
+    });
+
+    it("lets a client created with allowOverrideAccess skip the access rules", async () => {
+      const posts = build(true).collection("posts");
+      const created = await posts.create({ title: "A" }, { overrideAccess: true });
+      expect(created.title).toBe("A");
+    });
   });
 });
