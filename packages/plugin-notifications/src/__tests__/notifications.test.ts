@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineConfig } from "@dyrected/core";
 import { createDyrectedApp, createServerClient } from "@dyrected/core/server";
+import type { ServerClient } from "@dyrected/core";
 import { testPlugin, testPluginAdmin } from "@dyrected/core/testing";
 import { InMemoryAdapter } from "@dyrected/core/conformance";
 import { notificationsPlugin } from "../index.js";
@@ -67,7 +68,7 @@ async function outbox() {
     plugins: [notificationsPlugin(options)],
   });
   await createDyrectedApp(config as never);
-  return createServerClient(config as never);
+  return createServerClient(config as never) as unknown as ServerClient;
 }
 
 describe("delivery", () => {
@@ -127,9 +128,15 @@ describe("plugin contract", () => {
     expect(source).not.toMatch(/from\s+["']\.\/admin|import\(\s*["']\.\/admin/);
   });
 
-  it("asks for at least one channel and an https webhook", () => {
-    expect(() => notificationsPlugin({})).toThrow(/at least one channel/);
-    expect(() => notificationsPlugin({ webhook: { url: "http://x.test" } })).toThrow(/https/);
-    expect(() => notificationsPlugin({ webhook: { url: "http://localhost:4010/hook" } })).not.toThrow();
+  it("can be created with no options, so tools can read its settings", () => {
+    const plugin = notificationsPlugin();
+    expect(plugin.optionsSchema?.map((field) => field.name)).toEqual(["email", "whatsapp", "webhook", "maxAttempts", "access"]);
+    expect(plugin.adminEntry).toBe("@dyrected/plugin-notifications/admin");
+  });
+
+  it("asks for at least one channel and an https webhook when the config loads", () => {
+    expect(() => testPlugin(() => notificationsPlugin({}))).toThrow(/at least one channel/);
+    expect(() => testPlugin(() => notificationsPlugin({ webhook: { url: "http://x.test" } }))).toThrow(/https/);
+    expect(() => testPlugin(() => notificationsPlugin({ webhook: { url: "http://localhost:4010/hook" } }))).not.toThrow();
   });
 });

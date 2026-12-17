@@ -1,8 +1,13 @@
-import type { ServerCallOptions, ServerClient } from "@dyrected/core";
+import type { ServerCallOptions, ServerClient, ServerCollection } from "@dyrected/core";
 import type { OutgoingMessage } from "./channels.js";
 import type { NotificationMessage } from "./types.js";
 
 export const MESSAGES = "notifications_messages";
+
+/** The outbox, typed. The server client is keyed by slug, and a plugin cannot know the app's slugs. */
+function messages(server: ServerClient): ServerCollection<NotificationMessage> {
+  return server.collection(MESSAGES) as unknown as ServerCollection<NotificationMessage>;
+}
 
 /** A message left `sending` this long ago was interrupted, so it is tried again. */
 const STALE_SENDING_MS = 10 * 60 * 1000;
@@ -41,7 +46,7 @@ function isDue(message: NotificationMessage, now: Date): boolean {
  */
 export async function deliverPending(server: ServerClient, options: DeliverOptions): Promise<DeliverResult> {
   const now = options.now ?? new Date();
-  const outbox = server.collection<NotificationMessage>(MESSAGES);
+  const outbox = messages(server);
   const trusted = { overrideAccess: true };
   const result: DeliverResult = { sent: 0, retrying: 0, failed: 0 };
 
@@ -93,5 +98,5 @@ export async function enqueueNotification(
   message: EnqueueInput,
   call: ServerCallOptions = {},
 ): Promise<NotificationMessage> {
-  return server.collection<NotificationMessage>(MESSAGES).create({ ...message, status: "pending", attempts: 0 }, call);
+  return messages(server).create({ ...message, status: "pending", attempts: 0 }, call);
 }

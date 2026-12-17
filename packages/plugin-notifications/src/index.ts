@@ -51,7 +51,7 @@ function permissionsFor(options: NotificationsOptions): PluginPermissions {
     egress: [
       ...(options.email ? ["api.resend.com"] : []),
       ...(options.whatsapp ? ["graph.facebook.com"] : []),
-      ...(options.webhook ? [new URL(options.webhook.url).host] : []),
+      ...(options.webhook && isSecureWebhookUrl(options.webhook.url) ? [new URL(options.webhook.url).host] : []),
     ],
     collections: { read: [MESSAGES], write: [MESSAGES] },
     secrets: secretNames,
@@ -106,12 +106,6 @@ function isSecureWebhookUrl(value: string): boolean {
  * });
  */
 export const notificationsPlugin = definePlugin<NotificationsOptions>((options) => {
-  if (!options.email && !options.whatsapp && !options.webhook) {
-    throw new Error("notificationsPlugin needs at least one channel: set `email`, `whatsapp` or `webhook`.");
-  }
-  if (options.webhook && !isSecureWebhookUrl(options.webhook.url)) {
-    throw new Error("notificationsPlugin: `webhook.url` must start with https:// (http:// is allowed only for localhost).");
-  }
   const channels = CHANNEL_OPTIONS.filter((channel) => options[channel.value as Channel]);
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
   const signedIn = options.access ?? "user != null";
@@ -124,6 +118,14 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
     adminEntry: "@dyrected/plugin-notifications/admin",
     permissions: permissionsFor(options),
     config: (config, ctx) => {
+      // Checked here rather than when the plugin is created, so tools can create it with no options
+      // to read its settings (`dyrected plugin add` does) and the app still gets this message on load.
+      if (!options.email && !options.whatsapp && !options.webhook) {
+        throw new Error("notificationsPlugin needs at least one channel: set `email`, `whatsapp` or `webhook`.");
+      }
+      if (options.webhook && !isSecureWebhookUrl(options.webhook.url)) {
+        throw new Error("notificationsPlugin: `webhook.url` must start with https:// (http:// is allowed only for localhost).");
+      }
       const send = async (message: OutgoingMessage) => {
         if (message.channel === "email" && options.email) {
           return sendEmail(message, options.email, await ctx.resolveSecret(options.email.apiKey));

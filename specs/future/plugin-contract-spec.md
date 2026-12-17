@@ -267,7 +267,7 @@ To keep "works in Cloud" true for plugins, the contract already requires: a pure
 **Phase 4.**
 - [x] Orphaned-data `doctor` check (install records in the hidden `__plugin_installs` collection).
 - [ ] `create-dyrected-plugin` scaffold.
-- [ ] Docs pages in `apps/docs` and generated plugin pages (the "Works in Cloud" badge).
+- [~] Docs pages in `apps/docs/content/docs/deployment-and-operations/plugins-and-extensions/`: `notifications`, `build-your-own` and the section overview are drafted and pass the docs contract check, but are awaiting human verification (see the review packet in PR #43). Generated per-plugin pages and the "Works in Cloud" badge are not built.
 - [ ] Cloud installation (separate spec in `dyrected-pro`).
 
 **Known limits.** Plugin `endpoints` wait on M15. Admin component render tests for the notifications plugin are not written yet. `testPlugin`'s egress lint reads the whole built file, so it can warn about a provider host for a channel the app did not enable.

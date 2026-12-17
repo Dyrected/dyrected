@@ -1,43 +1,47 @@
 ---
-title: Plugins (Coming Soon)
-description: What to expect from the Dyrected plugins section while the public plugin docs are still being written.
+title: Plugins
+description: Add a whole capability to your Dyrected app with one line of config, or package your own for other apps to use.
+runtime: self-hosted
+runtimeNotes: Plugins are installed from your config file and run inside your own server, so they are self-hosted only for now.
 ---
 
-This section is intentionally a placeholder for now.
+{/* NEEDS-HUMAN-VERIFY: the plugin docs are a draft on the feat/plugin-contract branch. Nothing here is final until the review packet in the PR is signed off. */}
 
-The plugin ecosystem is part of Dyrected's planned public docs, but the current pages under this section are not ready to ship as user-facing guides yet. Rather than sending readers into thin or incomplete pages, this landing page sets the expectation clearly and keeps the unfinished plugin docs out of the production sidebar.
+A plugin packages a collection, background tasks, hooks and admin screens together, so you add a capability to your app by adding one line to `plugins` in your config instead of copying pieces around.
 
-## What this section is expected to cover
+```ts title="dyrected.config.ts"
+import { defineConfig } from "@dyrected/core";
+import { notificationsPlugin } from "@dyrected/plugin-notifications";
 
-When this section is published properly, it should explain:
+export default defineConfig({
+  collections: [],
+  globals: [],
+  plugins: [notificationsPlugin({ webhook: { url: "https://hooks.example.com/in" } })],
+});
+```
 
-- which Dyrected plugins are official today
-- what problem each plugin solves
-- how to install and configure each one
-- when to choose a plugin over core Dyrected configuration
-- how to build your own plugin when the existing ones are not enough
+Start your app and the plugin's collection, pages and tasks are there.
 
-Based on the current repo structure, the planned coverage includes topics such as:
+## What you can do from here
 
-- building your own plugin
-- advanced plugin APIs
-- form builder
-- import/export
-- MCP
-- multi-tenant
-- nested docs
-- redirects
-- search
-- sentry
-- SEO
-- Stripe
+- **[Notifications](/docs/deployment-and-operations/plugins-and-extensions/notifications)** sends email, WhatsApp and webhook messages with an outbox and automatic retries. It is the first official plugin, and the best place to see how a plugin behaves in a real app.
+- **[Build your own plugin](/docs/deployment-and-operations/plugins-and-extensions/build-your-own)** shows how to package your own collections, tasks and admin screens, and how to test that they follow the plugin rules.
+- **[Multi-tenant](/docs/deployment-and-operations/plugins-and-extensions/multi-tenant/overview)** covers running one Dyrected app for several customers.
 
-## Current status
+## How plugins behave in your app
 
-Treat this section as a documentation roadmap, not as finished guidance.
+Three rules hold for every plugin, so you can add one without worrying about it taking over your config:
 
-The section is being left visible in the menu so readers know the ecosystem area is planned, but the unfinished child pages are being kept out of the production navigation until they are review-ready.
+- **Everything a plugin adds has its name on it.** Collections start with `notifications_`, tasks with `notifications:`, and so on. You can always tell what came from a plugin.
+- **Your config wins a clash.** If you and a plugin set the same label or option, yours stays. If you would rather the plugin win, pass `precedence: "plugin"` to that plugin.
+- **A plugin never replaces an access rule you set.** Adding a plugin cannot widen who can read or change your data.
 
-## What happens next
+Every plugin also accepts `overrides`, which changes something the plugin adds, such as the labels of its collection.
 
-The right next step is not to fill this area with placeholders. Each plugin page should be rewritten only once the public package surface, setup steps, and recommended use cases can be verified against the actual Dyrected packages and docs sources.
+## Plugins that need a task runner
+
+Some plugins do their work in a background task, and Dyrected does not start tasks for you. The plugin's own page tells you if it needs this, and [Background Tasks](/docs/deployment-and-operations/server-runtime/tasks) shows how to start the runner.
+
+## What is not here yet
+
+More official plugins, such as payments and SEO, are planned. Installing plugins from the Dyrected Cloud dashboard is also planned and is not available yet.

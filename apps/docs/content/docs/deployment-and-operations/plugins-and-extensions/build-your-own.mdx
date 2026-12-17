@@ -1,0 +1,269 @@
+---
+title: Build Your Own Plugin
+description: Package collections, tasks, hooks and admin screens into one plugin that an app adds with a single line of config.
+runtime: self-hosted
+runtimeNotes: Plugins are installed from your config file, and their tasks and hooks run in your own server, so they are self-hosted only for now.
+---
+
+{/* NEEDS-HUMAN-VERIFY: this page was drafted from the plugin contract in @dyrected/core and the @dyrected/plugin-notifications package. Treat every rule below as unreviewed until the review packet in the PR is signed off. */}
+
+A plugin is a package that adds a whole capability to an app in one line. Instead of asking someone to copy a collection, a background task, a few hooks and an admin page into their config, you ship them together, and they write `plugins: [yourPlugin()]`.
+
+By the end of this page you will have a small working plugin, know the rules Dyrected enforces on it, and have a test that proves it follows them. The official [Notifications plugin](/docs/deployment-and-operations/plugins-and-extensions/notifications) is built exactly this way, so it is a good real example to read next to this page.
+
+## What a plugin is
+
+A plugin is a function from your options to a description of what to add. Dyrected calls its `config` function with the app's config, and it returns a new config with your additions. Two things make this safe for the app that installs it:
+
+- Everything you add must start with your plugin's name, such as `reviews_` for collections. Two plugins cannot collide, and the app can always see where something came from.
+- The app wins any clash by default. You can add and extend, but you cannot take something away, and you can never replace an access rule the app already set.
+
+## Write a plugin
+
+This plugin adds a `reviews_entries` collection and nothing else. It is the smallest useful shape, and every plugin you write will grow from it:
+
+```ts title="src/index.ts"
+import { definePlugin } from "@dyrected/core";
+
+export const reviewsPlugin = definePlugin<{ requireApproval?: boolean }>((options) => ({
+  name: "reviews",
+  pluginApi: 1,
+  config: (config, ctx) =>
+    ctx.compose(
+      config,
+      ctx.addCollection({
+        slug: "reviews_entries",
+        labels: { singular: "Review", plural: "Reviews" },
+        access: {
+          read: "user != null",
+          create: "user != null",
+          update: "user != null",
+          delete: "user != null",
+        },
+        fields: [
+          { name: "author", type: "text", label: "Author", required: true },
+          { name: "rating", type: "number", label: "Rating", required: true },
+          { name: "comment", type: "textarea", label: "Comment" },
+          {
+            name: "approved",
+            type: "boolean",
+            label: "Approved",
+            defaultValue: !options.requireApproval,
+          },
+        ],
+      }),
+    ),
+}));
+```
+
+`definePlugin` takes your options and returns the plugin factory. `name` is the plugin's namespace and must be kebab-case and unique. `pluginApi: 1` is the version of the plugin contract you wrote this against, and Dyrected refuses to load a plugin that needs a version it does not know.
+
+Inside `config`, you do not edit the config by hand. You describe each change with a helper from `ctx` and pass them all to `ctx.compose`, which applies them in order and checks each one.
+
+An app installs it like this:
+
+```ts title="dyrected.config.ts"
+import { defineConfig } from "@dyrected/core";
+import { reviewsPlugin } from "@acme/dyrected-plugin-reviews";
+
+export default defineConfig({
+  collections: [],
+  globals: [],
+  plugins: [reviewsPlugin({ requireApproval: true })],
+});
+```
+
+Start the app and the **Reviews** collection is there. Always give the collections you add explicit `access` rules, because the default depends on the app, and a plugin that leaves it open is a surprise waiting to happen.
+
+## What you can add
+
+Each of these helpers is on `ctx`, and each returns an operation you pass to `ctx.compose`.
+
+| Helper | What it adds | Name rule |
+|---|---|---|
+| `addCollection` | A collection | Slug starts `<plugin>_` |
+| `addGlobal` | A global | Slug starts `<plugin>_` |
+| `addBlock` | A reusable block | Slug starts `<plugin>_` |
+| `extendCollection` | Fields, hooks or settings on a collection that already exists | Fields you add are yours to name |
+| `addTask` | A background task | Name starts `<plugin>:` |
+| `addAction` | A button on a collection | Name starts `<plugin>.` |
+| `addView` | A view on a collection | On collections you do not own, slug starts `<plugin>-` |
+| `addPage` | An admin page | Slug starts `<plugin>-` |
+| `addNavigation` | A navigation item | Slug starts `<plugin>-` |
+| `addHook` | A lifecycle hook on a collection | None |
+
+If you break a naming rule, the app fails to load with a message naming the thing and the prefix it needs, so you find out the first time you run it.
+
+### Hooks and clashes
+
+Hooks never clash. When the app and your plugin both add a `beforeChange` hook, both run: the app's first, then yours. For `after` hooks the order is the other way round. Do not rely on running before an app hook.
+
+When the app and your plugin set the same plain value, such as a label, the app's value stays unless the app installed your plugin with `precedence: "plugin"`. You write no code for this. Every plugin accepts `precedence` and `overrides`, and Dyrected handles them.
+
+## Read and write content from a task or handler
+
+Tasks and handlers often need to read or write content. Ask for the server client with `ctx.serverClient()` inside the handler. It goes through the same access rules and hooks as everything else, and it is the same client described in the [Server API](/docs/deliver-content/server-api):
+
+```ts
+ctx.addTask({
+  name: "reviews:close-old",
+  cron: "0 3 * * *",
+  run: async () => {
+    const server = await ctx.serverClient();
+    const old = await server.collection("reviews_entries").find({ where: { approved: { equals: false } } }, { overrideAccess: true });
+    for (const review of old.docs) {
+      const { id } = review as { id: string };
+      await server.collection("reviews_entries").delete(id, {}, { overrideAccess: true });
+    }
+  },
+});
+```
+
+Call `ctx.serverClient()` inside the handler, never while `config` runs. At that point the finished config does not exist yet, and Dyrected tells you so with an error. Tasks only run if the app starts the task runner, which is worth saying in your plugin's own docs. See [Background Tasks](/docs/deployment-and-operations/server-runtime/tasks).
+
+## Keep `config` pure
+
+`config` must give the same result every time for the same options. Do not read the clock, use random numbers, read files or call the network inside it. Dyrected runs it more than once, for example while generating types and when the app starts, and relies on getting the same answer.
+
+Anything that needs to happen at runtime belongs in a task, a hook or a handler, where you can use the network and the server client freely.
+
+## Options and secrets
+
+Describe your options with `optionsSchema`, using the same field types as everywhere else. Dyrected checks the app's options against it when the config loads, and tools such as `dyrected plugin add` read it to write a starting point:
+
+```ts
+optionsSchema: [
+  { name: "requireApproval", type: "boolean", label: "Hold reviews until approved" },
+  { name: "apiKey", type: "text", label: "API key", secret: true },
+],
+```
+
+Add `required: true` to a field the app must give, and the app fails to load with a message naming the missing option. Mark a field `secret: true` when it holds a key or token. Then read it with `await ctx.resolveSecret(options.apiKey)` inside a handler, never while building the config. A plain string comes back unchanged, and a `secretRef("NAME")` is looked up from the app's secrets provider, so your plugin works for both kinds of app without knowing which it is in.
+
+`optionsSchema` is for options an app might set in a form. If your plugin cannot be created without certain options, check for them inside `config` rather than when the plugin is created. A tool that creates your plugin with no options just to read its settings will then still work, and the app still gets your clear message when it loads.
+
+## Add admin screens
+
+If your plugin needs its own pages, forms or fields, write them as React components and register them under keys that start with your plugin's name:
+
+```tsx title="src/admin.tsx"
+import type { AdminComponents } from "@dyrected/react";
+
+function ReviewsPage() {
+  return <p>Reviews will go here.</p>;
+}
+
+export default {
+  pages: { "reviews.dashboard": ReviewsPage },
+} satisfies AdminComponents;
+```
+
+Then refer to the key from your config, and tell Dyrected where the components live with `adminEntry`:
+
+```ts title="src/index.ts"
+export const reviewsPlugin = definePlugin(() => ({
+  name: "reviews",
+  pluginApi: 1,
+  adminEntry: "@acme/dyrected-plugin-reviews/admin",
+  config: (config, ctx) =>
+    ctx.compose(config, ctx.addPage({ slug: "reviews-dashboard", label: "Reviews", component: "reviews.dashboard" })),
+}));
+```
+
+`adminEntry` is the name of your package's `./admin` export, written as a string. Nuxt apps import it for you from the config. Next.js and React apps add one line, which you should put in your plugin's own docs:
+
+```tsx
+components={mergeAdminComponents(reviewsAdmin, myComponents)}
+```
+
+An app can always replace one of your components by registering its own under the same key, and Dyrected prints a one-time notice in development when it happens.
+
+<Callout type="warn">
+Do not write `admin: () => import("./admin")` in your plugin. It looks neat, but your config entry is imported by server code, and bundlers such as Next.js follow that import and try to pull your whole admin UI into the API route, which fails to build. Use `adminEntry` alone. If you wrote your UI with Vue, wrap the components with `@dyrected/vue/bridge` when you build your package, so apps do not need any Vue setup.
+</Callout>
+
+## Lay out the package
+
+A plugin package has two entry points, and keeping them apart is a hard rule. The main entry holds `definePlugin` and must not import React or browser APIs. The `./admin` entry holds components and must not import Node built-ins.
+
+```json title="package.json"
+{
+  "name": "@acme/dyrected-plugin-reviews",
+  "type": "module",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./admin": { "types": "./dist/admin.d.ts", "import": "./dist/admin.js" }
+  },
+  "keywords": ["dyrected-plugin"],
+  "dyrected": {
+    "plugin": true,
+    "pluginApi": 1,
+    "export": "reviewsPlugin",
+    "core": "^2.28.0"
+  },
+  "peerDependencies": {
+    "@dyrected/core": "^2.28.0",
+    "@dyrected/react": "^2.28.0",
+    "react": "^19.0.0"
+  }
+}
+```
+
+The `dyrected` block lets tools recognise your package. `export` is the name of your factory, which `dyrected plugin add` uses to write the call into an app's config. Build both entries with your bundler and mark `react` and `@dyrected/*` as external, so they are not copied into your package.
+
+{/* NEEDS-HUMAN-VERIFY: confirm the peerDependency ranges and the tsup/bundler guidance with the maintainers, and confirm whether the `cloud` field belongs in this block for public plugins. */}
+
+## Test your plugin
+
+Dyrected ships test helpers so you can prove your plugin follows the rules. Import them from `@dyrected/core/testing`, which uses Node, so keep it out of anything an app or a browser loads:
+
+```ts title="src/__tests__/plugin.test.ts"
+import { describe, expect, it } from "vitest";
+import { testPlugin, testPluginAdmin } from "@dyrected/core/testing";
+import { reviewsPlugin } from "../index.js";
+
+describe("reviewsPlugin", () => {
+  it("follows the plugin contract", () => {
+    const { config, diagnostics } = testPlugin(() => reviewsPlugin({ requireApproval: true }), {
+      entries: { config: "dist/index.js", admin: "dist/admin.js" },
+    });
+
+    expect(config.collections.map((collection) => collection.slug)).toContain("reviews_entries");
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity === "error")).toEqual([]);
+  });
+
+  it("registers every component its config uses", async () => {
+    await testPluginAdmin(() => reviewsPlugin(), { admin: () => import("../admin.js") });
+  });
+});
+```
+
+`testPlugin` installs your plugin into an empty config and checks the rules: names carry your prefix, your function does not change the config it was given, two runs give the same result, and the entry files obey the import rules. Pass your built files in `entries` and it also checks that your main entry does not reach React and that your admin entry does not reach Node.
+
+It also warns about things you probably want to fix: a collection with no access rules, a call to a host your `permissions.egress` does not list, and a `process.env` read that is not named in `permissions.secrets`.
+
+`testPluginAdmin` loads your admin module and checks that every key starts with your plugin's name and that every key your config refers to is registered. You pass the module in your test, rather than in the plugin, for the reason in the warning above.
+
+{/* NEEDS-HUMAN-VERIFY: the egress check reads the whole built entry file, so it can warn about a host for a feature the app did not turn on (it does this for the notifications plugin's WhatsApp host). Decide whether to document that or fix the check first. */}
+
+## Declare what your plugin reaches
+
+If your plugin calls outside services or reads secrets, say so in `permissions`. Apps and hosting platforms read it to see what a plugin can touch before they install it:
+
+```ts
+permissions: {
+  egress: ["api.example.com"],
+  collections: { read: ["reviews_entries"], write: ["reviews_entries"] },
+  secrets: [],
+},
+```
+
+`testPlugin` compares this with what your built code actually does, so the list does not drift.
+
+## Check a plugin in a real app
+
+Unit tests prove the rules. To see your plugin work, install it in an app, start the task runner, and watch the admin. The Notifications plugin was checked by installing it in a Nuxt app and a Next.js app, queueing a message, and watching it arrive. The setup steps that every plugin with tasks needs are in the [Notifications guide](/docs/deployment-and-operations/plugins-and-extensions/notifications#start-the-sender).
+
+## When someone removes your plugin
+
+Removing a plugin from `plugins` removes its collections from the config but not from the database. The data stays, and `npx dyrected doctor` lists it as left behind, so nobody loses data by accident. Put that in your own docs, along with which collections your plugin creates. Never write migration code that drops them.

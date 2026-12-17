@@ -24,7 +24,7 @@ export interface NotificationsOptions extends PluginBaseOptions {
   };
   /** Post each message as JSON to your own endpoint. */
   webhook?: {
-    /** Where to POST. Must be `https`. */
+    /** Where to POST. Must be `https`, except that `http` is allowed for `localhost` so you can try it locally. */
     url: string;
     /** When set, each request carries an `X-Dyrected-Signature: sha256=<hex>` HMAC of the body. */
     secret?: string | SecretRef;
@@ -37,7 +37,7 @@ export interface NotificationsOptions extends PluginBaseOptions {
   maxAttempts?: number;
   /**
    * Who may see and create messages. Defaults to any signed-in user. Pass an access rule to narrow it,
-   * for example `"user.roles contains 'admin'"`.
+   * for example `"'admin' in user.roles"`.
    */
   access?: string;
 }
