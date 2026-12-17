@@ -13,6 +13,7 @@ import { S3StorageAdapter } from "../storage-s3/src/index.js";
 import { runDatabaseAdapterContract, runAggregateAdapterContract, runIntegrityAndConcurrencyAdapterContract, runTrashAndRetentionAdapterContract } from "./database-contract.js";
 import { runStorageAdapterContract } from "./storage-contract.js";
 import { runMultiTenantE2E } from "./multi-tenant.e2e.js";
+import { runServerClientE2E } from "./server-client.e2e.js";
 
 const tempPaths: string[] = [];
 
@@ -196,6 +197,30 @@ runMultiTenantE2E(
 );
 
 runMultiTenantE2E(
+  "MongoDB",
+  () =>
+    new MongoAdapter({
+      url: process.env.TEST_MONGODB_URL!,
+      dbName: process.env.TEST_MONGODB_DB || "dyrected_contract",
+    }),
+  { skip: !process.env.TEST_MONGODB_URL },
+);
+
+runServerClientE2E("SQLite", () => new SqliteAdapter({ filename: ":memory:" }));
+
+runServerClientE2E(
+  "PostgreSQL",
+  () => new PostgresAdapter({ url: process.env.TEST_POSTGRES_URL! }),
+  { skip: !process.env.TEST_POSTGRES_URL },
+);
+
+runServerClientE2E(
+  "MySQL",
+  () => new MysqlAdapter({ url: process.env.TEST_MYSQL_URL! }),
+  { skip: !process.env.TEST_MYSQL_URL },
+);
+
+runServerClientE2E(
   "MongoDB",
   () =>
     new MongoAdapter({

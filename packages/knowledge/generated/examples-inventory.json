@@ -910,6 +910,20 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/deliver-content/server-api#example-9",
+    "page": "/deliver-content/server-api",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deliver-content/server-api#example-10",
+    "page": "/deliver-content/server-api",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/deployment-and-operations/authentication/admin-sso#example-1",
     "page": "/deployment-and-operations/authentication/admin-sso",
     "language": "ts",
