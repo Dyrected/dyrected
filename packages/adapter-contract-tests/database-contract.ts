@@ -802,6 +802,28 @@ export function runIntegrityAndConcurrencyAdapterContract(
     });
 
     for (const promoted of [false, true]) {
+      it(`sorts ${promoted ? "promoted" : "unpromoted"} number and money fields by value, not as text`, async () => {
+        const db = await createAdapter();
+        const collection = `sortnum-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        await db.sync?.(
+          [{ slug: collection, fields: [{ name: "views", type: "number", promoted }, { name: "price", type: "money", promoted }, { name: "n", type: "text" }] }],
+          [],
+        );
+        // 5, 20 and 100 sort differently as text ("100" < "20" < "5") than as numbers.
+        for (const [n, views, price] of [["five", 5, 500], ["twenty", 20, 2000], ["hundred", 100, 10000], ["neg", -3, -300]] as const) {
+          await db.create({ collection, data: { n, views, price } });
+        }
+        const order = async (sort: string) =>
+          (await db.find({ collection, sort, limit: 10 })).docs.map((d) => d.n);
+
+        expect(await order("views")).toEqual(["neg", "five", "twenty", "hundred"]);
+        expect(await order("-views")).toEqual(["hundred", "twenty", "five", "neg"]);
+        expect(await order("price")).toEqual(["neg", "five", "twenty", "hundred"]);
+        expect(await order("-price")).toEqual(["hundred", "twenty", "five", "neg"]);
+      });
+    }
+
+    for (const promoted of [false, true]) {
       it(`filters ${promoted ? "promoted" : "unpromoted"} boolean fields with booleans and "true"/"false" strings`, async () => {
         const db = await createAdapter();
         const collection = `bool-${Date.now()}-${Math.random().toString(36).slice(2)}`;
