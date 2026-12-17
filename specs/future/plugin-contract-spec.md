@@ -1,7 +1,7 @@
 # Plugin Contract Specification
 
 **Document Version:** 0.1.0 (Draft)
-**Status:** Proposed
+**Status:** Implemented in core, CLI, Nuxt, Vue, React and `@dyrected/plugin-notifications` (branch `feat/plugin-contract`, PR #43). Open items are listed in §11.
 **Scope:** `@dyrected/core` (`definePlugin`, config pipeline), `@dyrected/admin` (registry merge), `@dyrected/cli` (typegen, doctor), `@dyrected/react`, `@dyrected/vue`
 **Depends on:** [Component Registry & Bridge](./custom-components-registry-spec.md) (required), [Custom Forms](./custom-document-forms-spec.md), [Custom Pages](./custom-admin-pages-spec.md), [Custom View Layouts](./custom-view-layouts-spec.md) (plugins contribute to all of them)
 **Extends:** [plugin-ecosystem-and-payment-gateways-spec.md](./plugin-ecosystem-and-payment-gateways-spec.md), which defines *which* plugins exist (payments, forms, notifications, SEO). This spec defines *what a plugin is*.
@@ -13,9 +13,9 @@
 
 ## 1. What Exists Today
 
-Nothing. There is no `definePlugin` and no `plugins` key in `DyrectedConfig`. The ecosystem spec describes the intended shape (`plugins: [paystackPlugin({...})]`) but no contract behind it. Everything a plugin would need already exists as separate pieces: `defineCollection`, hooks, `defineAction`, `defineTask`, `defineView`, `defineWorkspace`, and (with the custom-surfaces specs) form, view-layout and page registries.
+`definePlugin`, the `plugins` config key, the `ctx` helpers, namespacing, ordering and `precedence` are implemented in `@dyrected/core`. Plugins are applied by `defineConfig`, `normalizeConfig` and the task runner, and by the CLI (`generate:types`, `doctor`, `sync-schema`, `build-bundle`). Everything below this section describes the contract as built; §11 lists what is done and what is not.
 
-A plugin is the unit that packages those pieces so an app adopts a capability in one line.
+A plugin is the unit that packages collections, hooks, actions, tasks, views, pages and component keys so an app adopts a capability in one line.
 
 ## 2. Goals & Non-Goals
 
@@ -93,7 +93,7 @@ export default defineConfig({
 
 ### 3.2 `admin`: components
 
-`admin` is a lazy loader returning an `AdminComponents` object, the same shape as in the registry spec:
+The package's `./admin` entry default-exports an `AdminComponents` object, the same shape as in the registry spec. The plugin names that entry with `adminEntry` (for example `"@dyrected/plugin-paystack/admin"`):
 
 ```ts
 // admin.ts (React)
@@ -107,7 +107,7 @@ export default {
 The plugin's `config` references those keys (for example `admin.component: "paystack.amountField"`, `addPage({ component: "paystack.payments" })`).
 
 - **React or Vue.** The Admin is React. A plugin written in React works in both kinds of app with no extra work. A plugin written in Vue wraps its components with the Vue-to-React bridge (`@dyrected/vue/bridge`) and compiles them when the package is built, so the app installing it needs no Vue setup.
-- **Lazy.** The loader is dynamic-imported, so plugin UI code is not in the initial admin bundle.
+- **No loader in the config entry.** `adminEntry` is a package specifier, not an `import()`. An `admin: () => import("./admin")` loader still type-checks, but the config entry is imported by server code and bundlers follow dynamic imports, so Next (Turbopack) pulled the whole admin UI into the API route and failed to build. Plugins should set `adminEntry` only, and pass their admin module to `testPluginAdmin(create, { admin: () => import("../src/admin") })` in their own tests.
 - **Typed keys.** The CLI's type generation runs on the *transformed* config, so plugin keys appear in the generated key union automatically.
 
 ### 3.3 Package layout
@@ -233,7 +233,7 @@ Schema migrations for plugin collections follow the framework's existing schema-
 
 ## 9. DX
 
-- `npx dyrected plugin add @dyrected/plugin-paystack`: installs the package, inserts the plugin call into `dyrected.config.ts` with a typed options stub, and re-runs type generation.
+- `npx dyrected plugin add @dyrected/plugin-paystack` (implemented): installs the package, inserts the plugin call into `dyrected.config.ts` with a typed options stub, and re-runs type generation.
 - **Typegen** covers plugin-contributed collections and component keys. `defineAdminComponents` from the registry spec type-checks the app's own overrides against the merged key union.
 - **`testPlugin(plugin, options)`** test helper returns the transformed config and runs the contract diagnostics (namespaces, purity check by running twice and comparing, entry-point import rules). Plugin authors use it in their unit tests.
 - **`create-dyrected-plugin`** scaffold (later). Generates the two-entry package, a `testPlugin` test and a `cloud: compatible` CI check.
@@ -243,22 +243,34 @@ Schema migrations for plugin collections follow the framework's existing schema-
 
 To keep "works in Cloud" true for plugins, the contract already requires: a pure `config` transform, two entry points with no Node/DOM crossover, secrets resolved at invocation time, and a declared permission manifest. A plugin that meets the contract and passes the deploy-time compatibility check works on Cloud with no extra work, whether the app installed it through its repo or through the dashboard.
 
-## 11. Implementation Plan
+## 11. Implementation Plan and Status
 
-**Phase 1: contract**
-- `definePlugin`, `plugins` on `DyrectedConfig`, the transform pipeline and `ctx` helpers, namespace and dependency diagnostics, `optionsSchema` validation, `resolveSecret`.
-- Provenance recording. `testPlugin`.
+**Phase 1: contract. Done.**
+- [x] `definePlugin`, `plugins` on `DyrectedConfig`, the transform pipeline and `ctx` helpers, namespace and dependency diagnostics, `optionsSchema` validation, `resolveSecret`.
+- [x] Provenance recording and `testPlugin` (`@dyrected/core/testing`).
+- [x] `ctx.serverClient()` so plugin tasks and handlers read and write content through access rules and hooks (M13).
 
-**Phase 2: admin integration**
-- `admin` loader and registry merge with precedence. Typegen over the transformed config. `dyrected plugin add`.
-- Permissions manifest types and static lint.
+**Phase 2: admin integration. Done, with one manual step.**
+- [x] `admin` loader, `adminEntry`, and registry merge with precedence (`mergeAdminComponents`, with a one-time dev notice when an app overrides a plugin key).
+- [x] Nuxt generates the plugin components from the config, so Nuxt apps need no admin wiring.
+- [x] Next and React apps add one line: `components={mergeAdminComponents(pluginAdmin, appComponents)}`. This is a deliberate choice, not a gap: the admin entry is an ordinary import.
+- [x] Typegen over the transformed config, `dyrected plugin add`, permissions manifest types and static lint (`testPlugin` checks fetch hosts against `egress` and `process.env` reads against `secrets`).
+- [x] Vue-authored plugin UI (wrapped with `@dyrected/vue/bridge` at package build).
 
-**Phase 3: proof**
-- Build one real plugin end to end on the contract. Recommended: **`@dyrected/plugin-notifications`**, because it needs collections, a task, a custom form, a page and outbound HTTP, and no payment-provider dependency. Then Paystack/Stripe.
-- Dogfood: port two of the `thesweetunion` admin components (`CheckInScanner`, `SendWhatsAppButton`) into a plugin to verify the registry merge, in the same way they were the canary for the custom-surfaces specs.
+**Phase 3: proof.**
+- [x] `@dyrected/plugin-notifications`: collection, scheduled delivery task with retry and backoff, outbox page, compose form, outbound HTTP (Resend email, WhatsApp Cloud API, signed webhooks).
+- [x] Run it in the example apps. `apps/example-saas-nuxt` and `apps/example-creator-next` install it with one config line. Checked against a local SQLite database and a local signed-webhook receiver: the plugin's collection, page, form and retry action reach the schema, a queued message is delivered with a valid HMAC signature, a failing receiver leaves the message `pending` with the error stored and a backed-off retry time, and a bad recipient is rejected. Not checked: the admin screens in a real browser.
+- Two things an app must do for any task-based plugin: start the scheduler (Nuxt: `dyrected: { runTasks: true }`; Next: a route that calls `dyrectedNextCronHandler`, called every minute by a platform cron). The examples now do both.
+- [ ] Dogfood port of two `thesweetunion` components (`CheckInScanner`, `SendWhatsAppButton`). Not done: that app is outside this repo. A Vue-authored plugin test in `@dyrected/vue` covers the registry merge in the meantime.
+- [ ] Paystack and Stripe plugins (wait on M15 endpoints for webhooks).
 
-**Phase 4**
-- `create-dyrected-plugin`, docs generation, orphaned-data doctor check.
+**Phase 4.**
+- [x] Orphaned-data `doctor` check (install records in the hidden `__plugin_installs` collection).
+- [ ] `create-dyrected-plugin` scaffold.
+- [ ] Docs pages in `apps/docs` and generated plugin pages (the "Works in Cloud" badge).
+- [ ] Cloud installation (separate spec in `dyrected-pro`).
+
+**Known limits.** Plugin `endpoints` wait on M15. Admin component render tests for the notifications plugin are not written yet. `testPlugin`'s egress lint reads the whole built file, so it can warn about a provider host for a channel the app did not enable.
 
 ## 12. Testing
 

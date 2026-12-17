@@ -1,6 +1,7 @@
 import { defineConfig, defineWorkspace, definePage } from "@dyrected/core";
 import { exampleSaasAccessPolicies } from "./dyrected/access-policies";
 import { postgresAdapter } from "@dyrected/db-postgres";
+import { notificationsPlugin } from "@dyrected/plugin-notifications";
 // Collections
 import { Media } from "./dyrected/collections/media";
 import { Admin } from "./dyrected/collections/admin";
@@ -19,6 +20,13 @@ import { Footer } from "./dyrected/globals/footer";
 //   url: process.env.DATABASE_URL as string,
 // });
 export default defineConfig({
+  // Queues messages in an Outbox and sends them from a scheduled task. A webhook needs no provider
+  // account, so it is the easiest channel to try: point it at any URL that accepts a POST.
+  plugins: [
+    notificationsPlugin({
+      webhook: { url: process.env.NOTIFICATIONS_WEBHOOK_URL ?? "http://localhost:4010/hook", secret: "example-signing-secret" },
+    }),
+  ],
   accessPolicies: exampleSaasAccessPolicies,
   collections: [Admin, Media, Pages, Blog, Products, Authors],
   globals: [Settings, Navigation, Footer],

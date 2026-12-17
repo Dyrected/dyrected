@@ -76,6 +76,16 @@ function checkRecipient(channel: Channel, to: unknown): void {
   if (channel === "webhook" && value === "") throw new ValidationError("Enter a label for the receiver, for example the system it belongs to.");
 }
 
+/** https everywhere, plus plain http to this machine so you can try a webhook locally. */
+function isSecureWebhookUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Adds a message outbox, a task that delivers it with retries, an outbox page and a compose form.
  *
@@ -99,8 +109,8 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
   if (!options.email && !options.whatsapp && !options.webhook) {
     throw new Error("notificationsPlugin needs at least one channel: set `email`, `whatsapp` or `webhook`.");
   }
-  if (options.webhook && !/^https:\/\//.test(options.webhook.url)) {
-    throw new Error("notificationsPlugin: `webhook.url` must start with https://.");
+  if (options.webhook && !isSecureWebhookUrl(options.webhook.url)) {
+    throw new Error("notificationsPlugin: `webhook.url` must start with https:// (http:// is allowed only for localhost).");
   }
   const channels = CHANNEL_OPTIONS.filter((channel) => options[channel.value as Channel]);
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
@@ -112,7 +122,6 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
     requires: { core: "^2.28.0" },
     optionsSchema,
     adminEntry: "@dyrected/plugin-notifications/admin",
-    admin: () => import("./admin.js"),
     permissions: permissionsFor(options),
     config: (config, ctx) => {
       const send = async (message: OutgoingMessage) => {

@@ -19,6 +19,12 @@ export interface TestPluginOptions {
    * must not import Node built-ins.
    */
   entries?: { config?: string; admin?: string };
+  /**
+   * For {@link testPluginAdmin}: loads your admin module, for example `() => import("../src/admin")`.
+   * Use this instead of putting an `admin` loader in the plugin, which would make server bundlers
+   * pull your UI into the config entry's dependencies.
+   */
+  admin?: () => Promise<unknown>;
 }
 
 export interface TestPluginResult {
@@ -97,15 +103,18 @@ export async function testPluginAdmin(createPlugin: () => Plugin, options: TestP
   const plugin = createPlugin();
   const { config } = testPlugin(createPlugin, options);
   const needed = config.pluginState!.plugins[0]!.componentKeys;
-  if (!plugin.admin) {
-    if (needed.length > 0) throw new Error(`The config refers to ${needed.join(", ")} but the plugin has no \`admin\` loader.`);
+  const load = options.admin ?? plugin.admin;
+  if (!load) {
+    if (needed.length > 0) {
+      throw new Error(`The config refers to ${needed.join(", ")}, so pass your admin module: \`testPluginAdmin(create, { admin: () => import("../src/admin") })\`.`);
+    }
     return { registered: [], unused: [] };
   }
   if (!plugin.adminEntry) {
-    throw new Error("The plugin has an `admin` loader but no `adminEntry`, so Nuxt apps cannot import its components.");
+    throw new Error("The plugin has admin components but no `adminEntry`, so Nuxt apps cannot import them.");
   }
 
-  const loaded = (await plugin.admin()) as { default?: unknown } | undefined;
+  const loaded = (await load()) as { default?: unknown } | undefined;
   const registries = ((loaded?.default ?? loaded) ?? {}) as Record<string, Record<string, unknown>>;
   const registered = Object.entries(registries).flatMap(([registry, entries]) =>
     Object.keys(entries ?? {}).map((key) => ({ registry, key })),

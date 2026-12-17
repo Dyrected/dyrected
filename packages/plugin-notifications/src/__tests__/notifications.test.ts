@@ -13,7 +13,9 @@ const options = {
 };
 const message = { id: "1", channel: "email" as const, to: "ada@example.com", subject: "Hi", body: "Hello Ada" };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 function stubFetch(status = 200, text = "ok") {
   const fetchMock = vi.fn(async () => new Response(text, { status }));
@@ -60,12 +62,12 @@ describe("backoff", () => {
 async function outbox() {
   const config = defineConfig({
     db: new InMemoryAdapter(),
-    collections: [],
+    collections: [{ slug: "pages", fields: [{ name: "title", type: "text" }] }],
     globals: [],
     plugins: [notificationsPlugin(options)],
   });
-  await createDyrectedApp(config);
-  return createServerClient(config);
+  await createDyrectedApp(config as never);
+  return createServerClient(config as never);
 }
 
 describe("delivery", () => {
@@ -114,13 +116,20 @@ describe("plugin contract", () => {
   });
 
   it("registers every component its config refers to", async () => {
-    const { registered, unused } = await testPluginAdmin(() => notificationsPlugin(options));
+    const { registered, unused } = await testPluginAdmin(() => notificationsPlugin(options), { admin: () => import("../admin.js") });
     expect(registered.map((r) => r.key).sort()).toEqual(["notifications.composeForm", "notifications.outbox"]);
     expect(unused).toEqual([]);
+  });
+
+  it("keeps the admin UI out of the config entry, so server bundlers never reach it", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(new URL("../index.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/from\s+["']\.\/admin|import\(\s*["']\.\/admin/);
   });
 
   it("asks for at least one channel and an https webhook", () => {
     expect(() => notificationsPlugin({})).toThrow(/at least one channel/);
     expect(() => notificationsPlugin({ webhook: { url: "http://x.test" } })).toThrow(/https/);
+    expect(() => notificationsPlugin({ webhook: { url: "http://localhost:4010/hook" } })).not.toThrow();
   });
 });

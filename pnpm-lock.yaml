@@ -107,6 +107,9 @@ importers:
       '@dyrected/next':
         specifier: workspace:*
         version: link:../../packages/next
+      '@dyrected/plugin-notifications':
+        specifier: workspace:*
+        version: link:../../packages/plugin-notifications
       '@dyrected/react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -186,6 +189,9 @@ importers:
       '@dyrected/nuxt':
         specifier: workspace:^
         version: link:../../packages/nuxt
+      '@dyrected/plugin-notifications':
+        specifier: workspace:^
+        version: link:../../packages/plugin-notifications
       '@dyrected/sdk':
         specifier: workspace:^
         version: link:../../packages/sdk

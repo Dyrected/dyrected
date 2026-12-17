@@ -104,17 +104,18 @@ describe("testPluginAdmin", () => {
       adminEntry: entry ?? undefined,
       config: (cfg, ctx) =>
         ctx.compose(cfg, ...keys.map((key, index) => ctx.addPage({ slug: `notes-page-${index}`, label: "Page", component: key }))),
-      admin: async () => ({ default: { pages: Object.fromEntries(registers.map((key) => [key, () => null])) } }),
     }));
+  const admin = (registers: string[]) => async () => ({ default: { pages: Object.fromEntries(registers.map((key) => [key, () => null])) } });
 
   it("passes when every key the config uses is registered under the plugin's name", async () => {
-    const result = await testPluginAdmin(() => plugin(["notes.inbox"], ["notes.inbox", "notes.extra"])());
+    const result = await testPluginAdmin(() => plugin(["notes.inbox"], [])(), { admin: admin(["notes.inbox", "notes.extra"]) });
     expect(result.unused).toEqual(["notes.extra"]);
   });
 
   it("fails on a missing key, a wrongly named key, or a missing adminEntry", async () => {
-    await expect(testPluginAdmin(() => plugin(["notes.inbox"], [])())).rejects.toThrow(/does not register it/);
-    await expect(testPluginAdmin(() => plugin([], ["inbox"])())).rejects.toThrow(/must start with "notes\."/);
-    await expect(testPluginAdmin(() => plugin(["notes.inbox"], ["notes.inbox"], null)())).rejects.toThrow(/no `adminEntry`/);
+    await expect(testPluginAdmin(() => plugin(["notes.inbox"], [])(), { admin: admin([]) })).rejects.toThrow(/does not register it/);
+    await expect(testPluginAdmin(() => plugin(["notes.inbox"], [])())).rejects.toThrow(/pass your admin module/);
+    await expect(testPluginAdmin(() => plugin([], [])(), { admin: admin(["inbox"]) })).rejects.toThrow(/must start with "notes\."/);
+    await expect(testPluginAdmin(() => plugin(["notes.inbox"], [], null)(), { admin: admin(["notes.inbox"]) })).rejects.toThrow(/no `adminEntry`/);
   });
 });

@@ -1,7 +1,8 @@
 "use client";
 
 import { DyrectedAdmin } from "@dyrected/next/admin";
-import { defineAdminComponents } from "@dyrected/react";
+import { defineAdminComponents, mergeAdminComponents } from "@dyrected/react";
+import notificationsAdmin from "@dyrected/plugin-notifications/admin";
 import { GuestHeadcountBanner, SeatingChart } from "@/admin-components/seating-chart";
 import { OperationsDashboard } from "@/admin-components/operations-dashboard";
 import { CheckInStation } from "@/admin-components/check-in-station";
@@ -11,7 +12,7 @@ import { GuestEditForm, WalkInForm } from "@/admin-components/guest-forms";
  * Components are functions, so they cannot be passed from a server component.
  * This client wrapper registers them under the keys the config references.
  */
-const components = defineAdminComponents({
+const appComponents = defineAdminComponents({
   // `layout: "custom"` views name one of these in `component`.
   viewLayouts: {
     "guest-responses.seatingChart": SeatingChart,
@@ -31,6 +32,9 @@ const components = defineAdminComponents({
     "ops.checkInStation": CheckInStation,
   },
 });
+
+/** Plugin components first, so anything you register under the same key wins. */
+const components = mergeAdminComponents(notificationsAdmin, appComponents);
 
 export function AdminClient(props: { baseUrl?: string; apiKey?: string; projectId?: string; siteId?: string }) {
   return <DyrectedAdmin {...props} components={components} />;

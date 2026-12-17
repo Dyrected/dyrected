@@ -164,7 +164,10 @@ export interface PluginDefinition {
   config: (config: DyrectedConfig, ctx: PluginContext) => DyrectedConfig;
   /**
    * Lazy loader for the plugin's admin components, for example `() => import("./admin")`.
-   * The config only carries it: the host still passes the components to the admin.
+   *
+   * Prefer `adminEntry` alone. This loader lives in the config entry, which server code imports, so a
+   * bundler such as Next's follows it and pulls the whole admin UI into your API route. Plugins that
+   * set `adminEntry` and pass their admin module to `testPluginAdmin` never need it.
    */
   admin?: () => Promise<unknown>;
   /**
@@ -172,6 +175,7 @@ export interface PluginDefinition {
    * It must be the package's `./admin` export, whose default export is an `AdminComponents` object
    * with keys that start `<plugin>.`.
    *
+   * This is all a plugin needs to ship its UI, and it keeps UI code out of the config entry.
    * Nuxt apps import it for you. In Next and React apps, import it yourself and pass it to
    * `<DyrectedAdmin components={mergeAdminComponents(pluginAdmin, myComponents)} />`.
    */
