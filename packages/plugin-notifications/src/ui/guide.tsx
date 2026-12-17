@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useAdminNotify } from "@dyrected/react";
 import type { Destination, Setup } from "./data.js";
+import { tokenize } from "./highlight.js";
 import { Button, card, heading, helpText, theme } from "./kit.js";
 
-function Code({ children, label }: { children: string; label: string }) {
+/** A copyable, colored code example. The title says where the code goes. */
+function Code({ children, label, title, language = "ts" }: { children: string; label: string; title?: string; language?: "ts" | "json" | "text" }) {
   const notify = useAdminNotify();
   const [copied, setCopied] = useState(false);
+  const tokens = useMemo(() => tokenize(children, language), [children, language]);
   async function copy() {
     try {
       await navigator.clipboard.writeText(children);
@@ -17,20 +20,19 @@ function Code({ children, label }: { children: string; label: string }) {
     }
   }
   return (
-    <div style={{ position: "relative", marginTop: 8 }}>
-      <pre
-        tabIndex={0}
-        aria-label={label}
-        style={{ margin: 0, padding: "12px 14px", paddingRight: 80, background: theme.muted, border: `1px solid ${theme.border}`, borderRadius: theme.radius, fontSize: 12.5, lineHeight: 1.5, overflowX: "auto" }}
-      >
-        <code>{children}</code>
-      </pre>
-      <div style={{ position: "absolute", top: 6, right: 6 }}>
+    <figure style={{ margin: "10px 0 0", border: `1px solid ${theme.border}`, borderRadius: theme.radius, overflow: "hidden", background: theme.muted }}>
+      <figcaption style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "4px 6px 4px 14px", borderBottom: `1px solid ${theme.border}`, fontSize: 12, color: theme.mutedText }}>
+        <span>{title ?? label}</span>
         <Button onClick={() => void copy()} aria-label={`Copy: ${label}`}>
           {copied ? "Copied" : "Copy"}
         </Button>
-      </div>
-    </div>
+      </figcaption>
+      <pre tabIndex={0} aria-label={label} className="ntf-code">
+        <code>
+          {tokens.map((token, index) => (token.kind ? <span key={index} className={`ntf-tok-${token.kind}`}>{token.text}</span> : token.text))}
+        </code>
+      </pre>
+    </figure>
   );
 }
 
@@ -74,7 +76,7 @@ export function GuideTab({ setup, channels }: { setup: Setup; channels: Destinat
         <p style={p}>
           A channel is a place messages go. Give each one a <code>name</code>, and the name is what admins see here and what a rule picks. Set a type more than once with a list, for example two webhooks.
         </p>
-        <Code label="Channels in dyrected.config.ts">{`import { notificationsPlugin } from "@dyrected/plugin-notifications";
+        <Code label="Channels in dyrected.config.ts" title="dyrected.config.ts">{`import { notificationsPlugin } from "@dyrected/plugin-notifications";
 
 notificationsPlugin({
   webhook: [
@@ -93,7 +95,7 @@ notificationsPlugin({
         <p style={p}>
           A rule watches a collection and builds a message from the document. <code>{"{{ doc.field }}"}</code> fills in a value, and <code>when</code> is a condition over <code>doc</code>, <code>previous</code> and <code>user</code>.
         </p>
-        <Code label="A rule in code">{`notificationsPlugin({
+        <Code label="A rule in code" title="dyrected.config.ts">{`notificationsPlugin({
   // ...channels
   notify: [
     {
@@ -117,7 +119,7 @@ notificationsPlugin({
         <p style={p}>
           Queue a message anywhere on the server, such as a route or a hook. It is saved first and delivered within a minute, so a slow provider never slows your request.
         </p>
-        <Code label="Queue a message">{`import { createServerClient } from "@dyrected/core/server";
+        <Code label="Queue a message" title="Anywhere on the server, such as a route or a hook">{`import { createServerClient } from "@dyrected/core/server";
 import { enqueueNotification } from "@dyrected/plugin-notifications";
 
 const server = createServerClient(config, { allowOverrideAccess: true });
@@ -136,11 +138,10 @@ await enqueueNotification(
         <p style={p}>
           Each message is a <code>POST</code> with a JSON body. <code>body</code> is plain text: a rule fills in its <code>{"{{ doc.field }}"}</code> placeholders, and a message from code is sent exactly as you wrote it. Put structured data in <code>meta</code>.
         </p>
-        <Code label="What a webhook receives">{`POST /hooks/support
+        <Code label="What a webhook receives: headers" title="Request headers" language="text">{`POST /hooks/support
 Content-Type: application/json
-X-Dyrected-Signature: sha256=<hex>   (only when the channel has a secret)
-
-{
+X-Dyrected-Signature: sha256=<hex>`}</Code>
+        <Code label="What a webhook receives" title="Request body (JSON)" language="json">{`{
   "id": "noti_aAOM6H8CrrbifzBY",
   "channel": "webhook",
   "to": "support",
@@ -149,9 +150,9 @@ X-Dyrected-Signature: sha256=<hex>   (only when the channel has a secret)
   "meta": { "ticketId": 42 }
 }`}</Code>
         <p style={p}>
-          For a webhook, <code>to</code> is only a label you choose. The URL comes from the channel, and the channel's name is not in the body, so give each webhook its own URL if the receiver needs to tell them apart. Messages made by a rule carry <code>meta.rule</code>, <code>meta.collection</code>, <code>meta.event</code> and <code>meta.documentId</code>.
+          The signature header is sent only when the channel has a <code>secret</code>. For a webhook, <code>to</code> is only a label you choose. The URL comes from the channel, and the channel's name is not in the body, so give each webhook its own URL if the receiver needs to tell them apart. Messages made by a rule carry <code>meta.rule</code>, <code>meta.collection</code>, <code>meta.event</code> and <code>meta.documentId</code>.
         </p>
-        <Code label="Check the signature and ignore repeats">{`import { createHmac, timingSafeEqual } from "node:crypto";
+        <Code label="Check the signature and ignore repeats" title="Your receiving endpoint">{`import { createHmac, timingSafeEqual } from "node:crypto";
 
 const seen = new Set<string>(); // use a database table in production
 
@@ -175,15 +176,20 @@ export function handle(rawBody: string, signature: string | undefined, secret: s
         <p style={p}>
           Messages are sent by the <code>notifications:deliver</code> task, which needs a scheduler. Delivery is at least once, so a receiver should cope with a repeat. Failed attempts are retried with a growing delay, then marked failed so you can retry them in the Delivery log.
         </p>
-        <Code label="Run tasks (Nuxt)">{`// nuxt.config.ts
-dyrected: { runTasks: true }`}</Code>
-        <Code label="Run tasks (Next.js)">{`// src/app/api/cron/route.ts: call it every minute from your platform's cron
-// and, in development, by opening /api/cron yourself.`}</Code>
+        <Code label="Run tasks (Nuxt)" title="nuxt.config.ts">{`export default defineNuxtConfig({
+  modules: ["@dyrected/nuxt"],
+  dyrected: { runTasks: true },
+});`}</Code>
+        <Code label="Run tasks (Next.js)" title="src/app/api/cron/route.ts">{`import { dyrectedNextCronHandler } from "@dyrected/next/server";
+import config from "../../../../dyrected.config";
+
+// Call this route every minute from your platform's cron.
+export const { GET, POST } = dyrectedNextCronHandler(config);`}</Code>
         <p style={p}>The plugin's docs page has the full Vercel cron setup.</p>
       </Step>
 
       <Step number={6} title="Choose what admins can do, and hide this tab">
-        <Code label="Plugin switches">{`notificationsPlugin({
+        <Code label="Plugin switches" title="dyrected.config.ts">{`notificationsPlugin({
   manageInAdmin: false,           // keep every rule and channel in code
   manageAccess: "'admin' in user.roles", // who may change rules and channels
   developerGuide: false,          // hide this tab

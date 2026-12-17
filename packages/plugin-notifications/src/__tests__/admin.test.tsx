@@ -470,9 +470,8 @@ describe("the developer guide", () => {
   it("shows what a webhook receives and how to check it", async () => {
     render(<NotificationsCenter />);
     await openTab("Developer guide");
-    const received = screen.getByLabelText("What a webhook receives").textContent ?? "";
-    expect(received).toContain("X-Dyrected-Signature");
-    expect(received).toContain('"meta"');
+    expect(screen.getByLabelText("What a webhook receives: headers").textContent).toContain("X-Dyrected-Signature");
+    expect(screen.getByLabelText("What a webhook receives").textContent).toContain('"meta"');
     expect(screen.getByLabelText("Check the signature and ignore repeats").textContent).toContain("timingSafeEqual");
   });
 
@@ -493,5 +492,16 @@ describe("the developer guide", () => {
     await screen.findByRole("tablist");
     expect(screen.queryByRole("tab", { name: /Developer guide/ })).toBeNull();
     expect(tab("Delivery log").getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("code examples", () => {
+  it("color the code without changing what is copied or read", async () => {
+    render(<NotificationsCenter />);
+    await openTab("Developer guide");
+    const block = screen.getByLabelText("A rule in code");
+    expect(block.querySelector(".ntf-tok-keyword, .ntf-tok-string")).toBeTruthy();
+    expect(block.querySelector(".ntf-tok-string")?.textContent).toContain('"');
+    expect(block.textContent).toContain('collection: "orders"');
   });
 });

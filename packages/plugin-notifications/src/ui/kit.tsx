@@ -42,6 +42,12 @@ const CSS = `
 .ntf-split{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 @media(min-width:1000px){.ntf-split{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}.ntf-sticky{position:sticky;top:16px}}
 .ntf-scroll{overflow-x:auto}
+.ntf-code{margin:0;padding:12px 14px;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2;overflow-x:auto;white-space:pre}
+.ntf-tok-comment{color:var(--muted-foreground,#6b7280);font-style:italic}
+.ntf-tok-string{color:#16a34a}
+.ntf-tok-keyword{color:#8b5cf6}
+.ntf-tok-number{color:#d97706}
+.ntf-tok-property{color:#0891b2}
 .ntf-switch{position:relative;width:38px;height:22px;border-radius:999px;border:none;padding:0;cursor:pointer;background:${theme.border};transition:background .15s}
 .ntf-switch[aria-checked=true]{background:${theme.primary}}
 .ntf-switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
