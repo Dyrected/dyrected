@@ -1,3 +1,4 @@
+import { recordPluginInstalls } from "./plugins/installs.js";
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { cors } from 'hono/cors';
@@ -69,6 +70,10 @@ export async function createDyrectedApp(rawConfig: DyrectedConfig | any) {
   if (config.db?.sync) {
     await config.db.sync(config.collections, config.globals);
   }
+  // Remembers what each plugin added, so `dyrected doctor` can find data left by a removed plugin.
+  await recordPluginInstalls(config).catch((error) => {
+    observability.logger.warn({ err: error }, "Could not record installed plugins.");
+  });
 
   // 1. Standard Middleware
   app.use('*', requestId());

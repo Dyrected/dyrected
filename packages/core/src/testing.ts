@@ -57,7 +57,7 @@ export function testPlugin(createPlugin: () => Plugin, options: TestPluginOption
     );
   }
 
-  if (options.entries?.config) checkEntry(options.entries.config, "config");
+  const configSources = options.entries?.config ? checkEntry(options.entries.config, "config") : [];
   if (options.entries?.admin) checkEntry(options.entries.admin, "admin");
 
   const added = new Set(Object.keys(first.pluginState?.provenance ?? {}));
@@ -72,7 +72,54 @@ export function testPlugin(createPlugin: () => Plugin, options: TestPluginOption
       expression: "",
     }));
 
-  return { config: first, diagnostics: [...(first.pluginState?.diagnostics ?? []), ...advice] };
+  const lint = lintPermissions(createPlugin(), configSources);
+  return { config: first, diagnostics: [...(first.pluginState?.diagnostics ?? []), ...advice, ...lint] };
+}
+
+export interface TestPluginAdminResult {
+  /** Every component key the admin entry registers, with the registry it sits in. */
+  registered: Array<{ registry: string; key: string }>;
+  /** Registered keys the plugin's config never refers to. */
+  unused: string[];
+}
+
+/**
+ * Loads the plugin's admin components and checks them against its config: every key starts with the
+ * plugin's name, every key the config refers to is registered, and the plugin has an `adminEntry`
+ * when it has component keys.
+ *
+ * @example
+ * await testPluginAdmin(() => paystackPlugin({ secretKey: "test" }));
+ *
+ * @throws when a key is missing or wrongly named.
+ */
+export async function testPluginAdmin(createPlugin: () => Plugin, options: TestPluginOptions = {}): Promise<TestPluginAdminResult> {
+  const plugin = createPlugin();
+  const { config } = testPlugin(createPlugin, options);
+  const needed = config.pluginState!.plugins[0]!.componentKeys;
+  if (!plugin.admin) {
+    if (needed.length > 0) throw new Error(`The config refers to ${needed.join(", ")} but the plugin has no \`admin\` loader.`);
+    return { registered: [], unused: [] };
+  }
+  if (!plugin.adminEntry) {
+    throw new Error("The plugin has an `admin` loader but no `adminEntry`, so Nuxt apps cannot import its components.");
+  }
+
+  const loaded = (await plugin.admin()) as { default?: unknown } | undefined;
+  const registries = ((loaded?.default ?? loaded) ?? {}) as Record<string, Record<string, unknown>>;
+  const registered = Object.entries(registries).flatMap(([registry, entries]) =>
+    Object.keys(entries ?? {}).map((key) => ({ registry, key })),
+  );
+
+  const misnamed = registered.filter(({ key }) => !key.startsWith(`${plugin.name}.`));
+  if (misnamed.length > 0) {
+    throw new Error(`Admin component keys must start with "${plugin.name}.": ${misnamed.map((item) => item.key).join(", ")}.`);
+  }
+  const missing = needed.filter((key) => !registered.some((item) => item.key === key));
+  if (missing.length > 0) {
+    throw new Error(`The config refers to ${missing.join(", ")}, but the admin entry does not register ${missing.length > 1 ? "them" : "it"}.`);
+  }
+  return { registered, unused: registered.map((item) => item.key).filter((key) => !needed.includes(key)) };
 }
 
 /** Compares two results. Functions made anew on each run are compared by their source. */
@@ -101,19 +148,22 @@ const EXTENSIONS = ["", ".ts", ".tsx", ".js", ".mjs", ".jsx", "/index.ts", "/ind
 /** Static imports and re-exports, skipping `import type`. Lazy `import()` calls are deliberately not followed. */
 const IMPORTS = /(?:^|[\n;])\s*(?:import|export)(?!\s+type\b)(?:[\w*{}\s,$]*?\bfrom)?\s*["']([^"']+)["']|\brequire\(\s*["']([^"']+)["']\s*\)/g;
 
-function checkEntry(entry: string, kind: "config" | "admin"): void {
+/** Checks an entry file's imports and returns the source of every file it reaches. */
+function checkEntry(entry: string, kind: "config" | "admin"): string[] {
   const forbidden = (specifier: string) =>
     kind === "config"
       ? UI_PACKAGES.test(specifier)
       : specifier.startsWith("node:") || builtinModules.includes(specifier.split("/")[0]!);
   const queue = [resolve(entry)];
   const visited = new Set<string>();
+  const sources: string[] = [];
 
   while (queue.length > 0) {
     const file = queue.pop()!;
     if (visited.has(file)) continue;
     visited.add(file);
     const source = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+    sources.push(source);
     for (const match of source.matchAll(IMPORTS)) {
       const specifier = (match[1] ?? match[2])!;
       if (forbidden(specifier)) {
@@ -123,6 +173,39 @@ function checkEntry(entry: string, kind: "config" | "admin"): void {
       if (specifier.startsWith(".")) queue.push(resolveRelative(dirname(file), specifier));
     }
   }
+  return sources;
+}
+
+/**
+ * Compares what the config entry's code visibly does with the plugin's `permissions`. A `fetch` to a
+ * literal URL on a host that is not listed, or a `process.env.NAME` that is not listed, is advice.
+ * A `fetch` whose URL is built at run time cannot be checked.
+ */
+function lintPermissions(plugin: Plugin, sources: string[]): ConfigDiagnostic[] {
+  const { egress = [], secrets = [] } = plugin.permissions ?? {};
+  const advice = (path: string, message: string): ConfigDiagnostic => ({
+    severity: "warning",
+    source: "plugin",
+    path,
+    surface: `plugin "${plugin.name}"`,
+    message,
+    expression: "",
+  });
+  const code = sources.join("\n");
+  const found: ConfigDiagnostic[] = [];
+
+  const hosts = new Set<string>();
+  for (const match of code.matchAll(/\bfetch\(\s*(["'`])(https?:\/\/[^"'`/$]+)/g)) hosts.add(new URL(match[2]!).host);
+  for (const host of hosts) {
+    if (!egress.includes(host)) found.push(advice("permissions.egress", `The code fetches ${host}, which \`permissions.egress\` does not list.`));
+  }
+  if (/\bfetch\(\s*(?!["'`]https?:)/.test(code) && egress.length === 0) {
+    found.push(advice("permissions.egress", "The code calls `fetch` with a URL built at run time and declares no `permissions.egress`."));
+  }
+  for (const name of new Set([...code.matchAll(/process\.env\.([A-Z0-9_]+)/g)].map((match) => match[1]!))) {
+    if (!secrets.includes(name)) found.push(advice("permissions.secrets", `The code reads process.env.${name}, which \`permissions.secrets\` does not list.`));
+  }
+  return found;
 }
 
 function resolveRelative(from: string, specifier: string): string {

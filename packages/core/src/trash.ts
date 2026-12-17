@@ -19,6 +19,7 @@ export const INTERNAL_SYSTEM_COLLECTIONS = new Set([
   "__trash",
   "__workflow_history",
   "__lifecycle_events",
+  "__plugin_installs",
 ]);
 
 /**

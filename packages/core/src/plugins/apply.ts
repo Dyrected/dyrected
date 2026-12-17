@@ -178,6 +178,8 @@ function applyPlugin(
     dependsOn: plugin.dependsOn ?? [],
     permissions: plugin.permissions,
     componentKeys: [...new Set(addedComponentKeys(input, merged).map(([, key]) => key))],
+    adminEntry: plugin.adminEntry,
+    collections: (merged.collections ?? []).filter((c) => !input.collections?.some((i) => i.slug === c.slug)).map((c) => c.slug),
   } satisfies AppliedPlugin);
   for (const path of added) state.provenance[path] = name;
 

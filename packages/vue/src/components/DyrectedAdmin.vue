@@ -7,8 +7,8 @@ import { ref, onMounted, onUnmounted, nextTick, watch, computed, getCurrentInsta
 import * as React from "react";
 import * as ReactDOM from "react-dom";
 import { wrapComponents } from "../bridge/react-in-vue";
-import type { AdminThemeController, AdminThemePreference, ResolvedAdminTheme } from "@dyrected/admin/public";
-import { createAdminThemeController } from "@dyrected/admin/public";
+import type { AdminComponents, AdminThemeController, AdminThemePreference, ResolvedAdminTheme } from "@dyrected/admin/public";
+import { createAdminThemeController, mergeAdminComponents } from "@dyrected/admin/public";
 
 // Ensure a fallback `window.require` shim exists in browser ESM environments (e.g. Nuxt, Vite)
 // so that any third-party packages with legacy CommonJS require("react") calls resolve gracefully.
@@ -40,6 +40,11 @@ const props = defineProps<{
    */
   components?: any;
   /**
+   * Component registries that are already React components, for example a plugin's `./admin` export.
+   * They are not wrapped. Your own `components` win a key clash.
+   */
+  pluginComponents?: AdminComponents[];
+  /**
    * In development, warn once for each registered component the schema never
    * references. Set to `false` to silence it.
    * @default true
@@ -64,7 +69,9 @@ let unmount: (() => void) | null = null;
 const appContext = getCurrentInstance()?.appContext ?? null;
 
 // Wrap components for React
-const wrappedComponents = computed(() => wrapComponents(props.components, appContext));
+const wrappedComponents = computed(() =>
+  mergeAdminComponents(...(props.pluginComponents ?? []), wrapComponents(props.components, appContext)),
+);
 const internalThemeController = createAdminThemeController({
   theme: props.theme,
   systemTheme: props.systemTheme,
@@ -120,7 +127,7 @@ onMounted(async () => {
 });
 
 // Watch for config, injected components, or controller changes and remount if necessary.
-watch(() => [props.config, props.components, props.themeController], mountAdmin, { deep: true });
+watch(() => [props.config, props.components, props.pluginComponents, props.themeController], mountAdmin, { deep: true });
 
 onUnmounted(() => {
   if (unmount) {

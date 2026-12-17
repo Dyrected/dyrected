@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { definePlugin } from "../index.js";
-import { testPlugin } from "../testing.js";
+import { testPlugin, testPluginAdmin } from "../testing.js";
 
 /** A plugin package's source files, written where the type checker does not read them. */
 const directory = mkdtempSync(join(tmpdir(), "dyrected-plugin-"));
@@ -67,5 +67,54 @@ describe("testPlugin", () => {
     expect(() => testPlugin(() => good(), { entries: { admin: fixture("bad-admin.ts") } })).toThrow(
       /must not import Node built-ins.*"node:fs"/,
     );
+  });
+});
+
+describe("testPlugin permissions lint", () => {
+  const withPermissions = (permissions: any) =>
+    definePlugin(() => ({ name: "notes", pluginApi: 1, permissions, config: (cfg) => cfg }));
+  const entry = (source: string) => {
+    writeFileSync(join(directory, "lint-entry.ts"), source);
+    return join(directory, "lint-entry.ts");
+  };
+
+  it("flags a fetch to a host that is not declared, and an env var that is not listed", () => {
+    const source = `export const send = () => fetch("https://api.other.com/v1"); export const key = process.env.NOTES_KEY;`;
+    const { diagnostics } = testPlugin(() => withPermissions({ egress: ["api.example.com"] })(), { entries: { config: entry(source) } });
+    const messages = diagnostics.map((d) => d.message);
+    expect(messages.some((m) => m.includes("api.other.com"))).toBe(true);
+    expect(messages.some((m) => m.includes("NOTES_KEY"))).toBe(true);
+  });
+
+  it("is quiet when the code stays inside what the plugin declares", () => {
+    const source = `export const send = () => fetch("https://api.example.com/v1"); export const key = process.env.NOTES_KEY;`;
+    const { diagnostics } = testPlugin(
+      () => withPermissions({ egress: ["api.example.com"], secrets: ["NOTES_KEY"] })(),
+      { entries: { config: entry(source) } },
+    );
+    expect(diagnostics).toEqual([]);
+  });
+});
+
+describe("testPluginAdmin", () => {
+  const plugin = (keys: string[], registers: string[], entry: string | null = "notes/admin") =>
+    definePlugin(() => ({
+      name: "notes",
+      pluginApi: 1,
+      adminEntry: entry ?? undefined,
+      config: (cfg, ctx) =>
+        ctx.compose(cfg, ...keys.map((key, index) => ctx.addPage({ slug: `notes-page-${index}`, label: "Page", component: key }))),
+      admin: async () => ({ default: { pages: Object.fromEntries(registers.map((key) => [key, () => null])) } }),
+    }));
+
+  it("passes when every key the config uses is registered under the plugin's name", async () => {
+    const result = await testPluginAdmin(() => plugin(["notes.inbox"], ["notes.inbox", "notes.extra"])());
+    expect(result.unused).toEqual(["notes.extra"]);
+  });
+
+  it("fails on a missing key, a wrongly named key, or a missing adminEntry", async () => {
+    await expect(testPluginAdmin(() => plugin(["notes.inbox"], [])())).rejects.toThrow(/does not register it/);
+    await expect(testPluginAdmin(() => plugin([], ["inbox"])())).rejects.toThrow(/must start with "notes\."/);
+    await expect(testPluginAdmin(() => plugin(["notes.inbox"], ["notes.inbox"], null)())).rejects.toThrow(/no `adminEntry`/);
   });
 });

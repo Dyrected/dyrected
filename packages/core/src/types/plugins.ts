@@ -161,6 +161,15 @@ export interface PluginDefinition {
    * The config only carries it: the host still passes the components to the admin.
    */
   admin?: () => Promise<unknown>;
+  /**
+   * Module path of the plugin's admin components, for example `"@dyrected/plugin-notifications/admin"`.
+   * It must be the package's `./admin` export, whose default export is an `AdminComponents` object
+   * with keys that start `<plugin>.`.
+   *
+   * Nuxt apps import it for you. In Next and React apps, import it yourself and pass it to
+   * `<DyrectedAdmin components={mergeAdminComponents(pluginAdmin, myComponents)} />`.
+   */
+  adminEntry?: string;
   /** What the plugin's code reaches outside the app. */
   permissions?: PluginPermissions;
 }
@@ -179,6 +188,10 @@ export interface AppliedPlugin {
   permissions?: PluginPermissions;
   /** Component keys this plugin's config refers to. */
   componentKeys: string[];
+  /** Module path of the plugin's admin components, if it has any. */
+  adminEntry?: string;
+  /** Collections this plugin added. They stay in the database if the plugin is removed. */
+  collections: string[];
 }
 
 /** Written by Dyrected once plugins have been applied. Do not set it yourself. */

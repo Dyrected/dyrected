@@ -58,6 +58,7 @@ export interface ModuleOptions extends DyrectedConfig {
 
 import { NuxtModule } from "@nuxt/schema";
 import { discoverComponents, renderComponentRegistry } from "./utils/component-registry";
+import { pluginAdminEntries, renderPluginRegistry } from "./utils/plugin-registry";
 import { addNitroInlineExternals } from "./utils/nitro-externals";
 import { formatStartupLines } from "./utils/startup-log";
 
@@ -358,6 +359,31 @@ export default defineNitroPlugin(async (nitroApp) => {
       })();
     } else {
       console.warn("[dyrected/nuxt] Could not find dyrected.config.ts. Self-hosted database re-hydration might fail.");
+    }
+
+    // Import the admin components of every plugin listed in the config, so installing a plugin needs no
+    // wiring here. Plugin components are already React components and skip the Vue wrapping step.
+    addTemplate({
+      filename: "dyrected-plugin-components.mjs",
+      write: true,
+      getContents: async () => {
+        if (!configPath) return renderPluginRegistry([]);
+        try {
+          const { loadDyrectedConfig } = await import("./runtime/server/plugins/loadConfig.js");
+          const loaded = (await loadDyrectedConfig(configPath)) as { default?: unknown };
+          return renderPluginRegistry(pluginAdminEntries(loaded.default ?? loaded));
+        } catch (error) {
+          console.warn("[dyrected/nuxt] Could not read plugins from the config, so no plugin admin components were added:", error);
+          return renderPluginRegistry([]);
+        }
+      },
+    });
+    if (configPath) {
+      nuxt.hook("builder:watch", async (_event, changedPath) => {
+        const changed = isAbsolute(changedPath) ? changedPath : resolve(nuxt.options.rootDir, changedPath);
+        if (changed !== configPath) return;
+        await updateTemplates({ filter: (template) => template.filename === "dyrected-plugin-components.mjs" });
+      });
     }
 
     // Log admin + API URLs when the dev server starts listening

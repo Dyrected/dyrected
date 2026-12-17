@@ -34,6 +34,7 @@ export {
   useGroupedDocuments,
   defineCustomView,
   defineAdminComponents,
+  mergeAdminComponents,
   useDocumentForm,
   DyrectedField,
   DyrectedFields,

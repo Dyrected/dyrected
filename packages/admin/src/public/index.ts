@@ -12,6 +12,7 @@ export type {
   TypedAdminComponents,
 } from "../types/admin-components";
 export { defineAdminComponents } from "../types/admin-components";
+export { mergeAdminComponents } from "../lib/merge-admin-components";
 
 export type {
   AdminSchemasResult,
