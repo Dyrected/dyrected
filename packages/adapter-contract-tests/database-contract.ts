@@ -824,6 +824,35 @@ export function runIntegrityAndConcurrencyAdapterContract(
     }
 
     for (const promoted of [false, true]) {
+      it(`filters ${promoted ? "promoted" : "unpromoted"} number and money fields by value, not as text`, async () => {
+        const db = await createAdapter();
+        const collection = `filternum-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        await db.sync?.(
+          [{ slug: collection, fields: [{ name: "views", type: "number", promoted }, { name: "price", type: "money", promoted }, { name: "n", type: "text" }] }],
+          [],
+        );
+        // As text "100" < "20" < "5", so every comparison below would answer differently.
+        for (const [n, views, price] of [["five", 5, 500], ["twenty", 20, 2000], ["hundred", 100, 10000]] as const) {
+          await db.create({ collection, data: { n, views, price } });
+        }
+        const names = async (where: Record<string, unknown>) =>
+          (await db.find({ collection, where, limit: 10 })).docs.map((d) => d.n).sort();
+
+        expect(await names({ views: { greater_than: 10 } })).toEqual(["hundred", "twenty"]);
+        expect(await names({ views: { less_than: 50 } })).toEqual(["five", "twenty"]);
+        expect(await names({ views: { greater_than_equal: 20 } })).toEqual(["hundred", "twenty"]);
+        expect(await names({ views: { equals: 5 } })).toEqual(["five"]);
+        expect(await names({ views: { in: [5, 100] } })).toEqual(["five", "hundred"]);
+        expect(await names({ price: { greater_than: 1000 } })).toEqual(["hundred", "twenty"]);
+        expect(await names({ price: { less_than: 5000 } })).toEqual(["five", "twenty"]);
+
+        // Query strings arrive as text and must compare the same way.
+        expect(await names({ views: { greater_than: "10" } })).toEqual(["hundred", "twenty"]);
+        expect(await names({ views: { equals: "5" } })).toEqual(["five"]);
+      });
+    }
+
+    for (const promoted of [false, true]) {
       it(`filters ${promoted ? "promoted" : "unpromoted"} boolean fields with booleans and "true"/"false" strings`, async () => {
         const db = await createAdapter();
         const collection = `bool-${Date.now()}-${Math.random().toString(36).slice(2)}`;

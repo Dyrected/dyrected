@@ -502,42 +502,62 @@ export function parseMongoWhere(where: WhereClause): Record<string, any> {
 }
 
 
+const COMPARISON_OPERATORS = new Set([
+  'equals', 'not_equals', 'not', 'ne', 'not_equal', 'notEquals', 'in', 'not_in',
+  'gt', 'greater_than', 'gte', 'greater_than_equal', 'greater_than_or_equal',
+  'lt', 'less_than', 'lte', 'less_than_equal', 'less_than_or_equal',
+]);
+
+const NUMERIC_STRING = /^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$/;
+
 /**
- * Turns the strings "true"/"false" into booleans for the fields the schema declares as boolean.
+ * Gives where-clause values the type their field declares, so every adapter compares them the same way.
  *
- * Adapters bind booleans natively (1/0, `true`, BSON bool), but a client that sends the string
- * `"true"` would otherwise match nothing on some adapters and the wrong rows on others (Postgres
- * serializes any non-`true` value to `false` for a boolean column). Coercing once, before the
- * where clause is translated, gives every adapter the same behavior. Fields that are not
- * declared boolean are left untouched.
+ * - Boolean fields: the strings "true"/"false" become booleans. Adapters bind booleans natively
+ *   (1/0, `true`, BSON bool), but a client that sends the string `"true"` would otherwise match
+ *   nothing on some adapters and the wrong rows on others (Postgres serializes any non-`true`
+ *   value to `false` for a boolean column).
+ * - Number and money fields: numeric strings such as `"10"` become numbers. A query string always
+ *   arrives as text, and comparing a stored number with text matches nothing on SQLite and MongoDB.
+ *   Text that is not a plain number, and the `like`, `contains` and `starts_with` operators, are
+ *   left alone.
+ *
+ * Fields the schema does not declare as one of these types are left untouched.
  */
-export function coerceBooleanWhere(
+export function coerceTypedWhere(
   where: WhereClause,
   fields: ReadonlyArray<{ name?: string; type?: string }> | undefined,
 ): WhereClause {
-  const booleanFields = new Set<string>(
-    (fields ?? []).filter((f) => f.type === 'boolean' && f.name).map((f) => f.name as string),
-  );
-  if (booleanFields.size === 0) return where;
-
+  const coercers = new Map<string, (v: unknown) => unknown>();
   const toBool = (v: unknown) => (v === 'true' ? true : v === 'false' ? false : v);
+  const toNumber = (v: unknown) => (typeof v === 'string' && NUMERIC_STRING.test(v) ? Number(v) : v);
+  for (const f of fields ?? []) {
+    if (!f.name) continue;
+    if (f.type === 'boolean') coercers.set(f.name, toBool);
+    else if (f.type === 'number' || f.type === 'money') coercers.set(f.name, toNumber);
+  }
+  if (coercers.size === 0) return where;
+
   const walk = (node: any): any => {
     if (Array.isArray(node)) return node.map(walk);
     if (!node || typeof node !== 'object') return node;
     const out: Record<string, any> = {};
     for (const [key, value] of Object.entries(node)) {
+      const coerce = coercers.get(key);
       if (key.toUpperCase() === 'AND' || key.toUpperCase() === 'OR' || key.toUpperCase() === 'NOT') {
         out[key] = walk(value);
-      } else if (booleanFields.has(key)) {
+      } else if (coerce) {
         if (value && typeof value === 'object' && !Array.isArray(value)) {
           out[key] = Object.fromEntries(
             Object.entries(value).map(([op, operand]) => [
               op,
-              Array.isArray(operand) ? operand.map(toBool) : toBool(operand),
+              !COMPARISON_OPERATORS.has(op) && coerce === toNumber
+                ? operand
+                : Array.isArray(operand) ? operand.map(coerce) : coerce(operand),
             ]),
           );
         } else {
-          out[key] = toBool(value);
+          out[key] = Array.isArray(value) ? value : coerce(value);
         }
       } else {
         out[key] = value;
@@ -547,3 +567,6 @@ export function coerceBooleanWhere(
   };
   return walk(where);
 }
+
+/** @deprecated Use {@link coerceTypedWhere}, which also coerces number and money values. */
+export const coerceBooleanWhere = coerceTypedWhere;

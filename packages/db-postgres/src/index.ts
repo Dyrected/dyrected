@@ -5,7 +5,7 @@ import {
   parseSqlWhere,
   DuplicateKeyError,
   resolveIndexName,
-  coerceBooleanWhere,
+  coerceTypedWhere,
   normalizeGroupKey,
   generateDocumentId,
 } from "@dyrected/core";
@@ -59,16 +59,16 @@ function escapePgIdentifier(identifier: string) {
 
 /**
  * Reads a field out of the JSON `data` column with the SQL type its schema declares.
- * `->>` always yields text, so number and money fields would otherwise order as strings
- * ("50" before "20" before "5"). Values that are not valid numbers become NULL.
+ * `->>` always yields text, so number and money fields would otherwise sort and compare as
+ * strings ("50" before "20" before "5", and `5 > 10`). Values that are not valid numbers become NULL.
  */
 function pgJsonFieldExpr(field: string, type: string | undefined) {
-  const text = `(data->>'${field.replace(/'/g, "''")}')`;
+  const text = `data->>'${field.replace(/'/g, "''")}'`;
   if (type === "number") {
-    return `CASE WHEN ${text} ~ '^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$' THEN ${text}::NUMERIC ELSE NULL END`;
+    return `CASE WHEN (${text}) ~ '^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$' THEN (${text})::NUMERIC ELSE NULL END`;
   }
   if (type === "money") {
-    return `CASE WHEN ${text} ~ '^-?[0-9]+$' THEN ${text}::BIGINT ELSE NULL END`;
+    return `CASE WHEN (${text}) ~ '^-?[0-9]+$' THEN (${text})::BIGINT ELSE NULL END`;
   }
   return text;
 }
@@ -469,7 +469,7 @@ export class PostgresAdapter implements DatabaseAdapter {
     let params: any[] = [];
     if (args.where && Object.keys(args.where).length > 0) {
       const parsed = parseSqlWhere(
-        this.coerceBooleanWhere(args.collection, args.where),
+        this.coerceWhereValues(args.collection, args.where),
         (field: string) => {
           if (field === "id") return '"id"';
           if (field === "createdAt") return '"created_at"';
@@ -477,7 +477,7 @@ export class PostgresAdapter implements DatabaseAdapter {
           if (existingCols.includes(field) && !["id", "data"].includes(field)) {
             return `"${field}"`;
           }
-          return `data->>'${field}'`;
+          return pgJsonFieldExpr(field, this.fieldType(args.collection, field));
         },
         "pg",
         "ILIKE",
@@ -601,7 +601,7 @@ export class PostgresAdapter implements DatabaseAdapter {
       whereParams = [params.id];
       if (params.where && Object.keys(params.where).length > 0) {
         const parsed = parseSqlWhere(
-          this.coerceBooleanWhere(params.collection, params.where),
+          this.coerceWhereValues(params.collection, params.where),
           (field: string) => {
             if (field === "id") return '"id"';
             if (field === "createdAt") return '"created_at"';
@@ -609,7 +609,7 @@ export class PostgresAdapter implements DatabaseAdapter {
             if (existingCols.includes(field) && !["id", "data"].includes(field)) {
               return `"${field}"`;
             }
-            return `data->>'${field}'`;
+            return pgJsonFieldExpr(field, this.fieldType(params.collection, field));
           },
           "pg",
           "ILIKE",
@@ -621,7 +621,7 @@ export class PostgresAdapter implements DatabaseAdapter {
       }
     } else if (params.where && Object.keys(params.where).length > 0) {
       const parsed = parseSqlWhere(
-        this.coerceBooleanWhere(params.collection, params.where),
+        this.coerceWhereValues(params.collection, params.where),
         (field: string) => {
           if (field === "id") return '"id"';
           if (field === "createdAt") return '"created_at"';
@@ -629,7 +629,7 @@ export class PostgresAdapter implements DatabaseAdapter {
           if (existingCols.includes(field) && !["id", "data"].includes(field)) {
             return `"${field}"`;
           }
-          return `data->>'${field}'`;
+          return pgJsonFieldExpr(field, this.fieldType(params.collection, field));
         },
         "pg",
         "ILIKE",
@@ -714,9 +714,14 @@ export class PostgresAdapter implements DatabaseAdapter {
     }
   }
 
-  /** Applies {@link coerceBooleanWhere} using the collection's declared field types. */
-  private coerceBooleanWhere(collection: string, where: any): any {
-    return coerceBooleanWhere(where, this.collectionConfigs.get(collection)?.fields);
+  /** The declared type of a field, which decides how JSON-stored values are cast in SQL. */
+  private fieldType(collection: string, field: string): string | undefined {
+    return (this.collectionConfigs.get(collection)?.fields ?? []).find((f: any) => f.name === field)?.type;
+  }
+
+  /** Applies {@link coerceTypedWhere} using the collection's declared field types. */
+  private coerceWhereValues(collection: string, where: any): any {
+    return coerceTypedWhere(where, this.collectionConfigs.get(collection)?.fields);
   }
 
   async sync(collections: any[]) {
@@ -844,7 +849,7 @@ export class PostgresAdapter implements DatabaseAdapter {
     for (const [name, op] of Object.entries(args.aggregates)) {
       let filterClause = "";
       if (op.where && Object.keys(op.where).length > 0) {
-        const parsed = parseSqlWhere(this.coerceBooleanWhere(args.collection, op.where), toFieldExpr, "pg");
+        const parsed = parseSqlWhere(this.coerceWhereValues(args.collection, op.where), toFieldExpr, "pg");
         const offset = allParams.length;
         const reindexedSql = parsed.sql.replace(
           /\$(\d+)/g,

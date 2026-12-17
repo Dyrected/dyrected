@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSqlWhere, parseMongoWhere } from '../utils/parse-where.js';
+import { parseSqlWhere, parseMongoWhere, coerceTypedWhere } from '../utils/parse-where.js';
 
 describe('parseSqlWhere', () => {
   it('treats % and _ in contains/starts_with as literals', () => {
@@ -198,5 +198,32 @@ describe('parseMongoWhere', () => {
     expect(res).toEqual({
       $nor: [{ status: { $eq: 'archived' } }],
     });
+  });
+});
+
+describe("coerceTypedWhere", () => {
+  const fields = [
+    { name: "views", type: "number" },
+    { name: "price", type: "money" },
+    { name: "active", type: "boolean" },
+    { name: "title", type: "text" },
+  ];
+
+  it("turns numeric strings into numbers for number and money fields", () => {
+    expect(
+      coerceTypedWhere(
+        { views: { greater_than: "10" }, price: "500", OR: [{ views: { in: ["5", "20"] } }] },
+        fields,
+      ),
+    ).toEqual({ views: { greater_than: 10 }, price: 500, OR: [{ views: { in: [5, 20] } }] });
+  });
+
+  it("leaves text that is not a plain number, text operators and other fields alone", () => {
+    const where = { views: { equals: "ten", contains: "1" }, title: { equals: "10" } };
+    expect(coerceTypedWhere(where, fields)).toEqual(where);
+  });
+
+  it("still coerces booleans", () => {
+    expect(coerceTypedWhere({ active: "true" }, fields)).toEqual({ active: true });
   });
 });
