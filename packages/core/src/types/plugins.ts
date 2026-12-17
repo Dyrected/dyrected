@@ -1,0 +1,178 @@
+import type { ConfigDiagnostic } from "../utils/declarative-hooks.js";
+import type { DyrectedConfig } from "./app-config.js";
+import type { DefinePageInput } from "./pages.js";
+import type { DefineWorkspaceOptions } from "./navigation.js";
+import type { CollectionConfig, GlobalConfig } from "./schema-config.js";
+import type { Block, Field } from "./schema-core.js";
+import type { TaskConfig } from "./tasks.js";
+import type { ActionConfig, ViewConfig } from "./views.js";
+
+/**
+ * Who wins when the app and a plugin set the same value.
+ *
+ * - `"app"` (default): the app's value stays and the plugin only fills what the app left unset.
+ * - `"plugin"`: the plugin's value replaces the app's.
+ *
+ * Neither setting lets a plugin replace an access rule.
+ */
+export type PluginPrecedence = "app" | "plugin";
+
+/** Options every plugin accepts, on top of its own. Plugin authors write no code for these. */
+export interface PluginBaseOptions {
+  /**
+   * Who wins when the app and this plugin set the same value.
+   * @default "app"
+   */
+  precedence?: PluginPrecedence;
+  /**
+   * Change a collection, global or block this plugin adds, keyed by the slug the plugin gives it.
+   * A key that matches nothing the plugin adds is a config error, so typos do not pass silently.
+   *
+   * @example
+   * overrides: {
+   *   paystack_payments: (collection) => ({ ...collection, labels: { singular: "Payment", plural: "Payments" } }),
+   * }
+   */
+  overrides?: Record<string, (definition: any) => any>;
+}
+
+/** A secret named but not yet read. A host's {@link SecretsProvider} turns it into a value. */
+export interface SecretRef {
+  /** The secret's name, for example `"PAYSTACK_SECRET_KEY"`. */
+  $secret: string;
+}
+
+/** Looks up secrets by name. A hosting platform supplies this; self-hosted apps pass plain strings instead. */
+export interface SecretsProvider {
+  resolve(name: string): string | undefined | Promise<string | undefined>;
+}
+
+/**
+ * A field describing one plugin option. It is an ordinary {@link Field}, so the same definition
+ * can validate the option at load and draw an install form.
+ */
+export type PluginOptionField = Field & {
+  /** The value is a secret: UIs mask it and it may be given as a {@link SecretRef}. */
+  secret?: boolean;
+};
+
+/**
+ * What a plugin's code reaches outside the app. Informational when you host Dyrected yourself:
+ * the plugin is trusted like any other dependency. A hosting platform can enforce it.
+ */
+export interface PluginPermissions {
+  /** Hosts the plugin's functions may fetch, for example `["api.paystack.co"]`. */
+  egress?: string[];
+  /** Collections the plugin's functions read and write. */
+  collections?: { read?: string[]; write?: string[] };
+  /** Secret names the plugin reads. */
+  secrets?: string[];
+  /** Public routes the plugin exposes. */
+  endpoints?: string[];
+  /** Hosts the plugin's admin UI connects to. */
+  adminNetwork?: string[];
+}
+
+/** Lifecycle hook names a plugin can append to with `ctx.addHook`. */
+export type PluginHookName = keyof NonNullable<CollectionConfig["hooks"]>;
+
+/** One step of a plugin's transform: takes the config so far and returns a new one. */
+export type PluginOp = (config: DyrectedConfig) => DyrectedConfig;
+
+/**
+ * Helpers passed to a plugin's `config` function. Each `add…` and `extend…` call returns a
+ * {@link PluginOp}; run them in order with `ctx.compose`.
+ */
+export interface PluginContext {
+  /** The plugin's own name, which is also its namespace. */
+  readonly pluginName: string;
+  /** Applies the operations in order and returns the final config. */
+  compose(config: DyrectedConfig, ...ops: PluginOp[]): DyrectedConfig;
+  /** Adds a collection. Its slug must start `<plugin>_` and must not exist yet. */
+  addCollection(collection: CollectionConfig<any>): PluginOp;
+  /** Adds a global. Its slug must start `<plugin>_` and must not exist yet. */
+  addGlobal(global: GlobalConfig<any>): PluginOp;
+  /** Adds a reusable block. Its slug must start `<plugin>_` and must not exist yet. */
+  addBlock(block: Block): PluginOp;
+  /**
+   * Merges fields, hooks, access rules and settings into a collection that already exists.
+   * Where the app has set the same value, `precedence` decides. Access rules the app set are kept.
+   */
+  extendCollection(slug: string, patch: Partial<CollectionConfig<any>>): PluginOp;
+  /** Adds a background task. Its name must start `<plugin>:`. */
+  addTask(task: TaskConfig): PluginOp;
+  /** Adds an action to a collection. Its name must start `<plugin>.`. */
+  addAction(collectionSlug: string, action: ActionConfig): PluginOp;
+  /** Adds a view to a collection. On a collection the plugin does not own, its slug must start `<plugin>-`. */
+  addView(collectionSlug: string, view: ViewConfig): PluginOp;
+  /** Adds an admin page to the navigation. Its slug must start `<plugin>-`. */
+  addPage(page: DefinePageInput): PluginOp;
+  /** Adds a navigation item. A slug, if it has one, must start `<plugin>-`. */
+  addNavigation(item: DefineWorkspaceOptions): PluginOp;
+  /**
+   * Appends a lifecycle hook to a collection. App hooks run first in `before*` chains and last in
+   * `after*` chains.
+   */
+  addHook<TName extends PluginHookName>(
+    collectionSlug: string,
+    name: TName,
+    hook: NonNullable<NonNullable<CollectionConfig["hooks"]>[TName]>[number],
+  ): PluginOp;
+  /**
+   * Reads a secret option. Call it inside a handler, never while building the config, so the
+   * value is not baked into the config or a deploy bundle. A string comes back unchanged; a
+   * {@link SecretRef} is looked up in `config.secrets`.
+   */
+  resolveSecret(value: string | SecretRef | undefined): Promise<string>;
+}
+
+/** What a plugin is, as returned by the function passed to `definePlugin`. */
+export interface PluginDefinition {
+  /** Namespace for everything the plugin adds. Kebab-case and unique. */
+  name: string;
+  /** Version of the plugin contract the plugin was written for. */
+  pluginApi: 1;
+  /** Version ranges the plugin needs, for example `{ core: "^2.19.0" }`. */
+  requires?: { core?: string };
+  /** Names of plugins that must appear earlier in the `plugins` array. */
+  dependsOn?: string[];
+  /** Describes the plugin's own options. Checked when the config loads. */
+  optionsSchema?: PluginOptionField[];
+  /**
+   * Pure, synchronous config transform. The same input and options must give the same output,
+   * with no I/O, clock or randomness. Use the `ctx` helpers to add things.
+   */
+  config: (config: DyrectedConfig, ctx: PluginContext) => DyrectedConfig;
+  /**
+   * Lazy loader for the plugin's admin components, for example `() => import("./admin")`.
+   * The config only carries it: the host still passes the components to the admin.
+   */
+  admin?: () => Promise<unknown>;
+  /** What the plugin's code reaches outside the app. */
+  permissions?: PluginPermissions;
+}
+
+/** A configured plugin, ready to put in `plugins`. Create one by calling what `definePlugin` returns. */
+export interface Plugin extends PluginDefinition {
+  /** The options the app passed, including `precedence` and `overrides`. */
+  readonly pluginOptions: PluginBaseOptions & Record<string, unknown>;
+}
+
+/** What one applied plugin contributed. */
+export interface AppliedPlugin {
+  name: string;
+  precedence: PluginPrecedence;
+  dependsOn: string[];
+  permissions?: PluginPermissions;
+  /** Component keys this plugin's config refers to. */
+  componentKeys: string[];
+}
+
+/** Written by Dyrected once plugins have been applied. Do not set it yourself. */
+export interface PluginState {
+  plugins: AppliedPlugin[];
+  /** Which plugin added or replaced each config path, for example `"collections.orders.fields.taxId"`. */
+  provenance: Record<string, string>;
+  /** Clashes and blocked changes, one per setting. */
+  diagnostics: ConfigDiagnostic[];
+}

@@ -23,6 +23,7 @@ import type {
   UploadDocFields,
 } from "./types/index.js";
 import { asCollection } from "./types/readonly-fix.js";
+import { applyPlugins } from "./plugins/apply.js";
 
 type TopLevelFieldName<TFields extends readonly Field[]> = Extract<TFields[number], { name: string }>["name"];
 
@@ -528,7 +529,8 @@ export function defineConfig<
     adminAuth?: TypedAdminAuthConfig<TAdminAuth, TCollections>;
   },
 ): typeof config {
-  return config;
+  // Applied here so everything that imports the config sees what plugins added.
+  return applyPlugins(config as unknown as DyrectedConfig<any>) as unknown as typeof config;
 }
 
 /**
@@ -1073,6 +1075,8 @@ export function defineTab<const T extends readonly Field[]>(args: {
 export * from "./types/index.js";
 export * from "./runtime/index.js";
 export * from "./utils/config.js";
+export * from "./plugins/index.js";
+export { CORE_VERSION } from "./version.js";
 export * from "./utils/admin-auth.js";
 export * from "./utils/errors.js";
 export * from "./utils/parse-where.js";

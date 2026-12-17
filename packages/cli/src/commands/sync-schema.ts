@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import { applyPlugins } from "@dyrected/core";
 import type { DyrectedConfig } from "@dyrected/core";
 import chalk from "chalk";
 import fs from "fs-extra";
@@ -402,7 +403,7 @@ Examples:
         console.log(chalk.blue(`Loading config from ${configPath}...`));
         const jiti = createJiti(configPath);
         const configModule = (await jiti.import(configPath)) as any;
-        const config = configModule.default || configModule;
+        const config = applyPlugins(configModule.default || configModule);
 
         if (!config.collections) throw new Error("Invalid config: No collections found.");
 

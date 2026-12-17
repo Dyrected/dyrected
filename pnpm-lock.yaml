@@ -621,6 +621,9 @@ importers:
       ai:
         specifier: ^7.0.76
         version: 7.0.76(zod@3.25.76)
+      compare-versions:
+        specifier: ^6
+        version: 6.1.1
       hono:
         specifier: 4.12.27
         version: 4.12.27
@@ -12323,7 +12326,6 @@ packages:
 
   /compare-versions@6.1.1:
     resolution: {integrity: sha512-4hm4VPpIecmlg59CHXnRDnqGplJFrbLG4aFEl5vl6cK1u76ws3LLvX7ikFnTDl5vo39sjWD6AaDPYodJp/NNHg==}
-    dev: true
 
   /compatx@0.2.0:
     resolution: {integrity: sha512-6gLRNt4ygsi5NyMVhceOCFv14CIdDFN7fQjX1U4+47qVE/+kjPoXMK65KWK+dWxmFzMTuKazoQ9sch6pM0p5oA==}
