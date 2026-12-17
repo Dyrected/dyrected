@@ -1,4 +1,4 @@
-import { dyrected } from "@/lib/dyrected";
+import { server } from "@/lib/dyrected-server";
 import fallbackHomeContent from "./home-content.json";
 import HomePageClient from "./home-page-client";
 
@@ -19,7 +19,7 @@ export default async function Home() {
 
 async function getHomeContent(): Promise<HomeContent> {
   try {
-    const result = await dyrected.find("pages", {
+    const result = await server.collection("pages").find({
       where: { slug: { equals: "home" } },
       limit: 1,
     });

@@ -3072,6 +3072,8 @@ export const server = createServerClient(config);
 
 The Server API works on your database directly, so keep this file out of anything that runs in a browser.
 
+If the same app also serves the Dyrected API, as a Next.js route or a Nuxt module does, the two share one config and run side by side. The first call creates any missing tables, the same way the app does when it starts.
+
 ## Read some content
 
 Calls are anonymous unless you say otherwise, so your `read` rules apply just as they would to a visitor:
@@ -37081,6 +37083,8 @@ export const server = createServerClient(config);
 ```
 
 The Server API works on your database directly, so keep this file out of anything that runs in a browser.
+
+If the same app also serves the Dyrected API, as a Next.js route or a Nuxt module does, the two share one config and run side by side. The first call creates any missing tables, the same way the app does when it starts.
 
 ## Read some content
 
