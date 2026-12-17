@@ -131,7 +131,7 @@ export function runServerClientE2E(
         ],
       } as any);
 
-      const server = createServerClient(config);
+      const server = createServerClient(config, { allowOverrideAccess: true });
       const trusted = { overrideAccess: true } as const;
 
       // The first call creates the tables, as the app does at startup.

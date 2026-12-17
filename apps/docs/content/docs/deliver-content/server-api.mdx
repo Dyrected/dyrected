@@ -70,7 +70,7 @@ Every method takes options as its last argument. They decide which access rules 
 | --- | --- | --- |
 | nothing | Runs as an anonymous visitor | Public pages |
 | `{ user }` | Runs as that user, with their access rules | Acting for someone who is signed in |
-| `{ overrideAccess: true }` | Skips access rules | Seeds, migrations, scheduled jobs |
+| `{ overrideAccess: true }` | Skips access rules, on a client you have allowed to | Seeds, migrations, scheduled jobs |
 
 To act for a signed-in user, pass the user your server has already verified. It needs `sub` (the user's ID) and `collection`, plus any fields your access rules read, such as `roles`:
 
@@ -82,13 +82,26 @@ await server.collection("posts").create({ title: "Hello" }, { user });
 
 Dyrected does not check or look up this user for you, so never build it from data the browser sent.
 
-For your own trusted jobs, skip access rules on purpose:
+Skipping access rules is switched off by default. This keeps a client that serves requests from ever skipping them, even by mistake:
 
 ```ts
+// In request-handling code: calls are anonymous unless you pass the user.
 await server.collection("posts").update(postId, { featured: true }, { overrideAccess: true });
+// Error: overrideAccess is not enabled on this server client.
 ```
 
-`overrideAccess` skips access rules, tenant restrictions and project restrictions, and includes unpublished drafts. Your hooks still run, and password data is still removed from what you get back.
+If you see that error, don't switch the option on for this client. Pass the signed-in `user` instead, or, if this really is a seed script or job, create a second client for it:
+
+```ts title="scripts/seed.ts"
+import { createServerClient } from "@dyrected/core/server";
+import config from "../dyrected.config";
+
+const trusted = createServerClient(config, { allowOverrideAccess: true });
+
+await trusted.collection("posts").update(postId, { featured: true }, { overrideAccess: true });
+```
+
+Keep that client in scripts and jobs, and out of anything that answers a browser. `overrideAccess` skips access rules, tenant restrictions and project restrictions, and includes unpublished drafts. Your hooks still run, and password data is still removed from what you get back.
 
 ## Methods
 

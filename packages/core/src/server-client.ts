@@ -30,6 +30,12 @@ export interface ServerClientOptions {
    * can override it.
    */
   projectId?: string;
+  /**
+   * Lets calls set `overrideAccess: true`. Off by default, so a client shared by
+   * request-handling code cannot skip access rules, even by mistake. Create a
+   * separate client with this on for seeds, migrations and background jobs.
+   */
+  allowOverrideAccess?: boolean;
 }
 
 export interface ServerCallOptions {
@@ -41,7 +47,8 @@ export interface ServerCallOptions {
   /**
    * Skips access rules and tenant restrictions, and shows workflow drafts. Hooks
    * still run and passwords are never returned. Set it for seeds, migrations and
-   * background jobs. Never pass a value that came from a client.
+   * background jobs. Never pass a value that came from a client. The call throws
+   * unless the client was created with `allowOverrideAccess: true`.
    */
   overrideAccess?: boolean;
   /** The project for this call. Defaults to the one the client was created with. */
@@ -165,13 +172,13 @@ function localRequest(method: LocalMethod, path: string) {
  * `createServerClient<DyrectedSchema>(config)`.
  *
  * @example
+ * // In request-handling code: calls are anonymous unless you pass the user.
  * const server = createServerClient(config);
- *
- * // As a signed-in user: their access rules apply.
  * await server.collection("posts").create({ title: "Hello" }, { user });
  *
- * // Trusted code, such as a seed script.
- * await server.collection("posts").find({}, { overrideAccess: true });
+ * // In a seed script or job: a separate client that may skip access rules.
+ * const trusted = createServerClient(config, { allowOverrideAccess: true });
+ * await trusted.collection("posts").find({}, { overrideAccess: true });
  */
 export function createServerClient<const TConfig extends ServerConfigInput>(
   config: TConfig,
@@ -202,6 +209,12 @@ export function createServerClient(rawConfig: ServerConfigInput, clientOptions: 
     method: LocalMethod,
     path: string,
   ) => {
+    if (overrideAccess && !clientOptions.allowOverrideAccess) {
+      throw new Error(
+        "overrideAccess is not enabled on this server client. Create a client for trusted code with " +
+          "createServerClient(config, { allowOverrideAccess: true }), and keep it away from request handlers.",
+      );
+    }
     await ensureSchema();
     const config =
       projectId && baseConfig.onSchemaFetch
