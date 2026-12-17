@@ -2,7 +2,7 @@
 title: Notifications
 description: Send email, WhatsApp and webhook messages from your Dyrected app, with an outbox, automatic retries and an admin screen to see what went out.
 runtime: self-hosted
-runtimeNotes: The plugin sends from a scheduled task, and tasks run inside your own server process, so it is self-hosted only for now.
+runtimeNotes: The plugin sends from a scheduled task, and tasks run in the app you host yourself, on a server or on serverless hosting such as Vercel. Dyrected Cloud cannot run them yet, so the plugin is self-hosted only for now.
 ---
 
 {/* NEEDS-HUMAN-VERIFY: this page was drafted from the plugin source and tests, then run once against a local webhook receiver in the Nuxt and Next example apps. Email and WhatsApp were NOT sent through the real services. See the review packet in the PR. */}
@@ -91,6 +91,18 @@ export const { GET, POST } = dyrectedNextCronHandler(config);
 
 Set `CRON_SECRET` in production so only your scheduler can call the route.
 
+On Vercel, register the route as a cron job in `vercel.json`. Vercel sends the `CRON_SECRET` environment variable as a bearer token on each call, which is what the route checks:
+
+```json title="vercel.json"
+{
+  "crons": [{ "path": "/api/cron", "schedule": "* * * * *" }]
+}
+```
+
+{/* NEEDS-HUMAN-VERIFY: confirm Vercel's cron limits for each plan. As far as I know the Hobby plan allows one run per day, so one-minute delivery needs a plan that allows it, and a run must finish inside the function's time limit. Also confirm Vercel sends CRON_SECRET as a bearer token. */}
+
+If your host's cron runs less often than once a minute, messages wait for the next run. Nothing is lost, and each run sends up to 50 of the messages that are due.
+
 Next.js also needs one line to show the plugin's admin screens. Merge them into the components you give `DyrectedAdmin`. Your own components come last, so yours win if a key matches:
 
 ```tsx title="src/app/admin/admin-client.tsx"
@@ -144,7 +156,8 @@ import { createServerClient } from "@dyrected/core/server";
 import { enqueueNotification } from "@dyrected/plugin-notifications";
 import config from "../dyrected.config";
 
-const server = createServerClient(config);
+// A client for trusted code. Keep it out of request handlers.
+const server = createServerClient(config, { allowOverrideAccess: true });
 
 export async function notifyOrderPlaced(email: string, orderId: string) {
   return enqueueNotification(
@@ -161,7 +174,7 @@ export async function notifyOrderPlaced(email: string, orderId: string) {
 }
 ```
 
-`overrideAccess: true` is there because your server code is not a signed-in editor. Without it the call is treated as an anonymous visitor and the plugin's access rule refuses it. `meta` is anything you want back later, and it is sent along to webhooks.
+`overrideAccess: true` is there because your server code is not a signed-in editor. Without it the call is treated as an anonymous visitor and the plugin's access rule refuses it. A server client only accepts `overrideAccess` when you create it with `allowOverrideAccess: true`, which is why this file makes its own client for trusted code instead of sharing the one your request handlers use. `meta` is anything you want back later, and it is sent along to webhooks.
 
 The recipient is checked when the message is saved. An email address must look like one, and a WhatsApp number needs a country code, for example `+2348012345678`. A bad value is refused straight away with a message you can show, so you never queue something that cannot be delivered.
 

@@ -573,21 +573,6 @@ export const docsRuntimeManifest: readonly DocsRuntimeManifestEntry[] = [
     "status": "classified"
   },
   {
-    "id": "deployment-and-operations--plugins-and-extensions--__build-your-own",
-    "relativePath": "deployment-and-operations/plugins-and-extensions/__build-your-own",
-    "title": "Build Your Own",
-    "description": "",
-    "runtime": "self-hosted",
-    "runtimeGroup": "",
-    "runtimeNotes": "",
-    "sectionPath": "deployment-and-operations/plugins-and-extensions",
-    "sourceFile": "apps/docs/content/docs/deployment-and-operations/plugins-and-extensions/__build-your-own.mdx",
-    "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/__build-your-own",
-    "urlCloud": "https://docs.dyrected.com/docs/cloud/deployment-and-operations/plugins-and-extensions/__build-your-own",
-    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__build-your-own",
-    "status": "classified"
-  },
-  {
     "id": "deployment-and-operations--plugins-and-extensions--__form-builder",
     "relativePath": "deployment-and-operations/plugins-and-extensions/__form-builder",
     "title": "Form Builder",
@@ -723,6 +708,21 @@ export const docsRuntimeManifest: readonly DocsRuntimeManifestEntry[] = [
     "status": "classified"
   },
   {
+    "id": "deployment-and-operations--plugins-and-extensions--build-your-own",
+    "relativePath": "deployment-and-operations/plugins-and-extensions/build-your-own",
+    "title": "Build Your Own Plugin",
+    "description": "Package collections, tasks, hooks and admin screens into one plugin that an app adds with a single line of config.",
+    "runtime": "self-hosted",
+    "runtimeGroup": "",
+    "runtimeNotes": "Plugins are installed from your config file, and their tasks and hooks run in the app you host yourself, on a server or on serverless hosting. Dyrected Cloud cannot install them yet, so they are self-hosted only for now.",
+    "sectionPath": "deployment-and-operations/plugins-and-extensions",
+    "sourceFile": "apps/docs/content/docs/deployment-and-operations/plugins-and-extensions/build-your-own.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "status": "classified"
+  },
+  {
     "id": "deployment-and-operations--plugins-and-extensions--multi-tenant--dynamic-schemas",
     "relativePath": "deployment-and-operations/plugins-and-extensions/multi-tenant/dynamic-schemas",
     "title": "Pattern 3: Dynamic Tenant Schemas",
@@ -783,13 +783,28 @@ export const docsRuntimeManifest: readonly DocsRuntimeManifestEntry[] = [
     "status": "classified"
   },
   {
-    "id": "deployment-and-operations--plugins-and-extensions--overview",
-    "relativePath": "deployment-and-operations/plugins-and-extensions/overview",
-    "title": "Plugins (Coming Soon)",
-    "description": "What to expect from the Dyrected plugins section while the public plugin docs are still being written.",
+    "id": "deployment-and-operations--plugins-and-extensions--notifications",
+    "relativePath": "deployment-and-operations/plugins-and-extensions/notifications",
+    "title": "Notifications",
+    "description": "Send email, WhatsApp and webhook messages from your Dyrected app, with an outbox, automatic retries and an admin screen to see what went out.",
     "runtime": "self-hosted",
     "runtimeGroup": "",
-    "runtimeNotes": "",
+    "runtimeNotes": "The plugin sends from a scheduled task, and tasks run in the app you host yourself, on a server or on serverless hosting such as Vercel. Dyrected Cloud cannot run them yet, so the plugin is self-hosted only for now.",
+    "sectionPath": "deployment-and-operations/plugins-and-extensions",
+    "sourceFile": "apps/docs/content/docs/deployment-and-operations/plugins-and-extensions/notifications.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/notifications",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/deployment-and-operations/plugins-and-extensions/notifications",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/notifications",
+    "status": "classified"
+  },
+  {
+    "id": "deployment-and-operations--plugins-and-extensions--overview",
+    "relativePath": "deployment-and-operations/plugins-and-extensions/overview",
+    "title": "Plugins",
+    "description": "Add a whole capability to your Dyrected app with one line of config, or package your own for other apps to use.",
+    "runtime": "self-hosted",
+    "runtimeGroup": "",
+    "runtimeNotes": "Plugins are installed from your config file and run inside your own server, so they are self-hosted only for now.",
     "sectionPath": "deployment-and-operations/plugins-and-extensions",
     "sourceFile": "apps/docs/content/docs/deployment-and-operations/plugins-and-extensions/overview.mdx",
     "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/overview",

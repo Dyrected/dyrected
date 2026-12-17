@@ -133,8 +133,10 @@ export interface PluginContext {
   resolveSecret(value: string | SecretRef | undefined): Promise<string>;
   /**
    * The client for reading and writing content from the plugin's own handlers and tasks, built
-   * from the finished config. Access rules apply unless a call passes `overrideAccess: true`, and
-   * hooks always run. Call it inside a handler, never while building the config.
+   * from the finished config. Access rules apply unless a call passes `overrideAccess: true`, which
+   * this client allows because plugin handlers are trusted server code. Do not pass the client to
+   * code that handles requests. Hooks always run. Call it inside a handler, never while building
+   * the config.
    *
    * @example
    * handler: async ({ user }) => {

@@ -1750,6 +1750,76 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-1",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-2",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-3",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-4",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-5",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-6",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-7",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-8",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-9",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-10",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
     "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/dynamic-schemas#example-1",
     "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/dynamic-schemas",
     "language": "ts",
@@ -1829,6 +1899,118 @@
   {
     "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/row-level#example-4",
     "page": "/deployment-and-operations/plugins-and-extensions/multi-tenant/row-level",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-1",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-2",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-3",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-4",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-5",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-6",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "tsx",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-7",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "js",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-8",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-9",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-10",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-11",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-12",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-13",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-14",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-15",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/overview#example-1",
+    "page": "/deployment-and-operations/plugins-and-extensions/overview",
     "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"

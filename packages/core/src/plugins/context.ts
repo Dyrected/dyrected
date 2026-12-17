@@ -7,7 +7,11 @@ import { definePage } from "../types/pages.js";
 import { mergeObject } from "./merge.js";
 import { resolveSecretValue } from "./secrets.js";
 
-/** One client per finished config, shared by all its plugins, so tables are checked once. */
+/**
+ * One client per finished config, shared by all its plugins, so tables are checked once. Plugin handlers and
+ * tasks are trusted server code, so this client may skip access rules (`overrideAccess`). It is never handed to
+ * request-handling code.
+ */
 const clients = new WeakMap<DyrectedConfig, Promise<ServerClient>>();
 
 function serverClient(plugin: string, config: DyrectedConfig | undefined): Promise<ServerClient> {
@@ -19,7 +23,7 @@ function serverClient(plugin: string, config: DyrectedConfig | undefined): Promi
   let client = clients.get(config);
   if (!client) {
     // Imported on demand: the client loads the config pipeline, which loads this module.
-    client = import("../server-client.js").then(({ createServerClient }) => createServerClient(config));
+    client = import("../server-client.js").then(({ createServerClient }) => createServerClient(config, { allowOverrideAccess: true }));
     clients.set(config, client);
   }
   return client;

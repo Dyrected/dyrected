@@ -68,7 +68,7 @@ async function outbox() {
     plugins: [notificationsPlugin(options)],
   });
   await createDyrectedApp(config as never);
-  return createServerClient(config as never) as unknown as ServerClient;
+  return createServerClient(config as never, { allowOverrideAccess: true }) as unknown as ServerClient;
 }
 
 describe("delivery", () => {

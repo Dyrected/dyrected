@@ -48,7 +48,6 @@ This runtime framing is derived from the July 29, 2026 product-boundary and docs
 - [Infrastructure](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/infrastructure/overview): Plan the database, storage, email, logging, and runtime services behind a self-hosted Dyrected application.
 - [Overview](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/performance/overview): The main Dyrected performance levers are query shape, promoted fields, bounded reads, and infrastructure choices that match your deployment target.
 - [Advanced Plugin API](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__advanced-plugin-api)
-- [Build Your Own](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__build-your-own)
 - [Form Builder](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__form-builder)
 - [Import Export](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__import-export)
 - [MCP](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__mcp)
@@ -58,11 +57,13 @@ This runtime framing is derived from the July 29, 2026 product-boundary and docs
 - [Sentry](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__sentry)
 - [SEO](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__seo)
 - [Stripe](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__stripe)
+- [Build Your Own Plugin](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/build-your-own): Package collections, tasks, hooks and admin screens into one plugin that an app adds with a single line of config.
 - [Pattern 3: Dynamic Tenant Schemas](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/multi-tenant/dynamic-schemas): Dynamically load custom per-tenant collections and globals at runtime using the onSchemaFetch hook.
 - [Pattern 2: Header-Scoped Sites (X-Site-Id)](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped): Manage multiple client websites, regional portals, or sub-brands from a single Dyrected backend using the X-Site-Id header.
 - [Multi-Tenant Architecture Overview](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/multi-tenant/overview): Understand the three multi-tenancy models supported by Dyrected and learn which pattern best fits your product architecture.
 - [Pattern 1: Row-Level Multi-Tenancy](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/multi-tenant/row-level): Keep every tenant's records apart in one shared database, with admin.multiTenant stamping the owner on create and access rules scoping everything else.
-- [Plugins (Coming Soon)](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/overview): What to expect from the Dyrected plugins section while the public plugin docs are still being written.
+- [Notifications](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/notifications): Send email, WhatsApp and webhook messages from your Dyrected app, with an outbox, automatic retries and an admin screen to see what went out.
+- [Plugins](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/overview): Add a whole capability to your Dyrected app with one line of config, or package your own for other apps to use.
 - [Building without a DB connection](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/production/building-without-a-db-connection): Understand which Dyrected tasks can run during build without a live database, and where the real runtime boundary starts.
 - [Deployment](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/production/deployment): Ship Dyrected to production with the right boundary, durable infrastructure, stable secrets, and a deployment flow that matches how the product actually boots.
 - [Preventing Abuse](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/production/preventing-abuse): Protect a production Dyrected app with Dyrected's built-in rate limiting and login lockout, then add the host-layer controls that still belong at your edge.

@@ -90,7 +90,8 @@ export interface EnqueueInput {
  * Queues a message for delivery. The `notifications:deliver` task sends it within a minute.
  *
  * @example
- * const server = createServerClient(config);
+ * // Your own client for trusted code: it must allow overrideAccess to skip access rules.
+ * const server = createServerClient(config, { allowOverrideAccess: true });
  * await enqueueNotification(server, { channel: "email", to: "ada@example.com", subject: "Welcome", body: "Hi Ada" }, { overrideAccess: true });
  */
 export async function enqueueNotification(
