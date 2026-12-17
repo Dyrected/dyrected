@@ -1,4 +1,5 @@
 /** The `ctx` helpers. They build the change asked for; `applyPlugins` enforces the rules on the result. */
+import type { ServerClient } from "../server-client.js";
 import type { DyrectedConfig } from "../types/app-config.js";
 import type { PluginContext, PluginOp, SecretsProvider } from "../types/plugins.js";
 import type { CollectionConfig } from "../types/schema-config.js";
@@ -6,8 +7,28 @@ import { definePage } from "../types/pages.js";
 import { mergeObject } from "./merge.js";
 import { resolveSecretValue } from "./secrets.js";
 
+/** One client per finished config, shared by all its plugins, so tables are checked once. */
+const clients = new WeakMap<DyrectedConfig, Promise<ServerClient>>();
+
+function serverClient(plugin: string, config: DyrectedConfig | undefined): Promise<ServerClient> {
+  if (!config) {
+    return Promise.reject(
+      new Error(`[dyrected] Plugin "${plugin}" called serverClient() while building the config. Call it inside a handler.`),
+    );
+  }
+  let client = clients.get(config);
+  if (!client) {
+    // Imported on demand: the client loads the config pipeline, which loads this module.
+    client = import("../server-client.js").then(({ createServerClient }) => createServerClient(config));
+    clients.set(config, client);
+  }
+  return client;
+}
+
 export function createPluginContext(
   pluginName: string,
+  /** The config once every plugin has run, or `undefined` while they are still running. */
+  finished: () => DyrectedConfig | undefined,
   secrets: () => SecretsProvider | undefined,
   onError: (path: string, message: string) => void,
 ): PluginContext {
@@ -70,5 +91,6 @@ export function createPluginContext(
         return { ...collection, hooks: { ...hooks, [name]: next } as CollectionConfig["hooks"] };
       }),
     resolveSecret: (value) => resolveSecretValue(value, secrets(), pluginName),
+    serverClient: () => serverClient(pluginName, finished()),
   };
 }

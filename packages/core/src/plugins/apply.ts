@@ -49,8 +49,9 @@ export function applyPlugins<TConfig extends DyrectedConfig<any>>(
   // Read at call time, so a host may set `secrets` on the returned config after loading it.
   let result: DyrectedConfig | undefined;
   const secrets = () => (result ?? config).secrets;
+  const finished = () => result;
   for (const plugin of plugins) {
-    current = applyPlugin(current, plugin, state, report, secrets, options);
+    current = applyPlugin(current, plugin, state, report, { finished, secrets }, options);
   }
 
   if (diagnostics.some((d) => d.severity === "error")) fail(diagnostics);
@@ -118,7 +119,7 @@ function applyPlugin(
   plugin: Plugin,
   state: PluginState,
   report: Report,
-  secrets: () => SecretsProvider | undefined,
+  runtime: { finished: () => DyrectedConfig | undefined; secrets: () => SecretsProvider | undefined },
   options: ApplyPluginsOptions,
 ): DyrectedConfig {
   const { name } = plugin;
@@ -128,7 +129,7 @@ function applyPlugin(
 
   const view = copyForPlugin(input);
   if (options.freezeInput) freeze(view);
-  const output = plugin.config(view, createPluginContext(name, secrets, error));
+  const output = plugin.config(view, createPluginContext(name, runtime.finished, runtime.secrets, error));
   if (!output || typeof (output as { then?: unknown }).then === "function" || !Array.isArray(output.collections)) {
     error("config", `Plugin "${name}" must return a config object from \`config\`, synchronously.`);
     return input;

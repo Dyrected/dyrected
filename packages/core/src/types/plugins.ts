@@ -1,3 +1,4 @@
+import type { ServerClient } from "../server-client.js";
 import type { ConfigDiagnostic } from "../utils/declarative-hooks.js";
 import type { DyrectedConfig } from "./app-config.js";
 import type { DefinePageInput } from "./pages.js";
@@ -124,6 +125,18 @@ export interface PluginContext {
    * {@link SecretRef} is looked up in `config.secrets`.
    */
   resolveSecret(value: string | SecretRef | undefined): Promise<string>;
+  /**
+   * The client for reading and writing content from the plugin's own handlers and tasks, built
+   * from the finished config. Access rules apply unless a call passes `overrideAccess: true`, and
+   * hooks always run. Call it inside a handler, never while building the config.
+   *
+   * @example
+   * handler: async ({ user }) => {
+   *   const server = await ctx.serverClient();
+   *   await server.collection("audit-trail_entries").create({ by: user?.email }, { overrideAccess: true });
+   * }
+   */
+  serverClient(): Promise<ServerClient>;
 }
 
 /** What a plugin is, as returned by the function passed to `definePlugin`. */
