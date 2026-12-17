@@ -872,6 +872,9 @@ importers:
       '@dyrected/react':
         specifier: workspace:*
         version: link:../react
+      '@testing-library/react':
+        specifier: ^15.0.0
+        version: 15.0.7(@types/react@19.2.17)(react-dom@19.2.7)(react@19.2.7)
       '@types/react':
         specifier: ^19.2.14
         version: 19.2.17

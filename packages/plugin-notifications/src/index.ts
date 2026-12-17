@@ -115,7 +115,7 @@ function isSecureWebhookUrl(value: string): boolean {
 }
 
 /**
- * Adds a message outbox, a task that delivers it with retries, an outbox page and a compose form.
+ * Adds a message outbox, a task that delivers it with retries, and one Notifications page to send and review messages.
  *
  * Queue messages from your own code with `enqueueNotification`, or create them in the admin.
  *
@@ -193,11 +193,11 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
             ],
           },
           admin: {
-            group: "Notifications",
-            icon: "Send",
+            // The Notifications page is the one place to send and review messages, so the collection
+            // itself stays out of the sidebar. It is still a normal collection for your own code and the API.
+            hidden: true,
             useAsTitle: "to",
             defaultColumns: ["channel", "to", "status", "attempts", "sentAt"],
-            components: { createForm: "notifications.composeForm", formShell: "header" },
           },
           fields: [
             { name: "channel", type: "select", label: "Channel", required: true, options: channels, defaultValue: channels[0]!.value },
@@ -219,13 +219,6 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
             { name: "meta", type: "json", label: "Meta", admin: { hidden: true } },
           ],
         }),
-        ctx.addAction(MESSAGES, {
-          name: "notifications.retry",
-          label: "Retry",
-          icon: "RotateCcw",
-          type: "row",
-          mutation: { status: "pending", attempts: 0, nextAttemptAt: null, lastError: null },
-        }),
         ctx.addTask({
           name: "notifications:deliver",
           cron: "* * * * *",
@@ -241,7 +234,7 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
             });
           },
         }),
-        ctx.addPage({ slug: "notifications-outbox", label: "Outbox", icon: "Send", group: "Notifications", component: "notifications.outbox" }),
+        ctx.addPage({ slug: "notifications-center", label: "Notifications", icon: "Bell", component: "notifications.center" }),
       );
     },
   };

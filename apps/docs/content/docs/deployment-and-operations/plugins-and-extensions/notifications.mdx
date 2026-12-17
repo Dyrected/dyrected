@@ -75,7 +75,7 @@ export default defineConfig({
 
 Your own collections go in `collections` as usual. The `secret` is how your receiver can tell a message really came from your app, and a real project should read it from an environment variable, which [Keep secrets out of your config](#keep-secrets-out-of-your-config) shows.
 
-Restart your app and open the admin. You should see a **Notifications** group in the sidebar with an **Outbox** page and a **Messages** collection. If you do not, check that the plugin is in the `plugins` list of the config your app actually loads.
+Restart your app and open the admin. You should see one new item in the sidebar, **Notifications**. If you do not, check that the plugin is in the `plugins` list of the config your app actually loads.
 
 <Callout>
 `npx dyrected plugin add @dyrected/plugin-notifications` installs the package and adds the call for you. It cannot guess which channel you want, so open your config afterwards and give it one. Until you do, your app stops at startup with "needs at least one channel", which is the plugin asking for exactly that.
@@ -151,14 +151,31 @@ On a long-lived Node server without Nuxt, or on serverless Nuxt, see [Background
 
 ### Send your first message
 
-In the admin, open **Messages** and create one. Choose the `webhook` channel, type any label in **To** (for a webhook it is just a name for you, such as `my-receiver`), write a short message, and save.
+In the admin, open **Notifications**. Under **Send a message**, the channel is already `Webhook`, so type any label in **To** (for a webhook it is just a name for you, such as `my-receiver`), write a short message, and press **Send message**.
 
-Within a minute the message changes from `pending` to `sent`, and your receiver terminal prints a signature and a JSON body. That is the whole loop working.
+The message appears under **Recent messages**. Within a minute it changes from `pending` to `sent`, and your receiver terminal prints a signature and a JSON body. The page checks for updates every few seconds, so you can watch it change. That is the whole loop working.
 
-If it stays `pending`, the sender is not running, so go back to the previous step. If it says `failed`, open the message and read **Last error**, which says what the receiver answered.
+If it stays `pending`, the sender is not running, so go back to the previous step. If it says `failed`, the **Detail** column says what the receiver answered.
 
 </Step>
 </Steps>
+
+## What the Notifications page shows
+
+The **Notifications** page is the one place to work with messages. It has four parts:
+
+- **Counts** of messages that are `pending`, `sending`, `sent` and `failed`.
+- **Channels** lists the channels your app has switched on.
+- **Send a message** is a form for sending one by hand. The **To** hint changes with the channel, so you know what to type.
+- **Recent messages** shows the latest messages, with the reason when one failed and a **Retry** button.
+
+Messages are stored in a collection named `notifications_messages`. It is hidden from the sidebar so there is only one place to look, but it is a normal collection for your own code and the API.
+
+## Where do I set up channels?
+
+In your `dyrected.config.ts`, as in the steps above, and not in the admin. Each channel needs a secret such as an API key or a bot token, and secrets belong in your hosting platform's environment variables, not in your content database where editors and backups can reach them. The **Channels** list on the page shows what your config switched on, so an editor can see what is available without ever seeing a key.
+
+To add a channel, give it its settings in `notificationsPlugin({ ... })`, set its secret as an environment variable, and restart your app. The new channel then appears on the page. [Choose a channel](#choose-a-channel) has the settings for each one.
 
 ## Deploy on Vercel
 
@@ -223,7 +240,7 @@ The recipient is checked when the message is saved. A value that cannot work is 
 
 Each message is tried up to five times by default. After a failed try the plugin stores the reason in **Last error** and waits before the next one. The wait starts at one minute and doubles each time, up to an hour. After the last try the message is marked `failed`.
 
-You can open any failed message in the Outbox and press **Retry** to put it back in line with a fresh set of attempts. Change the number of tries with `maxAttempts`.
+You can press **Retry** next to any failed message on the Notifications page to put it back in line with a fresh set of attempts. Change the number of tries with `maxAttempts`.
 
 {/* NEEDS-HUMAN-VERIFY: confirm the retry timing (1 min doubling to 1 h, default 5 attempts) matches the intended product behavior, not just the code. */}
 

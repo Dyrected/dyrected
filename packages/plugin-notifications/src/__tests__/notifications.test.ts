@@ -167,7 +167,7 @@ describe("plugin contract", () => {
 
   it("registers every component its config refers to", async () => {
     const { registered, unused } = await testPluginAdmin(() => notificationsPlugin(options), { admin: () => import("../admin.js") });
-    expect(registered.map((r) => r.key).sort()).toEqual(["notifications.composeForm", "notifications.outbox"]);
+    expect(registered.map((r) => r.key).sort()).toEqual(["notifications.center"]);
     expect(unused).toEqual([]);
   });
 

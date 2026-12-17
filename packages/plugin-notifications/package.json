@@ -41,6 +41,7 @@
   "devDependencies": {
     "@dyrected/core": "workspace:*",
     "@dyrected/react": "workspace:*",
+    "@testing-library/react": "^15.0.0",
     "@types/react": "^19.2.14",
     "jsdom": "^24.0.0",
     "react": "^19.2.5",
