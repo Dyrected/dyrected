@@ -1,16 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { defineConfig } from "@dyrected/core";
+import { defineConfig, secretRef } from "@dyrected/core";
 import { createDyrectedApp, createServerClient } from "@dyrected/core/server";
 import type { ServerClient } from "@dyrected/core";
 import { testPlugin, testPluginAdmin } from "@dyrected/core/testing";
 import { InMemoryAdapter } from "@dyrected/core/conformance";
 import { notificationsPlugin } from "../index.js";
 import { backoffMs, deliverPending, enqueueNotification, MESSAGES } from "../deliver.js";
-import { sendEmail, sendWebhook, sendWhatsApp } from "../channels.js";
+import { sendEmail, sendSlack, sendTelegram, sendWebhook, sendWhatsApp } from "../channels.js";
 
 const options = {
   email: { from: "Shop <shop@example.com>", apiKey: "re_key" },
   webhook: { url: "https://hooks.example.com/in", secret: "shh" },
+  slack: { webhookUrl: "https://hooks.slack.com/services/T000/B000/secret-part" },
+  telegram: { botToken: "123456:ABC-def_GHI" },
 };
 const message = { id: "1", channel: "email" as const, to: "ada@example.com", subject: "Hi", body: "Hello Ada" };
 
@@ -45,6 +47,30 @@ describe("channels", () => {
     await sendWebhook({ ...message, channel: "webhook", to: "x" }, options.webhook, "shh");
     const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect((init.headers as Record<string, string>)["X-Dyrected-Signature"]).toMatch(/^[a-f0-9]{64}$|^sha256=/);
+  });
+
+  it("posts to the Slack webhook with the subject in bold, and never puts the URL in an error", async () => {
+    const fetchMock = stubFetch();
+    await sendSlack(message, options.slack.webhookUrl);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(options.slack.webhookUrl);
+    expect(JSON.parse(init.body as string)).toEqual({ text: "*Hi*\nHello Ada" });
+
+    stubFetch(404, "no_service");
+    const error = await sendSlack(message, options.slack.webhookUrl).catch((caught: Error) => caught);
+    expect((error as Error).message).toBe("Slack answered 404: no_service");
+    expect((error as Error).message).not.toContain("secret-part");
+  });
+
+  it("sends Telegram messages through the bot API to the chat", async () => {
+    const fetchMock = stubFetch();
+    await sendTelegram({ ...message, channel: "telegram", to: " @mychannel " }, options.telegram.botToken);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.telegram.org/bot123456%3AABC-def_GHI/sendMessage");
+    expect(JSON.parse(init.body as string)).toEqual({ chat_id: "@mychannel", text: "Hi\nHello Ada" });
+
+    stubFetch(400, '{"ok":false,"description":"Bad Request: chat not found"}');
+    await expect(sendTelegram({ ...message, channel: "telegram", to: "1" }, "t")).rejects.toThrow("Telegram answered 400: {\"ok\":false,\"description\":\"Bad Request: chat not found\"}");
   });
 
   it("stores a short reason when a provider refuses", async () => {
@@ -102,6 +128,19 @@ describe("delivery", () => {
     expect(stored).toMatchObject({ status: "failed", lastError: "down", attempts: 2 });
   });
 
+  it("checks Telegram and Slack recipients and Telegram length when the message is saved", async () => {
+    const server = await outbox();
+    for (const to of ["123456789", "-1001234567890", "@mychannel"]) {
+      await expect(enqueueNotification(server, { channel: "telegram", to, body: "hi" }, trusted)).resolves.toMatchObject({ to });
+    }
+    for (const to of ["", "mychannel", "@ab", "12 34"]) {
+      await expect(enqueueNotification(server, { channel: "telegram", to, body: "hi" }, trusted)).rejects.toThrow(/Telegram chat ID/);
+    }
+    await expect(enqueueNotification(server, { channel: "telegram", to: "1", body: "x".repeat(4097) }, trusted)).rejects.toThrow(/at most 4096/);
+    await expect(enqueueNotification(server, { channel: "slack", to: "#alerts", body: "hi" }, trusted)).resolves.toMatchObject({ channel: "slack" });
+    await expect(enqueueNotification(server, { channel: "slack", to: " ", body: "hi" }, trusted)).rejects.toThrow(/label for the Slack channel/);
+  });
+
   it("rejects a recipient that does not suit the channel", async () => {
     const server = await outbox();
     await expect(enqueueNotification(server, { channel: "email", to: "not-an-email", body: "x" }, trusted)).rejects.toThrow();
@@ -114,6 +153,16 @@ describe("plugin contract", () => {
     expect(config.collections.map((c) => c.slug)).toContain("notifications_messages");
     expect(config.tasks?.map((t) => t.name)).toContain("notifications:deliver");
     expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  it("declares the hosts and secrets of the channels it uses", () => {
+    const { config } = testPlugin(() =>
+      notificationsPlugin({ slack: { webhookUrl: secretRef("SLACK_URL") }, telegram: { botToken: secretRef("TELEGRAM_TOKEN") } }),
+    );
+    expect(config.pluginState!.plugins[0]!.permissions).toMatchObject({
+      egress: ["hooks.slack.com", "api.telegram.org"],
+      secrets: ["SLACK_URL", "TELEGRAM_TOKEN"],
+    });
   });
 
   it("registers every component its config refers to", async () => {
@@ -130,13 +179,14 @@ describe("plugin contract", () => {
 
   it("can be created with no options, so tools can read its settings", () => {
     const plugin = notificationsPlugin();
-    expect(plugin.optionsSchema?.map((field) => field.name)).toEqual(["email", "whatsapp", "webhook", "maxAttempts", "access"]);
+    expect(plugin.optionsSchema?.map((field) => field.name)).toEqual(["email", "whatsapp", "slack", "telegram", "webhook", "maxAttempts", "access"]);
     expect(plugin.adminEntry).toBe("@dyrected/plugin-notifications/admin");
   });
 
   it("asks for at least one channel and an https webhook when the config loads", () => {
     expect(() => testPlugin(() => notificationsPlugin({}))).toThrow(/at least one channel/);
     expect(() => testPlugin(() => notificationsPlugin({ webhook: { url: "http://x.test" } }))).toThrow(/https/);
+    expect(() => testPlugin(() => notificationsPlugin({ slack: { webhookUrl: "http://hooks.slack.com/x" } }))).toThrow(/slack\.webhookUrl/);
     expect(() => testPlugin(() => notificationsPlugin({ webhook: { url: "http://localhost:4010/hook" } }))).not.toThrow();
   });
 });

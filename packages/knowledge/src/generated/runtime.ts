@@ -786,7 +786,7 @@ export const docsRuntimeManifest: readonly DocsRuntimeManifestEntry[] = [
     "id": "deployment-and-operations--plugins-and-extensions--notifications",
     "relativePath": "deployment-and-operations/plugins-and-extensions/notifications",
     "title": "Notifications",
-    "description": "Send email, WhatsApp and webhook messages from your Dyrected app, with an outbox, automatic retries and an admin screen to see what went out.",
+    "description": "Send email, WhatsApp, Slack, Telegram and webhook messages from your Dyrected app, with an outbox, automatic retries and an admin screen to see what went out.",
     "runtime": "self-hosted",
     "runtimeGroup": "",
     "runtimeNotes": "The plugin sends from a scheduled task, and tasks run in the app you host yourself, on a server or on serverless hosting such as Vercel. Dyrected Cloud cannot run them yet, so the plugin is self-hosted only for now.",

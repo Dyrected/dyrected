@@ -20,6 +20,7 @@ import { getAdminAuthCollection } from "./utils/admin-auth.js";
 import { mergeDynamicConfig } from "./utils/block-references.js";
 import { normalizeConfig } from "./utils/config.js";
 import { isSiteAuthorized, resolveProjectId } from "./utils/tenant.js";
+import { registerServerClientFactory } from "./plugins/server-client-registry.js";
 
 export { ServiceError } from "./services/errors.js";
 export type { DeleteResult, FindArgs } from "./services/collection.service.js";
@@ -307,3 +308,6 @@ export function createServerClient(rawConfig: ServerConfigInput, clientOptions: 
     }),
   };
 }
+
+// Lets plugin handlers (`ctx.serverClient()`) reach this client without the config pipeline importing it.
+registerServerClientFactory((config, options) => createServerClient(config as ServerConfigInput, options));

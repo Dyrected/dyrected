@@ -1,6 +1,6 @@
 import { definePlugin, ValidationError } from "@dyrected/core";
 import type { PluginOptionField, PluginPermissions, SecretRef } from "@dyrected/core";
-import { sendEmail, sendWebhook, sendWhatsApp, type OutgoingMessage } from "./channels.js";
+import { sendEmail, sendSlack, sendTelegram, sendWebhook, sendWhatsApp, TELEGRAM_MAX_LENGTH, type OutgoingMessage } from "./channels.js";
 import { deliverPending, MESSAGES } from "./deliver.js";
 import type { Channel, NotificationsOptions } from "./types.js";
 
@@ -30,6 +30,18 @@ const optionsSchema: PluginOptionField[] = [
     ],
   },
   {
+    name: "slack",
+    type: "object",
+    label: "Slack",
+    fields: [{ name: "webhookUrl", type: "text", required: true, label: "Incoming webhook URL", secret: true }],
+  },
+  {
+    name: "telegram",
+    type: "object",
+    label: "Telegram",
+    fields: [{ name: "botToken", type: "text", required: true, label: "Bot token", secret: true }],
+  },
+  {
     name: "webhook",
     type: "object",
     label: "Webhook",
@@ -44,13 +56,15 @@ const optionsSchema: PluginOptionField[] = [
 
 /** Hosts the plugin sends to, and the secrets it reads, worked out from the options. */
 function permissionsFor(options: NotificationsOptions): PluginPermissions {
-  const secretNames = [options.email?.apiKey, options.whatsapp?.token, options.webhook?.secret]
+  const secretNames = [options.email?.apiKey, options.whatsapp?.token, options.slack?.webhookUrl, options.telegram?.botToken, options.webhook?.secret]
     .filter((value): value is SecretRef => typeof value === "object" && value !== null)
     .map((ref) => ref.$secret);
   return {
     egress: [
       ...(options.email ? ["api.resend.com"] : []),
       ...(options.whatsapp ? ["graph.facebook.com"] : []),
+      ...(options.slack ? ["hooks.slack.com"] : []),
+      ...(options.telegram ? ["api.telegram.org"] : []),
       ...(options.webhook && isSecureWebhookUrl(options.webhook.url) ? [new URL(options.webhook.url).host] : []),
     ],
     collections: { read: [MESSAGES], write: [MESSAGES] },
@@ -61,6 +75,8 @@ function permissionsFor(options: NotificationsOptions): PluginPermissions {
 const CHANNEL_OPTIONS = [
   { label: "Email", value: "email" },
   { label: "WhatsApp", value: "whatsapp" },
+  { label: "Slack", value: "slack" },
+  { label: "Telegram", value: "telegram" },
   { label: "Webhook", value: "webhook" },
 ];
 
@@ -73,7 +89,19 @@ function checkRecipient(channel: Channel, to: unknown): void {
   if (channel === "whatsapp" && !/^\+?\d{7,15}$/.test(value.replace(/[\s-]/g, ""))) {
     throw new ValidationError("Enter a phone number with country code, for example +2348012345678.");
   }
+  if (channel === "slack" && value === "") throw new ValidationError("Enter a label for the Slack channel, for example #alerts.");
+  if (channel === "telegram" && !/^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31})$/.test(value)) {
+    throw new ValidationError("Enter a Telegram chat ID such as 123456789, or a public channel such as @mychannel.");
+  }
   if (channel === "webhook" && value === "") throw new ValidationError("Enter a label for the receiver, for example the system it belongs to.");
+}
+
+/** Telegram refuses long messages, so say so when the message is saved instead of failing every retry. */
+function checkTelegramLength(subject: unknown, body: unknown): void {
+  const length = (typeof subject === "string" && subject ? subject.length + 1 : 0) + (typeof body === "string" ? body.length : 0);
+  if (length > TELEGRAM_MAX_LENGTH) {
+    throw new ValidationError(`Telegram messages can be at most ${TELEGRAM_MAX_LENGTH} characters, and this one is ${length}.`);
+  }
 }
 
 /** https everywhere, plus plain http to this machine so you can try a webhook locally. */
@@ -120,8 +148,11 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
     config: (config, ctx) => {
       // Checked here rather than when the plugin is created, so tools can create it with no options
       // to read its settings (`dyrected plugin add` does) and the app still gets this message on load.
-      if (!options.email && !options.whatsapp && !options.webhook) {
-        throw new Error("notificationsPlugin needs at least one channel: set `email`, `whatsapp` or `webhook`.");
+      if (!options.email && !options.whatsapp && !options.slack && !options.telegram && !options.webhook) {
+        throw new Error("notificationsPlugin needs at least one channel: set `email`, `whatsapp`, `slack`, `telegram` or `webhook`.");
+      }
+      if (typeof options.slack?.webhookUrl === "string" && !/^https:\/\//.test(options.slack.webhookUrl)) {
+        throw new Error("notificationsPlugin: `slack.webhookUrl` must start with https://.");
       }
       if (options.webhook && !isSecureWebhookUrl(options.webhook.url)) {
         throw new Error("notificationsPlugin: `webhook.url` must start with https:// (http:// is allowed only for localhost).");
@@ -132,6 +163,12 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
         }
         if (message.channel === "whatsapp" && options.whatsapp) {
           return sendWhatsApp(message, options.whatsapp, await ctx.resolveSecret(options.whatsapp.token));
+        }
+        if (message.channel === "slack" && options.slack) {
+          return sendSlack(message, await ctx.resolveSecret(options.slack.webhookUrl));
+        }
+        if (message.channel === "telegram" && options.telegram) {
+          return sendTelegram(message, await ctx.resolveSecret(options.telegram.botToken));
         }
         if (message.channel === "webhook" && options.webhook) {
           const secret = options.webhook.secret === undefined ? undefined : await ctx.resolveSecret(options.webhook.secret);
@@ -151,6 +188,7 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
               ({ data, doc }) => {
                 const channel = (data.channel ?? doc?.channel) as Channel | undefined;
                 if (channel && (data.to !== undefined || !doc)) checkRecipient(channel, data.to ?? doc?.to);
+                if (channel === "telegram") checkTelegramLength(data.subject ?? doc?.subject, data.body ?? doc?.body);
               },
             ],
           },

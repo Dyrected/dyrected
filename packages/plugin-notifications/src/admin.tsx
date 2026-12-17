@@ -122,7 +122,7 @@ export function ComposeForm() {
     <div className="dy-space-y-4">
       <DyrectedField path="channel" />
       <DyrectedField path="to" />
-      {channel.value === "email" && <DyrectedField path="subject" />}
+      {(channel.value === "email" || channel.value === "slack" || channel.value === "telegram") && <DyrectedField path="subject" />}
       <DyrectedField path="body" />
       <button type="button" onClick={cancel}>
         Cancel

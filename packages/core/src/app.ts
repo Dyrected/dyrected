@@ -12,6 +12,8 @@ import { optionalAuth } from './middleware/auth.js';
 import { createRateLimitMiddleware } from './middleware/rate-limit.js';
 import { warnAboutOpenAccess } from './utils/access-audit.js';
 import { DuplicateKeyError } from './utils/errors.js';
+// Registers the Server API, so plugin tasks can call `ctx.serverClient()` in any app this creates.
+import './server-client.js';
 import {
   attachRequestMetrics,
   bindObservabilityRuntime,

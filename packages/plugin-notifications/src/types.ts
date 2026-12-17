@@ -1,7 +1,7 @@
 import type { PluginBaseOptions, SecretRef } from "@dyrected/core";
 
 /** How a message is delivered. */
-export type Channel = "email" | "whatsapp" | "webhook";
+export type Channel = "email" | "whatsapp" | "slack" | "telegram" | "webhook";
 
 /**
  * Options for `notificationsPlugin`. Turn on each channel you want by giving its settings, and
@@ -21,6 +21,19 @@ export interface NotificationsOptions extends PluginBaseOptions {
     phoneNumberId: string;
     /** A permanent access token for the WhatsApp Business account. */
     token: string | SecretRef;
+  };
+  /** Post each message to a Slack channel through an incoming webhook. */
+  slack?: {
+    /**
+     * The incoming-webhook URL from your Slack app, which starts `https://hooks.slack.com/services/`.
+     * Anyone who has it can post to the channel, so treat it as a secret.
+     */
+    webhookUrl: string | SecretRef;
+  };
+  /** Send messages from a Telegram bot. */
+  telegram?: {
+    /** The bot token that BotFather gave you, for example `"123456:ABC-DEF..."`. */
+    botToken: string | SecretRef;
   };
   /** Post each message as JSON to your own endpoint. */
   webhook?: {

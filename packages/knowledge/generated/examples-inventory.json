@@ -2012,6 +2012,20 @@
     "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-16",
     "page": "/deployment-and-operations/plugins-and-extensions/notifications",
     "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-17",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-18",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
     "classification": "illustrative",
     "validation": "Contains placeholders or intentionally partial source"
   },

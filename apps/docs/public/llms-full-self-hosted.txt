@@ -7802,7 +7802,7 @@ By the end of this page, a message you create in your admin will leave your app 
 
 `@dyrected/plugin-notifications` works like a post office inside your app. You drop a message in the **outbox**, a background task picks it up and delivers it, and the admin shows what happened to each one. If a delivery fails, the plugin tries again later and keeps the error so you can read it.
 
-You will start with the **webhook** channel, which posts each message to a URL you control. It needs no outside account, so you can see the whole flow working in a few minutes. Email and WhatsApp use the same steps, and you can switch to them afterwards in [Channel details](#channel-details).
+You will start with the **webhook** channel, which posts each message to a URL you control. It needs no outside account, so you can see the whole flow working in a few minutes. Email, WhatsApp, Slack and Telegram use the same steps, and you can switch to any of them afterwards. [Choose a channel](#choose-a-channel) helps you pick.
 
 <Steps>
 <Step>
@@ -7998,7 +7998,17 @@ export async function notifyOrderPlaced(email: string, orderId: string) {
 
 `overrideAccess: true` is there because your server code is not a signed-in editor. Without it the call is treated as an anonymous visitor and the plugin's access rule refuses it. A server client only accepts `overrideAccess` when you create it with `allowOverrideAccess: true`, which is why this file makes its own client for trusted code instead of sharing the one your request handlers use. `meta` is anything you want back later, and it is sent along to webhooks.
 
-The recipient is checked when the message is saved. An email address must look like one, and a WhatsApp number needs a country code, for example `+2348012345678`. A bad value is refused straight away with a message you can show, so you never queue something that cannot be delivered.
+What you put in `to` depends on the channel:
+
+| Channel | `to` is | Example |
+|---|---|---|
+| `email` | An email address | `ada@example.com` |
+| `whatsapp` | A phone number with country code | `+2348012345678` |
+| `telegram` | A chat ID, or a public channel name | `123456789` or `@mychannel` |
+| `slack` | A label for you. The message goes to the channel your webhook belongs to | `#alerts` |
+| `webhook` | A label for you. The message goes to your configured URL | `billing-system` |
+
+The recipient is checked when the message is saved. A value that cannot work is refused straight away with a message you can show, so you never queue something that cannot be delivered.
 
 ## What happens when a send fails
 
@@ -8010,7 +8020,19 @@ You can open any failed message in the Outbox and press **Retry** to put it back
 
 Delivery is "at least once". If your server stops after a message is sent but before the plugin records it, that message is sent again on the next run. For emails and WhatsApp that means a rare repeat. If your webhook receiver does something that must not happen twice, use the `id` in the payload to ignore a message it has already handled.
 
-## Channel details
+## Choose a channel
+
+Pick the channel by where the person who needs the message already is. You can turn on several at once, and each message names the one it should use.
+
+| Channel | Best for | You need |
+|---|---|---|
+| **Webhook** | Telling your own system or another service. The quickest way to try the plugin | A URL that accepts a `POST` |
+| **Email** | Customers and anyone without a chat app | A [Resend](https://resend.com) account and a verified sender domain |
+| **WhatsApp** | Customers who live in WhatsApp | A WhatsApp Business account |
+| **Slack** | Your own team, such as an alert when an order comes in | An incoming webhook for one Slack channel |
+| **Telegram** | A person or group that uses Telegram | A bot from BotFather |
+
+All of them are sent the same way: you queue a message, and the task delivers it. Only the settings and the recipient differ.
 
 ### Webhook
 
@@ -8077,9 +8099,45 @@ WhatsApp only lets a business start a conversation with an approved message temp
 
 
 
+### Slack
+
+Slack messages go to one Slack channel through an [incoming webhook](https://api.slack.com/messaging/webhooks), which is a private URL that accepts posts. Create one in your Slack workspace, choose the channel it should post to, and copy the URL. It starts with `https://hooks.slack.com/services/`.
+
+Anyone who has that URL can post to your channel, so treat it like a password and keep it in an environment variable:
+
+```ts
+notificationsPlugin({
+  slack: {
+    webhookUrl: process.env.SLACK_WEBHOOK_URL!,
+  },
+});
+```
+
+The **Subject**, when you write one, becomes a bold first line, and the message follows. Messages are plain text. Because the URL belongs to one Slack channel, the **To** field is only a label for you, such as `#alerts`. For now an app posts to one Slack channel.
+
+
+
+### Telegram
+
+Telegram messages are sent by a bot you create. Message [@BotFather](https://t.me/BotFather) in Telegram, ask it for a new bot, and it gives you a token. Put the token in an environment variable:
+
+```ts
+notificationsPlugin({
+  telegram: {
+    botToken: process.env.TELEGRAM_BOT_TOKEN!,
+  },
+});
+```
+
+**To** is the chat the message goes to. For a person, it is their numeric chat ID, for example `123456789`. A bot can only message someone who has started a chat with it first, so ask the person to open your bot and press **Start**. For a public channel, use its name, such as `@mychannel`, and make the bot an administrator of that channel.
+
+A message can be at most 4096 characters, and the plugin refuses a longer one when you save it, so you do not wait through five failed tries to find out. The **Subject**, when you write one, is the first line.
+
+
+
 ## Keep secrets out of your config
 
-Give each secret as `process.env.NAME!` as in the examples above, or as `secretRef("NAME")` if your hosting platform supplies secrets through a provider. The plugin reads the value only when it sends, so the secret is not copied into your config or a deploy bundle.
+The Resend key, the WhatsApp token, the Slack webhook URL, the Telegram bot token and the webhook signing secret are all secrets. Give each as `process.env.NAME!` as in the examples above, or as `secretRef("NAME")` if your hosting platform supplies secrets through a provider. The plugin reads the value only when it sends, so the secret is not copied into your config or a deploy bundle.
 
 ```ts
 
@@ -8130,6 +8188,8 @@ If you remove the plugin from `plugins`, its screens and task disappear but the 
 | `email.apiKey` | `string` or `secretRef` | Your Resend API key. |
 | `whatsapp.phoneNumberId` | `string` | The business phone number messages are sent from. |
 | `whatsapp.token` | `string` or `secretRef` | A permanent access token for the WhatsApp Business account. |
+| `slack.webhookUrl` | `string` or `secretRef` | A Slack incoming webhook URL. Must start with `https://`. |
+| `telegram.botToken` | `string` or `secretRef` | The token BotFather gave your bot. |
 | `webhook.url` | `string` | Where to `POST`. `https`, or `http` for `localhost` only. |
 | `webhook.secret` | `string` or `secretRef` | Turns on the `X-Dyrected-Signature` header. |
 | `maxAttempts` | `number` | Tries before a message is marked `failed`. Defaults to `5`. |
@@ -8164,7 +8224,7 @@ Start your app and the plugin's collection, pages and tasks are there.
 
 ## What you can do from here
 
-- **[Notifications](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/notifications)** sends email, WhatsApp and webhook messages with an outbox and automatic retries. It is the first official plugin, and the best place to see how a plugin behaves in a real app.
+- **[Notifications](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/notifications)** sends email, WhatsApp, Slack, Telegram and webhook messages with an outbox and automatic retries. It is the first official plugin, and the best place to see how a plugin behaves in a real app.
 - **[Build your own plugin](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/build-your-own)** shows how to package your own collections, tasks and admin screens, and how to test that they follow the plugin rules.
 - **[Multi-tenant](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/multi-tenant/overview)** covers running one Dyrected app for several customers.
 

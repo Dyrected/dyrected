@@ -47,6 +47,33 @@ export async function sendWhatsApp(
   if (!response.ok) throw await failure("WhatsApp", response);
 }
 
+/** The message as one block of text: the subject on its own line first, when there is one. */
+function plainText(message: OutgoingMessage, bold: (text: string) => string = (text) => text): string {
+  return message.subject ? `${bold(message.subject)}\n${message.body}` : message.body;
+}
+
+/** The largest text Telegram accepts in one message. */
+export const TELEGRAM_MAX_LENGTH = 4096;
+
+export async function sendSlack(message: OutgoingMessage, webhookUrl: string): Promise<void> {
+  // Slack's own bold. The URL is the credential, so it is never put in an error.
+  const response = await fetch(webhookUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: plainText(message, (text) => `*${text}*`) }),
+  });
+  if (!response.ok) throw await failure("Slack", response);
+}
+
+export async function sendTelegram(message: OutgoingMessage, botToken: string): Promise<void> {
+  const response = await fetch(`https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: message.to.trim(), text: plainText(message) }),
+  });
+  if (!response.ok) throw await failure("Telegram", response);
+}
+
 /** HMAC-SHA256 as hex, with the Web Crypto API so it runs in a server, an edge runtime or an isolate. */
 export async function sign(secret: string, payload: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);

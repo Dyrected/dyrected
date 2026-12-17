@@ -6,6 +6,7 @@ import type { CollectionConfig } from "../types/schema-config.js";
 import { definePage } from "../types/pages.js";
 import { mergeObject } from "./merge.js";
 import { resolveSecretValue } from "./secrets.js";
+import { getServerClientFactory } from "./server-client-registry.js";
 
 /**
  * One client per finished config, shared by all its plugins, so tables are checked once. Plugin handlers and
@@ -22,8 +23,16 @@ function serverClient(plugin: string, config: DyrectedConfig | undefined): Promi
   }
   let client = clients.get(config);
   if (!client) {
-    // Imported on demand: the client loads the config pipeline, which loads this module.
-    client = import("../server-client.js").then(({ createServerClient }) => createServerClient(config, { allowOverrideAccess: true }));
+    const create = getServerClientFactory();
+    if (!create) {
+      return Promise.reject(
+        new Error(
+          `[dyrected] Plugin "${plugin}" called serverClient() before the Server API was loaded. ` +
+            `Import anything from "@dyrected/core/server" in your server code, or start the app with createDyrectedApp.`,
+        ),
+      );
+    }
+    client = Promise.resolve(create(config, { allowOverrideAccess: true }));
     clients.set(config, client);
   }
   return client;
