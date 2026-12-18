@@ -50,6 +50,8 @@ export type FunctionSurface =
   | "access.policy"
   | "action"
   | "task"
+  | "endpoint"
+  | "endpoint.verify"
   | "computed"
   | "resolver";
 

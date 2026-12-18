@@ -38,6 +38,7 @@ const KEYED: Record<string, KeyOf> = {
   blocks: bySlug,
   pages: bySlug,
   tasks: byName,
+  endpoints: byName,
   actions: byName,
   options: byValue,
   purposes: byValue,

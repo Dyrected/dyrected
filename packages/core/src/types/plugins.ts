@@ -6,6 +6,7 @@ import type { DefineWorkspaceOptions } from "./navigation.js";
 import type { CollectionConfig, GlobalConfig } from "./schema-config.js";
 import type { Block, Field } from "./schema-core.js";
 import type { TaskConfig } from "./tasks.js";
+import type { EndpointConfig } from "./endpoints.js";
 import type { ActionConfig, ViewConfig } from "./views.js";
 
 /**
@@ -110,6 +111,11 @@ export interface PluginContext {
   extendCollection(slug: string, patch: Partial<CollectionConfig<any>>): PluginOp;
   /** Adds a background task. Its name must start `<plugin>:`. */
   addTask(task: TaskConfig): PluginOp;
+  /**
+   * Adds an endpoint that outside services can call. Its name must start `<plugin>/`, so it is served at
+   * `/api/webhooks/<plugin>/<name>`.
+   */
+  addEndpoint(endpoint: EndpointConfig): PluginOp;
   /** Adds an action to a collection. Its name must start `<plugin>.`. */
   addAction(collectionSlug: string, action: ActionConfig): PluginOp;
   /** Adds a view to a collection. On a collection the plugin does not own, its slug must start `<plugin>-`. */

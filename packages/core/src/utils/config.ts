@@ -4,6 +4,7 @@ import { applyPlugins } from "../plugins/apply.js";
 import { PLUGIN_INSTALLS_COLLECTION, PLUGIN_INSTALLS_COLLECTION_CONFIG } from "../plugins/installs.js";
 import { AUTH_SESSIONS_COLLECTION } from "../auth/sessions.js";
 import { TASK_LOCKS_COLLECTION, TASK_LOCKS_COLLECTION_CONFIG } from "../tasks.js";
+import { ENDPOINT_DELIVERIES_COLLECTION, ENDPOINT_DELIVERIES_COLLECTION_CONFIG } from "../endpoints/collection.js";
 import { TRASH_COLLECTION, TRASH_COLLECTION_CONFIG, assertValidTrashInConfig, resolveTrashConfig } from "../trash.js";
 import { LIFECYCLE_EVENTS_COLLECTION, WORKFLOW_HISTORY_COLLECTION, simplePublishingWorkflow } from "../workflows.js";
 import { getAdminAuthCollection, isUserAdmin } from "./admin-auth.js";
@@ -559,6 +560,12 @@ export function normalizeConfig(rawConfig: DyrectedConfig): DyrectedConfig {
   }
   if (needsTasks && !normalizedCollections.some((col) => col.slug === TASK_LOCKS_COLLECTION)) {
     systemCollections.push(TASK_LOCKS_COLLECTION_CONFIG);
+  }
+  if (
+    (config.endpoints?.length ?? 0) > 0 &&
+    !normalizedCollections.some((col) => col.slug === ENDPOINT_DELIVERIES_COLLECTION)
+  ) {
+    systemCollections.push(ENDPOINT_DELIVERIES_COLLECTION_CONFIG);
   }
   if (needsAuthSessions && !normalizedCollections.some((col) => col.slug === AUTH_SESSIONS_COLLECTION)) {
     systemCollections.push(AUTH_SESSIONS_COLLECTION_CONFIG);

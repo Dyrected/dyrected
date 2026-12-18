@@ -90,6 +90,7 @@ export function createPluginContext(
           }) as unknown as CollectionConfig<any>,
       ),
     addTask: (task) => (config) => ({ ...config, tasks: [...(config.tasks ?? []), task] }),
+    addEndpoint: (endpoint) => (config) => ({ ...config, endpoints: [...(config.endpoints ?? []), endpoint] }),
     addAction: (slug, action) =>
       withCollection(slug, (collection) => ({ ...collection, actions: [...(collection.actions ?? []), action] })),
     addView: (slug, view) =>
