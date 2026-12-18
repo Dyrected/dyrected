@@ -28,8 +28,8 @@
     "cloud": "compatible"
   },
   "scripts": {
-    "build": "tsup src/index.ts src/admin.tsx --format esm --dts --external react --external react-dom --external @dyrected/react --external @dyrected/core",
-    "dev": "tsup src/index.ts src/admin.tsx --format esm --dts --watch --external react --external react-dom --external @dyrected/react --external @dyrected/core",
+    "build": "tsup --clean --entry.index src/server/index.ts --entry.admin src/admin/index.tsx --format esm --dts --external react --external react-dom --external @dyrected/react --external @dyrected/core",
+    "dev": "tsup --entry.index src/server/index.ts --entry.admin src/admin/index.tsx --format esm --dts --watch --external react --external react-dom --external @dyrected/react --external @dyrected/core",
     "test": "vitest run"
   },
   "dependencies": {},
