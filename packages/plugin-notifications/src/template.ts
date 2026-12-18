@@ -3,6 +3,8 @@
  * is a path such as `doc.customer.email` or `doc.items[0].name`, and there is no way to run code from it.
  */
 
+import { escapeHtml } from "./html.js";
+
 const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g;
 const FORBIDDEN = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -34,9 +36,17 @@ function text(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** Replaces each `{{ path }}` with its value. A path that does not exist becomes empty text. */
-export function renderTemplate(template: string, context: unknown): string {
-  return template.replace(PLACEHOLDER, (_match, path: string) => text(lookup(context, path)));
+/**
+ * Replaces each `{{ path }}` with its value. A path that does not exist becomes empty text.
+ *
+ * @param options.escape Escape each value as HTML. Use it when the template is HTML, so a value from a form
+ * can show as text but never add tags to the message.
+ */
+export function renderTemplate(template: string, context: unknown, options: { escape?: boolean } = {}): string {
+  return template.replace(PLACEHOLDER, (_match, path: string) => {
+    const value = text(lookup(context, path));
+    return options.escape ? escapeHtml(value) : value;
+  });
 }
 
 /** The paths a template uses, in order and without repeats, for example `["doc.name", "doc.email"]`. */

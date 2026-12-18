@@ -33,6 +33,26 @@ const CSS = `
 .ntf-row-hover:hover{background:${theme.muted}}
 .ntf-split{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 @media(min-width:1000px){.ntf-split{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}.ntf-sticky{position:sticky;top:16px}}
+.ntf-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ntf-row{display:flex;gap:12px;flex-wrap:wrap}
+.ntf-row>.ntf-field{flex:1 1 220px}
+.ntf-step{border:none;padding:0;margin:0;display:flex;flex-direction:column;gap:14px;min-width:0}
+.ntf-step>legend{padding:0;margin-bottom:10px;float:left;width:100%}
+.ntf-step>legend+*{clear:both}
+.ntf-mail{border:1px solid ${theme.border};border-radius:${theme.radius};overflow:hidden;background:${theme.card}}
+.ntf-mail-head{padding:10px 14px;background:${theme.muted};border-bottom:1px solid ${theme.border};font-size:13px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+.ntf-mail-head dt{color:${theme.mutedText}}
+.ntf-mail-head dd{margin:0;overflow-wrap:anywhere}
+.ntf-mail-body{padding:14px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.ntf-mail-body>:first-child{margin-top:0}
+.ntf-mail-body>:last-child{margin-bottom:0}
+.ntf-mail-body :is(p,ul,ol,blockquote){margin:0 0 10px}
+.ntf-mail-body :is(ul,ol){padding-left:22px}
+.ntf-mail-body ul{list-style:disc}
+.ntf-mail-body ol{list-style:decimal}
+.ntf-mail-body a{color:${theme.primary};text-decoration:underline}
+.ntf-mail-body blockquote{border-left:3px solid ${theme.border};padding-left:10px;color:${theme.mutedText}}
+.ntf-mail-body :is(h1,h2,h3){font-weight:600;margin:0 0 8px}
 .ntf-scroll{overflow-x:auto}
 .ntf-code{margin:0;padding:12px 14px;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2;overflow-x:auto;white-space:pre}
 .ntf-tok-comment{color:var(--muted-foreground,#6b7280);font-style:italic}
@@ -144,7 +164,7 @@ export function fieldProps(id: string, extra: { help?: unknown; error?: string }
 
 export function Field(props: { id: string; label: string; help?: ReactNode; error?: string; /** The control is a group of radio buttons, so the label names the group instead of one input. */ group?: boolean; children: ReactNode }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: "1 1 220px" }}>
+    <div className="ntf-field">
       {props.group ? (
         <span id={`${props.id}-label`} style={{ fontSize: 14, fontWeight: 500 }}>
           {props.label}

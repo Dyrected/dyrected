@@ -1,4 +1,5 @@
 /** One function per way of reaching someone. Each sends one message or throws with a reason safe to store. */
+import { htmlToText, sanitizeEmailHtml } from "./html.js";
 import type { Channel, EmailChannel, SmtpSettings, WebhookChannel, WhatsAppChannel } from "./types.js";
 
 export interface OutgoingMessage {
@@ -9,6 +10,8 @@ export interface OutgoingMessage {
   to: string;
   subject?: string;
   body: string;
+  /** `"html"` when the body is basic HTML. Email sends both the HTML and a plain-text copy. */
+  format?: "text" | "html";
   meta?: unknown;
 }
 
@@ -16,6 +19,18 @@ export interface OutgoingMessage {
 async function failure(service: string, response: Response): Promise<Error> {
   const text = (await response.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 300);
   return new Error(`${service} answered ${response.status}${text ? `: ${text}` : ""}`);
+}
+
+/** The body of an email: both the HTML and its plain-text copy for an HTML message, and just the text otherwise. */
+function emailBody(message: OutgoingMessage): { text: string; html?: string } {
+  if (message.format !== "html") return { text: message.body };
+  const html = sanitizeEmailHtml(message.body);
+  return { text: htmlToText(html), html };
+}
+
+/** The body for a channel that cannot show formatting. A message that is HTML is turned into its words. */
+function plainBody(message: OutgoingMessage): string {
+  return message.format === "html" ? htmlToText(message.body) : message.body;
 }
 
 /** Sends through Resend's API. */
@@ -27,7 +42,7 @@ export async function sendEmail(
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: options.from, to: [message.to], subject: message.subject ?? "", text: message.body }),
+    body: JSON.stringify({ from: options.from, to: [message.to], subject: message.subject ?? "", ...emailBody(message) }),
   });
   if (!response.ok) throw await failure("Resend", response);
 }
@@ -77,7 +92,7 @@ export async function sendSmtp(
     socketTimeout: SMTP_TIMEOUT_MS,
   });
   try {
-    await transport.sendMail({ from: options.from, to: message.to, subject: message.subject ?? "", text: message.body });
+    await transport.sendMail({ from: options.from, to: message.to, subject: message.subject ?? "", ...emailBody(message) });
   } catch (error) {
     // The server's own words are useful ("535 Authentication failed") and carry no secret.
     const reason = error instanceof Error ? error.message : String(error);
@@ -110,7 +125,7 @@ export async function sendWhatsApp(
       messaging_product: "whatsapp",
       to: message.to.replace(/[^\d]/g, ""),
       type: "text",
-      text: { body: message.body },
+      text: { body: plainBody(message) },
     }),
   });
   if (!response.ok) throw await failure("WhatsApp", response);
@@ -118,7 +133,8 @@ export async function sendWhatsApp(
 
 /** The message as one block of text: the subject on its own line first, when there is one. */
 function plainText(message: OutgoingMessage, bold: (text: string) => string = (text) => text): string {
-  return message.subject ? `${bold(message.subject)}\n${message.body}` : message.body;
+  const body = plainBody(message);
+  return message.subject ? `${bold(message.subject)}\n${body}` : body;
 }
 
 /** The largest text Telegram accepts in one message. */
@@ -155,7 +171,7 @@ export async function sendWebhook(
   options: WebhookChannel,
   secret: string | undefined,
 ): Promise<void> {
-  const body = JSON.stringify({ id: message.id, channel: message.channel, to: message.to, subject: message.subject, body: message.body, meta: message.meta });
+  const body = JSON.stringify({ id: message.id, channel: message.channel, to: message.to, subject: message.subject, body: plainBody(message), meta: message.meta });
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   // Receivers verify this to know the call came from this app.
   if (secret) headers["X-Dyrected-Signature"] = `sha256=${await sign(secret, body)}`;

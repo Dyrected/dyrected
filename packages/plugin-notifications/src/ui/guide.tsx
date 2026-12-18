@@ -272,6 +272,9 @@ notificationsPlugin({
   ],
 })`}</Code>
             <p style={p}>
+              For an email with <strong>bold</strong>, underline, lists or links, add <code>{`format: "html"`}</code> and write the body as HTML, such as <code>{`<p>Hi <strong>{{ doc.name }}</strong></p>`}</code>. Values are escaped and the message is cleaned to a few safe tags. Only email can send HTML.
+            </p>
+            <p style={p}>
               To send once when something becomes true, use <code>{`when: "doc.status == 'paid' && previous.status != 'paid'"`}</code> with <code>on: "update"</code>. A rule that cannot work stops the app from starting, and says why.
             </p>
           </Section>

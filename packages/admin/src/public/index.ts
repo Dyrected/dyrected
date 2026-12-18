@@ -276,4 +276,5 @@ export { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs"
 export { Select, SelectTrigger, SelectValue, SelectContent, SelectItem, SelectGroup, SelectLabel } from "../components/ui/select";
 export { SelectInput, type SelectInputProps, type SelectInputOption } from "../components/ui/select-input";
 export { RadioGroup, RadioGroupItem } from "../components/ui/radio-group";
+export { RichTextEditor, type RichTextEditorProps } from "../components/forms/fields/rich-text-editor";
 export { RadioOptions, type RadioOptionsProps, type RadioOption } from "../components/ui/radio-options";

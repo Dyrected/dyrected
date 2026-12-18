@@ -73,6 +73,7 @@ You will see an input, three radio-style choices, a select, a switch and a butto
 |---|---|---|
 | One line of text | `Input` | Takes every normal `<input>` prop. `size="sm"` makes it shorter. |
 | Several lines of text | `Textarea` | Takes every normal `<textarea>` prop. |
+| Formatted text (bold, lists, links) | `RichTextEditor` | `value` and `onChange` carry HTML. `features` limits the toolbar, for example `["bold", "underline", "link"]`. Pass `insertRef` to add text at the cursor from your own button. |
 | A label for a field | `Label` | Pass `htmlFor` with the field's `id`. |
 | A few choices, all visible | `RadioOptions` | Best for about five choices or fewer. Each can have a `description`. |
 | Many choices, or a long list | `SelectInput` | Takes the choices as an `options` list. |

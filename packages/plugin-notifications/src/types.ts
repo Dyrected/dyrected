@@ -179,6 +179,8 @@ export interface NotificationMessage {
   to: string;
   subject?: string;
   body: string;
+  /** `"html"` when the body is basic HTML. Only email sends it that way. */
+  format?: "text" | "html";
   status: MessageStatus;
   /** The rule that made this message, when one did. */
   rule?: string;

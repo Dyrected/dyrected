@@ -79,7 +79,7 @@ function TestMessage({ channels, onDone }: { channels: Destination[]; onDone: ()
         Send a test message
       </h2>
       <p style={helpText}>Check a channel works before you rely on it. Your rules send the real messages.</p>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 12 }}>
+      <div className="ntf-row" style={{ marginTop: 12 }}>
         <Field id="ntf-test-channel" label="Channel" group={showsAsRadios(channels.length)}>
           <Choice id="ntf-test-channel" value={through.key} onChange={setKey} options={channels.map((option) => ({ value: option.key, label: option.label }))} />
         </Field>

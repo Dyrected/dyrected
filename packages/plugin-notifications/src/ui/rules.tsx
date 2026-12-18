@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { useAdminClient, useAdminNotify } from "@dyrected/react";
 import { getJexlSyntaxError } from "@dyrected/core";
 import { runRule, type NotificationRule, type RuleEvent } from "../rules.js";
@@ -8,12 +8,18 @@ import type { Channel } from "../types.js";
 import { compileCondition, type ConditionDraft } from "./condition.js";
 import { previewOf } from "./preview.js";
 import { RecipeForm, RecipePicker } from "./recipe-screens.js";
-import type { RecipeId } from "./recipes.js";
-import { blank, fromDoc, recipientOf, subjectOf, valuesOf, type Draft } from "./draft.js";
+import { emailFieldsOf, fieldLabel, type RecipeId } from "./recipes.js";
+import { blank, fromDoc, recipientOf, subjectOf, throughChannel, valuesOf, type Draft } from "./draft.js";
+import { MailPreview, MessageEditor } from "./message-editor.js";
 import { RULES, destinationKey, isReady, messageOf, usableChannels, type Destination, type Doc, type Setup } from "./data.js";
 import { Badge, Button, CHANNEL_LABELS, CHANNELS_ORDER, Choice, EmptyState, Field, Input, Notice, RECIPIENT_HINTS, Switch, TAKES_RECIPIENT, TAKES_SUBJECT, Textarea, card, showsAsRadios, fieldProps, heading, helpText, theme } from "./kit.js";
 
 const EVENT_VERB: Record<RuleEvent, string> = { create: "created", update: "updated", delete: "deleted" };
+/** The same three events as a person would say them. */
+const EVENT_CHOICE: Record<RuleEvent, string> = { create: "Added", update: "Changed", delete: "Removed" };
+
+/** `{{ doc.email }}` and nothing else: the address comes from a field of the record. */
+const FIELD_ADDRESS = /^\{\{\s*doc\.(\w+)\s*\}\}$/;
 
 function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { setup: Setup; channelsReady: Destination[]; initial: Draft; onClose: (saved: boolean) => void; onGoToChannels: () => void }) {
   const client = useAdminClient() as any;
@@ -23,7 +29,6 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
   const [discarding, setDiscarding] = useState(false);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
   const fields = setup.collections.find((collection) => collection.slug === draft.collection)?.fields ?? [];
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
@@ -58,21 +63,14 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
   }
   function pickChannel(key: string) {
     const [channel = "email", ...rest] = key.split(":");
-    setDraft((current) => ({ ...current, channel: channel as Channel, destination: rest.join(":") }));
+    setDraft((current) => throughChannel(current, channel as Channel, rest.join(":")));
   }
   const hint = RECIPIENT_HINTS[draft.channel];
 
-  function insert(name: string) {
-    const token = `{{ doc.${name} }}`;
-    const area = bodyRef.current;
-    const start = area?.selectionStart ?? draft.body.length;
-    const end = area?.selectionEnd ?? draft.body.length;
-    set("body", draft.body.slice(0, start) + token + draft.body.slice(end));
-    requestAnimationFrame(() => {
-      area?.focus();
-      area?.setSelectionRange(start + token.length, start + token.length);
-    });
-  }
+  // Who gets it: an address from a field of the record, or one typed in. Anything else, such as a longer template, stays typed.
+  const addressField = FIELD_ADDRESS.exec(draft.to.trim())?.[1];
+  const addressFields = emailFieldsOf(fields).length > 0 ? emailFieldsOf(fields) : fields;
+  const toKind = addressField !== undefined && fields.some((field) => field.name === addressField) ? "field" : "address";
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -95,37 +93,36 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
   const condition = draft.condition;
   const toneColor = { good: "inherit", warn: "inherit", bad: theme.danger }[preview.tone];
   const channelName = draft.destination || CHANNEL_LABELS[draft.channel];
-  const eventChoices = (Object.keys(EVENT_VERB) as RuleEvent[]).map((event) => ({ value: event, label: EVENT_VERB[event][0]!.toUpperCase() + EVENT_VERB[event].slice(1) }));
+  const eventChoices = (Object.keys(EVENT_CHOICE) as RuleEvent[]).map((event) => ({ value: event, label: EVENT_CHOICE[event] }));
+  const fieldChoices = fields.map((field) => ({ value: field.name, label: fieldLabel(field) }));
   const modeChoices = [
-    { value: "always", label: "Every time", description: draft.on === "update" ? "Each time someone saves the document." : undefined },
-    { value: "becomes", label: "When a field has a value", description: fields.length === 0 ? "This collection has no fields to check." : "For example, when status is paid.", disabled: fields.length === 0 },
-    { value: "custom", label: "When my condition is true", description: "Write it like an access rule." },
+    { value: "always", label: "Every time", description: draft.on === "update" ? "Each time someone saves it." : undefined },
+    { value: "becomes", label: "Only when a field has a certain value", description: fields.length === 0 ? "There are no fields to check." : "For example, when the status is approved.", disabled: fields.length === 0 },
+    { value: "custom", label: "Only when my own condition is true", description: "Write it like an access rule." },
   ];
   const collectionChoices = setup.collections.map((collection) => ({ value: collection.slug, label: collection.plural }));
   const channelChoices = options.map((option) => ({ value: option.key, label: option.label, description: option.ready ? undefined : "Not set up, so it cannot send" }));
-  const step: CSSProperties = { border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 16 };
-  const stepTitle: CSSProperties = { ...heading, padding: 0, marginBottom: 12 };
 
   return (
     <form onSubmit={save} aria-label="Rule" className="ntf-split">
-      <div style={{ ...card, display: "flex", flexDirection: "column", gap: 28 }}>
+      <div style={{ ...card, display: "flex", flexDirection: "column", gap: 20 }}>
         <div>
           <h2 style={heading}>{draft.id ? "Edit rule" : "New rule"}</h2>
           <p style={helpText}>Three short steps: when to send, where it goes, and what it says.</p>
         </div>
 
-        <fieldset style={step}>
-          <legend style={stepTitle}>1. When should it send?</legend>
+        <fieldset className="ntf-step">
+          <legend style={heading}>1. When should it send?</legend>
           <Field id="ntf-rule-name" label="Name" help="Shown in the delivery log, so name it for what it does.">
             <Input {...fieldProps("ntf-rule-name", { help: true })} value={draft.name} onChange={(event) => set("name", event.target.value)} placeholder="Order confirmation" required autoFocus={!draft.id} />
           </Field>
           <Field id="ntf-rule-collection" label="Watch" group={showsAsRadios(collectionChoices.length)}>
             <Choice id="ntf-rule-collection" layout="row" value={draft.collection} options={collectionChoices} onChange={(slug) => setDraft((current) => ({ ...current, collection: slug, condition: { mode: "always" } }))} />
           </Field>
-          <Field id="ntf-rule-on" label="When a document is" group>
+          <Field id="ntf-rule-on" label="When something is" group>
             <Choice id="ntf-rule-on" layout="row" value={draft.on} options={eventChoices} onChange={(event) => set("on", event as RuleEvent)} />
           </Field>
-          <Field id="ntf-rule-mode" label="Send" group help={draft.on === "update" && condition.mode === "always" ? "Choose a field to send once, when it changes, instead of every save." : undefined}>
+          <Field id="ntf-rule-mode" label="Send" group help={draft.on === "update" && condition.mode === "always" ? "To send once, when something changes, choose a certain value instead." : undefined}>
             <Choice
               id="ntf-rule-mode"
               value={condition.mode}
@@ -135,12 +132,12 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
             />
           </Field>
           {condition.mode === "becomes" && (
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <Field id="ntf-rule-field" label="Field" group={showsAsRadios(fields.length)}>
-                <Choice id="ntf-rule-field" layout="row" value={condition.field} options={fields.map((field) => ({ value: field.name, label: field.name }))} onChange={(name) => set("condition", { ...condition, field: name })} />
+            <div className="ntf-row">
+              <Field id="ntf-rule-field" label="Which field?" group={showsAsRadios(fields.length)}>
+                <Choice id="ntf-rule-field" layout="row" value={condition.field} options={fieldChoices} onChange={(name) => set("condition", { ...condition, field: name })} />
               </Field>
-              <Field id="ntf-rule-value" label="Is" help={draft.on === "update" ? "Sends once, when the field changes to this value." : undefined}>
-                <Input {...fieldProps("ntf-rule-value", { help: draft.on === "update" })} value={condition.value} onChange={(event) => set("condition", { ...condition, value: event.target.value })} placeholder="paid" required />
+              <Field id="ntf-rule-value" label="Has the value" help={draft.on === "update" ? "Sends once, when it changes to this value." : undefined}>
+                <Input {...fieldProps("ntf-rule-value", { help: draft.on === "update" })} value={condition.value} onChange={(event) => set("condition", { ...condition, value: event.target.value })} placeholder="approved" required />
               </Field>
             </div>
           )}
@@ -151,8 +148,8 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
           )}
         </fieldset>
 
-        <fieldset style={step}>
-          <legend style={stepTitle}>2. Where should it go?</legend>
+        <fieldset className="ntf-step">
+          <legend style={heading}>2. Where should it go?</legend>
           <Field id="ntf-rule-channel" label="Send by" group={showsAsRadios(channelChoices.length)}>
             <Choice id="ntf-rule-channel" value={currentKey} options={channelChoices} onChange={pickChannel} />
           </Field>
@@ -163,9 +160,31 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
             </Notice>
           )}
           {TAKES_RECIPIENT[draft.channel] ? (
-            <Field id="ntf-rule-to" label="To" help={`${hint.help} Use {{ doc.email }} to take it from the document.`}>
-              <Input {...fieldProps("ntf-rule-to", { help: true })} value={draft.to} placeholder={hint.placeholder} onChange={(event) => set("to", event.target.value)} required />
-            </Field>
+            <>
+              {draft.channel === "email" && fields.length > 0 && (
+                <Field id="ntf-rule-who" label="Who gets it?" group>
+                  <Choice
+                    id="ntf-rule-who"
+                    layout="row"
+                    value={toKind}
+                    options={[
+                      { value: "field", label: "An address from the record", description: "For example, the email the customer filled in." },
+                      { value: "address", label: "An address I type" },
+                    ]}
+                    onChange={(next) => set("to", next === "field" ? `{{ doc.${addressFields[0]!.name} }}` : "")}
+                  />
+                </Field>
+              )}
+              {draft.channel === "email" && toKind === "field" ? (
+                <Field id="ntf-rule-to-field" label="Which field has it?" group={showsAsRadios(addressFields.length)}>
+                  <Choice id="ntf-rule-to-field" layout="row" value={addressField} options={addressFields.map((field) => ({ value: field.name, label: fieldLabel(field) }))} onChange={(name) => set("to", `{{ doc.${name} }}`)} />
+                </Field>
+              ) : (
+                <Field id="ntf-rule-to" label={draft.channel === "email" ? "Address" : "To"} help={draft.channel === "email" ? undefined : `${hint.help} Use {{ doc.field }} to take it from the record.`}>
+                  <Input {...fieldProps("ntf-rule-to", { help: draft.channel !== "email" })} value={draft.to} placeholder={hint.placeholder} onChange={(event) => set("to", event.target.value)} required />
+                </Field>
+              )}
+            </>
           ) : (
             <p style={{ ...helpText, margin: 0 }}>
               Every message goes to the {draft.channel === "webhook" ? "URL" : "Slack channel"} set up for <strong>{channelName}</strong>, so there is nobody to address it to.
@@ -173,28 +192,14 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
           )}
         </fieldset>
 
-        <fieldset style={step}>
-          <legend style={stepTitle}>3. What should it say?</legend>
+        <fieldset className="ntf-step">
+          <legend style={heading}>3. What should it say?</legend>
           {TAKES_SUBJECT[draft.channel] && (
             <Field id="ntf-rule-subject" label={draft.channel === "email" ? "Subject" : "Subject (optional)"} help={draft.channel === "email" ? undefined : "Shown in bold above the message."}>
               <Input {...fieldProps("ntf-rule-subject", { help: draft.channel !== "email" })} value={draft.subject} onChange={(event) => set("subject", event.target.value)} />
             </Field>
           )}
-          <Field id="ntf-rule-body" label="Message">
-            <Textarea {...fieldProps("ntf-rule-body")} ref={bodyRef} style={{ minHeight: 110, resize: "vertical" }} value={draft.body} onChange={(event) => set("body", event.target.value)} required />
-          </Field>
-          {fields.length > 0 && (
-            <div>
-              <span style={helpText}>Insert a field from {draft.collection}:</span>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
-                {fields.map((field) => (
-                  <Button key={field.name} onClick={() => insert(field.name)} aria-label={`Insert ${field.name}`}>
-                    {field.name}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          )}
+          <MessageEditor key={draft.format} id="ntf-rule-body" channel={draft.channel} value={draft.body} onChange={(body) => set("body", body)} fields={fields} collectionLabel={setup.collections.find((collection) => collection.slug === draft.collection)?.label ?? draft.collection} />
           {unknown.length > 0 && (
             <Notice tone="warn">
               {unknown.join(", ")} {unknown.length === 1 ? "is not a field" : "are not fields"} of {draft.collection}, so {unknown.length === 1 ? "it" : "they"} would come out empty.
@@ -220,8 +225,9 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
       </div>
 
       <aside className="ntf-sticky" style={card} aria-label="Preview">
-        <h3 style={heading}>Preview</h3>
+        <h3 style={heading}>{draft.channel === "email" ? "The email people will get" : "Preview"}</h3>
         <p style={{ margin: "8px 0 0", fontWeight: 600, fontSize: 14, color: toneColor }}>{preview.title}</p>
+        {preview.mail && <div style={{ marginTop: 8 }}><MailPreview {...preview.mail} /></div>}
         {preview.text && (
           <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", font: "inherit", fontSize: 13, margin: "8px 0 0", padding: 12, borderRadius: theme.radius, background: theme.muted, color: toneColor }}>{preview.text}</pre>
         )}

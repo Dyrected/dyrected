@@ -1,5 +1,6 @@
 import type { ServerCallOptions, ServerClient, ServerCollection } from "@dyrected/core";
 import type { OutgoingMessage } from "./channels.js";
+import type { MessageFormat } from "./rules.js";
 import type { NotificationMessage } from "./types.js";
 
 export const MESSAGES = "notifications_messages";
@@ -59,7 +60,7 @@ export async function deliverPending(server: ServerClient, options: DeliverOptio
     const attempts = (message.attempts ?? 0) + 1;
     await outbox.update(message.id, { status: "sending", attempts }, trusted);
     try {
-      await options.send({ id: message.id, channel: message.channel, destination: message.destination, to: message.to, subject: message.subject, body: message.body, meta: message.meta });
+      await options.send({ id: message.id, channel: message.channel, destination: message.destination, to: message.to, subject: message.subject, body: message.body, format: message.format, meta: message.meta });
       await outbox.update(message.id, { status: "sent", sentAt: now.toISOString(), lastError: null, nextAttemptAt: null }, trusted);
       result.sent++;
     } catch (error) {
@@ -84,6 +85,8 @@ export interface EnqueueInput {
   to: string;
   subject?: string;
   body: string;
+  /** `"html"` sends the body as basic HTML. Only email can. Defaults to `"text"`. */
+  format?: MessageFormat;
   /** Anything you want back later, for example the order the message is about. Sent to webhooks. */
   meta?: unknown;
   /** Which rule made this message, shown in the delivery log. */

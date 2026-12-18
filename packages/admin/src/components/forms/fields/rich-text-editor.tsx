@@ -73,7 +73,7 @@ function hasFeature(features: RichTextFeature[] | undefined, feature: RichTextFe
   return !features || features.includes(feature)
 }
 
-interface RichTextEditorProps {
+export interface RichTextEditorProps {
   value: string
   onChange: (value: string) => void
   label?: string
@@ -83,6 +83,11 @@ interface RichTextEditorProps {
   features?: RichTextFeature[]
   /** Heading levels offered by the `heading` feature. Defaults to `[1, 2, 3]`. */
   headingLevels?: HeadingLevel[]
+  /**
+   * Filled with a function that inserts text at the cursor. Use it for "insert a field" buttons around the editor.
+   * It is `null` until the editor is ready.
+   */
+  insertRef?: React.MutableRefObject<((text: string) => void) | null>
 }
 
 interface MenuBarProps {
@@ -369,7 +374,7 @@ const MenuBar = ({ editor, collection = "media", features, headingLevels }: Menu
   )
 }
 
-export function RichTextEditor({ value, onChange, label, disabled, collection = "media", features, headingLevels }: RichTextEditorProps) {
+export function RichTextEditor({ value, onChange, label, disabled, collection = "media", features, headingLevels, insertRef }: RichTextEditorProps) {
   const [editingImage, setEditingImage] = React.useState<{ pos: number; alt: string; src: string } | null>(null)
   const [tempAlt, setTempAlt] = React.useState("")
 
@@ -454,6 +459,12 @@ export function RichTextEditor({ value, onChange, label, disabled, collection = 
     }
     setEditingImage(null)
   }
+
+  React.useEffect(() => {
+    if (!insertRef || !editor) return
+    insertRef.current = (text: string) => { editor.chain().focus().insertContent(text).run() }
+    return () => { insertRef.current = null }
+  }, [editor, insertRef])
 
   React.useEffect(() => {
     if (editor) {

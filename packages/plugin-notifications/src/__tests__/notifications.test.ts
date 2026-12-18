@@ -101,6 +101,16 @@ async function outbox() {
 describe("delivery", () => {
   const trusted = { overrideAccess: true };
 
+  it("keeps an HTML message as HTML from the rule's message to the sender", async () => {
+    const server = await outbox();
+    await enqueueNotification(server, { channel: "email", to: "ada@example.com", subject: "Hi", body: "<p>Hello <strong>Ada</strong></p>", format: "html" }, trusted);
+    const send = vi.fn(async () => {});
+    await deliverPending(server, { maxAttempts: 3, send });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ body: "<p>Hello <strong>Ada</strong></p>", format: "html" }));
+    const [stored] = (await server.collection(MESSAGES).find({}, trusted)).docs;
+    expect(stored).toMatchObject({ format: "html" });
+  });
+
   it("sends pending messages and records the result", async () => {
     const server = await outbox();
     await enqueueNotification(server, { channel: "email", to: "ada@example.com", subject: "Hi", body: "Hello" }, trusted);

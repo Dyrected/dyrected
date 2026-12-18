@@ -1,4 +1,5 @@
-import type { RuleEvent } from "../rules.js";
+import { htmlToText, textToHtml } from "../html.js";
+import type { MessageFormat, RuleEvent } from "../rules.js";
 import type { Channel } from "../types.js";
 import { compileCondition, parseCondition, type ConditionDraft } from "./condition.js";
 import { usableChannels, type Destination, type Doc, type Setup } from "./data.js";
@@ -18,7 +19,12 @@ export interface Draft {
   to: string;
   subject: string;
   body: string;
+  /** Email is written in basic HTML (bold, links, lists). Every other channel is plain text. */
+  format: MessageFormat;
 }
+
+/** The format a channel's messages are written in. */
+export const formatFor = (channel: Channel): MessageFormat => (channel === "email" ? "html" : "text");
 
 export const blank = (collection: string, through: Destination | undefined): Draft => ({
   name: "",
@@ -31,7 +37,18 @@ export const blank = (collection: string, through: Destination | undefined): Dra
   to: "",
   subject: "",
   body: "",
+  format: formatFor(through?.channel ?? "email"),
 });
+
+/**
+ * The draft sent through another channel. A message written for email is HTML and one for chat is plain text,
+ * so the words are carried over in the new format and nothing typed is lost.
+ */
+export function throughChannel(draft: Draft, channel: Channel, destination: string): Draft {
+  const format = formatFor(channel);
+  const body = format === draft.format ? draft.body : format === "html" ? textToHtml(draft.body) : htmlToText(draft.body);
+  return { ...draft, channel, destination, format, body };
+}
 
 export function fromDoc(doc: Doc, setup: Setup): Draft {
   // A rule saved before channels had names has no destination. Show the one it would use, so the select is never blank.
@@ -49,7 +66,9 @@ export function fromDoc(doc: Doc, setup: Setup): Draft {
     destination: doc.destination ?? fallback?.destination ?? "",
     to: doc.to,
     subject: doc.subject ?? "",
-    body: doc.body,
+    // A message saved as plain text opens in the editor as paragraphs, and is saved as HTML from then on.
+    format: formatFor(doc.channel),
+    body: doc.channel === "email" && doc.format !== "html" ? textToHtml(doc.body) : doc.body,
   };
 }
 

@@ -1962,16 +1962,16 @@
   {
     "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-8",
     "page": "/deployment-and-operations/plugins-and-extensions/notifications",
-    "language": "text",
+    "language": "ts",
     "classification": "illustrative",
-    "validation": "Output, prose, or non-executable illustration"
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-9",
     "page": "/deployment-and-operations/plugins-and-extensions/notifications",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-10",
@@ -1997,30 +1997,30 @@
   {
     "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-13",
     "page": "/deployment-and-operations/plugins-and-extensions/notifications",
-    "language": "json",
-    "classification": "parsed",
-    "validation": "Parsed as JSON"
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-14",
     "page": "/deployment-and-operations/plugins-and-extensions/notifications",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-15",
-    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
     "language": "json",
     "classification": "parsed",
     "validation": "Parsed as JSON"
   },
   {
-    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-16",
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-15",
     "page": "/deployment-and-operations/plugins-and-extensions/notifications",
     "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-16",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-17",
@@ -2073,6 +2073,13 @@
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-24",
+    "page": "/deployment-and-operations/plugins-and-extensions/notifications",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/notifications#example-25",
     "page": "/deployment-and-operations/plugins-and-extensions/notifications",
     "language": "ts",
     "classification": "illustrative",

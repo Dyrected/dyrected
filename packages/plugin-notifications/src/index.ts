@@ -345,6 +345,7 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
             { name: "to", type: "text", label: "To" },
             { name: "subject", type: "text", label: "Subject" },
             { name: "body", type: "textarea", label: "Message", required: true },
+            { name: "format", type: "select", label: "Format", defaultValue: "text", options: ["text", "html"], admin: { readOnly: true } },
             {
               name: "status",
               type: "select",
@@ -456,6 +457,7 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
                   { name: "to", type: "text", label: "To", required: true },
                   { name: "subject", type: "text", label: "Subject" },
                   { name: "body", type: "textarea", label: "Message", required: true },
+                  { name: "format", type: "select", label: "Format", defaultValue: "text", options: ["text", "html"], admin: { description: "HTML is for email only." } },
                 ],
               }),
             ]

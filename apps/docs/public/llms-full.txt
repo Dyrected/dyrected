@@ -41870,7 +41870,7 @@ By the end of this page, saving a document in your app will send a message, and 
 Two people use this plugin, and the page is built for both.
 
 - **You, the developer,** set it up once. You connect the channels (email, Slack, a webhook) with their keys, and you decide who may change what.
-- **The people who run the site every day** use it for years. A shop owner, a coach or a community manager does not think about collections or webhooks. They think "when someone books, email me" and "when an order is paid, send a receipt". The **Rules** tab starts from three sentences like those, so they answer a couple of questions and it works.
+- **The people who run the site every day** use it for years. A shop owner, a coach or a community manager does not think about collections or webhooks. They think "when someone books, email me" and "when a booking is approved, tell the customer". The **Rules** tab starts from three sentences like those, so they answer a couple of questions and it works.
 
 Keys and tokens stay with you. Give your editors `manageAccess` so they can write rules, and keep [`channelsAccess`](#choose-who-can-see-messages-and-change-rules) for developers, so the Channels and Developer guide tabs only appear for you.
 
@@ -42044,7 +42044,7 @@ The preview beside the form shows what this would send for your latest document,
 The **Notifications** page is the one place to work with messages. It has four tabs:
 
 - **Activity** shows the latest messages with their status, the rule that made each one, when, and what happened when one failed, in plain words with the original error under **Technical details**, and a **Retry** button. Filter by Failed, Waiting or Sent. **Send a test message** checks a channel before you rely on it.
-- **Rules** is where you add, switch off and delete the rules that send messages. **Add a rule** offers three ready-made rules, each a couple of questions: **Email me about something new**, **Email the customer when they have paid**, and **Tell the team chat when something arrives**. A recipe that needs a channel nobody connected is greyed out, and says who to ask. **Write your own rule** opens the full form: when to send, where it goes, and what it says.
+- **Rules** is where you add, switch off and delete the rules that send messages. **Add a rule** offers three ready-made rules, each a couple of questions: **Email me about something new**, **Email someone when something changes**, and **Tell the team chat when something arrives**. A recipe that needs a channel nobody connected is greyed out, and says who to ask. **Write your own rule** opens the full form: when to send, where it goes, and what it says.
 - **Channels** (developers only) is where you set up email, WhatsApp, Slack, Telegram and webhook. You can add several of one type, such as one webhook for orders and one for support.
 - **Developer guide** (developers only) explains how to use the plugin from code, using your own collection and channel names. It is split into sections (Start, Set up channels, Rules and code, Receiving webhooks, Delivery and settings), with one tab per channel, so you only see one topic at a time. Hide it with `developerGuide: false` when the page is for editors only.
 
@@ -42065,7 +42065,7 @@ A rule has a place to watch, an optional condition, and a message. You can write
 | **Watch** and **When one is** | The collection, and whether the rule runs when a document is created, updated or deleted. |
 | **Only if** | An optional condition. The rule sends only when it is true. Leave it empty to send every time. |
 | **Send by** and **To** | The channel and the recipient. |
-| **Subject** and **Message** | The text. Both are templates. |
+| **Subject** and **Message** | The text. Both are templates. An email message is written in an editor with bold, italic, underline, lists and links. |
 
 ### Templates
 
@@ -42080,7 +42080,34 @@ You can use four things inside `{{ }}`:
 | `user` | The person who made the change, when there is one. |
 | `event` | `create`, `update` or `delete`. |
 
-In the admin, the rule form lists the fields of the collection you picked. Click one to add it to your message.
+In the admin, the rule form lists the fields of the collection you picked. Click one to add it to your message, at the cursor.
+
+### Write an email with formatting
+
+An email message is written in basic HTML, so you can make a word **bold**, underline it, add a list or add a link. In the admin you never see the HTML: the message editor has buttons for it, and the preview beside it shows the email the way the person will get it, with the subject, who it is to, and your latest document filled in.
+
+In a rule in your config, set `format: "html"` and write the message as HTML:
+
+```ts title="dyrected.config.ts"
+notify: [
+  {
+    name: "Booking approved",
+    collection: "bookings",
+    on: "update",
+    when: "doc.status == 'approved' && previous.status != 'approved'",
+    channel: "email",
+    to: "{{ doc.email }}",
+    subject: "Your booking is approved",
+    format: "html",
+    body: "<p>Hi <strong>{{ doc.name }}</strong>, your booking is <u>approved</u>.</p>",
+  },
+],
+```
+
+Two things keep this safe. A value from a document is escaped before it goes in, so a name that contains `<script>` shows as text and never runs. And the finished message is cleaned down to the tags an email keeps: paragraphs, line breaks, bold, italic, underline, strike-through, lists, headings, quotes and links to `http`, `https` or `mailto`. Everything else is removed. Each email is sent with a plain-text copy, for mail apps that do not show HTML.
+
+Only email can send HTML. A rule on another channel with `format: "html"` is refused with a clear message. If you switch a rule from email to Slack in the admin, your words are kept and the formatting is removed.
+
 
 The form only asks for what the channel you pick needs. Email and Telegram ask who to send to, and email also asks for a subject. WhatsApp asks for a phone number and has no subject. Slack and webhook rules have nobody to address, because their messages go to the channel's own URL, so the form shows which channel the message goes through and skips **To**. A webhook rule has no subject either. The **Send by** list shows only channels that are ready to send, so you cannot pick one that would fail. If none is ready yet, the form says so and links to the Channels tab.
 
@@ -45149,6 +45176,7 @@ You will see an input, three radio-style choices, a select, a switch and a butto
 |---|---|---|
 | One line of text | `Input` | Takes every normal `<input>` prop. `size="sm"` makes it shorter. |
 | Several lines of text | `Textarea` | Takes every normal `<textarea>` prop. |
+| Formatted text (bold, lists, links) | `RichTextEditor` | `value` and `onChange` carry HTML. `features` limits the toolbar, for example `["bold", "underline", "link"]`. Pass `insertRef` to add text at the cursor from your own button. |
 | A label for a field | `Label` | Pass `htmlFor` with the field's `id`. |
 | A few choices, all visible | `RadioOptions` | Best for about five choices or fewer. Each can have a `description`. |
 | Many choices, or a long list | `SelectInput` | Takes the choices as an `options` list. |

@@ -1,4 +1,5 @@
 import { evaluateJexlSync, getJexlSyntaxError } from "@dyrected/core";
+import { htmlToText, sanitizeEmailHtml } from "./html.js";
 import { lengthProblem, recipientProblem } from "./recipients.js";
 import { invalidPlaceholders, renderTemplate } from "./template.js";
 import type { Channel } from "./types.js";
@@ -36,7 +37,15 @@ export interface NotificationRule {
   subject?: string;
   /** The message, as a template. */
   body: string;
+  /**
+   * `"html"` writes the message in basic HTML (bold, italic, underline, links, lists and paragraphs), which only
+   * email can show. Placeholders are filled with escaped text, so a value from a form can never add tags.
+   * Defaults to `"text"`.
+   */
+  format?: MessageFormat;
 }
+
+export type MessageFormat = "text" | "html";
 
 /** What a rule sees when it runs. */
 export interface RuleContext {
@@ -49,9 +58,9 @@ export interface RuleContext {
 
 export type RuleOutcome =
   | { status: "skip" }
-  | { status: "message"; channel: Channel; destination?: string; to: string; subject?: string; body: string }
+  | { status: "message"; channel: Channel; destination?: string; to: string; subject?: string; body: string; format?: MessageFormat }
   /** The rule matched but could not make a usable message. The reason is kept so it shows in the log. */
-  | { status: "error"; error: string; channel: Channel; destination?: string; to: string; subject?: string; body: string };
+  | { status: "error"; error: string; channel: Channel; destination?: string; to: string; subject?: string; body: string; format?: MessageFormat };
 
 /** The events a rule reacts to, as a list. */
 export function eventsOf(rule: Pick<NotificationRule, "on">): RuleEvent[] {
@@ -70,10 +79,11 @@ export function runRule(rule: NotificationRule, context: RuleContext): RuleOutco
 
   const to = renderTemplate(rule.to, scope).trim();
   const subject = rule.subject ? renderTemplate(rule.subject, scope) : undefined;
-  const body = renderTemplate(rule.body, scope);
-  const made = { channel: rule.channel, ...(rule.destination ? { destination: rule.destination } : {}), to, ...(subject ? { subject } : {}), body };
+  const html = rule.format === "html" && rule.channel === "email";
+  const body = html ? sanitizeEmailHtml(renderTemplate(rule.body, scope, { escape: true })) : renderTemplate(rule.body, scope);
+  const made = { channel: rule.channel, ...(rule.destination ? { destination: rule.destination } : {}), to, ...(subject ? { subject } : {}), body, ...(html ? { format: "html" as const } : {}) };
 
-  if (!body.trim()) return { status: "error", error: "The message came out empty.", ...made };
+  if (!(html ? htmlToText(body) : body).trim()) return { status: "error", error: "The message came out empty.", ...made };
   const problem = recipientProblem(rule.channel, to) ?? lengthProblem(rule.channel, subject, body);
   if (problem) return { status: "error", error: to ? problem : `The recipient is empty. ${problem}`, ...made };
   return { status: "message", ...made };
@@ -106,6 +116,8 @@ export function ruleProblems(rule: NotificationRule, known: { collections: strin
   }
   if (!rule.to?.trim()) problems.push("It needs a recipient (`to`).");
   if (!rule.body?.trim()) problems.push("It needs a message (`body`).");
+  if (rule.format !== undefined && rule.format !== "text" && rule.format !== "html") problems.push('"format" must be "text" or "html".');
+  if (rule.format === "html" && rule.channel !== "email") problems.push("Only email can send HTML. Use format \"text\" for other channels.");
   for (const [field, value] of [["to", rule.to], ["subject", rule.subject], ["body", rule.body]] as const) {
     const bad = value ? invalidPlaceholders(value) : [];
     if (bad.length > 0) problems.push(`"${field}" has placeholders that are not a plain path: ${bad.map((path) => `{{ ${path} }}`).join(", ")}.`);

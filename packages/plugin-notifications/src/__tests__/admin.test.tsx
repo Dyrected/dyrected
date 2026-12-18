@@ -48,6 +48,11 @@ vi.mock("@dyrected/react", async () => {
     useAccess: () => ({ can: (operation: string, collection: string) => allowed(operation, collection) }),
     Input: plain("input", ["size"]),
     Textarea: plain("textarea"),
+    // The real editor is TipTap. Here it is a textarea holding the HTML, which is all these tests need from it.
+    RichTextEditor: ({ value, onChange, insertRef }: { value: string; onChange: (html: string) => void; insertRef?: { current: ((text: string) => void) | null } }) => {
+      if (insertRef) insertRef.current = (text: string) => onChange(value + text);
+      return h("textarea", { "aria-label": "Message editor", value, onChange: (event: { target: { value: string } }) => onChange(event.target.value) });
+    },
     Label: plain("label"),
     Button: plain("button", ["variant", "size"]),
     Switch: ({ checked, onCheckedChange, ...rest }: { checked: boolean; onCheckedChange: (next: boolean) => void }) =>
@@ -354,10 +359,10 @@ describe("the Rules tab", () => {
     await openCustomRule();
 
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Order confirmation" } });
-    fireEvent.change(screen.getByLabelText("To"), { target: { value: "{{ doc.email }}" } });
-    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Order is {{ doc.status }}" } });
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "{{ doc.email }}" } });
+    fireEvent.change(screen.getByLabelText("Message editor"), { target: { value: "Order is {{ doc.status }}" } });
     const preview = screen.getByLabelText("Preview");
-    await waitFor(() => expect(preview.textContent).toContain("To: ada@example.com"));
+    await waitFor(() => expect(preview.textContent).toContain("ada@example.com"));
     expect(preview.textContent).toContain("Order is paid");
 
     fireEvent.click(screen.getByText("Save rule"));
@@ -375,14 +380,14 @@ describe("the Rules tab", () => {
     render(<NotificationsCenter />);
     await openTab("Rules");
     await openCustomRule();
-    pick("Updated");
-    expect(screen.getByText(/send once, when it changes/i)).toBeTruthy();
-    pick(/When a field has a value/);
-    pick("status");
-    fireEvent.change(screen.getByLabelText("Is"), { target: { value: "paid" } });
+    pick("Changed");
+    expect(screen.getByText(/once, when something changes/i)).toBeTruthy();
+    pick(/Only when a field has a certain value/);
+    pick("Status");
+    fireEvent.change(screen.getByLabelText("Has the value"), { target: { value: "paid" } });
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Paid" } });
-    fireEvent.change(screen.getByLabelText("To"), { target: { value: "x@y.co" } });
-    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "hi" } });
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "x@y.co" } });
+    fireEvent.change(screen.getByLabelText("Message editor"), { target: { value: "hi" } });
     expect(screen.getByLabelText("Preview").textContent).toContain("doc.status == 'paid' && previous.status != 'paid'");
     fireEvent.click(screen.getByText("Save rule"));
     await waitFor(() => expect(client.create).toHaveBeenCalledWith("notifications_rules", expect.objectContaining({ when: "doc.status == 'paid' && previous.status != 'paid'" })));
@@ -393,8 +398,8 @@ describe("the Rules tab", () => {
     render(<NotificationsCenter />);
     await openTab("Rules");
     fireEvent.click(await screen.findByLabelText("Edit Order paid"));
-    expect((screen.getByRole("radio", { name: /When a field has a value/ }) as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText("Is") as HTMLInputElement).value).toBe("paid");
+    expect((screen.getByRole("radio", { name: /Only when a field has a certain value/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText("Has the value") as HTMLInputElement).value).toBe("paid");
   });
 
   it("flags an unreadable condition, a placeholder that is not a field, and a channel that is not set up", async () => {
@@ -403,11 +408,11 @@ describe("the Rules tab", () => {
     await openTab("Rules");
     await openCustomRule();
 
-    pick(/When my condition is true/);
+    pick(/Only when my own condition is true/);
     fireEvent.change(screen.getByLabelText("Condition"), { target: { value: "doc.status ==" } });
     await waitFor(() => expect(screen.getByLabelText("Preview").textContent).toContain("The condition cannot be read"));
 
-    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hi {{ doc.nmae }}" } });
+    fireEvent.change(screen.getByLabelText("Message editor"), { target: { value: "Hi {{ doc.nmae }}" } });
     expect((await screen.findByText(/doc\.nmae is not a field of orders/)).textContent).toContain("would come out empty");
 
     expect(screen.queryByText(/is not set up yet/)).toBeNull();
@@ -418,7 +423,7 @@ describe("the Rules tab", () => {
     render(<NotificationsCenter />);
     await openTab("Rules");
     await openCustomRule();
-    const fields = () => ({ to: !!screen.queryByLabelText("To"), subject: !!screen.queryByLabelText(/Subject/) });
+    const fields = () => ({ to: !!screen.queryByLabelText(/^(To|Address)$/), subject: !!screen.queryByLabelText(/Subject/) });
 
     pick(/^Email/);
     expect(fields()).toEqual({ to: true, subject: true });
@@ -694,7 +699,7 @@ describe("what an everyday admin sees", () => {
     client = makeClient({ codeChannels: ["email"] });
     await start();
     expect(screen.getByText("Email me about something new")).toBeTruthy();
-    expect(screen.getByText("Email the customer when they have paid")).toBeTruthy();
+    expect(screen.getByText("Email someone when something changes")).toBeTruthy();
     expect(screen.getByText("Tell the team chat when something arrives")).toBeTruthy();
     expect((screen.getByLabelText("Set up: Email me about something new") as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByLabelText("Set up: Tell the team chat when something arrives") as HTMLButtonElement).disabled).toBe(true);
@@ -745,19 +750,47 @@ describe("what an everyday admin sees", () => {
     expect(client.create).not.toHaveBeenCalledWith("notifications_rules", expect.anything());
   });
 
-  it("emails the customer once they have paid, guessing the right fields", async () => {
+  it("emails someone when a field changes, guessing the field, the value and the address", async () => {
     client = makeClient({ codeChannels: ["email"], orders: [order] });
     await start();
-    fireEvent.click(screen.getByLabelText("Set up: Email the customer when they have paid"));
-    expect((screen.getByRole("radio", { name: "Customer email" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByLabelText("Set up: Email someone when something changes"));
+    expect((screen.getByRole("radio", { name: "Status" }) as HTMLInputElement).checked).toBe(true);
     expect((screen.getByRole("radio", { name: "Paid" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("radio", { name: /The address on the record/ }) as HTMLInputElement).checked).toBe(true);
+    // The preview is drawn as an email, with the formatting kept and the values filled in.
+    const mail = within(screen.getByLabelText("Preview")).getByRole("group", { name: "Email preview" });
+    await waitFor(() => expect(mail.textContent).toContain("ada@example.com"));
+    expect(mail.querySelector(".ntf-mail-body strong")?.textContent).toBe("Paid");
     fireEvent.click(screen.getByRole("button", { name: "Turn it on" }));
     await waitFor(() =>
       expect(client.create).toHaveBeenCalledWith(
         "notifications_rules",
-        expect.objectContaining({ on: "update", to: "{{ doc.email }}", when: "doc.status == 'paid' && previous.status != 'paid'" }),
+        expect.objectContaining({ on: "update", to: "{{ doc.email }}", format: "html", when: "doc.status == 'paid' && previous.status != 'paid'", name: "Email when status becomes paid" }),
       ),
     );
+  });
+
+  it("lets the person change the subject and the message before turning it on", async () => {
+    client = makeClient({ codeChannels: ["email"], orders: [order] });
+    await start();
+    fireEvent.click(screen.getByLabelText("Set up: Email someone when something changes"));
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Good news" } });
+    fireEvent.change(screen.getByLabelText("Message editor"), { target: { value: "<p>Thanks, <u>{{ doc.email }}</u></p>" } });
+    const mail = within(screen.getByLabelText("Preview")).getByRole("group", { name: "Email preview" });
+    await waitFor(() => expect(mail.textContent).toContain("Good news"));
+    expect(mail.querySelector("u")?.textContent).toBe("ada@example.com");
+    fireEvent.click(screen.getByRole("button", { name: "Turn it on" }));
+    await waitFor(() => expect(client.create).toHaveBeenCalledWith("notifications_rules", expect.objectContaining({ subject: "Good news", body: "<p>Thanks, <u>{{ doc.email }}</u></p>", format: "html" })));
+  });
+
+  it("does not let a value from a record add markup to the preview", async () => {
+    client = makeClient({ codeChannels: ["email"], orders: [{ id: "o2", email: "ada@example.com", status: "<img src=x onerror=alert(1)>" }] });
+    await start();
+    fireEvent.click(screen.getByLabelText("Set up: Email someone when something changes"));
+    fireEvent.change(screen.getByLabelText("Message editor"), { target: { value: "<p>{{ doc.status }}</p>" } });
+    const mail = within(screen.getByLabelText("Preview")).getByRole("group", { name: "Email preview" });
+    await waitFor(() => expect(mail.textContent).toContain("onerror"));
+    expect(mail.querySelector("img")).toBeNull();
   });
 
   it("tells the team chat, and only asks who to send to when the chat needs it", async () => {
@@ -778,7 +811,7 @@ describe("what an everyday admin sees", () => {
     fireEvent.click(screen.getByLabelText("Set up: Email me about something new"));
     fireEvent.change(screen.getByLabelText("Who should get the email?"), { target: { value: "me@shop.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Change more details" }));
-    expect((screen.getByLabelText("To") as HTMLInputElement).value).toBe("me@shop.com");
+    expect((screen.getByLabelText("Address") as HTMLInputElement).value).toBe("me@shop.com");
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Email me about a new Order");
   });
 

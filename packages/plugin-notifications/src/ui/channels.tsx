@@ -102,7 +102,7 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
 
   return (
     <form onSubmit={save} aria-label={name || CHANNEL_LABELS[channel]} style={{ padding: "4px 0 8px" }}>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+      <div className="ntf-row">
         <Field id={`${id}-name`} label="Name" help={doc ? "Rules refer to a channel by its name, so it cannot be changed. Add a new channel to use a different one." : "How you will pick this channel in a rule, for example Orders webhook."}>
           <Input {...fieldProps(`${id}-name`, { help: true })} value={name} onChange={(event) => setName(event.target.value)} readOnly={!!doc} required autoFocus={!doc} />
         </Field>

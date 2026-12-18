@@ -40,6 +40,7 @@ export interface StoredRule {
   to: string;
   subject?: string;
   body: string;
+  format?: "text" | "html";
 }
 
 const trusted = { overrideAccess: true };
@@ -55,7 +56,7 @@ function table<T>(server: ServerClient, slug: string): Table<T> {
 /** The enabled rules an admin wrote, as plain rules the engine can run. */
 export async function loadStoredRules(server: ServerClient): Promise<NotificationRule[]> {
   const { docs } = await table<StoredRule>(server, RULES).find({ where: { enabled: { equals: true } }, limit: 500, depth: 0 }, trusted);
-  return docs.map(({ name, collection, on, when, channel, destination, to, subject, body }) => ({
+  return docs.map(({ name, collection, on, when, channel, destination, to, subject, body, format }) => ({
     name,
     collection,
     on,
@@ -65,6 +66,7 @@ export async function loadStoredRules(server: ServerClient): Promise<Notificatio
     ...(when ? { when } : {}),
     ...(destination ? { destination } : {}),
     ...(subject ? { subject } : {}),
+    ...(format === "html" ? { format } : {}),
   }));
 }
 

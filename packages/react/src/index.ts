@@ -68,6 +68,7 @@ export {
   RadioGroup,
   RadioGroupItem,
   RadioOptions,
+  RichTextEditor,
 } from '@dyrected/admin/public';
 export type {
   InputProps,
@@ -76,6 +77,7 @@ export type {
   SelectInputProps,
   SelectInputOption,
   RadioOptionsProps,
+  RichTextEditorProps,
   RadioOption,
   AdminThemePreference,
   ResolvedAdminTheme,
