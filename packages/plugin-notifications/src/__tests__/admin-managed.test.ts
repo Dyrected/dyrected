@@ -276,3 +276,26 @@ describe("what the Notifications page is told", () => {
     expect((await capabilities({})).guide).toBe(true);
   });
 });
+
+describe("who can connect channels", () => {
+  /** What a signed-in person may do with a collection, from the access rules the plugin set. */
+  async function accessOf(options: NotificationsOptions, slug: string) {
+    const { config } = await app(options);
+    return (config.collections as unknown as Array<{ slug: string; access: Record<string, unknown> }>).find((collection) => collection.slug === slug)!.access;
+  }
+
+  it("lets rule writers read channels but only developers change them, when channelsAccess is narrower", async () => {
+    const access = await accessOf({ manageAccess: "user != null", channelsAccess: "'developer' in user.roles" }, CHANNELS);
+    expect(access).toMatchObject({ read: "user != null", create: "'developer' in user.roles", update: "'developer' in user.roles", delete: "'developer' in user.roles" });
+  });
+
+  it("falls back to manageAccess, so nothing changes until a developer narrows it", async () => {
+    const access = await accessOf({ manageAccess: "'admin' in user.roles" }, CHANNELS);
+    expect(access).toMatchObject({ read: "'admin' in user.roles", create: "'admin' in user.roles" });
+  });
+
+  it("does not narrow who writes rules", async () => {
+    const access = await accessOf({ manageAccess: "user != null", channelsAccess: "'developer' in user.roles" }, "notifications_rules");
+    expect(access).toMatchObject({ create: "user != null", update: "user != null", delete: "user != null" });
+  });
+});

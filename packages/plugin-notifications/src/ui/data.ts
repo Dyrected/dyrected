@@ -18,6 +18,22 @@ export interface CodeChannelInfo {
   detail?: string;
 }
 
+/** A collection as the admin names it, so rules read "a new Booking" and not "bookings". */
+export interface CollectionInfo {
+  slug: string;
+  /** One of them, for example "Booking". */
+  label: string;
+  /** Several, for example "Bookings". */
+  plural: string;
+  fields: FieldInfo[];
+}
+
+/** "blog-posts" as "Blog posts", for a collection that gives no label. */
+const humanize = (slug: string): string => {
+  const words = slug.replace(/[-_]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 /** What the page knows about how the plugin is set up. */
 export interface Setup {
   /** Whether admins can write rules and set up channels here (`manageInAdmin`). */
@@ -28,9 +44,27 @@ export interface Setup {
   /** Whether to show the developer guide tab (`developerGuide`). */
   guide: boolean;
   /** Collections a rule can watch, with their fields for the template helper. */
-  collections: Array<{ slug: string; fields: FieldInfo[] }>;
+  collections: CollectionInfo[];
   /** Channels an admin saved. */
   stored: Doc[];
+}
+
+/** Reads a collection's labels and fields from its schema. */
+function collectionInfo(slug: string, schema: any): CollectionInfo {
+  const fields = ((schema?.fields ?? []) as Array<{ name?: string; type?: string; label?: unknown; options?: unknown }>).flatMap((field): FieldInfo[] => {
+    if (!field.name) return [];
+    const options = Array.isArray(field.options)
+      ? field.options.flatMap((option: unknown) => {
+          if (typeof option === "string") return [{ label: option, value: option }];
+          const entry = option as { label?: unknown; value?: unknown };
+          return typeof entry?.value === "string" ? [{ label: typeof entry.label === "string" ? entry.label : entry.value, value: entry.value }] : [];
+        })
+      : undefined;
+    return [{ name: field.name, type: field.type, ...(typeof field.label === "string" ? { label: field.label } : {}), ...(options ? { options } : {}) }];
+  });
+  const singular = typeof schema?.labels?.singular === "string" ? schema.labels.singular : undefined;
+  const plural = typeof schema?.labels?.plural === "string" ? schema.labels.plural : undefined;
+  return { slug, label: singular ?? humanize(slug), plural: plural ?? humanize(slug), fields };
 }
 
 export async function loadSetup(client: any): Promise<Setup> {
@@ -50,12 +84,7 @@ export async function loadSetup(client: any): Promise<Setup> {
     codeChannels: capabilities.codeChannels ?? [],
     canStoreSecrets: !!capabilities.canStoreSecrets,
     guide: capabilities.guide !== false,
-    collections: (capabilities.collections ?? []).map((slug) => ({
-      slug,
-      fields: ((all.find((collection) => collection.slug === slug)?.fields ?? []) as Array<{ name?: string; type?: string }>).flatMap((field) =>
-        field.name ? [{ name: field.name, type: field.type }] : [],
-      ),
-    })),
+    collections: (capabilities.collections ?? []).map((slug) => collectionInfo(slug, all.find((collection) => collection.slug === slug))),
     stored,
   };
 }

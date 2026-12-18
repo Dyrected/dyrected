@@ -245,7 +245,7 @@ notificationsPlugin({
           </Section>
           <Section title="Set up one channel">
             <p style={p}>
-              Each channel needs something different. Pick yours, add its line to <code>notificationsPlugin({"{ ... }"})</code>, and keep keys and tokens in environment variables. To send a first message, open the Delivery log tab and use Send a test message.
+              Each channel needs something different. Pick yours, add its line to <code>notificationsPlugin({"{ ... }"})</code>, and keep keys and tokens in environment variables. To send a first message, open the Activity tab and use Send a test message.
             </p>
             <ChannelGuides />
           </Section>
@@ -362,11 +362,12 @@ export const { GET, POST } = dyrectedNextCronHandler(config);`}</Code>
           <Section title="Choose what admins can do, and hide this guide">
             <Code label="Plugin switches" title="dyrected.config.ts">{`notificationsPlugin({
   manageInAdmin: false,           // keep every rule and channel in code
-  manageAccess: "'admin' in user.roles", // who may change rules and channels
+  manageAccess: "'admin' in user.roles",    // who may write rules
+  channelsAccess: "'developer' in user.roles", // who may connect channels (keys and tokens)
   developerGuide: false,          // hide this guide
 })`}</Code>
             <p style={p}>
-              Anyone who can change a channel can change where messages go, so narrow <code>manageAccess</code> in production. With <code>manageInAdmin: false</code> the page shows only the Delivery log.
+              Anyone who can change a channel can change where messages go. Give everyday admins <code>manageAccess</code> only, so they can add rules with the channels you connected, and keep <code>channelsAccess</code> for developers: people without it do not see the Channels or Developer guide tabs. With <code>manageInAdmin: false</code> the page shows only Activity.
             </p>
           </Section>
         </TabsContent>

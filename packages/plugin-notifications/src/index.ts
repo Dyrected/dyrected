@@ -91,6 +91,7 @@ const optionsSchema: PluginOptionField[] = [
   { name: "developerGuide", type: "boolean", label: "Show the developer guide tab" },
   { name: "encryptionKey", type: "text", label: "Encryption key", secret: true },
   { name: "manageAccess", type: "text", label: "Who can change rules and channels" },
+  { name: "channelsAccess", type: "text", label: "Who can connect channels" },
   { name: "maxAttempts", type: "number", label: "Attempts before failing" },
   { name: "access", type: "text", label: "Access rule" },
 ];
@@ -191,6 +192,8 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
   const signedIn = options.access ?? "user != null";
   const manage = options.manageAccess ?? signedIn;
+  // Connecting a channel means handling keys and tokens, so it can be narrower than writing rules.
+  const connect = options.channelsAccess ?? manage;
   const { channels: code, problems: codeChannelProblems } = codeChannelsOf(options);
   const codeChannels = [...new Set(code.map((entry) => entry.channel))];
 
@@ -364,7 +367,8 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
               ctx.addCollection({
                 slug: CHANNELS,
                 labels: { singular: "Channel", plural: "Channels" },
-                access: { read: manage, create: manage, update: manage, delete: manage },
+                // People who write rules can see which channels exist (secrets are masked), but only developers change them.
+                access: { read: manage, create: connect, update: connect, delete: connect },
                 admin: { hidden: true, useAsTitle: "name" },
                 hooks: {
                   beforeChange: [

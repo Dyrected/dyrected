@@ -7,6 +7,8 @@ configure({ asyncUtilTimeout: 5000 });
 
 const notify = { success: vi.fn(), error: vi.fn() };
 let client: ReturnType<typeof makeClient>;
+/** What the signed-in person may do with a collection. Developers can connect channels, and others cannot. */
+let allowed: (operation: string, collection: string) => boolean = () => true;
 
 // The admin's own components are plain elements here, so the tests drive the page the way a browser does.
 // (The real components are tested in the admin package.)
@@ -43,6 +45,7 @@ vi.mock("@dyrected/react", async () => {
   return {
     useAdminClient: () => client,
     useAdminNotify: () => notify,
+    useAccess: () => ({ can: (operation: string, collection: string) => allowed(operation, collection) }),
     Input: plain("input", ["size"]),
     Textarea: plain("textarea"),
     Label: plain("label"),
@@ -87,7 +90,7 @@ function makeClient(seed: Seed = {}) {
       ...(managed
         ? [
             { slug: "notifications_channels", fields: [{ name: "capabilities", defaultValue: { codeChannels: codeChannels.map((entry) => (typeof entry === "string" ? { channel: entry, name: entry[0]!.toUpperCase() + entry.slice(1) } : entry)), canStoreSecrets, guide, collections: ["orders"] } }] },
-            { slug: "orders", fields: [{ name: "email" }, { name: "status" }] },
+            { slug: "orders", labels: { singular: "Order", plural: "Orders" }, fields: [{ name: "email", type: "email", label: "Customer email" }, { name: "status", type: "select", label: "Status", options: [{ label: "Waiting", value: "pending" }, { label: "Paid", value: "paid" }] }] },
           ]
         : []),
     ],
@@ -107,6 +110,7 @@ function makeClient(seed: Seed = {}) {
 }
 
 beforeEach(() => {
+  allowed = () => true;
   window.history.replaceState(null, "", "/");
   notify.success.mockReset();
   notify.error.mockReset();
@@ -123,10 +127,10 @@ const openTab = async (name: string) => {
 describe("the Notifications page", () => {
   it("starts on the delivery log, and keeps the chosen tab in the address", async () => {
     render(<NotificationsCenter />);
-    expect(await screen.findByText("Delivery log", { selector: "h2" })).toBeTruthy();
+    expect(await screen.findByText("Activity", { selector: "h2" })).toBeTruthy();
     await openTab("Rules");
     expect(window.location.search).toBe("?tab=rules");
-    fireEvent.click(tab("Delivery log"));
+    fireEvent.click(tab("Activity"));
     expect(window.location.search).toBe("");
   });
 
@@ -142,7 +146,7 @@ describe("the Notifications page", () => {
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
     expect(tab("Rules").getAttribute("aria-selected")).toBe("true");
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowLeft" });
-    expect(tab("Delivery log").getAttribute("aria-selected")).toBe("true");
+    expect(tab("Activity").getAttribute("aria-selected")).toBe("true");
   });
 
   it("guides a first run: no channel and no rule yet", async () => {
@@ -157,7 +161,7 @@ describe("the Notifications page", () => {
   it("shows only the log when the admin is not managing rules and channels", async () => {
     client = makeClient({ managed: false });
     render(<NotificationsCenter />);
-    await screen.findByText("Delivery log", { selector: "h2" });
+    await screen.findByText("Activity", { selector: "h2" });
     expect(screen.queryByRole("tab")).toBeNull();
   });
 
@@ -167,6 +171,12 @@ describe("the Notifications page", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Network down");
   });
 });
+
+/** Opens the full rule form: from the empty state, through "what should happen?", to "write your own". */
+async function openCustomRule() {
+  fireEvent.click(await screen.findByText("Add your first rule"));
+  fireEvent.click(screen.getByText("Write your own rule"));
+}
 
 /** Picks a radio button by what it says, the way a person would. */
 function pick(name: RegExp | string) {
@@ -236,7 +246,7 @@ describe("the delivery log", () => {
   it("points an empty log at the next step", async () => {
     render(<NotificationsCenter />);
     expect(await screen.findByText("Nothing has been sent yet")).toBeTruthy();
-    fireEvent.click(screen.getByText("Write a rule"));
+    fireEvent.click(screen.getByText("Add a rule"));
     expect(tab("Rules").getAttribute("aria-selected")).toBe("true");
   });
 });
@@ -341,7 +351,7 @@ describe("the Rules tab", () => {
     client = makeClient({ orders: [{ id: "o1", email: "ada@example.com", status: "paid" }] });
     render(<NotificationsCenter />);
     await openTab("Rules");
-    fireEvent.click(await screen.findByText("Write your first rule"));
+    await openCustomRule();
 
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Order confirmation" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "{{ doc.email }}" } });
@@ -364,7 +374,7 @@ describe("the Rules tab", () => {
     client = makeClient({ orders: [{ id: "o1", email: "ada@example.com", status: "paid" }] });
     render(<NotificationsCenter />);
     await openTab("Rules");
-    fireEvent.click(await screen.findByText("Write your first rule"));
+    await openCustomRule();
     pick("Updated");
     expect(screen.getByText(/send once, when it changes/i)).toBeTruthy();
     pick(/When a field has a value/);
@@ -391,7 +401,7 @@ describe("the Rules tab", () => {
     client = makeClient({ orders: [{ id: "o1", email: "ada@example.com" }] });
     render(<NotificationsCenter />);
     await openTab("Rules");
-    fireEvent.click(await screen.findByText("Write your first rule"));
+    await openCustomRule();
 
     pick(/When my condition is true/);
     fireEvent.change(screen.getByLabelText("Condition"), { target: { value: "doc.status ==" } });
@@ -407,7 +417,7 @@ describe("the Rules tab", () => {
     client = makeClient({ codeChannels: [{ channel: "email", name: "Email" }, { channel: "slack", name: "Slack" }, { channel: "whatsapp", name: "WhatsApp" }, { channel: "webhook", name: "Webhook" }] });
     render(<NotificationsCenter />);
     await openTab("Rules");
-    fireEvent.click(await screen.findByText("Write your first rule"));
+    await openCustomRule();
     const fields = () => ({ to: !!screen.queryByLabelText("To"), subject: !!screen.queryByLabelText(/Subject/) });
 
     pick(/^Email/);
@@ -435,15 +445,15 @@ describe("the Rules tab", () => {
   it("asks before throwing away edits", async () => {
     render(<NotificationsCenter />);
     await openTab("Rules");
-    fireEvent.click(await screen.findByText("Write your first rule"));
+    await openCustomRule();
     fireEvent.click(screen.getByText("Cancel"));
     expect(screen.queryByText("Discard your changes?")).toBeNull();
-    fireEvent.click(await screen.findByText("Write your first rule"));
+    await openCustomRule();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "x" } });
     fireEvent.click(screen.getByText("Cancel"));
     expect(screen.getByText("Discard your changes?")).toBeTruthy();
     fireEvent.click(screen.getByText("Discard"));
-    expect(await screen.findByText("Write your first rule")).toBeTruthy();
+    expect(await screen.findByText("Add your first rule")).toBeTruthy();
   });
 });
 
@@ -524,7 +534,7 @@ describe("more than one channel of a type", () => {
     client = makeClient({ channels: two, codeChannels: [] });
     render(<NotificationsCenter />);
     await openTab("Rules");
-    fireEvent.click(await screen.findByText("Write your first rule"));
+    await openCustomRule();
     const options = within(screen.getByRole("radiogroup", { name: "Send by" })).getAllByRole("radio").map((option) => (option as HTMLInputElement).value);
     expect(options.slice(0, 2)).toEqual(["webhook:Orders webhook", "webhook:Support webhook"]);
     pick(/Support webhook/);
@@ -570,7 +580,7 @@ describe("channels set in code", () => {
     client = makeClient({ codeChannels: code });
     render(<NotificationsCenter />);
     await openTab("Rules");
-    fireEvent.click(await screen.findByText("Write your first rule"));
+    await openCustomRule();
     const options = within(screen.getByRole("radiogroup", { name: "Send by" })).getAllByRole("radio").map((option) => (option as HTMLInputElement).value);
     expect(options).toEqual(["webhook:Orders webhook", "webhook:Support webhook"]);
   });
@@ -655,7 +665,7 @@ describe("the developer guide", () => {
     render(<NotificationsCenter />);
     await screen.findByRole("tablist");
     expect(screen.queryByRole("tab", { name: /Developer guide/ })).toBeNull();
-    expect(tab("Delivery log").getAttribute("aria-selected")).toBe("true");
+    expect(tab("Activity").getAttribute("aria-selected")).toBe("true");
   });
 });
 
@@ -668,5 +678,115 @@ describe("code examples", () => {
     expect(block.querySelector(".ntf-tok-keyword, .ntf-tok-string")).toBeTruthy();
     expect(block.querySelector(".ntf-tok-string")?.textContent).toContain('"');
     expect(block.textContent).toContain('collection: "orders"');
+  });
+});
+
+
+describe("what an everyday admin sees", () => {
+  const order = { id: "o1", email: "ada@example.com", status: "paid" };
+  const start = async () => {
+    render(<NotificationsCenter />);
+    await openTab("Rules");
+    fireEvent.click(await screen.findByText("Add your first rule"));
+  };
+
+  it("offers three things people want, and turns off the ones that need a channel nobody connected", async () => {
+    client = makeClient({ codeChannels: ["email"] });
+    await start();
+    expect(screen.getByText("Email me about something new")).toBeTruthy();
+    expect(screen.getByText("Email the customer when they have paid")).toBeTruthy();
+    expect(screen.getByText("Tell the team chat when something arrives")).toBeTruthy();
+    expect((screen.getByLabelText("Set up: Email me about something new") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByLabelText("Set up: Tell the team chat when something arrives") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Connect it on the Channels tab/)).toBeTruthy();
+  });
+
+  it("says who to ask when the person cannot connect channels, and hides the developer's tabs", async () => {
+    allowed = (_operation, collection) => collection !== "notifications_channels";
+    client = makeClient({ codeChannels: ["email"] });
+    render(<NotificationsCenter />);
+    await screen.findByRole("tablist", { name: "Notifications" });
+    expect(screen.queryByRole("tab", { name: /Channels/ })).toBeNull();
+    expect(screen.queryByRole("tab", { name: /Developer guide/ })).toBeNull();
+    fireEvent.click(tab("Rules"));
+    fireEvent.click(await screen.findByText("Add your first rule"));
+    expect(screen.getByText(/Ask your developer to connect Slack, Telegram or WhatsApp first/)).toBeTruthy();
+    expect(screen.queryByText(/Connect it on the Channels tab/)).toBeNull();
+  });
+
+  it("emails me about something new: two answers, a preview, then it is on", async () => {
+    client = makeClient({ codeChannels: ["email"], orders: [order] });
+    await start();
+    fireEvent.click(screen.getByLabelText("Set up: Email me about something new"));
+    expect(screen.getByRole("button", { name: "Turn it on" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText("Add the email address to send to.")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Who should get the email?"), { target: { value: "me@shop.com" } });
+    await waitFor(() => expect(screen.getByLabelText("Preview").textContent).toContain("A new order was added."));
+    expect(screen.getByLabelText("Preview").textContent).toContain("Customer email: ada@example.com");
+
+    fireEvent.click(screen.getByRole("button", { name: "Turn it on" }));
+    await waitFor(() =>
+      expect(client.create).toHaveBeenCalledWith(
+        "notifications_rules",
+        expect.objectContaining({ collection: "orders", on: "create", channel: "email", to: "me@shop.com", subject: "New Order", when: "", name: "Email me about a new Order" }),
+      ),
+    );
+    expect(await screen.findByText("Rules", { selector: "h2" })).toBeTruthy();
+  });
+
+  it("sends me a test before anything is turned on", async () => {
+    client = makeClient({ codeChannels: ["email"], orders: [order] });
+    await start();
+    fireEvent.click(screen.getByLabelText("Set up: Email me about something new"));
+    fireEvent.change(screen.getByLabelText("Who should get the email?"), { target: { value: "me@shop.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send me a test" }));
+    await waitFor(() => expect(client.create).toHaveBeenCalledWith("notifications_messages", expect.objectContaining({ channel: "email", to: "me@shop.com", subject: "Test message" })));
+    expect(client.create).not.toHaveBeenCalledWith("notifications_rules", expect.anything());
+  });
+
+  it("emails the customer once they have paid, guessing the right fields", async () => {
+    client = makeClient({ codeChannels: ["email"], orders: [order] });
+    await start();
+    fireEvent.click(screen.getByLabelText("Set up: Email the customer when they have paid"));
+    expect((screen.getByRole("radio", { name: "Customer email" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("radio", { name: "Paid" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Turn it on" }));
+    await waitFor(() =>
+      expect(client.create).toHaveBeenCalledWith(
+        "notifications_rules",
+        expect.objectContaining({ on: "update", to: "{{ doc.email }}", when: "doc.status == 'paid' && previous.status != 'paid'" }),
+      ),
+    );
+  });
+
+  it("tells the team chat, and only asks who to send to when the chat needs it", async () => {
+    client = makeClient({ codeChannels: [{ channel: "slack", name: "Slack" }, { channel: "telegram", name: "Team bot" }], orders: [order] });
+    await start();
+    fireEvent.click(screen.getByLabelText("Set up: Tell the team chat when something arrives"));
+    pick(/^Slack/);
+    expect(screen.queryByLabelText("Who should it go to?")).toBeNull();
+    expect(screen.getByRole("button", { name: "Turn it on" }).hasAttribute("disabled")).toBe(false);
+    pick(/Team bot/);
+    expect(screen.getByLabelText("Who should it go to?")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Turn it on" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("opens the full form, filled in, for anything the questions did not cover", async () => {
+    client = makeClient({ codeChannels: ["email"], orders: [order] });
+    await start();
+    fireEvent.click(screen.getByLabelText("Set up: Email me about something new"));
+    fireEvent.change(screen.getByLabelText("Who should get the email?"), { target: { value: "me@shop.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Change more details" }));
+    expect((screen.getByLabelText("To") as HTMLInputElement).value).toBe("me@shop.com");
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Email me about a new Order");
+  });
+
+  it("explains a failure in plain words, and keeps the original for a developer", async () => {
+    client = makeClient({ messages: [{ id: "f", channel: "email", to: "ada@example.com", status: "failed", lastError: "Resend answered 401: bad key", createdAt: "2026-01-01T00:00:00Z" }] });
+    render(<NotificationsCenter />);
+    expect(await screen.findByText(/The service refused our login/)).toBeTruthy();
+    expect(screen.getByText("Technical details")).toBeTruthy();
+    expect(screen.getByText("Resend answered 401: bad key")).toBeTruthy();
   });
 });

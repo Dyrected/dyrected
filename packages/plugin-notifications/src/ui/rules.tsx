@@ -5,82 +5,15 @@ import { getJexlSyntaxError } from "@dyrected/core";
 import { runRule, type NotificationRule, type RuleEvent } from "../rules.js";
 import { templatePaths } from "../template.js";
 import type { Channel } from "../types.js";
-import { compileCondition, parseCondition, type ConditionDraft } from "./condition.js";
+import { compileCondition, type ConditionDraft } from "./condition.js";
+import { previewOf } from "./preview.js";
+import { RecipeForm, RecipePicker } from "./recipe-screens.js";
+import type { RecipeId } from "./recipes.js";
+import { blank, fromDoc, recipientOf, subjectOf, valuesOf, type Draft } from "./draft.js";
 import { RULES, destinationKey, isReady, messageOf, usableChannels, type Destination, type Doc, type Setup } from "./data.js";
 import { Badge, Button, CHANNEL_LABELS, CHANNELS_ORDER, Choice, EmptyState, Field, Input, Notice, RECIPIENT_HINTS, Switch, TAKES_RECIPIENT, TAKES_SUBJECT, Textarea, card, showsAsRadios, fieldProps, heading, helpText, theme } from "./kit.js";
 
 const EVENT_VERB: Record<RuleEvent, string> = { create: "created", update: "updated", delete: "deleted" };
-
-interface Draft {
-  id?: string;
-  name: string;
-  enabled: boolean;
-  collection: string;
-  on: RuleEvent;
-  condition: ConditionDraft;
-  channel: Channel;
-  /** Name of the saved channel to send through. Empty means the one set in code. */
-  destination: string;
-  to: string;
-  subject: string;
-  body: string;
-}
-
-const blank = (collection: string, through: Destination | undefined): Draft => ({
-  name: "",
-  enabled: true,
-  collection,
-  on: "create",
-  condition: { mode: "always" },
-  channel: through?.channel ?? "email",
-  destination: through?.destination ?? "",
-  to: "",
-  subject: "",
-  body: "",
-});
-
-function fromDoc(doc: Doc, setup: Setup): Draft {
-  // A rule saved before channels had names has no destination. Show the one it would use, so the select is never blank.
-  const options = usableChannels(setup);
-  const fallback = doc.destination ? undefined : options.find((entry) => entry.channel === doc.channel);
-  const fields = setup.collections.find((collection) => collection.slug === doc.collection)?.fields ?? [];
-  return {
-    id: doc.id,
-    name: doc.name,
-    enabled: doc.enabled !== false,
-    collection: doc.collection,
-    on: doc.on,
-    condition: parseCondition(doc.when ?? "", doc.on, fields),
-    channel: doc.channel,
-    destination: doc.destination ?? fallback?.destination ?? "",
-    to: doc.to,
-    subject: doc.subject ?? "",
-    body: doc.body,
-  };
-}
-
-/** Who the message is addressed to. Slack and webhook messages have nobody to address, so the channel's name stands in. */
-function recipientOf(draft: Draft): string {
-  return TAKES_RECIPIENT[draft.channel] ? draft.to.trim() : draft.destination || CHANNEL_LABELS[draft.channel];
-}
-
-const subjectOf = (draft: Draft): string => (TAKES_SUBJECT[draft.channel] ? draft.subject : "");
-
-type Preview = { tone: "good" | "warn" | "bad"; title: string; text?: string };
-
-/** What the rule would do for a real document, so a mistake shows before anything is sent. */
-function previewOf(draft: Draft, expression: string, sample: Doc | undefined): Preview {
-  const syntax = expression ? getJexlSyntaxError(expression) : undefined;
-  if (syntax) return { tone: "bad", title: "The condition cannot be read", text: syntax };
-  if (!sample) return { tone: "warn", title: `No ${draft.collection} document to try this on yet`, text: "Create one and the preview appears here." };
-  const rule: NotificationRule = { name: draft.name || "Preview", collection: draft.collection, on: draft.on, channel: draft.channel, to: recipientOf(draft), body: draft.body, ...(expression ? { when: expression } : {}), ...(subjectOf(draft) ? { subject: subjectOf(draft) } : {}) };
-  // The preview shows how the text fills in. For an update there is no earlier version to compare with, so it treats the document as unchanged-from-before only for the text.
-  const outcome = runRule({ ...rule, when: undefined }, { collection: draft.collection, event: draft.on, doc: sample, previous: sample });
-  if (outcome.status === "error") return { tone: "bad", title: "This would not send", text: outcome.error };
-  if (outcome.status === "skip") return { tone: "warn", title: "Nothing to preview" };
-  const header = `${TAKES_RECIPIENT[draft.channel] ? "To" : "Through"}: ${outcome.to}${outcome.subject ? `\nSubject: ${outcome.subject}` : ""}`;
-  return { tone: "good", title: `For your latest ${draft.collection} document`, text: `${header}\n\n${outcome.body}` };
-}
 
 function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { setup: Setup; channelsReady: Destination[]; initial: Draft; onClose: (saved: boolean) => void; onGoToChannels: () => void }) {
   const client = useAdminClient() as any;
@@ -145,9 +78,8 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
     event.preventDefault();
     setSaving(true);
     setProblem("");
-    const { id, condition: _condition, ...rest } = draft;
-    // Fields a channel does not use are not saved, so switching channels leaves nothing stale behind.
-    const values = { ...rest, to: recipientOf(draft), subject: subjectOf(draft), when: expression };
+    const { id } = draft;
+    const values = valuesOf(draft, fields);
     try {
       if (id) await client.update(RULES, id, values);
       else await client.create(RULES, values);
@@ -169,7 +101,7 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
     { value: "becomes", label: "When a field has a value", description: fields.length === 0 ? "This collection has no fields to check." : "For example, when status is paid.", disabled: fields.length === 0 },
     { value: "custom", label: "When my condition is true", description: "Write it like an access rule." },
   ];
-  const collectionChoices = setup.collections.map((collection) => ({ value: collection.slug, label: collection.slug }));
+  const collectionChoices = setup.collections.map((collection) => ({ value: collection.slug, label: collection.plural }));
   const channelChoices = options.map((option) => ({ value: option.key, label: option.label, description: option.ready ? undefined : "Not set up, so it cannot send" }));
   const step: CSSProperties = { border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 16 };
   const stepTitle: CSSProperties = { ...heading, padding: 0, marginBottom: 12 };
@@ -303,11 +235,13 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
   );
 }
 
-export function RulesTab({ setup, channelsReady, onGoToChannels }: { setup: Setup; channelsReady: Destination[]; onGoToChannels: () => void }) {
+export function RulesTab({ setup, channelsReady, canConnect, onGoToChannels }: { setup: Setup; channelsReady: Destination[]; /** Whether this person may connect channels, which decides what a missing one says. */ canConnect: boolean; onGoToChannels: () => void }) {
   const client = useAdminClient() as any;
   const notify = useAdminNotify();
   const [rules, setRules] = useState<Doc[] | undefined>();
   const [editing, setEditing] = useState<Draft | undefined>();
+  /** The first screens of a new rule: choosing what should happen, then answering a few questions. */
+  const [flow, setFlow] = useState<{ step: "pick" } | { step: "recipe"; id: RecipeId } | undefined>();
   const [reload, setReload] = useState(0);
   const [failed, setFailed] = useState("");
   const [confirming, setConfirming] = useState<string | undefined>();
@@ -366,11 +300,44 @@ export function RulesTab({ setup, channelsReady, onGoToChannels }: { setup: Setu
       />
     );
   }
+  const first = setup.collections[0]?.slug;
+  if (flow?.step === "pick") {
+    return (
+      <RecipePicker
+        channels={channelsReady}
+        canConnect={canConnect}
+        onGoToChannels={onGoToChannels}
+        onCancel={() => setFlow(undefined)}
+        onPick={(id) => setFlow({ step: "recipe", id })}
+        onCustom={() => {
+          setFlow(undefined);
+          if (first) setEditing(blank(first, channelsReady[0]));
+        }}
+      />
+    );
+  }
+  if (flow?.step === "recipe") {
+    return (
+      <RecipeForm
+        id={flow.id}
+        setup={setup}
+        channels={channelsReady}
+        onBack={() => setFlow({ step: "pick" })}
+        onDone={() => {
+          setFlow(undefined);
+          setReload((count) => count + 1);
+        }}
+        onCustomize={(draft) => {
+          setFlow(undefined);
+          setEditing(draft);
+        }}
+      />
+    );
+  }
   if (failed && !rules) return <Notice tone="bad">Could not load rules: {failed}</Notice>;
   if (!rules) return <p role="status" style={helpText}>Loading rules…</p>;
 
-  const first = setup.collections[0]?.slug;
-  const start = () => first && setEditing(blank(first, channelsReady[0]));
+  const start = () => first && setFlow({ step: "pick" });
 
   return (
     <section style={card} aria-labelledby="ntf-rules-title">
@@ -383,7 +350,7 @@ export function RulesTab({ setup, channelsReady, onGoToChannels }: { setup: Setu
         </div>
         {rules.length > 0 && (
           <Button variant="primary" disabled={!first} onClick={start}>
-            New rule
+            Add a rule
           </Button>
         )}
       </div>
@@ -393,11 +360,11 @@ export function RulesTab({ setup, channelsReady, onGoToChannels }: { setup: Setu
           title="No rules yet"
           action={
             <Button variant="primary" disabled={!first} onClick={start}>
-              Write your first rule
+              Add your first rule
             </Button>
           }
         >
-          For example, email a customer when their order is marked paid, or post to Slack when a comment arrives. It takes about a minute.
+          For example, email a customer when their order is paid, or tell your team chat when a new message arrives. Pick one and answer a couple of questions.
         </EmptyState>
       ) : (
         <ul style={{ listStyle: "none", margin: "12px 0 0", padding: 0 }}>
@@ -410,7 +377,7 @@ export function RulesTab({ setup, channelsReady, onGoToChannels }: { setup: Setu
                   {!isReady(channelsReady, rule.channel, rule.destination) && <Badge tone="warn">{rule.destination || CHANNEL_LABELS[rule.channel as Channel]} not set up</Badge>}
                 </div>
                 <div style={helpText}>
-                  When a <code>{rule.collection}</code> is {EVENT_VERB[rule.on as RuleEvent] ?? rule.on}
+                  When a {(setup.collections.find((entry) => entry.slug === rule.collection)?.label ?? rule.collection).toLowerCase()} is {EVENT_VERB[rule.on as RuleEvent] ?? rule.on}
                   {rule.when ? ", and the condition holds" : ""}, send {rule.destination || CHANNEL_LABELS[rule.channel as Channel] || rule.channel} to {rule.to}.
                 </div>
               </div>

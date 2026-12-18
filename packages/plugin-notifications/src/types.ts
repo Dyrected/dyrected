@@ -151,6 +151,13 @@ export interface NotificationsOptions extends PluginBaseOptions {
    */
   manageAccess?: string;
   /**
+   * Who may connect, change and remove channels, and see the Developer guide. Defaults to `manageAccess`.
+   * Channels hold the keys and tokens messages are sent with, so they are a developer's job. Give everyday
+   * admins `manageAccess` only, and they can write rules with the channels you connected but cannot change
+   * them. For example `"'developer' in user.roles"`.
+   */
+  channelsAccess?: string;
+  /**
    * How many times a message is tried before it is marked `failed`. A failed message can be retried
    * from the admin.
    * @default 5

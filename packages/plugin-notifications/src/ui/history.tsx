@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { useAdminClient, useAdminNotify } from "@dyrected/react";
 import type { Channel, MessageStatus, NotificationMessage } from "../types.js";
 import { MESSAGES, messageOf, type Destination } from "./data.js";
+import { explainFailure } from "./explain.js";
 import { Badge, Button, CHANNEL_LABELS, EmptyState, Choice, Field, Input, Notice, RECIPIENT_HINTS, STATUS_LABEL, STATUS_TONE, TAKES_RECIPIENT, Time, card, showsAsRadios, fieldProps, heading, helpText, theme } from "./kit.js";
 
 const STATUSES: MessageStatus[] = ["failed", "pending", "sending", "sent"];
@@ -29,7 +30,16 @@ async function load(client: any, filter: Filter, limit: number): Promise<Loaded>
 /** A failed message's reason, or when it was sent, in a short line. Long reasons wrap rather than hide. */
 function detail(message: NotificationMessage) {
   if (message.lastError) {
-    return <span style={{ color: message.status === "failed" ? theme.danger : theme.mutedText }}>{message.lastError}</span>;
+    const { summary } = explainFailure(message.lastError);
+    return (
+      <div>
+        <span style={{ color: message.status === "failed" ? theme.danger : theme.mutedText }}>{summary}</span>
+        <details style={{ marginTop: 4 }}>
+          <summary style={{ ...helpText, cursor: "pointer", margin: 0 }}>Technical details</summary>
+          <p style={{ ...helpText, overflowWrap: "anywhere" }}>{message.lastError}</p>
+        </details>
+      </div>
+    );
   }
   if (message.status === "sent") return <Time iso={message.sentAt} />;
   return null;
@@ -94,7 +104,7 @@ function TestMessage({ channels, onDone }: { channels: Destination[]; onDone: ()
   );
 }
 
-export function HistoryTab({ channels, onGoTo }: { channels: Destination[]; onGoTo: (tab: "rules" | "channels") => void }) {
+export function HistoryTab({ channels, canConnect, onGoTo }: { channels: Destination[]; canConnect: boolean; onGoTo: (tab: "rules" | "channels") => void }) {
   const client = useAdminClient() as any;
   const notify = useAdminNotify();
   const [filter, setFilter] = useState<Filter>("all");
@@ -171,11 +181,11 @@ export function HistoryTab({ channels, onGoTo }: { channels: Destination[]; onGo
         <div style={{ display: "flex", gap: 12, justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
           <div>
             <h2 id="ntf-log-title" style={heading}>
-              Delivery log
+              Activity
             </h2>
-            <p style={helpText}>Every message your rules made, and what happened to it. Updates on its own.</p>
+            <p style={helpText}>Every message your rules sent, and what happened to it. Updates on its own.</p>
           </div>
-          <Button disabled={channels.length === 0 || testing} onClick={() => setTesting(true)} title={channels.length === 0 ? "Set up a channel first" : undefined}>
+          <Button disabled={channels.length === 0 || testing} onClick={() => setTesting(true)} title={channels.length === 0 ? "Nothing is connected to send through yet" : undefined}>
             Send a test message
           </Button>
         </div>
@@ -194,12 +204,12 @@ export function HistoryTab({ channels, onGoTo }: { channels: Destination[]; onGo
               title="Nothing has been sent yet"
               action={
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
-                  <Button variant="primary" onClick={() => onGoTo("rules")}>Write a rule</Button>
-                  {channels.length === 0 && <Button onClick={() => onGoTo("channels")}>Set up a channel</Button>}
+                  <Button variant="primary" onClick={() => onGoTo("rules")}>Add a rule</Button>
+                  {channels.length === 0 && canConnect && <Button onClick={() => onGoTo("channels")}>Connect a channel</Button>}
                 </div>
               }
             >
-              Messages appear here when a rule fires or you send a test message.
+              Messages appear here when a rule sends one, or when you send a test.{channels.length === 0 && !canConnect ? " Nothing is connected to send through yet, so ask your developer to connect email or a chat app first." : ""}
             </EmptyState>
           ) : (
             <EmptyState title="No messages match this filter" action={<Button onClick={() => setFilter("all")}>Show all</Button>} />
@@ -209,7 +219,7 @@ export function HistoryTab({ channels, onGoTo }: { channels: Destination[]; onGo
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, marginTop: 8 }}>
               <thead>
                 <tr>
-                  {["Status", "To", "Rule", "When", "Detail", ""].map((name) => (
+                  {["Status", "To", "Rule", "When", "What happened", ""].map((name) => (
                     <th key={name} scope="col" style={{ textAlign: "left", fontSize: 12, fontWeight: 600, color: theme.mutedText, padding: "8px 12px", borderBottom: `1px solid ${theme.border}` }}>
                       {name}
                     </th>

@@ -41865,6 +41865,15 @@ By the end of this page, saving a document in your app will send a message, and 
 
 `@dyrected/plugin-notifications` lets your content send messages. You write a **rule** such as "when an order is marked paid, email the customer". When that happens, the plugin builds the message from the document and puts it in an **outbox**. A background task delivers it, and the admin shows what happened to each one. If a delivery fails, the plugin tries again later and keeps the error so you can read it.
 
+## Who this is for
+
+Two people use this plugin, and the page is built for both.
+
+- **You, the developer,** set it up once. You connect the channels (email, Slack, a webhook) with their keys, and you decide who may change what.
+- **The people who run the site every day** use it for years. A shop owner, a coach or a community manager does not think about collections or webhooks. They think "when someone books, email me" and "when an order is paid, send a receipt". The **Rules** tab starts from three sentences like those, so they answer a couple of questions and it works.
+
+Keys and tokens stay with you. Give your editors `manageAccess` so they can write rules, and keep [`channelsAccess`](#choose-who-can-see-messages-and-change-rules) for developers, so the Channels and Developer guide tabs only appear for you.
+
 You will start with the **webhook** channel, which posts each message to a URL you control. It needs no outside account, so you can see the whole flow working in a few minutes. Email, WhatsApp, Slack and Telegram use the same steps, and you can switch to any of them afterwards. [Choose a channel](#choose-a-channel) helps you pick.
 
 <Steps>
@@ -42007,7 +42016,7 @@ On a long-lived Node server without Nuxt, or on serverless Nuxt, see [Background
 
 In the admin, open **Notifications** and press **Send a test message**. The channel is already `Webhook`, so type any label in **To** (for a webhook it is just a name for you, such as `my-receiver`) and press **Send test message**.
 
-The message appears in the **Delivery log**. Within a minute it changes from `pending` to `sent`, and your receiver terminal prints a signature and a JSON body. The page checks for updates every few seconds, so you can watch it change. That is the delivery loop working, and it is the same loop every rule uses.
+The message appears under **Activity**. Within a minute it changes from `pending` to `sent`, and your receiver terminal prints a signature and a JSON body. The page checks for updates every few seconds, so you can watch it change. That is the delivery loop working, and it is the same loop every rule uses.
 
 If it stays `pending`, the sender is not running, so go back to the previous step. If it says `failed`, the **Detail** column says what the receiver answered.
 
@@ -42016,14 +42025,14 @@ If it stays `pending`, the sender is not running, so go back to the previous ste
 
 ### Send a message when something changes
 
-A test message proves the channel works. Rules are what make the plugin useful, because they send messages for you. Open the **Rules** tab, press **Write your first rule**, and fill in:
+A test message proves the channel works. Rules are what make the plugin useful, because they send messages for you. Open the **Rules** tab and press **Add your first rule**. You are asked what should happen, and your first rule is not one of the three ready-made ones, so choose **Write your own rule**. Fill in:
 
 - **Name:** `New comment`.
-- **Watch:** a collection in your app, such as `article-comments`, and **When one is** `created`.
-- **Send by:** `Webhook`, with `comments` in **To**.
+- **Watch:** a collection in your app, such as Article comments, and **When a document is** `Created`.
+- **Send by:** `Webhook`. A webhook goes to the URL you connected, so the form does not ask who to send it to.
 - **Message:** `Comment by {{ doc.authorName }}: {{ doc.comment }}`. The buttons under the box insert a field of the collection where your cursor is.
 
-The preview beside the form shows what this would send for your latest document, so you can fix a typo in a field name before saving. Press **Save rule**, then create a document in that collection. A message appears in the **Delivery log** with the rule's name beside it, and your receiver prints it a minute later. [Write rules](#write-rules) has everything a rule can do.
+The preview beside the form shows what this would send for your latest document, so you can fix a typo in a field name before saving. Press **Save rule**, then create a document in that collection. A message appears under **Activity** with the rule's name beside it, and your receiver prints it a minute later. [Write rules](#write-rules) has everything a rule can do.
 
 
 
@@ -42034,10 +42043,12 @@ The preview beside the form shows what this would send for your latest document,
 
 The **Notifications** page is the one place to work with messages. It has four tabs:
 
-- **Delivery log** shows the latest messages with their status, the rule that made each one, when, and the reason when one failed, with a **Retry** button. Filter by Failed, Waiting or Sent. **Send a test message** checks a channel before you rely on it.
-- **Rules** is where you write, switch off and delete the rules that send messages. A rule is three short steps: when to send, where it goes, and what it says.
-- **Channels** is where you set up email, WhatsApp, Slack, Telegram and webhook. You can add several of one type, such as one webhook for orders and one for support.
-- **Developer guide** explains how to use the plugin from code, using your own collection and channel names. It is split into sections (Start, Set up channels, Rules and code, Receiving webhooks, Delivery and settings), with one tab per channel, so you only see one topic at a time. Hide it with `developerGuide: false` when the page is for editors only.
+- **Activity** shows the latest messages with their status, the rule that made each one, when, and what happened when one failed, in plain words with the original error under **Technical details**, and a **Retry** button. Filter by Failed, Waiting or Sent. **Send a test message** checks a channel before you rely on it.
+- **Rules** is where you add, switch off and delete the rules that send messages. **Add a rule** offers three ready-made rules, each a couple of questions: **Email me about something new**, **Email the customer when they have paid**, and **Tell the team chat when something arrives**. A recipe that needs a channel nobody connected is greyed out, and says who to ask. **Write your own rule** opens the full form: when to send, where it goes, and what it says.
+- **Channels** (developers only) is where you set up email, WhatsApp, Slack, Telegram and webhook. You can add several of one type, such as one webhook for orders and one for support.
+- **Developer guide** (developers only) explains how to use the plugin from code, using your own collection and channel names. It is split into sections (Start, Set up channels, Rules and code, Receiving webhooks, Delivery and settings), with one tab per channel, so you only see one topic at a time. Hide it with `developerGuide: false` when the page is for editors only.
+
+
 
 The first time you open the page with no channel and no rule, a short **Get started** panel walks you through the three steps. The tab you are on is kept in the address (`?tab=rules`), so you can link a teammate straight to it.
 
@@ -42396,17 +42407,20 @@ notificationsPlugin({
 
 ## Choose who can see messages and change rules
 
-By default, anyone signed in to your admin can read, create, change and delete messages, and can also change rules and channels. Narrow that with two access rules. `access` covers the messages, and `manageAccess` covers rules and channels. This limits both to people with the `admin` role:
+By default, anyone signed in to your admin can read, create, change and delete messages, and can also change rules and channels. Narrow that with three access rules. `access` covers the messages, `manageAccess` covers writing rules, and `channelsAccess` covers connecting channels and the Developer guide. A common setup lets editors write rules and keeps channels for developers:
 
 ```ts
 notificationsPlugin({
   webhook: { url: "https://hooks.example.com/in" },
-  access: "'admin' in user.roles",
-  manageAccess: "'admin' in user.roles",
+  access: "'admin' in user.roles || 'editor' in user.roles",
+  manageAccess: "'admin' in user.roles || 'editor' in user.roles",
+  channelsAccess: "'developer' in user.roles",
 });
 ```
 
-For production, set `manageAccess`. Someone who can change a channel can send your messages somewhere else.
+People who can write rules but not change channels still see which channels are connected, and can pick them. The keys stay hidden, and the Channels and Developer guide tabs do not appear for them. `channelsAccess` defaults to `manageAccess`, so nothing changes until you set it.
+
+For production, set `manageAccess` and `channelsAccess`. Someone who can change a channel can send your messages somewhere else.
 
 
 
@@ -42454,7 +42468,8 @@ Each channel option takes one object, or a list of objects when you have more th
 | `developerGuide` | `boolean` | Shows the Developer guide tab on the Notifications page. Defaults to `true`. |
 | `manageInAdmin` | `boolean` | Lets admins write rules and set up channels on the Notifications page. Defaults to `true`. |
 | `encryptionKey` | `string` or `secretRef` | Protects secrets saved from the admin. At least 32 random characters. |
-| `manageAccess` | `string` | Access rule for who can change rules and channels. Defaults to the `access` rule. |
+| `manageAccess` | `string` | Access rule for who can write rules. Defaults to the `access` rule. |
+| `channelsAccess` | `string` | Access rule for who can connect, change and remove channels, and see the Developer guide. Defaults to `manageAccess`. |
 | `maxAttempts` | `number` | Tries before a message is marked `failed`. Defaults to `5`. |
 | `access` | `string` | Access rule for who can see and create messages. Defaults to any signed-in user. |
 | `precedence` | `"app"` or `"plugin"` | Who wins a clash. Defaults to `"app"`. |

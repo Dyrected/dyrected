@@ -13,6 +13,10 @@ export type ConditionDraft =
 export interface FieldInfo {
   name: string;
   type?: string;
+  /** What the admin calls the field, when the collection gives it a label. */
+  label?: string;
+  /** The choices of a select or radio field. */
+  options?: Array<{ label: string; value: string }>;
 }
 
 /** Writes a value the way an expression needs it: numbers and booleans bare, anything else quoted. */

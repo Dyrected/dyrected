@@ -180,7 +180,7 @@ describe("plugin contract", () => {
 
   it("can be created with no options, so tools can read its settings", () => {
     const plugin = notificationsPlugin();
-    expect(plugin.optionsSchema?.map((field) => field.name)).toEqual(["email", "whatsapp", "slack", "telegram", "webhook", "manageInAdmin", "developerGuide", "encryptionKey", "manageAccess", "maxAttempts", "access"]);
+    expect(plugin.optionsSchema?.map((field) => field.name)).toEqual(["email", "whatsapp", "slack", "telegram", "webhook", "manageInAdmin", "developerGuide", "encryptionKey", "manageAccess", "channelsAccess", "maxAttempts", "access"]);
     expect(plugin.adminEntry).toBe("@dyrected/plugin-notifications/admin");
   });
 
