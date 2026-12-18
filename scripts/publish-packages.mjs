@@ -21,6 +21,17 @@ const isCI = Boolean(process.env.CI || process.env.GITHUB_ACTIONS);
 const useProvenance = !noProvenance && (forceProvenance || isCI);
 const provenanceFlag = useProvenance ? '--provenance ' : '';
 
+// Restrict the release to specific packages: --only plugin-notifications,@dyrected/next
+// Accepts package names (@dyrected/next), directory names (next), or repeated --only flags.
+const onlyFilters = process.argv.flatMap((arg, i, all) =>
+  arg === '--only' && all[i + 1] ? all[i + 1].split(',') : []
+).map((value) => value.trim()).filter(Boolean);
+
+function matchesOnly(pkgName, dir) {
+  if (onlyFilters.length === 0) return true;
+  return onlyFilters.some((filter) => filter === pkgName || filter === path.basename(dir));
+}
+
 const packageDirs = fs.readdirSync(packagesDir, { withFileTypes: true })
   .filter(dirent => dirent.isDirectory())
   .map(dirent => path.join(packagesDir, dirent.name))
@@ -74,6 +85,8 @@ for (const dir of packageDirs) {
     continue;
   }
 
+  if (!matchesOnly(pkg.name, dir)) continue;
+
   // Skip already published packages
   if (await isAlreadyPublished(pkg.name, pkg.version)) {
     console.log(`⏩ [publish] Skipping ${pkg.name}@${pkg.version} (already published on registry)`);
@@ -92,8 +105,9 @@ for (const dir of packageDirs) {
       env: { ...process.env }
     });
   } catch (error) {
-    const errString = `${error.stdout || ''}\n${error.stderr || ''}\n${error.message || ''}`;
-    if (errString.includes('previously published') || errString.includes('cannot publish over')) {
+    // stdio is inherited, so the npm error text is not captured. Ask the registry instead:
+    // a 409/"previously published" failure means the version landed (e.g. a retry after a partial run).
+    if (await isAlreadyPublished(pkg.name, pkg.version)) {
       console.log(`⏩ [publish] Skipping ${pkg.name}@${pkg.version} (already published on registry)`);
       continue;
     }
