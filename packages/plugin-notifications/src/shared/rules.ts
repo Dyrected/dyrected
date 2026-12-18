@@ -1,4 +1,4 @@
-import { evaluateJexlSync, getJexlSyntaxError } from "@dyrected/core";
+import { evaluateJexlSync, getJexlSyntaxError } from "@dyrected/core/jexl";
 import { htmlToText, sanitizeEmailHtml } from "./html.js";
 import { lengthProblem, recipientProblem } from "./recipients.js";
 import { invalidPlaceholders, renderTemplate } from "./template.js";

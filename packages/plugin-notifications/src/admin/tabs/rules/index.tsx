@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useAdminClient, useAdminNotify } from "@dyrected/react";
-import { getJexlSyntaxError } from "@dyrected/core";
+import { getJexlSyntaxError } from "@dyrected/core/jexl";
 import { runRule, type NotificationRule, type RuleEvent } from "../../../shared/rules.js";
 import { templatePaths } from "../../../shared/template.js";
 import type { Channel } from "../../../shared/types.js";

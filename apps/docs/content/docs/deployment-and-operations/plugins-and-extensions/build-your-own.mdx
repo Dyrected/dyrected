@@ -222,7 +222,7 @@ Everything else is the same as the React version: the key starts with your plugi
 - **Write styles inline.** A `<style>` block is built into a separate CSS file, which the admin does not load. Use inline `style` with the admin's theme variables, such as `hsl(var(--card))`, as described in [Styling Custom Components](/docs/editor-experience/custom-components/styling). The admin's own components are React, so they are not available inside a Vue screen.
 
 If you test with Vitest, use version 3.2 or later. Earlier versions bring a Vite that cannot load `.vue` files with the current Vue plugin.
-{/* NEEDS-HUMAN-VERIFY: a generated Vue plugin was built, and its built admin entry was rendered inside React with the admin's real context and showed the Vue page. It has not been loaded in a running Nuxt app or Next.js app, and the peer dependency ranges have not been checked against published packages. */}
+{/* NEEDS-HUMAN-VERIFY: a generated Vue plugin was installed from node_modules into the Next.js example and the Nuxt example, and in headless Chrome its page rendered in the admin of each, with no console errors. That ran against the local workspace packages. The peer dependency ranges have not been checked against published packages, because this version of Dyrected is not published yet. */}
 
 An app can always replace one of your components by registering its own under the same key, and Dyrected prints a one-time notice in development when it happens.
 
@@ -252,11 +252,13 @@ reviews/
 
 | Folder | Put here | May import | Must not import |
 |---|---|---|---|
-| `shared/` | Options, types, and logic that does no I/O, such as a template renderer or a validator. | `shared/` | React, Vue, Node, `@dyrected/react` |
+| `shared/` | Options, types, and logic that does no I/O, such as a template renderer or a validator. | `shared/`, `@dyrected/core/jexl` | React, Vue, Node, `@dyrected/react`, values from `@dyrected/core` |
 | `server/` | `definePlugin`, tasks, hooks, calls to other services. | `shared/`, `server/`, Node | `admin/`, React, Vue, `@dyrected/react` |
-| `admin/` | Screens, fields and pages. | `shared/`, `admin/` | `server/`, Node, `@dyrected/core/server` |
+| `admin/` | Screens, fields and pages. | `shared/`, `admin/`, `@dyrected/react`, `@dyrected/core/jexl` | `server/`, Node, values from `@dyrected/core` |
 
 Type-only imports from `@dyrected/*` are fine in any folder, because they leave no code behind.
+
+Values from `@dyrected/core` itself are for `server/` only. Its main entry holds the server runtime and uses Node's `crypto`, so browser code that imports it breaks in Vite-based apps such as Nuxt, with an error about `crypto.randomBytes` in client code. If `shared/` or `admin/` needs to read or check an expression, such as a rule's condition, import `evaluateJexlSync` or `getJexlSyntaxError` from `@dyrected/core/jexl`, which has no Node code in it.
 
 `src/` holds these three folders and nothing else, so a new file always has an obvious home. As a folder grows, split it by what it does. The Notifications plugin puts one file per channel in `server/channels/`, and one folder per tab in `admin/tabs/`.
 

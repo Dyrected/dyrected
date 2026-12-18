@@ -169,6 +169,15 @@ describe("testPluginLayout", () => {
     ]);
   });
 
+  it("keeps values from the main core entry out of admin and shared, but allows its types and the browser-safe jexl entry", () => {
+    const src = plugin({
+      "shared/a.ts": `import type { DyrectedConfig } from "@dyrected/core";\nimport { evaluateJexlSync } from "@dyrected/core/jexl";\n`,
+      "server/index.ts": `import { definePlugin } from "@dyrected/core";\n`,
+      "admin/index.tsx": `import { getJexlSyntaxError } from "@dyrected/core";\nimport { evaluateJexlSync } from "@dyrected/core/jexl";\n`,
+    });
+    expect(checkPluginLayout(src)).toEqual(['admin/index.tsx:1 admin/ must not import "@dyrected/core".']);
+  });
+
   it("asks for nothing but the three folders in src/, and ignores code samples inside template strings", () => {
     const src = plugin({
       "shared/a.ts": "export const sample = `\nimport x from \"../server/nope\";\n`;\n",

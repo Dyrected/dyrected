@@ -64,7 +64,8 @@ export function RecipeForm({ id, setup, channels, onDone, onCustomize, onBack }:
   const notify = useAdminNotify();
   const recipe = RECIPES.find((entry) => entry.id === id)!;
   const usable = channelsFor(recipe, channels);
-  const [slug, setSlug] = useState(setup.collections[0]?.slug ?? "");
+  // Start on a collection the recipe can work with, so the first screen is never a dead end such as Media for a status change.
+  const [slug, setSlug] = useState(() => (setup.collections.find((entry) => id !== "change" || changeFieldsOf(entry.fields).length > 0) ?? setup.collections[0])?.slug ?? "");
   const collection: CollectionInfo | undefined = setup.collections.find((entry) => entry.slug === slug) ?? setup.collections[0];
   const fields = collection?.fields ?? [];
 

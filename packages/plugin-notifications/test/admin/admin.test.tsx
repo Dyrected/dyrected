@@ -84,17 +84,20 @@ interface Seed {
   channels?: Doc[];
   rules?: Doc[];
   orders?: Doc[];
+  /** Adds a collection with no status or choice field, listed first, like Media. */
+  media?: boolean;
 }
 
 function makeClient(seed: Seed = {}) {
-  const { managed = true, codeChannels = ["slack", "email"], canStoreSecrets = true, guide = true, messages = [], channels = [], rules = [], orders = [] } = seed;
+  const { managed = true, codeChannels = ["slack", "email"], canStoreSecrets = true, guide = true, messages = [], channels = [], rules = [], orders = [], media = false } = seed;
   const total = (status: string) => messages.filter((doc) => doc.status === status).length;
   const schemas = {
     collections: [
       { slug: "notifications_messages", fields: [] },
       ...(managed
         ? [
-            { slug: "notifications_channels", fields: [{ name: "capabilities", defaultValue: { codeChannels: codeChannels.map((entry) => (typeof entry === "string" ? { channel: entry, name: entry[0]!.toUpperCase() + entry.slice(1) } : entry)), canStoreSecrets, guide, collections: ["orders"] } }] },
+            { slug: "notifications_channels", fields: [{ name: "capabilities", defaultValue: { codeChannels: codeChannels.map((entry) => (typeof entry === "string" ? { channel: entry, name: entry[0]!.toUpperCase() + entry.slice(1) } : entry)), canStoreSecrets, guide, collections: [...(media ? ["media"] : []), "orders"] } }] },
+            ...(media ? [{ slug: "media", labels: { singular: "Media", plural: "Media" }, fields: [{ name: "alt", type: "text" }] }] : []),
             { slug: "orders", labels: { singular: "Order", plural: "Orders" }, fields: [{ name: "email", type: "email", label: "Customer email" }, { name: "status", type: "select", label: "Status", options: [{ label: "Waiting", value: "pending" }, { label: "Paid", value: "paid" }] }] },
           ]
         : []),
@@ -740,6 +743,16 @@ describe("what an everyday admin sees", () => {
     expect(await screen.findByText("Rules", { selector: "h2" })).toBeTruthy();
   });
 
+  it("shows the email while it is still missing an address, and says what is missing", async () => {
+    client = makeClient({ codeChannels: ["email"], orders: [order] });
+    await start();
+    fireEvent.click(screen.getByLabelText("Set up: Email me about something new"));
+    const mail = await within(screen.getByLabelText("Preview")).findByRole("group", { name: "Email preview" });
+    expect(mail.textContent).toContain("A new order was added.");
+    expect(screen.getByLabelText("Preview").textContent).toContain("Add an address to send it.");
+    expect(screen.getByLabelText("Preview").textContent).not.toContain("This would not send");
+  });
+
   it("sends me a test before anything is turned on", async () => {
     client = makeClient({ codeChannels: ["email"], orders: [order] });
     await start();
@@ -768,6 +781,13 @@ describe("what an everyday admin sees", () => {
         expect.objectContaining({ on: "update", to: "{{ doc.email }}", format: "html", when: "doc.status == 'paid' && previous.status != 'paid'", name: "Email when status becomes paid" }),
       ),
     );
+  });
+
+  it("opens the change recipe on a collection that has something to watch", async () => {
+    client = makeClient({ codeChannels: ["email"], orders: [order], media: true });
+    await start();
+    fireEvent.click(screen.getByLabelText("Set up: Email someone when something changes"));
+    expect((screen.getByRole("radio", { name: "Orders" }) as HTMLInputElement).checked).toBe(true);
   });
 
   it("lets the person change the subject and the message before turning it on", async () => {

@@ -15,3 +15,5 @@ The page is written for the people who run the site, not only for developers. **
 Email is written with formatting. The message editor offers bold, italic, underline, lists and links, and the preview is drawn as the email people will get, with the subject and recipient. Rules in config can set `format: "html"`. Values from documents are escaped, the message is cleaned to a short list of safe tags, and each email goes with a plain-text copy. The first ready-made rule for changes no longer assumes payments: it watches any status or choice field, and sends to an address from the record or one you type.
 
 The source is now split into `shared`, `server` and `admin` folders, with one file per channel and one folder per admin tab, and its tests check the folder rules with `testPluginLayout`. Nothing changes for apps.
+
+The Notifications page now loads in Nuxt: its admin code no longer imports the Node-only main entry of `@dyrected/core`. The "something changes" recipe opens on a collection that has a field to watch, and an email preview shows while the address is still empty.

@@ -239,9 +239,9 @@ const MAY_IMPORT: Record<LayoutArea, LayoutArea[]> = { shared: ["shared"], serve
 
 /** Packages a folder must not import, because they only exist, or only make sense, on the other side. */
 const FORBIDDEN_PACKAGES: Record<LayoutArea, RegExp> = {
-  shared: /^(react|react-dom|react\/.*|vue|@dyrected\/(react|vue|admin)(\/.*)?|node:.*)$/,
+  shared: /^(react|react-dom|react\/.*|vue|@dyrected\/(react|vue|admin)(\/.*)?|@dyrected\/core|node:.*)$/,
   server: /^(react|react-dom|react\/.*|vue|@dyrected\/(react|vue|admin)(\/.*)?)$/,
-  admin: /^(node:.*|@dyrected\/core\/(server|testing))$/,
+  admin: /^(node:.*|@dyrected\/core|@dyrected\/core\/(server|testing))$/,
 };
 
 /** The source with the text of template strings blanked out, so a code sample in a guide is not read as an import. */
@@ -288,12 +288,14 @@ function sourceFiles(dir: string): string[] {
  *
  * `src/` holds three folders and nothing else:
  *
- * - `shared/` is pure logic and types. It imports only `shared/`, and never React, Vue or Node.
+ * - `shared/` is pure logic and types. It imports only `shared/`, and never React, Vue, Node or `@dyrected/core`.
  * - `server/` runs on a server, an edge runtime or an isolate. It imports `shared/` and `server/`, and never UI code.
- * - `admin/` runs in the browser. It imports `shared/` and `admin/`, and never Node or the server entry of core.
+ * - `admin/` runs in the browser. It imports `shared/` and `admin/`, and never Node or `@dyrected/core`.
  *
  * Because the rules are one-way, the browser never receives server code and the server never loads React.
- * Type-only imports from `@dyrected/*` are allowed everywhere, since they leave no code behind.
+ * Type-only imports from `@dyrected/*` are allowed everywhere, since they leave no code behind. `shared/` and
+ * `admin/` also cannot import values from `@dyrected/core` itself, because its main entry uses Node's `crypto`
+ * and breaks in Vite-based apps such as Nuxt. Use `@dyrected/core/jexl` for the expression helpers.
  *
  * @param sourceDir The plugin's `src` folder.
  */
