@@ -152,6 +152,10 @@ describe("buildBundle", () => {
       );
       const { manifest, directory } = await buildBundle({ configPath, outDir: path.join(dir, "out") });
 
+      // Hosting platforms load the bundle as a script that ends in exactly this statement.
+      const server = await fs.readFile(path.join(directory!, "server.js"), "utf8");
+      expect(server).toMatch(/export\s*\{\s*functions\s*,\s*schema\s*\}\s*;?\s*(?:\/\/# sourceMappingURL=\S+\s*)?$/);
+
       expect(Object.values(manifest.origins)).toEqual(["audit"]);
       const [id] = Object.keys(manifest.origins);
       expect(manifest.functions).toContain(id);

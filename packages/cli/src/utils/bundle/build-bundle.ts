@@ -124,9 +124,13 @@ export async function buildBundle(options: BuildBundleOptions): Promise<BuildBun
       throw new Error("This config lists plugins that have not been applied. Wrap it in defineConfig() from @dyrected/core.");
     }
     const extracted = extractFunctionRefs(config, { omit: ${JSON.stringify([...PLATFORM_PROVIDED_KEYS, ...BUILD_ONLY_KEYS])} });
-    export const schema = extracted.schema;
-    export const functions = Object.fromEntries(extracted.functions);
-    export const origins = Object.fromEntries(extracted.origins);
+    // The origins travel in the schema, so the bundle keeps the exact \`export { functions, schema }\` shape
+    // that hosting platforms load.
+    const schema = extracted.schema.pluginState
+      ? { ...extracted.schema, pluginState: { ...extracted.schema.pluginState, functionOrigins: Object.fromEntries(extracted.origins) } }
+      : extracted.schema;
+    const functions = Object.fromEntries(extracted.functions);
+    export { schema, functions };
   `;
 
   let result;
@@ -250,7 +254,8 @@ async function evaluateBundle(serverJs: string): Promise<{ schema: unknown; func
   await fs.writeFile(file, serverJs);
   try {
     const mod = await import(pathToFileURL(file).href);
-    const origins = Object.fromEntries(Object.entries(mod.origins as Record<string, string>).sort(([a], [b]) => a.localeCompare(b)));
+    const found = (mod.schema?.pluginState?.functionOrigins ?? {}) as Record<string, string>;
+    const origins = Object.fromEntries(Object.entries(found).sort(([a], [b]) => a.localeCompare(b)));
     return { schema: mod.schema, functionIds: Object.keys(mod.functions).sort(), origins };
   } finally {
     await fs.remove(file);
