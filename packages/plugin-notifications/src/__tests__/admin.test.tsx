@@ -8,10 +8,26 @@ configure({ asyncUtilTimeout: 5000 });
 const notify = { success: vi.fn(), error: vi.fn() };
 let client: ReturnType<typeof makeClient>;
 
-vi.mock("@dyrected/react", () => ({
-  useAdminClient: () => client,
-  useAdminNotify: () => notify,
-}));
+// The admin's own controls are plain elements here, so the tests drive the page the way a browser does.
+vi.mock("@dyrected/react", async () => {
+  const React = await import("react");
+  const plain = (tag: string, drop: string[] = []) =>
+    React.forwardRef<HTMLElement, Record<string, unknown>>((props, ref) => {
+      const rest = Object.fromEntries(Object.entries(props).filter(([key]) => !drop.includes(key)));
+      return React.createElement(tag, { ...rest, ref });
+    });
+  return {
+    useAdminClient: () => client,
+    useAdminNotify: () => notify,
+    Input: plain("input", ["size"]),
+    Textarea: plain("textarea"),
+    NativeSelect: plain("select"),
+    Label: plain("label"),
+    Button: plain("button", ["variant", "size"]),
+    Switch: ({ checked, onCheckedChange, ...rest }: { checked: boolean; onCheckedChange: (next: boolean) => void }) =>
+      React.createElement("button", { type: "button", role: "switch", "aria-checked": checked, onClick: () => onCheckedChange(!checked), ...rest }),
+  };
+});
 
 import { NotificationsCenter } from "../admin.js";
 

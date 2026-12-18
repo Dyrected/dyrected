@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { useAdminClient, useAdminNotify } from "@dyrected/react";
 import type { Channel } from "../types.js";
 import { CHANNELS, SECRET_MASK, messageOf, type Doc, type Setup } from "./data.js";
-import { Badge, Button, CHANNEL_LABELS, CHANNELS_ORDER, Field, Notice, Switch, card, fieldProps, heading, helpText, theme } from "./kit.js";
+import { Badge, Button, CHANNEL_LABELS, CHANNELS_ORDER, Field, Input, NativeSelect, Notice, Switch, card, fieldProps, heading, helpText, theme } from "./kit.js";
 
 const SECRET: Record<Channel, { label: string; help: string; optional?: boolean }> = {
   email: { label: "Resend API key", help: "From resend.com, under API Keys." },
@@ -104,31 +104,31 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
     <form onSubmit={save} aria-label={name || CHANNEL_LABELS[channel]} style={{ padding: "4px 0 8px" }}>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <Field id={`${id}-name`} label="Name" help={doc ? "Rules refer to a channel by its name, so it cannot be changed. Add a new channel to use a different one." : "How you will pick this channel in a rule, for example Orders webhook."}>
-          <input {...fieldProps(`${id}-name`, { help: true })} className="ntf-input" value={name} onChange={(event) => setName(event.target.value)} readOnly={!!doc} required autoFocus={!doc} />
+          <Input {...fieldProps(`${id}-name`, { help: true })} value={name} onChange={(event) => setName(event.target.value)} readOnly={!!doc} required autoFocus={!doc} />
         </Field>
         {channel === "email" && (
           <>
             <Field id={`${id}-provider`} label="Send through" help="Resend is a hosted email service. SMTP works with your own mail server, Mailgun, Gmail, or Ethereal while you test.">
-              <select {...fieldProps(`${id}-provider`, { help: true })} className="ntf-input" value={provider} onChange={(event) => setProvider(event.target.value as "resend" | "smtp")}>
+              <NativeSelect {...fieldProps(`${id}-provider`, { help: true })} value={provider} onChange={(event) => setProvider(event.target.value as "resend" | "smtp")}>
                 <option value="resend">Resend</option>
                 <option value="smtp">SMTP server</option>
-              </select>
+              </NativeSelect>
             </Field>
             <Field id={`${id}-from`} label="Sender" help={smtp ? "For example Acme <hello@acme.com>. Some servers only accept their own addresses." : "For example Acme <hello@acme.com>. The domain must be verified in Resend."}>
-              <input {...fieldProps(`${id}-from`, { help: true })} className="ntf-input" value={from} onChange={(event) => setFrom(event.target.value)} />
+              <Input {...fieldProps(`${id}-from`, { help: true })} value={from} onChange={(event) => setFrom(event.target.value)} />
             </Field>
           </>
         )}
         {smtp && (
           <>
             <Field id={`${id}-host`} label="SMTP host" help="For example smtp.ethereal.email.">
-              <input {...fieldProps(`${id}-host`, { help: true })} className="ntf-input" value={host} onChange={(event) => setHost(event.target.value)} required />
+              <Input {...fieldProps(`${id}-host`, { help: true })} value={host} onChange={(event) => setHost(event.target.value)} required />
             </Field>
             <Field id={`${id}-port`} label="Port (optional)" help="Defaults to 587, or 465 when TLS from the start is on.">
-              <input {...fieldProps(`${id}-port`, { help: true })} className="ntf-input" type="number" min={1} max={65535} value={port} onChange={(event) => setPort(event.target.value)} />
+              <Input {...fieldProps(`${id}-port`, { help: true })} type="number" min={1} max={65535} value={port} onChange={(event) => setPort(event.target.value)} />
             </Field>
             <Field id={`${id}-user`} label="SMTP user" help="The login name. Leave empty if the server needs no login.">
-              <input {...fieldProps(`${id}-user`, { help: true })} className="ntf-input" autoComplete="off" value={user} onChange={(event) => setUser(event.target.value)} />
+              <Input {...fieldProps(`${id}-user`, { help: true })} autoComplete="off" value={user} onChange={(event) => setUser(event.target.value)} />
             </Field>
             <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, alignSelf: "center" }}>
               <Switch checked={secure} onChange={setSecure} label="Use TLS from the start" />
@@ -138,18 +138,18 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
         )}
         {channel === "whatsapp" && (
           <Field id={`${id}-phone`} label="Phone number ID" help="The ID of the business number messages are sent from.">
-            <input {...fieldProps(`${id}-phone`, { help: true })} className="ntf-input" value={phoneNumberId} onChange={(event) => setPhoneNumberId(event.target.value)} />
+            <Input {...fieldProps(`${id}-phone`, { help: true })} value={phoneNumberId} onChange={(event) => setPhoneNumberId(event.target.value)} />
           </Field>
         )}
         {channel === "webhook" && (
           <Field id={`${id}-url`} label="URL" help="Where each message is POSTed as JSON. Must start with https://.">
-            <input {...fieldProps(`${id}-url`, { help: true })} className="ntf-input" type="url" value={url} onChange={(event) => setUrl(event.target.value)} />
+            <Input {...fieldProps(`${id}-url`, { help: true })} type="url" value={url} onChange={(event) => setUrl(event.target.value)} />
           </Field>
         )}
         <Field id={`${id}-secret`} label={info.label} help={secretHelp}>
-          <input
+          <Input
             {...fieldProps(`${id}-secret`, { help: true })}
-            className="ntf-input"
+           
             type="password"
             autoComplete="off"
             value={secret}

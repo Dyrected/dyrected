@@ -1,12 +1,24 @@
-import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ComponentType, CSSProperties, InputHTMLAttributes, LabelHTMLAttributes, ReactNode, RefAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import * as admin from "@dyrected/react";
 import type { Channel, MessageStatus } from "../types.js";
 
 /**
- * Small building blocks for the Notifications page. Colors come from the admin's own theme variables so the
- * page follows light and dark mode. The admin's `dy-` classes are internal and are not generated for custom
- * components, so the page brings its own few classes (`ntf-`) for what inline styles cannot do: focus rings,
- * hover, and layout that changes with the width.
+ * Small building blocks for the Notifications page. Inputs, selects, buttons, switches and labels are the
+ * admin's own components from `@dyrected/react`, so they look and behave like the rest of the admin and follow
+ * its theme. The rest uses the admin's theme variables with inline styles, plus a few classes (`ntf-`) for what
+ * inline styles cannot do: tabs, hover and layout that changes with the width.
  */
+
+// The admin's components, typed here as the plain elements they render. This package cannot see the admin's own
+// types, and without them every prop would be `any`.
+export const Input = admin.Input as unknown as ComponentType<Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { size?: "default" | "sm" } & RefAttributes<HTMLInputElement>>;
+export const Textarea = admin.Textarea as unknown as ComponentType<TextareaHTMLAttributes<HTMLTextAreaElement> & RefAttributes<HTMLTextAreaElement>>;
+export const NativeSelect = admin.NativeSelect as unknown as ComponentType<SelectHTMLAttributes<HTMLSelectElement> & RefAttributes<HTMLSelectElement>>;
+const Label = admin.Label as unknown as ComponentType<LabelHTMLAttributes<HTMLLabelElement>>;
+const UiButton = admin.Button as unknown as ComponentType<
+  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "default" | "destructive" | "outline" | "link"; size?: "default" | "sm" }
+>;
+const UiSwitch = admin.Switch as unknown as ComponentType<{ checked: boolean; onCheckedChange: (next: boolean) => void; "aria-label": string; disabled?: boolean }>;
 
 export const theme = {
   card: "hsl(var(--card))",
@@ -22,18 +34,7 @@ export const theme = {
 
 const CSS = `
 .ntf-root{display:flex;flex-direction:column;gap:20px;color:${theme.cardText}}
-.ntf-root button,.ntf-root input,.ntf-root select,.ntf-root textarea{font:inherit}
-.ntf-root :is(button,input,select,textarea,a,[role=tab],[role=switch]):focus-visible{outline:2px solid ${theme.primary};outline-offset:2px}
-.ntf-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:500;padding:8px 14px;border-radius:${theme.radius};border:1px solid transparent;cursor:pointer;white-space:nowrap}
-.ntf-btn[disabled]{opacity:.55;cursor:not-allowed}
-.ntf-btn-primary{background:${theme.primary};color:${theme.primaryText}}
-.ntf-btn-primary:not([disabled]):hover{filter:brightness(1.08)}
-.ntf-btn-quiet{background:transparent;color:inherit;border-color:${theme.border};font-size:13px;padding:5px 10px}
-.ntf-btn-quiet:not([disabled]):hover{background:${theme.muted}}
-.ntf-btn-danger{background:transparent;color:${theme.danger};border-color:${theme.danger};font-size:13px;padding:5px 10px}
-.ntf-btn-link{background:none;border:none;padding:0;color:${theme.primary};cursor:pointer;text-decoration:underline;font-size:inherit}
-.ntf-input{width:100%;box-sizing:border-box;padding:8px 10px;border-radius:${theme.radius};border:1px solid ${theme.border};background:hsl(var(--background));color:hsl(var(--foreground))}
-.ntf-input[disabled]{opacity:.6;cursor:not-allowed}
+.ntf-root :is(a,[role=tab],pre):focus-visible{outline:2px solid ${theme.primary};outline-offset:2px}
 .ntf-tabs{display:flex;gap:4px;border-bottom:1px solid ${theme.border};overflow-x:auto}
 .ntf-tab{display:inline-flex;gap:8px;align-items:center;background:transparent;border:none;border-bottom:2px solid transparent;padding:10px 14px;cursor:pointer;color:${theme.mutedText};white-space:nowrap}
 .ntf-tab[aria-selected=true]{color:inherit;font-weight:600;border-bottom-color:${theme.primary}}
@@ -48,12 +49,6 @@ const CSS = `
 .ntf-tok-keyword{color:#8b5cf6}
 .ntf-tok-number{color:#d97706}
 .ntf-tok-property{color:#0891b2}
-.ntf-switch{position:relative;width:38px;height:22px;border-radius:999px;border:none;padding:0;cursor:pointer;background:${theme.border};transition:background .15s}
-.ntf-switch[aria-checked=true]{background:${theme.primary}}
-.ntf-switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
-.ntf-switch[aria-checked=true]::after{transform:translateX(16px)}
-.ntf-switch[disabled]{opacity:.55;cursor:not-allowed}
-@media(prefers-reduced-motion:reduce){.ntf-switch,.ntf-switch::after{transition:none}}
 `;
 
 /** Renders the page's few classes once. */
@@ -102,13 +97,23 @@ export const RECIPIENT_HINTS: Record<Channel, { placeholder: string; help: strin
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "quiet" | "danger" | "link" };
 
-/** A button. `type` defaults to `button` so it never submits a form by accident. */
-export function Button({ variant = "quiet", className = "", type = "button", ...rest }: ButtonProps) {
-  return <button type={type} className={`ntf-btn ntf-btn-${variant} ${className}`} {...rest} />;
+const BUTTON_VARIANTS = {
+  primary: { variant: "default", size: "default" },
+  quiet: { variant: "outline", size: "sm" },
+  danger: { variant: "destructive", size: "sm" },
+  link: { variant: "link", size: undefined },
+} as const;
+
+/** The admin's button. `type` defaults to `button` so it never submits a form by accident. */
+export function Button({ variant = "quiet", type = "button", style, ...rest }: ButtonProps) {
+  const { variant: look, size } = BUTTON_VARIANTS[variant];
+  // A link button sits inside a sentence, so it takes the text's size and has no height of its own.
+  const inline = variant === "link" ? { height: "auto", padding: 0, font: "inherit", display: "inline", ...style } : style;
+  return <UiButton type={type} variant={look} size={size} style={inline} {...rest} />;
 }
 
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) {
-  return <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} className="ntf-switch" onClick={() => onChange(!checked)} />;
+  return <UiSwitch checked={checked} onCheckedChange={onChange} aria-label={label} disabled={disabled} />;
 }
 
 /** The attributes an input needs so its help and error are read with it. Spread them onto the input inside a `Field`. */
@@ -120,9 +125,7 @@ export function fieldProps(id: string, extra: { help?: unknown; error?: string }
 export function Field(props: { id: string; label: string; help?: ReactNode; error?: string; children: ReactNode }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: "1 1 220px" }}>
-      <label htmlFor={props.id} style={{ fontSize: 13, fontWeight: 500 }}>
-        {props.label}
-      </label>
+      <Label htmlFor={props.id}>{props.label}</Label>
       {props.children}
       {props.help && (
         <span id={`${props.id}-help`} style={helpText}>

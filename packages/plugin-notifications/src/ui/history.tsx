@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { useAdminClient, useAdminNotify } from "@dyrected/react";
 import type { Channel, MessageStatus, NotificationMessage } from "../types.js";
 import { MESSAGES, messageOf, type Destination } from "./data.js";
-import { Badge, Button, CHANNEL_LABELS, EmptyState, Field, Notice, RECIPIENT_HINTS, STATUS_LABEL, STATUS_TONE, Time, card, fieldProps, heading, helpText, theme } from "./kit.js";
+import { Badge, Button, CHANNEL_LABELS, EmptyState, Field, Input, NativeSelect, Notice, RECIPIENT_HINTS, STATUS_LABEL, STATUS_TONE, Time, card, fieldProps, heading, helpText, theme } from "./kit.js";
 
 const STATUSES: MessageStatus[] = ["failed", "pending", "sending", "sent"];
 type Filter = MessageStatus | "all";
@@ -69,16 +69,16 @@ function TestMessage({ channels, onDone }: { channels: Destination[]; onDone: ()
       <p style={helpText}>Check a channel works before you rely on it. Your rules send the real messages.</p>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 12 }}>
         <Field id="ntf-test-channel" label="Channel">
-          <select {...fieldProps("ntf-test-channel")} className="ntf-input" value={through.key} onChange={(event) => setKey(event.target.value)}>
+          <NativeSelect {...fieldProps("ntf-test-channel")} value={through.key} onChange={(event) => setKey(event.target.value)}>
             {channels.map((option) => (
               <option key={option.key} value={option.key}>
                 {option.label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </Field>
         <Field id="ntf-test-to" label="To" help={hint.help} error={problem}>
-          <input {...fieldProps("ntf-test-to", { help: hint.help, error: problem })} className="ntf-input" value={to} placeholder={hint.placeholder} onChange={(event) => setTo(event.target.value)} required autoFocus />
+          <Input {...fieldProps("ntf-test-to", { help: hint.help, error: problem })} value={to} placeholder={hint.placeholder} onChange={(event) => setTo(event.target.value)} required autoFocus />
         </Field>
       </div>
       <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
@@ -156,9 +156,9 @@ export function HistoryTab({ channels, onGoTo }: { channels: Destination[]; onGo
       {loaded.counts.failed > 0 && filter !== "failed" && (
         <Notice tone="bad">
           {loaded.counts.failed} {loaded.counts.failed === 1 ? "message" : "messages"} failed.{" "}
-          <button type="button" className="ntf-btn-link" onClick={() => setFilter("failed")}>
+          <Button variant="link" onClick={() => setFilter("failed")}>
             Show them
-          </button>
+          </Button>
         </Notice>
       )}
 

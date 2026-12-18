@@ -7,7 +7,7 @@ import { templatePaths } from "../template.js";
 import type { Channel } from "../types.js";
 import { compileCondition, parseCondition, type ConditionDraft } from "./condition.js";
 import { RULES, destinationKey, isReady, messageOf, usableChannels, type Destination, type Doc, type Setup } from "./data.js";
-import { Badge, Button, CHANNEL_LABELS, CHANNELS_ORDER, EmptyState, Field, Notice, RECIPIENT_HINTS, Switch, card, fieldProps, heading, helpText, theme } from "./kit.js";
+import { Badge, Button, CHANNEL_LABELS, CHANNELS_ORDER, EmptyState, Field, Input, NativeSelect, Notice, RECIPIENT_HINTS, Switch, Textarea, card, fieldProps, heading, helpText, theme } from "./kit.js";
 
 const EVENT_VERB: Record<RuleEvent, string> = { create: "created", update: "updated", delete: "deleted" };
 
@@ -165,32 +165,32 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
         <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 12 }}>
           <legend style={{ ...heading, padding: 0, marginBottom: 8 }}>1. When</legend>
           <Field id="ntf-rule-name" label="Name" help="Shown in the delivery log, so name it for what it does.">
-            <input {...fieldProps("ntf-rule-name", { help: true })} className="ntf-input" value={draft.name} onChange={(event) => set("name", event.target.value)} placeholder="Order confirmation" required autoFocus={!draft.id} />
+            <Input {...fieldProps("ntf-rule-name", { help: true })} value={draft.name} onChange={(event) => set("name", event.target.value)} placeholder="Order confirmation" required autoFocus={!draft.id} />
           </Field>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <Field id="ntf-rule-collection" label="Watch">
-              <select {...fieldProps("ntf-rule-collection")} className="ntf-input" value={draft.collection} onChange={(event) => setDraft((current) => ({ ...current, collection: event.target.value, condition: { mode: "always" } }))}>
+              <NativeSelect {...fieldProps("ntf-rule-collection")} value={draft.collection} onChange={(event) => setDraft((current) => ({ ...current, collection: event.target.value, condition: { mode: "always" } }))}>
                 {setup.collections.map((collection) => (
                   <option key={collection.slug} value={collection.slug}>
                     {collection.slug}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
             <Field id="ntf-rule-on" label="When one is">
-              <select {...fieldProps("ntf-rule-on")} className="ntf-input" value={draft.on} onChange={(event) => set("on", event.target.value as RuleEvent)}>
+              <NativeSelect {...fieldProps("ntf-rule-on")} value={draft.on} onChange={(event) => set("on", event.target.value as RuleEvent)}>
                 {(Object.keys(EVENT_VERB) as RuleEvent[]).map((event) => (
                   <option key={event} value={event}>
                     {EVENT_VERB[event]}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
           </div>
           <Field id="ntf-rule-mode" label="Send" help={draft.on === "update" && condition.mode === "always" ? "This sends every time someone saves the document. Choose a field to send once, when it changes." : undefined}>
-            <select
+            <NativeSelect
               {...fieldProps("ntf-rule-mode", { help: draft.on === "update" && condition.mode === "always" })}
-              className="ntf-input"
+             
               value={condition.mode}
               onChange={(event) => {
                 const mode = event.target.value as ConditionDraft["mode"];
@@ -200,27 +200,27 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
               <option value="always">Every time</option>
               <option value="becomes" disabled={fields.length === 0}>Only when a field has a value</option>
               <option value="custom">Only when my condition is true</option>
-            </select>
+            </NativeSelect>
           </Field>
           {condition.mode === "becomes" && (
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <Field id="ntf-rule-field" label="Field">
-                <select {...fieldProps("ntf-rule-field")} className="ntf-input" value={condition.field} onChange={(event) => set("condition", { ...condition, field: event.target.value })}>
+                <NativeSelect {...fieldProps("ntf-rule-field")} value={condition.field} onChange={(event) => set("condition", { ...condition, field: event.target.value })}>
                   {fields.map((field) => (
                     <option key={field.name} value={field.name}>
                       {field.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </Field>
               <Field id="ntf-rule-value" label="Is" help={draft.on === "update" ? "Sends once, when the field changes to this value." : undefined}>
-                <input {...fieldProps("ntf-rule-value", { help: draft.on === "update" })} className="ntf-input" value={condition.value} onChange={(event) => set("condition", { ...condition, value: event.target.value })} placeholder="paid" required />
+                <Input {...fieldProps("ntf-rule-value", { help: draft.on === "update" })} value={condition.value} onChange={(event) => set("condition", { ...condition, value: event.target.value })} placeholder="paid" required />
               </Field>
             </div>
           )}
           {condition.mode === "custom" && (
             <Field id="ntf-rule-expression" label="Condition" help="Written like an access rule, using doc, previous and user. For example doc.total > 100.">
-              <input {...fieldProps("ntf-rule-expression", { help: true })} className="ntf-input" value={condition.expression} onChange={(event) => set("condition", { mode: "custom", expression: event.target.value })} spellCheck={false} />
+              <Input {...fieldProps("ntf-rule-expression", { help: true })} value={condition.expression} onChange={(event) => set("condition", { mode: "custom", expression: event.target.value })} spellCheck={false} />
             </Field>
           )}
         </fieldset>
@@ -229,9 +229,9 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
           <legend style={{ ...heading, padding: 0, marginBottom: 8 }}>2. Send</legend>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <Field id="ntf-rule-channel" label="Send by">
-              <select
+              <NativeSelect
                 {...fieldProps("ntf-rule-channel")}
-                className="ntf-input"
+               
                 value={currentKey}
                 onChange={(event) => {
                   const [channel = "email", ...rest] = event.target.value.split(":");
@@ -243,23 +243,23 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
             <Field id="ntf-rule-to" label="To" help={`${hint.help} Use {{ doc.email }} to take it from the document.`}>
-              <input {...fieldProps("ntf-rule-to", { help: true })} className="ntf-input" value={draft.to} placeholder={hint.placeholder} onChange={(event) => set("to", event.target.value)} required />
+              <Input {...fieldProps("ntf-rule-to", { help: true })} value={draft.to} placeholder={hint.placeholder} onChange={(event) => set("to", event.target.value)} required />
             </Field>
           </div>
           {channelMissing && (
             <Notice tone="warn">
               {draft.destination ? `There is no enabled ${CHANNEL_LABELS[draft.channel]} channel called "${draft.destination}"` : `${CHANNEL_LABELS[draft.channel]} is not set up yet`}, so this rule's messages would fail.{" "}
-              <button type="button" className="ntf-btn-link" onClick={onGoToChannels}>Set it up</button>
+              <Button variant="link" onClick={onGoToChannels}>Set it up</Button>
             </Notice>
           )}
           <Field id="ntf-rule-subject" label="Subject (optional)" help="Used by email, Slack and Telegram.">
-            <input {...fieldProps("ntf-rule-subject", { help: true })} className="ntf-input" value={draft.subject} onChange={(event) => set("subject", event.target.value)} />
+            <Input {...fieldProps("ntf-rule-subject", { help: true })} value={draft.subject} onChange={(event) => set("subject", event.target.value)} />
           </Field>
           <Field id="ntf-rule-body" label="Message">
-            <textarea {...fieldProps("ntf-rule-body")} ref={bodyRef} className="ntf-input" style={{ minHeight: 110, resize: "vertical" }} value={draft.body} onChange={(event) => set("body", event.target.value)} required />
+            <Textarea {...fieldProps("ntf-rule-body")} ref={bodyRef} style={{ minHeight: 110, resize: "vertical" }} value={draft.body} onChange={(event) => set("body", event.target.value)} required />
           </Field>
           {fields.length > 0 && (
             <div>

@@ -3033,19 +3033,26 @@
   {
     "id": "/editor-experience/custom-components/styling#example-4",
     "page": "/editor-experience/custom-components/styling",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/custom-components/styling#example-5",
+    "page": "/editor-experience/custom-components/styling",
     "language": "css",
     "classification": "syntax-checked",
     "validation": "Inventoried css example"
   },
   {
-    "id": "/editor-experience/custom-components/styling#example-5",
+    "id": "/editor-experience/custom-components/styling#example-6",
     "page": "/editor-experience/custom-components/styling",
     "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/editor-experience/custom-components/styling#example-6",
+    "id": "/editor-experience/custom-components/styling#example-7",
     "page": "/editor-experience/custom-components/styling",
     "language": "tsx",
     "classification": "syntax-checked",

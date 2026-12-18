@@ -263,4 +263,13 @@ export type {
 export type { FormShell } from "@dyrected/core";
 
 export { InfoHint, type InfoHintItem, type InfoHintProps } from "../components/ui/info-hint";
+
+// The admin's own form controls, so a custom page or plugin looks and behaves like the rest of the admin.
+export { Input, type InputProps } from "../components/ui/input";
+export { Textarea } from "../components/ui/textarea";
+export { NativeSelect } from "../components/ui/native-select";
+export { Button, buttonVariants, type ButtonProps } from "../components/ui/button";
+export { Switch } from "../components/ui/switch";
+export { Label } from "../components/ui/label";
+export { Badge, badgeVariants, type BadgeProps } from "../components/ui/badge";
 export { InlineMarkdown } from "../lib/inline-markdown";
