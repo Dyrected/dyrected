@@ -66,6 +66,16 @@ export interface ServerSchemaShape {
 }
 
 /**
+ * The schema of a client that knows no collection types, such as the one a plugin handler gets from
+ * `ctx.serverClient()`. Any slug is accepted and a document has an `id` and fields of unknown type, so
+ * `doc.name` is `unknown` until you check it.
+ */
+export interface UntypedServerSchema {
+  collections: Record<string, { id: string } & Record<string, unknown>>;
+  globals: Record<string, { id: string } & Record<string, unknown>>;
+}
+
+/**
  * What `createServerClient` needs from a config. `defineConfig` returns its collections as a read-only list
  * with their exact types, which a plain `DyrectedConfig` would not accept, so this is the shape it checks.
  */
@@ -136,7 +146,7 @@ export interface ServerGlobal<TDoc extends object> {
   update(data: Partial<TDoc>, options?: ServerCallOptions): Promise<TDoc>;
 }
 
-export interface ServerClient<TSchema extends ServerSchemaShape = ServerSchemaShape> {
+export interface ServerClient<TSchema extends ServerSchemaShape = UntypedServerSchema> {
   /** One collection. The slug must be one your config defines. */
   collection<K extends keyof TSchema["collections"] & string>(slug: K): ServerCollection<TSchema["collections"][K]>;
   /** One global. The slug must be one your config defines. */
@@ -310,4 +320,4 @@ export function createServerClient(rawConfig: ServerConfigInput, clientOptions: 
 }
 
 // Lets plugin handlers (`ctx.serverClient()`) reach this client without the config pipeline importing it.
-registerServerClientFactory((config, options) => createServerClient(config as ServerConfigInput, options));
+registerServerClientFactory((config, options) => createServerClient<UntypedServerSchema>(config as ServerConfigInput, options));
