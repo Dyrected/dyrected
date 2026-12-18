@@ -1,5 +1,17 @@
 # @dyrected/nuxt
 
+## 2.30.0
+
+### Patch Changes
+
+- Updated dependencies [7460006]
+- Updated dependencies [ca73422]
+- Updated dependencies [d9987cd]
+  - @dyrected/core@2.30.0
+  - @dyrected/sdk@2.30.0
+  - @dyrected/vue@2.30.0
+  - @dyrected/admin@2.30.0
+
 ## 2.29.0
 
 ### Patch Changes
