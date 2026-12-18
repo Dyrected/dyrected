@@ -12,6 +12,7 @@ export type {
   TypedAdminComponents,
 } from "../types/admin-components";
 export { defineAdminComponents } from "../types/admin-components";
+export { mergeAdminComponents } from "../lib/merge-admin-components";
 
 export type {
   AdminSchemasResult,
@@ -262,4 +263,18 @@ export type {
 export type { FormShell } from "@dyrected/core";
 
 export { InfoHint, type InfoHintItem, type InfoHintProps } from "../components/ui/info-hint";
-export { InlineMarkdown } from "../lib/inline-markdown";
+
+// The admin's own components, so a custom page or plugin looks and behaves like the rest of the admin.
+export { Input, type InputProps } from "../components/ui/input";
+export { Textarea } from "../components/ui/textarea";
+export { Label } from "../components/ui/label";
+export { Button, buttonVariants, type ButtonProps } from "../components/ui/button";
+export { Switch } from "../components/ui/switch";
+export { Badge, badgeVariants, type BadgeProps } from "../components/ui/badge";
+export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "../components/ui/card";
+export { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
+export { Select, SelectTrigger, SelectValue, SelectContent, SelectItem, SelectGroup, SelectLabel } from "../components/ui/select";
+export { SelectInput, type SelectInputProps, type SelectInputOption } from "../components/ui/select-input";
+export { RadioGroup, RadioGroupItem } from "../components/ui/radio-group";
+export { RichTextEditor, type RichTextEditorProps } from "../components/forms/fields/rich-text-editor";
+export { RadioOptions, type RadioOptionsProps, type RadioOption } from "../components/ui/radio-options";

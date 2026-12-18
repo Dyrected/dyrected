@@ -1,0 +1,72 @@
+{
+  "name": "@dyrected/plugin-notifications",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./admin": {
+      "types": "./dist/admin.d.ts",
+      "import": "./dist/admin.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "dyrected-plugin"
+  ],
+  "dyrected": {
+    "plugin": true,
+    "pluginApi": 1,
+    "export": "notificationsPlugin",
+    "core": "^2.28.0",
+    "cloud": "compatible"
+  },
+  "scripts": {
+    "build": "tsup --clean --entry.index src/server/index.ts --entry.admin src/admin/index.tsx --format esm --dts --external react --external react-dom --external @dyrected/react --external @dyrected/core",
+    "dev": "tsup --entry.index src/server/index.ts --entry.admin src/admin/index.tsx --format esm --dts --watch --external react --external react-dom --external @dyrected/react --external @dyrected/core",
+    "test": "vitest run"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "@dyrected/core": "workspace:^",
+    "@dyrected/react": "workspace:^",
+    "react": "^18.0.0 || ^19.0.0",
+    "nodemailer": "^6.9.0 || ^7.0.0"
+  },
+  "devDependencies": {
+    "@dyrected/core": "workspace:*",
+    "@dyrected/react": "workspace:*",
+    "@testing-library/react": "^15.0.0",
+    "@types/nodemailer": "^6.4.23",
+    "@types/react": "^19.2.14",
+    "jsdom": "^24.0.0",
+    "nodemailer": "^6.10.1",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
+    "tsup": "^8.5.1",
+    "typescript": "^5.4.5",
+    "vitest": "^1.6.1"
+  },
+  "license": "BSL-1.1",
+  "author": "Busola Okeowo <busolaokemoney@gmail.com>",
+  "homepage": "https://dyrected.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dyrected/dyrected.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Send email, WhatsApp, Slack, Telegram and webhook notifications from Dyrected, with a retrying outbox",
+  "peerDependenciesMeta": {
+    "nodemailer": {
+      "optional": true
+    }
+  }
+}

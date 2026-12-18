@@ -34,7 +34,7 @@ export { defineCustomView } from '@dyrected/admin/public';
 export type { CustomViewConfig, CustomViewDataConfig } from '@dyrected/admin/public';
 
 // Admin component registration helpers
-export { defineAdminComponents } from '@dyrected/admin/public';
+export { defineAdminComponents, mergeAdminComponents } from '@dyrected/admin/public';
 export type {
   AdminComponents,
   AdminFieldComponentProps,

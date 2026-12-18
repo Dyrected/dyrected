@@ -15,6 +15,7 @@
     "@dyrected/core": "workspace:^",
     "@dyrected/db-postgres": "workspace:^",
     "@dyrected/nuxt": "workspace:^",
+    "@dyrected/plugin-notifications": "workspace:^",
     "@dyrected/sdk": "workspace:^",
     "chart.js": "^4.4.4",
     "nuxt": "^4.4.5",

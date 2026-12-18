@@ -17,6 +17,8 @@ const require = createRequire(import.meta.url);
  * storage SDK into the bundle.
  */
 export const PLATFORM_PROVIDED_KEYS = ["db", "storage", "email", "image", "logger", "cache"] as const;
+/** Left out of the schema too: plugins have already run, and the platform supplies secrets. */
+const BUILD_ONLY_KEYS = ["plugins", "secrets"] as const;
 const PLATFORM_PACKAGES = /^@dyrected\/(db|storage)-[^/]+$/;
 
 const STUB_PRELUDE = `
@@ -113,7 +115,10 @@ export async function buildBundle(options: BuildBundleOptions): Promise<BuildBun
     import * as mod from ${JSON.stringify(configPath)};
     import { extractFunctionRefs } from ${JSON.stringify(runtimeEntry)};
     const config = mod.default ?? mod.config ?? mod;
-    const extracted = extractFunctionRefs(config, { omit: ${JSON.stringify(PLATFORM_PROVIDED_KEYS)} });
+    if (config.plugins?.length && !config.pluginState) {
+      throw new Error("This config lists plugins that have not been applied. Wrap it in defineConfig() from @dyrected/core.");
+    }
+    const extracted = extractFunctionRefs(config, { omit: ${JSON.stringify([...PLATFORM_PROVIDED_KEYS, ...BUILD_ONLY_KEYS])} });
     export const schema = extracted.schema;
     export const functions = Object.fromEntries(extracted.functions);
   `;

@@ -45,6 +45,8 @@ export default defineNuxtConfig({
   },
   dyrected: {
     apiBase: process.env.NUXT_PUBLIC_DYRECTED_URL || "",
+    // Plugins such as notifications send from scheduled tasks, which are off until you start them here.
+    runTasks: true,
   },
   compatibilityDate: "2025-07-15",
   devtools: { enabled: process.env.NODE_ENV !== "production" },

@@ -1,5 +1,7 @@
 import type { CollectionConfig, DyrectedConfig, Field } from "../types/index.js";
 import type { AccessFunction } from "../types/access.js";
+import { applyPlugins } from "../plugins/apply.js";
+import { PLUGIN_INSTALLS_COLLECTION, PLUGIN_INSTALLS_COLLECTION_CONFIG } from "../plugins/installs.js";
 import { AUTH_SESSIONS_COLLECTION } from "../auth/sessions.js";
 import { TASK_LOCKS_COLLECTION, TASK_LOCKS_COLLECTION_CONFIG } from "../tasks.js";
 import { TRASH_COLLECTION, TRASH_COLLECTION_CONFIG, assertValidTrashInConfig, resolveTrashConfig } from "../trash.js";
@@ -279,7 +281,8 @@ export const EMAIL_TEMPLATES_COLLECTION_CONFIG: CollectionConfig = {
  * (createdAt, updatedAt, createdBy, updatedBy) into every collection and
  * registering the __audit collection if any collection has audit: true.
  */
-export function normalizeConfig(config: DyrectedConfig): DyrectedConfig {
+export function normalizeConfig(rawConfig: DyrectedConfig): DyrectedConfig {
+  const config = applyPlugins(rawConfig);
   const schemaAwareConfig = normalizeSchemaFragment(config);
   assertValidDeclarativeHooksInConfig(schemaAwareConfig, "config");
   assertValidDeclarativeAccessInConfig(schemaAwareConfig, "config");
@@ -562,6 +565,12 @@ export function normalizeConfig(config: DyrectedConfig): DyrectedConfig {
   }
   if (needsTrash && !normalizedCollections.some((col) => col.slug === TRASH_COLLECTION)) {
     systemCollections.push(TRASH_COLLECTION_CONFIG);
+  }
+  if (
+    (config.pluginState?.plugins.length ?? 0) > 0 &&
+    !normalizedCollections.some((col) => col.slug === PLUGIN_INSTALLS_COLLECTION)
+  ) {
+    systemCollections.push(PLUGIN_INSTALLS_COLLECTION_CONFIG);
   }
   const needsEmailTemplates = schemaAwareConfig.email?.adminEditable === true;
   if (needsEmailTemplates && !normalizedCollections.some((col) => col.slug === EMAIL_TEMPLATES_COLLECTION_SLUG)) {

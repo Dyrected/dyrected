@@ -3,8 +3,9 @@
   "runtimeDefault": "self-hosted",
   "pages": [
     "overview",
+    "notifications",
+    "build-your-own",
     "__advanced-plugin-api",
-    "__build-your-own",
     "__form-builder",
     "__import-export",
     "__mcp",

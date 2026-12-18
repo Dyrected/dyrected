@@ -507,6 +507,26 @@ export function registerJexlHelpers(jexlInstance: typeof jexl = jexl) {
 registerJexlHelpers(jexl);
 
 /**
+ * Says why a JEXL expression cannot be read, or `undefined` when it parses. Use it to refuse a bad
+ * expression when it is saved, because the evaluators below answer `undefined` for a broken one and
+ * the mistake would otherwise show up as a rule that quietly never matches.
+ *
+ * It checks syntax only. A name that is not in the context is not an error here.
+ *
+ * @example
+ * getJexlSyntaxError("doc.total > 100") // undefined
+ * getJexlSyntaxError("doc.total >")     // "Unexpected end of expression…"
+ */
+export function getJexlSyntaxError(expression: string): string | undefined {
+  try {
+    jexl.compile(expression);
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+/**
  * Standard shared evaluator for JEXL expressions across server and browser.
  * Injects math namespace and standard helpers into the context.
  */

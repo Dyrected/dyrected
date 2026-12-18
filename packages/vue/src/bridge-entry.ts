@@ -6,7 +6,7 @@
  * imports from `@dyrected/vue/bridge` instead of the main entry (which also carries the Nuxt-facing components).
  */
 export { wrapComponents, wrapVueComponent } from './bridge/react-in-vue';
-export { defineAdminComponents } from '@dyrected/admin/public';
+export { defineAdminComponents, mergeAdminComponents } from '@dyrected/admin/public';
 export type {
   AdminComponents,
   AdminFieldComponentProps,

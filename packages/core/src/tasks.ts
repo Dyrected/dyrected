@@ -1,3 +1,4 @@
+import { applyPlugins } from "./plugins/apply.js";
 import { getFunctionRuntime } from "./runtime/function-runtime.js";
 import type { CollectionConfig, DyrectedConfig, TaskConfig, TaskLogger, TaskRunResult } from "./types/index.js";
 import { createTrashPurgeTask, resolveTrashConfig } from "./trash.js";
@@ -222,7 +223,8 @@ function floorToMinute(date: Date): Date {
  * host chooses. Call `start()` on a long-lived Node server, or call `runDue()`
  * from a platform cron.
  */
-export function createTaskRunner(config: DyrectedConfig): TaskRunner {
+export function createTaskRunner(rawConfig: DyrectedConfig): TaskRunner {
+  const config = applyPlugins(rawConfig);
   const db = config.db;
   if (!db) throw new Error("createTaskRunner requires config.db.");
   const tasks = new Map<string, TaskConfig & { schedule?: ReturnType<typeof parseCron> }>();

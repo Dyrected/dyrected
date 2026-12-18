@@ -3,6 +3,7 @@ import chalk from "chalk";
 import fs from "fs-extra";
 import path from "path";
 import { createJiti } from "jiti";
+import { applyPlugins, findOrphanedPluginData, type OrphanedPluginData, type PluginState } from "@dyrected/core";
 import { resolveAppSrcDir } from "../utils/detect.js";
 import { loadCommandEnv } from "../utils/env.js";
 
@@ -10,6 +11,41 @@ function resolveConfigPath(cwd: string, srcDir: string): string {
   const inSrc = path.join(srcDir, "dyrected.config.ts");
   if (fs.existsSync(path.join(cwd, inSrc))) return inSrc;
   return "./dyrected.config.ts";
+}
+
+/**
+ * What each plugin is, what it says it reaches, and where it and the app set the same thing.
+ * Clashes are settled by `precedence`, so they are information and do not fail `--ci`.
+ */
+export function describePlugins(config: { pluginState?: PluginState }): string[] {
+  const state = config.pluginState;
+  if (!state) return [];
+
+  const lines = state.plugins.flatMap((plugin) => {
+    const { egress, secrets } = plugin.permissions ?? {};
+    const reaches = [
+      egress?.length ? `network: ${egress.join(", ")}` : "",
+      secrets?.length ? `secrets: ${secrets.join(", ")}` : "",
+    ].filter(Boolean);
+    return [
+      chalk.green(`✓ [plugins] ${plugin.name} (precedence "${plugin.precedence}")`),
+      ...(reaches.length ? [chalk.gray(`   → declares ${reaches.join("; ")}`)] : []),
+    ];
+  });
+  return [...lines, ...state.diagnostics.map((issue) => chalk.blue(`ℹ [plugins] ${issue.message}`))];
+}
+
+/**
+ * Data a removed plugin left behind. Removing a plugin never drops its tables, so the data is kept and
+ * comes back if the plugin is added again. Deleting it is a separate, deliberate step.
+ */
+export function describeOrphanedData(orphans: OrphanedPluginData[]): string[] {
+  return orphans.map((orphan) =>
+    chalk.blue(
+      `ℹ [plugins] Orphaned plugin data: "${orphan.collection}" (${orphan.rows} ${orphan.rows === 1 ? "row" : "rows"}) from the removed plugin "${orphan.plugin}". ` +
+        `It is kept, and comes back if you add the plugin again.`,
+    ),
+  );
 }
 
 export function registerDoctor(program: Command) {
@@ -68,12 +104,21 @@ Examples:
       try {
         const jiti = createJiti(configPath);
         const mod = (await jiti.import(configPath)) as any;
-        config = mod.default || mod;
+        config = applyPlugins(mod.default || mod);
       } catch (err: any) {
         console.log(chalk.red(`✖ [config] Failed to load configuration: ${err.message}`));
         hasErrors = true;
         if (options.ci) process.exit(1);
         return;
+      }
+
+      for (const line of describePlugins(config)) console.log(line);
+      if (config.db) {
+        try {
+          for (const line of describeOrphanedData(await findOrphanedPluginData(config))) console.log(line);
+        } catch {
+          // The database is not reachable from here; the other checks say so.
+        }
       }
 
       // Check 1: Trash & Retention

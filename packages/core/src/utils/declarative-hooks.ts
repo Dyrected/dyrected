@@ -51,7 +51,7 @@ export interface DeclarativePreviewValidationIssue {
 
 export interface ConfigDiagnostic {
   severity: "error" | "warning";
-  source: "declarativeHook" | "declarativeAccess" | "adminCondition" | "previewUrl" | "adminComponents" | "branding";
+  source: "declarativeHook" | "declarativeAccess" | "adminCondition" | "previewUrl" | "adminComponents" | "branding" | "plugin";
   path: string;
   surface: string;
   message: string;
@@ -72,6 +72,8 @@ type DeclarativeValidationConfig = {
   >;
   accessPolicies?: Record<string, unknown>;
   admin?: Pick<AdminConfig, "branding">;
+  /** Set once plugins have run. */
+  pluginState?: { diagnostics: ConfigDiagnostic[] };
 };
 
 import { collectBrandingDiagnostics } from "./brand-diagnostics.js";
@@ -856,6 +858,7 @@ export function collectConfigDiagnostics(config: DeclarativeValidationConfig): C
     ...previewUrlIssues,
     ...adminComponentIssues,
     ...brandingIssues,
+    ...(config.pluginState?.diagnostics ?? []),
   ];
 }
 
@@ -873,7 +876,9 @@ export function formatConfigDiagnostics(
     `   ${colorize("surface:", 90, color)} ${issue.surface}`,
   ]);
 
-  return `${header}\n${lines.join("\n")}\n\n${docLink}`;
+  // The link explains declarative rules, which plugin errors are not about.
+  const footer = diagnostics.every((issue) => issue.source === "plugin") ? "" : `\n\n${docLink}`;
+  return `${header}\n${lines.join("\n")}${footer}`;
 }
 
 export class ConfigValidationError extends Error {

@@ -4,6 +4,7 @@ import fs from "fs-extra";
 import path from "path";
 import { createJiti } from "jiti";
 import {
+  applyPlugins,
   collectReferencedComponentKeys,
   type ReferencedComponentKeys,
 } from "@dyrected/core";
@@ -115,7 +116,8 @@ export async function runGenerateTypes(options: {
       );
       const jiti = createJiti(configPath);
       const configModule = (await jiti.import(configPath)) as any;
-      schema = configModule.default || configModule;
+      // A config not built with `defineConfig` has not had its plugins applied yet.
+      schema = applyPlugins(configModule.default || configModule);
     } else {
       const url = "http://localhost:3000";
       console.log(

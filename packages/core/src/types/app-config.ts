@@ -1,3 +1,4 @@
+import type { Plugin, PluginState, SecretsProvider } from "./plugins.js";
 import type { FunctionRuntime } from "../runtime/function-runtime.js";
 import type { AdminAuthConfig } from "./admin-auth.js";
 import type { AdminConfig } from "./admin.js";
@@ -179,6 +180,21 @@ export interface DyrectedConfig<
    * `blockReferences`.
    */
   blocks?: Block[];
+
+  /**
+   * Plugins to install, applied in array order. Each adds to this config: collections, fields,
+   * tasks, pages, hooks and admin component keys.
+   *
+   * @example
+   * plugins: [notificationsPlugin({ from: "hello@acme.com" })]
+   */
+  plugins?: Plugin[];
+
+  /** Looks up secrets that options name with `secretRef()`. Hosting platforms set this. */
+  secrets?: SecretsProvider;
+
+  /** Written by Dyrected once plugins have run. Do not set it yourself. */
+  pluginState?: PluginState;
 
   /** Collection definitions. Each collection maps to a database table/collection. */
   collections: CollectionConfig<any>[];

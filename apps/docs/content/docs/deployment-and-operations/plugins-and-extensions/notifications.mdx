@@ -1,0 +1,653 @@
+---
+title: Notifications
+description: Send email, WhatsApp, Slack, Telegram and webhook messages when your content changes. Write the rules in the admin or in code, see every delivery, and retry the ones that fail.
+runtime: self-hosted
+runtimeNotes: The plugin sends from a scheduled task, and tasks run in the app you host yourself, on a server or on serverless hosting such as Vercel. Dyrected Cloud cannot run them yet, so the plugin is self-hosted only for now.
+---
+
+{/* NEEDS-HUMAN-VERIFY: this page was drafted from the plugin source and tests, then run once against a local webhook receiver in the Nuxt and Next example apps. Email and WhatsApp were NOT sent through the real services. See the review packet in the PR. */}
+
+By the end of this page, saving a document in your app will send a message, and you will have watched it arrive.
+
+`@dyrected/plugin-notifications` lets your content send messages. You write a **rule** such as "when an order is marked paid, email the customer". When that happens, the plugin builds the message from the document and puts it in an **outbox**. A background task delivers it, and the admin shows what happened to each one. If a delivery fails, the plugin tries again later and keeps the error so you can read it.
+
+## Who this is for
+
+Two people use this plugin, and the page is built for both.
+
+- **You, the developer,** set it up once. You connect the channels (email, Slack, a webhook) with their keys, and you decide who may change what.
+- **The people who run the site every day** use it for years. A shop owner, a coach or a community manager does not think about collections or webhooks. They think "when someone books, email me" and "when a booking is approved, tell the customer". The **Rules** tab starts from three sentences like those, so they answer a couple of questions and it works.
+
+Keys and tokens stay with you. Give your editors `manageAccess` so they can write rules, and keep [`channelsAccess`](#choose-who-can-see-messages-and-change-rules) for developers, so the Channels and Developer guide tabs only appear for you.
+
+You will start with the **webhook** channel, which posts each message to a URL you control. It needs no outside account, so you can see the whole flow working in a few minutes. Email, WhatsApp, Slack and Telegram use the same steps, and you can switch to any of them afterwards. [Choose a channel](#choose-a-channel) helps you pick.
+
+<Steps>
+<Step>
+
+### Start a place for messages to arrive
+
+A webhook needs something to receive it. This tiny script listens on port 4010 and prints whatever it is sent. Save it as `receiver.mjs` and run `node receiver.mjs` in a separate terminal:
+
+```js title="receiver.mjs"
+import { createServer } from "node:http";
+
+createServer((req, res) => {
+  let body = "";
+  req.on("data", (chunk) => (body += chunk));
+  req.on("end", () => {
+    console.log(req.headers["x-dyrected-signature"], body);
+    res.end("ok");
+  });
+}).listen(4010, () => console.log("listening on 4010"));
+```
+
+You should see `listening on 4010`. Leave it running.
+
+</Step>
+<Step>
+
+### Install the plugin
+
+Add the package to your project:
+
+```bash
+pnpm add @dyrected/plugin-notifications
+```
+
+{/* NEEDS-HUMAN-VERIFY: the package is at version 0.1.0 and has not been published to npm yet. Confirm the install command once it is. */}
+
+</Step>
+<Step>
+
+### Add it to your config
+
+Add the plugin to the `plugins` list. The `url` points at the receiver from step one, and plain `http` is allowed because it is on `localhost`:
+
+```ts title="dyrected.config.ts"
+import { defineConfig } from "@dyrected/core";
+import { notificationsPlugin } from "@dyrected/plugin-notifications";
+
+export default defineConfig({
+  collections: [],
+  globals: [],
+  plugins: [
+    notificationsPlugin({
+      webhook: {
+        url: "http://localhost:4010/hook",
+        secret: "dev-signing-secret",
+      },
+    }),
+  ],
+});
+```
+
+Your own collections go in `collections` as usual. The `secret` is how your receiver can tell a message really came from your app, and a real project should read it from an environment variable, which [Keep secrets out of your config](#keep-secrets-out-of-your-config) shows.
+
+Restart your app and open the admin. You should see one new item in the sidebar, **Notifications**. If you do not, check that the plugin is in the `plugins` list of the config your app actually loads.
+
+<Callout>
+`npx dyrected plugin add @dyrected/plugin-notifications` installs the package and adds the call for you. It cannot guess which channel you want, so open your config afterwards and give it one. Until you do, your app stops at startup with "needs at least one channel", which is the plugin asking for exactly that.
+</Callout>
+
+{/* NEEDS-HUMAN-VERIFY: run `dyrected plugin add` against a real project and confirm the output and the startup message. */}
+
+</Step>
+<Step>
+
+### Turn on the sender
+
+The plugin queues messages, but a background task named `notifications:deliver` is what actually sends them. Dyrected does not start background tasks until you ask, so this step is the one people miss. If your messages stay `pending`, come back here.
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+Turn on the task runner in your module options. It starts and stops with your server:
+
+```ts title="nuxt.config.ts"
+export default defineNuxtConfig({
+  modules: ["@dyrected/nuxt"],
+  dyrected: {
+    runTasks: true,
+  },
+});
+```
+
+That is all Nuxt needs. It also finds the plugin's admin screens from your config, so there is nothing to wire for them.
+
+</Tab>
+<Tab value="Next.js">
+
+Next.js has no long-running process to keep a timer, so you add a route that runs whatever tasks are due. Something else calls it every minute:
+
+```ts title="src/app/api/cron/route.ts"
+import { dyrectedNextCronHandler } from "@dyrected/next/server";
+import config from "../../../../dyrected.config";
+
+export const { GET, POST } = dyrectedNextCronHandler(config);
+```
+
+While you are developing, you are the scheduler. Open `/api/cron` on your dev server (or run `curl` against it) once a minute. The first call can answer "not-due", and the next minute's call runs the task. When you deploy, a platform cron does this for you, which [Deploy on Vercel](#deploy-on-vercel) shows.
+
+Next.js also needs one line to show the plugin's admin screens. If your admin component takes no custom components yet, pass the plugin's directly:
+
+```tsx title="src/app/admin/admin-client.tsx"
+"use client";
+
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import notificationsAdmin from "@dyrected/plugin-notifications/admin";
+
+export function AdminClient(props: { baseUrl?: string; apiKey?: string }) {
+  return <DyrectedAdmin {...props} components={notificationsAdmin} />;
+}
+```
+
+If you already register your own components, merge them instead. Yours come last, so yours win if a key matches:
+
+```tsx
+components={mergeAdminComponents(notificationsAdmin, myComponents)}
+```
+
+`mergeAdminComponents` comes from `@dyrected/react`.
+
+</Tab>
+</Tabs>
+
+On a long-lived Node server without Nuxt, or on serverless Nuxt, see [Background Tasks](/docs/deployment-and-operations/server-runtime/tasks#start-the-runner) for how to start the runner.
+
+</Step>
+<Step>
+
+### Send your first message
+
+In the admin, open **Notifications** and press **Send a test message**. The channel is already `Webhook`, so type any label in **To** (for a webhook it is just a name for you, such as `my-receiver`) and press **Send test message**.
+
+The message appears under **Activity**. Within a minute it changes from `pending` to `sent`, and your receiver terminal prints a signature and a JSON body. The page checks for updates every few seconds, so you can watch it change. That is the delivery loop working, and it is the same loop every rule uses.
+
+If it stays `pending`, the sender is not running, so go back to the previous step. If it says `failed`, the **Detail** column says what the receiver answered.
+
+</Step>
+<Step>
+
+### Send a message when something changes
+
+A test message proves the channel works. Rules are what make the plugin useful, because they send messages for you. Open the **Rules** tab and press **Add your first rule**. You are asked what should happen, and your first rule is not one of the three ready-made ones, so choose **Write your own rule**. Fill in:
+
+- **Name:** `New comment`.
+- **Watch:** a collection in your app, such as Article comments, and **When a document is** `Created`.
+- **Send by:** `Webhook`. A webhook goes to the URL you connected, so the form does not ask who to send it to.
+- **Message:** `Comment by {{ doc.authorName }}: {{ doc.comment }}`. The buttons under the box insert a field of the collection where your cursor is.
+
+The preview beside the form shows what this would send for your latest document, so you can fix a typo in a field name before saving. Press **Save rule**, then create a document in that collection. A message appears under **Activity** with the rule's name beside it, and your receiver prints it a minute later. [Write rules](#write-rules) has everything a rule can do.
+
+{/* NEEDS-HUMAN-VERIFY: the Rules and Channels tabs were exercised by component tests and the same server calls through the API in the Next example. They were not clicked through in a real browser. Walk this step once in each example app. */}
+
+</Step>
+</Steps>
+
+## What the Notifications page shows
+
+The **Notifications** page is the one place to work with messages. It has four tabs:
+
+- **Activity** shows the latest messages with their status, the rule that made each one, when, and what happened when one failed, in plain words with the original error under **Technical details**, and a **Retry** button. Filter by Failed, Waiting or Sent. **Send a test message** checks a channel before you rely on it.
+- **Rules** is where you add, switch off and delete the rules that send messages. **Add a rule** offers three ready-made rules, each a couple of questions: **Email me about something new**, **Email someone when something changes**, and **Tell the team chat when something arrives**. A recipe that needs a channel nobody connected is greyed out, and says who to ask. **Write your own rule** opens the full form: when to send, where it goes, and what it says.
+- **Channels** (developers only) is where you set up email, WhatsApp, Slack, Telegram and webhook. You can add several of one type, such as one webhook for orders and one for support.
+- **Developer guide** (developers only) explains how to use the plugin from code, using your own collection and channel names. It is split into sections (Start, Set up channels, Rules and code, Receiving webhooks, Delivery and settings), with one tab per channel, so you only see one topic at a time. Hide it with `developerGuide: false` when the page is for editors only.
+
+{/* NEEDS-HUMAN-VERIFY: the three ready-made rules and the plain-language failure messages were exercised by component tests with simulated admin components. They were not clicked through in a browser, and the wording has not been tried on a non-technical person. Watch someone who has never seen Dyrected add each one, and note where they hesitate. */}
+
+The first time you open the page with no channel and no rule, a short **Get started** panel walks you through the three steps. The tab you are on is kept in the address (`?tab=rules`), so you can link a teammate straight to it.
+
+The Rules, Channels and Developer guide tabs appear when admins are allowed to manage them, which is the default. Set `manageInAdmin: false` to keep everything in your config, and the page shows only the delivery log.
+
+Messages, rules and channels are stored in collections named `notifications_messages`, `notifications_rules` and `notifications_channels`. They are hidden from the sidebar so there is only one place to look, but they are normal collections for your own code and the API.
+
+## Write rules
+
+A rule has a place to watch, an optional condition, and a message. You can write them in the admin or in your config, and both kinds run together.
+
+| Part | What it does |
+|---|---|
+| **Watch** and **When one is** | The collection, and whether the rule runs when a document is created, updated or deleted. |
+| **Only if** | An optional condition. The rule sends only when it is true. Leave it empty to send every time. |
+| **Send by** and **To** | The channel and the recipient. |
+| **Subject** and **Message** | The text. Both are templates. An email message is written in an editor with bold, italic, underline, lists and links. |
+
+### Templates
+
+Anywhere you write text, `{{ doc.email }}` is replaced by that field of the document that changed. You can reach into nested values with `{{ doc.customer.name }}` and list items with `{{ doc.items[0].title }}`. A field that does not exist becomes empty text. A template reads values and never runs anything, so it is safe to let editors write them.
+
+You can use four things inside `{{ }}`:
+
+| Name | What it is |
+|---|---|
+| `doc` | The document after the change. |
+| `previous` | The document before an update. Empty for a create. |
+| `user` | The person who made the change, when there is one. |
+| `event` | `create`, `update` or `delete`. |
+
+In the admin, the rule form lists the fields of the collection you picked. Click one to add it to your message, at the cursor.
+
+### Write an email with formatting
+
+An email message is written in basic HTML, so you can make a word **bold**, underline it, add a list or add a link. In the admin you never see the HTML: the message editor has buttons for it, and the preview beside it shows the email the way the person will get it, with the subject, who it is to, and your latest document filled in.
+
+In a rule in your config, set `format: "html"` and write the message as HTML:
+
+```ts title="dyrected.config.ts"
+notify: [
+  {
+    name: "Booking approved",
+    collection: "bookings",
+    on: "update",
+    when: "doc.status == 'approved' && previous.status != 'approved'",
+    channel: "email",
+    to: "{{ doc.email }}",
+    subject: "Your booking is approved",
+    format: "html",
+    body: "<p>Hi <strong>{{ doc.name }}</strong>, your booking is <u>approved</u>.</p>",
+  },
+],
+```
+
+Two things keep this safe. A value from a document is escaped before it goes in, so a name that contains `<script>` shows as text and never runs. And the finished message is cleaned down to the tags an email keeps: paragraphs, line breaks, bold, italic, underline, strike-through, lists, headings, quotes and links to `http`, `https` or `mailto`. Everything else is removed. Each email is sent with a plain-text copy, for mail apps that do not show HTML.
+
+Only email can send HTML. A rule on another channel with `format: "html"` is refused with a clear message. If you switch a rule from email to Slack in the admin, your words are kept and the formatting is removed.
+{/* NEEDS-HUMAN-VERIFY: HTML sending was tested against the Resend request body and the SMTP options in unit tests, and the preview in component tests. It was not looked at in a real inbox or in the real TipTap editor in a browser. */}
+
+The form only asks for what the channel you pick needs. Email and Telegram ask who to send to, and email also asks for a subject. WhatsApp asks for a phone number and has no subject. Slack and webhook rules have nobody to address, because their messages go to the channel's own URL, so the form shows which channel the message goes through and skips **To**. A webhook rule has no subject either. The **Send by** list shows only channels that are ready to send, so you cannot pick one that would fail. If none is ready yet, the form says so and links to the Channels tab.
+{/* NEEDS-HUMAN-VERIFY: the rule form was exercised by component tests, and the real admin components by their own tests. It was not clicked through in a browser. */}
+
+### Conditions
+
+By default a rule sends every time. Under **Send** you can narrow it:
+
+- **Only when a field has a value** is the one most rules need. Pick a field and a value, such as `status` is `paid`. On an update the rule sends once, when the field changes to that value, and not every time someone edits the order afterwards.
+- **Only when my condition is true** takes an expression, for the cases the first option cannot say. It uses the same language as access rules.
+
+These examples show what the expressions look like. The first is exactly what the first option writes for you:
+
+```text
+doc.status == 'paid' && previous.status != 'paid'   → only when an order becomes paid
+doc.total > 100                                     → only for large orders
+'vip' in doc.tags                                   → only for tagged documents
+```
+
+The first one matters. An update rule without a condition sends every time anyone saves the document, so checking that `previous.status` was not already `paid` makes it send once. A condition that cannot be read is refused when you save the rule, and the preview shows why before you try.
+
+{/* NEEDS-HUMAN-VERIFY: confirm the condition examples (including the `in` operator against an array field) against the access-rule documentation. The first one is covered by a test; the other two are only checked for syntax. */}
+
+### Rules in your config
+
+Rules in code live in the `notify` option. They are reviewed in pull requests and deployed with the app, which suits rules your team treats as part of the product:
+
+```ts title="dyrected.config.ts"
+notificationsPlugin({
+  webhook: { url: "https://hooks.example.com/in" },
+  notify: [
+    {
+      name: "Order paid",
+      collection: "orders",
+      on: "update",
+      when: "doc.status == 'paid' && previous.status != 'paid'",
+      channel: "webhook",
+      to: "billing-system",
+      subject: "Order paid",
+      body: "Order {{ doc.number }} for {{ doc.email }} is paid.",
+    },
+  ],
+});
+```
+
+If a rule in your config names a collection that does not exist, a channel that is not set up, or a condition that cannot be read, the app refuses to start and lists each mistake. That is on purpose: a rule that quietly never fires is harder to find than an error on startup.
+
+### When a rule cannot build a message
+
+A rule can match and still not have a usable message, for example when `to` is `{{ doc.email }}` and the document has no email. The plugin does not fail your save. It adds a `failed` message to the delivery log that says `Rule "Order paid": The recipient is empty.`, so you can see which rule needs attention.
+
+### Rules cannot break a save
+
+Rules run after your document is saved. If a rule fails for any reason, the save still succeeds. Rules also cannot watch the notifications collections, so a rule cannot trigger itself.
+
+## Where do I set up channels?
+
+On the **Channels** tab, or in your `dyrected.config.ts`. Use whichever suits you:
+
+- **In the admin.** Pick a channel, fill in its settings, paste its API key or token, and save. Secrets are encrypted before they are stored, they are never shown again, and the page only shows that one is saved. To replace a secret, type a new one. To keep it, leave the field empty.
+- **In your config.** Give the channel its settings in `notificationsPlugin({ ... })` and its secret as an environment variable. Use this when you want secrets to stay out of the database completely.
+
+Every channel has a **name**, such as "Orders webhook". The name is what you pick when you write a rule, so give each channel one that says what it is for. Names are unique across your config and the admin, and a saved channel's name cannot change, because rules refer to it. A channel set in your config shows on the Channels tab as **Set in code**, with the host it posts to, and only the config can change it.
+
+#### Use more than one channel of a type
+
+Give a list instead of one object, and name every entry:
+
+```ts title="dyrected.config.ts"
+notificationsPlugin({
+  webhook: [
+    { name: "Orders webhook", url: "https://example.com/hooks/orders" },
+    { name: "Support webhook", url: "https://example.com/hooks/support", secret: process.env.SUPPORT_HOOK_SECRET },
+  ],
+});
+```
+
+In the admin, a rule's **Send by** list shows each channel by name. In code, pick one with `destination`:
+
+```ts
+notify: [{
+  name: "New ticket",
+  collection: "tickets",
+  on: "create",
+  channel: "webhook",
+  destination: "Support webhook",
+  to: "support",
+  body: "Ticket {{ doc.id }} was opened.",
+}]
+```
+
+Leave `destination` out and the message goes through the channel set in code for that type, or else the oldest enabled one saved in the admin. If the channel a message names is gone or switched off, the delivery fails with a message that says which one.
+
+{/* NEEDS-HUMAN-VERIFY: named and multiple channels, and `destination`, were tested with an in-memory database and the page tests. Not tried against a real receiver for two webhooks at once. */}
+
+To store secrets from the admin you need to give the plugin an encryption key, which it uses to protect them in your database:
+
+```ts title="dyrected.config.ts"
+notificationsPlugin({
+  encryptionKey: process.env.NOTIFICATIONS_KEY!,
+});
+```
+
+Make the key at least 32 random characters and keep it in your hosting platform's environment variables. A command such as `openssl rand -base64 32` makes one. Without a key, the Channels tab still lets you set up a channel that has no secret, and it tells you plainly why it cannot save one. If you change the key later, the saved secrets cannot be read, so enter them again.
+
+{/* NEEDS-HUMAN-VERIFY: security review needed before this ships. Secrets are encrypted with AES-256-GCM using a key derived from `encryptionKey`, and the browser only receives a placeholder. This protects a database dump or backup. It does not protect against someone who can run code in your app. Confirm the wording of that limit, and confirm the key guidance (length, rotation). */}
+
+Anyone who can edit a channel can change where messages go, so narrow who can with `manageAccess`. [Choose who can see messages](#choose-who-can-see-messages-and-change-rules) shows how.
+
+## Deploy on Vercel
+
+On Vercel, register the cron route in `vercel.json`. Vercel calls it on the schedule you give, and sends your `CRON_SECRET` environment variable as a bearer token, which is what the route checks:
+
+```json title="vercel.json"
+{
+  "crons": [{ "path": "/api/cron", "schedule": "* * * * *" }]
+}
+```
+
+Set `CRON_SECRET` in your Vercel project so only Vercel can call the route.
+
+How often this runs depends on your Vercel plan. The Pro plan runs once a minute. The Hobby plan can run a cron job only once a day, and Vercel may start it at any point in that hour, so messages would wait up to a day. Hobby projects can use Vercel's newer Schedules feature, which allows a run every 15 minutes, or call the route from another scheduler you trust.
+
+{/* NEEDS-HUMAN-VERIFY: plan limits and the CRON_SECRET bearer header were checked against Vercel's docs on 2026-12-17 (vercel.com/docs/cron-jobs/usage-and-pricing, vercel.com/docs/schedules/limits). Vercel says Cron Jobs are being migrated to Schedules, so recheck before publishing. Not tested: a real deploy to Vercel. */}
+
+If your host runs the route less often than once a minute, messages wait for the next run. Nothing is lost, and each run sends up to 50 of the messages that are due.
+
+## Send from your own code
+
+Most apps queue messages from code, for example after an order is placed. Use the [Server API](/docs/deliver-content/server-api) client and `enqueueNotification`. It writes a `pending` message, and the task sends it within a minute:
+
+```ts title="server/notify-order.ts"
+import { createServerClient } from "@dyrected/core/server";
+import { enqueueNotification } from "@dyrected/plugin-notifications";
+import config from "../dyrected.config";
+
+// A client for trusted code. Keep it out of request handlers.
+const server = createServerClient(config, { allowOverrideAccess: true });
+
+export async function notifyOrderPlaced(email: string, orderId: string) {
+  return enqueueNotification(
+    server,
+    {
+      channel: "email",
+      to: email,
+      subject: "Thanks for your order",
+      body: `We have received order ${orderId}.`,
+      meta: { orderId },
+    },
+    { overrideAccess: true },
+  );
+}
+```
+
+`overrideAccess: true` is there because your server code is not a signed-in editor. Without it the call is treated as an anonymous visitor and the plugin's access rule refuses it. A server client only accepts `overrideAccess` when you create it with `allowOverrideAccess: true`, which is why this file makes its own client for trusted code instead of sharing the one your request handlers use. `meta` is anything you want back later, and it is sent along to webhooks.
+
+What you put in `to` depends on the channel:
+
+| Channel | `to` is | Example |
+|---|---|---|
+| `email` | An email address | `ada@example.com` |
+| `whatsapp` | A phone number with country code | `+2348012345678` |
+| `telegram` | A chat ID, or a public channel name | `123456789` or `@mychannel` |
+| `slack` | A label for you. The message goes to the channel your webhook belongs to | `#alerts` |
+| `webhook` | A label for you. The message goes to your configured URL | `billing-system` |
+
+The recipient is checked when the message is saved. A value that cannot work is refused straight away with a message you can show, so you never queue something that cannot be delivered.
+
+## What happens when a send fails
+
+Each message is tried up to five times by default. After a failed try the plugin stores the reason in **Last error** and waits before the next one. The wait starts at one minute and doubles each time, up to an hour. After the last try the message is marked `failed`.
+
+You can press **Retry** next to any failed message on the Notifications page to put it back in line with a fresh set of attempts. Change the number of tries with `maxAttempts`.
+
+{/* NEEDS-HUMAN-VERIFY: confirm the retry timing (1 min doubling to 1 h, default 5 attempts) matches the intended product behavior, not just the code. */}
+
+Delivery is "at least once". If your server stops after a message is sent but before the plugin records it, that message is sent again on the next run. For emails and WhatsApp that means a rare repeat. If your webhook receiver does something that must not happen twice, use the `id` in the payload to ignore a message it has already handled.
+
+## Choose a channel
+
+Pick the channel by where the person who needs the message already is. You can turn on several at once, and each message names the one it should use.
+
+| Channel | Best for | You need |
+|---|---|---|
+| **Webhook** | Telling your own system or another service. The quickest way to try the plugin | A URL that accepts a `POST` |
+| **Email** | Customers and anyone without a chat app | A [Resend](https://resend.com) account and a verified sender domain, or any SMTP server |
+| **WhatsApp** | Customers who live in WhatsApp | A WhatsApp Business account |
+| **Slack** | Your own team, such as an alert when an order comes in | An incoming webhook for one Slack channel |
+| **Telegram** | A person or group that uses Telegram | A bot from BotFather |
+
+All of them are sent the same way: you queue a message, and the task delivers it. Only the settings and the recipient differ.
+
+### Webhook
+
+Each message is sent as a `POST` with a JSON body like this:
+
+```json
+{
+  "id": "noti_aAOM6H8CrrbifzBY",
+  "channel": "webhook",
+  "to": "billing-system",
+  "subject": "Invoice paid",
+  "body": "Invoice 1042 was paid.",
+  "meta": { "invoiceId": "1042" }
+}
+```
+
+For a webhook, the `to` field is just a label for you, such as the name of the system that receives it. The message goes to the URL of the channel it is sent through.
+
+When you set a `secret`, every request carries an `X-Dyrected-Signature` header: `sha256=` followed by an HMAC-SHA256 of the raw request body, written as lowercase hex. Check it on your side so you know the call came from your app:
+
+```ts title="verify-signature.ts"
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export function isFromMyApp(rawBody: string, header: string | undefined, secret: string) {
+  const expected = `sha256=${createHmac("sha256", secret).update(rawBody).digest("hex")}`;
+  const received = header ?? "";
+  return received.length === expected.length && timingSafeEqual(Buffer.from(received), Buffer.from(expected));
+}
+```
+
+Compute it over the body exactly as it arrived, before any JSON parsing, because parsing and re-printing can change the bytes.
+
+Outside your own machine the URL must use `https`.
+
+### Email
+
+Email goes out as plain text, through Resend or through any SMTP server. `from` is the sender, for example `"Acme <hello@acme.com>"`. With Resend its domain must be verified in your Resend account. The **Subject** field is used as the subject line.
+
+Give `apiKey` to use Resend, or `smtp` to use a mail server, never both. SMTP works with Mailgun, Postmark, Gmail and your own server, and with [Ethereal](https://ethereal.email), a free test inbox that never delivers anything, which makes it a good way to try rules without emailing a real person. SMTP needs the `nodemailer` package in your app (`npm install nodemailer`) and a Node server that can open TCP connections, so on an edge runtime use Resend. `{/* NEEDS-HUMAN-VERIFY: sending by SMTP was tried against an Ethereal account from the Next example only; no other SMTP provider and no Nuxt app. */}`
+
+```ts
+notificationsPlugin({
+  email: {
+    name: "Test mail",
+    from: "Acme <hello@acme.com>",
+    smtp: {
+      host: "smtp.ethereal.email",
+      port: 587, // 465 with secure: true
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  },
+})
+```
+
+On the Channels tab, choose **SMTP server** under **Send through** and fill in the same fields. The password is stored encrypted, like any other secret.
+
+```ts
+notificationsPlugin({
+  email: {
+    from: "Acme <hello@acme.com>",
+    apiKey: process.env.RESEND_API_KEY!,
+  },
+});
+```
+
+### WhatsApp
+
+WhatsApp messages are sent as text through the WhatsApp Business Cloud API from the phone number you name. Spaces, dashes and the leading `+` in the recipient are removed before sending.
+
+```ts
+notificationsPlugin({
+  whatsapp: {
+    phoneNumberId: "123456789012345",
+    token: process.env.WHATSAPP_TOKEN!,
+  },
+});
+```
+
+<Callout type="warn">
+WhatsApp only lets a business start a conversation with an approved message template. Plain text, which is what this plugin sends, is accepted when the person has messaged you in the last 24 hours. If your sends fail with an error from WhatsApp, check this first. Template messages are not supported yet.
+</Callout>
+
+{/* NEEDS-HUMAN-VERIFY: confirm the WhatsApp 24-hour rule against Meta's current docs, and confirm the Graph API version (v21.0) is still supported. */}
+
+### Slack
+
+Slack messages go to one Slack channel through an [incoming webhook](https://api.slack.com/messaging/webhooks), which is a private URL that accepts posts. Create one in your Slack workspace, choose the channel it should post to, and copy the URL. It starts with `https://hooks.slack.com/services/`.
+
+Anyone who has that URL can post to your channel, so treat it like a password and keep it in an environment variable:
+
+```ts
+notificationsPlugin({
+  slack: {
+    webhookUrl: process.env.SLACK_WEBHOOK_URL!,
+  },
+});
+```
+
+The **Subject**, when you write one, becomes a bold first line, and the message follows. Messages are plain text. Because the URL belongs to one Slack channel, the **To** field is only a label for you, such as `#alerts`. For now an app posts to one Slack channel.
+
+{/* NEEDS-HUMAN-VERIFY: Slack was not sent through a real workspace. Confirm the steps for creating an incoming webhook, that the URL prefix is right, and that the message shape ({ "text": "*Subject*\nBody" }) renders as expected. Decide whether one Slack channel per app is acceptable or whether `to` should choose among several named webhooks. */}
+
+### Telegram
+
+Telegram messages are sent by a bot you create. Message [@BotFather](https://t.me/BotFather) in Telegram, ask it for a new bot, and it gives you a token. Put the token in an environment variable:
+
+```ts
+notificationsPlugin({
+  telegram: {
+    botToken: process.env.TELEGRAM_BOT_TOKEN!,
+  },
+});
+```
+
+**To** is the chat the message goes to. For a person, it is their numeric chat ID, for example `123456789`. A bot can only message someone who has started a chat with it first, so ask the person to open your bot and press **Start**. For a public channel, use its name, such as `@mychannel`, and make the bot an administrator of that channel.
+
+A message can be at most 4096 characters, and the plugin refuses a longer one when you save it, so you do not wait through five failed tries to find out. The **Subject**, when you write one, is the first line.
+
+{/* NEEDS-HUMAN-VERIFY: Telegram was not sent through a real bot. Confirm how a reader finds a person's chat ID, the "must press Start first" rule, the public-channel and administrator rule, and the 4096-character limit against Telegram's Bot API docs. Consider documenting how to find a chat ID step by step. */}
+
+## Keep secrets out of your config
+
+The Resend key, the WhatsApp token, the Slack webhook URL, the Telegram bot token and the webhook signing secret are all secrets. Give each as `process.env.NAME!` as in the examples above, or as `secretRef("NAME")` if your hosting platform supplies secrets through a provider. The plugin reads the value only when it sends, so the secret is not copied into your config or a deploy bundle.
+
+```ts
+import { secretRef } from "@dyrected/core";
+
+notificationsPlugin({
+  email: { from: "Acme <hello@acme.com>", apiKey: secretRef("RESEND_API_KEY") },
+});
+```
+
+## Choose who can see messages and change rules
+
+By default, anyone signed in to your admin can read, create, change and delete messages, and can also change rules and channels. Narrow that with three access rules. `access` covers the messages, `manageAccess` covers writing rules, and `channelsAccess` covers connecting channels and the Developer guide. A common setup lets editors write rules and keeps channels for developers:
+
+```ts
+notificationsPlugin({
+  webhook: { url: "https://hooks.example.com/in" },
+  access: "'admin' in user.roles || 'editor' in user.roles",
+  manageAccess: "'admin' in user.roles || 'editor' in user.roles",
+  channelsAccess: "'developer' in user.roles",
+});
+```
+
+People who can write rules but not change channels still see which channels are connected, and can pick them. The keys stay hidden, and the Channels and Developer guide tabs do not appear for them. `channelsAccess` defaults to `manageAccess`, so nothing changes until you set it.
+
+For production, set `manageAccess` and `channelsAccess`. Someone who can change a channel can send your messages somewhere else.
+
+{/* NEEDS-HUMAN-VERIFY: confirm the rule syntax against the access-rule docs and that "user" is the signed-in user in this position. */}
+
+## Change how it looks in your app
+
+Every plugin accepts two extra options. `overrides` changes something the plugin adds, such as renaming the collection's labels. `precedence` decides who wins when your config and the plugin set the same value. The default is that your config wins, and a plugin can never replace an access rule you set yourself.
+
+```ts
+notificationsPlugin({
+  webhook: { url: "https://hooks.example.com/in" },
+  overrides: {
+    notifications_messages: (collection) => ({
+      ...collection,
+      labels: { singular: "Notification", plural: "Notifications" },
+    }),
+  },
+});
+```
+
+## Take the plugin out
+
+If you remove the plugin from `plugins`, its screens and task disappear but the messages stay in your database. Run `npx dyrected doctor` and it lists the data a removed plugin left behind. Adding the plugin again brings the messages back.
+
+## All options
+
+Each channel option takes one object, or a list of objects when you have more than one. Give every entry of a list a `name`.
+
+| Option | Type | What it does |
+|---|---|---|
+| `<channel>.name` | `string` | What admins and rules call the channel. Required in a list, unique everywhere. |
+| `email.from` | `string` | Sender address. With Resend, the domain must be verified there. |
+| `email.apiKey` | `string` or `secretRef` | Your Resend API key. Give this or `email.smtp`, not both. |
+| `email.smtp.host` | `string` | The SMTP server, for example `smtp.ethereal.email`. Needs the `nodemailer` package. |
+| `email.smtp.port` | `number` | Defaults to `465` when `secure` is on and `587` otherwise. |
+| `email.smtp.secure` | `boolean` | Connect over TLS from the start, usually port 465. Leave off for 587 or 25. |
+| `email.smtp.user` | `string` | The login name. Leave out for a server that needs no login. |
+| `email.smtp.pass` | `string` or `secretRef` | The password for `user`. |
+| `whatsapp.phoneNumberId` | `string` | The business phone number messages are sent from. |
+| `whatsapp.token` | `string` or `secretRef` | A permanent access token for the WhatsApp Business account. |
+| `slack.webhookUrl` | `string` or `secretRef` | A Slack incoming webhook URL. Must start with `https://`. |
+| `telegram.botToken` | `string` or `secretRef` | The token BotFather gave your bot. |
+| `webhook.url` | `string` | Where to `POST`. `https`, or `http` for `localhost` only. |
+| `webhook.secret` | `string` or `secretRef` | Turns on the `X-Dyrected-Signature` header. |
+| `notify` | `NotificationRule[]` | Rules that send messages when content changes. [Rules in your config](#rules-in-your-config). |
+| `developerGuide` | `boolean` | Shows the Developer guide tab on the Notifications page. Defaults to `true`. |
+| `manageInAdmin` | `boolean` | Lets admins write rules and set up channels on the Notifications page. Defaults to `true`. |
+| `encryptionKey` | `string` or `secretRef` | Protects secrets saved from the admin. At least 32 random characters. |
+| `manageAccess` | `string` | Access rule for who can write rules. Defaults to the `access` rule. |
+| `channelsAccess` | `string` | Access rule for who can connect, change and remove channels, and see the Developer guide. Defaults to `manageAccess`. |
+| `maxAttempts` | `number` | Tries before a message is marked `failed`. Defaults to `5`. |
+| `access` | `string` | Access rule for who can see and create messages. Defaults to any signed-in user. |
+| `precedence` | `"app"` or `"plugin"` | Who wins a clash. Defaults to `"app"`. |
+| `overrides` | `Record<string, fn>` | Change what the plugin adds, by collection slug. |
+
+## Build your own
+
+Notifications is built with the same plugin contract available to you. To package your own collections, tasks and admin screens the same way, read [Build Your Own Plugin](/docs/deployment-and-operations/plugins-and-extensions/build-your-own).

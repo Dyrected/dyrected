@@ -10,6 +10,7 @@ import { registerDoctor } from "./commands/doctor.js";
 import { registerBundle } from "./commands/bundle.js";
 import { registerDeploy } from "./commands/deploy.js";
 import { registerSecrets } from "./commands/secrets.js";
+import { registerPlugin } from "./commands/plugin.js";
 
 const program = new Command();
 program
@@ -31,6 +32,7 @@ Commands:
   bundle            Build the deployable bundle and check Cloud compatibility
   deploy            Bundle your config and deploy it to your Cloud project
   secrets           Manage secrets your deployed functions read as process.env
+  plugin            Create a plugin (plugin create) or add one to your config (plugin add)
 
 Run \`npx dyrected <command> --help\` for detailed usage and examples.
 `,
@@ -46,5 +48,6 @@ registerDoctor(program);
 registerBundle(program);
 registerDeploy(program);
 registerSecrets(program);
+registerPlugin(program);
 
 program.parse();
