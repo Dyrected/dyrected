@@ -1,4 +1,10 @@
-import { createServerClient, type ServerCallOptions, type ServerClient, type ServerConfigInput } from "../server-client.js";
+import {
+  createServerClient,
+  type ServerCallOptions,
+  type ServerClient,
+  type ServerConfigInput,
+  type UntypedServerSchema,
+} from "../server-client.js";
 import type { AuthenticatedUser } from "../types/request.js";
 import type { DyrectedConfig } from "../types/app-config.js";
 
@@ -17,7 +23,7 @@ const baseClients = new WeakMap<DyrectedConfig, ServerClient>();
 export function endpointServerClient(config: DyrectedConfig, endpoint: string, onElevated: () => void): ServerClient {
   let base = baseClients.get(config);
   if (!base) {
-    base = createServerClient(config as unknown as ServerConfigInput, { allowOverrideAccess: true });
+    base = createServerClient<UntypedServerSchema>(config as unknown as ServerConfigInput, { allowOverrideAccess: true });
     baseClients.set(config, base);
   }
   const client = base;
