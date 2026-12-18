@@ -1,3 +1,4 @@
+import { getFunctionOrigin } from "../plugins/origins.js";
 import { isFunctionRef, type FunctionRef } from "./function-runtime.js";
 
 /**
@@ -13,6 +14,11 @@ export interface ExtractedConfig<T> {
   schema: T;
   /** Every extracted function, keyed by the path in its `FunctionRef`. */
   functions: Map<string, (...args: any[]) => unknown>;
+  /**
+   * The plugin that wrote each function, keyed like `functions`. Functions the app wrote are not listed.
+   * A platform applies the plugin's declared `permissions` to the functions listed here.
+   */
+  origins: Map<string, string>;
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
@@ -31,11 +37,14 @@ export interface ExtractOptions {
 
 export function extractFunctionRefs<T>(config: T, options: ExtractOptions = {}): ExtractedConfig<T> {
   const functions = new Map<string, (...args: any[]) => unknown>();
+  const origins = new Map<string, string>();
   const seen = new WeakSet<object>();
 
   const walk = (value: unknown, path: string): unknown => {
     if (typeof value === "function") {
       functions.set(path, value as (...args: any[]) => unknown);
+      const origin = getFunctionOrigin(value as (...args: any[]) => unknown);
+      if (origin) origins.set(path, origin);
       return { $fn: path } satisfies FunctionRef;
     }
     if (Array.isArray(value)) {
@@ -59,7 +68,7 @@ export function extractFunctionRefs<T>(config: T, options: ExtractOptions = {}):
     return value;
   };
 
-  return { schema: walk(config, "") as T, functions };
+  return { schema: walk(config, "") as T, functions, origins };
 }
 
 export function hydrateFunctionRefs<T>(

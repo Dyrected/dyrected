@@ -128,6 +128,56 @@ describe("buildBundle", () => {
     await expect(buildBundle({ configPath, outDir: path.join(dir, "out") })).rejects.toThrow(/does-not-exist/);
   });
 
+  it("records which plugin wrote each function, and keeps the plugin's permissions in the schema", async () => {
+    // Inside the package so `@dyrected/core` resolves, as it does in a real app.
+    const projectDir = await fs.mkdtemp(path.join(process.cwd(), "test-tmp-"));
+    try {
+      const configPath = path.join(projectDir, "dyrected.config.ts");
+      await fs.writeFile(
+        configPath,
+        `
+        import { defineConfig, definePlugin } from "@dyrected/core";
+        const audit = definePlugin(() => ({
+          name: "audit",
+          pluginApi: 1,
+          permissions: { egress: ["logs.example.com"], collections: { read: ["orders"] } },
+          config: (cfg, ctx) => ctx.compose(cfg, ctx.addHook("orders", "beforeChange", ({ data }) => data)),
+        }));
+        export default defineConfig({
+          collections: [{ slug: "orders", labels: { singular: "Order", plural: "Orders" }, fields: [], access: { read: () => true } }],
+          globals: [],
+          plugins: [audit({})],
+        });
+      `,
+      );
+      const { manifest, directory } = await buildBundle({ configPath, outDir: path.join(dir, "out") });
+
+      // Hosting platforms load the bundle as a script that ends in exactly this statement.
+      const server = await fs.readFile(path.join(directory!, "server.js"), "utf8");
+      expect(server).toMatch(/export\s*\{\s*functions\s*,\s*schema\s*\}\s*;?\s*(?:\/\/# sourceMappingURL=\S+\s*)?$/);
+
+      expect(Object.values(manifest.origins)).toEqual(["audit"]);
+      const [id] = Object.keys(manifest.origins);
+      expect(manifest.functions).toContain(id);
+      expect(manifest.functions.length).toBeGreaterThan(1); // the app's own access rule is not attributed
+
+      const schema = await fs.readJson(path.join(directory!, "schema.json"));
+      expect(schema.pluginState.plugins[0]).toMatchObject({
+        name: "audit",
+        permissions: { egress: ["logs.example.com"], collections: { read: ["orders"] } },
+      });
+    } finally {
+      await fs.remove(projectDir);
+    }
+  });
+
+  it("lists no origins for an app without plugins", async () => {
+    const configPath = await write("dyrected.config.ts", goodConfig);
+    await write("lib/slugify.ts", slugifyLib);
+    const { manifest } = await buildBundle({ configPath, outDir: path.join(dir, "out"), checkOnly: true });
+    expect(manifest.origins).toEqual({});
+  });
+
   it("writes nothing in check-only mode", async () => {
     const configPath = await write("dyrected.config.ts", goodConfig);
     await write("lib/slugify.ts", slugifyLib);

@@ -7,3 +7,4 @@ export {
   type OrphanedPluginData,
 } from "./installs.js";
 export { isSecretRef, secretRef } from "./secrets.js";
+export { getFunctionOrigin } from "./origins.js";
