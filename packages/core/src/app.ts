@@ -1,3 +1,4 @@
+import { createEndpointHandler, ENDPOINT_PATH_PREFIX } from './endpoints/pipeline.js';
 import { recordPluginInstalls } from "./plugins/installs.js";
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -201,6 +202,15 @@ export async function createDyrectedApp(rawConfig: DyrectedConfig | any) {
     }
   });
   app.use('*', createRateLimitMiddleware(config));
+  // Endpoints are for servers: no cookies, no bearer token and no CORS headers. Each endpoint proves who
+  // is calling with its own verifier, so these routes sit before the auth and CORS middleware.
+  if ((config.endpoints?.length ?? 0) > 0) {
+    if (config.db) {
+      app.all(`${ENDPOINT_PATH_PREFIX}*`, createEndpointHandler(config));
+    } else {
+      console.warn('[dyrected] `endpoints` need a database to remember deliveries, so they are not served.');
+    }
+  }
   // Resolve bearer token if present so the full user (incl. roles and other collection
   // fields) is available in access functions, CRUD hooks, and audit logging.
   app.use('*', optionalAuth(config));

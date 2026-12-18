@@ -12,6 +12,7 @@ import type {
 import type { AuthenticatedUser } from "./request.js";
 import type { LifecycleEventHandler } from "./workflows.js";
 import type { TaskConfig } from "./tasks.js";
+import type { EndpointConfig } from "./endpoints.js";
 import type { Block } from "./schema-core.js";
 import type { CollectionConfig, GlobalConfig } from "./schema-config.js";
 import type { DestinationStream, Logger, LoggerOptions } from "pino";
@@ -364,6 +365,12 @@ export interface DyrectedConfig<
    * `createTaskRunner(config)`.
    */
   tasks?: TaskConfig[];
+
+  /**
+   * Addresses that outside services can call, such as a payment provider's webhook. Define each with
+   * `defineEndpoint`. Each is served at `/api/webhooks/<name>`.
+   */
+  endpoints?: EndpointConfig[];
 
   /** Durable lifecycle-event delivery configuration. */
   events?: {

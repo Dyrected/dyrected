@@ -47,6 +47,9 @@ export function collectNamespaceViolations(
   for (const task of added(before.tasks, after.tasks, (t) => t.name)) {
     check(`tasks.${task.name}`, "Task name", task.name, `${plugin}:`);
   }
+  for (const endpoint of added(before.endpoints, after.endpoints, (e) => e.name)) {
+    check(`endpoints.${endpoint.name}`, "Endpoint name", endpoint.name, `${plugin}/`);
+  }
   for (const name of added(Object.keys(before.accessPolicies ?? {}), Object.keys(after.accessPolicies ?? {}), (n) => n)) {
     check(`accessPolicies.${name}`, "Access policy", name, `${plugin}.`);
   }

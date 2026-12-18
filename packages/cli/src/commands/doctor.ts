@@ -48,6 +48,46 @@ export function describeOrphanedData(orphans: OrphanedPluginData[]): string[] {
   );
 }
 
+/**
+ * Checks the endpoints in a config for the mistakes that cost the most: a caller nobody vouches for, a
+ * handler that writes but cannot tell a repeat delivery from a new one, and a handler that skips access rules.
+ * Returns the lines to print and whether any of them is a warning.
+ */
+export function describeEndpoints(config: {
+  endpoints?: Array<{ name: string; verify: unknown; idempotencyKey?: unknown; handler: unknown }>;
+}): { lines: string[]; warnings: boolean } {
+  const endpoints = config.endpoints ?? [];
+  const lines: string[] = [];
+  let warnings = false;
+  const warn = (message: string) => {
+    warnings = true;
+    lines.push(chalk.yellow(`⚠️  [endpoints] ${message}`));
+  };
+
+  const seen = new Set<string>();
+  for (const endpoint of endpoints) {
+    const url = `/api/webhooks/${endpoint.name}`;
+    if (seen.has(endpoint.name)) warn(`Two endpoints are named "${endpoint.name}", so only one answers ${url}. Rename one.`);
+    seen.add(endpoint.name);
+
+    if (endpoint.verify === "none") {
+      warn(`${url} has verify: "none", so anyone who finds the URL can call it. Use a signature or shared secret if the caller can send one.`);
+    }
+    // A handler's source is the only place to look without running it, so these are hints, not proof.
+    const source = typeof endpoint.handler === "function" ? Function.prototype.toString.call(endpoint.handler) : "";
+    if (!endpoint.idempotencyKey && /\.(create|update|delete)\s*\(/.test(source)) {
+      warn(`${url} writes content but sets no idempotencyKey. Providers send some events twice, so the write may happen twice.`);
+    }
+    if (/overrideAccess\s*:\s*true/.test(source)) {
+      warn(`${url} uses overrideAccess: true, which skips your access rules. Give the endpoint's service actor access instead, unless the handler really needs to skip them.`);
+    }
+  }
+  if (endpoints.length > 0 && !warnings) {
+    lines.unshift(chalk.green(`✓ [endpoints] ${endpoints.length} ${endpoints.length === 1 ? "endpoint" : "endpoints"} checked.`));
+  }
+  return { lines, warnings };
+}
+
 export function registerDoctor(program: Command) {
   program
     .command("doctor")
@@ -113,6 +153,9 @@ Examples:
       }
 
       for (const line of describePlugins(config)) console.log(line);
+      const endpointReport = describeEndpoints(config);
+      for (const line of endpointReport.lines) console.log(line);
+      if (endpointReport.warnings) hasWarnings = true;
       if (config.db) {
         try {
           for (const line of describeOrphanedData(await findOrphanedPluginData(config))) console.log(line);

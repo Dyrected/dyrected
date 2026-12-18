@@ -19,7 +19,9 @@ function sourceFiles(dir: string): string[] {
  */
 describe("the main entry stays browser-safe", () => {
   it("only server entry points load the Server API", () => {
-    const allowed = new Set(["server.ts", "app.ts", "server-client.ts"]);
+    // endpoints/context.ts binds the Server API to an endpoint's service actor. Only the request pipeline and the
+    // server entry reach it; the main entry exports `endpoints/define.ts` and nothing else from that folder.
+    const allowed = new Set(["server.ts", "app.ts", "server-client.ts", "endpoints/context.ts"]);
     const offenders = sourceFiles(SRC)
       .filter((file) => !allowed.has(relative(SRC, file)))
       .filter((file) => {

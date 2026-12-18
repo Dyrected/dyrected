@@ -20,6 +20,7 @@ export const INTERNAL_SYSTEM_COLLECTIONS = new Set([
   "__workflow_history",
   "__lifecycle_events",
   "__plugin_installs",
+  "__endpoint_deliveries",
 ]);
 
 /**

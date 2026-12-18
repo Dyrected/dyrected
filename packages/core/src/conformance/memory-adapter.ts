@@ -1,4 +1,5 @@
 import type { DatabaseAdapter, PaginatedResult } from '../types/index.js';
+import { DuplicateKeyError } from '../utils/errors.js';
 
 /**
  * Stateful in-memory adapter for testing.
@@ -140,6 +141,9 @@ export class InMemoryAdapter implements DatabaseAdapter {
   async create(params: { collection: string; data: any }) {
     const col = this.getCollection(params.collection);
     const id = params.data.id ?? Math.random().toString(36).substring(7);
+    // Like every real adapter, refuse a second document with the same id. Features that claim an id (task
+    // locks, endpoint deliveries) rely on only one creator winning.
+    if (col[id]) throw new DuplicateKeyError(`A document with id "${id}" already exists.`, { field: "id", value: String(id) });
     const doc = { id, ...params.data };
     col[id] = doc;
     return doc;

@@ -195,6 +195,21 @@
     "status": "classified"
   },
   {
+    "id": "deliver-content--webhooks",
+    "relativePath": "deliver-content/webhooks",
+    "title": "Webhooks",
+    "description": "Let a payment provider or another service call your app, and check that the call is really from them.",
+    "runtime": "self-hosted",
+    "runtimeGroup": "",
+    "runtimeNotes": "",
+    "sectionPath": "deliver-content",
+    "sourceFile": "apps/docs/content/docs/deliver-content/webhooks.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/deliver-content/webhooks",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/deliver-content/webhooks",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deliver-content/webhooks",
+    "status": "classified"
+  },
+  {
     "id": "deployment-and-operations--authentication--__api-key-strategy",
     "relativePath": "deployment-and-operations/authentication/__api-key-strategy",
     "title": "API Key Strategy",

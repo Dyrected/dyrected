@@ -1,4 +1,5 @@
 export * from './app.js';
+export * from './endpoints/index.js';
 export * from './router.js';
 export * from './controllers/auth.controller.js';
 export * from './controllers/collection.controller.js';

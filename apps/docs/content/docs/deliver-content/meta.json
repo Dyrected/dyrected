@@ -5,6 +5,7 @@
     "sdk-api",
     "rest-api",
     "server-api",
+    "webhooks",
     "ai-agent-api",
     "displaying-content"
   ]

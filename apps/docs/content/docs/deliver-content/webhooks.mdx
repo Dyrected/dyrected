@@ -1,0 +1,188 @@
+---
+title: Webhooks
+description: Let a payment provider or another service call your app, and check that the call is really from them.
+runtime: self-hosted
+---
+
+A webhook is a web address that another service calls when something happens, such as a payment provider telling you a charge went through. This page shows how to declare one, check that the call is genuine, and act on it.
+
+Dyrected calls these addresses **endpoints**. You declare one in your config, and it is served at `/api/webhooks/<name>`.
+
+<Callout type="info">
+Endpoints run in self-hosted Dyrected. Cloud support is on the way, and the endpoint you write today will not change.
+</Callout>
+
+## Receive your first webhook
+
+This endpoint accepts Paystack's "charge succeeded" call and marks the matching order as paid.
+
+```ts title="dyrected.config.ts"
+import { defineConfig, defineEndpoint, hmacSignature } from "@dyrected/core";
+
+const paystack = defineEndpoint({
+  name: "paystack",
+  verify: hmacSignature({
+    secret: "PAYSTACK_SECRET_KEY",
+    header: "x-paystack-signature",
+    algorithm: "sha512",
+  }),
+  idempotencyKey: ({ body }) => (body as { data?: { reference?: string } })?.data?.reference,
+  async handler({ body, server }) {
+    const event = body as { event: string; data: { reference: string } };
+    if (event.event !== "charge.success") return { received: true };
+
+    const { docs } = await server.collection("orders").find({
+      where: { paymentReference: { equals: event.data.reference } },
+      limit: 1,
+    });
+    if (docs[0]) await server.collection("orders").update(docs[0].id, { status: "paid" });
+    return { received: true };
+  },
+});
+
+export default defineConfig({
+  collections: [orders],
+  endpoints: [paystack],
+});
+```
+
+Set `PAYSTACK_SECRET_KEY` in your environment, then give Paystack the address `https://your-app.example.com/api/webhooks/paystack`.
+
+Three things are worth noticing:
+
+- `secret` is the **name** of a secret, not the secret. Dyrected looks the value up when a call arrives, in `config.secrets` first and then in the environment. If you write a value instead of a name, `defineEndpoint` stops with an error, so the secret never lands in your code.
+- The signature is checked **before** your handler runs. A call with a missing or wrong signature gets `401` and your code never sees it.
+- Returning normally tells the provider "received". Throwing tells it to try again later.
+
+## Choose how callers prove who they are
+
+Every endpoint must say how. There is no unauthenticated default, because an endpoint is a public URL.
+
+| Use | When the caller | Example |
+| --- | --- | --- |
+| `hmacSignature()` | signs the body with a shared secret and sends the signature in a header | Paystack, GitHub, Shopify |
+| `stripeSignature()` | sends Stripe's `t=…,v1=…` header | Stripe |
+| `sharedSecret()` | sends the secret itself in a header or query parameter | simple internal callers |
+| `customVerifier()` | uses a scheme none of the above covers | your own check |
+| `"none"` | cannot sign at all | some form tools |
+
+All the built-in checks compare in constant time, over the exact bytes received. That matters: a signature is computed over the text the provider sent, so re-serialising the JSON would break it. Your handler gets that text as `rawBody` if you need it.
+
+To rotate a secret without downtime, pass two names, `secret: ["PAYSTACK_KEY", "PAYSTACK_KEY_NEXT"]`. A call that matches either one is accepted.
+
+`hmacSignature()` also takes `encoding: "base64"` and a `prefix`, for providers such as GitHub whose header looks like `sha256=<signature>`. `stripeSignature()` refuses calls older than five minutes by default, which stops a captured call from being replayed. Narrow it with `toleranceSeconds`. It cannot be switched off.
+
+<Callout type="warn">
+`verify: "none"` is allowed, but it means anyone who finds the URL can call it. It gets the strictest rate limit, and `dyrected doctor` warns about it. Prefer a shared secret if the caller can send one. If you put the secret in a query parameter, remember that URLs often end up in logs.
+</Callout>
+
+## What your handler receives
+
+| Field | What it is |
+| --- | --- |
+| `body` | The parsed JSON, or an object for a form post. `undefined` for anything else |
+| `rawBody` | The exact text received |
+| `headers`, `query`, `method` | The request, with header names in lowercase. `cookie` and `authorization` are removed |
+| `verified` | `{ by: "hmac" }` and so on, or `null` when the endpoint uses `"none"` |
+| `idempotencyKey` | The key for this delivery, if you set one |
+| `server` | The [Server API](/docs/deliver-content/server-api), acting as this endpoint |
+| `db` | Read-only access to the database |
+| `logger` | A logger for this endpoint |
+
+If a call carries a valid signature but invalid JSON, `body` is `undefined` and `rawBody` is still there. The signature is proof the provider sent it, so you decide what to do.
+
+## Control what the handler can change
+
+A webhook has no signed-in user, so `server` acts as the endpoint's own **service actor**. Access rules see it as a user with `service` set to the endpoint's name and no roles. A collection lets the endpoint in by saying so:
+
+```ts title="collections/orders.ts"
+export const orders = defineCollection({
+  slug: "orders",
+  access: {
+    read: ({ user }) => user?.service === "paystack" || user?.roles?.includes("admin"),
+    update: ({ user }) => user?.service === "paystack" || user?.roles?.includes("admin"),
+  },
+  fields: [
+    { name: "paymentReference", type: "text", label: "Payment reference" },
+    { name: "status", type: "text", label: "Status" },
+  ],
+});
+```
+
+Hooks and validation still run. If you really need to skip the rules for one call, add `overrideAccess: true` to it. That is allowed, it shows up as `elevated` in the delivery log, and `dyrected doctor` points it out.
+
+## What your handler returns
+
+| Return | Response |
+| --- | --- |
+| an object or array | `200` with that JSON |
+| nothing | `204` |
+| `new Response(...)`, or `{ status, headers, body }` | exactly that |
+| a thrown error with a `statusCode` | that status, with `{ error: true, message }` |
+| any other thrown error | `500` with a generic message. The details go to your log, never to the caller |
+
+Providers retry anything that is not a success, so the error contract matters. If you cannot process a delivery yet, throw. If you have decided to ignore it, return normally.
+
+## Handle repeat deliveries
+
+Providers deliver **at least once**. The same event can arrive twice, sometimes at the same moment. Tell Dyrected which deliveries are the same event with `idempotencyKey`, and it takes care of the rest:
+
+- The first delivery runs your handler and its answer is remembered for 24 hours.
+- A repeat after that gets the same answer, and your handler does not run again.
+- A repeat while the first is still running gets `409` with `Retry-After: 2`, and the provider's retry finds the stored answer.
+- A handler that throws is forgotten, so the provider's retry runs it again.
+
+This covers the common case. Write handlers that are safe to run twice anyway, since a crash between a write and the stored answer can still repeat work.
+
+## Test an endpoint
+
+`testEndpoint` calls your endpoint the way a provider would. It signs the request with your endpoint's own verifier, so you never write a signature by hand in a test:
+
+```ts title="paystack.test.ts"
+import { testEndpoint } from "@dyrected/core/testing";
+import config from "./dyrected.config";
+
+it("marks the order as paid", async () => {
+  const res = await testEndpoint(config, "paystack", {
+    body: { event: "charge.success", data: { reference: "ref_1" } },
+    secrets: { PAYSTACK_SECRET_KEY: "sk_test" },
+  });
+  expect(res.status).toBe(200);
+});
+
+it("refuses a forged call", async () => {
+  const res = await testEndpoint(config, "paystack", {
+    body: { event: "charge.success", data: { reference: "ref_1" } },
+    secrets: { PAYSTACK_SECRET_KEY: "sk_test" },
+    badSignature: true,
+  });
+  expect(res.status).toBe(401);
+});
+```
+
+The secrets you pass are used only for that call and never touch `process.env`.
+
+## Limits that protect you
+
+An endpoint is a public URL, so it has its own limits:
+
+- **Body size.** 1 MB by default. Change it with `maxBodyBytes`, up to 5 MB. A bigger body gets `413`. Files and multipart bodies are not supported and get `415`.
+- **Rate.** 120 calls a minute per endpoint, and a caller who keeps failing verification is slowed down. Endpoints with `verify: "none"` allow 20 calls a minute per caller.
+- **Allowed addresses.** Add `allowIps: ["203.0.113.9"]` if the provider publishes its addresses. It works on top of the signature, never instead of it. Behind a proxy, set `rateLimit.trustProxy` so Dyrected sees the real address.
+- **No browsers.** Endpoints send no CORS headers and ignore cookies and tokens, so a web page cannot call them.
+
+Failed verification always answers the same way, whatever the cause, so a caller cannot learn which part was wrong. These calls are not logged at `info`, so an attack cannot flood your logs.
+
+## Check your setup
+
+`dyrected doctor` looks at your endpoints and warns about the ones that cost the most when they go wrong: `verify: "none"`, handlers that write without an `idempotencyKey`, handlers that skip access rules, and two endpoints with the same name.
+
+## Add an endpoint from a plugin
+
+A plugin adds endpoints with `ctx.addEndpoint`, and names them `<plugin>/<name>`, which makes the address `/api/webhooks/<plugin>/<name>`. The plugin's secrets are plugin options, so a payment plugin installs with a secret name and no code. See [Build your own plugin](/docs/deployment-and-operations/plugins-and-extensions/build-your-own).
+
+## Not yet
+
+- Running a handler later, in the background, with retries (`defer`).
+- Cloud: endpoints on a Cloud project host, with a delivery log in the dashboard.
+- Provider presets such as `paystackWebhook()`. They will ship in the payment plugins.
