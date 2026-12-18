@@ -1801,19 +1801,26 @@
   {
     "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-8",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-9",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
     "language": "json",
     "classification": "parsed",
     "validation": "Parsed as JSON"
   },
   {
-    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-9",
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-10",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
     "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-10",
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-11",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
     "language": "ts",
     "classification": "illustrative",
@@ -2667,6 +2674,20 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/editor-experience/custom-components/admin-components#example-1",
+    "page": "/editor-experience/custom-components/admin-components",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/custom-components/admin-components#example-2",
+    "page": "/editor-experience/custom-components/admin-components",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
     "id": "/editor-experience/custom-components/admin-hooks#example-1",
     "page": "/editor-experience/custom-components/admin-hooks",
     "language": "tsx",
@@ -3033,26 +3054,19 @@
   {
     "id": "/editor-experience/custom-components/styling#example-4",
     "page": "/editor-experience/custom-components/styling",
-    "language": "tsx",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/editor-experience/custom-components/styling#example-5",
-    "page": "/editor-experience/custom-components/styling",
     "language": "css",
     "classification": "syntax-checked",
     "validation": "Inventoried css example"
   },
   {
-    "id": "/editor-experience/custom-components/styling#example-6",
+    "id": "/editor-experience/custom-components/styling#example-5",
     "page": "/editor-experience/custom-components/styling",
     "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/editor-experience/custom-components/styling#example-7",
+    "id": "/editor-experience/custom-components/styling#example-6",
     "page": "/editor-experience/custom-components/styling",
     "language": "tsx",
     "classification": "syntax-checked",

@@ -1143,6 +1143,21 @@ export const docsRuntimeManifest: readonly DocsRuntimeManifestEntry[] = [
     "status": "classified"
   },
   {
+    "id": "editor-experience--custom-components--admin-components",
+    "relativePath": "editor-experience/custom-components/admin-components",
+    "title": "Admin Components",
+    "description": "Build custom pages and plugin screens from the admin's own inputs, selects, radio buttons, tabs, cards and buttons, so they look and behave like the rest of the admin with no CSS of your own.",
+    "runtime": "self-hosted",
+    "runtimeGroup": "",
+    "runtimeNotes": "",
+    "sectionPath": "editor-experience/custom-components",
+    "sourceFile": "apps/docs/content/docs/editor-experience/custom-components/admin-components.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/editor-experience/custom-components/admin-components",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/editor-experience/custom-components/admin-components",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/admin-components",
+    "status": "classified"
+  },
+  {
     "id": "editor-experience--custom-components--admin-hooks",
     "relativePath": "editor-experience/custom-components/admin-hooks",
     "title": "Admin Hooks",

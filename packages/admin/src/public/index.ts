@@ -264,12 +264,16 @@ export type { FormShell } from "@dyrected/core";
 
 export { InfoHint, type InfoHintItem, type InfoHintProps } from "../components/ui/info-hint";
 
-// The admin's own form controls, so a custom page or plugin looks and behaves like the rest of the admin.
+// The admin's own components, so a custom page or plugin looks and behaves like the rest of the admin.
 export { Input, type InputProps } from "../components/ui/input";
 export { Textarea } from "../components/ui/textarea";
-export { NativeSelect } from "../components/ui/native-select";
+export { Label } from "../components/ui/label";
 export { Button, buttonVariants, type ButtonProps } from "../components/ui/button";
 export { Switch } from "../components/ui/switch";
-export { Label } from "../components/ui/label";
 export { Badge, badgeVariants, type BadgeProps } from "../components/ui/badge";
-export { InlineMarkdown } from "../lib/inline-markdown";
+export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "../components/ui/card";
+export { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
+export { Select, SelectTrigger, SelectValue, SelectContent, SelectItem, SelectGroup, SelectLabel } from "../components/ui/select";
+export { SelectInput, type SelectInputProps, type SelectInputOption } from "../components/ui/select-input";
+export { RadioGroup, RadioGroupItem } from "../components/ui/radio-group";
+export { RadioOptions, type RadioOptionsProps, type RadioOption } from "../components/ui/radio-options";

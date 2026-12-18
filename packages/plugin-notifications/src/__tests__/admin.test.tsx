@@ -8,24 +8,58 @@ configure({ asyncUtilTimeout: 5000 });
 const notify = { success: vi.fn(), error: vi.fn() };
 let client: ReturnType<typeof makeClient>;
 
-// The admin's own controls are plain elements here, so the tests drive the page the way a browser does.
+// The admin's own components are plain elements here, so the tests drive the page the way a browser does.
+// (The real components are tested in the admin package.)
 vi.mock("@dyrected/react", async () => {
   const React = await import("react");
+  const h = React.createElement;
   const plain = (tag: string, drop: string[] = []) =>
     React.forwardRef<HTMLElement, Record<string, unknown>>((props, ref) => {
       const rest = Object.fromEntries(Object.entries(props).filter(([key]) => !drop.includes(key)));
-      return React.createElement(tag, { ...rest, ref });
+      return h(tag, { ...rest, ref });
     });
+  type Option = { value: string; label: unknown; description?: unknown; disabled?: boolean };
+  // Tabs keep their own state unless told which one is open, and show only the open panel, like the real ones.
+  const tabs = (R: typeof React) => {
+    const Context = R.createContext<{ current: string; select: (value: string) => void }>({ current: "", select: () => {} });
+    return {
+      Tabs: ({ value, defaultValue, onValueChange, children }: { value?: string; defaultValue?: string; onValueChange?: (value: string) => void; children: unknown }) => {
+        const [own, setOwn] = R.useState(defaultValue ?? "");
+        const current = value ?? own;
+        const select = (next: string) => {
+          setOwn(next);
+          onValueChange?.(next);
+        };
+        return h(Context.Provider, { value: { current, select } }, h("div", null, children as never));
+      },
+      TabsList: ({ children, ...rest }: Record<string, unknown>) => h("div", { role: "tablist", "aria-label": rest["aria-label"] as string }, children as never),
+      TabsTrigger: ({ value, children }: { value: string; children: unknown }) => {
+        const ctx = R.useContext(Context);
+        return h("button", { type: "button", role: "tab", "aria-selected": ctx.current === value, onClick: () => ctx.select(value) }, children as never);
+      },
+      TabsContent: ({ value, children }: { value: string; children: unknown }) => (R.useContext(Context).current === value ? h("div", { role: "tabpanel" }, children as never) : null),
+    };
+  };
   return {
     useAdminClient: () => client,
     useAdminNotify: () => notify,
     Input: plain("input", ["size"]),
     Textarea: plain("textarea"),
-    NativeSelect: plain("select"),
     Label: plain("label"),
     Button: plain("button", ["variant", "size"]),
     Switch: ({ checked, onCheckedChange, ...rest }: { checked: boolean; onCheckedChange: (next: boolean) => void }) =>
-      React.createElement("button", { type: "button", role: "switch", "aria-checked": checked, onClick: () => onCheckedChange(!checked), ...rest }),
+      h("button", { type: "button", role: "switch", "aria-checked": checked, onClick: () => onCheckedChange(!checked), ...rest }),
+    SelectInput: ({ value, onValueChange, options, ...rest }: { value?: string; onValueChange: (value: string) => void; options: Option[] }) =>
+      h("select", { value, onChange: (event: { target: { value: string } }) => onValueChange(event.target.value), ...rest }, options.map((option) => h("option", { key: option.value, value: option.value, disabled: option.disabled }, option.label as string))),
+    ...tabs(React),
+    RadioOptions: ({ value, onValueChange, options, name, ...rest }: { value?: string; onValueChange: (value: string) => void; options: Option[]; name?: string }) =>
+      h(
+        "div",
+        { role: "radiogroup", "aria-labelledby": rest["aria-labelledby" as never] },
+        options.map((option) =>
+          h("label", { key: option.value }, h("input", { type: "radio", name, value: option.value, checked: option.value === value, disabled: option.disabled, onChange: () => onValueChange(option.value) }), option.label as string, option.description as string),
+        ),
+      ),
   };
 });
 
@@ -134,20 +168,27 @@ describe("the Notifications page", () => {
   });
 });
 
+/** Picks a radio button by what it says, the way a person would. */
+function pick(name: RegExp | string) {
+  fireEvent.click(screen.getByRole("radio", { name }));
+}
+
 describe("the delivery log", () => {
   it("lists only the channels that can send, and what to type for each", async () => {
     render(<NotificationsCenter />);
     fireEvent.click(await screen.findByText("Send a test message"));
-    const options = Array.from((screen.getByLabelText("Channel") as HTMLSelectElement).options).map((option) => option.value);
+    const options = within(screen.getByRole("radiogroup", { name: "Channel" })).getAllByRole("radio").map((option) => (option as HTMLInputElement).value);
     expect(options).toEqual(["email:Email", "slack:Slack"]);
-    fireEvent.change(screen.getByLabelText("Channel"), { target: { value: "slack:Slack" } });
-    expect(screen.getByPlaceholderText("#alerts")).toBeTruthy();
+    expect(screen.getByPlaceholderText("ada@example.com")).toBeTruthy();
+    // Slack messages go to the channel's own URL, so there is nobody to type.
+    pick(/^Slack/);
+    expect(screen.queryByLabelText("To")).toBeNull();
   });
 
   it("queues a test message and shows the server's reason, beside the field, when it is refused", async () => {
     render(<NotificationsCenter />);
     fireEvent.click(await screen.findByText("Send a test message"));
-    fireEvent.change(screen.getByLabelText("Channel"), { target: { value: "email:Email" } });
+    pick(/^Email/);
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "nope" } });
     client.create.mockRejectedValueOnce(new Error("Enter a valid email address."));
     fireEvent.click(screen.getByText("Send test message"));
@@ -324,10 +365,10 @@ describe("the Rules tab", () => {
     render(<NotificationsCenter />);
     await openTab("Rules");
     fireEvent.click(await screen.findByText("Write your first rule"));
-    fireEvent.change(screen.getByLabelText("When one is"), { target: { value: "update" } });
-    expect(screen.getByText(/sends every time someone saves/i)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Send"), { target: { value: "becomes" } });
-    fireEvent.change(screen.getByLabelText("Field"), { target: { value: "status" } });
+    pick("Updated");
+    expect(screen.getByText(/send once, when it changes/i)).toBeTruthy();
+    pick(/When a field has a value/);
+    pick("status");
     fireEvent.change(screen.getByLabelText("Is"), { target: { value: "paid" } });
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Paid" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "x@y.co" } });
@@ -342,7 +383,7 @@ describe("the Rules tab", () => {
     render(<NotificationsCenter />);
     await openTab("Rules");
     fireEvent.click(await screen.findByLabelText("Edit Order paid"));
-    expect((screen.getByLabelText("Send") as HTMLSelectElement).value).toBe("becomes");
+    expect((screen.getByRole("radio", { name: /When a field has a value/ }) as HTMLInputElement).checked).toBe(true);
     expect((screen.getByLabelText("Is") as HTMLInputElement).value).toBe("paid");
   });
 
@@ -352,14 +393,42 @@ describe("the Rules tab", () => {
     await openTab("Rules");
     fireEvent.click(await screen.findByText("Write your first rule"));
 
-    fireEvent.change(screen.getByLabelText("Send"), { target: { value: "custom" } });
+    pick(/When my condition is true/);
     fireEvent.change(screen.getByLabelText("Condition"), { target: { value: "doc.status ==" } });
     await waitFor(() => expect(screen.getByLabelText("Preview").textContent).toContain("The condition cannot be read"));
 
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hi {{ doc.nmae }}" } });
     expect((await screen.findByText(/doc\.nmae is not a field of orders/)).textContent).toContain("would come out empty");
 
-    fireEvent.change(screen.getByLabelText("Send by"), { target: { value: "telegram:" } });
+    expect(screen.queryByText(/is not set up yet/)).toBeNull();
+  });
+
+  it("shows only the fields the chosen channel uses", async () => {
+    client = makeClient({ codeChannels: [{ channel: "email", name: "Email" }, { channel: "slack", name: "Slack" }, { channel: "whatsapp", name: "WhatsApp" }, { channel: "webhook", name: "Webhook" }] });
+    render(<NotificationsCenter />);
+    await openTab("Rules");
+    fireEvent.click(await screen.findByText("Write your first rule"));
+    const fields = () => ({ to: !!screen.queryByLabelText("To"), subject: !!screen.queryByLabelText(/Subject/) });
+
+    pick(/^Email/);
+    expect(fields()).toEqual({ to: true, subject: true });
+    pick(/^Slack/);
+    expect(fields()).toEqual({ to: false, subject: true });
+    expect(screen.getByText(/goes to the Slack channel set up for/)).toBeTruthy();
+    pick(/^WhatsApp/);
+    expect(fields()).toEqual({ to: true, subject: false });
+    pick(/^Webhook/);
+    expect(fields()).toEqual({ to: false, subject: false });
+    expect(screen.getByText(/goes to the URL set up for/)).toBeTruthy();
+  });
+
+  it("offers only channels that can send, and points to Channels when a rule's own is gone", async () => {
+    client = makeClient({ codeChannels: ["slack"], rules: [{ id: "r2", name: "Old", enabled: true, collection: "orders", on: "create", channel: "telegram", to: "1", body: "hi" }] });
+    render(<NotificationsCenter />);
+    await openTab("Rules");
+    fireEvent.click(await screen.findByLabelText("Edit Old"));
+    const group = within(screen.getByRole("radiogroup", { name: "Send by" }));
+    expect(group.getAllByRole("radio").map((option) => (option as HTMLInputElement).value)).toEqual(["slack:Slack", "telegram:"]);
     expect(screen.getByText(/Telegram is not set up yet/)).toBeTruthy();
   });
 
@@ -387,7 +456,7 @@ describe("email by SMTP", () => {
     expect(screen.queryByLabelText("SMTP host")).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Test mail" } });
-    fireEvent.change(screen.getByLabelText("Send through"), { target: { value: "smtp" } });
+    pick("SMTP server");
     expect(screen.queryByLabelText("Resend API key")).toBeNull();
     fireEvent.change(screen.getByLabelText("Sender"), { target: { value: "Shop <shop@example.com>" } });
     fireEvent.change(screen.getByLabelText("SMTP host"), { target: { value: "smtp.ethereal.email" } });
@@ -410,7 +479,7 @@ describe("email by SMTP", () => {
     expect(screen.getByText("Sends as a@b.co through mail.test")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Edit Email"));
     expect((screen.getByLabelText("SMTP host") as HTMLInputElement).value).toBe("mail.test");
-    fireEvent.change(screen.getByLabelText("Send through"), { target: { value: "resend" } });
+    pick("Resend");
     fireEvent.change(screen.getByLabelText("Resend API key"), { target: { value: "re_key" } });
     fireEvent.click(within(screen.getByRole("form", { name: "Email" })).getByText("Save"));
     await waitFor(() => expect(client.update).toHaveBeenCalled());
@@ -456,15 +525,17 @@ describe("more than one channel of a type", () => {
     render(<NotificationsCenter />);
     await openTab("Rules");
     fireEvent.click(await screen.findByText("Write your first rule"));
-    const options = Array.from((screen.getByLabelText("Send by") as HTMLSelectElement).options).map((option) => option.value);
+    const options = within(screen.getByRole("radiogroup", { name: "Send by" })).getAllByRole("radio").map((option) => (option as HTMLInputElement).value);
     expect(options.slice(0, 2)).toEqual(["webhook:Orders webhook", "webhook:Support webhook"]);
-    fireEvent.change(screen.getByLabelText("Send by"), { target: { value: "webhook:Support webhook" } });
+    pick(/Support webhook/);
+    // A webhook goes to its own URL, so the rule does not ask who to address it to.
+    expect(screen.queryByLabelText("To")).toBeNull();
+    expect(screen.queryByLabelText(/Subject/)).toBeNull();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Support ping" } });
-    fireEvent.change(screen.getByLabelText("To"), { target: { value: "support" } });
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "New ticket" } });
     fireEvent.click(screen.getByText("Save rule"));
     await waitFor(() =>
-      expect(client.create).toHaveBeenCalledWith("notifications_rules", expect.objectContaining({ channel: "webhook", destination: "Support webhook" })),
+      expect(client.create).toHaveBeenCalledWith("notifications_rules", expect.objectContaining({ channel: "webhook", destination: "Support webhook", to: "Support webhook", subject: "" })),
     );
   });
 
@@ -472,11 +543,10 @@ describe("more than one channel of a type", () => {
     client = makeClient({ channels: two, codeChannels: [] });
     render(<NotificationsCenter />);
     fireEvent.click(await screen.findByText("Send a test message"));
-    fireEvent.change(screen.getByLabelText("Channel"), { target: { value: "webhook:Support webhook" } });
-    fireEvent.change(screen.getByLabelText("To"), { target: { value: "support" } });
+    pick(/Support webhook/);
     fireEvent.click(screen.getByText("Send test message"));
     await waitFor(() =>
-      expect(client.create).toHaveBeenCalledWith("notifications_messages", expect.objectContaining({ channel: "webhook", destination: "Support webhook", to: "support" })),
+      expect(client.create).toHaveBeenCalledWith("notifications_messages", expect.objectContaining({ channel: "webhook", destination: "Support webhook", to: "Support webhook" })),
     );
   });
 });
@@ -501,45 +571,68 @@ describe("channels set in code", () => {
     render(<NotificationsCenter />);
     await openTab("Rules");
     fireEvent.click(await screen.findByText("Write your first rule"));
-    const options = Array.from((screen.getByLabelText("Send by") as HTMLSelectElement).options).map((option) => option.value);
-    expect(options.slice(0, 2)).toEqual(["webhook:Orders webhook", "webhook:Support webhook"]);
+    const options = within(screen.getByRole("radiogroup", { name: "Send by" })).getAllByRole("radio").map((option) => (option as HTMLInputElement).value);
+    expect(options).toEqual(["webhook:Orders webhook", "webhook:Support webhook"]);
   });
 });
+
+/** Opens one panel of the developer guide, as a reader would. */
+function openGuide(panel: string) {
+  fireEvent.click(within(screen.getByRole("tablist", { name: "Guide sections" })).getByRole("tab", { name: panel }));
+}
 
 describe("the developer guide", () => {
   it("uses the app's collection, names the same channels in every example, and lists the real ones", async () => {
     client = makeClient({ codeChannels: [{ channel: "webhook", name: "Orders webhook" }] });
     render(<NotificationsCenter />);
     await openTab("Developer guide");
+    expect(screen.getByText("Orders webhook", { selector: "strong" })).toBeTruthy();
+    openGuide("Rules and code");
     const rule = screen.getByLabelText("A rule in code").textContent ?? "";
     expect(rule).toContain('collection: "orders"');
-    const config = screen.getByLabelText("Channels in dyrected.config.ts").textContent ?? "";
     const queued = screen.getByLabelText("Queue a message").textContent ?? "";
+    openGuide("Set up channels");
+    const config = screen.getByLabelText("Channels in dyrected.config.ts").textContent ?? "";
     for (const snippet of [rule, queued]) {
       expect(snippet).toContain('destination: "Support webhook"');
       expect(config).toContain('name: "Support webhook"');
     }
-    expect(screen.getByText("Orders webhook", { selector: "strong" })).toBeTruthy();
     expect(window.location.search).toBe("?tab=guide");
   });
 
-  it("has a section for every channel: what you need, where to get it, the line of code, and who To is", async () => {
+  it("shows one panel at a time, starting with a way in", async () => {
     render(<NotificationsCenter />);
     await openTab("Developer guide");
-    for (const title of ["Email through Resend", "Email through any SMTP server", "WhatsApp", "Slack", "Telegram", "Webhook"]) {
-      const section = screen.getByRole("group", { name: title });
-      expect(within(section).getByText(/You need:/)).toBeTruthy();
-      expect(within(section).getByText(/Where to get it:/)).toBeTruthy();
-      expect(within(section).getByLabelText(`${title}: in code`)).toBeTruthy();
-      expect(within(section).getByText(/Who "To" is:/)).toBeTruthy();
+    expect(screen.getByText("What do you want to do?")).toBeTruthy();
+    expect(screen.queryByLabelText("A rule in code")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Receiving webhooks" }));
+    expect(screen.getByLabelText("What a webhook receives").textContent).toContain('"meta"');
+    expect(screen.queryByText("What do you want to do?")).toBeNull();
+  });
+
+  it("has a tab for every channel: what you need, where to get it, the line of code, and who To is", async () => {
+    render(<NotificationsCenter />);
+    await openTab("Developer guide");
+    openGuide("Set up channels");
+    const channelTabs = within(screen.getByRole("tablist", { name: "Channel" }));
+    for (const [tab, title] of [["Resend", "Email through Resend"], ["SMTP", "Email through any SMTP server"], ["WhatsApp", "WhatsApp"], ["Slack", "Slack"], ["Telegram", "Telegram"], ["Webhook", "Webhook"]] as const) {
+      fireEvent.click(channelTabs.getByRole("tab", { name: tab }));
+      expect(screen.getByRole("heading", { name: title, level: 4 })).toBeTruthy();
+      expect(screen.getByText(/You need:/)).toBeTruthy();
+      expect(screen.getByText(/Where to get it:/)).toBeTruthy();
+      expect(screen.getByLabelText(`${title}: in code`)).toBeTruthy();
+      expect(screen.getByText(/Who "To" is:/)).toBeTruthy();
     }
+    fireEvent.click(channelTabs.getByRole("tab", { name: "SMTP" }));
     expect(screen.getByLabelText("Email through any SMTP server: in code").textContent).toContain("smtp.ethereal.email");
+    fireEvent.click(channelTabs.getByRole("tab", { name: "Telegram" }));
     expect(screen.getByLabelText("Telegram: in code").textContent).toContain("botToken");
   });
 
   it("shows what a webhook receives and how to check it", async () => {
     render(<NotificationsCenter />);
     await openTab("Developer guide");
+    openGuide("Receiving webhooks");
     expect(screen.getByLabelText("What a webhook receives: headers").textContent).toContain("X-Dyrected-Signature");
     expect(screen.getByLabelText("What a webhook receives").textContent).toContain('"meta"');
     expect(screen.getByLabelText("Check the signature and ignore repeats").textContent).toContain("timingSafeEqual");
@@ -550,6 +643,7 @@ describe("the developer guide", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     render(<NotificationsCenter />);
     await openTab("Developer guide");
+    openGuide("Rules and code");
     fireEvent.click(screen.getByLabelText("Copy: Queue a message"));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("enqueueNotification")));
     expect(await screen.findByText("Copied")).toBeTruthy();
@@ -569,6 +663,7 @@ describe("code examples", () => {
   it("color the code without changing what is copied or read", async () => {
     render(<NotificationsCenter />);
     await openTab("Developer guide");
+    openGuide("Rules and code");
     const block = screen.getByLabelText("A rule in code");
     expect(block.querySelector(".ntf-tok-keyword, .ntf-tok-string")).toBeTruthy();
     expect(block.querySelector(".ntf-tok-string")?.textContent).toContain('"');

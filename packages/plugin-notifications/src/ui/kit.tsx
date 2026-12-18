@@ -1,24 +1,15 @@
-import type { ButtonHTMLAttributes, ComponentType, CSSProperties, InputHTMLAttributes, LabelHTMLAttributes, ReactNode, RefAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
-import * as admin from "@dyrected/react";
+import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
+import { Button as AdminButton, Label, RadioOptions, SelectInput, Switch as AdminSwitch } from "@dyrected/react";
 import type { Channel, MessageStatus } from "../types.js";
 
 /**
- * Small building blocks for the Notifications page. Inputs, selects, buttons, switches and labels are the
- * admin's own components from `@dyrected/react`, so they look and behave like the rest of the admin and follow
- * its theme. The rest uses the admin's theme variables with inline styles, plus a few classes (`ntf-`) for what
- * inline styles cannot do: tabs, hover and layout that changes with the width.
+ * Small building blocks for the Notifications page. Inputs, selects, radios, buttons, switches and labels are
+ * the admin's own components from `@dyrected/react`, so they look and behave like the rest of the admin and
+ * follow its theme. The rest uses the admin's theme variables with inline styles, plus a few classes (`ntf-`)
+ * for what inline styles cannot do: tabs, hover and layout that changes with the width.
  */
 
-// The admin's components, typed here as the plain elements they render. This package cannot see the admin's own
-// types, and without them every prop would be `any`.
-export const Input = admin.Input as unknown as ComponentType<Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { size?: "default" | "sm" } & RefAttributes<HTMLInputElement>>;
-export const Textarea = admin.Textarea as unknown as ComponentType<TextareaHTMLAttributes<HTMLTextAreaElement> & RefAttributes<HTMLTextAreaElement>>;
-export const NativeSelect = admin.NativeSelect as unknown as ComponentType<SelectHTMLAttributes<HTMLSelectElement> & RefAttributes<HTMLSelectElement>>;
-const Label = admin.Label as unknown as ComponentType<LabelHTMLAttributes<HTMLLabelElement>>;
-const UiButton = admin.Button as unknown as ComponentType<
-  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "default" | "destructive" | "outline" | "link"; size?: "default" | "sm" }
->;
-const UiSwitch = admin.Switch as unknown as ComponentType<{ checked: boolean; onCheckedChange: (next: boolean) => void; "aria-label": string; disabled?: boolean }>;
+export { Input, Textarea } from "@dyrected/react";
 
 export const theme = {
   card: "hsl(var(--card))",
@@ -95,9 +86,14 @@ export const RECIPIENT_HINTS: Record<Channel, { placeholder: string; help: strin
   webhook: { placeholder: "billing-system", help: "A label for you. The message goes to your configured URL." },
 };
 
+/** Slack and webhook messages go to the URL set on the channel, so a rule has nobody to address them to. */
+export const TAKES_RECIPIENT: Record<Channel, boolean> = { email: true, whatsapp: true, telegram: true, slack: false, webhook: false };
+/** Only these channels have a subject line to fill in. */
+export const TAKES_SUBJECT: Record<Channel, boolean> = { email: true, whatsapp: false, telegram: true, slack: true, webhook: false };
+
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "quiet" | "danger" | "link" };
 
-const BUTTON_VARIANTS = {
+const BUTTON_LOOKS = {
   primary: { variant: "default", size: "default" },
   quiet: { variant: "outline", size: "sm" },
   danger: { variant: "destructive", size: "sm" },
@@ -106,14 +102,38 @@ const BUTTON_VARIANTS = {
 
 /** The admin's button. `type` defaults to `button` so it never submits a form by accident. */
 export function Button({ variant = "quiet", type = "button", style, ...rest }: ButtonProps) {
-  const { variant: look, size } = BUTTON_VARIANTS[variant];
+  const look = BUTTON_LOOKS[variant];
   // A link button sits inside a sentence, so it takes the text's size and has no height of its own.
   const inline = variant === "link" ? { height: "auto", padding: 0, font: "inherit", display: "inline", ...style } : style;
-  return <UiButton type={type} variant={look} size={size} style={inline} {...rest} />;
+  return <AdminButton type={type} variant={look.variant} size={look.size} style={inline} {...rest} />;
 }
 
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) {
-  return <UiSwitch checked={checked} onCheckedChange={onChange} aria-label={label} disabled={disabled} />;
+  return <AdminSwitch checked={checked} onCheckedChange={onChange} aria-label={label} disabled={disabled} />;
+}
+
+export interface ChoiceOption {
+  value: string;
+  label: ReactNode;
+  description?: ReactNode;
+  disabled?: boolean;
+}
+
+/** Up to this many choices are shown as radio buttons, so none are hidden. More go in a select. */
+const MAX_RADIOS = 5;
+
+/** True when `Choice` will show this many options as radio buttons, so its `Field` should name a group. */
+export const showsAsRadios = (count: number) => count <= MAX_RADIOS;
+
+/**
+ * A choice among a few things. Few choices are all shown as radio buttons, and many go in a select.
+ * Give it the `id` of its `Field`, and the field's label names it either way.
+ */
+export function Choice({ id, value, onChange, options, layout = "column", describedBy }: { id: string; value: string | undefined; onChange: (value: string) => void; options: ChoiceOption[]; layout?: "row" | "column"; describedBy?: string }) {
+  if (options.length > MAX_RADIOS) {
+    return <SelectInput id={id} value={value} onValueChange={onChange} options={options.map(({ value, label, disabled }) => ({ value, label, disabled }))} aria-describedby={describedBy} />;
+  }
+  return <RadioOptions name={id} value={value} onValueChange={onChange} options={options} layout={layout} aria-labelledby={`${id}-label`} />;
 }
 
 /** The attributes an input needs so its help and error are read with it. Spread them onto the input inside a `Field`. */
@@ -122,10 +142,18 @@ export function fieldProps(id: string, extra: { help?: unknown; error?: string }
   return { id, "aria-describedby": describedBy || undefined, "aria-invalid": extra.error ? true : undefined };
 }
 
-export function Field(props: { id: string; label: string; help?: ReactNode; error?: string; children: ReactNode }) {
+export function Field(props: { id: string; label: string; help?: ReactNode; error?: string; /** The control is a group of radio buttons, so the label names the group instead of one input. */ group?: boolean; children: ReactNode }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: "1 1 220px" }}>
-      <Label htmlFor={props.id}>{props.label}</Label>
+      {props.group ? (
+        <span id={`${props.id}-label`} style={{ fontSize: 14, fontWeight: 500 }}>
+          {props.label}
+        </span>
+      ) : (
+        <Label id={`${props.id}-label`} htmlFor={props.id}>
+          {props.label}
+        </Label>
+      )}
       {props.children}
       {props.help && (
         <span id={`${props.id}-help`} style={helpText}>

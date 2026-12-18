@@ -176,6 +176,24 @@ export const reviewsPlugin = definePlugin(() => ({
 components={mergeAdminComponents(reviewsAdmin, myComponents)}
 ```
 
+Build the screens from the admin's own components, such as `Input`, `Button`, `RadioOptions`, `SelectInput`, `Tabs` and `Card`, and they match the admin with no CSS of your own. [Admin Components](/docs/editor-experience/custom-components/admin-components) lists them all. Set `"moduleResolution": "bundler"` in your plugin's `tsconfig.json`, so TypeScript can read their types.
+
+### Write the screens in Vue
+
+If you write Vue, build the components in `src/admin.ts` and wrap them with `wrapComponents` from `@dyrected/vue/bridge`. The admin runs on React, and the bridge makes each Vue component render inside it, so apps need no Vue setup.
+
+```ts title="src/admin.ts"
+import { wrapComponents } from "@dyrected/vue/bridge";
+import ReviewsPage from "./ReviewsPage.vue";
+
+export default wrapComponents({
+  pages: { "reviews.dashboard": ReviewsPage },
+});
+```
+
+Everything else is the same: the key starts with your plugin's name, and `adminEntry` points at the `./admin` export. Add `vue` to your `peerDependencies`, and build the `./admin` entry with a bundler that compiles `.vue` files, such as Vite in library mode. The admin's own components are React, so inside a Vue screen you style with the admin's theme variables instead, as described in [Styling Custom Components](/docs/editor-experience/custom-components/styling).
+{/* NEEDS-HUMAN-VERIFY: the bridge is covered by its own tests, but no plugin with Vue screens has been built and loaded in a real admin yet. Check the build setup (Vite library mode, vue as a peer dependency, externals) and that the wrapped components render in a Nuxt app and in a React app, before this is published. */}
+
 An app can always replace one of your components by registering its own under the same key, and Dyrected prints a one-time notice in development when it happens.
 
 <Callout type="warn">

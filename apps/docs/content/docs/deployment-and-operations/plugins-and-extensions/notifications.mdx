@@ -181,9 +181,9 @@ The preview beside the form shows what this would send for your latest document,
 The **Notifications** page is the one place to work with messages. It has four tabs:
 
 - **Delivery log** shows the latest messages with their status, the rule that made each one, when, and the reason when one failed, with a **Retry** button. Filter by Failed, Waiting or Sent. **Send a test message** checks a channel before you rely on it.
-- **Rules** is where you write, switch off and delete the rules that send messages.
+- **Rules** is where you write, switch off and delete the rules that send messages. A rule is three short steps: when to send, where it goes, and what it says.
 - **Channels** is where you set up email, WhatsApp, Slack, Telegram and webhook. You can add several of one type, such as one webhook for orders and one for support.
-- **Developer guide** explains how to use the plugin from code, using your own collection and channel names. Hide it with `developerGuide: false` when the page is for editors only.
+- **Developer guide** explains how to use the plugin from code, using your own collection and channel names. It is split into sections (Start, Set up channels, Rules and code, Receiving webhooks, Delivery and settings), with one tab per channel, so you only see one topic at a time. Hide it with `developerGuide: false` when the page is for editors only.
 
 The first time you open the page with no channel and no rule, a short **Get started** panel walks you through the three steps. The tab you are on is kept in the address (`?tab=rules`), so you can link a teammate straight to it.
 
@@ -216,6 +216,9 @@ You can use four things inside `{{ }}`:
 | `event` | `create`, `update` or `delete`. |
 
 In the admin, the rule form lists the fields of the collection you picked. Click one to add it to your message.
+
+The form only asks for what the channel you pick needs. Email and Telegram ask who to send to, and email also asks for a subject. WhatsApp asks for a phone number and has no subject. Slack and webhook rules have nobody to address, because their messages go to the channel's own URL, so the form shows which channel the message goes through and skips **To**. A webhook rule has no subject either. The **Send by** list shows only channels that are ready to send, so you cannot pick one that would fail. If none is ready yet, the form says so and links to the Channels tab.
+{/* NEEDS-HUMAN-VERIFY: the rule form was exercised by component tests, and the real admin components by their own tests. It was not clicked through in a browser. */}
 
 ### Conditions
 

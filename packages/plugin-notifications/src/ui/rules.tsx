@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { CSSProperties, FormEvent } from "react";
 import { useAdminClient, useAdminNotify } from "@dyrected/react";
 import { getJexlSyntaxError } from "@dyrected/core";
 import { runRule, type NotificationRule, type RuleEvent } from "../rules.js";
@@ -7,7 +7,7 @@ import { templatePaths } from "../template.js";
 import type { Channel } from "../types.js";
 import { compileCondition, parseCondition, type ConditionDraft } from "./condition.js";
 import { RULES, destinationKey, isReady, messageOf, usableChannels, type Destination, type Doc, type Setup } from "./data.js";
-import { Badge, Button, CHANNEL_LABELS, CHANNELS_ORDER, EmptyState, Field, Input, NativeSelect, Notice, RECIPIENT_HINTS, Switch, Textarea, card, fieldProps, heading, helpText, theme } from "./kit.js";
+import { Badge, Button, CHANNEL_LABELS, CHANNELS_ORDER, Choice, EmptyState, Field, Input, Notice, RECIPIENT_HINTS, Switch, TAKES_RECIPIENT, TAKES_SUBJECT, Textarea, card, showsAsRadios, fieldProps, heading, helpText, theme } from "./kit.js";
 
 const EVENT_VERB: Record<RuleEvent, string> = { create: "created", update: "updated", delete: "deleted" };
 
@@ -59,6 +59,13 @@ function fromDoc(doc: Doc, setup: Setup): Draft {
   };
 }
 
+/** Who the message is addressed to. Slack and webhook messages have nobody to address, so the channel's name stands in. */
+function recipientOf(draft: Draft): string {
+  return TAKES_RECIPIENT[draft.channel] ? draft.to.trim() : draft.destination || CHANNEL_LABELS[draft.channel];
+}
+
+const subjectOf = (draft: Draft): string => (TAKES_SUBJECT[draft.channel] ? draft.subject : "");
+
 type Preview = { tone: "good" | "warn" | "bad"; title: string; text?: string };
 
 /** What the rule would do for a real document, so a mistake shows before anything is sent. */
@@ -66,12 +73,12 @@ function previewOf(draft: Draft, expression: string, sample: Doc | undefined): P
   const syntax = expression ? getJexlSyntaxError(expression) : undefined;
   if (syntax) return { tone: "bad", title: "The condition cannot be read", text: syntax };
   if (!sample) return { tone: "warn", title: `No ${draft.collection} document to try this on yet`, text: "Create one and the preview appears here." };
-  const rule: NotificationRule = { name: draft.name || "Preview", collection: draft.collection, on: draft.on, channel: draft.channel, to: draft.to, body: draft.body, ...(expression ? { when: expression } : {}), ...(draft.subject ? { subject: draft.subject } : {}) };
+  const rule: NotificationRule = { name: draft.name || "Preview", collection: draft.collection, on: draft.on, channel: draft.channel, to: recipientOf(draft), body: draft.body, ...(expression ? { when: expression } : {}), ...(subjectOf(draft) ? { subject: subjectOf(draft) } : {}) };
   // The preview shows how the text fills in. For an update there is no earlier version to compare with, so it treats the document as unchanged-from-before only for the text.
   const outcome = runRule({ ...rule, when: undefined }, { collection: draft.collection, event: draft.on, doc: sample, previous: sample });
   if (outcome.status === "error") return { tone: "bad", title: "This would not send", text: outcome.error };
   if (outcome.status === "skip") return { tone: "warn", title: "Nothing to preview" };
-  const header = `To: ${outcome.to}${outcome.subject ? `\nSubject: ${outcome.subject}` : ""}`;
+  const header = `${TAKES_RECIPIENT[draft.channel] ? "To" : "Through"}: ${outcome.to}${outcome.subject ? `\nSubject: ${outcome.subject}` : ""}`;
   return { tone: "good", title: `For your latest ${draft.collection} document`, text: `${header}\n\n${outcome.body}` };
 }
 
@@ -106,18 +113,19 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
   }, [client, draft.collection]);
 
   const preview = useMemo(() => previewOf(draft, expression, sample), [draft, expression, sample]);
-  const unknown = [...new Set([...templatePaths(draft.to), ...templatePaths(draft.subject), ...templatePaths(draft.body)])].filter(
+  const unknown = [...new Set([...templatePaths(recipientOf(draft)), ...templatePaths(subjectOf(draft)), ...templatePaths(draft.body)])].filter(
     (path) => path.startsWith("doc.") && fields.length > 0 && !fields.some((field) => field.name === (path.slice(4).split(/[.[]/)[0] ?? "")),
   );
   const channelMissing = !isReady(channelsReady, draft.channel, draft.destination);
   const currentKey = destinationKey(draft.channel, draft.destination || undefined);
-  // Every saved channel, then the types nothing is set up for, so a rule can still be drafted before the channel exists.
-  const options: Array<{ key: string; label: string }> = [
-    ...channelsReady,
-    ...CHANNELS_ORDER.filter((channel) => !channelsReady.some((entry) => entry.channel === channel)).map((channel) => ({ key: destinationKey(channel), label: `${CHANNEL_LABELS[channel]} (not set up)` })),
-  ];
+  // Only channels that can send are offered. A rule that already points at one that is gone still shows it, so it is never blank.
+  const options: Array<{ key: string; label: string; ready: boolean }> = channelsReady.map((entry) => ({ key: entry.key, label: entry.label, ready: true }));
   if (!options.some((option) => option.key === currentKey)) {
-    options.push({ key: currentKey, label: `${draft.destination || CHANNEL_LABELS[draft.channel]} (not found)` });
+    options.push({ key: currentKey, label: draft.destination || CHANNEL_LABELS[draft.channel], ready: false });
+  }
+  function pickChannel(key: string) {
+    const [channel = "email", ...rest] = key.split(":");
+    setDraft((current) => ({ ...current, channel: channel as Channel, destination: rest.join(":") }));
   }
   const hint = RECIPIENT_HINTS[draft.channel];
 
@@ -138,7 +146,8 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
     setSaving(true);
     setProblem("");
     const { id, condition: _condition, ...rest } = draft;
-    const values = { ...rest, when: expression };
+    // Fields a channel does not use are not saved, so switching channels leaves nothing stale behind.
+    const values = { ...rest, to: recipientOf(draft), subject: subjectOf(draft), when: expression };
     try {
       if (id) await client.update(RULES, id, values);
       else await client.create(RULES, values);
@@ -153,65 +162,50 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
 
   const condition = draft.condition;
   const toneColor = { good: "inherit", warn: "inherit", bad: theme.danger }[preview.tone];
+  const channelName = draft.destination || CHANNEL_LABELS[draft.channel];
+  const eventChoices = (Object.keys(EVENT_VERB) as RuleEvent[]).map((event) => ({ value: event, label: EVENT_VERB[event][0]!.toUpperCase() + EVENT_VERB[event].slice(1) }));
+  const modeChoices = [
+    { value: "always", label: "Every time", description: draft.on === "update" ? "Each time someone saves the document." : undefined },
+    { value: "becomes", label: "When a field has a value", description: fields.length === 0 ? "This collection has no fields to check." : "For example, when status is paid.", disabled: fields.length === 0 },
+    { value: "custom", label: "When my condition is true", description: "Write it like an access rule." },
+  ];
+  const collectionChoices = setup.collections.map((collection) => ({ value: collection.slug, label: collection.slug }));
+  const channelChoices = options.map((option) => ({ value: option.key, label: option.label, description: option.ready ? undefined : "Not set up, so it cannot send" }));
+  const step: CSSProperties = { border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 16 };
+  const stepTitle: CSSProperties = { ...heading, padding: 0, marginBottom: 12 };
 
   return (
     <form onSubmit={save} aria-label="Rule" className="ntf-split">
-      <div style={{ ...card, display: "flex", flexDirection: "column", gap: 20 }}>
+      <div style={{ ...card, display: "flex", flexDirection: "column", gap: 28 }}>
         <div>
           <h2 style={heading}>{draft.id ? "Edit rule" : "New rule"}</h2>
-          <p style={helpText}>Say when to send, then what to send.</p>
+          <p style={helpText}>Three short steps: when to send, where it goes, and what it says.</p>
         </div>
 
-        <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 12 }}>
-          <legend style={{ ...heading, padding: 0, marginBottom: 8 }}>1. When</legend>
+        <fieldset style={step}>
+          <legend style={stepTitle}>1. When should it send?</legend>
           <Field id="ntf-rule-name" label="Name" help="Shown in the delivery log, so name it for what it does.">
             <Input {...fieldProps("ntf-rule-name", { help: true })} value={draft.name} onChange={(event) => set("name", event.target.value)} placeholder="Order confirmation" required autoFocus={!draft.id} />
           </Field>
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <Field id="ntf-rule-collection" label="Watch">
-              <NativeSelect {...fieldProps("ntf-rule-collection")} value={draft.collection} onChange={(event) => setDraft((current) => ({ ...current, collection: event.target.value, condition: { mode: "always" } }))}>
-                {setup.collections.map((collection) => (
-                  <option key={collection.slug} value={collection.slug}>
-                    {collection.slug}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
-            <Field id="ntf-rule-on" label="When one is">
-              <NativeSelect {...fieldProps("ntf-rule-on")} value={draft.on} onChange={(event) => set("on", event.target.value as RuleEvent)}>
-                {(Object.keys(EVENT_VERB) as RuleEvent[]).map((event) => (
-                  <option key={event} value={event}>
-                    {EVENT_VERB[event]}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
-          </div>
-          <Field id="ntf-rule-mode" label="Send" help={draft.on === "update" && condition.mode === "always" ? "This sends every time someone saves the document. Choose a field to send once, when it changes." : undefined}>
-            <NativeSelect
-              {...fieldProps("ntf-rule-mode", { help: draft.on === "update" && condition.mode === "always" })}
-             
+          <Field id="ntf-rule-collection" label="Watch" group={showsAsRadios(collectionChoices.length)}>
+            <Choice id="ntf-rule-collection" layout="row" value={draft.collection} options={collectionChoices} onChange={(slug) => setDraft((current) => ({ ...current, collection: slug, condition: { mode: "always" } }))} />
+          </Field>
+          <Field id="ntf-rule-on" label="When a document is" group>
+            <Choice id="ntf-rule-on" layout="row" value={draft.on} options={eventChoices} onChange={(event) => set("on", event as RuleEvent)} />
+          </Field>
+          <Field id="ntf-rule-mode" label="Send" group help={draft.on === "update" && condition.mode === "always" ? "Choose a field to send once, when it changes, instead of every save." : undefined}>
+            <Choice
+              id="ntf-rule-mode"
               value={condition.mode}
-              onChange={(event) => {
-                const mode = event.target.value as ConditionDraft["mode"];
-                set("condition", mode === "always" ? { mode } : mode === "becomes" ? { mode, field: fields[0]?.name ?? "", value: "" } : { mode, expression });
-              }}
-            >
-              <option value="always">Every time</option>
-              <option value="becomes" disabled={fields.length === 0}>Only when a field has a value</option>
-              <option value="custom">Only when my condition is true</option>
-            </NativeSelect>
+              options={modeChoices}
+              describedBy={draft.on === "update" && condition.mode === "always" ? "ntf-rule-mode-help" : undefined}
+              onChange={(mode) => set("condition", mode === "always" ? { mode: "always" } : mode === "becomes" ? { mode: "becomes", field: fields[0]?.name ?? "", value: "" } : { mode: "custom", expression })}
+            />
           </Field>
           {condition.mode === "becomes" && (
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <Field id="ntf-rule-field" label="Field">
-                <NativeSelect {...fieldProps("ntf-rule-field")} value={condition.field} onChange={(event) => set("condition", { ...condition, field: event.target.value })}>
-                  {fields.map((field) => (
-                    <option key={field.name} value={field.name}>
-                      {field.name}
-                    </option>
-                  ))}
-                </NativeSelect>
+              <Field id="ntf-rule-field" label="Field" group={showsAsRadios(fields.length)}>
+                <Choice id="ntf-rule-field" layout="row" value={condition.field} options={fields.map((field) => ({ value: field.name, label: field.name }))} onChange={(name) => set("condition", { ...condition, field: name })} />
               </Field>
               <Field id="ntf-rule-value" label="Is" help={draft.on === "update" ? "Sends once, when the field changes to this value." : undefined}>
                 <Input {...fieldProps("ntf-rule-value", { help: draft.on === "update" })} value={condition.value} onChange={(event) => set("condition", { ...condition, value: event.target.value })} placeholder="paid" required />
@@ -219,45 +213,41 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
             </div>
           )}
           {condition.mode === "custom" && (
-            <Field id="ntf-rule-expression" label="Condition" help="Written like an access rule, using doc, previous and user. For example doc.total > 100.">
+            <Field id="ntf-rule-expression" label="Condition" help="Uses doc, previous and user. For example doc.total > 100.">
               <Input {...fieldProps("ntf-rule-expression", { help: true })} value={condition.expression} onChange={(event) => set("condition", { mode: "custom", expression: event.target.value })} spellCheck={false} />
             </Field>
           )}
         </fieldset>
 
-        <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 12 }}>
-          <legend style={{ ...heading, padding: 0, marginBottom: 8 }}>2. Send</legend>
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <Field id="ntf-rule-channel" label="Send by">
-              <NativeSelect
-                {...fieldProps("ntf-rule-channel")}
-               
-                value={currentKey}
-                onChange={(event) => {
-                  const [channel = "email", ...rest] = event.target.value.split(":");
-                  setDraft((current) => ({ ...current, channel: channel as Channel, destination: rest.join(":") }));
-                }}
-              >
-                {options.map((option) => (
-                  <option key={option.key} value={option.key}>
-                    {option.label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
-            <Field id="ntf-rule-to" label="To" help={`${hint.help} Use {{ doc.email }} to take it from the document.`}>
-              <Input {...fieldProps("ntf-rule-to", { help: true })} value={draft.to} placeholder={hint.placeholder} onChange={(event) => set("to", event.target.value)} required />
-            </Field>
-          </div>
+        <fieldset style={step}>
+          <legend style={stepTitle}>2. Where should it go?</legend>
+          <Field id="ntf-rule-channel" label="Send by" group={showsAsRadios(channelChoices.length)}>
+            <Choice id="ntf-rule-channel" value={currentKey} options={channelChoices} onChange={pickChannel} />
+          </Field>
           {channelMissing && (
             <Notice tone="warn">
               {draft.destination ? `There is no enabled ${CHANNEL_LABELS[draft.channel]} channel called "${draft.destination}"` : `${CHANNEL_LABELS[draft.channel]} is not set up yet`}, so this rule's messages would fail.{" "}
               <Button variant="link" onClick={onGoToChannels}>Set it up</Button>
             </Notice>
           )}
-          <Field id="ntf-rule-subject" label="Subject (optional)" help="Used by email, Slack and Telegram.">
-            <Input {...fieldProps("ntf-rule-subject", { help: true })} value={draft.subject} onChange={(event) => set("subject", event.target.value)} />
-          </Field>
+          {TAKES_RECIPIENT[draft.channel] ? (
+            <Field id="ntf-rule-to" label="To" help={`${hint.help} Use {{ doc.email }} to take it from the document.`}>
+              <Input {...fieldProps("ntf-rule-to", { help: true })} value={draft.to} placeholder={hint.placeholder} onChange={(event) => set("to", event.target.value)} required />
+            </Field>
+          ) : (
+            <p style={{ ...helpText, margin: 0 }}>
+              Every message goes to the {draft.channel === "webhook" ? "URL" : "Slack channel"} set up for <strong>{channelName}</strong>, so there is nobody to address it to.
+            </p>
+          )}
+        </fieldset>
+
+        <fieldset style={step}>
+          <legend style={stepTitle}>3. What should it say?</legend>
+          {TAKES_SUBJECT[draft.channel] && (
+            <Field id="ntf-rule-subject" label={draft.channel === "email" ? "Subject" : "Subject (optional)"} help={draft.channel === "email" ? undefined : "Shown in bold above the message."}>
+              <Input {...fieldProps("ntf-rule-subject", { help: draft.channel !== "email" })} value={draft.subject} onChange={(event) => set("subject", event.target.value)} />
+            </Field>
+          )}
           <Field id="ntf-rule-body" label="Message">
             <Textarea {...fieldProps("ntf-rule-body")} ref={bodyRef} style={{ minHeight: 110, resize: "vertical" }} value={draft.body} onChange={(event) => set("body", event.target.value)} required />
           </Field>

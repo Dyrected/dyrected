@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { useAdminClient, useAdminNotify } from "@dyrected/react";
 import type { Channel, MessageStatus, NotificationMessage } from "../types.js";
 import { MESSAGES, messageOf, type Destination } from "./data.js";
-import { Badge, Button, CHANNEL_LABELS, EmptyState, Field, Input, NativeSelect, Notice, RECIPIENT_HINTS, STATUS_LABEL, STATUS_TONE, Time, card, fieldProps, heading, helpText, theme } from "./kit.js";
+import { Badge, Button, CHANNEL_LABELS, EmptyState, Choice, Field, Input, Notice, RECIPIENT_HINTS, STATUS_LABEL, STATUS_TONE, TAKES_RECIPIENT, Time, card, showsAsRadios, fieldProps, heading, helpText, theme } from "./kit.js";
 
 const STATUSES: MessageStatus[] = ["failed", "pending", "sending", "sent"];
 type Filter = MessageStatus | "all";
@@ -45,13 +45,15 @@ function TestMessage({ channels, onDone }: { channels: Destination[]; onDone: ()
   const [problem, setProblem] = useState("");
   const [sending, setSending] = useState(false);
   const hint = RECIPIENT_HINTS[channel];
+  // Slack and webhook messages go to the channel's own URL, so the test does not ask who to address it to.
+  const recipient = TAKES_RECIPIENT[channel] ? to : through.destination || channel;
 
   async function send(event: FormEvent) {
     event.preventDefault();
     setSending(true);
     setProblem("");
     try {
-      await client.create(MESSAGES, { channel, ...(through.destination ? { destination: through.destination } : {}), to, subject: "Test message from Dyrected", body: TEST_BODY, rule: "Test message" });
+      await client.create(MESSAGES, { channel, ...(through.destination ? { destination: through.destination } : {}), to: recipient, subject: "Test message from Dyrected", body: TEST_BODY, rule: "Test message" });
       notify.success("Test message queued. It is sent within a minute.");
       onDone();
     } catch (error) {
@@ -68,19 +70,20 @@ function TestMessage({ channels, onDone }: { channels: Destination[]; onDone: ()
       </h2>
       <p style={helpText}>Check a channel works before you rely on it. Your rules send the real messages.</p>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 12 }}>
-        <Field id="ntf-test-channel" label="Channel">
-          <NativeSelect {...fieldProps("ntf-test-channel")} value={through.key} onChange={(event) => setKey(event.target.value)}>
-            {channels.map((option) => (
-              <option key={option.key} value={option.key}>
-                {option.label}
-              </option>
-            ))}
-          </NativeSelect>
+        <Field id="ntf-test-channel" label="Channel" group={showsAsRadios(channels.length)}>
+          <Choice id="ntf-test-channel" value={through.key} onChange={setKey} options={channels.map((option) => ({ value: option.key, label: option.label }))} />
         </Field>
-        <Field id="ntf-test-to" label="To" help={hint.help} error={problem}>
-          <Input {...fieldProps("ntf-test-to", { help: hint.help, error: problem })} value={to} placeholder={hint.placeholder} onChange={(event) => setTo(event.target.value)} required autoFocus />
-        </Field>
+        {TAKES_RECIPIENT[channel] && (
+          <Field id="ntf-test-to" label="To" help={hint.help} error={problem}>
+            <Input {...fieldProps("ntf-test-to", { help: hint.help, error: problem })} value={to} placeholder={hint.placeholder} onChange={(event) => setTo(event.target.value)} required autoFocus />
+          </Field>
+        )}
       </div>
+      {problem && !TAKES_RECIPIENT[channel] && (
+        <div style={{ marginTop: 12 }}>
+          <Notice tone="bad">{problem}</Notice>
+        </div>
+      )}
       <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
         <Button type="submit" variant="primary" disabled={sending}>
           {sending ? "Queuing…" : "Send test message"}

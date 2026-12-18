@@ -6895,6 +6895,24 @@ export const reviewsPlugin = definePlugin(() => ({
 components={mergeAdminComponents(reviewsAdmin, myComponents)}
 ```
 
+Build the screens from the admin's own components, such as `Input`, `Button`, `RadioOptions`, `SelectInput`, `Tabs` and `Card`, and they match the admin with no CSS of your own. [Admin Components](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/admin-components) lists them all. Set `"moduleResolution": "bundler"` in your plugin's `tsconfig.json`, so TypeScript can read their types.
+
+### Write the screens in Vue
+
+If you write Vue, build the components in `src/admin.ts` and wrap them with `wrapComponents` from `@dyrected/vue/bridge`. The admin runs on React, and the bridge makes each Vue component render inside it, so apps need no Vue setup.
+
+```ts title="src/admin.ts"
+
+
+
+export default wrapComponents({
+  pages: { "reviews.dashboard": ReviewsPage },
+});
+```
+
+Everything else is the same: the key starts with your plugin's name, and `adminEntry` points at the `./admin` export. Add `vue` to your `peerDependencies`, and build the `./admin` entry with a bundler that compiles `.vue` files, such as Vite in library mode. The admin's own components are React, so inside a Vue screen you style with the admin's theme variables instead, as described in [Styling Custom Components](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/styling).
+
+
 An app can always replace one of your components by registering its own under the same key, and Dyrected prints a one-time notice in development when it happens.
 
 <Callout type="warn">
@@ -7972,9 +7990,9 @@ The preview beside the form shows what this would send for your latest document,
 The **Notifications** page is the one place to work with messages. It has four tabs:
 
 - **Delivery log** shows the latest messages with their status, the rule that made each one, when, and the reason when one failed, with a **Retry** button. Filter by Failed, Waiting or Sent. **Send a test message** checks a channel before you rely on it.
-- **Rules** is where you write, switch off and delete the rules that send messages.
+- **Rules** is where you write, switch off and delete the rules that send messages. A rule is three short steps: when to send, where it goes, and what it says.
 - **Channels** is where you set up email, WhatsApp, Slack, Telegram and webhook. You can add several of one type, such as one webhook for orders and one for support.
-- **Developer guide** explains how to use the plugin from code, using your own collection and channel names. Hide it with `developerGuide: false` when the page is for editors only.
+- **Developer guide** explains how to use the plugin from code, using your own collection and channel names. It is split into sections (Start, Set up channels, Rules and code, Receiving webhooks, Delivery and settings), with one tab per channel, so you only see one topic at a time. Hide it with `developerGuide: false` when the page is for editors only.
 
 The first time you open the page with no channel and no rule, a short **Get started** panel walks you through the three steps. The tab you are on is kept in the address (`?tab=rules`), so you can link a teammate straight to it.
 
@@ -8007,6 +8025,9 @@ You can use four things inside `{{ }}`:
 | `event` | `create`, `update` or `delete`. |
 
 In the admin, the rule form lists the fields of the collection you picked. Click one to add it to your message.
+
+The form only asks for what the channel you pick needs. Email and Telegram ask who to send to, and email also asks for a subject. WhatsApp asks for a phone number and has no subject. Slack and webhook rules have nobody to address, because their messages go to the channel's own URL, so the form shows which channel the message goes through and skips **To**. A webhook rule has no subject either. The **Send by** list shows only channels that are ready to send, so you cannot pick one that would fail. If none is ready yet, the form says so and links to the Channels tab.
+
 
 ### Conditions
 
@@ -10994,6 +11015,122 @@ Canonical URL: https://docs.dyrected.com/docs/self-hosted/editor-experience/cust
 
 ---
 
+## Admin Components
+
+Canonical URL: https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/admin-components
+
+A custom page that uses the admin's own controls looks like part of the admin: the same inputs, the same buttons, light and dark mode included. You import them from `@dyrected/react`, and you do not write any styling for them.
+
+By the end of this page you will have a small settings form that uses an input, a select, a group of radio buttons, a switch and a button, all typed, and you will know which component to reach for in each situation.
+
+This page assumes you already know how to register a custom page, from [Custom Admin Pages](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/custom-pages). The components are React components. If your page is written in Vue, read [Using these in Vue](#using-these-in-vue) at the end.
+
+## A form in the admin's own style
+
+```tsx title="NotifySettings.tsx"
+
+
+
+export function NotifySettings() {
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState("email");
+  const [collection, setCollection] = useState("orders");
+  const [enabled, setEnabled] = useState(true);
+
+  return (
+    <form style={{ display: "grid", gap: 16, maxWidth: 420 }} onSubmit={(event) => event.preventDefault()}>
+      <div style={{ display: "grid", gap: 6 }}>
+        <Label htmlFor="name">Name</Label>
+        <Input id="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Order confirmation" />
+      </div>
+
+      <div style={{ display: "grid", gap: 6 }}>
+        <span id="kind-label">Send by</span>
+        <RadioOptions
+          aria-labelledby="kind-label"
+          value={kind}
+          onValueChange={setKind}
+          options={[
+            { value: "email", label: "Email", description: "To an address you choose" },
+            { value: "slack", label: "Slack", description: "To the channel your webhook belongs to" },
+          ]}
+        />
+      </div>
+
+      <div style={{ display: "grid", gap: 6 }}>
+        <Label htmlFor="collection">Watch</Label>
+        <SelectInput
+          id="collection"
+          value={collection}
+          onValueChange={setCollection}
+          options={[
+            { value: "orders", label: "orders" },
+            { value: "customers", label: "customers" },
+          ]}
+        />
+      </div>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Turned on" />
+        <span>Turned on</span>
+      </div>
+
+      <Button type="submit">Save</Button>
+    </form>
+  );
+}
+```
+
+You will see an input, three radio-style choices, a select, a switch and a button, all styled like the admin's own forms. The `style` props only lay the form out. Nothing styles the controls themselves.
+
+## Which component for which job
+
+| You need | Use | Notes |
+|---|---|---|
+| One line of text | `Input` | Takes every normal `<input>` prop. `size="sm"` makes it shorter. |
+| Several lines of text | `Textarea` | Takes every normal `<textarea>` prop. |
+| A label for a field | `Label` | Pass `htmlFor` with the field's `id`. |
+| A few choices, all visible | `RadioOptions` | Best for about five choices or fewer. Each can have a `description`. |
+| Many choices, or a long list | `SelectInput` | Takes the choices as an `options` list. |
+| On or off | `Switch` | Controlled with `checked` and `onCheckedChange`. |
+| An action | `Button` | `variant`: `default`, `outline`, `secondary`, `ghost`, `destructive`, `link`. `size`: `default`, `sm`, `lg`, `icon`. |
+| A short status label | `Badge` | |
+| A framed block | `Card`, with `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | |
+| Switch between views | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | |
+
+If you have used shadcn/ui, these are the same components, and `Select`, `SelectTrigger`, `SelectValue`, `SelectContent` and `SelectItem` are exported too for the cases `SelectInput` does not cover, such as grouped choices.
+
+### Pick radio buttons when the choices are few
+
+A select hides its choices until you open it. When there are about five or fewer, show them all with `RadioOptions`. Nobody has to open anything to see what is possible, and a short description under each label answers the question before it is asked. Switch to `SelectInput` when the list is long or grows with your content, such as a list of collections.
+
+## Typing
+
+The components are fully typed, so your editor completes their props. This needs your package to resolve types the way a bundler does. In a plugin or app that is built with a bundler such as tsup, Vite, Next.js or Nuxt, set this in `tsconfig.json`:
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler"
+  }
+}
+```
+
+With `"moduleResolution": "NodeNext"`, TypeScript cannot read the admin's type files, and the components and hooks come through as `any`. If your editor shows `any` where you expected props, check this setting first.
+
+
+## Using these in Vue
+
+These are React components, so a Vue page cannot use them as Vue components. A Vue component still looks right in the admin if it styles itself with the admin's theme variables, as described in [Styling Custom Components](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/styling). Use `hsl(var(--border))`, `hsl(var(--card))` and the other variables for colors, and the page follows light and dark mode.
+
+
+## Recommended path
+
+Start with `Input`, `Label` and `Button` for any form. Reach for `RadioOptions` whenever you would otherwise write a select with a handful of options, and keep `SelectInput` for long lists. Use `Tabs` to split a long page into parts instead of scrolling, and set `"moduleResolution": "bundler"` so your editor can help.
+
+---
+
 ## Admin Hooks
 
 Canonical URL: https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/admin-hooks
@@ -12948,39 +13085,11 @@ These are the ones that come up most often. The full list, and how to override t
 
 These variables are part of what Dyrected supports for component authors. Renaming or removing one of the variables in this table is treated as a breaking change and is called out in the changelog. Variables that are not in this table can change without notice.
 
-## Use the admin's own form controls
+## Use the admin's own components
 
-For inputs, buttons and switches you do not have to style anything. A React component can import the admin's own controls from `@dyrected/react`, so they look and behave like the rest of the admin, in light and dark mode, with no CSS of your own.
+For inputs, selects, buttons and switches you do not have to style anything. A React component can import the admin's own components from `@dyrected/react`, and they match the admin in light and dark mode with no CSS of your own. [Admin Components](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/admin-components) lists them and shows a full form.
 
-```tsx
-// RenameForm.tsx
-
-
-export function RenameForm() {
-  return (
-    <form style={{ display: "grid", gap: 12, maxWidth: 420 }}>
-      <Label htmlFor="title">Title</Label>
-      <Input id="title" placeholder="A short title" />
-
-      <Label htmlFor="kind">Kind</Label>
-      <NativeSelect id="kind" defaultValue="post">
-        <option value="post">Post</option>
-        <option value="page">Page</option>
-      </NativeSelect>
-
-      <Label htmlFor="note">Note</Label>
-      <Textarea id="note" />
-
-      <Switch aria-label="Published" />
-      <Button type="submit">Save</Button>
-    </form>
-  );
-}
-```
-
-You will see the controls match the admin's inputs and buttons. `Button` takes `variant` (`default`, `outline`, `secondary`, `ghost`, `destructive`, `link`) and `size` (`default`, `sm`, `lg`, `icon`). `Input` takes `size="sm"` for a shorter field. `NativeSelect` is the browser's own `<select>` in the admin's styling, so it works with a keyboard and on a phone. `Badge` is exported too.
-
-Use these instead of copying admin classes, which stay internal. They are React components, so a Vue page still styles its own controls with the theme variables above. ``
+They are React components, so a Vue page still styles its own controls with the theme variables on this page.
 
 ## Light and dark mode
 

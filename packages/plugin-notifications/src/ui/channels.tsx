@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { useAdminClient, useAdminNotify } from "@dyrected/react";
 import type { Channel } from "../types.js";
 import { CHANNELS, SECRET_MASK, messageOf, type Doc, type Setup } from "./data.js";
-import { Badge, Button, CHANNEL_LABELS, CHANNELS_ORDER, Field, Input, NativeSelect, Notice, Switch, card, fieldProps, heading, helpText, theme } from "./kit.js";
+import { Badge, Button, CHANNEL_LABELS, CHANNELS_ORDER, Choice, Field, Input, Notice, Switch, card, fieldProps, heading, helpText, theme } from "./kit.js";
 
 const SECRET: Record<Channel, { label: string; help: string; optional?: boolean }> = {
   email: { label: "Resend API key", help: "From resend.com, under API Keys." },
@@ -108,11 +108,8 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
         </Field>
         {channel === "email" && (
           <>
-            <Field id={`${id}-provider`} label="Send through" help="Resend is a hosted email service. SMTP works with your own mail server, Mailgun, Gmail, or Ethereal while you test.">
-              <NativeSelect {...fieldProps(`${id}-provider`, { help: true })} value={provider} onChange={(event) => setProvider(event.target.value as "resend" | "smtp")}>
-                <option value="resend">Resend</option>
-                <option value="smtp">SMTP server</option>
-              </NativeSelect>
+            <Field id={`${id}-provider`} label="Send through" group help="Resend is a hosted email service. SMTP works with your own mail server, Mailgun, Gmail, or Ethereal while you test.">
+              <Choice id={`${id}-provider`} layout="row" value={provider} onChange={(next) => setProvider(next as "resend" | "smtp")} options={[{ value: "resend", label: "Resend" }, { value: "smtp", label: "SMTP server" }]} describedBy={`${id}-provider-help`} />
             </Field>
             <Field id={`${id}-from`} label="Sender" help={smtp ? "For example Acme <hello@acme.com>. Some servers only accept their own addresses." : "For example Acme <hello@acme.com>. The domain must be verified in Resend."}>
               <Input {...fieldProps(`${id}-from`, { help: true })} value={from} onChange={(event) => setFrom(event.target.value)} />

@@ -13,6 +13,7 @@
     "typed-keys",
     "registration-warnings",
     "nuxt-auto-registration",
+    "admin-components",
     "styling",
     "__custom-providers",
     "__customizing-views",

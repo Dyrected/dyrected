@@ -80,39 +80,11 @@ These are the ones that come up most often. The full list, and how to override t
 
 These variables are part of what Dyrected supports for component authors. Renaming or removing one of the variables in this table is treated as a breaking change and is called out in the changelog. Variables that are not in this table can change without notice.
 
-## Use the admin's own form controls
+## Use the admin's own components
 
-For inputs, buttons and switches you do not have to style anything. A React component can import the admin's own controls from `@dyrected/react`, so they look and behave like the rest of the admin, in light and dark mode, with no CSS of your own.
+For inputs, selects, buttons and switches you do not have to style anything. A React component can import the admin's own components from `@dyrected/react`, and they match the admin in light and dark mode with no CSS of your own. [Admin Components](/docs/editor-experience/custom-components/admin-components) lists them and shows a full form.
 
-```tsx
-// RenameForm.tsx
-import { Button, Input, Label, NativeSelect, Switch, Textarea } from "@dyrected/react";
-
-export function RenameForm() {
-  return (
-    <form style={{ display: "grid", gap: 12, maxWidth: 420 }}>
-      <Label htmlFor="title">Title</Label>
-      <Input id="title" placeholder="A short title" />
-
-      <Label htmlFor="kind">Kind</Label>
-      <NativeSelect id="kind" defaultValue="post">
-        <option value="post">Post</option>
-        <option value="page">Page</option>
-      </NativeSelect>
-
-      <Label htmlFor="note">Note</Label>
-      <Textarea id="note" />
-
-      <Switch aria-label="Published" />
-      <Button type="submit">Save</Button>
-    </form>
-  );
-}
-```
-
-You will see the controls match the admin's inputs and buttons. `Button` takes `variant` (`default`, `outline`, `secondary`, `ghost`, `destructive`, `link`) and `size` (`default`, `sm`, `lg`, `icon`). `Input` takes `size="sm"` for a shorter field. `NativeSelect` is the browser's own `<select>` in the admin's styling, so it works with a keyboard and on a phone. `Badge` is exported too.
-
-Use these instead of copying admin classes, which stay internal. They are React components, so a Vue page still styles its own controls with the theme variables above. `{/* NEEDS-HUMAN-VERIFY: confirm the list of exports, and that they render correctly in the Cloud admin's remote-component bundle, which was not tried. */}`
+They are React components, so a Vue page still styles its own controls with the theme variables on this page.
 
 ## Light and dark mode
 

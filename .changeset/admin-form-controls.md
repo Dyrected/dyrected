@@ -3,4 +3,4 @@
 "@dyrected/react": minor
 ---
 
-Custom components and plugins can use the admin's own form controls: `Input`, `Textarea`, `NativeSelect` (a styled browser select), `Button`, `Switch`, `Label` and `Badge` are exported from `@dyrected/react`, so a custom page matches the admin without copying its classes.
+Custom components and plugins can build screens from the admin's own components. `@dyrected/react` now exports `Input`, `Textarea`, `Label`, `Button`, `Switch`, `Badge`, `Card`, `Tabs`, `Select` (with its parts), `RadioGroup`, and two that take a list of choices: `SelectInput` and `RadioOptions`. A page built from them matches the admin without copying its classes.
