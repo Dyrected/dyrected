@@ -1,5 +1,19 @@
 # @dyrected/db-mysql
 
+## 2.29.0
+
+### Patch Changes
+
+- b75c216: Sort number and money fields by value on PostgreSQL and MySQL. Fields that were not promoted to a column used to sort as text, so `-views` returned 50, 5, 20 instead of 50, 20, 5.
+- fc599fa: Filter number and money fields by value on every database. On PostgreSQL and MySQL, fields that were not promoted to a column compared as text, so `views > 10` matched `5`. Numeric strings from a query string, such as `where[views][greater_than]=10`, now become numbers before the query runs, which fixes filters that matched nothing on SQLite and MongoDB. `coerceBooleanWhere` is now `coerceTypedWhere`; the old name still works.
+- Updated dependencies [ff8e7e9]
+- Updated dependencies [fc599fa]
+- Updated dependencies [cbc85c2]
+- Updated dependencies [400e444]
+- Updated dependencies [7dfa3fd]
+- Updated dependencies [10cd860]
+  - @dyrected/core@2.29.0
+
 ## 2.28.0
 
 ### Patch Changes

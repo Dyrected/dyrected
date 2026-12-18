@@ -1,5 +1,24 @@
 # @dyrected/admin
 
+## 2.29.0
+
+### Minor Changes
+
+- dd8d715: Custom components and plugins can build screens from the admin's own components. `@dyrected/react` now exports `Input`, `Textarea`, `Label`, `Button`, `Switch`, `Badge`, `Card`, `Tabs`, `Select` (with its parts), `RadioGroup`, and two that take a list of choices: `SelectInput` and `RadioOptions`. A page built from them matches the admin without copying its classes.
+
+  `RichTextEditor` is exported too, with an `insertRef` prop that lets a button next to it add text at the cursor.
+
+### Patch Changes
+
+- Updated dependencies [ff8e7e9]
+- Updated dependencies [fc599fa]
+- Updated dependencies [cbc85c2]
+- Updated dependencies [400e444]
+- Updated dependencies [7dfa3fd]
+- Updated dependencies [10cd860]
+  - @dyrected/core@2.29.0
+  - @dyrected/sdk@2.29.0
+
 ## 2.28.0
 
 ### Patch Changes

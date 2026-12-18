@@ -1,5 +1,35 @@
 # dyrected
 
+## 2.29.0
+
+### Minor Changes
+
+- cbc85c2: Add the plugin contract. `definePlugin` packages collections, fields, tasks, pages, hooks and component keys, and an app installs them with the new `plugins` config key. Each plugin's names are namespaced, the app wins clashes unless the plugin is given `precedence: "plugin"`, and a plugin can never replace an access rule the app set.
+
+  - `@dyrected/core/testing` adds `testPlugin` for plugin authors.
+  - `dyrected generate:types` includes plugin collections and component keys, and `dyrected doctor` lists each plugin and its clashes.
+
+  - Plugins can read and write content with `ctx.serverClient()`, ship admin components through `adminEntry`, and record installs so `dyrected doctor` can report data left by a removed plugin.
+  - Nuxt apps pick up plugin admin components from the config. Next and React apps add one line: `components={mergeAdminComponents(pluginAdmin, myComponents)}`.
+  - `dyrected plugin add <package>` installs a plugin and adds it to your config.
+
+- 400e444: Add `dyrected plugin create <name>`, which writes a small working plugin in the recommended layout: `src/shared`, `src/server` and `src/admin`, with a build, a contract test and a layout test. Choose how the admin screens are written with `--admin react`, `--admin vue` or `--admin none`, and put the package somewhere with `--dir` and `--scope`. A Vue plugin is built with Vite, with Vue and the bridge bundled in, so the apps that install it need no Vue setup.
+
+  `@dyrected/core/testing` gains `testPluginLayout(srcDir)` and `checkPluginLayout(srcDir)`. They fail with the file and line of any import that crosses a folder boundary, so server code never reaches the browser and React never loads on the server.
+
+  `@dyrected/core/jexl` is a new entry that holds only the expression helpers (`evaluateJexlSync`, `getJexlSyntaxError`) with no Node code, so a plugin's browser code can use them. The main `@dyrected/core` entry uses Node's `crypto`, and importing values from it in admin code breaks Vite-based apps such as Nuxt. `testPluginLayout` now rejects that import in `shared/` and `admin/`.
+
+### Patch Changes
+
+- Updated dependencies [ff8e7e9]
+- Updated dependencies [fc599fa]
+- Updated dependencies [cbc85c2]
+- Updated dependencies [400e444]
+- Updated dependencies [7dfa3fd]
+- Updated dependencies [10cd860]
+  - @dyrected/core@2.29.0
+  - @dyrected/sdk@2.29.0
+
 ## 2.28.0
 
 ### Patch Changes

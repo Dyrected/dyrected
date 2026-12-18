@@ -2,6 +2,43 @@
 
 All notable changes to the Dyrected platform are documented in this file.
 
+## v2.29.0
+
+- Custom components and plugins can build screens from the admin's own components. `@dyrected/react` now exports `Input`, `Textarea`, `Label`, `Button`, `Switch`, `Badge`, `Card`, `Tabs`, `Select` (with its parts), `RadioGroup`, and two that take a list of choices: `SelectInput` and `RadioOptions`. A page built from them matches the admin without copying its classes.
+
+  `RichTextEditor` is exported too, with an `insertRef` prop that lets a button next to it add text at the cursor. (`@dyrected/admin`, `@dyrected/react`)
+
+- Add the plugin contract. `definePlugin` packages collections, fields, tasks, pages, hooks and component keys, and an app installs them with the new `plugins` config key. Each plugin's names are namespaced, the app wins clashes unless the plugin is given `precedence: "plugin"`, and a plugin can never replace an access rule the app set.
+
+  - `@dyrected/core/testing` adds `testPlugin` for plugin authors.
+  - `dyrected generate:types` includes plugin collections and component keys, and `dyrected doctor` lists each plugin and its clashes.
+
+  - Plugins can read and write content with `ctx.serverClient()`, ship admin components through `adminEntry`, and record installs so `dyrected doctor` can report data left by a removed plugin.
+  - Nuxt apps pick up plugin admin components from the config. Next and React apps add one line: `components={mergeAdminComponents(pluginAdmin, myComponents)}`.
+  - `dyrected plugin add <package>` installs a plugin and adds it to your config. (`dyrected`, `@dyrected/core`)
+
+- Add `dyrected plugin create <name>`, which writes a small working plugin in the recommended layout: `src/shared`, `src/server` and `src/admin`, with a build, a contract test and a layout test. Choose how the admin screens are written with `--admin react`, `--admin vue` or `--admin none`, and put the package somewhere with `--dir` and `--scope`. A Vue plugin is built with Vite, with Vue and the bridge bundled in, so the apps that install it need no Vue setup.
+
+  `@dyrected/core/testing` gains `testPluginLayout(srcDir)` and `checkPluginLayout(srcDir)`. They fail with the file and line of any import that crosses a folder boundary, so server code never reaches the browser and React never loads on the server.
+
+  `@dyrected/core/jexl` is a new entry that holds only the expression helpers (`evaluateJexlSync`, `getJexlSyntaxError`) with no Node code, so a plugin's browser code can use them. The main `@dyrected/core` entry uses Node's `crypto`, and importing values from it in admin code breaks Vite-based apps such as Nuxt. `testPluginLayout` now rejects that import in `shared/` and `admin/`. (`dyrected`, `@dyrected/core`)
+
+- Add `createServerClient`, exported from `@dyrected/core/server`, to read and write content from server code without HTTP. It runs the same access rules and hooks as the REST API, and offers `find`, `findOne`, `create`, `update` and `delete` on collections and `get` and `update` on globals. Calls with no `user` are anonymous; pass `overrideAccess: true` for trusted code such as seed scripts.
+
+  Document types are inferred from your config, or given with `createServerClient<Schema>(config)`. Hooks receive the same kind of request as over HTTP, with no headers and an empty query.
+
+  `HookRequestContext` gains an optional `source`, set to `"local"` for calls made this way. (`@dyrected/core`)
+
+- A plugin `optionsSchema` object option can set `many: true` to accept one object or a list of objects, and every entry is checked. (`@dyrected/core`)
+
+- Filter number and money fields by value on every database. On PostgreSQL and MySQL, fields that were not promoted to a column compared as text, so `views > 10` matched `5`. Numeric strings from a query string, such as `where[views][greater_than]=10`, now become numbers before the query runs, which fixes filters that matched nothing on SQLite and MongoDB. `coerceBooleanWhere` is now `coerceTypedWhere`; the old name still works.
+
+- `createServerClient` now refuses `overrideAccess: true` unless the client was created with `allowOverrideAccess: true`. A client shared by request-handling code can no longer skip access rules by accident; seeds and jobs create their own client with the option on. (`@dyrected/core`)
+
+- Sort number and money fields by value on PostgreSQL and MySQL. Fields that were not promoted to a column used to sort as text, so `-views` returned 50, 5, 20 instead of 50, 20, 5. (`@dyrected/db-mysql`, `@dyrected/db-postgres`)
+
+---
+
 ## v2.28.0
 
 - Security, behaviour change: the admin auth collection is now locked by default. Before, a collection with no `access` rules could be listed, and admins created, edited and deleted, without signing in.
@@ -2890,6 +2927,22 @@ All notable changes to the Dyrected platform are documented in this file.
   - Update your server entry points to use the new `createDyrectedApp` factory function.
   - If you have custom integrations targeting internal endpoints, ensure your base URL paths are updated to reflect the removal of the mandatory `/api` prefix.
   - If upgrading an existing installation, migrate your administrative users from the `users` collection to the new `__admins` collection.
+
+- Add `@dyrected/plugin-notifications`, the first Dyrected plugin. Rules send email (Resend), WhatsApp (Cloud API), Slack (incoming webhook), Telegram (bot) and signed webhook messages when content is created, updated or deleted. Write the rules in the admin or in a `notify` option, with `{{ doc.field }}` templates and an optional condition. Messages go through an outbox, a scheduled task sends them with retries and backoff, and one Notifications page shows the delivery log, the rules and the channels. Channels can be set up in the admin too, with secrets encrypted by an `encryptionKey` and never sent back to the browser.
+
+  Each channel can be named, and a type can be set more than once, for example one webhook for orders and one for support. A rule picks a channel with `destination`, the Channels tab lists channels set in code by name, and a Developer guide tab explains the plugin with the app's own collections and channels (turn it off with `developerGuide: false`).
+
+  Email can also be sent through any SMTP server (`email: { from, smtp: { host, port, user, pass } }`, or **SMTP server** on the Channels tab), for example your own mail server or Ethereal while testing. It uses the optional `nodemailer` package. The Developer guide now has a section for each channel: what you need, where to get it, the line of code, and what "To" means.
+
+  The Notifications page is built from the admin's own components. A rule is three short steps, with radio buttons for short choices, and it shows only the fields the chosen channel uses: Slack and webhook rules have no recipient, and webhook and WhatsApp rules have no subject. The Developer guide is split into tabs, with one tab per channel.
+
+  The page is written for the people who run the site, not only for developers. **Add a rule** starts from three ready-made rules (email me about something new, email someone when something changes, tell the team chat), each a couple of questions with a preview and a test. The delivery log is now **Activity**, and explains a failure in plain words with the original error under **Technical details**. A new `channelsAccess` option keeps the Channels and Developer guide tabs for developers while editors write rules with the channels you connected.
+
+  Email is written with formatting. The message editor offers bold, italic, underline, lists and links, and the preview is drawn as the email people will get, with the subject and recipient. Rules in config can set `format: "html"`. Values from documents are escaped, the message is cleaned to a short list of safe tags, and each email goes with a plain-text copy. The first ready-made rule for changes no longer assumes payments: it watches any status or choice field, and sends to an address from the record or one you type.
+
+  The source is now split into `shared`, `server` and `admin` folders, with one file per channel and one folder per admin tab, and its tests check the folder rules with `testPluginLayout`. Nothing changes for apps.
+
+  The Notifications page now loads in Nuxt: its admin code no longer imports the Node-only main entry of `@dyrected/core`. The "something changes" recipe opens on a collection that has a field to watch, and an email preview shows while the address is still empty. (`@dyrected/plugin-notifications`)
 
 ---
 

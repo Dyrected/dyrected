@@ -1,5 +1,36 @@
 # @dyrected/core
 
+## 2.29.0
+
+### Minor Changes
+
+- cbc85c2: Add the plugin contract. `definePlugin` packages collections, fields, tasks, pages, hooks and component keys, and an app installs them with the new `plugins` config key. Each plugin's names are namespaced, the app wins clashes unless the plugin is given `precedence: "plugin"`, and a plugin can never replace an access rule the app set.
+
+  - `@dyrected/core/testing` adds `testPlugin` for plugin authors.
+  - `dyrected generate:types` includes plugin collections and component keys, and `dyrected doctor` lists each plugin and its clashes.
+
+  - Plugins can read and write content with `ctx.serverClient()`, ship admin components through `adminEntry`, and record installs so `dyrected doctor` can report data left by a removed plugin.
+  - Nuxt apps pick up plugin admin components from the config. Next and React apps add one line: `components={mergeAdminComponents(pluginAdmin, myComponents)}`.
+  - `dyrected plugin add <package>` installs a plugin and adds it to your config.
+
+- 400e444: Add `dyrected plugin create <name>`, which writes a small working plugin in the recommended layout: `src/shared`, `src/server` and `src/admin`, with a build, a contract test and a layout test. Choose how the admin screens are written with `--admin react`, `--admin vue` or `--admin none`, and put the package somewhere with `--dir` and `--scope`. A Vue plugin is built with Vite, with Vue and the bridge bundled in, so the apps that install it need no Vue setup.
+
+  `@dyrected/core/testing` gains `testPluginLayout(srcDir)` and `checkPluginLayout(srcDir)`. They fail with the file and line of any import that crosses a folder boundary, so server code never reaches the browser and React never loads on the server.
+
+  `@dyrected/core/jexl` is a new entry that holds only the expression helpers (`evaluateJexlSync`, `getJexlSyntaxError`) with no Node code, so a plugin's browser code can use them. The main `@dyrected/core` entry uses Node's `crypto`, and importing values from it in admin code breaks Vite-based apps such as Nuxt. `testPluginLayout` now rejects that import in `shared/` and `admin/`.
+
+- 10cd860: Add `createServerClient`, exported from `@dyrected/core/server`, to read and write content from server code without HTTP. It runs the same access rules and hooks as the REST API, and offers `find`, `findOne`, `create`, `update` and `delete` on collections and `get` and `update` on globals. Calls with no `user` are anonymous. For trusted code such as seed scripts, create a separate client with `allowOverrideAccess: true` and pass `overrideAccess: true` on its calls.
+
+  Document types are inferred from your config, or given with `createServerClient<Schema>(config)`. Hooks receive the same kind of request as over HTTP, with no headers and an empty query.
+
+  `HookRequestContext` gains an optional `source`, set to `"local"` for calls made this way.
+
+### Patch Changes
+
+- ff8e7e9: A plugin `optionsSchema` object option can set `many: true` to accept one object or a list of objects, and every entry is checked.
+- fc599fa: Filter number and money fields by value on every database. On PostgreSQL and MySQL, fields that were not promoted to a column compared as text, so `views > 10` matched `5`. Numeric strings from a query string, such as `where[views][greater_than]=10`, now become numbers before the query runs, which fixes filters that matched nothing on SQLite and MongoDB. `coerceBooleanWhere` is now `coerceTypedWhere`; the old name still works.
+- 7dfa3fd: `createServerClient` now refuses `overrideAccess: true` unless the client was created with `allowOverrideAccess: true`. A client shared by request-handling code can no longer skip access rules by accident; seeds and jobs create their own client with the option on.
+
 ## 2.28.0
 
 ### Minor Changes
