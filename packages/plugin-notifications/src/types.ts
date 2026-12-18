@@ -14,12 +14,43 @@ export interface ChannelName {
   name?: string;
 }
 
-export interface EmailChannel extends ChannelName {
-  /** The sender, for example `"Acme <hello@acme.com>"`. The domain must be verified in Resend. */
+/** An SMTP server to send email through, for example your company's mail server, Mailgun, or Ethereal while you test. */
+export interface SmtpSettings {
+  /** The server's host name, for example `"smtp.ethereal.email"`. */
+  host: string;
+  /** The port. Defaults to `465` when `secure` is true and `587` otherwise. */
+  port?: number;
+  /**
+   * `true` connects over TLS from the start (usually port 465). Leave it off for port 587 or 25, where the
+   * connection starts plain and upgrades to TLS when the server offers it.
+   */
+  secure?: boolean;
+  /** The login name. Leave out for a server that takes mail without a login. */
+  user?: string;
+  /** The password for `user`. */
+  pass?: string | SecretRef;
+}
+
+interface EmailSender extends ChannelName {
+  /** The sender, for example `"Acme <hello@acme.com>"`. With Resend its domain must be verified there. */
   from: string;
+}
+
+/** Email through Resend's API. Give `apiKey`. */
+export interface ResendEmailChannel extends EmailSender {
   /** Your Resend API key. */
   apiKey: string | SecretRef;
+  smtp?: undefined;
 }
+
+/** Email through an SMTP server. Give `smtp`. Needs the `nodemailer` package. */
+export interface SmtpEmailChannel extends EmailSender {
+  smtp: SmtpSettings;
+  apiKey?: undefined;
+}
+
+/** Email, through Resend (`apiKey`) or through any SMTP server (`smtp`). Give one of the two. */
+export type EmailChannel = ResendEmailChannel | SmtpEmailChannel;
 
 export interface WhatsAppChannel extends ChannelName {
   /** The ID of the business phone number messages are sent from. */
@@ -54,7 +85,8 @@ export interface WebhookChannel extends ChannelName {
  */
 export interface NotificationsOptions extends PluginBaseOptions {
   /**
-   * Send email through Resend (https://resend.com). Give one object, or a list to have several senders.
+   * Send email through Resend (https://resend.com) with `apiKey`, or through any SMTP server with `smtp`. Give one
+   * object, or a list to have several senders.
    * With a list, give each a `name` so rules and admins can tell them apart.
    */
   email?: EmailChannel | EmailChannel[];

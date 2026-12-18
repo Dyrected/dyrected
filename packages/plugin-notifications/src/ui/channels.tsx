@@ -13,8 +13,11 @@ const SECRET: Record<Channel, { label: string; help: string; optional?: boolean 
   webhook: { label: "Signing secret (optional)", help: "When set, each request carries an X-Dyrected-Signature header so you can check it came from here.", optional: true },
 };
 
+/** The secret of an email channel sent by SMTP is the password, which a server that needs no login does not have. */
+const SMTP_SECRET = { label: "SMTP password", help: "The password for the SMTP user. Leave empty if the server needs no login.", optional: true };
+
 const BLURB: Record<Channel, string> = {
-  email: "Send email through Resend.",
+  email: "Send email through Resend or any SMTP server.",
   whatsapp: "Send text messages through the WhatsApp Business Cloud API.",
   slack: "Post to a Slack channel through an incoming webhook.",
   telegram: "Send messages from a Telegram bot.",
@@ -23,7 +26,7 @@ const BLURB: Record<Channel, string> = {
 
 function summary(channel: Channel, doc: Doc | undefined): string {
   if (!doc) return BLURB[channel];
-  if (channel === "email" && doc.from) return `Sends as ${doc.from}`;
+  if (channel === "email" && doc.from) return `Sends as ${doc.from}${doc.host ? ` through ${doc.host}` : ""}`;
   if (channel === "whatsapp" && doc.phoneNumberId) return `Phone number ID ${doc.phoneNumberId}`;
   if (channel === "webhook" && doc.url) return `Posts to ${doc.url}`;
   return doc.secret ? "Secret saved" : BLURB[channel];
@@ -45,12 +48,18 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
   const [name, setName] = useState<string>(doc?.name ?? suggestName(channel, setup.stored, setup.codeChannels.map((entry) => entry.name)));
   const [enabled, setEnabled] = useState(doc?.enabled !== false);
   const [from, setFrom] = useState<string>(doc?.from ?? "");
+  const [provider, setProvider] = useState<"resend" | "smtp">(doc?.host ? "smtp" : "resend");
+  const [host, setHost] = useState<string>(doc?.host ?? "");
+  const [port, setPort] = useState<string>(doc?.port === undefined || doc?.port === null ? "" : String(doc.port));
+  const [secure, setSecure] = useState(doc?.secure === true);
+  const [user, setUser] = useState<string>(doc?.user ?? "");
   const [phoneNumberId, setPhoneNumberId] = useState<string>(doc?.phoneNumberId ?? "");
   const [url, setUrl] = useState<string>(doc?.url ?? "");
   const [secret, setSecret] = useState("");
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
-  const info = SECRET[channel];
+  const smtp = channel === "email" && provider === "smtp";
+  const info = smtp ? SMTP_SECRET : SECRET[channel];
   const hasSecret = doc?.secret === SECRET_MASK;
   const blocked = !setup.canStoreSecrets && !info.optional;
   const id = `ntf-${doc?.id ?? channel}`;
@@ -67,7 +76,14 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
     const values: Record<string, unknown> = { channel, enabled };
     // A name is fixed once saved, because rules refer to it.
     if (!doc) values.name = name;
-    if (channel === "email") values.from = from;
+    if (channel === "email") {
+      values.from = from;
+      // Switching to Resend clears the SMTP settings, so the channel is one or the other.
+      values.host = smtp ? host : "";
+      values.port = smtp && port.trim() !== "" ? Number(port) : null;
+      values.secure = smtp && secure;
+      values.user = smtp ? user : "";
+    }
     if (channel === "whatsapp") values.phoneNumberId = phoneNumberId;
     if (channel === "webhook") values.url = url;
     if (secret) values.secret = secret;
@@ -91,9 +107,34 @@ function ChannelForm({ channel, setup, doc, onClose, onChanged }: { channel: Cha
           <input {...fieldProps(`${id}-name`, { help: true })} className="ntf-input" value={name} onChange={(event) => setName(event.target.value)} readOnly={!!doc} required autoFocus={!doc} />
         </Field>
         {channel === "email" && (
-          <Field id={`${id}-from`} label="Sender" help="For example Acme <hello@acme.com>. The domain must be verified in Resend.">
-            <input {...fieldProps(`${id}-from`, { help: true })} className="ntf-input" value={from} onChange={(event) => setFrom(event.target.value)} />
-          </Field>
+          <>
+            <Field id={`${id}-provider`} label="Send through" help="Resend is a hosted email service. SMTP works with your own mail server, Mailgun, Gmail, or Ethereal while you test.">
+              <select {...fieldProps(`${id}-provider`, { help: true })} className="ntf-input" value={provider} onChange={(event) => setProvider(event.target.value as "resend" | "smtp")}>
+                <option value="resend">Resend</option>
+                <option value="smtp">SMTP server</option>
+              </select>
+            </Field>
+            <Field id={`${id}-from`} label="Sender" help={smtp ? "For example Acme <hello@acme.com>. Some servers only accept their own addresses." : "For example Acme <hello@acme.com>. The domain must be verified in Resend."}>
+              <input {...fieldProps(`${id}-from`, { help: true })} className="ntf-input" value={from} onChange={(event) => setFrom(event.target.value)} />
+            </Field>
+          </>
+        )}
+        {smtp && (
+          <>
+            <Field id={`${id}-host`} label="SMTP host" help="For example smtp.ethereal.email.">
+              <input {...fieldProps(`${id}-host`, { help: true })} className="ntf-input" value={host} onChange={(event) => setHost(event.target.value)} required />
+            </Field>
+            <Field id={`${id}-port`} label="Port (optional)" help="Defaults to 587, or 465 when TLS from the start is on.">
+              <input {...fieldProps(`${id}-port`, { help: true })} className="ntf-input" type="number" min={1} max={65535} value={port} onChange={(event) => setPort(event.target.value)} />
+            </Field>
+            <Field id={`${id}-user`} label="SMTP user" help="The login name. Leave empty if the server needs no login.">
+              <input {...fieldProps(`${id}-user`, { help: true })} className="ntf-input" autoComplete="off" value={user} onChange={(event) => setUser(event.target.value)} />
+            </Field>
+            <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, alignSelf: "center" }}>
+              <Switch checked={secure} onChange={setSecure} label="Use TLS from the start" />
+              Use TLS from the start (port 465)
+            </label>
+          </>
         )}
         {channel === "whatsapp" && (
           <Field id={`${id}-phone`} label="Phone number ID" help="The ID of the business number messages are sent from.">

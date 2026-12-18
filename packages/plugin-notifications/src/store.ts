@@ -17,6 +17,11 @@ export interface StoredChannel {
   channel: Channel;
   enabled?: boolean;
   from?: string;
+  /** Email only: the SMTP server. Without a host, the secret is a Resend API key. */
+  host?: string;
+  port?: number;
+  secure?: boolean;
+  user?: string;
   phoneNumberId?: string;
   url?: string;
   secret?: string;

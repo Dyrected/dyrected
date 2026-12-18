@@ -398,7 +398,7 @@ Pick the channel by where the person who needs the message already is. You can t
 | Channel | Best for | You need |
 |---|---|---|
 | **Webhook** | Telling your own system or another service. The quickest way to try the plugin | A URL that accepts a `POST` |
-| **Email** | Customers and anyone without a chat app | A [Resend](https://resend.com) account and a verified sender domain |
+| **Email** | Customers and anyone without a chat app | A [Resend](https://resend.com) account and a verified sender domain, or any SMTP server |
 | **WhatsApp** | Customers who live in WhatsApp | A WhatsApp Business account |
 | **Slack** | Your own team, such as an alert when an order comes in | An incoming webhook for one Slack channel |
 | **Telegram** | A person or group that uses Telegram | A bot from BotFather |
@@ -440,7 +440,26 @@ Outside your own machine the URL must use `https`.
 
 ### Email
 
-Email goes out through Resend as plain text. `from` is the sender, for example `"Acme <hello@acme.com>"`, and its domain must be verified in your Resend account. The **Subject** field is used as the subject line.
+Email goes out as plain text, through Resend or through any SMTP server. `from` is the sender, for example `"Acme <hello@acme.com>"`. With Resend its domain must be verified in your Resend account. The **Subject** field is used as the subject line.
+
+Give `apiKey` to use Resend, or `smtp` to use a mail server, never both. SMTP works with Mailgun, Postmark, Gmail and your own server, and with [Ethereal](https://ethereal.email), a free test inbox that never delivers anything, which makes it a good way to try rules without emailing a real person. SMTP needs the `nodemailer` package in your app (`npm install nodemailer`) and a Node server that can open TCP connections, so on an edge runtime use Resend. `{/* NEEDS-HUMAN-VERIFY: sending by SMTP was tried against an Ethereal account from the Next example only; no other SMTP provider and no Nuxt app. */}`
+
+```ts
+notificationsPlugin({
+  email: {
+    name: "Test mail",
+    from: "Acme <hello@acme.com>",
+    smtp: {
+      host: "smtp.ethereal.email",
+      port: 587, // 465 with secure: true
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  },
+})
+```
+
+On the Channels tab, choose **SMTP server** under **Send through** and fill in the same fields. The password is stored encrypted, like any other secret.
 
 ```ts
 notificationsPlugin({
@@ -561,8 +580,13 @@ Each channel option takes one object, or a list of objects when you have more th
 | Option | Type | What it does |
 |---|---|---|
 | `<channel>.name` | `string` | What admins and rules call the channel. Required in a list, unique everywhere. |
-| `email.from` | `string` | Sender address. The domain must be verified in Resend. |
-| `email.apiKey` | `string` or `secretRef` | Your Resend API key. |
+| `email.from` | `string` | Sender address. With Resend, the domain must be verified there. |
+| `email.apiKey` | `string` or `secretRef` | Your Resend API key. Give this or `email.smtp`, not both. |
+| `email.smtp.host` | `string` | The SMTP server, for example `smtp.ethereal.email`. Needs the `nodemailer` package. |
+| `email.smtp.port` | `number` | Defaults to `465` when `secure` is on and `587` otherwise. |
+| `email.smtp.secure` | `boolean` | Connect over TLS from the start, usually port 465. Leave off for 587 or 25. |
+| `email.smtp.user` | `string` | The login name. Leave out for a server that needs no login. |
+| `email.smtp.pass` | `string` or `secretRef` | The password for `user`. |
 | `whatsapp.phoneNumberId` | `string` | The business phone number messages are sent from. |
 | `whatsapp.token` | `string` or `secretRef` | A permanent access token for the WhatsApp Business account. |
 | `slack.webhookUrl` | `string` or `secretRef` | A Slack incoming webhook URL. Must start with `https://`. |

@@ -362,6 +362,46 @@ describe("the Rules tab", () => {
   });
 });
 
+describe("email by SMTP", () => {
+  it("shows the SMTP fields only when SMTP is picked, and saves them with the password as the secret", async () => {
+    render(<NotificationsCenter />);
+    await openTab("Channels");
+    fireEvent.click(screen.getByLabelText("Add Email"));
+    expect(screen.getByLabelText("Resend API key")).toBeTruthy();
+    expect(screen.queryByLabelText("SMTP host")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Test mail" } });
+    fireEvent.change(screen.getByLabelText("Send through"), { target: { value: "smtp" } });
+    expect(screen.queryByLabelText("Resend API key")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Sender"), { target: { value: "Shop <shop@example.com>" } });
+    fireEvent.change(screen.getByLabelText("SMTP host"), { target: { value: "smtp.ethereal.email" } });
+    fireEvent.change(screen.getByLabelText("Port (optional)"), { target: { value: "587" } });
+    fireEvent.change(screen.getByLabelText("SMTP user"), { target: { value: "ada@ethereal.email" } });
+    fireEvent.change(screen.getByLabelText("SMTP password"), { target: { value: "pw" } });
+    fireEvent.click(within(screen.getByRole("form", { name: "Test mail" })).getByText("Save"));
+    await waitFor(() =>
+      expect(client.create).toHaveBeenCalledWith(
+        "notifications_channels",
+        expect.objectContaining({ name: "Test mail", channel: "email", from: "Shop <shop@example.com>", host: "smtp.ethereal.email", port: 587, user: "ada@ethereal.email", secure: false, secret: "pw" }),
+      ),
+    );
+  });
+
+  it("clears the SMTP settings when a channel is switched back to Resend", async () => {
+    client = makeClient({ channels: [{ id: "e1", name: "Email", channel: "email", enabled: true, from: "a@b.co", host: "mail.test", port: 25, user: "u", secret: "••••••••", updatedAt: "x" }] });
+    render(<NotificationsCenter />);
+    await openTab("Channels");
+    expect(screen.getByText("Sends as a@b.co through mail.test")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Edit Email"));
+    expect((screen.getByLabelText("SMTP host") as HTMLInputElement).value).toBe("mail.test");
+    fireEvent.change(screen.getByLabelText("Send through"), { target: { value: "resend" } });
+    fireEvent.change(screen.getByLabelText("Resend API key"), { target: { value: "re_key" } });
+    fireEvent.click(within(screen.getByRole("form", { name: "Email" })).getByText("Save"));
+    await waitFor(() => expect(client.update).toHaveBeenCalled());
+    expect((client.update.mock.calls[0] as unknown[])[2]).toMatchObject({ host: "", port: null, user: "", secure: false, secret: "re_key" });
+  });
+});
+
 describe("more than one channel of a type", () => {
   const two = [
     { id: "w1", name: "Orders webhook", channel: "webhook", enabled: true, url: "https://a.example.com/hook", updatedAt: "x" },
@@ -465,6 +505,20 @@ describe("the developer guide", () => {
     }
     expect(screen.getByText("Orders webhook", { selector: "strong" })).toBeTruthy();
     expect(window.location.search).toBe("?tab=guide");
+  });
+
+  it("has a section for every channel: what you need, where to get it, the line of code, and who To is", async () => {
+    render(<NotificationsCenter />);
+    await openTab("Developer guide");
+    for (const title of ["Email through Resend", "Email through any SMTP server", "WhatsApp", "Slack", "Telegram", "Webhook"]) {
+      const section = screen.getByRole("group", { name: title });
+      expect(within(section).getByText(/You need:/)).toBeTruthy();
+      expect(within(section).getByText(/Where to get it:/)).toBeTruthy();
+      expect(within(section).getByLabelText(`${title}: in code`)).toBeTruthy();
+      expect(within(section).getByText(/Who "To" is:/)).toBeTruthy();
+    }
+    expect(screen.getByLabelText("Email through any SMTP server: in code").textContent).toContain("smtp.ethereal.email");
+    expect(screen.getByLabelText("Telegram: in code").textContent).toContain("botToken");
   });
 
   it("shows what a webhook receives and how to check it", async () => {

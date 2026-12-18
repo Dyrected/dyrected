@@ -49,6 +49,110 @@ function Step({ number, title, children }: { number: number; title: string; chil
 
 const p = { ...helpText, fontSize: 14, margin: "4px 0 0" };
 
+
+/** What each channel needs, where to get it, how to set it in code, and what "To" means for it. */
+interface ChannelGuide {
+  id: string;
+  title: string;
+  needs: string;
+  where: string;
+  code: string;
+  to: string;
+  tip?: string;
+}
+
+const CHANNEL_GUIDES: ChannelGuide[] = [
+  {
+    id: "email-resend",
+    title: "Email through Resend",
+    needs: "A Resend API key and a sender address on a domain you have verified in Resend.",
+    where: "Create the key at resend.com under API Keys, and verify your domain under Domains. To try it before your domain is verified, send to delivered@resend.dev.",
+    code: `email: { name: "Receipts", from: "Acme <hello@acme.com>", apiKey: process.env.RESEND_API_KEY! },`,
+    to: "An email address, for example ada@example.com or {{ doc.email }}.",
+  },
+  {
+    id: "email-smtp",
+    title: "Email through any SMTP server",
+    needs: "The server's host, port, user and password, and the nodemailer package installed in your app. Mailgun, Postmark, Gmail and your own mail server all work, and so does Ethereal for testing.",
+    where: "For a free test inbox, create an account at ethereal.email. It gives you a host, a port, a user and a password. Ethereal never delivers anything: you read each message in its web inbox, so you can try rules without emailing a real person.",
+    code: `// npm install nodemailer
+email: {
+  name: "Test mail",
+  from: "Acme <hello@acme.com>",
+  smtp: {
+    host: "smtp.ethereal.email",
+    port: 587, // use 465 with secure: true
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+},`,
+    to: "An email address, the same as with Resend.",
+    tip: "Give either apiKey or smtp, never both. SMTP opens a TCP connection, so it needs a Node server. Use Resend on edge runtimes.",
+  },
+  {
+    id: "whatsapp",
+    title: "WhatsApp",
+    needs: "A WhatsApp Business Cloud API phone number ID and a permanent access token.",
+    where: "In Meta for Developers, add the WhatsApp product to an app. The phone number ID is on the API Setup page. Create the permanent token from a system user, because the temporary one on that page expires in about a day.",
+    code: `whatsapp: { name: "Order updates", phoneNumberId: process.env.WHATSAPP_PHONE_ID!, token: process.env.WHATSAPP_TOKEN! },`,
+    to: "A phone number with its country code, for example +2348012345678.",
+    tip: "The plugin sends plain text. WhatsApp only delivers plain text to someone who messaged you in the last 24 hours. Everyone else needs an approved message template, which this plugin does not send.",
+  },
+  {
+    id: "slack",
+    title: "Slack",
+    needs: "An incoming webhook URL for the Slack channel you want to post to.",
+    where: "At api.slack.com/apps, create an app, turn on Incoming Webhooks, and choose Add New Webhook to Workspace. Pick the channel there, then copy the URL. It starts with https://hooks.slack.com/services/.",
+    code: `slack: { name: "Alerts channel", webhookUrl: process.env.SLACK_WEBHOOK_URL! },`,
+    to: "A label for you, for example #alerts. The message always goes to the channel the webhook was created for.",
+    tip: "Anyone with the URL can post to that channel, so keep it in an environment variable. To post to another Slack channel, make another webhook and give it its own name.",
+  },
+  {
+    id: "telegram",
+    title: "Telegram",
+    needs: "A bot token, and the chat the bot should write to.",
+    where: "Message @BotFather on Telegram, send /newbot, and copy the token it gives you. For a private chat, send your bot a message first. For a channel, add the bot as an admin.",
+    code: `telegram: { name: "Team bot", botToken: process.env.TELEGRAM_BOT_TOKEN! },`,
+    to: "The chat ID (a number), or the name of a public channel such as @mychannel. To find a chat ID, message the bot, then open https://api.telegram.org/bot<token>/getUpdates in a browser.",
+  },
+  {
+    id: "webhook",
+    title: "Webhook",
+    needs: "A URL on your own server that accepts a POST. It must be https, and http is allowed for localhost.",
+    where: "You build the receiving end. Step 5 shows what arrives and how to check the signature.",
+    code: `webhook: { name: "Orders webhook", url: "https://example.com/hooks/orders", secret: process.env.ORDERS_HOOK_SECRET },`,
+    to: "A label for you. The message goes to the channel's URL.",
+    tip: "With several webhooks, give each a name. A rule picks one with destination.",
+  },
+];
+
+function ChannelGuides() {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 8 }}>
+      {CHANNEL_GUIDES.map((guide) => (
+        <div key={guide.id} role="group" aria-labelledby={`ntf-channel-${guide.id}`} style={{ borderTop: `1px solid ${theme.border}`, paddingTop: 14 }}>
+          <h4 id={`ntf-channel-${guide.id}`} style={{ ...heading, fontSize: 14 }}>
+            {guide.title}
+          </h4>
+          <p style={p}>
+            <strong>You need:</strong> {guide.needs}
+          </p>
+          <p style={p}>
+            <strong>Where to get it:</strong> {guide.where}
+          </p>
+          <Code label={`${guide.title}: in code`} title="dyrected.config.ts, inside notificationsPlugin({ ... })">
+            {guide.code}
+          </Code>
+          <p style={p}>
+            <strong>Who "To" is:</strong> {guide.to}
+          </p>
+          {guide.tip && <p style={p}>{guide.tip}</p>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * How a developer uses this plugin from code, written with this app's own collections and channel names.
  * Turn the tab off with the plugin's `developerGuide: false` option.
@@ -91,7 +195,14 @@ notificationsPlugin({
         </p>
       </Step>
 
-      <Step number={2} title="Send a message when content changes">
+      <Step number={2} title="Set up each channel">
+        <p style={p}>
+          Each channel needs something different. Find yours below, add its line to <code>notificationsPlugin({"{ ... }"})</code>, and keep keys and tokens in environment variables. To send a first message, open the Delivery log tab and use Send a test message.
+        </p>
+        <ChannelGuides />
+      </Step>
+
+      <Step number={3} title="Send a message when content changes">
         <p style={p}>
           A rule watches a collection and builds a message from the document. <code>{"{{ doc.field }}"}</code> fills in a value, and <code>when</code> is a condition over <code>doc</code>, <code>previous</code> and <code>user</code>.
         </p>
@@ -115,7 +226,7 @@ notificationsPlugin({
         </p>
       </Step>
 
-      <Step number={3} title="Send from your own code">
+      <Step number={4} title="Send from your own code">
         <p style={p}>
           Queue a message anywhere on the server, such as a route or a hook. It is saved first and delivered within a minute, so a slow provider never slows your request.
         </p>
@@ -134,7 +245,7 @@ await enqueueNotification(
         </p>
       </Step>
 
-      <Step number={4} title="Receive a webhook">
+      <Step number={5} title="Receive a webhook">
         <p style={p}>
           Each message is a <code>POST</code> with a JSON body. <code>body</code> is plain text: a rule fills in its <code>{"{{ doc.field }}"}</code> placeholders, and a message from code is sent exactly as you wrote it. Put structured data in <code>meta</code>.
         </p>
@@ -172,7 +283,7 @@ export function handle(rawBody: string, signature: string | undefined, secret: s
         </p>
       </Step>
 
-      <Step number={5} title="Make sure something delivers the queue">
+      <Step number={6} title="Make sure something delivers the queue">
         <p style={p}>
           Messages are sent by the <code>notifications:deliver</code> task, which needs a scheduler. Delivery is at least once, so a receiver should cope with a repeat. Failed attempts are retried with a growing delay, then marked failed so you can retry them in the Delivery log.
         </p>
@@ -188,7 +299,7 @@ export const { GET, POST } = dyrectedNextCronHandler(config);`}</Code>
         <p style={p}>The plugin's docs page has the full Vercel cron setup.</p>
       </Step>
 
-      <Step number={6} title="Choose what admins can do, and hide this tab">
+      <Step number={7} title="Choose what admins can do, and hide this tab">
         <Code label="Plugin switches" title="dyrected.config.ts">{`notificationsPlugin({
   manageInAdmin: false,           // keep every rule and channel in code
   manageAccess: "'admin' in user.roles", // who may change rules and channels

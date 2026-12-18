@@ -1,7 +1,7 @@
 import { definePlugin, ValidationError } from "@dyrected/core";
 import type { PluginOptionField, PluginPermissions, SecretRef } from "@dyrected/core";
 import { codeChannelsOf } from "./code-channels.js";
-import { sendEmail, sendSlack, sendTelegram, sendWebhook, sendWhatsApp, type OutgoingMessage } from "./channels.js";
+import { sendEmailChannel, sendSlack, sendTelegram, sendWebhook, sendWhatsApp, type OutgoingMessage } from "./channels.js";
 import { encryptSecret, isEncrypted } from "./crypto.js";
 import { deliverPending, MESSAGES } from "./deliver.js";
 import { fireRules, watchedCollections } from "./engine.js";
@@ -35,10 +35,22 @@ const optionsSchema: PluginOptionField[] = [
     name: "email",
     type: "object",
     many: true,
-    label: "Email (Resend)",
+    label: "Email (Resend or SMTP)",
     fields: [
       { name: "from", type: "text", required: true, label: "From" },
-      { name: "apiKey", type: "text", required: true, label: "Resend API key", secret: true },
+      { name: "apiKey", type: "text", label: "Resend API key", secret: true },
+      {
+        name: "smtp",
+        type: "object",
+        label: "SMTP server",
+        fields: [
+          { name: "host", type: "text", required: true, label: "Host" },
+          { name: "port", type: "number", label: "Port" },
+          { name: "secure", type: "boolean", label: "Use TLS from the start" },
+          { name: "user", type: "text", label: "User" },
+          { name: "pass", type: "text", label: "Password", secret: true },
+        ],
+      },
     ],
   },
   {
@@ -92,7 +104,7 @@ function managedCollections(options: NotificationsOptions): NonNullable<PluginPe
 function permissionsFor(options: NotificationsOptions): PluginPermissions {
   const code = codeChannelsOf(options).channels;
   const values = code.flatMap(({ channel, settings }) => {
-    if (channel === "email") return [settings.apiKey];
+    if (channel === "email") return [settings.apiKey, (settings.smtp as { pass?: unknown } | undefined)?.pass];
     if (channel === "whatsapp") return [settings.token];
     if (channel === "slack") return [settings.webhookUrl];
     if (channel === "telegram") return [settings.botToken];
@@ -102,7 +114,7 @@ function permissionsFor(options: NotificationsOptions): PluginPermissions {
     .filter((value): value is SecretRef => typeof value === "object" && value !== null)
     .map((ref) => ref.$secret);
   const hosts = code.flatMap(({ channel, settings }) => {
-    if (channel === "email") return ["api.resend.com"];
+    if (channel === "email") return [(settings.smtp as { host?: string } | undefined)?.host ?? "api.resend.com"];
     if (channel === "whatsapp") return ["graph.facebook.com"];
     if (channel === "slack") return ["hooks.slack.com"];
     if (channel === "telegram") return ["api.telegram.org"];
@@ -121,7 +133,11 @@ function permissionsFor(options: NotificationsOptions): PluginPermissions {
 
 /** Something safe to show next to a channel set in code: never a key or token. */
 function describeCodeChannel(channel: Channel, settings: Record<string, unknown>): string | undefined {
-  if (channel === "email") return typeof settings.from === "string" ? `Sends as ${settings.from}` : undefined;
+  if (channel === "email") {
+    const host = (settings.smtp as { host?: unknown } | undefined)?.host;
+    const via = typeof host === "string" ? ` through ${host}` : "";
+    return typeof settings.from === "string" ? `Sends as ${settings.from}${via}` : undefined;
+  }
   if (channel === "whatsapp") return typeof settings.phoneNumberId === "string" ? `Phone number ID ${settings.phoneNumberId}` : undefined;
   if (channel === "webhook" && typeof settings.url === "string" && isSecureWebhookUrl(settings.url)) return `Posts to ${new URL(settings.url).host}`;
   return undefined;
@@ -196,6 +212,13 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
         if (channel === "slack" && typeof settings.webhookUrl === "string" && !/^https:\/\//.test(settings.webhookUrl)) {
           throw new Error(`notificationsPlugin: the Slack channel "${name}" needs a \`webhookUrl\` that starts with https://.`);
         }
+        if (channel === "email") {
+          const smtp = settings.smtp as { host?: unknown; user?: unknown; pass?: unknown } | undefined;
+          if (!smtp && settings.apiKey === undefined) throw new Error(`notificationsPlugin: the email channel "${name}" needs an \`apiKey\` (Resend) or an \`smtp\` server.`);
+          if (smtp && settings.apiKey !== undefined) throw new Error(`notificationsPlugin: the email channel "${name}" has both \`apiKey\` and \`smtp\`. Give one.`);
+          if (smtp && (typeof smtp.host !== "string" || smtp.host.trim() === "")) throw new Error(`notificationsPlugin: the email channel "${name}" needs \`smtp.host\`.`);
+          if (smtp && smtp.user && smtp.pass === undefined) throw new Error(`notificationsPlugin: the email channel "${name}" has an \`smtp.user\` but no \`smtp.pass\`.`);
+        }
         if (channel === "webhook" && !isSecureWebhookUrl(String(settings.url ?? ""))) {
           throw new Error(`notificationsPlugin: the webhook "${name}" needs a \`url\` that starts with https:// (http:// is allowed only for localhost).`);
         }
@@ -244,7 +267,10 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
         const fromCode = code.find((entry) => entry.channel === message.channel && (!message.destination || entry.name === message.destination));
         if (fromCode) {
           const settings = fromCode.settings as any;
-          if (message.channel === "email") return sendEmail(message, settings, await ctx.resolveSecret(settings.apiKey));
+          if (message.channel === "email") {
+            const secret = settings.smtp ? settings.smtp.pass : settings.apiKey;
+            return sendEmailChannel(message, settings, secret === undefined ? undefined : await ctx.resolveSecret(secret));
+          }
           if (message.channel === "whatsapp") return sendWhatsApp(message, settings, await ctx.resolveSecret(settings.token));
           if (message.channel === "slack") return sendSlack(message, await ctx.resolveSecret(settings.webhookUrl));
           if (message.channel === "telegram") return sendTelegram(message, await ctx.resolveSecret(settings.botToken));
@@ -252,8 +278,12 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
         }
         const saved = managed ? await loadStoredChannel(await ctx.serverClient(), message.channel, message.destination, await encryptionKey()) : undefined;
         if (message.channel === "email") {
-          if (!saved?.from || !saved.secret) throw notSetUp();
-          return sendEmail(message, { from: saved.from, apiKey: saved.secret }, saved.secret);
+          if (!saved?.from) throw notSetUp();
+          if (saved.host) {
+            return sendEmailChannel(message, { from: saved.from, smtp: { host: saved.host, port: saved.port, secure: saved.secure, user: saved.user } }, saved.secret);
+          }
+          if (!saved.secret) throw notSetUp();
+          return sendEmailChannel(message, { from: saved.from, apiKey: saved.secret }, saved.secret);
         }
         if (message.channel === "whatsapp") {
           if (!saved?.phoneNumberId || !saved.secret) throw notSetUp();
@@ -378,6 +408,10 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
                   { name: "channel", type: "select", label: "Type", required: true, options: CHANNEL_OPTIONS },
                   { name: "enabled", type: "boolean", label: "Enabled", defaultValue: true },
                   { name: "from", type: "text", label: "Sender", admin: { condition: "data.channel == 'email'" } },
+                  { name: "host", type: "text", label: "SMTP host", admin: { condition: "data.channel == 'email'", description: "Leave empty to send through Resend, with the secret as its API key." } },
+                  { name: "port", type: "number", label: "SMTP port", admin: { condition: "data.channel == 'email'" } },
+                  { name: "secure", type: "boolean", label: "Use TLS from the start", admin: { condition: "data.channel == 'email'" } },
+                  { name: "user", type: "text", label: "SMTP user", admin: { condition: "data.channel == 'email'" } },
                   { name: "phoneNumberId", type: "text", label: "Phone number ID", admin: { condition: "data.channel == 'whatsapp'" } },
                   { name: "url", type: "url", label: "URL", admin: { condition: "data.channel == 'webhook'" } },
                   { name: "secret", type: "text", label: "Secret" },
@@ -449,7 +483,9 @@ function channelProblem(channel: Channel, values: Record<string, unknown>, hasSe
   if (!enabled) return undefined;
   const text = (key: string) => (typeof values[key] === "string" ? (values[key] as string).trim() : "");
   if (channel === "email" && !text("from")) return "Email needs a sender, for example Acme <hello@acme.com>.";
-  if (channel === "email" && !hasSecret) return "Email needs your Resend API key.";
+  if (channel === "email" && !text("host") && !hasSecret) return "Email needs your Resend API key, or an SMTP host to send through.";
+  if (channel === "email" && text("host") && text("user") && !hasSecret) return "Add the password for this SMTP user.";
+  if (channel === "email" && text("host") && values.port !== undefined && values.port !== null && values.port !== "" && !(Number.isInteger(Number(values.port)) && Number(values.port) > 0 && Number(values.port) < 65536)) return "The SMTP port must be a number from 1 to 65535.";
   if (channel === "whatsapp" && !text("phoneNumberId")) return "WhatsApp needs the phone number ID.";
   if (channel === "whatsapp" && !hasSecret) return "WhatsApp needs an access token.";
   if (channel === "slack" && !hasSecret) return "Slack needs the incoming webhook URL.";
