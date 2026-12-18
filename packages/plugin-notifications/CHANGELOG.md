@@ -1,5 +1,13 @@
 # @dyrected/plugin-notifications
 
+## 3.0.0
+
+### Patch Changes
+
+- Updated dependencies [77cc837]
+  - @dyrected/core@2.31.0
+  - @dyrected/react@2.31.0
+
 ## 2.0.1
 
 ### Patch Changes
