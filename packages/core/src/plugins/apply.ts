@@ -7,6 +7,7 @@ import { ConfigValidationError, type ConfigDiagnostic } from "../utils/declarati
 import { CORE_VERSION } from "../version.js";
 import { createPluginContext } from "./context.js";
 import { createGuards } from "./guards.js";
+import { collectFunctions, setFunctionOrigin } from "./origins.js";
 import { mergeObject, type MergeRules } from "./merge.js";
 import { addedComponentKeys, collectNamespaceViolations } from "./namespaces.js";
 import { validatePluginOptions } from "./options.js";
@@ -182,6 +183,9 @@ function applyPlugin(
     collections: (merged.collections ?? []).filter((c) => !input.collections?.some((i) => i.slug === c.slug)).map((c) => c.slug),
   } satisfies AppliedPlugin);
   for (const path of added) state.provenance[path] = name;
+  // Tagged before the app's `overrides` run, so a function the app writes in an override stays the app's.
+  const known = collectFunctions(input, BY_REFERENCE);
+  for (const fn of collectFunctions(merged, BY_REFERENCE)) if (!known.has(fn)) setFunctionOrigin(fn, name);
 
   return applyOverrides(input, merged, plugin, error);
 }

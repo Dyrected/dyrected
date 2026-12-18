@@ -71,6 +71,11 @@ export interface BundleManifest {
   components?: { file: string; map: string; sha256: string; integrity: string; bytes: number; framework: "react" | "vue" };
   /** Every function in the config, by the id used in `schema.json`. */
   functions: string[];
+  /**
+   * The plugin that wrote each function, by function id. Functions the app wrote are not listed. A hosting
+   * platform applies the plugin's `permissions` (in `schema.json`, under `pluginState.plugins`) to these.
+   */
+  origins: Record<string, string>;
   compatibility: { ok: boolean; findings: CompatFinding[] };
 }
 
@@ -121,6 +126,7 @@ export async function buildBundle(options: BuildBundleOptions): Promise<BuildBun
     const extracted = extractFunctionRefs(config, { omit: ${JSON.stringify([...PLATFORM_PROVIDED_KEYS, ...BUILD_ONLY_KEYS])} });
     export const schema = extracted.schema;
     export const functions = Object.fromEntries(extracted.functions);
+    export const origins = Object.fromEntries(extracted.origins);
   `;
 
   let result;
@@ -170,7 +176,7 @@ export async function buildBundle(options: BuildBundleOptions): Promise<BuildBun
     bundleBytes: Buffer.byteLength(serverJs),
   });
 
-  const { schema, functionIds } = await evaluateBundle(serverJs);
+  const { schema, functionIds, origins } = await evaluateBundle(serverJs);
   const schemaJson = JSON.stringify(schema, null, 2);
 
   const componentsEntry = await resolveComponentsEntry({
@@ -209,6 +215,7 @@ export async function buildBundle(options: BuildBundleOptions): Promise<BuildBun
         }
       : {}),
     functions: functionIds,
+    origins,
     compatibility: { ok: !findings.some((f) => f.severity === "error"), findings },
   };
 
@@ -238,12 +245,13 @@ function formatBuildError(error: any): string {
 }
 
 /** Runs the freshly built bundle once to read back its schema and the ids of its functions. */
-async function evaluateBundle(serverJs: string): Promise<{ schema: unknown; functionIds: string[] }> {
+async function evaluateBundle(serverJs: string): Promise<{ schema: unknown; functionIds: string[]; origins: Record<string, string> }> {
   const file = path.join(os.tmpdir(), `dyrected-bundle-${randomUUID()}.mjs`);
   await fs.writeFile(file, serverJs);
   try {
     const mod = await import(pathToFileURL(file).href);
-    return { schema: mod.schema, functionIds: Object.keys(mod.functions).sort() };
+    const origins = Object.fromEntries(Object.entries(mod.origins as Record<string, string>).sort(([a], [b]) => a.localeCompare(b)));
+    return { schema: mod.schema, functionIds: Object.keys(mod.functions).sort(), origins };
   } finally {
     await fs.remove(file);
   }
