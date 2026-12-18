@@ -34,11 +34,18 @@ interface Mailer {
 /** How long to wait for the SMTP server to connect, greet and answer before giving up and retrying later. */
 const SMTP_TIMEOUT_MS = 20_000;
 
+/**
+ * The package name is held in a variable on purpose. A literal `import("nodemailer")` is resolved and inlined by
+ * esbuild, which is what `dyrected bundle` uses, and that pulls Node's net, tls and fs into the bundle and makes
+ * the whole plugin fail Cloud's compatibility check even when no SMTP channel is configured. The webpack and Vite
+ * comments below cover the other bundlers.
+ */
+const MAILER_PACKAGE = "nodemailer";
+
 /** Loads `nodemailer` only when an SMTP channel sends, so the package stays optional for everyone else. */
 async function loadMailer(): Promise<Mailer> {
   try {
-    // The comments keep bundlers from resolving the package at build time, so a project without it still builds.
-    const loaded = (await import(/* webpackIgnore: true */ /* @vite-ignore */ "nodemailer")) as { default?: Mailer } & Mailer;
+    const loaded = (await import(/* webpackIgnore: true */ /* @vite-ignore */ MAILER_PACKAGE)) as { default?: Mailer } & Mailer;
     return loaded.default ?? loaded;
   } catch (error) {
     // Only a package that is not installed gets this message. Any other failure is shown as it is.
