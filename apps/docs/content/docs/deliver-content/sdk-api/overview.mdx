@@ -7,6 +7,8 @@ The Dyrected SDK (`@dyrected/sdk`) is a small typed client for talking to your D
 
 If you are working in JavaScript or TypeScript, reach for the SDK first. Drop down to the [REST API](/docs/deliver-content/rest-api/overview) only when you need a language the SDK does not cover.
 
+If your code runs on the same server as your content, such as a seed script or a server component, the [Server API](/docs/deliver-content/server-api) reads your database directly and skips the HTTP round trip.
+
 ## Creating a client
 
 Create one client and reuse it. Point it at the origin of your Dyrected app — the SDK adds the `/api` prefix itself.
