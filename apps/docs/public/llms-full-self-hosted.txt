@@ -1633,6 +1633,8 @@ The Dyrected SDK (`@dyrected/sdk`) is a small typed client for talking to your D
 
 If you are working in JavaScript or TypeScript, reach for the SDK first. Drop down to the [REST API](https://docs.dyrected.com/docs/self-hosted/deliver-content/rest-api/overview) only when you need a language the SDK does not cover.
 
+If your code runs on the same server as your content, such as a seed script or a server component, the [Server API](https://docs.dyrected.com/docs/self-hosted/deliver-content/server-api) reads your database directly and skips the HTTP round trip.
+
 ## Creating a client
 
 Create one client and reuse it. Point it at the origin of your Dyrected app — the SDK adds the `/api` prefix itself.
@@ -3056,6 +3058,23 @@ Canonical URL: https://docs.dyrected.com/docs/self-hosted/deliver-content/server
 The Server API lets server code work with your content directly. A seed script, a background job or a server component can create, read, update and delete documents without calling `/api` over the network.
 
 It runs the same access rules and hooks as the [REST API](https://docs.dyrected.com/docs/self-hosted/deliver-content/rest-api/overview). If your code runs somewhere else, such as a browser or a separate app, use the [typed SDK](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/overview) instead.
+
+## Server API or SDK?
+
+Pick by where your code runs. If it runs next to your content, on the same server and with your config in reach, use the Server API. If it runs anywhere else, such as a browser, a mobile app or a separate service, use the [typed SDK](https://docs.dyrected.com/docs/self-hosted/deliver-content/sdk-api/overview).
+
+The methods look alike on purpose, so moving code from one to the other is mostly a change of import and setup.
+
+| | Server API | SDK |
+| --- | --- | --- |
+| How it reaches your content | Straight to your database, in the same process | Over HTTP, to your `/api` |
+| Where it can run | On the server that has your config and database access | Anywhere that can reach your API |
+| What it needs | Your `dyrected.config` and database access | Your app's URL, and a token for private content |
+| Who it acts as | Anonymous, or the `user` you pass | The person or key behind the token |
+| Skipping access rules | Possible, on a client you allow to (see [Say who the call is for](#say-who-the-call-is-for)) | Never |
+| Typical use | Seed scripts, background jobs, server components | Frontends, mobile apps, other services |
+
+Both run your access rules and hooks. The difference is that the SDK always goes through your API, so the server decides who is asking, and the Server API trusts the code that calls it to say.
 
 ## Create the client
 
