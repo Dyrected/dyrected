@@ -6971,11 +6971,13 @@ reviews/
 
 | Folder | Put here | May import | Must not import |
 |---|---|---|---|
-| `shared/` | Options, types, and logic that does no I/O, such as a template renderer or a validator. | `shared/` | React, Vue, Node, `@dyrected/react` |
+| `shared/` | Options, types, and logic that does no I/O, such as a template renderer or a validator. | `shared/`, `@dyrected/core/jexl` | React, Vue, Node, `@dyrected/react`, values from `@dyrected/core` |
 | `server/` | `definePlugin`, tasks, hooks, calls to other services. | `shared/`, `server/`, Node | `admin/`, React, Vue, `@dyrected/react` |
-| `admin/` | Screens, fields and pages. | `shared/`, `admin/` | `server/`, Node, `@dyrected/core/server` |
+| `admin/` | Screens, fields and pages. | `shared/`, `admin/`, `@dyrected/react`, `@dyrected/core/jexl` | `server/`, Node, values from `@dyrected/core` |
 
 Type-only imports from `@dyrected/*` are fine in any folder, because they leave no code behind.
+
+Values from `@dyrected/core` itself are for `server/` only. Its main entry holds the server runtime and uses Node's `crypto`, so browser code that imports it breaks in Vite-based apps such as Nuxt, with an error about `crypto.randomBytes` in client code. If `shared/` or `admin/` needs to read or check an expression, such as a rule's condition, import `evaluateJexlSync` or `getJexlSyntaxError` from `@dyrected/core/jexl`, which has no Node code in it.
 
 `src/` holds these three folders and nothing else, so a new file always has an obvious home. As a folder grows, split it by what it does. The Notifications plugin puts one file per channel in `server/channels/`, and one folder per tab in `admin/tabs/`.
 
