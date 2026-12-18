@@ -1752,9 +1752,9 @@
   {
     "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-1",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-2",
@@ -1774,53 +1774,74 @@
     "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-4",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
     "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-5",
-    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
-    "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-6",
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-5",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
     "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-6",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-7",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
-    "language": "tsx",
+    "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-8",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
-    "language": "ts",
+    "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-9",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-10",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-11",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
     "language": "json",
     "classification": "parsed",
     "validation": "Parsed as JSON"
   },
   {
-    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-10",
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-12",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
     "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-11",
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-13",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-14",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
     "language": "ts",
     "classification": "illustrative",

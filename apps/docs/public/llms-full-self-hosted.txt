@@ -6730,6 +6730,29 @@ A plugin is a package that adds a whole capability to an app in one line. Instea
 
 By the end of this page you will have a small working plugin, know the rules Dyrected enforces on it, and have a test that proves it follows them. The official [Notifications plugin](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/notifications) is built exactly this way, so it is a good real example to read next to this page.
 
+## Start from the template
+
+You do not need to set up a package by hand. One command writes a small working plugin, with its folders, build and tests already in place:
+
+```bash
+npx dyrected plugin create reviews
+```
+
+It creates a `reviews` folder holding a package called `dyrected-plugin-reviews`, with a `reviewsPlugin()` factory, a `reviews_entries` collection, an admin page and two passing tests. Run `npm install`, `npm run build` and `npm test` inside it, and you have a plugin you can add to an app.
+
+Choose how the admin screens are written, and where the folder goes:
+
+| Option | What it does |
+|---|---|
+| `--admin react` | The admin page is a React component. This is the default. |
+| `--admin vue` | The admin page is a Vue single-file component. [Write the screens in Vue](#write-the-screens-in-vue) explains the build. |
+| `--admin none` | No admin screens. Use this for a plugin that only adds collections, tasks or hooks. |
+| `--scope @acme` | Puts the package under an npm scope: `@acme/dyrected-plugin-reviews`. |
+| `--dir packages/plugin-reviews` | Creates the plugin somewhere other than `./<name>`, for example inside a monorepo. |
+
+The rest of this page explains what the template wrote, so you can change it with confidence. It does not replace the template: the folder layout in [Lay out the package](#lay-out-the-package) is how every Dyrected plugin is organised, including the official ones.
+
+
 ## What a plugin is
 
 A plugin is a function from your options to a description of what to add. Dyrected calls its `config` function with the app's config, and it returns a new config with your additions. Two things make this safe for the app that installs it:
@@ -6741,7 +6764,7 @@ A plugin is a function from your options to a description of what to add. Dyrect
 
 This plugin adds a `reviews_entries` collection and nothing else. It is the smallest useful shape, and every plugin you write will grow from it:
 
-```ts title="src/index.ts"
+```ts title="src/server/index.ts"
 
 
 export const reviewsPlugin = definePlugin<{ requireApproval?: boolean }>((options) => ({
@@ -6865,7 +6888,7 @@ Add `required: true` to a field the app must give, and the app fails to load wit
 
 If your plugin needs its own pages, forms or fields, write them as React components and register them under keys that start with your plugin's name:
 
-```tsx title="src/admin.tsx"
+```tsx title="src/admin/index.tsx"
 
 
 function ReviewsPage() {
@@ -6879,7 +6902,7 @@ export default {
 
 Then refer to the key from your config, and tell Dyrected where the components live with `adminEntry`:
 
-```ts title="src/index.ts"
+```ts title="src/server/index.ts"
 export const reviewsPlugin = definePlugin(() => ({
   name: "reviews",
   pluginApi: 1,
@@ -6899,18 +6922,25 @@ Build the screens from the admin's own components, such as `Input`, `Button`, `R
 
 ### Write the screens in Vue
 
-If you write Vue, build the components in `src/admin.ts` and wrap them with `wrapComponents` from `@dyrected/vue/bridge`. The admin runs on React, and the bridge makes each Vue component render inside it, so apps need no Vue setup.
+If you write Vue, start with `npx dyrected plugin create reviews --admin vue`. The admin runs on React, and the bridge from `@dyrected/vue/bridge` makes each Vue component render inside it, so the apps that install your plugin need no Vue setup.
 
-```ts title="src/admin.ts"
+```ts title="src/admin/index.ts"
 
 
 
 export default wrapComponents({
-  pages: { "reviews.dashboard": ReviewsPage },
+  pages: { "reviews.dashboard": Dashboard },
 });
 ```
 
-Everything else is the same: the key starts with your plugin's name, and `adminEntry` points at the `./admin` export. Add `vue` to your `peerDependencies`, and build the `./admin` entry with a bundler that compiles `.vue` files, such as Vite in library mode. The admin's own components are React, so inside a Vue screen you style with the admin's theme variables instead, as described in [Styling Custom Components](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/styling).
+Everything else is the same as the React version: the key starts with your plugin's name, and `adminEntry` points at the `./admin` export. Four things differ, and the template already does each of them:
+
+- **Vite builds the admin entry.** It has `.vue` files, which tsup cannot read. The server entry and the types still come from tsup, and `npm run build` runs both.
+- **Vue and the bridge are bundled into `dist/admin.js`.** That is why apps need no Vue setup, and why `vue` is a dev dependency and not a peer.
+- **`@dyrected/admin` is a peer dependency.** The bridge has to share the app's own copy of the admin, so it is never bundled in.
+- **Write styles inline.** A `<style>` block is built into a separate CSS file, which the admin does not load. Use inline `style` with the admin's theme variables, such as `hsl(var(--card))`, as described in [Styling Custom Components](https://docs.dyrected.com/docs/self-hosted/editor-experience/custom-components/styling). The admin's own components are React, so they are not available inside a Vue screen.
+
+If you test with Vitest, use version 3.2 or later. Earlier versions bring a Vite that cannot load `.vue` files with the current Vue plugin.
 
 
 An app can always replace one of your components by registering its own under the same key, and Dyrected prints a one-time notice in development when it happens.
@@ -6921,7 +6951,35 @@ Do not write `admin: () => import("./admin")` in your plugin. It looks neat, but
 
 ## Lay out the package
 
-A plugin package has two entry points, and keeping them apart is a hard rule. The main entry holds `definePlugin` and must not import React or browser APIs. The `./admin` entry holds components and must not import Node built-ins.
+Every plugin keeps its source in the same three folders. The point is simple: **code that runs in the browser and code that runs on the server never share a file.** If they did, a bundler could ship your server code, with its secrets and Node imports, to every visitor, or load React on a server that has no use for it.
+
+```
+reviews/
+  package.json
+  tsconfig.json
+  src/
+    shared/            options, types and plain logic both sides use
+      types.ts
+    server/            the plugin itself
+      index.ts         definePlugin(...)
+    admin/             the screens the admin shows
+      index.tsx        the default export is your AdminComponents
+  test/
+    layout.test.ts     fails if a folder imports what it must not
+    plugin.test.ts     checks the plugin contract
+```
+
+| Folder | Put here | May import | Must not import |
+|---|---|---|---|
+| `shared/` | Options, types, and logic that does no I/O, such as a template renderer or a validator. | `shared/` | React, Vue, Node, `@dyrected/react` |
+| `server/` | `definePlugin`, tasks, hooks, calls to other services. | `shared/`, `server/`, Node | `admin/`, React, Vue, `@dyrected/react` |
+| `admin/` | Screens, fields and pages. | `shared/`, `admin/` | `server/`, Node, `@dyrected/core/server` |
+
+Type-only imports from `@dyrected/*` are fine in any folder, because they leave no code behind.
+
+`src/` holds these three folders and nothing else, so a new file always has an obvious home. As a folder grows, split it by what it does. The Notifications plugin puts one file per channel in `server/channels/`, and one folder per tab in `admin/tabs/`.
+
+There are no entry files at the top of `src/`. The build reads the main export from `src/server/index.ts` and `./admin` from `src/admin/index.tsx`, so what your package exposes is exactly what those two files export.
 
 ```json title="package.json"
 {
@@ -6938,6 +6996,9 @@ A plugin package has two entry points, and keeping them apart is a hard rule. Th
     "export": "reviewsPlugin",
     "core": "^2.28.0"
   },
+  "scripts": {
+    "build": "tsup --clean --entry.index src/server/index.ts --entry.admin src/admin/index.tsx --format esm --dts --external react --external @dyrected/react --external @dyrected/core"
+  },
   "peerDependencies": {
     "@dyrected/core": "^2.28.0",
     "@dyrected/react": "^2.28.0",
@@ -6946,7 +7007,11 @@ A plugin package has two entry points, and keeping them apart is a hard rule. Th
 }
 ```
 
-The `dyrected` block lets tools recognise your package. `export` is the name of your factory, which `dyrected plugin add` uses to write the call into an app's config. Build both entries with your bundler and mark `react` and `@dyrected/*` as external, so they are not copied into your package.
+The `dyrected` block lets tools recognise your package. `export` is the name of your factory, which `dyrected plugin add` uses to write the call into an app's config. The two `--entry` options name the files each export is built from, and `react` and `@dyrected/*` are external so they are not copied into your package.
+
+### Put a plugin inside an app
+
+A plugin does not have to be published. In a monorepo, create it next to the app with `npx dyrected plugin create reviews --dir packages/plugin-reviews`, and add it as a workspace dependency. It is the same package with the same folders, so publishing it later means changing nothing.
 
 
 
@@ -6954,7 +7019,7 @@ The `dyrected` block lets tools recognise your package. `export` is the name of 
 
 Dyrected ships test helpers so you can prove your plugin follows the rules. Import them from `@dyrected/core/testing`, which uses Node, so keep it out of anything an app or a browser loads:
 
-```ts title="src/__tests__/plugin.test.ts"
+```ts title="test/plugin.test.ts"
 
 
 
@@ -6970,7 +7035,7 @@ describe("reviewsPlugin", () => {
   });
 
   it("registers every component its config uses", async () => {
-    await testPluginAdmin(() => reviewsPlugin(), { admin: () => import("../admin.js") });
+    await testPluginAdmin(() => reviewsPlugin(), { admin: () => import("../src/admin/index.js") });
   });
 });
 ```
@@ -6978,6 +7043,17 @@ describe("reviewsPlugin", () => {
 `testPlugin` installs your plugin into an empty config and checks the rules: names carry your prefix, your function does not change the config it was given, two runs give the same result, and the entry files obey the import rules. Pass your built files in `entries` and it also checks that your main entry does not reach React and that your admin entry does not reach Node.
 
 It also warns about things you probably want to fix: a collection with no access rules, a call to a host your `permissions.egress` does not list, and a `process.env` read that is not named in `permissions.secrets`.
+
+`testPluginLayout` checks the folder rules from [Lay out the package](#lay-out-the-package). Give it your `src` folder, and it fails with the file and line of every import that crosses a boundary:
+
+```ts title="test/layout.test.ts"
+
+
+
+it("keeps the browser and the server apart", () => {
+  testPluginLayout(new URL("../src", import.meta.url).pathname);
+});
+```
 
 `testPluginAdmin` loads your admin module and checks that every key starts with your plugin's name and that every key your config refers to is registered. You pass the module in your test, rather than in the plugin, for the reason in the warning above.
 

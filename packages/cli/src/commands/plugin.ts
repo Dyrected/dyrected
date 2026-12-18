@@ -8,6 +8,7 @@ import { detectFramework, detectPackageManager, resolveAppSrcDir } from "../util
 import { loadCommandEnv } from "../utils/env.js";
 import { addPluginToConfig, adminInstructions, optionsStub, readPluginPackage } from "../utils/plugin-add.js";
 import { runGenerateTypes } from "../utils/type-generator.js";
+import { createPlugin, type PluginAdminKind } from "../utils/plugin-create.js";
 
 function addCommand(packageManager: string, name: string): string {
   if (packageManager === "npm") return `npm install ${name}`;
@@ -15,7 +16,37 @@ function addCommand(packageManager: string, name: string): string {
 }
 
 export function registerPlugin(program: Command) {
-  const plugin = program.command("plugin").description("Install and manage Dyrected plugins");
+  const plugin = program.command("plugin").description("Create, install and manage Dyrected plugins");
+
+  plugin
+    .command("create <name>")
+    .description("Create a new plugin package, with a working collection, an admin page and tests")
+    .option("--admin <kind>", "How the admin screens are written: react, vue or none", "react")
+    .option("--scope <scope>", "An npm scope for the package name, such as @acme")
+    .option("--dir <path>", "Where to create it. Defaults to ./<name>")
+    .addHelpText(
+      "after",
+      `
+Examples:
+  $ npx dyrected plugin create reviews
+  $ npx dyrected plugin create audit-log --admin vue --scope @acme
+  $ npx dyrected plugin create webhooks --admin none --dir packages/plugin-webhooks
+
+The plugin is made of three folders under src/: shared (logic both sides use), server (the plugin itself) and
+admin (the screens). \`npm test\` fails if one of them imports what it must not.
+`,
+    )
+    .action(async (name: string, options) => {
+      try {
+        const result = await createPlugin({ cwd: process.cwd(), name, admin: options.admin as PluginAdminKind, scope: options.scope, dir: options.dir });
+        console.log(chalk.green(`✔ Created ${result.packageName} in ${result.relativeDir}`));
+        console.log(`\nNext:\n  cd ${result.relativeDir}\n  ${detectPackageManager(result.dir)} install\n  ${detectPackageManager(result.dir)} run build\n  ${detectPackageManager(result.dir)} test\n`);
+        console.log(`Then add it to an app with:\n  import { ${result.exportName} } from "${result.packageName}";\n  plugins: [${result.exportName}()]\n`);
+      } catch (error: any) {
+        console.error(chalk.red(`\nError: ${error.message}`));
+        process.exit(1);
+      }
+    });
 
   plugin
     .command("add <package>")
