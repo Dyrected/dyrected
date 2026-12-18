@@ -2,9 +2,9 @@
  * Test helpers for plugin authors, published as `@dyrected/core/testing`.
  * Uses Node's file system, so keep it out of application and browser code.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { builtinModules } from "node:module";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import { applyPlugins } from "./plugins/apply.js";
 import { cloneStructure, isPlainObject } from "./plugins/values.js";
 import type { DyrectedConfig } from "./types/app-config.js";
@@ -228,4 +228,108 @@ function resolveRelative(from: string, specifier: string): string {
     }
   }
   throw new Error(`Could not resolve "${specifier}" from ${from}.`);
+}
+
+/** The three folders a plugin's `src/` is made of. */
+const LAYOUT_AREAS = ["shared", "server", "admin"] as const;
+type LayoutArea = (typeof LAYOUT_AREAS)[number];
+
+/** Which folders each folder may import from inside the package. */
+const MAY_IMPORT: Record<LayoutArea, LayoutArea[]> = { shared: ["shared"], server: ["shared", "server"], admin: ["shared", "admin"] };
+
+/** Packages a folder must not import, because they only exist, or only make sense, on the other side. */
+const FORBIDDEN_PACKAGES: Record<LayoutArea, RegExp> = {
+  shared: /^(react|react-dom|react\/.*|vue|@dyrected\/(react|vue|admin)(\/.*)?|node:.*)$/,
+  server: /^(react|react-dom|react\/.*|vue|@dyrected\/(react|vue|admin)(\/.*)?)$/,
+  admin: /^(node:.*|@dyrected\/core\/(server|testing))$/,
+};
+
+/** The source with the text of template strings blanked out, so a code sample in a guide is not read as an import. */
+function withoutTemplates(source: string): string {
+  let inside = false;
+  let out = "";
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index]!;
+    if (char === "\\" && inside) {
+      out += "  ";
+      index++;
+    } else if (char === "`") {
+      inside = !inside;
+      out += char;
+    } else {
+      out += inside && char !== "\n" ? " " : char;
+    }
+  }
+  return out;
+}
+
+/** Every module a source imports, re-exports or loads on demand, with the line it is on. */
+function importsIn(source: string): Array<{ specifier: string; line: number; typeOnly: boolean }> {
+  const found: Array<{ specifier: string; line: number; typeOnly: boolean }> = [];
+  withoutTemplates(source)
+    .split("\n")
+    .forEach((text, index) => {
+      for (const match of text.matchAll(/(?:^\s*(?:import|export)\b[^"']*?from\s*|\bimport\s*\(\s*|^\s*import\s+)["']([^"']+)["']/g)) {
+        found.push({ specifier: match[1]!, line: index + 1, typeOnly: /^\s*(import|export)\s+type\b/.test(text) });
+      }
+    });
+  return found;
+}
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = resolve(dir, name);
+    return statSync(full).isDirectory() ? sourceFiles(full) : /\.(tsx?|vue)$/.test(name) ? [full] : [];
+  });
+}
+
+/**
+ * Checks that a plugin's source follows the recommended folder layout, and returns what breaks it, one line each.
+ *
+ * `src/` holds three folders and nothing else:
+ *
+ * - `shared/` is pure logic and types. It imports only `shared/`, and never React, Vue or Node.
+ * - `server/` runs on a server, an edge runtime or an isolate. It imports `shared/` and `server/`, and never UI code.
+ * - `admin/` runs in the browser. It imports `shared/` and `admin/`, and never Node or the server entry of core.
+ *
+ * Because the rules are one-way, the browser never receives server code and the server never loads React.
+ * Type-only imports from `@dyrected/*` are allowed everywhere, since they leave no code behind.
+ *
+ * @param sourceDir The plugin's `src` folder.
+ */
+export function checkPluginLayout(sourceDir: string): string[] {
+  const root = resolve(sourceDir);
+  const problems: string[] = [];
+  const present = readdirSync(root).sort();
+  const extra = present.filter((name) => !(LAYOUT_AREAS as readonly string[]).includes(name));
+  if (extra.length > 0) problems.push(`src/ should hold only ${LAYOUT_AREAS.join(", ")}. Move ${extra.join(", ")} into one of them.`);
+
+  for (const area of LAYOUT_AREAS) {
+    const dir = resolve(root, area);
+    if (!existsSync(dir)) continue;
+    for (const file of sourceFiles(dir)) {
+      for (const { specifier, line, typeOnly } of importsIn(readFileSync(file, "utf8"))) {
+        const where = `${relative(root, file)}:${line}`;
+        if (specifier.startsWith(".")) {
+          const target = relative(root, resolve(dirname(file), specifier)).split(sep)[0] as LayoutArea;
+          if (!(LAYOUT_AREAS as readonly string[]).includes(target)) problems.push(`${where} imports outside the three folders: "${specifier}".`);
+          else if (!MAY_IMPORT[area].includes(target)) problems.push(`${where} ${area}/ must not import ${target}/ ("${specifier}").`);
+        } else if (FORBIDDEN_PACKAGES[area].test(specifier) && !(typeOnly && specifier.startsWith("@dyrected/"))) {
+          problems.push(`${where} ${area}/ must not import "${specifier}".`);
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * Fails when the plugin's source breaks the folder layout described at {@link checkPluginLayout}.
+ *
+ * @param sourceDir The plugin's `src` folder, for example `new URL("../src", import.meta.url).pathname`.
+ * @throws with every problem listed, each with the file and line to fix.
+ */
+export function testPluginLayout(sourceDir: string): void {
+  const problems = checkPluginLayout(sourceDir);
+  if (problems.length > 0) throw new Error(`The plugin's folders break the layout rules:\n- ${problems.join("\n- ")}`);
 }

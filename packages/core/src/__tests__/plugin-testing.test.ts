@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { definePlugin } from "../index.js";
-import { testPlugin, testPluginAdmin } from "../testing.js";
+import { checkPluginLayout, testPlugin, testPluginAdmin, testPluginLayout } from "../testing.js";
 
 /** A plugin package's source files, written where the type checker does not read them. */
 const directory = mkdtempSync(join(tmpdir(), "dyrected-plugin-"));
@@ -117,5 +117,63 @@ describe("testPluginAdmin", () => {
     await expect(testPluginAdmin(() => plugin(["notes.inbox"], [])())).rejects.toThrow(/pass your admin module/);
     await expect(testPluginAdmin(() => plugin([], [])(), { admin: admin(["inbox"]) })).rejects.toThrow(/must start with "notes\."/);
     await expect(testPluginAdmin(() => plugin(["notes.inbox"], [], null)(), { admin: admin(["notes.inbox"]) })).rejects.toThrow(/no `adminEntry`/);
+  });
+});
+
+describe("testPluginLayout", () => {
+  /** Writes a plugin's `src/` folder and returns its path. */
+  function plugin(files: Record<string, string>): string {
+    const root = mkdtempSync(join(tmpdir(), "dyrected-layout-"));
+    for (const [name, source] of Object.entries(files)) {
+      mkdirSync(join(root, name, ".."), { recursive: true });
+      writeFileSync(join(root, name), source);
+    }
+    return root;
+  }
+
+  it("accepts a plugin whose folders only import what they may", () => {
+    const src = plugin({
+      "shared/rules.ts": `import type { DyrectedConfig } from "@dyrected/core";\nexport const rules = 1;\n`,
+      "server/index.ts": `import { rules } from "../shared/rules.js";\nimport { readFileSync } from "node:fs";\nexport const x = rules;\n`,
+      "admin/index.tsx": `import { useState } from "react";\nimport { rules } from "../shared/rules.js";\nexport default {};\n`,
+    });
+    expect(checkPluginLayout(src)).toEqual([]);
+    expect(() => testPluginLayout(src)).not.toThrow();
+  });
+
+  it("names the file and line when the server reaches the admin, or the admin the server", () => {
+    const src = plugin({
+      "shared/a.ts": `export const a = 1;\n`,
+      "server/index.ts": `import { Page } from "../admin/index.js";\n`,
+      "admin/index.tsx": `import "react";\nimport { x } from "../server/index.js";\n`,
+    });
+    expect(checkPluginLayout(src)).toEqual([
+      "server/index.ts:1 server/ must not import admin/ (\"../admin/index.js\").",
+      "admin/index.tsx:2 admin/ must not import server/ (\"../server/index.js\").",
+    ]);
+    expect(() => testPluginLayout(src)).toThrow(/break the layout rules/);
+  });
+
+  it("keeps React out of server and shared, and Node out of admin and shared", () => {
+    const src = plugin({
+      "shared/a.ts": `import { createElement } from "react";\nimport fs from "node:fs";\n`,
+      "server/index.ts": `import { Button } from "@dyrected/react";\nimport type { AdminComponents } from "@dyrected/react";\n`,
+      "admin/index.tsx": `import fs from "node:fs";\nimport { createServerClient } from "@dyrected/core/server";\n`,
+    });
+    expect(checkPluginLayout(src).map((line) => line.replace(/ \(.*|\.$/, ""))).toEqual([
+      "shared/a.ts:1 shared/ must not import \"react\"",
+      "shared/a.ts:2 shared/ must not import \"node:fs\"",
+      "server/index.ts:1 server/ must not import \"@dyrected/react\"",
+      "admin/index.tsx:1 admin/ must not import \"node:fs\"",
+      "admin/index.tsx:2 admin/ must not import \"@dyrected/core/server\"",
+    ]);
+  });
+
+  it("asks for nothing but the three folders in src/, and ignores code samples inside template strings", () => {
+    const src = plugin({
+      "shared/a.ts": "export const sample = `\nimport x from \"../server/nope\";\n`;\n",
+      "helpers.ts": `export const x = 1;\n`,
+    });
+    expect(checkPluginLayout(src)).toEqual(["src/ should hold only shared, server, admin. Move helpers.ts into one of them."]);
   });
 });
