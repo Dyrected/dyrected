@@ -439,3 +439,42 @@ describe("plugins", () => {
     expect(() => defineConfig({ collections: [], plugins: [bad({})] } as never)).toThrow(/must start with "sloppy\/"/);
   });
 });
+
+describe("testEndpoint", () => {
+  const build = (verify: EndpointConfig["verify"]) =>
+    normalizeConfig(
+      defineConfig({
+        collections: [],
+        db: new InMemoryAdapter() as never,
+        endpoints: [defineEndpoint({ name: "hook", verify, handler: ({ body }) => ({ got: body }) })],
+      } as never) as never,
+    );
+
+  it("signs for each kind of verifier and runs the whole pipeline", async () => {
+    const { testEndpoint } = await import("../testing.js");
+    const secrets = { SIGNING_KEY: "k" };
+    const kinds: EndpointConfig["verify"][] = [
+      hmacSignature({ secret: "SIGNING_KEY", header: "x-sig", algorithm: "sha512", encoding: "base64", prefix: "v0=" }),
+      stripeSignature({ secret: "SIGNING_KEY" }),
+      sharedSecret({ secret: "SIGNING_KEY", header: "x-token" }),
+      sharedSecret({ secret: "SIGNING_KEY", query: "token" }),
+    ];
+    for (const verify of kinds) {
+      const config = build(verify);
+      const ok = await testEndpoint(config, "hook", { body: { a: 1 }, secrets });
+      expect([typeof verify === "object" ? verify.type : verify, ok.status, await ok.json()]).toEqual([
+        typeof verify === "object" ? verify.type : verify,
+        200,
+        { got: { a: 1 } },
+      ]);
+      expect((await testEndpoint(config, "hook", { body: { a: 1 }, secrets, badSignature: true })).status).toBe(401);
+    }
+  });
+
+  it("explains a missing secret and an unknown endpoint", async () => {
+    const { testEndpoint } = await import("../testing.js");
+    const config = build(hmacSignature({ secret: "SIGNING_KEY", header: "x-sig", algorithm: "sha256" }));
+    await expect(testEndpoint(config, "hook", { body: {} })).rejects.toThrow(/secret "SIGNING_KEY"/);
+    await expect(testEndpoint(config, "nope")).rejects.toThrow(/no endpoint named "nope"/);
+  });
+});

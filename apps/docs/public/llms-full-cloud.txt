@@ -21999,6 +21999,12 @@ export interface DyrectedConfig<
    */
   tasks?: TaskConfig[];
 
+  /**
+   * Addresses that outside services can call, such as a payment provider's webhook. Define each with
+   * `defineEndpoint`. Each is served at `/api/webhooks/<name>`.
+   */
+  endpoints?: EndpointConfig[];
+
   /** Durable lifecycle-event delivery configuration. */
   events?: {
     handlers: LifecycleEventHandler[];
@@ -22125,6 +22131,7 @@ export interface DyrectedConfig<
 | <code>email</code> (optional) | Email transport configuration. Required for welcome emails, password resets, and invite links. |
 | <code>redis</code> (optional) | Redis connection URL. Required for distributed caching of dynamic option resolvers and other server-side caches in multi-instance deployments. |
 | <code>tasks</code> (optional) | Background tasks. Define each with &#96;defineTask&#96;, then run them with &#96;createTaskRunner(config)&#96;. |
+| <code>endpoints</code> (optional) | Addresses that outside services can call, such as a payment provider's webhook. Define each with &#96;defineEndpoint&#96;. Each is served at &#96;/api/webhooks/&lt;name&gt;&#96;. |
 | <code>events</code> (optional) | Durable lifecycle-event delivery configuration. |
 | <code>cors</code> (optional) | Cross-Origin Resource Sharing (CORS) configuration. List all origins that are allowed to call the Dyrected API. |
 | <code>rateLimit</code> (optional) | App-level HTTP request rate limiting.  Similar to Payload's &#96;rateLimit&#96; option, this counts requests by client IP over a rolling time window and returns &#96;429&#96; responses once the limit is exhausted. |
