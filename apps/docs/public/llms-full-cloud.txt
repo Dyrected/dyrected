@@ -31703,6 +31703,14 @@ Canonical URL: https://docs.dyrected.com/docs/cloud/start-here/changelog
 
 Release notes and version history across all Dyrected packages.
 
+## v2.33.1
+
+- Support plugin `overrides` on `admin.navigation` pages (for repositioning, relabeling, renaming, or gating plugin nav items), forward `options.access` to the `form-builder-center` admin page, widen custom admin pages to reduce unused horizontal margins (with `layout: "full"` padding support when chrome is visible), fix JEXL `&&`/`||` precedence in `form-builder_submissions` read access so signed-in staff can list submissions, and polish the Form Builder admin UI with field-type icons, quiet icon action buttons, WYSIWYG-lite field previews, a single-row studio toolbar with `Cmd/Ctrl+S` and toast notifications, a right-panel `Field | Form` tab switch, Google Forms-style inline dropdown choice editing with drag reorder and optional custom stored values, inline question editing on the selected card, and undo on field delete. (`@dyrected/admin`, `@dyrected/core`)
+
+- Export pure plugin authoring helpers (`defineEndpoint`, `hmacSignature`, `stripeSignature`, `sharedSecret`, `customVerifier`, `secretRef`, `isSecretRef`, `definePage`, `defineWorkspace`, `defineView`/`defineAction`, and `display*`) from `@dyrected/core/plugins` so plugins using endpoints and secrets can bundle and run in Dyrected Cloud's Node-free isolate, and update `@dyrected/plugin-form-builder`'s `requires.core` to `^2.33.0`. (`@dyrected/core`)
+
+---
+
 ## v2.33.0
 
 - Add Server API parity with the REST API (`upload`, `replaceFile`, `folders`, `deleteMany`, `aggregate`, `trash`, `transition`, `workflowHistory`, `audit`, and `bindServerClient`), add the optional `client/` folder to `checkPluginLayout` / `testPluginLayout` so plugins can ship website-side React and Vue code alongside `shared/`, `server/`, and `admin/`, and add `ctx.addBlock(block, { attachTo })` so plugins can automatically attach blocks to page builders (`"*"`, named collections/globals, or `{ collection, field }` / `{ global, field }`). (`@dyrected/core`)
@@ -32783,24 +32791,6 @@ Release notes and version history across all Dyrected packages.
     - Refetches both collection/view data and summary metrics in the background.
     - Keeps current datasets and stats on screen while displaying spinning and pulsing refetch indicators.
   - Update back button navigation on document edit and global editor pages to use browser history when available, preserving active operational view filters, sorting, and pagination. (`@dyrected/admin`, `dyrected`, `@dyrected/sdk`)
-
----
-
-## v2.10.1
-
-- - Support `submitLabel` on operational view actions to customize the modal submit/run button text.
-  - Automatically prefill action modal forms with the target document's current field values when executing row actions.
-  - Normalize logical operators (`AND`/`and`, `OR`/`or`) case-insensitively in `where-sanitizer`.
-  - Apply schema default values on `create()` before persisting to the database.
-  - Strictly type operational view filters as `WhereClause | string`.
-  - Add thorough JSDoc documentation across all operational view types and interfaces.
-  - Add architecture specs for `npx dyrected doctor` diagnostics and multi-adapter automatic field promotion. (`@dyrected/admin`, `dyrected`, `@dyrected/core`)
-
-- - Added type-safe `when` declarative condition and expression builder to `@dyrected/sdk` and `@dyrected/core`.
-  - Added framework parity for `useDyPath()` and `useDyPathHelper()` in `@dyrected/vue` and auto-imported in `@dyrected/nuxt`.
-  - Enhanced CLI `upgrade` command to automatically refresh `.dyrected/ai-rules.md` with the latest canonical rules when upgrading packages.
-  - Added Marketing Site Page Builder Architecture, Array Field Object Shape Contract, and Type Synchronization Workflow to `@dyrected/knowledge` prompt templates and AI rules.
-  - Added `/docs/[...slug]` legacy catch-all redirect route in documentation.
 
 ---
 
