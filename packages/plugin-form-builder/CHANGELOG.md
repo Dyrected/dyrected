@@ -1,5 +1,11 @@
 # @dyrected/plugin-form-builder
 
+## 1.0.2
+
+### Patch Changes
+
+- 84dc54c: Mark `@dyrected/plugin-form-builder` as `"cloud": "compatible"` and align `dyrected.core` with `^2.33.0` in `package.json`.
+
 ## 1.0.1
 
 ### Patch Changes

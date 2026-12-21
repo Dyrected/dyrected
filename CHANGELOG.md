@@ -2946,6 +2946,12 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v1.0.2
+
+- Mark `@dyrected/plugin-form-builder` as `"cloud": "compatible"` and align `dyrected.core` with `^2.33.0` in `package.json`. (`@dyrected/plugin-form-builder`)
+
+---
+
 ## v1.0.1
 
 - Initial public release of the Dyrected CMS ecosystem.

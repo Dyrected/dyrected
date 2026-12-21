@@ -1,5 +1,12 @@
 # example-creator-next
 
+## 0.1.71
+
+### Patch Changes
+
+- Updated dependencies [84dc54c]
+  - @dyrected/plugin-form-builder@1.0.2
+
 ## 0.1.70
 
 ### Patch Changes
