@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { loadSeoSettings } from "@dyrected/plugin-seo/meta";
 import { seo } from "~~/seo";
 const route = useRoute();
 const slug = computed(() => {
@@ -40,7 +41,10 @@ const publishedDate = computed(() => {
 const dyTitle = useDyPath("title");
 const dyContent = useDyPath("content");
 
-useSeoMeta(seo.nuxt("blog", blog.value));
+const dyrected = useDyrectedClient();
+const { data: settings } = await useAsyncData("seo-settings", () => loadSeoSettings(dyrected));
+useSeoMeta(seo.nuxt("blog", blog.value, { settings: settings.value }));
+useHead(seo.nuxtHead("blog", blog.value, { settings: settings.value }));
 </script>
 
 <template>

@@ -1,11 +1,20 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { testPluginAdmin } from "@dyrected/core/testing";
 import { seoPlugin } from "../../src/server/index.js";
 import { SeoPreview } from "../../src/admin/preview.js";
 
-afterEach(cleanup);
+let saved: unknown = {};
+vi.mock("@dyrected/react", async (original) => ({
+  ...(await original<typeof import("@dyrected/react")>()),
+  useAdminClient: () => ({ global: () => ({ get: async () => saved }) }),
+}));
+
+afterEach(() => {
+  cleanup();
+  saved = {};
+});
 
 const settings = { siteUrl: "https://example.com", siteName: "Acme", collection: { path: "/{slug}", titleField: "title", descriptionField: "summary" } };
 const field = { name: "preview", type: "json", admin: { seo: settings } } as any;
@@ -48,5 +57,20 @@ describe("SeoPreview", () => {
     expect(screen.getByText("No social image")).toBeTruthy();
     const { container } = render(<SeoPreview {...({ ...props({}), field: { name: "preview", type: "json" } } as any)} />);
     expect(container.textContent).toBe("");
+  });
+
+  it("follows the saved site settings: template, default description and default image", async () => {
+    saved = { titleTemplate: "%s — Acme Blog", defaultDescription: "From the settings", defaultImage: "/default.png" };
+    render(<SeoPreview {...props({ title: "About", slug: "about" })} />);
+    expect(await screen.findByText("About — Acme Blog")).toBeTruthy();
+    expect(screen.getByText("From the settings")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "X" }));
+    expect(document.querySelector("img")?.getAttribute("src")).toBe("https://example.com/default.png");
+  });
+
+  it("still works when the settings cannot be read", async () => {
+    saved = Promise.reject(new Error("no access"));
+    render(<SeoPreview {...props({ title: "About", slug: "about" })} />);
+    expect(await screen.findByText("About | Acme")).toBeTruthy();
   });
 });

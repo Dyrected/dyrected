@@ -2,12 +2,19 @@ import type { RobotsGroup, RobotsOptions, SitemapEntry } from "./types.js";
 
 const escapeXml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 
-/** The text of `/sitemap.xml` for the pages you give it. */
+/** The text of `/sitemap.xml` for the pages you give it. Pages with `alternates` get an `hreflang` link for each language. */
 export function buildSitemapXml(entries: SitemapEntry[]): string {
+  const multilingual = entries.some((entry) => entry.alternates && Object.keys(entry.alternates.languages).length > 0);
   const urls = entries
-    .map((entry) => `  <url>\n    <loc>${escapeXml(entry.url)}</loc>${entry.lastModified ? `\n    <lastmod>${escapeXml(entry.lastModified)}</lastmod>` : ""}\n  </url>`)
+    .map((entry) => {
+      const links = Object.entries(entry.alternates?.languages ?? {})
+        .map(([language, href]) => `\n    <xhtml:link rel="alternate" hreflang="${escapeXml(language)}" href="${escapeXml(href)}"/>`)
+        .join("");
+      return `  <url>\n    <loc>${escapeXml(entry.url)}</loc>${entry.lastModified ? `\n    <lastmod>${escapeXml(entry.lastModified)}</lastmod>` : ""}${links}\n  </url>`;
+    })
     .join("\n");
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+  const namespaces = `xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${multilingual ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : ""}`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset ${namespaces}>\n${urls}\n</urlset>\n`;
 }
 
 /**

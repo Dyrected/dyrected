@@ -10,6 +10,20 @@ export interface SeoCollectionOptions {
   path?: string;
   /** The `slug` of the document that is your home page. It is served at `/` instead of at `path`, for example `"home"`. */
   homeSlug?: string;
+  /**
+   * What kind of page this is, for structured data. Use `"Article"`, `"BlogPosting"` or `"NewsArticle"` for
+   * written content and `"WebPage"` for everything else.
+   * @default "WebPage"
+   */
+  schema?: "WebPage" | "Article" | "BlogPosting" | "NewsArticle";
+  /** The field that names the author: text, or a related document with a `name`. Used for articles. */
+  authorField?: string;
+  /** The field with the publish date. Used for articles. @default "createdAt" */
+  publishedField?: string;
+  /** The field with the last change date. Used for articles. @default "updatedAt" */
+  modifiedField?: string;
+  /** Write a breadcrumb trail from the page's path. @default true */
+  breadcrumbs?: boolean;
   /** The field that holds the page title, used when the editor leaves the SEO title empty. @default "title" */
   titleField?: string;
   /** The field that holds a summary, used when the editor leaves the SEO description empty. */
@@ -46,6 +60,42 @@ export interface SeoOptions extends PluginBaseOptions {
    * @default "production"
    */
   indexable?: boolean | "production";
+  /**
+   * Turns on alternate languages. Each language version of a page is its own document, and the versions that
+   * are translations of each other share a translation key. The plugin then writes `hreflang` links in the page
+   * and in the sitemap, so search engines show each visitor the right language.
+   */
+  i18n?: SeoI18n;
+  /**
+   * Adds a global named `seo_settings` where editors set the site's defaults: name, title template, default
+   * description and share image, X handle, a "block search engines" switch, robots rules and organisation
+   * details. Set `false` to keep every setting in code.
+   * @default true
+   */
+  settings?: boolean;
+  /**
+   * Who may change the site settings, as an access expression. Everyone can read them, because your site does.
+   * @default "user != null"
+   */
+  settingsAccess?: string;
+}
+
+/** Settings for a site in more than one language. */
+export interface SeoI18n {
+  /** Every language the site is written in, as language tags: `["en", "fr", "pt-BR"]`. */
+  locales: string[];
+  /** The language used when a visitor's language is not matched. It also gets the `x-default` link. */
+  defaultLocale: string;
+  /**
+   * Whether the default language's addresses start with its tag too: `/en/about` rather than `/about`.
+   * Only matters when a collection's `path` has `{locale}` in it.
+   * @default true
+   */
+  prefixDefaultLocale?: boolean;
+  /** The field that holds each document's language. The plugin adds it, as a select, when a collection has none. @default "locale" */
+  localeField?: string;
+  /** The field that links translations: documents with the same value are versions of one page. The plugin adds it when a collection has none. @default "translationKey" */
+  translationKeyField?: string;
 }
 
 /** One set of rules for the crawlers named in `userAgent`. */
@@ -93,14 +143,72 @@ export interface ResolvedSeo {
   image?: string;
   siteName?: string;
   noindex: boolean;
+  /** The page's language, when the site has `i18n` set up. */
+  locale?: string;
+  /** The other language versions of this page, including itself, and `x-default`. Empty when there are none. */
+  alternates: Alternate[];
+  /** The site's X account, from the site settings. */
+  twitterSite?: string;
+}
+
+/** One language version of a page. `hreflang` is a language tag, or `"x-default"`. */
+export interface Alternate {
+  hreflang: string;
+  url: string;
 }
 
 export interface SitemapEntry {
   url: string;
   lastModified?: string;
+  /** The same page in other languages, in the shape Next.js's `sitemap.ts` expects. */
+  alternates?: { languages: Record<string, string> };
 }
 
 /** What the editor's preview needs to know, passed to it on the preview field's `admin.seo`. */
 export interface PreviewSettings extends Pick<SeoOptions, "siteUrl" | "siteName" | "titleTemplate"> {
   collection: SeoCollectionOptions;
+}
+
+/** A row in a list of plain text values, as the admin stores it. */
+export interface SettingsRow {
+  path?: string;
+  url?: string;
+}
+
+/**
+ * What editors saved in the `seo_settings` global. Fetch it once with `loadSeoSettings` and pass it to the
+ * `createSeo` methods. Every value is optional, and a missing one falls back to your code options.
+ */
+export interface SeoSettings {
+  siteName?: string;
+  /** How titles are written. `%s` is the page's own title. */
+  titleTemplate?: string;
+  /** Used for a page that has no description of its own. */
+  defaultDescription?: string;
+  /** Used for a page that has no social image of its own. Fetch the global with `depth: 1`. */
+  defaultImage?: string | { url?: string } | null;
+  /** The site's X account, for example `"@acme"`. */
+  twitterHandle?: string;
+  /** Keeps the whole site out of search engines, on top of the `indexable` option. */
+  blockSearchEngines?: boolean;
+  /** Paths every crawler should stay out of. */
+  disallow?: SettingsRow[];
+  blockAiCrawlers?: boolean;
+  organization?: {
+    name?: string;
+    logo?: string | { url?: string } | null;
+    /** Profile addresses for the organisation, such as its LinkedIn and X pages. */
+    sameAs?: SettingsRow[];
+  };
+}
+
+/** Extra things a page can pass to the `createSeo` methods. */
+export interface SeoContext {
+  /**
+   * The other language versions of this page, as fetched with `findTranslations`. Leave it out for a site in one
+   * language.
+   */
+  translations?: object[];
+  /** What editors saved in the `seo_settings` global. See `loadSeoSettings`. */
+  settings?: SeoSettings | null;
 }

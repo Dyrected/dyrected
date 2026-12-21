@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
+import { loadSeoSettings } from '@dyrected/plugin-seo/meta'
 import { seo } from '~~/seo'
 
 // Map block slugs to components. <DyrectedBlocks> renders each entry in the
@@ -49,7 +50,11 @@ if (!page.value && slug.value !== "home") {
 }
 
 // Title, description, share card and robots come from the page's "SEO and social" fields.
-useSeoMeta(seo.nuxt("pages", page.value));
+const dyrected = useDyrectedClient();
+const { data: settings } = await useAsyncData("seo-settings", () => loadSeoSettings(dyrected));
+useSeoMeta(seo.nuxt("pages", page.value, { settings: settings.value }));
+// The canonical link, language alternates and structured data for search engines.
+useHead(seo.nuxtHead("pages", page.value, { settings: settings.value }));
 </script>
 
 <template>

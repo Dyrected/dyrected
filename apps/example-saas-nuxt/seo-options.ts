@@ -7,6 +7,6 @@ export const seoOptions = {
   robots: { disallow: ["/admin"] },
   collections: {
     pages: { path: "/{slug}", homeSlug: "home" },
-    blog: { path: "/blog/{slug}" },
+    blog: { path: "/blog/{slug}", schema: "BlogPosting" },
   },
 } satisfies SeoOptions;

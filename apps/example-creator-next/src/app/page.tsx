@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { loadSeoSettings } from "@dyrected/plugin-seo";
 import { seo } from "@/lib/seo";
 import { server } from "@/lib/dyrected-server";
 import fallbackHomeContent from "./home-content.json";
@@ -17,12 +18,21 @@ type PageDocument = {
 /** Title, description, share card and robots come from the page's "SEO and social" fields. */
 export async function generateMetadata(): Promise<Metadata> {
   const result = await server.collection("pages").find({ where: { slug: { equals: "home" } }, limit: 1, depth: 1 });
-  return seo.next("pages", result.docs[0]);
+  // The site settings editors save under "SEO settings" fill in whatever the page leaves empty.
+  return seo.next("pages", result.docs[0], { settings: await loadSeoSettings(server) });
 }
 
 export default async function Home() {
   const homeContent = await getHomeContent();
-  return <HomePageClient homeContent={homeContent} />;
+  const page = (await server.collection("pages").find({ where: { slug: { equals: "home" } }, limit: 1, depth: 1 })).docs[0];
+  const settings = await loadSeoSettings(server);
+  return (
+    <>
+      {/* Structured data for search engines: the organisation, the website and the page itself. */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: seo.jsonLdScript("pages", page, { settings }) }} />
+      <HomePageClient homeContent={homeContent} />
+    </>
+  );
 }
 
 async function getHomeContent(): Promise<HomeContent> {
