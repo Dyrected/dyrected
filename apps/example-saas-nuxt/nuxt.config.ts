@@ -44,7 +44,8 @@ export default defineNuxtConfig({
     },
   },
   dyrected: {
-    apiBase: process.env.NUXT_PUBLIC_DYRECTED_URL || "",
+    // A hosted project when NUXT_PUBLIC_DYRECTED_URL is set; this app serves its own API when DATABASE_URL is set instead.
+    apiBase: process.env.NUXT_PUBLIC_DYRECTED_URL || (process.env.DATABASE_URL ? "/dyrected" : ""),
     // Plugins such as notifications send from scheduled tasks, which are off until you start them here.
     runTasks: true,
   },

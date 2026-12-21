@@ -3,6 +3,7 @@
 import { DyrectedAdmin } from "@dyrected/next/admin";
 import { defineAdminComponents, mergeAdminComponents } from "@dyrected/react";
 import notificationsAdmin from "@dyrected/plugin-notifications/admin";
+import seoAdmin from "@dyrected/plugin-seo/admin";
 import { GuestHeadcountBanner, SeatingChart } from "@/admin-components/seating-chart";
 import { OperationsDashboard } from "@/admin-components/operations-dashboard";
 import { CheckInStation } from "@/admin-components/check-in-station";
@@ -34,7 +35,7 @@ const appComponents = defineAdminComponents({
 });
 
 /** Plugin components first, so anything you register under the same key wins. */
-const components = mergeAdminComponents(notificationsAdmin, appComponents);
+const components = mergeAdminComponents(notificationsAdmin, seoAdmin, appComponents);
 
 export function AdminClient(props: { baseUrl?: string; apiKey?: string; projectId?: string; siteId?: string }) {
   return <DyrectedAdmin {...props} components={components} />;

@@ -303,18 +303,6 @@ export const Pages = defineCollection({
         },
       ],
     },
-    {
-      name: "seo",
-      type: "object",
-      admin: {
-        tab: "SEO",
-      },
-      fields: [
-        { name: "metaTitle", type: "text" },
-        { name: "metaDescription", type: "textarea" },
-        { name: "ogImage", type: "relationship", relationTo: Media.slug },
-      ],
-    },
   ],
   initialData: pagesSeed,
 });

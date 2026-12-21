@@ -32,6 +32,8 @@ import {
 import type { Block, CollectionConfig, Field } from "@dyrected/core";
 import { postgresAdapter } from "@dyrected/db-postgres";
 import { notificationsPlugin } from "@dyrected/plugin-notifications";
+import { seoPlugin } from "@dyrected/plugin-seo";
+import { seoOptions } from "./seo-options";
 import { CloudinaryStorageAdapter } from "@dyrected/storage-cloudinary";
 
 import aboutContent from "./src/app/about/about-content.json";
@@ -1897,6 +1899,8 @@ export default defineConfig({
   // Queues messages in an Outbox and sends them from a scheduled task. A webhook needs no provider
   // account, so it is the easiest channel to try: point it at any URL that accepts a POST.
   plugins: [
+    // Adds SEO and social fields to pages, with a live Google, X and LinkedIn preview in the editor.
+    seoPlugin(seoOptions),
     notificationsPlugin({
       webhook: { url: process.env.NOTIFICATIONS_WEBHOOK_URL ?? "http://localhost:4010/hook", secret: "example-signing-secret" },
     }),

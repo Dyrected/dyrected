@@ -693,21 +693,6 @@ export const docsRuntimeManifest: readonly DocsRuntimeManifestEntry[] = [
     "status": "classified"
   },
   {
-    "id": "deployment-and-operations--plugins-and-extensions--__seo",
-    "relativePath": "deployment-and-operations/plugins-and-extensions/__seo",
-    "title": "SEO",
-    "description": "",
-    "runtime": "self-hosted",
-    "runtimeGroup": "",
-    "runtimeNotes": "",
-    "sectionPath": "deployment-and-operations/plugins-and-extensions",
-    "sourceFile": "apps/docs/content/docs/deployment-and-operations/plugins-and-extensions/__seo.mdx",
-    "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/__seo",
-    "urlCloud": "https://docs.dyrected.com/docs/cloud/deployment-and-operations/plugins-and-extensions/__seo",
-    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__seo",
-    "status": "classified"
-  },
-  {
     "id": "deployment-and-operations--plugins-and-extensions--__stripe",
     "relativePath": "deployment-and-operations/plugins-and-extensions/__stripe",
     "title": "Stripe",
@@ -825,6 +810,21 @@ export const docsRuntimeManifest: readonly DocsRuntimeManifestEntry[] = [
     "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/overview",
     "urlCloud": "https://docs.dyrected.com/docs/cloud/deployment-and-operations/plugins-and-extensions/overview",
     "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/overview",
+    "status": "classified"
+  },
+  {
+    "id": "deployment-and-operations--plugins-and-extensions--seo",
+    "relativePath": "deployment-and-operations/plugins-and-extensions/seo",
+    "title": "SEO and social metadata",
+    "description": "Give editors fields for search and social sharing, a live Google, X and LinkedIn preview as they type, and the helpers your site needs for page metadata, a sitemap and robots.txt.",
+    "runtime": "self-hosted",
+    "runtimeGroup": "",
+    "runtimeNotes": "The fields and the editor preview run in your own app. Your site builds metadata and the sitemap with the SDK, which works on any host. Installing the plugin from the Dyrected Cloud dashboard is not available yet.",
+    "sectionPath": "deployment-and-operations/plugins-and-extensions",
+    "sourceFile": "apps/docs/content/docs/deployment-and-operations/plugins-and-extensions/seo.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/seo",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/deployment-and-operations/plugins-and-extensions/seo",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/seo",
     "status": "classified"
   },
   {
