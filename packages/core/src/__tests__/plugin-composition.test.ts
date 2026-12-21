@@ -474,6 +474,57 @@ describe("overrides", () => {
       /already exists/,
     );
   });
+
+  it("changes navigation pages the plugin adds, aligns renamed page slugs, and rejects collisions", () => {
+    const withPage = (options: Record<string, unknown>) =>
+      plugin(
+        "pay",
+        (cfg, ctx) =>
+          ctx.compose(cfg, ctx.addPage({ slug: "pay-hub", label: "Payments", component: "pay.hub" })),
+        options,
+      );
+
+    const config = app([
+      withPage({
+        overrides: {
+          "pay-hub": (nav: any) => ({
+            ...nav,
+            slug: "billing-hub",
+            label: "Billing",
+            group: "Finance",
+            after: "orders",
+            order: 5,
+            access: ["admin"],
+          }),
+        },
+      }),
+    ]);
+    const nav = config.admin?.navigation?.find((item: any) => item.slug === "billing-hub") as any;
+    expect(nav).toMatchObject({
+      slug: "billing-hub",
+      label: "Billing",
+      group: "Finance",
+      after: "orders",
+      order: 5,
+      access: ["admin"],
+    });
+    expect(nav.page.slug).toBe("billing-hub");
+
+    expect(() =>
+      applyPlugins({
+        collections: [],
+        globals: [],
+        admin: { navigation: [{ slug: "existing-page", label: "Existing" }] },
+        plugins: [
+          withPage({
+            overrides: {
+              "pay-hub": (navItem: any) => ({ ...navItem, slug: "existing-page" }),
+            },
+          }),
+        ],
+      }),
+    ).toThrow(/already exists/);
+  });
 });
 
 describe("requirements", () => {

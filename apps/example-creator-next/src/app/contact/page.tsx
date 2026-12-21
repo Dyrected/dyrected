@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Mail, Globe, Brain } from "lucide-react";
 import { FormBlock, loadForm, type PublicForm } from "@dyrected/plugin-form-builder/react";
+import { creatorFormClassNames } from "@/components/PageBlocks";
 import contactContent from "./contact-content.json";
 
 const fallbackContactForm: PublicForm = {
@@ -22,20 +23,6 @@ const fallbackContactForm: PublicForm = {
     },
     { name: "message", label: "Signal Payload (Message)", type: "text", multiline: true, required: true, placeholder: "Write your signal message here..." },
   ],
-};
-
-const formClassNames = {
-  root: "glass-panel border-white/5 rounded-3xl p-6 sm:p-8",
-  form: "space-y-5",
-  field: "space-y-1.5",
-  label: "text-xs font-bold text-muted-foreground uppercase tracking-widest block",
-  input: "w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-sm text-white focus:border-primary focus:outline-none",
-  textarea: "w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-sm text-white focus:border-primary focus:outline-none min-h-28",
-  select: "w-full rounded-xl bg-[#11111c] border border-white/10 px-4 py-2.5 text-sm text-white focus:border-primary focus:outline-none",
-  error: "text-xs font-semibold text-accent",
-  formError: "text-xs font-semibold text-accent",
-  submit: "w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-white hover:scale-102 transition-all shadow-lg disabled:opacity-60",
-  success: "text-sm text-muted-foreground leading-relaxed text-center py-8",
 };
 
 export default function Contact() {
@@ -128,7 +115,7 @@ export default function Contact() {
               <FormBlock
                 form={form}
                 submitUrl="/api/forms/submit"
-                classNames={formClassNames}
+                classNames={creatorFormClassNames}
               />
             </div>
           </div>
