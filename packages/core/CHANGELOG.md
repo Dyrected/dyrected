@@ -1,5 +1,11 @@
 # @dyrected/core
 
+## 2.32.0
+
+### Patch Changes
+
+- c9e7029: `@dyrected/core/plugins` also exports the error classes plugin handlers throw (`ValidationError`, `ForbiddenError` and the rest), so a plugin that imports them can be built for a sandbox.
+
 ## 2.31.0
 
 ### Minor Changes

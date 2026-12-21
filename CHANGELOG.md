@@ -2,6 +2,14 @@
 
 All notable changes to the Dyrected platform are documented in this file.
 
+## v2.32.0
+
+- `<DyrectedAdmin>` takes a new `componentSources` prop: a list of `{ url, integrity }` components bundles to load at run time, for hosts that serve several bundles, such as one per installed plugin. Each bundle is checked against its own integrity hash. They merge in order (a later source wins for any key two define), then `componentsUrl`, then `components`, so a project's own bundle overrides a plugin's. A bundle that fails to download or fails its check is skipped and logged, and the others still load. `componentsUrl` works as before. (`@dyrected/admin`)
+
+- `@dyrected/core/plugins` also exports the error classes plugin handlers throw (`ValidationError`, `ForbiddenError` and the rest), so a plugin that imports them can be built for a sandbox. (`@dyrected/core`)
+
+---
+
 ## v2.31.0
 
 - Add `@dyrected/core/plugins`, an entry for hosting platforms that run a config inside a sandbox. It exports `applyPlugins`, `definePlugin`, `getFunctionOrigin`, `extractFunctionRefs`, `hydrateFunctionRefs` and `isFunctionRef`, and reaches no Node built-in, so it loads where the main `@dyrected/core` entry (which imports `crypto`) cannot. Apps do not need it: `defineConfig` already applies `plugins`. (`@dyrected/core`)
