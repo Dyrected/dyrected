@@ -8,6 +8,7 @@ import {
   extractFunctionRefs,
   getFunctionOrigin,
   hydrateFunctionRefs,
+  ValidationError,
 } from "../plugins-runtime.js";
 
 const ENTRY = resolve(__dirname, "../plugins-runtime.ts");
@@ -42,6 +43,12 @@ describe("@dyrected/core/plugins", () => {
       specifiers.filter((s) => BUILTINS.has(s)).map((s) => `${file.replace(resolve(__dirname, "..") + "/", "")} imports ${s}`),
     );
     expect(offenders).toEqual([]);
+  });
+
+  it("exports the error classes plugin handlers throw", () => {
+    const error = new ValidationError("Pick another name.");
+    expect(error).toMatchObject({ name: "ValidationError", statusCode: 400, message: "Pick another name." });
+    expect(error).toBeInstanceOf(Error);
   });
 
   it("applies a plugin to a rehydrated config and re-extracts it with origins", () => {

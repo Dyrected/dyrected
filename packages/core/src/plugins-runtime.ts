@@ -14,3 +14,5 @@ export { definePlugin } from "./plugins/define-plugin.js";
 export { getFunctionOrigin } from "./plugins/origins.js";
 export { extractFunctionRefs, hydrateFunctionRefs, type ExtractedConfig, type ExtractOptions } from "./runtime/function-refs.js";
 export { isFunctionRef, type FunctionRef } from "./runtime/function-runtime.js";
+/** Errors a plugin's handlers throw (`ValidationError`, `ForbiddenError` and the rest), answered with their status. */
+export * from "./utils/errors.js";

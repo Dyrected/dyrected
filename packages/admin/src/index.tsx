@@ -447,6 +447,13 @@ export interface AdminUIProps {
    * run if it does not match. Strongly recommended: without it you trust whatever the URL serves.
    */
   componentsIntegrity?: string;
+  /**
+   * More components bundles to load at run time, for example the bundles of installed plugins. They load in order,
+   * each is checked against its own `integrity`, and a later source wins for any key two sources define. They are
+   * merged before `componentsUrl`, so a project's own bundle overrides a plugin's, and `components` overrides all.
+   * A source that fails to load is skipped and logged; the others still apply.
+   */
+  componentSources?: ReadonlyArray<{ url: string; integrity?: string }>;
   /** Allow `componentsUrl` to be a plain http URL. For local development only. */
   allowInsecureComponents?: boolean;
   /** Warn in development about registered components the schema never references. @default true */
@@ -490,6 +497,7 @@ export function AdminUI({
   components,
   componentsUrl,
   componentsIntegrity,
+  componentSources,
   allowInsecureComponents,
   warnUnusedComponents,
   initialToken,
@@ -500,7 +508,7 @@ export function AdminUI({
   onThemeChange,
 }: AdminUIProps) {
   const [mounted, setMounted] = useState(false);
-  const remote = useRemoteComponents({ url: componentsUrl, integrity: componentsIntegrity, allowInsecure: allowInsecureComponents });
+  const remote = useRemoteComponents({ url: componentsUrl, integrity: componentsIntegrity, sources: componentSources, allowInsecure: allowInsecureComponents });
   const resolvedComponents = React.useMemo(
     () => mergeComponents(remote.components, components as AdminComponents | undefined),
     [remote.components, components],
