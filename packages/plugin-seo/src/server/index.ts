@@ -1,0 +1,68 @@
+import { definePlugin } from "@dyrected/core";
+import type { PluginOptionField } from "@dyrected/core";
+import { collectionSettings } from "../shared/resolve.js";
+import type { PreviewSettings, SeoOptions } from "../shared/types.js";
+
+export { sitemapEntries } from "./sitemap.js";
+export * from "../shared/index.js";
+
+const optionsSchema: PluginOptionField[] = [
+  { name: "siteUrl", type: "url", required: true, label: "Site address" },
+  { name: "siteName", type: "text", label: "Site name" },
+  { name: "titleTemplate", type: "text", label: "Title template" },
+  { name: "mediaCollection", type: "text", label: "Media collection" },
+];
+
+/** The SEO fields added to each collection, as one group an editor opens when they want it. */
+function seoGroup(mediaCollection: string, preview: PreviewSettings) {
+  return {
+    name: "seo",
+    type: "object" as const,
+    label: "SEO and social",
+    fields: [
+      { name: "preview", type: "json" as const, label: "Preview", admin: { component: "seo.preview", hideLabel: true, seo: preview } as Record<string, unknown> },
+      { name: "metaTitle", type: "text" as const, label: "SEO title", admin: { description: "Leave empty to use the page title. Around 60 characters or fewer reads best in search." } },
+      { name: "metaDescription", type: "textarea" as const, label: "SEO description", admin: { description: "Around 155 characters or fewer reads best in search." } },
+      { name: "image", type: "image" as const, relationTo: mediaCollection, label: "Social image", admin: { description: "Shown when the page is shared. 1200 × 630 works well." } },
+      { name: "canonicalUrl", type: "text" as const, label: "Canonical address", admin: { description: "Only set this when another address is the main one for this content." } },
+      { name: "noindex", type: "boolean" as const, label: "Hide from search engines" },
+    ],
+  };
+}
+
+/**
+ * Adds SEO and social fields to your collections, a live Google and social preview in the editor, and helpers
+ * for your site's metadata, sitemap and robots.txt.
+ *
+ * @example
+ * seoPlugin({ siteUrl: "https://example.com", siteName: "Acme", collections: { pages: {}, posts: { path: "/blog/{slug}" } } })
+ */
+export const seoPlugin = definePlugin<SeoOptions>((options) => {
+  const mediaCollection = options?.mediaCollection ?? "media";
+  return {
+    name: "seo",
+    pluginApi: 1,
+    requires: { core: "^2.28.0" },
+    optionsSchema,
+    adminEntry: "@dyrected/plugin-seo/admin",
+    permissions: { egress: [] },
+    config: (config, ctx) => {
+      if (!/^https?:\/\//.test(options.siteUrl)) throw new Error(`seoPlugin needs \`siteUrl\` to be a full address such as "https://example.com", but got "${options.siteUrl}".`);
+      const settings = collectionSettings(options);
+      const slugs = Object.keys(settings);
+      if (slugs.length === 0) throw new Error("seoPlugin needs at least one collection in `collections`.");
+      const missing = slugs.filter((slug) => !config.collections.some((collection) => collection.slug === slug));
+      if (missing.length > 0) throw new Error(`seoPlugin was given collections that do not exist: ${missing.join(", ")}. Add them to \`collections\` in your config first.`);
+      return ctx.compose(config, ...slugs.map((slug) => ctx.extendCollection(slug, {
+            fields: [
+              seoGroup(mediaCollection, {
+                siteUrl: options.siteUrl,
+                siteName: options.siteName,
+                titleTemplate: options.titleTemplate,
+                collection: settings[slug]!,
+              }),
+            ],
+          })));
+    },
+  };
+});

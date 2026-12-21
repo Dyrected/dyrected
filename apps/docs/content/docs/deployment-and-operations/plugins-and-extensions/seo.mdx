@@ -1,0 +1,158 @@
+---
+title: SEO and social metadata
+description: Give editors fields for search and social sharing, a live Google, X and LinkedIn preview as they type, and the helpers your site needs for page metadata, a sitemap and robots.txt.
+runtime: self-hosted
+runtimeNotes: The plugin adds fields and an editor preview, and your own site builds the sitemap with the Server API, which runs where your app runs. Cloud installation is not available yet.
+---
+
+{/* NEEDS-HUMAN-VERIFY: drafted from the plugin source and its tests (shared helpers, plugin config, a sitemap read against an in-memory app, and the preview component). It has NOT been run in a browser or in the Next.js and Nuxt example apps yet. */}
+
+By the end of this page, your `pages` and `posts` will have an **SEO and social** section in the editor with a live preview, and your site will use what editors write for its page titles, share cards and sitemap.
+
+`@dyrected/plugin-seo` does three things. It adds the fields editors fill in. It shows them how the page will look on Google, X and LinkedIn while they type. And it gives your site small functions that turn a document into page metadata, a `sitemap.xml` and a `robots.txt`. Your site still serves those files itself, because they must sit at your site's root.
+
+<Steps>
+<Step>
+
+### Install the plugin
+
+```bash
+pnpm add @dyrected/plugin-seo
+```
+
+</Step>
+<Step>
+
+### Add it to your config
+
+Name the collections that should get SEO fields. Each one needs a `path`, which says where its documents live on your site. Keep the settings in one small file, so your config and your site read the same address and paths:
+
+```ts title="seo-options.ts"
+import type { SeoOptions } from "@dyrected/plugin-seo/meta";
+
+export const seoOptions = {
+  siteUrl: "https://example.com",
+  siteName: "Acme",
+  collections: {
+    pages: { path: "/{slug}" },
+    posts: { path: "/blog/{slug}", descriptionField: "excerpt" },
+  },
+} satisfies SeoOptions;
+```
+
+```ts title="dyrected.config.ts"
+import { defineConfig } from "@dyrected/core";
+import { seoPlugin } from "@dyrected/plugin-seo";
+import { seoOptions } from "./seo-options";
+
+export default defineConfig({
+  // …your collections, including "pages", "posts" and a "media" collection
+  plugins: [seoPlugin(seoOptions)],
+});
+```
+
+If every collection lives at `/{slug}`, a list is enough: `collections: ["pages"]`.
+
+Open a page in the admin. You will see an **SEO and social** group with a preview on top, and fields for the title, description, social image, canonical address and "Hide from search engines".
+
+</Step>
+<Step>
+
+### Use it for your page's metadata
+
+`resolveSeo` combines what the editor wrote with the document's own fields. If the editor left the SEO title empty, it uses the page title. Fetch the document with `depth: 1`, so the social image has an address.
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+```vue title="pages/[slug].vue"
+<script setup lang="ts">
+import { resolveSeo, toNuxtSeoMeta } from "@dyrected/plugin-seo/meta";
+import { seoOptions } from "~/seo-options";
+
+const { data: doc } = await useFetch(`/api/pages/${useRoute().params.slug}`);
+useSeoMeta(toNuxtSeoMeta(resolveSeo(doc.value, seoOptions.collections.pages, seoOptions)));
+</script>
+```
+
+</Tab>
+<Tab value="Next.js">
+
+```ts title="app/[slug]/page.tsx"
+import { resolveSeo, toNextMetadata } from "@dyrected/plugin-seo/meta";
+import { seoOptions } from "@/lib/seo-options";
+import { server } from "@/lib/dyrected-server";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const { docs } = await server.collection("pages").find({ where: { slug: { equals: slug } }, limit: 1, depth: 1 });
+  return toNextMetadata(resolveSeo(docs[0]!, seoOptions.collections.pages, seoOptions));
+}
+```
+
+</Tab>
+</Tabs>
+
+</Step>
+<Step>
+
+### Add a sitemap and robots.txt
+
+`sitemapEntries` reads your collections as a visitor with no sign-in, so drafts and anything your access rules keep private stay out. A page marked "Hide from search engines" is left out too.
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+```ts title="server/routes/sitemap.xml.ts"
+import { buildSitemapXml, sitemapEntries } from "@dyrected/plugin-seo";
+import { server } from "../server-client";
+import { seoOptions } from "~/seo-options";
+
+export default defineEventHandler(async (event) => {
+  setHeader(event, "content-type", "application/xml");
+  return buildSitemapXml(await sitemapEntries(server, seoOptions));
+});
+```
+
+</Tab>
+<Tab value="Next.js">
+
+```ts title="app/sitemap.xml/route.ts"
+import { buildSitemapXml, sitemapEntries } from "@dyrected/plugin-seo";
+import { server } from "@/lib/dyrected-server";
+import { seoOptions } from "@/lib/seo-options";
+
+export async function GET() {
+  const xml = buildSitemapXml(await sitemapEntries(server, seoOptions));
+  return new Response(xml, { headers: { "content-type": "application/xml" } });
+}
+```
+
+</Tab>
+</Tabs>
+
+For `robots.txt`, use `buildRobotsTxt({ disallow: ["/admin"] }, "https://example.com/sitemap.xml")` the same way, with a `text/plain` content type. Set `blockAll: true` on a staging site to keep it out of search.
+
+</Step>
+</Steps>
+
+<Callout type="warn">
+The sitemap only lists pages that visitors can read. A collection needs a public read rule, for example `access: { read: "true" }`, or nothing from it appears. That is on purpose, so a private page never shows up in a sitemap.
+</Callout>
+
+## Options
+
+| Option | What it does |
+| --- | --- |
+| `siteUrl` | Your public site with no trailing slash. Required, and it must start with `http://` or `https://`. |
+| `siteName` | Added to page titles and shown on share cards. |
+| `titleTemplate` | How titles are written. `%s` is the page's title. Defaults to `%s \| <siteName>`. |
+| `collections` | A list of slugs, or an object with `path`, `titleField`, `descriptionField` and `imageField` for each. |
+| `mediaCollection` | The collection social images are picked from. Defaults to `media`. |
+| `robots` | `{ disallow, blockAll }` for `buildRobotsTxt`. |
+
+## What is not in the first version
+
+- **Generated social images.** Editors upload one. If they do not, the collection's `imageField` is used. Generating banners from the title needs an image renderer that cannot run everywhere Dyrected does, so it is left for later.
+- **Structured data (JSON-LD), redirects and per-language sitemaps.**
+- **Cloud.** It is not installable from the Cloud dashboard yet.

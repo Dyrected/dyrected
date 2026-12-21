@@ -4,6 +4,7 @@
   "pages": [
     "overview",
     "notifications",
+    "seo",
     "build-your-own",
     "__advanced-plugin-api",
     "__form-builder",
@@ -14,7 +15,6 @@
     "__redirects",
     "__search",
     "__sentry",
-    "__seo",
     "__stripe"
   ]
 }

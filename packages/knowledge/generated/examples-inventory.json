@@ -2135,6 +2135,55 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-1",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-2",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-3",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-4",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "vue",
+    "classification": "syntax-checked",
+    "validation": "Inventoried vue example"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-5",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-6",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-7",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/deployment-and-operations/production/building-without-a-db-connection#example-1",
     "page": "/deployment-and-operations/production/building-without-a-db-connection",
     "language": "bash",
