@@ -10,6 +10,20 @@ export interface SeoCollectionOptions {
   path?: string;
   /** The `slug` of the document that is your home page. It is served at `/` instead of at `path`, for example `"home"`. */
   homeSlug?: string;
+  /**
+   * What kind of page this is, for structured data. Use `"Article"`, `"BlogPosting"` or `"NewsArticle"` for
+   * written content and `"WebPage"` for everything else.
+   * @default "WebPage"
+   */
+  schema?: "WebPage" | "Article" | "BlogPosting" | "NewsArticle";
+  /** The field that names the author: text, or a related document with a `name`. Used for articles. */
+  authorField?: string;
+  /** The field with the publish date. Used for articles. @default "createdAt" */
+  publishedField?: string;
+  /** The field with the last change date. Used for articles. @default "updatedAt" */
+  modifiedField?: string;
+  /** Write a breadcrumb trail from the page's path. @default true */
+  breadcrumbs?: boolean;
   /** The field that holds the page title, used when the editor leaves the SEO title empty. @default "title" */
   titleField?: string;
   /** The field that holds a summary, used when the editor leaves the SEO description empty. */

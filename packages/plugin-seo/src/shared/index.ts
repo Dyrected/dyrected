@@ -5,3 +5,5 @@ export { buildSitemapXml, buildRobotsTxt, AI_CRAWLERS } from "./sitemap.js";
 export { createSeo } from "./create.js";
 export type { SeoCollection } from "./create.js";
 export { isIndexable } from "./env.js";
+export { buildJsonLd, jsonLdScript } from "./jsonld.js";
+export type { JsonLdNode } from "./jsonld.js";

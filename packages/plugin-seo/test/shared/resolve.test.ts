@@ -211,3 +211,60 @@ describe("site settings", () => {
     expect(seo.robotsTxt()).toContain("Sitemap: https://example.com/sitemap.xml");
   });
 });
+
+describe("structured data", () => {
+  const seo = createSeo({
+    siteUrl: "https://example.com",
+    siteName: "Acme",
+    indexable: true,
+    collections: { pages: { homeSlug: "home" }, posts: { path: "/blog/{slug}", schema: "BlogPosting", authorField: "author", descriptionField: "excerpt" } },
+  });
+  const settings = { organization: { name: "Acme Inc", logo: { url: "/logo.png" }, sameAs: [{ url: "https://x.com/acme" }, { url: "" }] } };
+  const post = { title: "Hello", slug: "hello", excerpt: "A post", author: { name: "Ada" }, createdAt: "2026-01-02T03:04:05Z", updatedAt: "2026-02-03T00:00:00Z", seo: { image: "/hero.png" } };
+
+  it("writes the organisation and website only on the home page", () => {
+    const home = seo.jsonLd("pages", { title: "Home", slug: "home" }, { settings });
+    expect(home.map((n) => n["@type"])).toEqual(["Organization", "WebSite", "WebPage"]);
+    expect(home[0]).toMatchObject({ "@id": "https://example.com/#organization", name: "Acme Inc", logo: "https://example.com/logo.png", sameAs: ["https://x.com/acme"] });
+    expect(home[1]).toMatchObject({ publisher: { "@id": "https://example.com/#organization" } });
+    expect(seo.jsonLd("pages", { title: "About", slug: "about" }).map((n) => n["@type"])).toEqual(["WebPage", "BreadcrumbList"]);
+  });
+
+  it("describes an article with its author, dates, image and publisher", () => {
+    const [article, crumbs] = seo.jsonLd("posts", post, { settings });
+    expect(article).toMatchObject({
+      "@type": "BlogPosting",
+      headline: "Hello",
+      description: "A post",
+      image: ["https://example.com/hero.png"],
+      datePublished: "2026-01-02T03:04:05.000Z",
+      dateModified: "2026-02-03T00:00:00.000Z",
+      author: { "@type": "Person", name: "Ada" },
+      publisher: { "@id": "https://example.com/#organization" },
+      mainEntityOfPage: { "@type": "WebPage", "@id": "https://example.com/blog/hello" },
+    });
+    expect(crumbs).toEqual({
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://example.com/" },
+        { "@type": "ListItem", position: 2, name: "Blog", item: "https://example.com/blog" },
+        { "@type": "ListItem", position: 3, name: "Hello", item: "https://example.com/blog/hello" },
+      ],
+    });
+  });
+
+  it("leaves out what it does not know, and breadcrumbs when switched off", () => {
+    const bare = createSeo({ siteUrl: "https://example.com", indexable: true, collections: { posts: { path: "/blog/{slug}", schema: "Article", breadcrumbs: false } } });
+    const nodes = bare.jsonLd("posts", { title: "Hello", slug: "hello" });
+    expect(nodes).toHaveLength(1);
+    expect(Object.keys(nodes[0]!)).not.toEqual(expect.arrayContaining(["author", "datePublished", "publisher", "image"]));
+  });
+
+  it("makes script text that cannot close the script tag", () => {
+    const text = seo.jsonLdScript("posts", { ...post, title: "</script><script>alert(1)</script>" });
+    expect(text).not.toContain("</script>");
+    expect(text).toContain("\\u003c/script>");
+    expect(JSON.parse(text)["@graph"][0].headline).toBe("</script><script>alert(1)</script>");
+    expect(JSON.parse(text)["@context"]).toBe("https://schema.org");
+  });
+});

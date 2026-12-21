@@ -1,5 +1,6 @@
 import { toNextMetadata, toNuxtSeoMeta } from "./adapters.js";
 import { isIndexable } from "./env.js";
+import { buildJsonLd, jsonLdScript } from "./jsonld.js";
 import { absoluteUrl, collectionSettings, resolveSeo } from "./resolve.js";
 import { buildRobotsTxt } from "./sitemap.js";
 import type { ResolvedSeo, RobotsOptions, SeoContext, SeoOptions, SeoSettings } from "./types.js";
@@ -47,6 +48,15 @@ export function createSeo<const TOptions extends SeoOptions>(options: TOptions) 
     next: (collection: SeoCollection<TOptions>, doc?: object | null, context?: SeoContext) => toNextMetadata(resolve(collection, doc, context)),
     /** What to give Nuxt's `useSeoMeta`. */
     nuxt: (collection: SeoCollection<TOptions>, doc?: object | null, context?: SeoContext) => toNuxtSeoMeta(resolve(collection, doc, context)),
+    /** Structured data for the page, as schema.org nodes, to build your own script from. */
+    jsonLd: (collection: SeoCollection<TOptions>, doc?: object | null, context?: SeoContext) =>
+      buildJsonLd(doc ?? {}, lookup(collection), options, resolve(collection, doc, context), context?.settings),
+    /**
+     * The text for a `<script type="application/ld+json">` tag. In Next.js:
+     * `<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: seo.jsonLdScript("posts", doc) }} />`.
+     */
+    jsonLdScript: (collection: SeoCollection<TOptions>, doc?: object | null, context?: SeoContext) =>
+      jsonLdScript(buildJsonLd(doc ?? {}, lookup(collection), options, resolve(collection, doc, context), context?.settings)),
     /**
      * Put this in your Next.js root layout's `metadata`, so relative image and canonical addresses resolve
      * against your site: `export const metadata = { ...seo.base, … }`.
