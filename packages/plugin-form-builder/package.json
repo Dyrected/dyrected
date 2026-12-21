@@ -41,7 +41,8 @@
     "plugin": true,
     "pluginApi": 1,
     "export": "formBuilderPlugin",
-    "core": "^2.32.0"
+    "core": "^2.33.0",
+    "cloud": "compatible"
   },
   "scripts": {
     "build": "tsup",
