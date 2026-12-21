@@ -1,7 +1,7 @@
 # Admin Component Registry & Framework Bridge Specification
 
 **Document Version:** 0.2.0 (Draft)
-**Status:** Implemented, apart from the documentation pages. See [Implementation Status](#12-implementation-status).
+**Status:** Shipped (core, admin, react, vue, nuxt, CLI, docs). See [Implementation Status](#12-implementation-status).
 **Scope:** `@dyrected/core`, `@dyrected/admin`, `@dyrected/react`, `@dyrected/vue`, `@dyrected/nuxt`, CLI type generation
 **Part of:** Custom Admin Surfaces (1 of 4)
 
@@ -222,7 +222,7 @@ Audited against the codebase on 2026-10-15.
 | 7 | Error boundary around slot components | **Done** | `AdminComponentErrorBoundary` renders error card with retry button |
 | 7 | Errors inside a bridged Vue island reach the boundary | **Done** | `onErrorCaptured` in the island forwards to React, which rethrows during render |
 | 6 | Referenced-key scan shared by CLI and admin | **Done** | `collectReferencedComponentKeys` in `packages/core/src/utils/component-keys.ts` |
-| 9 | Docs pages and `admin.vue` migration note | **Not started** | Needs the `apps/docs` human-verified flow; tracked separately |
+| 9 | Docs pages and `admin.vue` migration note | **Done** | Documented in `apps/docs/content/docs/editor-experience/custom-components/{overview,admin-components}.mdx` and `deployment-and-operations/cloud/custom-components.mdx` |
 | 7 | Unresolved key warning & placeholder | **Done** | Dev-only placeholder and deduplicated warning in `admin-component-slot.tsx` and `field-renderer.tsx` |
 | 7 | `component-unresolved` `ConfigDiagnostic` | **Dropped** | `ConfigDiagnostic` is a server-side, config-time channel (`declarative-hooks.ts`) with a fixed `source` union. The registry only exists in the host's admin bundle, so the server cannot detect an unregistered key. Decision: rely on the placeholder, the dev warning and compile-time typed keys (§6) |
 | 7 | Unused-registration warning | **Done** | `findUnusedComponentKeys` in `packages/admin/src/lib/unused-components.ts`, run from `DyrectedProvider`. Development only, once per key, silenced with `warnUnusedComponents={false}` |

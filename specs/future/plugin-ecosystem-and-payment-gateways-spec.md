@@ -46,12 +46,15 @@ To build a thriving ecosystem where developers and community members can contrib
 
 ### 2.1 Payment Plugins: Paystack & Stripe (`@dyrected/plugin-paystack`, `@dyrected/plugin-stripe`)
 
-Enables e-commerce, invoice payments, ticket sales, and subscriptions with zero custom backend coding.
+Built for the **everyday admin** (store owners, agency managers, event organizers, and support staff) rather than as thin SDK wrappers for developers — turning Dyrected into a workspace where teams can collect payments, verify pending charges, issue refunds, create payment links, and monitor webhook health without touching code or juggling dashboards.
+
+For the full `@dyrected/plugin-paystack` architecture, Admin UI flows, schemas, and `pluginApi: 1` contract, see [paystack-plugin-spec.md](./paystack-plugin-spec.md).
 
 * **Key Capabilities:**
+  - **Everyday-Admin Operations UI:** Payments overview by currency, Test vs. Live mode banner, webhook delivery log, and one-click **Verify with Paystack**, **Issue Refund** (full/partial), and **Create Payment Link** actions directly on linked records.
   - **Checkout Session Generator:** Create one-time payment links and recurring subscription checkouts.
-  - **Built-in Webhook Listener:** Automatically verifies webhook signatures (`/api/plugins/paystack/webhook`), updates payment records, and triggers events (e.g. mark invoice as *Paid*, or confirm wedding ticket).
-  - **Payment Block Component:** A ready-to-use frontend Block component (`<PaystackButton amount={...} />` / `<StripeCheckout />`) that can be dropped into dynamic page blocks.
+  - **Built-in Webhook Listener:** Automatically verifies webhook signatures (`/api/webhooks/paystack/webhook`), updates payment records idempotently, and triggers events (e.g. mark invoice as *Paid*, or confirm wedding ticket).
+  - **Payment Block Component:** A ready-to-use frontend Block component (`<PaystackButton />` / `<StripeCheckout />`) that editors can drop into dynamic page blocks.
   - **Currency Support:** Full international support including NGN, USD, GBP, EUR, KES, GHS, ZAR.
 
 ### 2.2 Visual Form Builder & Form Block (`@dyrected/plugin-form-builder`)
