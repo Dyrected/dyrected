@@ -1,38 +1,69 @@
-<script setup>
+<script setup lang="ts">
+import { FormBlock } from '@dyrected/plugin-form-builder/vue'
+import { loadForm, type PublicForm } from '@dyrected/plugin-form-builder/client'
+
 useHead({
   title: 'Contact — SnackTrack Pro',
   meta: [{ name: 'description', content: 'Talk to our Sales team, Support desk, or dedicated Snack Concierge.' }],
 })
 
-const form = ref({
-  name: '',
-  company: '',
-  drawers: '',
-  message: '',
-})
-
-const errors = ref({})
-const submitted = ref(false)
-const submitting = ref(false)
-
-function validate() {
-  const e = {}
-  if (!form.value.name.trim()) e.name = 'Name is required.'
-  if (!form.value.company.trim()) e.company = 'Company is required.'
-  if (!form.value.drawers) {
-    e.drawers = 'Please select an option.'
-  }
-  if (!form.value.message.trim()) e.message = 'Message is required.'
-  errors.value = e
-  return Object.keys(e).length === 0
+const fallbackForm: PublicForm = {
+  slug: 'contact-us',
+  name: 'Request a Snack Demo',
+  submitLabel: 'Request Snack Demo',
+  successMessage: 'Request received. A member of our Snack Intelligence team will contact you within 1 business day.',
+  fields: [
+    { name: 'name', label: 'Full Name', type: 'text', required: true, placeholder: 'Rebecca Holtsworth' },
+    { name: 'company', label: 'Company Name', type: 'text', required: true, placeholder: 'Meridian Consulting Group' },
+    {
+      name: 'drawers',
+      label: 'Number of Snack Drawers',
+      type: 'select',
+      required: true,
+      placeholder: 'Select drawer count',
+      options: [
+        { value: '1', label: '1 drawer (just getting started)' },
+        { value: '2-5', label: '2–5 drawers (growing team)' },
+        { value: '6-10', label: '6–10 drawers (mid-market)' },
+        { value: '11-50', label: '11–50 drawers (enterprise)' },
+        { value: '50+', label: '50+ drawers (we have a problem)' },
+      ],
+    },
+    {
+      name: 'message',
+      label: 'Tell us about your snack situation',
+      type: 'text',
+      multiline: true,
+      required: true,
+      placeholder: "We're a 400-person consulting firm with 12 floors of unmanaged snack drawers.",
+    },
+  ],
 }
 
-async function handleSubmit() {
-  if (!validate()) return
-  submitting.value = true
-  await new Promise(r => setTimeout(r, 1200))
-  submitted.value = true
-  submitting.value = false
+const form = ref<PublicForm>(fallbackForm)
+const runtimeConfig = useRuntimeConfig()
+
+onMounted(async () => {
+  try {
+    const apiBase = (runtimeConfig.public?.dyrected as { baseUrl?: string } | undefined)?.baseUrl || '/dyrected'
+    const loaded = await loadForm('contact-us', { apiBase })
+    if (loaded) form.value = loaded
+  } catch {
+    // Keep the fallback definition when the API is not seeded yet.
+  }
+})
+
+const formClassNames = {
+  form: 'space-y-5',
+  field: 'space-y-1.5',
+  label: 'block text-muted-foreground text-sm font-medium',
+  input: 'w-full bg-muted border border-border rounded-lg px-4 py-3 text-foreground text-sm placeholder-muted-foreground focus:outline-none focus:border-intelligence/50 transition-colors',
+  textarea: 'w-full bg-muted border border-border rounded-lg px-4 py-3 text-foreground text-sm placeholder-muted-foreground focus:outline-none focus:border-intelligence/50 transition-colors resize-none min-h-28',
+  select: 'w-full bg-muted border border-border rounded-lg px-4 py-3 text-foreground text-sm focus:outline-none focus:border-intelligence/50 transition-colors',
+  error: 'mt-1 text-red-400 text-xs',
+  formError: 'text-red-400 text-xs font-medium',
+  submit: 'w-full py-3.5 bg-primary text-primary-foreground font-black rounded hover:bg-primary/90 transition-colors text-sm disabled:opacity-60 disabled:cursor-not-allowed',
+  success: 'text-center py-10 text-muted-foreground text-sm',
 }
 
 const contacts = [
@@ -89,93 +120,15 @@ const offices = [
     <!-- Form + contact options -->
     <section class="py-4 px-6 pb-20">
       <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12">
-
-        <!-- Contact form -->
+        <!-- Contact form powered by @dyrected/plugin-form-builder -->
         <div class="bg-card border border-border rounded-xl p-8">
           <h2 class="text-foreground font-black text-xl mb-6">Request a Snack Demo</h2>
-
-          <div v-if="submitted" class="text-center py-10">
-            <div class="w-16 h-16 bg-intelligence/10 border border-intelligence/30 rounded-full flex items-center justify-center mx-auto mb-5">
-              <svg class="w-8 h-8 text-intelligence" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <h3 class="text-foreground font-bold text-lg mb-2">Request received.</h3>
-            <p class="text-muted-foreground text-sm">A member of our Snack Intelligence team will contact you within 1 business day to schedule your personalized demo and complimentary snack audit.</p>
-          </div>
-
-          <form v-else class="space-y-5" @submit.prevent="handleSubmit">
-            <div>
-              <label class="block text-muted-foreground text-sm font-medium mb-1.5" for="name">Full Name</label>
-              <input
-                id="name"
-                v-model="form.name"
-                type="text"
-                placeholder="Rebecca Holtsworth"
-                class="w-full bg-muted border rounded-lg px-4 py-3 text-foreground text-sm placeholder-muted-foreground focus:outline-none focus:border-intelligence/50 transition-colors"
-                :class="errors.name ? 'border-red-500/60' : 'border-border'"
-              />
-              <p v-if="errors.name" class="mt-1 text-red-400 text-xs">{{ errors.name }}</p>
-            </div>
-
-            <div>
-              <label class="block text-muted-foreground text-sm font-medium mb-1.5" for="company">Company Name</label>
-              <input
-                id="company"
-                v-model="form.company"
-                type="text"
-                placeholder="Meridian Consulting Group"
-                class="w-full bg-muted border rounded-lg px-4 py-3 text-foreground text-sm placeholder-muted-foreground focus:outline-none focus:border-intelligence/50 transition-colors"
-                :class="errors.company ? 'border-red-500/60' : 'border-border'"
-              />
-              <p v-if="errors.company" class="mt-1 text-red-400 text-xs">{{ errors.company }}</p>
-            </div>
-
-            <div>
-              <label class="block text-muted-foreground text-sm font-medium mb-1.5" for="drawers">Number of Snack Drawers</label>
-              <select
-                id="drawers"
-                v-model="form.drawers"
-                class="w-full bg-muted border rounded-lg px-4 py-3 text-foreground text-sm focus:outline-none focus:border-intelligence/50 transition-colors appearance-none"
-                :class="errors.drawers ? 'border-red-500/60' : 'border-border'"
-              >
-                <option value="" disabled class="text-muted-foreground">Select drawer count</option>
-                <option value="1">1 drawer (just getting started)</option>
-                <option value="2-5">2–5 drawers (growing team)</option>
-                <option value="6-10">6–10 drawers (mid-market)</option>
-                <option value="11-50">11–50 drawers (enterprise)</option>
-                <option value="50+">50+ drawers (we have a problem)</option>
-              </select>
-              <p v-if="errors.drawers" class="mt-1 text-red-400 text-xs">{{ errors.drawers }}</p>
-            </div>
-
-            <div>
-              <label class="block text-muted-foreground text-sm font-medium mb-1.5" for="message">Tell us about your snack situation</label>
-              <textarea
-                id="message"
-                v-model="form.message"
-                rows="4"
-                placeholder="We're a 400-person consulting firm with 12 floors of unmanaged snack drawers. Things have gotten out of hand."
-                class="w-full bg-muted border rounded-lg px-4 py-3 text-foreground text-sm placeholder-muted-foreground focus:outline-none focus:border-intelligence/50 transition-colors resize-none"
-                :class="errors.message ? 'border-red-500/60' : 'border-border'"
-              />
-              <p v-if="errors.message" class="mt-1 text-red-400 text-xs">{{ errors.message }}</p>
-            </div>
-
-            <button
-              type="submit"
-              class="w-full py-3.5 bg-primary text-primary-foreground font-black rounded hover:bg-primary/90 transition-colors text-sm disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              :disabled="submitting"
-            >
-              <svg v-if="submitting" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
-              {{ submitting ? 'Sending...' : 'Request Snack Demo' }}
-            </button>
-
-            <p class="text-muted-foreground text-xs text-center">By submitting, you agree to receive snack-related communications. You can unsubscribe at any time by emailing unsubscribe@snacktrack.pro.</p>
-          </form>
+          <FormBlock
+            :form="form"
+            submit-url="/api/forms/submit"
+            :class-names="formClassNames"
+          />
+          <p class="mt-5 text-muted-foreground text-xs text-center">By submitting, you agree to receive snack-related communications. You can unsubscribe at any time by emailing unsubscribe@snacktrack.pro.</p>
         </div>
 
         <!-- Contact option cards -->

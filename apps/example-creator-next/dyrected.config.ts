@@ -31,6 +31,7 @@ import {
 } from "@dyrected/core";
 import type { Block, CollectionConfig, Field } from "@dyrected/core";
 import { postgresAdapter } from "@dyrected/db-postgres";
+import { formBuilderPlugin } from "@dyrected/plugin-form-builder";
 import { notificationsPlugin } from "@dyrected/plugin-notifications";
 import { seoPlugin } from "@dyrected/plugin-seo";
 import { seoOptions } from "./seo-options";
@@ -473,9 +474,9 @@ const Media = defineCollection({
   ],
   access: {
     read: publicRead,
-    create: staffWrite,
+    create: `${staffWrite} || (user != null && user.service == 'form-builder/submit')`,
     update: staffWrite,
-    delete: adminOnly,
+    delete: `${adminOnly} || (user != null && user.service == 'form-builder/submit')`,
   },
 });
 
@@ -1899,6 +1900,8 @@ export default defineConfig({
   // Queues messages in an Outbox and sends them from a scheduled task. A webhook needs no provider
   // account, so it is the easiest channel to try: point it at any URL that accepts a POST.
   plugins: [
+    // Registers forms before notifications so rules can watch `form-builder_submissions`.
+    formBuilderPlugin(),
     // Adds SEO and social fields to pages, with a live Google, X and LinkedIn preview in the editor.
     seoPlugin(seoOptions),
     notificationsPlugin({

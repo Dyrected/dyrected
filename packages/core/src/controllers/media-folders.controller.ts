@@ -1,5 +1,8 @@
 import type { Context } from "hono";
 import type { DyrectedContext } from "../app.js";
+import { CollectionService, type RequestScope } from "../services/collection.service.js";
+import { ServiceError } from "../services/errors.js";
+import { toHookRequestContext } from "../utils/access-control.js";
 
 export class MediaFolderController {
   private collection: string;
@@ -8,178 +11,43 @@ export class MediaFolderController {
     this.collection = collection;
   }
 
-  async list(c: Context<DyrectedContext>) {
+  /** Runs one folder operation for this controller's collection and answers with its result or its refusal. */
+  private async run(c: Context<DyrectedContext>, status: 200 | 201, work: (service: CollectionService, scope: RequestScope) => Promise<unknown>) {
     const config = c.get("config");
-    const db = config.db;
-
-    if (!db) {
-      return c.json({ message: "Database not configured" }, 500);
-    }
-
+    if (!config.db) return c.json({ message: "Database not configured" }, 500);
+    // Folders belong to the upload collection, but the collection only has to exist for its access rules.
+    const collection = config.collections.find((col) => col.slug === this.collection) ?? { slug: this.collection, fields: [] };
+    const scope: RequestScope = { config, user: c.get("user"), req: toHookRequestContext(c.req), hookReq: c.req, projectId: c.get("siteId") };
     try {
-      const result = await db.find({
-        collection: "_media_folders",
-        where: {
-          collection: { equals: this.collection },
-        },
-        limit: 1000,
-        sort: "name",
-      });
-
-      return c.json(result);
-    } catch {
-      // If table doesn't exist yet, return standard empty paginated result
-      return c.json({
-        docs: [],
-        total: 0,
-        limit: 1000,
-        page: 1,
-        totalPages: 1,
-        hasNextPage: false,
-        hasPrevPage: false,
-      });
+      return c.json((await work(new CollectionService(collection as any), scope)) as any, status);
+    } catch (error) {
+      if (error instanceof ServiceError) return c.json(error.body, error.statusCode as any);
+      throw error;
     }
+  }
+
+  list(c: Context<DyrectedContext>) {
+    return this.run(c, 200, (service, scope) => service.listFolders(scope));
   }
 
   async create(c: Context<DyrectedContext>) {
-    const config = c.get("config");
-    const db = config.db;
-
-    if (!db) {
-      return c.json({ message: "Database not configured" }, 500);
-    }
-
     const body = await c.req.json().catch(() => ({}));
-    const name = String(body.name || "").trim();
-    const parentId = body.parentId ? String(body.parentId) : null;
-    const color = body.color ? String(body.color) : null;
-
-    if (!name) {
-      return c.json({ message: "Folder name is required" }, 400);
-    }
-
-    const slug = name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-
-    let path = `/${slug}`;
-    if (parentId) {
-      try {
-        const parent = await db.findOne({
-          collection: "_media_folders",
-          id: parentId,
-        });
-        if (parent && parent.path) {
-          path = `${parent.path}/${slug}`;
-        }
-      } catch {
-        // Fallback to top-level path
-      }
-    }
-
-    const now = new Date().toISOString();
-    const folderData = {
-      name,
-      slug,
-      collection: this.collection,
-      parentId,
-      path,
-      color,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    const doc = await db.create({
-      collection: "_media_folders",
-      data: folderData,
-    });
-
-    return c.json(doc, 201);
+    return this.run(c, 201, (service, scope) => service.createFolder({ name: body.name, parentId: body.parentId, color: body.color }, scope));
   }
 
   async update(c: Context<DyrectedContext>) {
-    const config = c.get("config");
-    const db = config.db;
     const id = c.req.param("id");
-
-    if (!db) {
-      return c.json({ message: "Database not configured" }, 500);
-    }
-
-    if (!id) {
-      return c.json({ message: "Folder ID is required" }, 400);
-    }
-
+    if (!id) return c.json({ message: "Folder ID is required" }, 400);
     const body = await c.req.json().catch(() => ({}));
-    const existing = await db.findOne({
-      collection: "_media_folders",
-      id,
-    });
-
-    if (!existing) {
-      return c.json({ message: "Folder not found" }, 404);
-    }
-
-    const updateData: Record<string, unknown> = {
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (body.name !== undefined) {
-      const name = String(body.name).trim();
-      if (!name) return c.json({ message: "Folder name cannot be empty" }, 400);
-      updateData.name = name;
-      updateData.slug = name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "");
-    }
-
-    if (body.color !== undefined) {
-      updateData.color = body.color || null;
-    }
-
-    if (body.parentId !== undefined) {
-      updateData.parentId = body.parentId || null;
-    }
-
-    const updated = await db.update({
-      collection: "_media_folders",
-      id,
-      data: updateData,
-    });
-
-    return c.json(updated);
+    return this.run(c, 200, (service, scope) => service.updateFolder({ id, name: body.name, color: body.color, parentId: body.parentId }, scope));
   }
 
   async delete(c: Context<DyrectedContext>) {
-    const config = c.get("config");
-    const db = config.db;
     const id = c.req.param("id");
-
-    if (!db) {
-      return c.json({ message: "Database not configured" }, 500);
-    }
-
-    if (!id) {
-      return c.json({ message: "Folder ID is required" }, 400);
-    }
-
-    const existing = await db.findOne({
-      collection: "_media_folders",
-      id,
+    if (!id) return c.json({ message: "Folder ID is required" }, 400);
+    return this.run(c, 200, async (service, scope) => {
+      await service.deleteFolder(id, scope);
+      return { success: true, id };
     });
-
-    if (!existing) {
-      return c.json({ message: "Folder not found" }, 404);
-    }
-
-    // Delete the folder
-    await db.delete({
-      collection: "_media_folders",
-      id,
-    });
-
-    return c.json({ success: true, id });
   }
 }

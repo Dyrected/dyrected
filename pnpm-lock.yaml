@@ -107,6 +107,9 @@ importers:
       '@dyrected/next':
         specifier: workspace:*
         version: link:../../packages/next
+      '@dyrected/plugin-form-builder':
+        specifier: workspace:*
+        version: link:../../packages/plugin-form-builder
       '@dyrected/plugin-notifications':
         specifier: workspace:*
         version: link:../../packages/plugin-notifications
@@ -192,6 +195,9 @@ importers:
       '@dyrected/nuxt':
         specifier: workspace:^
         version: link:../../packages/nuxt
+      '@dyrected/plugin-form-builder':
+        specifier: workspace:^
+        version: link:../../packages/plugin-form-builder
       '@dyrected/plugin-notifications':
         specifier: workspace:^
         version: link:../../packages/plugin-notifications
@@ -863,6 +869,42 @@ importers:
       nuxt:
         specifier: ^3.11.2
         version: 3.21.8(@vue/compiler-sfc@3.5.39)(esbuild@0.27.7)(rollup@3.30.0)(typescript@5.9.3)(vite@8.1.3)
+      vitest:
+        specifier: ^1.6.1
+        version: 1.6.1(jsdom@24.1.3)
+      vue:
+        specifier: ^3.5.34
+        version: 3.5.39(typescript@5.9.3)
+
+  packages/plugin-form-builder:
+    devDependencies:
+      '@dyrected/core':
+        specifier: workspace:*
+        version: link:../core
+      '@dyrected/react':
+        specifier: workspace:*
+        version: link:../react
+      '@testing-library/react':
+        specifier: ^15.0.0
+        version: 15.0.7(@types/react@19.2.17)(react-dom@19.2.7)(react@19.2.7)
+      '@types/react':
+        specifier: ^19.2.14
+        version: 19.2.17
+      jsdom:
+        specifier: ^24.0.0
+        version: 24.1.3
+      react:
+        specifier: ^19.2.5
+        version: 19.2.7
+      react-dom:
+        specifier: ^19.2.5
+        version: 19.2.7(react@19.2.7)
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(jiti@1.21.7)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.4.5
+        version: 5.9.3
       vitest:
         specifier: ^1.6.1
         version: 1.6.1(jsdom@24.1.3)

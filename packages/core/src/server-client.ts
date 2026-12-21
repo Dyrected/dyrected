@@ -1,5 +1,6 @@
 import { HonoRequest } from "hono/request";
-import { CollectionService, type FindArgs, type RequestScope } from "./services/collection.service.js";
+import type { AggregateInput, AggregateResult } from "./types/aggregate.js";
+import { CollectionService, type DeleteManyResult, type RestoreManyResult, type TrashEntry, type FindArgs, type RequestScope, type UploadableFile } from "./services/collection.service.js";
 import { ServiceError } from "./services/errors.js";
 import { GlobalService } from "./services/global.service.js";
 import type {
@@ -23,7 +24,7 @@ import { isSiteAuthorized, resolveProjectId } from "./utils/tenant.js";
 import { registerServerClientFactory } from "./plugins/server-client-registry.js";
 
 export { ServiceError } from "./services/errors.js";
-export type { DeleteResult, FindArgs } from "./services/collection.service.js";
+export type { DeleteManyResult, DeleteResult, FindArgs, RestoreManyResult, TrashEntry, UploadableFile } from "./services/collection.service.js";
 
 export interface ServerClientOptions {
   /**
@@ -128,16 +129,103 @@ export type SchemaOf<TConfig extends ServerConfigInput> = {
   };
 };
 
+/** The trash of one collection: documents deleted while the trash was on. */
+export interface ServerTrash<TDoc extends object> {
+  /** Deleted documents, newest first. Entries the caller may not delete are left out. 50 per page, at most 100. */
+  list(args?: { limit?: number; page?: number; sort?: string; search?: string }, options?: ServerCallOptions): Promise<PaginatedResult<TrashEntry & { snapshot: TDoc }>>;
+  /** One deleted document, by its id or its trash id. Throws a 404 when it is not in the trash. */
+  get(id: string, options?: ServerCallOptions): Promise<TrashEntry & { snapshot: TDoc }>;
+  /**
+   * Puts a deleted document back with its old id. `overrides` change fields on the way. Throws a 409 whose
+   * `body.conflicts` lists the fields that clash when the id or a unique value is taken again.
+   */
+  restore(id: string, args?: { overrides?: Partial<TDoc> }, options?: ServerCallOptions): Promise<TDoc>;
+  /** Restores several, each as {@link restore} would. One that cannot be restored is listed in `failed`. */
+  restoreMany(ids: readonly string[], options?: ServerCallOptions): Promise<RestoreManyResult>;
+  /** Changes when a deleted document is removed for good. `null` keeps it until someone removes it. */
+  keep(id: string, args: { purgeAt: number | string | null }, options?: ServerCallOptions): Promise<{ purgeAt: number | null }>;
+  /** Removes one deleted document for good, with its stored files. */
+  purge(id: string, options?: ServerCallOptions): Promise<void>;
+  /** Removes every deleted document the caller may delete, and returns how many went. */
+  empty(options?: ServerCallOptions): Promise<{ purged: number }>;
+}
+
+/** A folder in an upload collection's library. */
+export interface MediaFolder {
+  id: string;
+  name: string;
+  slug: string;
+  /** The upload collection it belongs to. */
+  collection: string;
+  parentId: string | null;
+  /** Where it sits, for example `/clients/acme`. */
+  path: string;
+  color: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The folders of an upload collection. Each call needs the matching access (`read`, `create`, `update`, `delete`) on that collection. */
+export interface ServerFolders {
+  list(options?: ServerCallOptions): Promise<PaginatedResult<MediaFolder>>;
+  create(args: { name: string; parentId?: string | null; color?: string | null }, options?: ServerCallOptions): Promise<MediaFolder>;
+  update(id: string, args: { name?: string; parentId?: string | null; color?: string | null }, options?: ServerCallOptions): Promise<MediaFolder>;
+  /** Removes the folder. Files in it stay in the library. */
+  delete(id: string, options?: ServerCallOptions): Promise<void>;
+}
+
 export interface ServerCollection<TDoc extends object> {
+  /** Folders of this upload collection. See {@link ServerFolders}. */
+  readonly folders: ServerFolders;
+  /**
+   * Moves a document along one of its workflow's transitions, for a collection with `workflow`. The transition's own
+   * access rule, guards and hooks decide whether it is allowed. Pass `expectedRevision` to refuse the move if someone
+   * else changed the document in the meantime.
+   */
+  transition(id: string, transition: string, args?: { expectedRevision?: number; comment?: string; input?: Record<string, unknown> }, options?: ServerCallOptions): Promise<TDoc>;
+  /** The recorded transitions of one document, newest first. Needs read access to the document. */
+  workflowHistory(id: string, args?: { limit?: number }, options?: ServerCallOptions): Promise<PaginatedResult>;
+  /** Who changed what, for a collection with `audit` on. Newest first, 50 per page, at most 100. */
+  audit(args?: { limit?: number; page?: number; sort?: string; where?: Record<string, unknown> }, options?: ServerCallOptions): Promise<PaginatedResult>;
+  /** Deleted documents of this collection. See {@link ServerTrash}. */
+  readonly trash: ServerTrash<TDoc>;
   /** Lists documents. Returns 10 per page with relationships filled one level deep unless told otherwise. */
   find(args?: FindArgs, options?: ServerCallOptions): Promise<PaginatedResult<TDoc>>;
   /** Reads one document. Throws a 404 `ServiceError` when it does not exist. */
   findOne(id: string, args?: { depth?: number }, options?: ServerCallOptions): Promise<TDoc>;
   create(data: Partial<TDoc>, options?: ServerCallOptions): Promise<TDoc>;
+  /**
+   * Stores a file and creates its document, for a collection with `upload` set. `data` holds the other fields of the
+   * document, such as `alt`. The file is checked against the collection's `upload` limits and access rules before it
+   * is stored, and it is removed again if the document cannot be created.
+   *
+   * @example
+   * const file = new File([bytes], "cv.pdf", { type: "application/pdf" });
+   * const media = await server.collection("media").upload(file, { alt: "Applicant CV" }, { user });
+   */
+  upload(file: UploadableFile, data?: Partial<TDoc>, options?: ServerCallOptions): Promise<TDoc>;
   /** Changes the fields given and leaves the rest. Passwords are ignored here. */
   update(id: string, data: Partial<TDoc>, options?: ServerCallOptions): Promise<TDoc>;
   /** Moves the document to the trash, or removes it when `permanent` is set or trash is off. */
   delete(id: string, args?: { permanent?: boolean }, options?: ServerCallOptions): Promise<void>;
+  /**
+   * Swaps the file of an existing upload document, keeping its id and other fields. The old files are removed once the
+   * new ones are stored. Needs update access.
+   */
+  replaceFile(id: string, file: UploadableFile, options?: ServerCallOptions): Promise<TDoc>;
+  /**
+   * Computes counts, sums, averages, minimums and maximums without returning documents. Only documents the caller may
+   * read are counted.
+   *
+   * @example
+   * const { revenue, orders } = await server.collection("orders").aggregate({ revenue: { sum: "amount", where: { status: { equals: "paid" } } }, orders: { count: "*" } });
+   */
+  aggregate(aggregates: AggregateInput, args?: { groupBy?: string }, options?: ServerCallOptions): Promise<AggregateResult>;
+  /**
+   * Deletes several documents, each one exactly as {@link delete} would. A document that cannot be deleted (missing,
+   * or refused by access rules or a hook) is listed in `failed` and the rest carry on.
+   */
+  deleteMany(ids: readonly string[], args?: { permanent?: boolean }, options?: ServerCallOptions): Promise<DeleteManyResult>;
 }
 
 export interface ServerGlobal<TDoc extends object> {
@@ -283,40 +371,150 @@ export function createServerClient(rawConfig: ServerConfigInput, clientOptions: 
     return { service: new GlobalService(global), scope };
   };
 
-  return {
-    collection: (slug: string): ServerCollection<any> => ({
-      async find(args = {}, options = {}) {
-        const { service, scope } = await resolveCollection(slug, options, "GET");
-        return service.find(args, scope, { seedEmpty: (rows) => service.seed(rows, scope) });
-      },
-      async findOne(id, args = {}, options = {}) {
-        const { service, scope } = await resolveCollection(slug, options, "GET");
-        return service.findOne({ id, depth: args.depth }, scope);
-      },
-      async create(data, options = {}) {
-        const { service, scope } = await resolveCollection(slug, options, "POST");
-        return service.create(data as Record<string, unknown>, scope);
-      },
-      async update(id, data, options = {}) {
-        const { service, scope } = await resolveCollection(slug, options, "PATCH", id);
-        return service.update({ id, data: data as Record<string, unknown> }, scope);
-      },
-      async delete(id, args = {}, options = {}) {
-        const { service, scope } = await resolveCollection(slug, options, "DELETE", id);
-        await service.delete({ id, permanent: args.permanent }, scope);
-      },
-    }),
-    global: (slug: string): ServerGlobal<any> => ({
-      async get(args = {}, options = {}) {
-        const { service, scope } = await resolveGlobal(slug, options, "GET");
-        return service.get(args, scope, { seedEmpty: (data) => service.seed(data, scope) });
-      },
-      async update(data, options = {}) {
-        const { service, scope } = await resolveGlobal(slug, options, "PATCH");
-        return service.update({ data: data as Record<string, unknown> }, scope);
-      },
-    }),
+  const build = (binding: ServerClientBinding = {}): ServerClient<any> => {
+    /** Applies who the client acts as, and reports a skipped access check, before a call runs. */
+    const bind = (options: ServerCallOptions = {}): ServerCallOptions => {
+      if (options.overrideAccess) binding.onElevated?.();
+      return binding.user ? { user: binding.user, ...options } : options;
+    };
+    return {
+      collection: (slug: string): ServerCollection<any> => ({
+        trash: {
+          async list(args = {}, options) {
+            const { service, scope } = await resolveCollection(slug, bind(options), "GET");
+            return service.listTrash(args, scope) as any;
+          },
+          async get(id, options) {
+            const { service, scope } = await resolveCollection(slug, bind(options), "GET");
+            return service.getTrashEntry(id, scope) as any;
+          },
+          async restore(id, args = {}, options) {
+            const { service, scope } = await resolveCollection(slug, bind(options), "POST");
+            return service.restore({ id, overrides: args.overrides as Record<string, unknown> | undefined }, scope);
+          },
+          async restoreMany(ids, options) {
+            const { service, scope } = await resolveCollection(slug, bind(options), "POST");
+            return service.restoreMany({ ids }, scope);
+          },
+          async keep(id, args, options) {
+            const { service, scope } = await resolveCollection(slug, bind(options), "PATCH");
+            return service.keepTrashEntry({ id, purgeAt: args.purgeAt }, scope);
+          },
+          async purge(id, options) {
+            const { service, scope } = await resolveCollection(slug, bind(options), "DELETE");
+            await service.purgeTrashEntry(id, scope);
+          },
+          async empty(options) {
+            const { service, scope } = await resolveCollection(slug, bind(options), "DELETE");
+            return service.emptyTrash(scope);
+          },
+        },
+        async find(args = {}, options) {
+          const call = bind(options);
+          const { service, scope } = await resolveCollection(slug, call, "GET");
+          return service.find(args, scope, { seedEmpty: (rows) => service.seed(rows, scope) });
+        },
+        async findOne(id, args = {}, options) {
+          const { service, scope } = await resolveCollection(slug, bind(options), "GET");
+          return service.findOne({ id, depth: args.depth }, scope);
+        },
+        async create(data, options) {
+          const { service, scope } = await resolveCollection(slug, bind(options), "POST");
+          return service.create(data as Record<string, unknown>, scope);
+        },
+        async upload(file, data = {}, options) {
+          const { service, scope } = await resolveCollection(slug, bind(options), "POST");
+          return service.upload({ file, data: data as Record<string, unknown> }, scope);
+        },
+        async update(id, data, options) {
+          const { service, scope } = await resolveCollection(slug, bind(options), "PATCH", id);
+          return service.update({ id, data: data as Record<string, unknown> }, scope);
+        },
+        async delete(id, args = {}, options) {
+          const { service, scope } = await resolveCollection(slug, bind(options), "DELETE", id);
+          await service.delete({ id, permanent: args.permanent }, scope);
+        },
+        folders: {
+          async list(options) {
+            const { service, scope } = await resolveCollection(slug, bind(options), "GET");
+            return service.listFolders(scope) as any;
+          },
+          async create(args, options) {
+            const { service, scope } = await resolveCollection(slug, bind(options), "POST");
+            return service.createFolder(args, scope);
+          },
+          async update(id, args, options) {
+            const { service, scope } = await resolveCollection(slug, bind(options), "PATCH");
+            return service.updateFolder({ id, ...args }, scope);
+          },
+          async delete(id, options) {
+            const { service, scope } = await resolveCollection(slug, bind(options), "DELETE");
+            await service.deleteFolder(id, scope);
+          },
+        },
+        async replaceFile(id, file, options) {
+          const { service, scope } = await resolveCollection(slug, bind(options), "PATCH", id);
+          return service.replaceFile({ id, file }, scope);
+        },
+        async transition(id, transition, args = {}, options) {
+          const { service, scope } = await resolveCollection(slug, bind(options), "POST", id);
+          return service.transition({ id, transition, ...args }, scope);
+        },
+        async workflowHistory(id, args = {}, options) {
+          const { service, scope } = await resolveCollection(slug, bind(options), "GET", id);
+          return service.workflowHistory({ id, limit: args.limit }, scope);
+        },
+        async audit(args = {}, options) {
+          const { service, scope } = await resolveCollection(slug, bind(options), "GET");
+          return service.auditLog(args, scope);
+        },
+        async aggregate(aggregates, args = {}, options) {
+          const { service, scope } = await resolveCollection(slug, bind(options), "POST");
+          return service.aggregate({ aggregates, groupBy: args.groupBy }, scope);
+        },
+        async deleteMany(ids, args = {}, options) {
+          const { service, scope } = await resolveCollection(slug, bind(options), "DELETE");
+          return service.deleteMany({ ids, permanent: args.permanent }, scope);
+        },
+      }),
+      global: (slug: string): ServerGlobal<any> => ({
+        async get(args = {}, options) {
+          const { service, scope } = await resolveGlobal(slug, bind(options), "GET");
+          return service.get(args, scope, { seedEmpty: (data) => service.seed(data, scope) });
+        },
+        async update(data, options) {
+          const { service, scope } = await resolveGlobal(slug, bind(options), "PATCH");
+          return service.update({ data: data as Record<string, unknown> }, scope);
+        },
+      }),
+    };
   };
+
+  const client = build();
+  builders.set(client, build);
+  return client;
+}
+
+/** Who a bound client acts as, and what to tell when a call skips access rules. */
+export interface ServerClientBinding {
+  /** Used for every call that does not name its own `user`. */
+  user?: AuthenticatedUser;
+  /** Called each time a call sets `overrideAccess: true`. */
+  onElevated?: () => void;
+}
+
+const builders = new WeakMap<object, (binding: ServerClientBinding) => ServerClient<any>>();
+
+/**
+ * Makes a view of a client that acts as someone by default. It shares the client's database and schema, so it is
+ * cheap to make per request. Every method of the Server API is covered, including ones added later.
+ *
+ * Used by endpoints and plugins, which act as a service actor.
+ */
+export function bindServerClient<TSchema extends ServerSchemaShape>(client: ServerClient<TSchema>, binding: ServerClientBinding): ServerClient<TSchema> {
+  const build = builders.get(client);
+  if (!build) throw new Error("bindServerClient needs a client made by createServerClient.");
+  return build(binding) as ServerClient<TSchema>;
 }
 
 // Lets plugin handlers (`ctx.serverClient()`) reach this client without the config pipeline importing it.

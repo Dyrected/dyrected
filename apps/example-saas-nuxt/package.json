@@ -15,6 +15,7 @@
     "@dyrected/core": "workspace:^",
     "@dyrected/db-postgres": "workspace:^",
     "@dyrected/nuxt": "workspace:^",
+    "@dyrected/plugin-form-builder": "workspace:^",
     "@dyrected/plugin-notifications": "workspace:^",
     "@dyrected/plugin-seo": "workspace:^",
     "@dyrected/sdk": "workspace:^",

@@ -2,14 +2,10 @@ import type { Context } from "hono";
 import type { DyrectedContext } from "../app.js";
 import type {
   CollectionConfig,
-  DatabaseAdapter,
   PaginatedResult,
 } from "../types/index.js";
-import {
-  mergeWhereConstraint,
-  resolveCollectionAccess,
-  toHookRequestContext,
-} from "../utils/access-control.js";
+import { mergeWhereConstraint, toHookRequestContext } from "../utils/access-control.js";
+import { CollectionService } from "../services/collection.service.js";
 import { mergeDynamicConfig } from "../utils/block-references.js";
 import { resolveAuthorizedSiteId } from "../utils/tenant.js";
 
@@ -58,76 +54,15 @@ export class AuditController {
     };
   }
 
-  private async collectAccessibleDocumentIds(
-    db: DatabaseAdapter,
-    collection: CollectionConfig,
-    constraint: Record<string, unknown>,
-  ): Promise<string[]> {
-    const ids: string[] = [];
-    const limit = 100;
-    let page = 1;
-
-    while (true) {
-      const result = await db.find({
-        collection: collection.slug,
-        where: constraint,
-        limit,
-        page,
-      });
-
-      for (const doc of result.docs) {
-        if (typeof doc?.id === "string" && doc.id.length > 0) {
-          ids.push(doc.id);
-        }
-      }
-
-      if (!result.hasNextPage || page >= result.totalPages) {
-        break;
-      }
-
-      page += 1;
-    }
-
-    return ids;
-  }
-
-  private async buildCollectionAuditScope(
+  private buildCollectionAuditScope(
     c: Context<DyrectedContext>,
     collection: CollectionConfig,
   ): Promise<{ denied: boolean; where: Record<string, unknown> }> {
-    const config = c.get("config");
-    // The audit log is gated by `readAudit` when set, otherwise it inherits the
-    // collection's `read` rule so the trail follows document visibility.
-    const auditAccess = collection.access?.readAudit ?? collection.access?.read;
-    const access = await resolveCollectionAccess(
-      config,
-      collection.slug,
-      "read",
-      auditAccess,
-      {
-        user: c.get("user"),
-        req: toHookRequestContext(c.req),
-      },
-    );
-
-    if (!access.allowed) {
-      return { denied: true, where: {} };
-    }
-
-    let where: Record<string, unknown> = {
-      collection: { equals: collection.slug },
-    };
-
-    if (access.constraint) {
-      const ids = await this.collectAccessibleDocumentIds(
-        config.db!,
-        collection,
-        access.constraint,
-      );
-      where = mergeWhereConstraint(where, { documentId: { in: ids } });
-    }
-
-    return { denied: false, where };
+    return new CollectionService(collection).auditScope({
+      config: c.get("config"),
+      user: c.get("user"),
+      req: toHookRequestContext(c.req),
+    });
   }
 
   private async getVisibleCollections(
