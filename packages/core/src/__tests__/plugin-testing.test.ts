@@ -178,11 +178,34 @@ describe("testPluginLayout", () => {
     expect(checkPluginLayout(src)).toEqual(['admin/index.tsx:1 admin/ must not import "@dyrected/core".']);
   });
 
-  it("asks for nothing but the three folders in src/, and ignores code samples inside template strings", () => {
+  it("asks for nothing but the plugin folders in src/, and ignores code samples inside template strings", () => {
     const src = plugin({
       "shared/a.ts": "export const sample = `\nimport x from \"../server/nope\";\n`;\n",
       "helpers.ts": `export const x = 1;\n`,
     });
-    expect(checkPluginLayout(src)).toEqual(["src/ should hold only shared, server, admin. Move helpers.ts into one of them."]);
+    expect(checkPluginLayout(src)).toEqual(["src/ should hold only shared, server, admin, client. Move helpers.ts into one of them."]);
+  });
+
+  it("may use React and shared code, and nothing from the server, the admin, Node or core", () => {
+    const ok = plugin({
+      "shared/a.ts": `export const a = 1;\n`,
+      "client/form.tsx": `import { useState } from "react";\nimport { a } from "../shared/a.js";\nimport type { Field } from "@dyrected/core";\n`,
+    });
+    expect(checkPluginLayout(ok)).toEqual([]);
+
+    const bad = plugin({
+      "shared/a.ts": `export const a = 1;\n`,
+      "server/index.ts": `import "../client/form.js";\n`,
+      "client/form.tsx": `import fs from "node:fs";\nimport { Card } from "@dyrected/admin";\nimport { definePlugin } from "@dyrected/core";\nimport "../admin/index.js";\n`,
+      "admin/index.tsx": `import "../client/form.js";\n`,
+    });
+    expect(checkPluginLayout(bad)).toEqual([
+      'server/index.ts:1 server/ must not import client/ ("../client/form.js").',
+      'admin/index.tsx:1 admin/ must not import client/ ("../client/form.js").',
+      'client/form.tsx:1 client/ must not import "node:fs".',
+      'client/form.tsx:2 client/ must not import "@dyrected/admin".',
+      'client/form.tsx:3 client/ must not import "@dyrected/core".',
+      'client/form.tsx:4 client/ must not import admin/ ("../admin/index.js").',
+    ]);
   });
 });

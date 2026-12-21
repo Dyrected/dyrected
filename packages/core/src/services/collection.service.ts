@@ -6,6 +6,7 @@ import type {
   DyrectedConfig,
   PaginatedResult,
 } from "../types/index.js";
+import type { AggregateInput, AggregateResult } from "../types/aggregate.js";
 import type { HookRequestContext } from "../types/request.js";
 import { hookSet, runHooksWithConfig } from "../controllers/hook-runtime.js";
 import { hashPassword } from "../auth/password.js";
@@ -14,6 +15,7 @@ import { evaluateDetailComputed } from "../detail.js";
 import {
   applyFieldReadAccess,
   applyFieldWriteAccess,
+  resolveAccessScope,
   droppedFieldNames,
   mergeWhereConstraint,
   resolveCollectionAccess,
@@ -27,18 +29,25 @@ import { applyTenantOnCreate, checkTenantOnUpdate, resolveTenantPolicy } from ".
 import { createReadonlyDb } from "../utils/readonly-db.js";
 import { TRASH_COLLECTION, getTrashEntryId, resolveDocumentTitle, resolveTrashConfig } from "../trash.js";
 import {
+  WORKFLOW_HISTORY_COLLECTION,
   canViewWorkflowDraft,
   createWorkflowDocument,
   initializeWorkflowDocument,
   materializeWorkflowDocument,
   publishedStateName,
   saveWorkflowDraft,
+  transitionWorkflow,
 } from "../workflows.js";
 import { AuditService } from "./audit.service.js";
 import { DefaultsService } from "./defaults.service.js";
 import { PopulationService } from "./population.service.js";
 import { RAGService } from "./rag/rag.service.js";
-import { ServiceError } from "./errors.js";
+import { ServiceError, type RestoreConflict } from "./errors.js";
+import { generateUniqueUploadFilename, validateUpload } from "../utils/upload-validation.js";
+import { readImageDimensions } from "../utils/image-dimensions.js";
+
+const MEDIA_FOLDERS = "_media_folders";
+const folderSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** Who is asking, and on whose behalf hooks and access rules run. Independent of any HTTP framework. */
 export interface RequestScope {
@@ -61,6 +70,16 @@ export interface RequestScope {
   projectId?: string;
   /** The tenant chosen for this request, used to stamp records created by cross-tenant roles. */
   selectedTenant?: string;
+  /** The workspace the project belongs to, when the host has them. Files are stored under `<workspace>/<project>`. */
+  workspaceId?: string;
+}
+
+/** A file to upload. A browser `File` fits, and so does anything with these four members. */
+export interface UploadableFile {
+  name: string;
+  type: string;
+  size?: number;
+  arrayBuffer(): Promise<ArrayBuffer>;
 }
 
 export interface FindArgs {
@@ -88,6 +107,38 @@ export interface UpdateEvents {
 export type DeleteResult =
   | { message: "Trashed"; trashed: true; trashId: string; purgeAt: number | null }
   | { message: "Deleted"; permanent: boolean };
+
+/** One document in the trash, with the snapshot of what was deleted. */
+export interface TrashEntry {
+  id: string;
+  collection: string;
+  /** The id the document had before it was deleted, and has again once restored. */
+  docId: string;
+  title?: string;
+  /** When it was deleted, in milliseconds since 1970. */
+  deletedAt: number;
+  /** When it will be removed for good, in milliseconds since 1970, or `null` to keep it until someone removes it. */
+  purgeAt: number | null;
+  deletedBy: string | null;
+  /** The document as it was, filtered to the fields the caller may read. */
+  snapshot: Record<string, unknown>;
+  createdAt?: string;
+}
+
+export interface RestoreManyResult {
+  /** Ids of the documents that are back. */
+  restored: string[];
+  failed: { id: string; error: string; conflicts?: RestoreConflict[] }[];
+}
+
+/** What deleting several documents did. A document that could not be deleted is listed in `failed` and does not stop the rest. */
+export interface DeleteManyResult {
+  /** Ids removed for good. */
+  deleted: string[];
+  /** Ids moved to the trash. */
+  trashed: string[];
+  failed: { id: string; error: string }[];
+}
 
 export class CollectionService {
   constructor(private readonly collection: CollectionConfig) {}
@@ -240,6 +291,214 @@ export class CollectionService {
     this.index("create", doc, scope);
 
     return this.presentWritten(doc, scope);
+  }
+
+  /**
+   * Stores a file and creates the document that describes it, as one step.
+   *
+   * The file is checked against the collection's `upload` limits, and access and tenant rules are applied, before
+   * anything is stored, so a refused upload leaves no file behind. Images are processed when the app has an image
+   * service, their size is recorded, and resized versions are stored. If the document cannot be created after the
+   * files were stored, the files are removed again.
+   *
+   * `data` holds the document's other fields. `folderId` and `focalPoint` are read from it as well.
+   */
+  async upload(args: { file: UploadableFile; data?: Record<string, unknown> }, scope: RequestScope): Promise<any> {
+    const { config } = scope;
+    this.requireStorage(config);
+    this.requireDb(config);
+    const { file } = args;
+    this.assertUploadAllowed(file);
+
+    const { focalPoint, ...rest } = (args.data ?? {}) as Record<string, any>;
+    const fields = { ...rest, ...(focalPoint ? { focalPoint } : {}) };
+
+    // Everything that can refuse the write runs before the file is stored.
+    const data = this.stampTenant(this.prepareNew(fields, scope.user), scope);
+    await this.assertAccess("create", scope, { data });
+
+    const stored = await this.storeFile(file, scope, focalPoint);
+    try {
+      return await this.create({ ...fields, ...stored.data }, scope);
+    } catch (error) {
+      await this.removeStored(stored.filenames, stored.mimeType, config);
+      throw error;
+    }
+  }
+
+  /**
+   * Swaps the file of an existing upload document for a new one, keeping the document's id and its other fields. The old
+   * files are removed once the new ones are in place. Needs update access.
+   */
+  async replaceFile(args: { id: string; file: UploadableFile }, scope: RequestScope): Promise<any> {
+    const { config } = scope;
+    const db = this.requireDb(config);
+    this.requireStorage(config);
+    this.assertUploadAllowed(args.file);
+
+    const existing = await db.findOne({ collection: this.collection.slug, id: args.id });
+    if (!existing) throw new ServiceError(404, { message: "Asset not found" });
+    await this.assertAccess("update", scope, { id: args.id, doc: existing });
+
+    const stored = await this.storeFile(args.file, scope, existing.focalPoint as { x: number; y: number } | undefined);
+    let doc: BaseDocument;
+    try {
+      doc = await db.update({ collection: this.collection.slug, id: args.id, data: { ...stored.data, updatedAt: new Date().toISOString() } });
+    } catch (error) {
+      await this.removeStored(stored.filenames, stored.mimeType, config);
+      throw error;
+    }
+    if (existing.filename && existing.filename !== stored.data.filename) await this.deleteFiles(existing, config);
+    return this.presentWritten(doc, scope);
+  }
+
+  private requireStorage(config: DyrectedConfig) {
+    if (!config.storage) throw new ServiceError(500, { message: "Storage not configured" });
+    if (!this.collection.upload) {
+      throw new ServiceError(400, { error: true, message: `"${this.collection.slug}" does not accept uploads. Set \`upload\` on the collection.` });
+    }
+    return config.storage;
+  }
+
+  private assertUploadAllowed(file: UploadableFile) {
+    const uploadConfig = typeof this.collection.upload === "object" ? this.collection.upload : undefined;
+    const invalid = validateUpload(file, uploadConfig);
+    if (invalid) throw new ServiceError(invalid.status, { error: true, message: invalid.message });
+  }
+
+  /**
+   * Stores a file and its resized versions, and describes them as fields of the document. Returns the filenames too,
+   * so they can be removed if the document is not saved.
+   */
+  private async storeFile(file: UploadableFile, scope: RequestScope, focalPoint?: { x: number; y: number }) {
+    const { config } = scope;
+    const storage = config.storage!;
+    const buffer = new Uint8Array(await file.arrayBuffer());
+    const project = scope.projectId ?? "default";
+    const prefix = scope.workspaceId ? `${scope.workspaceId}/${project}` : project;
+    const filename = generateUniqueUploadFilename(file.name);
+
+    let imageMetadata: Record<string, any> = {};
+    let imageSizes: Record<string, any> = {};
+    if (config.image && file.type.startsWith("image/")) {
+      try {
+        const processed = await config.image.process({ buffer, mimeType: file.type, config: this.collection.upload as any, focalPoint });
+        imageMetadata = processed.metadata || {};
+        imageSizes = processed.sizes || {};
+      } catch (error: any) {
+        console.error(`[dyrected/media] Image processing failed for "${file.name}":`, error?.message || error);
+      }
+    }
+
+    const main = await storage.upload({ filename, buffer, mimeType: file.type, prefix });
+    const filenames = [main.filename];
+
+    // Storage and the image service report the size when they can. Otherwise it is read from the file header.
+    const header = main.width || imageMetadata.width ? undefined : readImageDimensions(buffer, file.type);
+    const width = main.width || imageMetadata.width || header?.width;
+    const height = main.height || imageMetadata.height || header?.height;
+
+    const sizes: Record<string, unknown> = {};
+    const dot = filename.lastIndexOf(".");
+    const base = dot === -1 ? filename : filename.slice(0, dot);
+    const extension = dot === -1 ? "" : filename.slice(dot);
+    for (const [name, size] of Object.entries(imageSizes)) {
+      try {
+        const resized = await storage.upload({ filename: `${base}-${name}${extension}`, buffer: size.buffer, mimeType: file.type, prefix });
+        filenames.push(resized.filename);
+        sizes[name] = { ...resized, width: size.width, height: size.height };
+      } catch (error: any) {
+        console.error(`[dyrected/media] Could not store the "${name}" size of "${file.name}":`, error?.message || error);
+      }
+    }
+
+    return {
+      filenames,
+      mimeType: main.mimeType,
+      data: {
+        ...imageMetadata,
+        ...main,
+        originalFilename: file.name,
+        width,
+        height,
+        aspectRatio: width && height ? width / height : undefined,
+        ...(focalPoint ? { focalPoint } : {}),
+        sizes,
+      } as Record<string, any>,
+    };
+  }
+
+  private async removeStored(filenames: string[], mimeType: string | undefined, config: DyrectedConfig) {
+    for (const filename of filenames) {
+      await config.storage!.delete({ filename, mimeType }).catch((error) => {
+        console.error(`[dyrected/media] Could not remove "${filename}" after a failed write:`, error?.message || error);
+      });
+    }
+  }
+
+  // ─── Media folders ────────────────────────────────────────────────────────
+
+  /** Folders of this upload collection, by name. Needs read access. */
+  async listFolders(scope: RequestScope): Promise<PaginatedResult> {
+    const db = this.requireDb(scope.config);
+    await this.assertFolderAccess("read", scope);
+    try {
+      return await db.find({ collection: MEDIA_FOLDERS, where: { collection: { equals: this.collection.slug } }, limit: 1000, sort: "name" });
+    } catch {
+      // The folders table does not exist until the first folder is made.
+      return { docs: [], total: 0, limit: 1000, page: 1, totalPages: 1, hasNextPage: false, hasPrevPage: false };
+    }
+  }
+
+  /** Makes a folder, inside `parentId` when given. Needs create access. */
+  async createFolder(args: { name: string; parentId?: string | null; color?: string | null }, scope: RequestScope): Promise<any> {
+    const db = this.requireDb(scope.config);
+    await this.assertFolderAccess("create", scope);
+    const name = String(args.name ?? "").trim();
+    if (!name) throw new ServiceError(400, { message: "Folder name is required" });
+    const slug = folderSlug(name);
+    let path = `/${slug}`;
+    if (args.parentId) {
+      const parent = await db.findOne({ collection: MEDIA_FOLDERS, id: args.parentId }).catch(() => null);
+      if (parent?.path) path = `${parent.path}/${slug}`;
+    }
+    const now = new Date().toISOString();
+    return db.create({
+      collection: MEDIA_FOLDERS,
+      data: { name, slug, collection: this.collection.slug, parentId: args.parentId ? String(args.parentId) : null, path, color: args.color ? String(args.color) : null, createdAt: now, updatedAt: now },
+    });
+  }
+
+  /** Renames, recolours or moves a folder. Needs update access. */
+  async updateFolder(args: { id: string; name?: string; color?: string | null; parentId?: string | null }, scope: RequestScope): Promise<any> {
+    const db = this.requireDb(scope.config);
+    await this.assertFolderAccess("update", scope);
+    if (!(await db.findOne({ collection: MEDIA_FOLDERS, id: args.id }))) throw new ServiceError(404, { message: "Folder not found" });
+
+    const data: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+    if (args.name !== undefined) {
+      const name = String(args.name).trim();
+      if (!name) throw new ServiceError(400, { message: "Folder name cannot be empty" });
+      data.name = name;
+      data.slug = folderSlug(name);
+    }
+    if (args.color !== undefined) data.color = args.color || null;
+    if (args.parentId !== undefined) data.parentId = args.parentId || null;
+    return db.update({ collection: MEDIA_FOLDERS, id: args.id, data });
+  }
+
+  /** Removes a folder. Files in it stay in the library. Needs delete access. */
+  async deleteFolder(id: string, scope: RequestScope): Promise<void> {
+    const db = this.requireDb(scope.config);
+    await this.assertFolderAccess("delete", scope);
+    if (!(await db.findOne({ collection: MEDIA_FOLDERS, id }))) throw new ServiceError(404, { message: "Folder not found" });
+    await db.delete({ collection: MEDIA_FOLDERS, id });
+  }
+
+  private async assertFolderAccess(action: "read" | "create" | "update" | "delete", scope: RequestScope) {
+    if (scope.overrideAccess) return;
+    const access = await resolveCollectionAccess(scope.config, this.collection.slug, action, this.collection.access?.[action], { user: scope.user, req: scope.req });
+    if (!access.allowed) throw this.denied(action);
   }
 
   async update(
@@ -415,6 +674,431 @@ export class CollectionService {
     this.removeFromIndex(id, scope);
 
     return { message: "Deleted", permanent };
+  }
+
+  // ─── Trash ────────────────────────────────────────────────────────────────
+
+  /** Finds this collection's trash entry by the document id or the trash id, or throws a 404. */
+  private async trashEntry(id: string, scope: RequestScope) {
+    const db = this.requireDb(scope.config);
+    const trashId = id.includes(":") ? id : getTrashEntryId(this.collection.slug, id);
+    const entry = (await db.findOne({ collection: TRASH_COLLECTION, id: trashId })) || (await db.findOne({ collection: TRASH_COLLECTION, id }));
+    if (!entry || entry.collection !== this.collection.slug) throw new ServiceError(404, { message: "Not Found" });
+    const snapshot = (typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot) as Record<string, any>;
+    return { entry: entry as Record<string, any>, snapshot };
+  }
+
+  /** Throws a 403 unless the caller may `action` a trashed document. Restoring falls back to the delete rule. */
+  private async assertTrashAccess(action: "delete" | "restore", scope: RequestScope, entry: Record<string, any>, snapshot: Record<string, unknown>, label: string = action) {
+    if (scope.overrideAccess) return;
+    const rule = action === "restore" ? ((this.collection.access as any)?.restore ?? this.collection.access?.delete) : this.collection.access?.delete;
+    const access = await resolveCollectionAccess(scope.config, this.collection.slug, action as any, rule, {
+      id: entry.docId as string,
+      user: scope.user,
+      req: scope.req,
+      doc: snapshot,
+      inTrash: true,
+    });
+    if (!access.allowed) throw new ServiceError(403, { error: true, message: `Access denied: ${label} on ${this.collection.slug}` });
+  }
+
+  private assertPermanentDeleteAllowed(config: DyrectedConfig) {
+    const trash = resolveTrashConfig(this.collection, config);
+    if (trash.enabled && trash.allowPermanentDelete === false) {
+      throw new ServiceError(403, { error: true, message: `Permanent deletion is not allowed for collection "${this.collection.slug}"` });
+    }
+  }
+
+  private async presentTrashed(entry: Record<string, any>, snapshot: Record<string, unknown>, scope: RequestScope): Promise<TrashEntry> {
+    const visible = scope.overrideAccess
+      ? snapshot
+      : await applyFieldReadAccess({ config: scope.config, fields: this.collection.fields, user: scope.user, req: scope.req, doc: snapshot }, snapshot);
+    return { ...entry, snapshot: this.collection.auth ? stripAuthSecrets(visible) : visible } as TrashEntry;
+  }
+
+  /** Deleted documents of this collection, newest first. Entries the caller may not delete are left out. */
+  async listTrash(args: { limit?: number; page?: number; sort?: string; search?: string }, scope: RequestScope): Promise<PaginatedResult<TrashEntry>> {
+    const { config, user } = scope;
+    const db = this.requireDb(config);
+    // A rule that depends on the record is checked entry by entry below, so only a flat refusal ends here.
+    if (!scope.overrideAccess && (await resolveAccessScope(config, this.collection.access?.delete, { user, req: scope.req })) === "none") {
+      throw this.denied("delete");
+    }
+
+    const limit = Math.min(args.limit || 50, 100);
+    const page = Math.max(args.page || 1, 1);
+    const where: Record<string, unknown> = { collection: this.collection.slug };
+    if (args.search?.trim()) where.title = { contains: args.search.trim() };
+    const result = await db.find({ collection: TRASH_COLLECTION, where, limit, page, sort: args.sort || "-deletedAt" });
+
+    const docs: TrashEntry[] = [];
+    for (const entry of result.docs) {
+      const snapshot = (typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot) as Record<string, unknown>;
+      try {
+        await this.assertTrashAccess("delete", scope, entry, snapshot);
+      } catch (error) {
+        if (error instanceof ServiceError) continue;
+        throw error;
+      }
+      docs.push(await this.presentTrashed(entry, snapshot, scope));
+    }
+    return { ...result, docs, limit, page } as PaginatedResult<TrashEntry>;
+  }
+
+  /** One deleted document, by its id or its trash id. */
+  async getTrashEntry(id: string, scope: RequestScope): Promise<TrashEntry> {
+    const { entry, snapshot } = await this.trashEntry(id, scope);
+    await this.assertTrashAccess("delete", scope, entry, snapshot);
+    return this.presentTrashed(entry, snapshot, scope);
+  }
+
+  /**
+   * Puts a deleted document back with its old id. `overrides` change fields on the way, for the ones the caller may
+   * write. Throws a 409 with `code: "restore-conflict"` and the clashing fields when the id or a unique value is taken.
+   */
+  async restore(args: { id: string; overrides?: Record<string, unknown> }, scope: RequestScope): Promise<any> {
+    const { config, user } = scope;
+    const db = this.requireDb(config);
+    const readonlyDb = createReadonlyDb(db);
+    const req = scope.hookReq ?? scope.req;
+    const { entry, snapshot } = await this.trashEntry(args.id, scope);
+    await this.assertTrashAccess("restore", scope, entry, snapshot);
+
+    let overrides: Record<string, unknown> = args.overrides && typeof args.overrides === "object" ? { ...args.overrides } : {};
+    if (Object.keys(overrides).length > 0 && !scope.overrideAccess) {
+      overrides = await applyFieldWriteAccess({ config, fields: this.collection.fields, user, req: scope.req, doc: snapshot }, overrides);
+    }
+
+    const now = new Date().toISOString();
+    const docToRestore: Record<string, any> = {
+      ...snapshot,
+      ...overrides,
+      id: entry.docId,
+      createdAt: snapshot.createdAt ?? entry.createdAt ?? now,
+      updatedAt: now,
+    };
+
+    const conflicts: RestoreConflict[] = [];
+    const existingById = await db.findOne({ collection: this.collection.slug, id: entry.docId as string });
+    if (existingById) conflicts.push({ field: "id", value: entry.docId, existingDocId: existingById.id });
+    for (const field of this.collection.fields.filter((candidate) => (candidate as any).unique && candidate.name)) {
+      const value = docToRestore[field.name!];
+      if (value === undefined || value === null) continue;
+      const holder = await db.findOne({ collection: this.collection.slug, where: { [field.name!]: { equals: value } } });
+      if (holder && holder.id !== entry.docId) conflicts.push({ field: field.name!, value, existingDocId: holder.id });
+    }
+    if (conflicts.length > 0) {
+      throw new ServiceError(409, { code: "restore-conflict", message: "Restore conflict", conflicts });
+    }
+
+    // A hook may veto by throwing.
+    await runHooksWithConfig(config, hookSet("collection", this.collection, "beforeRestore"), {
+      id: entry.docId as string,
+      doc: docToRestore,
+      snapshot: docToRestore,
+      user,
+      req,
+      db: readonlyDb,
+    });
+
+    const move = async (writer: DatabaseAdapter) => {
+      await writer.create({ collection: this.collection.slug, data: docToRestore });
+      await writer.delete({ collection: TRASH_COLLECTION, id: entry.id });
+    };
+    if (db.transaction) await db.transaction(move);
+    else await move(db);
+
+    if (this.collection.audit) {
+      AuditService.log(
+        db,
+        {
+          operation: "restore",
+          collection: this.collection.slug,
+          documentId: entry.docId as string,
+          user: user ? { id: user.sub, collection: user.collection, email: user.email } : undefined,
+          before: null,
+          after: docToRestore,
+        },
+        config,
+      );
+    }
+    await runHooksWithConfig(
+      config,
+      hookSet("collection", this.collection, "afterRestore"),
+      { id: entry.docId as string, doc: docToRestore, snapshot: docToRestore, user, req, db },
+      { isolated: true },
+    );
+    this.index("update", docToRestore as BaseDocument, scope);
+
+    return this.collection.auth ? stripAuthSecrets(docToRestore) : docToRestore;
+  }
+
+  /** Restores several documents, each as {@link restore} would. A failure is listed and the rest carry on. */
+  async restoreMany(args: { ids: readonly string[] }, scope: RequestScope): Promise<RestoreManyResult> {
+    const result: RestoreManyResult = { restored: [], failed: [] };
+    for (const id of args.ids) {
+      try {
+        const doc = await this.restore({ id }, scope);
+        result.restored.push(doc.id);
+      } catch (error: any) {
+        if (error instanceof ServiceError) {
+          result.failed.push({ id, error: error.body.message, ...(error.body.conflicts ? { conflicts: error.body.conflicts } : {}) });
+        } else {
+          result.failed.push({ id, error: error?.message || "Unknown error" });
+        }
+      }
+    }
+    return result;
+  }
+
+  /** Changes when a deleted document is removed for good. `null` keeps it until someone removes it. */
+  async keepTrashEntry(args: { id: string; purgeAt: number | string | null }, scope: RequestScope): Promise<{ purgeAt: number | null }> {
+    const db = this.requireDb(scope.config);
+    const { entry, snapshot } = await this.trashEntry(args.id, scope);
+    await this.assertTrashAccess("delete", scope, entry, snapshot, "keep");
+
+    let purgeAt: number | null = null;
+    if (typeof args.purgeAt === "number") purgeAt = args.purgeAt;
+    else if (typeof args.purgeAt === "string" && args.purgeAt.trim().length > 0) purgeAt = new Date(args.purgeAt).getTime();
+    if (purgeAt !== null && Number.isNaN(purgeAt)) throw new ServiceError(400, { message: "purgeAt must be a date, a number of milliseconds, or null" });
+
+    await db.update({ collection: TRASH_COLLECTION, id: entry.id, data: { purgeAt } });
+    return { purgeAt };
+  }
+
+  /** Removes one deleted document for good, with its stored files. */
+  async purgeTrashEntry(id: string, scope: RequestScope): Promise<void> {
+    const { config, user } = scope;
+    const db = this.requireDb(config);
+    this.assertPermanentDeleteAllowed(config);
+    const { entry, snapshot } = await this.trashEntry(id, scope);
+    await this.assertTrashAccess("delete", scope, entry, snapshot);
+
+    await this.deleteFiles(snapshot, config);
+    await db.delete({ collection: TRASH_COLLECTION, id: entry.id });
+    if (this.collection.audit) {
+      AuditService.log(
+        db,
+        {
+          operation: "purge",
+          collection: this.collection.slug,
+          documentId: entry.docId as string,
+          user: user ? { id: user.sub, collection: user.collection, email: user.email } : undefined,
+          before: snapshot,
+          after: null,
+        },
+        config,
+      );
+    }
+    await runHooksWithConfig(
+      config,
+      hookSet("collection", this.collection, "afterDelete"),
+      { id: entry.docId as string, doc: snapshot, user, req: scope.hookReq ?? scope.req, db, mode: "permanent" },
+      { isolated: true },
+    );
+  }
+
+  /** Removes every deleted document of this collection that the caller may delete, and returns how many went. */
+  async emptyTrash(scope: RequestScope): Promise<{ purged: number }> {
+    const { config, user } = scope;
+    const db = this.requireDb(config);
+    this.assertPermanentDeleteAllowed(config);
+    const reach = scope.overrideAccess ? "all" : await resolveAccessScope(config, this.collection.access?.delete, { user, req: scope.req });
+    if (reach === "none") throw this.denied("delete");
+
+    const all = await db.find({ collection: TRASH_COLLECTION, where: { collection: this.collection.slug }, limit: 10000 });
+    let purged = 0;
+    for (const entry of all.docs) {
+      const snapshot = (typeof entry.snapshot === "string" ? JSON.parse(entry.snapshot) : entry.snapshot) as Record<string, unknown>;
+      // With a rule that depends on the record, only purge what this caller could delete one by one.
+      if (reach === "per-record") {
+        try {
+          await this.assertTrashAccess("delete", scope, entry, snapshot);
+        } catch (error) {
+          if (error instanceof ServiceError) continue;
+          throw error;
+        }
+      }
+      await this.deleteFiles(snapshot, config);
+      await runHooksWithConfig(
+        config,
+        hookSet("collection", this.collection, "afterDelete"),
+        { id: entry.docId as string, doc: snapshot, user, req: scope.hookReq ?? scope.req, db, mode: "permanent" },
+        { isolated: true },
+      );
+      await db.delete({ collection: TRASH_COLLECTION, id: entry.id });
+      purged += 1;
+    }
+
+    if (this.collection.audit) {
+      AuditService.log(
+        db,
+        {
+          operation: "trash-empty",
+          collection: this.collection.slug,
+          user: user ? { id: user.sub, collection: user.collection, email: user.email } : undefined,
+        },
+        config,
+      );
+    }
+    return { purged };
+  }
+
+  // ─── Workflow and audit ───────────────────────────────────────────────────
+
+  private requireWorkflow() {
+    if (!this.collection.workflow) throw new ServiceError(404, { message: "Workflows are not enabled for this collection" });
+    return this.collection.workflow;
+  }
+
+  /**
+   * Moves a document along one of its workflow's transitions. The transition's own `access`, guards and hooks decide
+   * whether it is allowed. Pass `expectedRevision` to refuse the move if someone else changed the document meanwhile.
+   */
+  async transition(
+    args: { id: string; transition: string; expectedRevision?: number; comment?: string; input?: Record<string, unknown> },
+    scope: RequestScope,
+  ): Promise<any> {
+    const { config, user } = scope;
+    this.requireDb(config);
+    const workflow = this.requireWorkflow();
+    const doc = await transitionWorkflow({
+      config,
+      collection: this.collection,
+      id: args.id,
+      transitionName: args.transition,
+      expectedRevision: args.expectedRevision,
+      comment: args.comment,
+      input: args.input,
+      user,
+      req: scope.req,
+    });
+    const visible = materializeWorkflowDocument(doc as any, workflow, user);
+    return this.collection.auth && visible ? stripAuthSecrets(visible) : visible;
+  }
+
+  /** The recorded transitions of one document, newest first. Needs read access to the document. */
+  async workflowHistory(args: { id: string; limit?: number }, scope: RequestScope): Promise<PaginatedResult> {
+    const { config, user } = scope;
+    const db = this.requireDb(config);
+    this.requireWorkflow();
+    const doc = await db.findOne({ collection: this.collection.slug, id: args.id });
+    if (!doc) throw new ServiceError(404, { message: "Not Found" });
+    if (!scope.overrideAccess) {
+      const access = await resolveCollectionAccess(config, this.collection.slug, "read", this.collection.access?.read, {
+        id: args.id,
+        user,
+        req: scope.req,
+        doc,
+      });
+      if (!access.allowed) throw this.denied();
+    }
+    return db.find({
+      collection: WORKFLOW_HISTORY_COLLECTION,
+      where: { collection: { equals: this.collection.slug }, documentId: { equals: args.id } },
+      sort: "-createdAt",
+      limit: Math.min(args.limit || 50, 100),
+    });
+  }
+
+  /**
+   * The audit query that limits the log to what the caller may see: the collection's `readAudit` rule, or its `read`
+   * rule when that is not set. `denied` is true when the caller may not read the log at all.
+   */
+  async auditScope(scope: RequestScope): Promise<{ denied: boolean; where: Record<string, unknown> }> {
+    const { config, user } = scope;
+    const db = this.requireDb(config);
+    if (scope.overrideAccess) return { denied: false, where: { collection: { equals: this.collection.slug } } };
+
+    const rule = this.collection.access?.readAudit ?? this.collection.access?.read;
+    const access = await resolveCollectionAccess(config, this.collection.slug, "read", rule, { user, req: scope.req });
+    if (!access.allowed) return { denied: true, where: {} };
+
+    let where: Record<string, unknown> = { collection: { equals: this.collection.slug } };
+    if (access.constraint) {
+      // A rule that depends on the record limits the log to the documents the caller can read.
+      const ids: string[] = [];
+      for (let page = 1; ; page += 1) {
+        const batch = await db.find({ collection: this.collection.slug, where: access.constraint, limit: 100, page });
+        for (const doc of batch.docs) if (typeof doc?.id === "string" && doc.id.length > 0) ids.push(doc.id);
+        if (!batch.hasNextPage || page >= batch.totalPages) break;
+      }
+      where = mergeWhereConstraint(where, { documentId: { in: ids } });
+    }
+    return { denied: false, where };
+  }
+
+  /** Who changed what, for a collection with `audit` on. Newest first, 50 per page, at most 100. */
+  async auditLog(args: { limit?: number; page?: number; sort?: string; where?: Record<string, unknown> }, scope: RequestScope): Promise<PaginatedResult> {
+    const db = this.requireDb(scope.config);
+    if (!this.collection.audit) throw new ServiceError(404, { message: "Audit is not enabled for this collection" });
+    const { denied, where } = await this.auditScope(scope);
+    if (denied) throw this.denied();
+    return db.find({
+      collection: "__audit",
+      where: args.where ? mergeWhereConstraint(where, args.where) : where,
+      limit: Math.min(args.limit || 50, 100),
+      page: Math.max(args.page || 1, 1),
+      sort: args.sort || "-timestamp",
+    });
+  }
+
+  /**
+   * Counts, sums, averages or finds the smallest or largest value across the documents the caller may read, without
+   * returning the documents. Each named operation may carry its own `where`, which is checked the way `find` checks
+   * one, and the caller's read-access constraint is added to every operation.
+   */
+  async aggregate(args: { aggregates: AggregateInput; groupBy?: string }, scope: RequestScope, events: FindEvents = {}): Promise<AggregateResult> {
+    const { config, user } = scope;
+    const db = this.requireDb(config);
+
+    let constraint: Record<string, unknown> | undefined;
+    if (!scope.overrideAccess) {
+      const access = await resolveCollectionAccess(config, this.collection.slug, "read", this.collection.access?.read, { user, req: scope.req });
+      if (!access.allowed) throw this.denied();
+      constraint = access.constraint as Record<string, unknown> | undefined;
+    }
+
+    const aggregates: Record<string, unknown> = {};
+    for (const [name, operation] of Object.entries(args.aggregates)) {
+      if (!operation || typeof operation !== "object" || Array.isArray(operation)) {
+        throw new ServiceError(400, { message: `Aggregate operation "${name}" must be an object` });
+      }
+      let where = await this.checkFilters((operation as { where?: Record<string, any> }).where, config, events);
+      if (constraint) where = where ? mergeWhereConstraint(where, constraint) : constraint;
+      aggregates[name] = { ...operation, where };
+    }
+
+    return db.aggregate({
+      collection: this.collection.slug,
+      aggregates: aggregates as AggregateInput,
+      ...(args.groupBy ? { groupBy: args.groupBy } : {}),
+    });
+  }
+
+  /**
+   * Deletes documents one by one, each through {@link delete}, so access rules, hooks, trash, audit and stored files
+   * behave exactly as they do for a single delete. One failure is recorded and the rest carry on.
+   */
+  async deleteMany(args: { ids: readonly string[]; permanent?: boolean }, scope: RequestScope): Promise<DeleteManyResult> {
+    const trash = resolveTrashConfig(this.collection, scope.config);
+    if (args.permanent && trash.enabled && trash.allowPermanentDelete === false) {
+      throw new ServiceError(403, {
+        error: true,
+        message: `Permanent deletion is not allowed for collection "${this.collection.slug}"`,
+      });
+    }
+    const result: DeleteManyResult = { deleted: [], trashed: [], failed: [] };
+    for (const id of args.ids) {
+      try {
+        const outcome = await this.delete({ id, permanent: args.permanent }, scope);
+        (outcome.message === "Trashed" ? result.trashed : result.deleted).push(id);
+      } catch (error: any) {
+        const message = error instanceof ServiceError ? error.body.message : error?.message;
+        result.failed.push({ id, error: message ?? "Unknown error" });
+      }
+    }
+    return result;
   }
 
   /**

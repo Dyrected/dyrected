@@ -86,6 +86,23 @@ export interface PluginPermissions {
 /** Lifecycle hook names a plugin can append to with `ctx.addHook`. */
 export type PluginHookName = keyof NonNullable<CollectionConfig["hooks"]>;
 
+/**
+ * Where a plugin block should appear in the editor.
+ * - `"*"` attaches to every `type: "blocks"` field across all non-plugin collections and globals.
+ * - `"pages"` attaches to every `type: "blocks"` field on the `pages` collection (or global).
+ * - `{ collection: "pages", field?: "layout" }` attaches to that collection (or specific field).
+ * - `{ global: "homepage", field?: "sections" }` attaches to that global (or specific field).
+ */
+export type BlockAttachTarget =
+  | string
+  | { collection: string; field?: string }
+  | { global: string; field?: string };
+
+export interface AddBlockOptions {
+  /** Automatically attach the block to matching `type: "blocks"` fields so editors can pick it right away. */
+  attachTo?: readonly BlockAttachTarget[];
+}
+
 /** One step of a plugin's transform: takes the config so far and returns a new one. */
 export type PluginOp = (config: DyrectedConfig) => DyrectedConfig;
 
@@ -102,8 +119,11 @@ export interface PluginContext {
   addCollection(collection: CollectionConfig<any>): PluginOp;
   /** Adds a global. Its slug must start `<plugin>_` and must not exist yet. */
   addGlobal(global: GlobalConfig<any>): PluginOp;
-  /** Adds a reusable block. Its slug must start `<plugin>_` and must not exist yet. */
-  addBlock(block: Block): PluginOp;
+  /**
+   * Adds a reusable block. Its slug must start `<plugin>_` and must not exist yet.
+   * Pass `{ attachTo }` to also attach it to `type: "blocks"` fields so editors can pick it right away.
+   */
+  addBlock(block: Block, options?: AddBlockOptions): PluginOp;
   /**
    * Merges fields, hooks, access rules and settings into a collection that already exists.
    * Where the app has set the same value, `precedence` decides. Access rules the app set are kept.
