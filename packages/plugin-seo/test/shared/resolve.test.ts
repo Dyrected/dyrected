@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resetHints } from "../../src/shared/env.js";
-import { AI_CRAWLERS, buildRobotsTxt, buildSitemapXml, collectionSettings, createSeo, resolveSeo, toNextMetadata, toNuxtSeoMeta, truncate } from "../../src/shared/index.js";
+import { AI_CRAWLERS, alternatesFor, buildRobotsTxt, buildSitemapXml, collectionSettings, createSeo, pathFor, resolveSeo, toNextMetadata, toNuxtLinks, toNuxtSeoMeta, truncate } from "../../src/shared/index.js";
 
 const site = { siteUrl: "https://example.com/", siteName: "Acme", indexable: true };
 
@@ -266,5 +266,82 @@ describe("structured data", () => {
     expect(text).toContain("\\u003c/script>");
     expect(JSON.parse(text)["@graph"][0].headline).toBe("</script><script>alert(1)</script>");
     expect(JSON.parse(text)["@context"]).toBe("https://schema.org");
+  });
+});
+
+describe("alternate languages", () => {
+  const i18n = { locales: ["en", "fr", "pt-BR"], defaultLocale: "en" };
+  const options = { siteUrl: "https://example.com", siteName: "Acme", indexable: true, i18n, collections: { pages: { path: "/{locale}/{slug}", homeSlug: "home" } } };
+  const seo = createSeo(options);
+  const en = { title: "About", slug: "about", locale: "en", translationKey: "about" };
+  const fr = { title: "À propos", slug: "a-propos", locale: "fr", translationKey: "about" };
+  const pt = { title: "Sobre", slug: "sobre", locale: "pt-BR", translationKey: "about" };
+
+  it("puts the language in the path, and leaves it out for the default language when asked", () => {
+    expect(pathFor(fr, { path: "/{locale}/{slug}" }, i18n)).toBe("/fr/a-propos");
+    expect(pathFor(en, { path: "/{locale}/{slug}" }, i18n)).toBe("/en/about");
+    expect(pathFor(en, { path: "/{locale}/{slug}" }, { ...i18n, prefixDefaultLocale: false })).toBe("/about");
+    expect(pathFor(fr, { path: "/{locale}/{slug}" }, { ...i18n, prefixDefaultLocale: false })).toBe("/fr/a-propos");
+  });
+
+  it("serves a translated home page at the language's root", () => {
+    const home = { title: "Home", slug: "home" };
+    expect(pathFor({ ...home, locale: "fr" }, { path: "/{locale}/{slug}", homeSlug: "home" }, i18n)).toBe("/fr");
+    expect(pathFor({ ...home, locale: "en" }, { path: "/{locale}/{slug}", homeSlug: "home" }, { ...i18n, prefixDefaultLocale: false })).toBe("/");
+    expect(pathFor({ ...home, locale: "fr" }, { path: "/{slug}", homeSlug: "home" }, i18n)).toBe("/");
+  });
+
+  it("treats a missing or unknown language as the default", () => {
+    expect(resolveSeo({ title: "T", slug: "t" }, { path: "/{locale}/{slug}" }, options).locale).toBe("en");
+    expect(resolveSeo({ title: "T", slug: "t", locale: "de" }, { path: "/{locale}/{slug}" }, options).url).toBe("https://example.com/en/t");
+  });
+
+  it("lists every version once, in the order of the languages, with x-default", () => {
+    const alternates = alternatesFor(fr, [pt, en], { path: "/{locale}/{slug}" }, options);
+    expect(alternates).toEqual([
+      { hreflang: "en", url: "https://example.com/en/about" },
+      { hreflang: "fr", url: "https://example.com/fr/a-propos" },
+      { hreflang: "pt-BR", url: "https://example.com/pt-BR/sobre" },
+      { hreflang: "x-default", url: "https://example.com/en/about" },
+    ]);
+  });
+
+  it("gives nothing for a page with no translations, or a site with no languages", () => {
+    expect(alternatesFor(en, [], { path: "/{locale}/{slug}" }, options)).toEqual([]);
+    expect(alternatesFor(en, [fr], { path: "/{slug}" }, { siteUrl: "https://example.com" })).toEqual([]);
+  });
+
+  it("lets the page itself win when two documents claim the same language, and honours canonical addresses", () => {
+    const clash = { ...fr, slug: "autre", locale: "en" };
+    const alternates = alternatesFor(en, [clash, fr], { path: "/{locale}/{slug}" }, options);
+    expect(alternates.find((a) => a.hreflang === "en")?.url).toBe("https://example.com/en/about");
+    const canonical = { ...fr, seo: { canonicalUrl: "/fr/canon" } };
+    expect(alternatesFor(en, [canonical], { path: "/{locale}/{slug}" }, options).find((a) => a.hreflang === "fr")?.url).toBe("https://example.com/fr/canon");
+  });
+
+  it("flows into Next.js metadata, Nuxt links and the language tag", () => {
+    const next = seo.next("pages", fr, { translations: [en, pt] });
+    expect(next.alternates.languages).toEqual({ en: "https://example.com/en/about", fr: "https://example.com/fr/a-propos", "pt-BR": "https://example.com/pt-BR/sobre", "x-default": "https://example.com/en/about" });
+    expect(next.alternates.canonical).toBe("https://example.com/fr/a-propos");
+    expect(next.openGraph.locale).toBe("fr");
+    expect(seo.next("pages", en).alternates.languages).toBeUndefined();
+    const head = seo.nuxtHead("pages", fr, { translations: [en] });
+    expect(head.link).toEqual([
+      { rel: "canonical", href: "https://example.com/fr/a-propos" },
+      { rel: "alternate", hreflang: "en", href: "https://example.com/en/about" },
+      { rel: "alternate", hreflang: "fr", href: "https://example.com/fr/a-propos" },
+      { rel: "alternate", hreflang: "x-default", href: "https://example.com/en/about" },
+    ]);
+    expect(head.script[0]!.type).toBe("application/ld+json");
+    expect(JSON.parse(head.script[0]!.innerHTML)["@graph"][0].inLanguage).toBe("fr");
+    expect(seo.nuxt("pages", fr)).toMatchObject({ ogLocale: "fr" });
+    expect(toNuxtLinks(seo.resolve("pages", en))).toEqual([{ rel: "canonical", href: "https://example.com/en/about" }]);
+  });
+
+  it("writes hreflang links in the sitemap, and only declares the namespace when it needs it", () => {
+    const xml = buildSitemapXml([{ url: "https://e.com/en/a", alternates: { languages: { en: "https://e.com/en/a", fr: "https://e.com/fr/a&b" } } }]);
+    expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+    expect(xml).toContain('<xhtml:link rel="alternate" hreflang="fr" href="https://e.com/fr/a&amp;b"/>');
+    expect(buildSitemapXml([{ url: "https://e.com/a" }])).not.toContain("xhtml");
   });
 });

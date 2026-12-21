@@ -1,4 +1,4 @@
-import { toNextMetadata, toNuxtSeoMeta } from "./adapters.js";
+import { toNextMetadata, toNuxtLinks, toNuxtSeoMeta } from "./adapters.js";
 import { isIndexable } from "./env.js";
 import { buildJsonLd, jsonLdScript } from "./jsonld.js";
 import { absoluteUrl, collectionSettings, resolveSeo } from "./resolve.js";
@@ -39,7 +39,7 @@ export function createSeo<const TOptions extends SeoOptions>(options: TOptions) 
 
   // Plain functions, not methods, so `const { next } = seo` keeps working.
   const resolve = (collection: SeoCollection<TOptions>, doc?: object | null, context?: SeoContext): ResolvedSeo =>
-    resolveSeo(doc ?? {}, lookup(collection), options, context?.settings);
+    resolveSeo(doc ?? {}, lookup(collection), options, context?.settings, context?.translations);
 
   return {
     /** Everything worked out for one document, to build your own tags from. */
@@ -57,6 +57,17 @@ export function createSeo<const TOptions extends SeoOptions>(options: TOptions) 
      */
     jsonLdScript: (collection: SeoCollection<TOptions>, doc?: object | null, context?: SeoContext) =>
       jsonLdScript(buildJsonLd(doc ?? {}, lookup(collection), options, resolve(collection, doc, context), context?.settings)),
+    /**
+     * What to give Nuxt's `useHead`: the canonical and `hreflang` links, and the structured data script. Use it
+     * next to `seo.nuxt`, which covers the meta tags.
+     */
+    nuxtHead: (collection: SeoCollection<TOptions>, doc?: object | null, context?: SeoContext) => {
+      const seo = resolve(collection, doc, context);
+      return {
+        link: toNuxtLinks(seo),
+        script: [{ type: "application/ld+json", innerHTML: jsonLdScript(buildJsonLd(doc ?? {}, lookup(collection), options, seo, context?.settings)) }],
+      };
+    },
     /**
      * Put this in your Next.js root layout's `metadata`, so relative image and canonical addresses resolve
      * against your site: `export const metadata = { ...seo.base, … }`.

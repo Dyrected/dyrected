@@ -61,6 +61,12 @@ export interface SeoOptions extends PluginBaseOptions {
    */
   indexable?: boolean | "production";
   /**
+   * Turns on alternate languages. Each language version of a page is its own document, and the versions that
+   * are translations of each other share a translation key. The plugin then writes `hreflang` links in the page
+   * and in the sitemap, so search engines show each visitor the right language.
+   */
+  i18n?: SeoI18n;
+  /**
    * Adds a global named `seo_settings` where editors set the site's defaults: name, title template, default
    * description and share image, X handle, a "block search engines" switch, robots rules and organisation
    * details. Set `false` to keep every setting in code.
@@ -72,6 +78,24 @@ export interface SeoOptions extends PluginBaseOptions {
    * @default "user != null"
    */
   settingsAccess?: string;
+}
+
+/** Settings for a site in more than one language. */
+export interface SeoI18n {
+  /** Every language the site is written in, as language tags: `["en", "fr", "pt-BR"]`. */
+  locales: string[];
+  /** The language used when a visitor's language is not matched. It also gets the `x-default` link. */
+  defaultLocale: string;
+  /**
+   * Whether the default language's addresses start with its tag too: `/en/about` rather than `/about`.
+   * Only matters when a collection's `path` has `{locale}` in it.
+   * @default true
+   */
+  prefixDefaultLocale?: boolean;
+  /** The field that holds each document's language. The plugin adds it, as a select, when a collection has none. @default "locale" */
+  localeField?: string;
+  /** The field that links translations: documents with the same value are versions of one page. The plugin adds it when a collection has none. @default "translationKey" */
+  translationKeyField?: string;
 }
 
 /** One set of rules for the crawlers named in `userAgent`. */
@@ -119,13 +143,25 @@ export interface ResolvedSeo {
   image?: string;
   siteName?: string;
   noindex: boolean;
+  /** The page's language, when the site has `i18n` set up. */
+  locale?: string;
+  /** The other language versions of this page, including itself, and `x-default`. Empty when there are none. */
+  alternates: Alternate[];
   /** The site's X account, from the site settings. */
   twitterSite?: string;
+}
+
+/** One language version of a page. `hreflang` is a language tag, or `"x-default"`. */
+export interface Alternate {
+  hreflang: string;
+  url: string;
 }
 
 export interface SitemapEntry {
   url: string;
   lastModified?: string;
+  /** The same page in other languages, in the shape Next.js's `sitemap.ts` expects. */
+  alternates?: { languages: Record<string, string> };
 }
 
 /** What the editor's preview needs to know, passed to it on the preview field's `admin.seo`. */
@@ -168,6 +204,11 @@ export interface SeoSettings {
 
 /** Extra things a page can pass to the `createSeo` methods. */
 export interface SeoContext {
+  /**
+   * The other language versions of this page, as fetched with `findTranslations`. Leave it out for a site in one
+   * language.
+   */
+  translations?: object[];
   /** What editors saved in the `seo_settings` global. See `loadSeoSettings`. */
   settings?: SeoSettings | null;
 }

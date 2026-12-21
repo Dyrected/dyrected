@@ -1,32 +1,30 @@
-import type { ServerClient } from "@dyrected/core";
-import { absoluteUrl, collectionSettings, pathFor } from "../shared/resolve.js";
+import { alternatesFor, collectionSettings, urlFor } from "../shared/resolve.js";
 import { hint } from "../shared/env.js";
 import type { SeoOptions, SitemapEntry, SeoValue } from "../shared/types.js";
+import { isDenied, readPage, type ContentSource } from "./read.js";
 
 const PAGE_SIZE = 500;
 
-function isDenied(error: unknown): boolean {
-  const status = (error as { statusCode?: unknown } | null)?.statusCode;
-  return status === 401 || status === 403;
-}
+type Doc = Record<string, unknown>;
 
-/** The one thing of the SDK client that the sitemap needs. */
-interface SdkReader {
-  find(collection: string, args: { limit: number; page: number; depth: number }): Promise<unknown>;
-}
-
-/**
- * Where the sitemap reads documents from: a Server API client when your app hosts its own Dyrected, or an SDK
- * client when it talks to Dyrected over HTTP, for example on Dyrected Cloud.
- */
-export type SitemapSource = ServerClient<any> | SdkReader;
-
-async function readPage(source: SitemapSource, slug: string, page: number): Promise<{ docs: Array<Record<string, unknown>>; hasNextPage: boolean }> {
-  const args = { limit: PAGE_SIZE, page, depth: 0 };
-  const result = typeof (source as SdkReader).find === "function"
-    ? await (source as SdkReader).find(slug, args)
-    : await (source as any).collection(slug).find(args);
-  return result as { docs: Array<Record<string, unknown>>; hasNextPage: boolean };
+/** Every document of a collection that visitors can read, or `undefined` when they may not read it. */
+async function readAll(source: ContentSource, slug: string): Promise<Doc[] | undefined> {
+  const docs: Doc[] = [];
+  for (let page = 1; ; page++) {
+    let result;
+    try {
+      result = await readPage(source, slug, { limit: PAGE_SIZE, page, depth: 0 });
+    } catch (error) {
+      // A collection visitors may not read has nothing public to list, which is right, but say so.
+      if (isDenied(error)) {
+        hint(`denied:${slug}`, `"${slug}" is not in the sitemap because visitors cannot read it. Give it a public read rule, or use a client that can read it, if its pages should be listed.`);
+        return undefined;
+      }
+      throw error;
+    }
+    docs.push(...result.docs);
+    if (!result.hasNextPage) return docs;
+  }
 }
 
 /**
@@ -34,34 +32,37 @@ async function readPage(source: SitemapSource, slug: string, page: number): Prom
  * the public, such as a draft, is left out, and so is a whole collection visitors cannot read. A page the
  * editor marked "noindex" is left out too.
  *
+ * With `i18n` set, each page also lists its translations, so the sitemap carries the `hreflang` links.
+ *
  * @param source An SDK client (`createClient`) or a Server API client (`createServerClient`). With the Server
  * API, do not pass `overrideAccess`. With the SDK, use a client with no sign-in, so the sitemap lists what a
  * visitor can read.
  */
-export async function sitemapEntries(source: SitemapSource, options: Pick<SeoOptions, "siteUrl" | "collections">): Promise<SitemapEntry[]> {
+export async function sitemapEntries(source: ContentSource, options: Pick<SeoOptions, "siteUrl" | "collections" | "i18n">): Promise<SitemapEntry[]> {
   const entries: SitemapEntry[] = [];
+  const keyField = options.i18n?.translationKeyField ?? "translationKey";
   for (const [slug, settings] of Object.entries(collectionSettings(options))) {
-    for (let page = 1; ; page++) {
-      let result;
-      try {
-        result = await readPage(source, slug, page);
-      } catch (error) {
-        // A collection visitors may not read has nothing public to list, which is right, but say so.
-        if (isDenied(error)) {
-          hint(`denied:${slug}`, `"${slug}" is not in the sitemap because visitors cannot read it. Give it a public read rule, or use a client that can read it, if its pages should be listed.`);
-          break;
-        }
-        throw error;
-      }
-      for (const doc of result.docs) {
-        const seo = (doc.seo ?? {}) as SeoValue;
-        if (seo.noindex === true) continue;
-        const path = typeof seo.canonicalUrl === "string" && seo.canonicalUrl ? seo.canonicalUrl : pathFor(doc, settings);
-        if (path === undefined) continue;
-        const updated = doc.updatedAt;
-        entries.push({ url: absoluteUrl(options.siteUrl, path), lastModified: typeof updated === "string" ? updated : undefined });
-      }
-      if (!result.hasNextPage) break;
+    const found = await readAll(source, slug);
+    if (!found) continue;
+    const indexed = found.filter((doc) => ((doc.seo ?? {}) as SeoValue).noindex !== true);
+
+    // Translations are the pages that share a key, so group them once instead of searching for each page.
+    const groups = new Map<string, Doc[]>();
+    for (const doc of options.i18n ? indexed : []) {
+      const key = doc[keyField];
+      if (typeof key === "string" && key) groups.set(key, [...(groups.get(key) ?? []), doc]);
+    }
+
+    for (const doc of indexed) {
+      const key = doc[keyField];
+      const siblings = typeof key === "string" ? (groups.get(key) ?? []).filter((other) => other !== doc) : [];
+      const alternates = alternatesFor(doc, siblings, settings, options);
+      const updated = doc.updatedAt;
+      entries.push({
+        url: urlFor(doc, settings, options),
+        lastModified: typeof updated === "string" ? updated : undefined,
+        alternates: alternates.length > 0 ? { languages: Object.fromEntries(alternates.map((alternate) => [alternate.hreflang, alternate.url])) } : undefined,
+      });
     }
   }
   if (entries.length === 0) hint("empty", "The sitemap is empty. Check that your collections have a public read rule and that their pages are published.");

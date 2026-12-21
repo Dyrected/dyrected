@@ -56,13 +56,13 @@ function siteNodes(site: Pick<SeoOptions, "siteUrl" | "siteName">, settings: Seo
 export function buildJsonLd(
   document: object,
   collection: SeoCollectionOptions,
-  site: Pick<SeoOptions, "siteUrl" | "siteName">,
+  site: Pick<SeoOptions, "siteUrl" | "siteName" | "i18n">,
   seo: ResolvedSeo,
   settings?: SeoSettings | null,
 ): JsonLdNode[] {
   const doc = document as Doc;
   const { organization, website } = siteNodes(site, settings);
-  const path = pathFor(doc, collection) ?? "/";
+  const path = pathFor(doc, collection, site.i18n) ?? "/";
   const isHome = path === "/";
   const type = collection.schema ?? "WebPage";
   const nodes: JsonLdNode[] = [];
@@ -75,6 +75,7 @@ export function buildJsonLd(
       "@id": `${seo.url}#${written ? "article" : "webpage"}`,
       url: seo.url,
       ...(written ? { headline: seo.pageTitle } : { name: seo.pageTitle }),
+      inLanguage: seo.locale,
       description: seo.description,
       image: seo.image ? [seo.image] : undefined,
       datePublished: written ? isoDate(doc[collection.publishedField ?? "createdAt"]) : undefined,

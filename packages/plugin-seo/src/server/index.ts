@@ -5,9 +5,10 @@ import { seoSettingsGlobal } from "./settings.js";
 import type { PreviewSettings, SeoOptions } from "../shared/types.js";
 
 export { sitemapEntries } from "./sitemap.js";
+export type { ContentSource } from "./read.js";
+export { findTranslations } from "./translations.js";
 export { loadSeoSettings } from "./settings.js";
 export { SETTINGS_SLUG } from "./settings.js";
-export type { SitemapSource } from "./sitemap.js";
 export * from "../shared/index.js";
 
 const optionsSchema: PluginOptionField[] = [
@@ -61,8 +62,26 @@ export const seoPlugin = definePlugin<SeoOptions>((options) => {
       if (missing.length > 0) throw new Error(`seoPlugin was given collections that do not exist: ${missing.join(", ")}. Add them to \`collections\` in your config first.`);
       const clashing = slugs.filter((slug) => config.collections.find((collection) => collection.slug === slug)!.fields.some((field) => "name" in field && field.name === "seo"));
       if (clashing.length > 0) throw new Error(`seoPlugin adds a field named "seo", but ${clashing.join(", ")} already ${clashing.length === 1 ? "has" : "have"} one. Remove your own "seo" field from ${clashing.length === 1 ? "that collection" : "those collections"}; the plugin's has title, description, social image, canonical address and noindex, and your saved values for metaTitle and metaDescription keep working.`);
+      const i18n = options.i18n;
+      if (i18n) {
+        if (i18n.locales.length === 0) throw new Error("seoPlugin needs at least one language in `i18n.locales`.");
+        if (!i18n.locales.includes(i18n.defaultLocale)) throw new Error(`seoPlugin's \`i18n.defaultLocale\` is "${i18n.defaultLocale}", which is not in \`i18n.locales\` (${i18n.locales.join(", ")}).`);
+      }
+      const languageFields = (slug: string) => {
+        if (!i18n) return [];
+        const existing = new Set(config.collections.find((collection) => collection.slug === slug)!.fields.map((field) => ("name" in field ? field.name : "")));
+        const localeField = i18n.localeField ?? "locale";
+        const keyField = i18n.translationKeyField ?? "translationKey";
+        return [
+          ...(existing.has(localeField) ? [] : [{ name: localeField, type: "select" as const, label: "Language", defaultValue: i18n.defaultLocale, options: i18n.locales.map((locale) => ({ label: locale, value: locale })) }]),
+          ...(existing.has(keyField)
+            ? []
+            : [{ name: keyField, type: "text" as const, label: "Translation key", admin: { description: "Give every language version of this page the same key, for example \"about\", so search engines can link them." } }]),
+        ];
+      };
       return ctx.compose(config, ...(options.settings === false ? [] : [ctx.addGlobal(seoSettingsGlobal(mediaCollection, options.settingsAccess ?? "user != null"))]), ...slugs.map((slug) => ctx.extendCollection(slug, {
             fields: [
+              ...languageFields(slug),
               seoGroup(mediaCollection, {
                 siteUrl: options.siteUrl,
                 siteName: options.siteName,
