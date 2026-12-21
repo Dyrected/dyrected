@@ -2,7 +2,7 @@
 title: SEO and social metadata
 description: Give editors fields for search and social sharing, a live Google, X and LinkedIn preview as they type, and the helpers your site needs for page metadata, a sitemap and robots.txt.
 runtime: self-hosted
-runtimeNotes: The plugin adds fields and an editor preview, and your own site builds the sitemap with the Server API, which runs where your app runs. Cloud installation is not available yet.
+runtimeNotes: The fields and preview run in your own app. Your site builds metadata and the sitemap with the SDK, which works on any host. Installing the plugin from the Dyrected Cloud dashboard is not available yet.
 ---
 
 {/* NEEDS-HUMAN-VERIFY: drafted from the plugin source and its tests (shared helpers, plugin config, a sitemap read against an in-memory app, and the preview component). It has NOT been run in a browser or in the Next.js and Nuxt example apps yet. */}
@@ -98,19 +98,23 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 ### Add a sitemap and robots.txt
 
-`sitemapEntries` reads your collections as a visitor with no sign-in, so drafts and anything your access rules keep private stay out. A page marked "Hide from search engines" is left out too.
+`sitemapEntries` reads your collections the way a visitor would, so drafts and anything your access rules keep private stay out. A page marked "Hide from search engines" is left out too.
+
+Give it the same SDK client your site already uses. That works wherever your site runs, including on Dyrected Cloud, because it only needs your Dyrected address.
 
 <Tabs items={['Nuxt', 'Next.js']}>
 <Tab value="Nuxt">
 
 ```ts title="server/routes/sitemap.xml.ts"
+import { createClient } from "@dyrected/sdk";
 import { buildSitemapXml, sitemapEntries } from "@dyrected/plugin-seo";
-import { server } from "../server-client";
-import { seoOptions } from "~/seo-options";
+import { seoOptions } from "~~/seo-options";
 
 export default defineEventHandler(async (event) => {
+  const config = useRuntimeConfig().public.dyrected;
+  const client = createClient({ baseUrl: config.baseUrl, apiKey: config.apiKey, projectId: config.projectId });
   setHeader(event, "content-type", "application/xml");
-  return buildSitemapXml(await sitemapEntries(server, seoOptions));
+  return buildSitemapXml(await sitemapEntries(client, seoOptions));
 });
 ```
 
@@ -118,12 +122,13 @@ export default defineEventHandler(async (event) => {
 <Tab value="Next.js">
 
 ```ts title="app/sitemap.xml/route.ts"
+import { createClient } from "@dyrected/sdk";
 import { buildSitemapXml, sitemapEntries } from "@dyrected/plugin-seo";
-import { server } from "@/lib/dyrected-server";
 import { seoOptions } from "@/lib/seo-options";
 
 export async function GET() {
-  const xml = buildSitemapXml(await sitemapEntries(server, seoOptions));
+  const client = createClient({ baseUrl: process.env.NEXT_PUBLIC_DYRECTED_URL!, apiKey: process.env.NEXT_PUBLIC_DYRECTED_API_KEY });
+  const xml = buildSitemapXml(await sitemapEntries(client, seoOptions));
   return new Response(xml, { headers: { "content-type": "application/xml" } });
 }
 ```
@@ -131,13 +136,19 @@ export async function GET() {
 </Tab>
 </Tabs>
 
-For `robots.txt`, use `buildRobotsTxt({ disallow: ["/admin"] }, "https://example.com/sitemap.xml")` the same way, with a `text/plain` content type. Set `blockAll: true` on a staging site to keep it out of search.
+If your app hosts its own Dyrected and has a Server API client, pass that instead: `sitemapEntries(server, seoOptions)`. Do not use `overrideAccess` there, or the sitemap would list drafts.
+
+For `robots.txt`, use `buildRobotsTxt({ disallow: ["/admin"] }, "https://example.com/sitemap.xml")` the same way, with a `text/plain` content type. Set `blockAll: true` on a staging site to keep it out of search. If your `public/` folder already has a `robots.txt`, delete it, because a static file wins over a route.
 
 </Step>
 </Steps>
 
 <Callout type="warn">
-The sitemap only lists pages that visitors can read. A collection needs a public read rule, for example `access: { read: "true" }`, or nothing from it appears. That is on purpose, so a private page never shows up in a sitemap.
+The sitemap only lists pages that visitors can read. A collection needs a public read rule, for example `access: { read: "true" }`, and a page with drafts turned on must be published, or it does not appear. That is on purpose, so a private page never shows up in a sitemap.
+</Callout>
+
+<Callout type="info">
+The plugin adds a group named `seo`. If a collection already has a field with that name, the plugin stops with a message instead of letting one silently win. Remove your own `seo` group and the plugin's fields take over. Saved values for `metaTitle` and `metaDescription` keep working.
 </Callout>
 
 ## Options
@@ -147,7 +158,7 @@ The sitemap only lists pages that visitors can read. A collection needs a public
 | `siteUrl` | Your public site with no trailing slash. Required, and it must start with `http://` or `https://`. |
 | `siteName` | Added to page titles and shown on share cards. |
 | `titleTemplate` | How titles are written. `%s` is the page's title. Defaults to `%s \| <siteName>`. |
-| `collections` | A list of slugs, or an object with `path`, `titleField`, `descriptionField` and `imageField` for each. |
+| `collections` | A list of slugs, or an object with `path`, `homeSlug`, `titleField`, `descriptionField` and `imageField` for each. `homeSlug` is the slug of your home page, which is served at `/`. |
 | `mediaCollection` | The collection social images are picked from. Defaults to `media`. |
 | `robots` | `{ disallow, blockAll }` for `buildRobotsTxt`. |
 

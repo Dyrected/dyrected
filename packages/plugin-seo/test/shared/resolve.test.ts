@@ -17,6 +17,11 @@ describe("resolveSeo", () => {
     expect(resolveSeo({ title: "T", seo: { canonicalUrl: "/x" } }, {}, site).url).toBe("https://example.com/x");
   });
 
+  it("serves the home page at the root", () => {
+    expect(resolveSeo({ title: "Home", slug: "home" }, { homeSlug: "home" }, site).url).toBe("https://example.com/");
+    expect(resolveSeo({ title: "About", slug: "about" }, { homeSlug: "home" }, site).url).toBe("https://example.com/about");
+  });
+
   it("makes the social image absolute from a populated image, a string, or the fallback field", () => {
     expect(resolveSeo({ title: "T", slug: "a", seo: { image: { url: "/m/a.png" } } }, {}, site).image).toBe("https://example.com/m/a.png");
     expect(resolveSeo({ title: "T", slug: "a", hero: "https://cdn.x/h.png" }, { imageField: "hero" }, site).image).toBe("https://cdn.x/h.png");

@@ -110,6 +110,9 @@ importers:
       '@dyrected/plugin-notifications':
         specifier: workspace:*
         version: link:../../packages/plugin-notifications
+      '@dyrected/plugin-seo':
+        specifier: workspace:*
+        version: link:../../packages/plugin-seo
       '@dyrected/react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -192,6 +195,9 @@ importers:
       '@dyrected/plugin-notifications':
         specifier: workspace:^
         version: link:../../packages/plugin-notifications
+      '@dyrected/plugin-seo':
+        specifier: workspace:^
+        version: link:../../packages/plugin-seo
       '@dyrected/sdk':
         specifier: workspace:^
         version: link:../../packages/sdk
@@ -911,6 +917,9 @@ importers:
       '@dyrected/react':
         specifier: workspace:*
         version: link:../react
+      '@dyrected/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@testing-library/react':
         specifier: ^15.0.0
         version: 15.0.7(@types/react@19.2.17)(react-dom@19.2.7)(react@19.2.7)
@@ -11760,6 +11769,7 @@ packages:
   /bare-os@3.9.3:
     resolution: {integrity: sha512-fF4Q7QsyKVF5Rj0qvI8BgUNjqzC2JvQlpTaPLjVJVxYVUX5Zr9un+y3w1HmA4nNKdFmRBT8z/WmrjvXzXVerKQ==}
     engines: {bare: '>=1.14.0'}
+    requiresBuild: true
 
   /bare-path@3.0.1:
     resolution: {integrity: sha512-ghj2DSK/2e99a1anTVPCV4m4YIYtrbXhfM7V3D7XZLOTsybnYyaJloymGqssQc8l/or0UoDyRtNQkmkEF/ysgQ==}

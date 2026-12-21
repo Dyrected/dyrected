@@ -35,6 +35,12 @@ export function fillPath(path: string, doc: Doc): string | undefined {
   return missing ? undefined : filled;
 }
 
+/** The path a document is served at, or `undefined` when a placeholder in `path` has no value. */
+export function pathFor(doc: Doc, collection: Pick<SeoCollectionOptions, "path" | "homeSlug">): string | undefined {
+  if (collection.homeSlug !== undefined && doc.slug === collection.homeSlug) return "/";
+  return fillPath(collection.path ?? "/{slug}", doc);
+}
+
 function imageUrl(value: unknown): string {
   if (typeof value === "string") return value;
   if (value && typeof value === "object" && typeof (value as { url?: unknown }).url === "string") return (value as { url: string }).url;
@@ -50,7 +56,7 @@ export function resolveSeo(doc: Doc, collection: SeoCollectionOptions, site: Pic
   const titleField = collection.titleField ?? "title";
   const pageTitle = text(seo.metaTitle) || text(doc[titleField]);
   const template = site.titleTemplate ?? (site.siteName ? `%s | ${site.siteName}` : "%s");
-  const path = fillPath(collection.path ?? "/{slug}", doc);
+  const path = pathFor(doc, collection);
   const canonical = text(seo.canonicalUrl);
   const image = imageUrl(seo.image) || (collection.imageField ? imageUrl(doc[collection.imageField]) : "");
   return {

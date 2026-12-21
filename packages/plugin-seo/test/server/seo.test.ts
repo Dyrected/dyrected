@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defineConfig } from "@dyrected/core";
-import { createServerClient } from "@dyrected/core/server";
+import { createDyrectedApp, createServerClient } from "@dyrected/core/server";
+import { createClient } from "@dyrected/sdk";
 import { testPlugin } from "@dyrected/core/testing";
 import { InMemoryAdapter } from "@dyrected/core/conformance";
 import { seoPlugin, sitemapEntries } from "../../src/server/index.js";
@@ -40,6 +41,11 @@ describe("seoPlugin", () => {
     expect(run({ siteUrl: "https://e.com", collections: ["nope"] })).toThrow(/do not exist: nope/);
   });
 
+  it("refuses a collection that already has a field named seo, instead of letting it win silently", () => {
+    const withSeo = { collections: [...base.collections.slice(0, 1), { slug: "pages", fields: [{ name: "seo", type: "object" as const, fields: [] }] }] };
+    expect(() => testPlugin(() => seoPlugin({ siteUrl: "https://e.com", collections: ["pages"] }), { config: withSeo as any })).toThrow(/already has one/);
+  });
+
   it("can be created with no options, so tools can read its settings", () => {
     expect(seoPlugin(undefined as any).optionsSchema?.map((f) => f.name)).toEqual(["siteUrl", "siteName", "titleTemplate", "mediaCollection"]);
   });
@@ -54,12 +60,22 @@ describe("sitemapEntries", () => {
     await (server as any).collection("pages").create({ title: "Hidden", slug: "hidden", seo: { noindex: true } }, seed);
     await (server as any).collection("pages").create({ title: "Moved", slug: "moved", seo: { canonicalUrl: "/new-home" } }, seed);
     await (server as any).collection("posts").create({ title: "Private post", slug: "private" }, seed);
-    return createServerClient(config as any);
+    const app = await createDyrectedApp(config as any);
+    const http = createClient({ baseUrl: "http://cms.test", fetch: ((input: any, init: any) => app.fetch(new Request(input, init))) as typeof fetch });
+    return { server: createServerClient(config as any), http };
   }
 
   it("lists public pages, skips noindex, honours canonical paths, and leaves out what visitors cannot read", async () => {
-    const entries = await sitemapEntries(await setup(), options);
+    const entries = await sitemapEntries((await setup()).server, options);
     expect(entries.map((e) => e.url).sort()).toEqual(["https://example.com/home", "https://example.com/new-home"]);
     expect(entries[0]!.lastModified).toBeTruthy();
+  });
+
+  it("gives the same list through the SDK, which is how a site on Dyrected Cloud reads", async () => {
+    const { server, http } = await setup();
+    const viaServer = (await sitemapEntries(server, options)).map((e) => e.url).sort();
+    const viaHttp = (await sitemapEntries(http as any, options)).map((e) => e.url).sort();
+    expect(viaHttp).toEqual(["https://example.com/home", "https://example.com/new-home"]);
+    expect(viaHttp).toEqual(viaServer);
   });
 });

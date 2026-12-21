@@ -8,6 +8,8 @@ export interface SeoCollectionOptions {
    * @default "/{slug}"
    */
   path?: string;
+  /** The `slug` of the document that is your home page. It is served at `/` instead of at `path`, for example `"home"`. */
+  homeSlug?: string;
   /** The field that holds the page title, used when the editor leaves the SEO title empty. @default "title" */
   titleField?: string;
   /** The field that holds a summary, used when the editor leaves the SEO description empty. */

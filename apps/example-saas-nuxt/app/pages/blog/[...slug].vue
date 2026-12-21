@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { resolveSeo, toNuxtSeoMeta } from "@dyrected/plugin-seo/meta";
+import { seoOptions } from "~~/seo-options";
 const route = useRoute();
 const slug = computed(() => {
   const s = Array.isArray(route.params.slug) ? route.params.slug.join("/") : route.params.slug;
@@ -39,15 +41,7 @@ const publishedDate = computed(() => {
 const dyTitle = useDyPath("title");
 const dyContent = useDyPath("content");
 
-useHead({
-  title: blog.value?.seo?.metaTitle || blog.value?.title || "SnackTrack Pro Blog",
-  meta: [
-    {
-      name: "description",
-      content: blog.value?.seo?.metaDescription || blog.value?.title || "Enterprise snack management.",
-    },
-  ],
-});
+useSeoMeta(toNuxtSeoMeta(resolveSeo(blog.value ?? { title: "SnackTrack Pro Blog", slug: "" }, seoOptions.collections.blog, seoOptions)));
 </script>
 
 <template>

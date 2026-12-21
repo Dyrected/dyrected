@@ -14,7 +14,7 @@
     "@dyrected/core": "workspace:*",
     "@dyrected/db-postgres": "workspace:*",
     "@dyrected/next": "workspace:*",
-    "@dyrected/plugin-notifications": "workspace:*",
+    "@dyrected/plugin-notifications": "workspace:*",    "@dyrected/plugin-seo": "workspace:*",
     "@dyrected/react": "workspace:*",
     "@dyrected/sdk": "workspace:*",
     "@dyrected/storage-cloudinary": "workspace:^",

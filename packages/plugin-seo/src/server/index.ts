@@ -4,6 +4,7 @@ import { collectionSettings } from "../shared/resolve.js";
 import type { PreviewSettings, SeoOptions } from "../shared/types.js";
 
 export { sitemapEntries } from "./sitemap.js";
+export type { SitemapSource } from "./sitemap.js";
 export * from "../shared/index.js";
 
 const optionsSchema: PluginOptionField[] = [
@@ -53,6 +54,8 @@ export const seoPlugin = definePlugin<SeoOptions>((options) => {
       if (slugs.length === 0) throw new Error("seoPlugin needs at least one collection in `collections`.");
       const missing = slugs.filter((slug) => !config.collections.some((collection) => collection.slug === slug));
       if (missing.length > 0) throw new Error(`seoPlugin was given collections that do not exist: ${missing.join(", ")}. Add them to \`collections\` in your config first.`);
+      const clashing = slugs.filter((slug) => config.collections.find((collection) => collection.slug === slug)!.fields.some((field) => "name" in field && field.name === "seo"));
+      if (clashing.length > 0) throw new Error(`seoPlugin adds a field named "seo", but ${clashing.join(", ")} already ${clashing.length === 1 ? "has" : "have"} one. Remove your own "seo" field from ${clashing.length === 1 ? "that collection" : "those collections"}; the plugin's has title, description, social image, canonical address and noindex, and your saved values for metaTitle and metaDescription keep working.`);
       return ctx.compose(config, ...slugs.map((slug) => ctx.extendCollection(slug, {
             fields: [
               seoGroup(mediaCollection, {
