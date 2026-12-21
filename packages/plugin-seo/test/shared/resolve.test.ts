@@ -174,3 +174,40 @@ describe("createSeo", () => {
     expect(createSeo({ siteUrl: "https://example.com", indexable: false, collections: ["pages"] }).robotsTxt()).toBe("User-agent: *\nDisallow: /\n");
   });
 });
+
+describe("site settings", () => {
+  const doc = { title: "About", slug: "about" };
+  const settings = { siteName: "Acme Co", titleTemplate: "%s :: Acme Co", defaultDescription: "Default words", defaultImage: { url: "/d.png" }, twitterHandle: "acme" };
+
+  it("fill in what the page and the collection leave empty, and beat the code options", () => {
+    const out = resolveSeo(doc, {}, site, settings);
+    expect(out).toMatchObject({ title: "About :: Acme Co", siteName: "Acme Co", description: "Default words", image: "https://example.com/d.png", twitterSite: "@acme" });
+  });
+
+  it("lose to the page's own fields and the collection's fields", () => {
+    const out = resolveSeo({ ...doc, summary: "Collection words", seo: { metaDescription: "Page words", image: "/p.png" } }, { descriptionField: "summary" }, site, settings);
+    expect(out.description).toBe("Page words");
+    expect(out.image).toBe("https://example.com/p.png");
+    expect(resolveSeo({ ...doc, summary: "Collection words" }, { descriptionField: "summary" }, site, settings).description).toBe("Collection words");
+  });
+
+  it("leave the code options alone when nothing was saved", () => {
+    expect(resolveSeo(doc, {}, site, {}).title).toBe("About | Acme");
+    expect(resolveSeo(doc, {}, site, null).title).toBe("About | Acme");
+  });
+
+  it("let editors block search engines for the whole site", () => {
+    expect(resolveSeo(doc, {}, site, { blockSearchEngines: true }).noindex).toBe(true);
+  });
+
+  it("flow through createSeo into the tags, and into robots.txt", () => {
+    const seo = createSeo({ siteUrl: "https://example.com", siteName: "Acme", indexable: true, robots: { disallow: ["/admin"] }, collections: ["pages"] });
+    expect(seo.next("pages", doc, { settings }).twitter.site).toBe("@acme");
+    expect(seo.nuxt("pages", doc, { settings })).toMatchObject({ twitterSite: "@acme", title: "About :: Acme Co" });
+    const text = seo.robotsTxt({ disallow: [{ path: "/private" }, { path: "" }], blockAiCrawlers: true });
+    expect(text).toContain("Disallow: /admin\nDisallow: /private");
+    expect(text).toContain("User-agent: GPTBot");
+    expect(seo.robotsTxt({ blockSearchEngines: true })).toBe("User-agent: *\nDisallow: /\n");
+    expect(seo.robotsTxt()).toContain("Sitemap: https://example.com/sitemap.xml");
+  });
+});

@@ -1,9 +1,12 @@
 import { definePlugin } from "@dyrected/core";
 import type { PluginOptionField } from "@dyrected/core";
 import { collectionSettings } from "../shared/resolve.js";
+import { seoSettingsGlobal } from "./settings.js";
 import type { PreviewSettings, SeoOptions } from "../shared/types.js";
 
 export { sitemapEntries } from "./sitemap.js";
+export { loadSeoSettings } from "./settings.js";
+export { SETTINGS_SLUG } from "./settings.js";
 export type { SitemapSource } from "./sitemap.js";
 export * from "../shared/index.js";
 
@@ -12,6 +15,8 @@ const optionsSchema: PluginOptionField[] = [
   { name: "siteName", type: "text", label: "Site name" },
   { name: "titleTemplate", type: "text", label: "Title template" },
   { name: "mediaCollection", type: "text", label: "Media collection" },
+  { name: "settings", type: "boolean", label: "Site settings in the admin" },
+  { name: "settingsAccess", type: "text", label: "Who can change the site settings" },
 ];
 
 /** The SEO fields added to each collection, as one group an editor opens when they want it. */
@@ -56,7 +61,7 @@ export const seoPlugin = definePlugin<SeoOptions>((options) => {
       if (missing.length > 0) throw new Error(`seoPlugin was given collections that do not exist: ${missing.join(", ")}. Add them to \`collections\` in your config first.`);
       const clashing = slugs.filter((slug) => config.collections.find((collection) => collection.slug === slug)!.fields.some((field) => "name" in field && field.name === "seo"));
       if (clashing.length > 0) throw new Error(`seoPlugin adds a field named "seo", but ${clashing.join(", ")} already ${clashing.length === 1 ? "has" : "have"} one. Remove your own "seo" field from ${clashing.length === 1 ? "that collection" : "those collections"}; the plugin's has title, description, social image, canonical address and noindex, and your saved values for metaTitle and metaDescription keep working.`);
-      return ctx.compose(config, ...slugs.map((slug) => ctx.extendCollection(slug, {
+      return ctx.compose(config, ...(options.settings === false ? [] : [ctx.addGlobal(seoSettingsGlobal(mediaCollection, options.settingsAccess ?? "user != null"))]), ...slugs.map((slug) => ctx.extendCollection(slug, {
             fields: [
               seoGroup(mediaCollection, {
                 siteUrl: options.siteUrl,

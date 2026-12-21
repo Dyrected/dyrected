@@ -46,6 +46,18 @@ export interface SeoOptions extends PluginBaseOptions {
    * @default "production"
    */
   indexable?: boolean | "production";
+  /**
+   * Adds a global named `seo_settings` where editors set the site's defaults: name, title template, default
+   * description and share image, X handle, a "block search engines" switch, robots rules and organisation
+   * details. Set `false` to keep every setting in code.
+   * @default true
+   */
+  settings?: boolean;
+  /**
+   * Who may change the site settings, as an access expression. Everyone can read them, because your site does.
+   * @default "user != null"
+   */
+  settingsAccess?: string;
 }
 
 /** One set of rules for the crawlers named in `userAgent`. */
@@ -93,6 +105,8 @@ export interface ResolvedSeo {
   image?: string;
   siteName?: string;
   noindex: boolean;
+  /** The site's X account, from the site settings. */
+  twitterSite?: string;
 }
 
 export interface SitemapEntry {
@@ -103,4 +117,43 @@ export interface SitemapEntry {
 /** What the editor's preview needs to know, passed to it on the preview field's `admin.seo`. */
 export interface PreviewSettings extends Pick<SeoOptions, "siteUrl" | "siteName" | "titleTemplate"> {
   collection: SeoCollectionOptions;
+}
+
+/** A row in a list of plain text values, as the admin stores it. */
+export interface SettingsRow {
+  path?: string;
+  url?: string;
+}
+
+/**
+ * What editors saved in the `seo_settings` global. Fetch it once with `loadSeoSettings` and pass it to the
+ * `createSeo` methods. Every value is optional, and a missing one falls back to your code options.
+ */
+export interface SeoSettings {
+  siteName?: string;
+  /** How titles are written. `%s` is the page's own title. */
+  titleTemplate?: string;
+  /** Used for a page that has no description of its own. */
+  defaultDescription?: string;
+  /** Used for a page that has no social image of its own. Fetch the global with `depth: 1`. */
+  defaultImage?: string | { url?: string } | null;
+  /** The site's X account, for example `"@acme"`. */
+  twitterHandle?: string;
+  /** Keeps the whole site out of search engines, on top of the `indexable` option. */
+  blockSearchEngines?: boolean;
+  /** Paths every crawler should stay out of. */
+  disallow?: SettingsRow[];
+  blockAiCrawlers?: boolean;
+  organization?: {
+    name?: string;
+    logo?: string | { url?: string } | null;
+    /** Profile addresses for the organisation, such as its LinkedIn and X pages. */
+    sameAs?: SettingsRow[];
+  };
+}
+
+/** Extra things a page can pass to the `createSeo` methods. */
+export interface SeoContext {
+  /** What editors saved in the `seo_settings` global. See `loadSeoSettings`. */
+  settings?: SeoSettings | null;
 }

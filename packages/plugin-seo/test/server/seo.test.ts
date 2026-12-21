@@ -5,7 +5,7 @@ import { createClient } from "@dyrected/sdk";
 import { testPlugin } from "@dyrected/core/testing";
 import { InMemoryAdapter } from "@dyrected/core/conformance";
 import { resetHints } from "../../src/shared/env.js";
-import { seoPlugin, sitemapEntries } from "../../src/server/index.js";
+import { loadSeoSettings, seoPlugin, sitemapEntries } from "../../src/server/index.js";
 
 const base = {
   collections: [
@@ -47,8 +47,23 @@ describe("seoPlugin", () => {
     expect(() => testPlugin(() => seoPlugin({ siteUrl: "https://e.com", collections: ["pages"] }), { config: withSeo as any })).toThrow(/already has one/);
   });
 
+  it("adds the settings global, public to read and limited to signed-in users to change", () => {
+    const { config } = testPlugin(() => seoPlugin({ siteUrl: "https://e.com", collections: ["pages"] }), { config: base as any });
+    const global = config.globals?.find((g) => g.slug === "seo_settings") as any;
+    expect(global.fields.map((f: any) => f.name)).toEqual(["siteName", "titleTemplate", "defaultDescription", "defaultImage", "twitterHandle", "blockSearchEngines", "disallow", "blockAiCrawlers", "organization"]);
+    expect(global.access).toEqual({ read: "true", update: "user != null" });
+    expect(global.fields.find((f: any) => f.name === "defaultImage")).toMatchObject({ type: "image", relationTo: "media" });
+  });
+
+  it("lets you choose who changes the settings, or keep them all in code", () => {
+    const access = testPlugin(() => seoPlugin({ siteUrl: "https://e.com", collections: ["pages"], settingsAccess: "user.roles != null" }), { config: base as any }).config;
+    expect((access.globals?.find((g) => g.slug === "seo_settings") as any).access.update).toBe("user.roles != null");
+    const none = testPlugin(() => seoPlugin({ siteUrl: "https://e.com", collections: ["pages"], settings: false }), { config: base as any }).config;
+    expect(none.globals?.some((g) => g.slug === "seo_settings") ?? false).toBe(false);
+  });
+
   it("can be created with no options, so tools can read its settings", () => {
-    expect(seoPlugin(undefined as any).optionsSchema?.map((f) => f.name)).toEqual(["siteUrl", "siteName", "titleTemplate", "mediaCollection"]);
+    expect(seoPlugin(undefined as any).optionsSchema?.map((f) => f.name)).toEqual(["siteUrl", "siteName", "titleTemplate", "mediaCollection", "settings", "settingsAccess"]);
   });
 });
 
@@ -88,5 +103,16 @@ describe("sitemapEntries", () => {
     expect(warn.mock.calls.flat().join(" ")).toContain('"posts" is not in the sitemap');
     warn.mockRestore();
     vi.unstubAllEnvs();
+  });
+
+  it("loads the saved settings through the Server API and the SDK, and falls back to nothing", async () => {
+    const config = defineConfig({ ...(base as any), db: new InMemoryAdapter(), plugins: [seoPlugin(options)] } as any);
+    const admin: any = createServerClient(config as any, { allowOverrideAccess: true });
+    await admin.global("seo_settings").update({ siteName: "Saved name", twitterHandle: "@saved" }, { overrideAccess: true });
+    const app = await createDyrectedApp(config as any);
+    const http = createClient({ baseUrl: "http://cms.test", fetch: ((input: any, init: any) => app.fetch(new Request(input, init))) as typeof fetch });
+    expect(await loadSeoSettings(createServerClient(config as any))).toMatchObject({ siteName: "Saved name" });
+    expect(await loadSeoSettings(http)).toMatchObject({ siteName: "Saved name", twitterHandle: "@saved" });
+    expect(await loadSeoSettings({ global: () => ({ get: async () => { throw new Error("denied"); } }) })).toEqual({});
   });
 });

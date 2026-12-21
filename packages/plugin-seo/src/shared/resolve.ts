@@ -1,5 +1,5 @@
 import { hint, isIndexable } from "./env.js";
-import type { ResolvedSeo, SeoCollectionOptions, SeoOptions, SeoValue } from "./types.js";
+import type { ResolvedSeo, SeoCollectionOptions, SeoOptions, SeoSettings, SeoValue } from "./types.js";
 
 type Doc = Record<string, unknown>;
 
@@ -46,7 +46,7 @@ export function pathFor(doc: object, collection: Pick<SeoCollectionOptions, "pat
 /** An address a browser can load: a full URL or a path on the site. Anything else, such as a bare id, is not one. */
 const isAddress = (value: string) => /^(https?:)?\/\//i.test(value) || value.startsWith("/");
 
-function imageUrl(value: unknown): string {
+export function imageUrl(value: unknown): string {
   const found = typeof value === "string" ? value : value && typeof value === "object" && typeof (value as { url?: unknown }).url === "string" ? (value as { url: string }).url : "";
   if (!found) return "";
   if (isAddress(found)) return found;
@@ -55,26 +55,37 @@ function imageUrl(value: unknown): string {
 }
 
 /**
- * Works out the metadata for one document: the editor's SEO fields first, then the document's own fields.
+ * Works out the metadata for one document. For each value the first one that exists wins: the editor's fields on
+ * the page, then the collection's own fields, then the site settings, then your code options.
  * Pass the document with its image populated (`depth: 1`) so the image has an address.
+ *
+ * @param settings What editors saved in the `seo_settings` global, if you use it.
  */
-export function resolveSeo(document: object, collection: SeoCollectionOptions, site: Pick<SeoOptions, "siteUrl" | "siteName" | "titleTemplate" | "indexable">): ResolvedSeo {
+export function resolveSeo(
+  document: object,
+  collection: SeoCollectionOptions,
+  site: Pick<SeoOptions, "siteUrl" | "siteName" | "titleTemplate" | "indexable">,
+  settings?: SeoSettings | null,
+): ResolvedSeo {
   const doc = document as Doc;
   const seo = (doc.seo ?? {}) as SeoValue;
+  const siteName = text(settings?.siteName) || site.siteName;
   const titleField = collection.titleField ?? "title";
   const pageTitle = text(seo.metaTitle) || text(doc[titleField]);
-  const template = site.titleTemplate ?? (site.siteName ? `%s | ${site.siteName}` : "%s");
+  const template = text(settings?.titleTemplate) || site.titleTemplate || (siteName ? `%s | ${siteName}` : "%s");
   const path = pathFor(doc, collection);
   const canonical = text(seo.canonicalUrl);
-  const image = imageUrl(seo.image) || (collection.imageField ? imageUrl(doc[collection.imageField]) : "");
+  const image = imageUrl(seo.image) || (collection.imageField ? imageUrl(doc[collection.imageField]) : "") || imageUrl(settings?.defaultImage);
+  const handle = text(settings?.twitterHandle);
   return {
     pageTitle,
-    title: pageTitle ? template.replace("%s", pageTitle) : (site.siteName ?? ""),
-    description: text(seo.metaDescription) || (collection.descriptionField ? text(doc[collection.descriptionField]) : ""),
+    title: pageTitle ? template.replace("%s", pageTitle) : (siteName ?? ""),
+    description: text(seo.metaDescription) || (collection.descriptionField ? text(doc[collection.descriptionField]) : "") || text(settings?.defaultDescription),
     url: canonical ? absoluteUrl(site.siteUrl, canonical) : absoluteUrl(site.siteUrl, path ?? "/"),
     image: image ? absoluteUrl(site.siteUrl, image) : undefined,
-    siteName: site.siteName,
-    noindex: seo.noindex === true || !isIndexable(site.indexable),
+    siteName,
+    noindex: seo.noindex === true || settings?.blockSearchEngines === true || !isIndexable(site.indexable),
+    twitterSite: handle ? (handle.startsWith("@") ? handle : `@${handle}`) : undefined,
   };
 }
 

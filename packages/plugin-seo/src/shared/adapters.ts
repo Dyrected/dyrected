@@ -22,6 +22,7 @@ export function toNextMetadata(seo: ResolvedSeo) {
     },
     twitter: {
       card: seo.image ? ("summary_large_image" as const) : ("summary" as const),
+      site: seo.twitterSite,
       title: seo.title,
       description: seo.description || undefined,
       images: seo.image ? [seo.image] : undefined,
@@ -41,6 +42,7 @@ export function toNuxtSeoMeta(seo: ResolvedSeo) {
     ogSiteName: seo.siteName,
     ogImage: seo.image,
     twitterCard: seo.image ? ("summary_large_image" as const) : ("summary" as const),
+    twitterSite: seo.twitterSite,
     twitterTitle: seo.title,
     twitterDescription: seo.description || undefined,
     twitterImage: seo.image,

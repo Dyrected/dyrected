@@ -1,7 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { useAdminClient } from "@dyrected/react";
 import type { AdminFieldComponentProps } from "@dyrected/react";
 import { DESCRIPTION_LIMIT, TITLE_LIMIT, resolveSeo, truncate } from "../shared/resolve.js";
-import type { PreviewSettings } from "../shared/types.js";
+import type { PreviewSettings, SeoSettings } from "../shared/types.js";
+
+const SETTINGS_SLUG = "seo_settings";
 
 type Tab = "google" | "x" | "linkedin";
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -38,11 +41,29 @@ function Count({ length, limit }: { length: number; limit: number }) {
 export function SeoPreview(props: AdminFieldComponentProps) {
   const settings = (props.field.admin as { seo?: PreviewSettings } | undefined)?.seo;
   const [tab, setTab] = useState<Tab>("google");
+  const client = useAdminClient() as { global(slug: string): { get(args?: { depth?: number }): Promise<unknown> } };
+  const [saved, setSaved] = useState<SeoSettings | undefined>();
+
+  // The site settings change how titles are written and which image is the fallback, so the preview reads them.
+  useEffect(() => {
+    let cancelled = false;
+    client
+      .global(SETTINGS_SLUG)
+      .get({ depth: 1 })
+      .then(
+        (found) => {
+          if (!cancelled) setSaved((found ?? undefined) as SeoSettings | undefined);
+        },
+        () => {
+          // Without the settings the preview uses the options from code, which is what the site does too.
+        },
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
   const form = (props.data ?? props.context?.data ?? props.context?.formData ?? props.doc ?? {}) as Record<string, unknown>;
-  const seo = useMemo(
-    () => (settings ? resolveSeo(form, settings.collection, settings) : undefined),
-    [form, settings],
-  );
+  const seo = settings ? resolveSeo(form, settings.collection, settings, saved) : undefined;
   if (!settings || !seo) return null;
 
   const title = seo.title || "Untitled page";
