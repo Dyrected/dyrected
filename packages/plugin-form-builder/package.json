@@ -1,0 +1,86 @@
+{
+  "name": "@dyrected/plugin-form-builder",
+  "version": "0.1.0",
+  "description": "Build forms in the Dyrected admin, render them on your site with React or Vue, and keep every submission with spam protection, file uploads, CSV export, and a hook for notifications",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./proxy": {
+      "types": "./dist/proxy.d.ts",
+      "import": "./dist/proxy.js"
+    },
+    "./admin": {
+      "types": "./dist/admin.d.ts",
+      "import": "./dist/admin.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js"
+    },
+    "./vue": {
+      "types": "./dist/vue.d.ts",
+      "import": "./dist/vue.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "dyrected-plugin"
+  ],
+  "dyrected": {
+    "plugin": true,
+    "pluginApi": 1,
+    "export": "formBuilderPlugin",
+    "core": "^2.32.0"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@dyrected/core": "workspace:^",
+    "@dyrected/react": "workspace:^",
+    "react": "^18.0.0 || ^19.0.0",
+    "vue": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@dyrected/core": "workspace:*",
+    "@dyrected/react": "workspace:*",
+    "@testing-library/react": "^15.0.0",
+    "@types/react": "^19.2.14",
+    "jsdom": "^24.0.0",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
+    "tsup": "^8.5.1",
+    "typescript": "^5.4.5",
+    "vitest": "^1.6.1",
+    "vue": "^3.5.34"
+  },
+  "license": "BSL-1.1",
+  "author": "Busola Okeowo <busolaokemoney@gmail.com>",
+  "homepage": "https://dyrected.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dyrected/dyrected.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

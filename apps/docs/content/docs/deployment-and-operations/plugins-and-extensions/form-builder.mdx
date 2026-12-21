@@ -1,0 +1,421 @@
+---
+title: Form Builder
+description: Build forms visually in the Dyrected admin, render them on your site with React or Vue, and keep every submission with spam protection, file uploads, CSV export, and notifications support.
+runtime: self-hosted
+runtimeNotes: The form builder runs inside your own Dyrected app and signs public submissions through a route on your Next.js or Nuxt server. Installing the plugin from the Dyrected Cloud dashboard is not available yet.
+---
+
+{/* NEEDS-HUMAN-VERIFY: drafted from the @dyrected/plugin-form-builder source and automated tests. Proxy submission (JSON and multipart), media file uploads, rate limits, honeypot, captcha verification interface, notifications plugin integration, React and Vue FormBlock components, and CSV formula escaping were verified via automated tests. Visual browser inspection of the drag-and-drop admin UI and live third-party Turnstile, reCAPTCHA, and hCaptcha widgets have NOT been manually tested yet. */}
+
+By the end of this page, editors will be able to build forms in the admin using a drag-and-drop editor, visitors will be able to submit them from your Next.js or Nuxt site, and every verified answer will land in `form-builder_submissions` with optional file uploads in your `media` library and CSV export.
+
+A visitor's browser never sends data straight to Dyrected's webhook endpoint. Instead, it posts to a small route on your own website (`/api/forms/submit`). That route attaches the visitor's IP address, signs the request with a shared secret using HMAC-SHA256, and forwards it to `/api/webhooks/form-builder/submit`. Keeping the signing secret on your server avoids exposing credentials to browsers and lets Dyrected verify every submission before running spam checks or storing files.
+
+## Before you start
+
+- A self-hosted Dyrected project running `@dyrected/core` 2.32 or later.
+- A shared secret environment variable called `FORM_BUILDER_SECRET` set to the same random string on both your Dyrected app and your website server.
+- An upload collection (default `media`) if your forms will accept file uploads.
+
+<Steps>
+<Step>
+
+### Install the plugin
+
+Add the package to your project using your package manager:
+
+```bash
+pnpm add @dyrected/plugin-form-builder
+```
+
+</Step>
+<Step>
+
+### Add it to your Dyrected config
+
+Register `formBuilderPlugin()` in `dyrected.config.ts`. If you also use `@dyrected/plugin-notifications`, put `formBuilderPlugin()` **before** `notificationsPlugin()` so notification rules can watch `form-builder_submissions`.
+
+```ts title="dyrected.config.ts"
+import { defineConfig } from "@dyrected/core";
+import { formBuilderPlugin } from "@dyrected/plugin-form-builder";
+import { notificationsPlugin } from "@dyrected/plugin-notifications";
+
+export default defineConfig({
+  collections: [Media],
+  globals: [],
+  plugins: [
+    formBuilderPlugin(),
+    notificationsPlugin({
+      webhook: { url: process.env.NOTIFICATIONS_WEBHOOK_URL!, secret: process.env.NOTIFICATIONS_SECRET! },
+    }),
+  ],
+});
+```
+
+Starting your app adds two plugin collections (`form-builder_forms` and `form-builder_submissions`), a reusable `form-builder_form` block, the signed `/api/webhooks/form-builder/submit` endpoint, and a **Forms** page in the admin sidebar.
+
+</Step>
+<Step>
+
+### Allow file uploads into your media collection
+
+When a visitor attaches a file, the submit endpoint verifies the submission and spam checks first, then saves the file through your upload collection acting as the `form-builder/submit` service actor. Grant that service actor `create` and `delete` access (used only to clean up orphaned files if saving the submission fails):
+
+```ts title="collections/media.ts"
+import { defineCollection } from "@dyrected/core";
+
+const staff = "user != null && user.service == null";
+const formSubmitter = "user != null && user.service == 'form-builder/submit'";
+
+export const Media = defineCollection({
+  slug: "media",
+  upload: true,
+  access: {
+    read: "true",
+    create: `${staff} || (${formSubmitter})`,
+    update: staff,
+    delete: `${staff} || (${formSubmitter})`,
+  },
+  fields: [{ name: "alt", type: "text", label: "Alt text" }],
+});
+```
+
+If you store files in a different collection, pass its slug with `uploads: "documents"` to `formBuilderPlugin()`.
+
+</Step>
+<Step>
+
+### Register the admin page
+
+The visual form builder and submissions table ship in `@dyrected/plugin-form-builder/admin`. Register them in your admin entry:
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+The `@dyrected/nuxt` module reads each plugin's `adminEntry` and registers `@dyrected/plugin-form-builder/admin` automatically. There is nothing extra to wire up.
+
+</Tab>
+<Tab value="Next.js">
+
+Pass `formBuilderAdmin` first to `mergeAdminComponents` so any override you register under the same key wins:
+
+```tsx title="src/app/admin/admin-client.tsx"
+"use client";
+
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import { mergeAdminComponents } from "@dyrected/react";
+import formBuilderAdmin from "@dyrected/plugin-form-builder/admin";
+
+const components = mergeAdminComponents(formBuilderAdmin);
+
+export function AdminClient(props: { baseUrl?: string }) {
+  return <DyrectedAdmin {...props} components={components} />;
+}
+```
+
+</Tab>
+</Tabs>
+
+Open the admin and click **Forms** in the sidebar. You can start from a blank form or one of the three built-in templates (**Contact us**, **Newsletter signup**, **Job application**).
+
+</Step>
+<Step>
+
+### Add the signing route on your site
+
+Add a single server route on your website that signs incoming browser submissions and forwards them to Dyrected. Both JSON and `multipart/form-data` submissions are supported, and the helper forwards the visitor's real IP address for per-visitor rate limiting.
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+Create a Nitro POST route at `server/api/forms/submit.post.ts`:
+
+```ts title="server/api/forms/submit.post.ts"
+import { createNuxtSubmitHandler } from "@dyrected/plugin-form-builder/proxy";
+
+export default defineEventHandler(
+  createNuxtSubmitHandler({
+    dyrectedUrl: (event) => {
+      if (process.env.DYRECTED_INTERNAL_URL) return process.env.DYRECTED_INTERNAL_URL;
+      const config = useRuntimeConfig().public.dyrected as { baseUrl?: string };
+      const base = config.baseUrl || "/dyrected";
+      return base.startsWith("/") ? `${getRequestURL(event).origin}${base}` : base;
+    },
+    secret: () => process.env.FORM_BUILDER_SECRET ?? "",
+  }),
+);
+```
+
+</Tab>
+<Tab value="Next.js">
+
+Create an App Router route handler at `src/app/api/forms/submit/route.ts`:
+
+```ts title="src/app/api/forms/submit/route.ts"
+import { createNextSubmitHandler } from "@dyrected/plugin-form-builder/proxy";
+
+export const POST = createNextSubmitHandler({
+  dyrectedUrl: (request) => process.env.DYRECTED_INTERNAL_URL || new URL("/dyrected", request.url).toString(),
+  secret: () => process.env.FORM_BUILDER_SECRET ?? "",
+});
+```
+
+</Tab>
+</Tabs>
+
+</Step>
+<Step>
+
+### Render a form on your website
+
+Use `<FormBlock />` to load and render any form you created in the admin. The component validates answers using the same shared rules as the server, encodes attached files, includes a hidden honeypot input, handles idempotency keys for retries, and displays server validation errors next to each field.
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+Import `FormBlock` from `@dyrected/plugin-form-builder/vue` and pass the form's slug:
+
+```vue title="app/pages/contact.vue"
+<script setup lang="ts">
+import { FormBlock } from "@dyrected/plugin-form-builder/vue";
+</script>
+
+<template>
+  <main>
+    <h1>Contact us</h1>
+    <FormBlock form-id="contact-us" submit-url="/api/forms/submit" show-header />
+  </main>
+</template>
+```
+
+</Tab>
+<Tab value="Next.js">
+
+Import `FormBlock` from `@dyrected/plugin-form-builder/react` in a client component:
+
+```tsx title="src/app/contact/page.tsx"
+"use client";
+
+import { FormBlock } from "@dyrected/plugin-form-builder/react";
+
+export default function ContactPage() {
+  return (
+    <main>
+      <h1>Contact us</h1>
+      <FormBlock formId="contact-us" submitUrl="/api/forms/submit" showHeader />
+    </main>
+  );
+}
+```
+
+</Tab>
+</Tabs>
+
+Submit the form once on your site and switch to the **Submissions** tab under **Forms** in the admin. You should see the new entry with status **New**, and any uploaded file linked under your `media` collection.
+
+</Step>
+</Steps>
+
+## Using Form blocks inside page builders
+
+By default, `formBuilderPlugin()` automatically attaches the `form-builder_form` block to every `type: "blocks"` field in your collections and globals (whether they use inline `blocks` or `blockReferences`). Editors immediately see **Form** as a block option without editing your page schemas.
+
+To scope it to specific page builders, pass `blocks`:
+
+```ts title="dyrected.config.ts"
+formBuilderPlugin({
+  blocks: [{ collection: "pages", field: "layout" }],
+  // Or: blocks: ["pages"]
+  // Or: blocks: false (register without attaching; import `formBlock` manually if needed)
+});
+```
+
+When rendering a page's `layout` array, pass `block.form` directly to `<FormBlock />`. It accepts a populated document (`depth: 1`), a document ID (`depth: 0`), or a form slug:
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+```vue
+<template>
+  <template v-for="(block, index) in page.layout" :key="index">
+    <FormBlock v-if="block.blockType === 'form-builder_form'" :form="block.form" submit-url="/api/forms/submit" />
+  </template>
+</template>
+```
+
+</Tab>
+<Tab value="Next.js">
+
+```tsx
+{page.layout.map((block, index) =>
+  block.blockType === "form-builder_form" ? (
+    <FormBlock key={index} form={block.form} submitUrl="/api/forms/submit" />
+  ) : null,
+)}
+```
+
+</Tab>
+</Tabs>
+
+## Field types
+
+The visual drag-and-drop builder supports all eight field types from the plugin specification:
+
+- **Text**: single-line or multi-line textarea with optional `maxLength` (default 200 characters single-line, 2,000 multi-line).
+- **Email**: trimmed, lowercased, and validated as an email address.
+- **Phone**: international formats with optional leading `+`, digits, spaces, parentheses, dots, or hyphens (7–15 digits).
+- **Date**: calendar date validated strictly as `YYYY-MM-DD`.
+- **Dropdown**: single-choice select validated against the configured option values.
+- **Checkbox**: stored as a boolean; marking it required enforces that it is ticked.
+- **File upload**: checks MIME types, blocks active browser types (HTML, SVG, scripts) unless explicitly named, verifies magic bytes for common formats (PDF, PNG, JPEG, GIF, WebP, ZIP), and stores accepted files in your upload collection. Total file size per submission is capped at 3 MB so base64-encoded JSON stays under the endpoint's 5 MB body limit.
+- **Hidden field**: sends a fixed value or a page-provided override without rendering a visible input.
+
+## Spam protection
+
+Every submission runs through checks ordered from cheapest to most expensive so a mistyped email never wastes a one-time captcha solve:
+
+1. **HMAC signature & timestamp freshness**: requests signed with the wrong secret return `401`; payloads older than 5 minutes return `400`.
+2. **Idempotency key**: duplicate sends with the same form slug and client-generated `key` return the original result without storing a second row.
+3. **Honeypot**: a visually hidden `website` input stops simple bots silently (returns `200` without saving).
+4. **Rate limiting**: by default, each visitor (identified by a salted SHA-256 hash of their IP address, never the raw IP) may submit the same form 5 times every 10 minutes. Adjust with `rateLimit: { max, windowSeconds }` or disable with `rateLimit: false`.
+5. **Answer validation**: runs the shared validator before calling your captcha provider.
+6. **Captcha verification**: plug in Cloudflare Turnstile, Google reCAPTCHA (v2 or v3 with `minScore`), hCaptcha, or any custom provider with `customCaptcha()`.
+
+Here is how to configure a built-in provider or plug in your own verification function:
+
+```ts title="dyrected.config.ts"
+import { defineConfig, secretRef } from "@dyrected/core";
+import { customCaptcha, formBuilderPlugin, hcaptcha, recaptcha, turnstile } from "@dyrected/plugin-form-builder";
+
+export default defineConfig({
+  collections: [],
+  globals: [],
+  plugins: [
+    formBuilderPlugin({
+      captcha: turnstile({
+        siteKey: process.env.TURNSTILE_SITE_KEY!,
+        secret: secretRef("TURNSTILE_SECRET"),
+      }),
+      // Or: recaptcha({ siteKey, secret: secretRef("RECAPTCHA_SECRET"), minScore: 0.5 })
+      // Or: hcaptcha({ siteKey, secret: secretRef("HCAPTCHA_SECRET") })
+      // Or: customCaptcha({
+      //   provider: "friendly-captcha",
+      //   siteKey: "FC...",
+      //   secret: secretRef("FRIENDLY_SECRET"),
+      //   egress: ["api.friendlycaptcha.com"],
+      //   verify: async ({ token, secret }) => /* return true or false */,
+      // })
+    }),
+  ],
+});
+```
+
+When a captcha provider is configured, each form in the builder gains a toggle so you can leave short forms (like a newsletter signup) without a challenge.
+
+To render a custom captcha widget on your site, pass the `#captcha` slot in Vue or the `renderCaptcha` prop in React:
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+```vue
+<FormBlock form-id="contact-us" submit-url="/api/forms/submit">
+  <template #captcha="{ captcha, onToken, resetKey }">
+    <MyCaptchaWidget :key="resetKey" :provider="captcha.provider" :site-key="captcha.siteKey" @solved="onToken" />
+  </template>
+</FormBlock>
+```
+
+</Tab>
+<Tab value="Next.js">
+
+```tsx
+<FormBlock
+  formId="contact-us"
+  submitUrl="/api/forms/submit"
+  renderCaptcha={({ captcha, onToken, resetKey }) => (
+    <MyCaptchaWidget key={resetKey} provider={captcha.provider} siteKey={captcha.siteKey} onSolved={onToken} />
+  )}
+/>
+```
+
+</Tab>
+</Tabs>
+
+## Styling `<FormBlock />`
+
+`<FormBlock />` renders unstyled, semantic HTML with `data-fb-*` attributes so it never clashes with your site's design system. Pass `classNames` to style every slot with Tailwind or CSS classes:
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+```vue
+<FormBlock
+  form-id="contact-us"
+  submit-url="/api/forms/submit"
+  :class-names="{
+    form: 'space-y-4',
+    label: 'block text-sm font-medium',
+    input: 'w-full rounded border px-3 py-2',
+    error: 'text-sm text-red-600',
+    submit: 'rounded bg-black px-4 py-2 text-white',
+  }"
+/>
+```
+
+</Tab>
+<Tab value="Next.js">
+
+```tsx
+<FormBlock
+  formId="contact-us"
+  submitUrl="/api/forms/submit"
+  classNames={{
+    form: "space-y-4",
+    label: "block text-sm font-medium",
+    input: "w-full rounded border px-3 py-2",
+    error: "text-sm text-red-600",
+    submit: "rounded bg-black px-4 py-2 text-white",
+  }}
+/>
+```
+
+</Tab>
+</Tabs>
+
+## Running code and sending notifications on submit
+
+Saved submissions land in `form-builder_submissions`, which automatically fires Dyrected's normal `afterChange` hook. That gives you two ways to react:
+
+1. **Notifications rules (no code):** Register `formBuilderPlugin()` before `notificationsPlugin()`, then create a rule watching `form-builder_submissions` on `create`. Reference answers using `{{ doc.data.email }}`, `{{ doc.data.fullName }}`, and so on.
+2. **Custom server logic (`onSubmit`):** Run your own code (creating a CRM record, syncing a mailing list, calling an external API) right after the submission is saved. If `onSubmit` throws, the error is logged and the visitor still receives success because their answers are already saved.
+
+```ts title="dyrected.config.ts"
+formBuilderPlugin({
+  onSubmit: async ({ form, submission, logger }) => {
+    logger.info(`Received "${form.slug}" submission ${submission.id}`, submission.values);
+  },
+});
+```
+
+## Exporting submissions as CSV
+
+Open **Forms → Submissions**, filter by form or status, and click **Export CSV**. Exports run through `toCsv()`, which neutralises cells starting with `=`, `@`, tabs, or formula-like `+`/`-` strings with a leading apostrophe (following OWASP CSV injection guidance) while leaving plain phone numbers and negative numbers untouched.
+
+## Options reference
+
+| Option | Default | What it does |
+| :--- | :--- | :--- |
+| `secretName` | `"FORM_BUILDER_SECRET"` | Name of the secret shared with your site's signing route. |
+| `captcha` | `undefined` | Captcha provider from `turnstile()`, `recaptcha()`, `hcaptcha()`, or `customCaptcha()`. |
+| `rateLimit` | `{ max: 5, windowSeconds: 600 }` | Per-visitor, per-form limit. Pass `false` to disable. |
+| `onSubmit` | `undefined` | Async callback run after a submission is saved. Errors are logged and never shown to the visitor. |
+| `uploads` | `"media"` | Upload collection slug where attached files are stored. |
+| `blocks` | `true` | Automatically attaches `form-builder_form` to all `blocks` fields (`true`), specific targets (`["pages"]` or `[{ collection: "pages", field: "layout" }]`), or none (`false`). |
+| `access` | `"user != null && user.service == null"` | Access rule for building forms and reading, updating, or deleting submissions. |
+
+## Troubleshooting
+
+- **Submissions return `401`:** Verify that `FORM_BUILDER_SECRET` is identical in both your Dyrected app and your website server, and that your Dyrected config has a secrets provider (or reads environment variables).
+- **File uploads return `503`:** Check that your upload collection (`media` by default) grants `create` and `delete` access to `user != null && user.service == 'form-builder/submit'`.
+- **Notifications rule does not see `form-builder_submissions`:** Put `formBuilderPlugin()` before `notificationsPlugin()` in `plugins: [...]`.
+- **A valid file is rejected as the wrong type:** The server checks magic bytes for PDF, PNG, JPEG, GIF, WebP, and ZIP files. Ensure the file's real content matches its extension and MIME type.
