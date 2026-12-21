@@ -819,7 +819,7 @@ export const docsRuntimeManifest: readonly DocsRuntimeManifestEntry[] = [
     "description": "Give editors fields for search and social sharing, a live Google, X and LinkedIn preview as they type, and the helpers your site needs for page metadata, a sitemap and robots.txt.",
     "runtime": "self-hosted",
     "runtimeGroup": "",
-    "runtimeNotes": "The fields and preview run in your own app. Your site builds metadata and the sitemap with the SDK, which works on any host. Installing the plugin from the Dyrected Cloud dashboard is not available yet.",
+    "runtimeNotes": "The fields and the editor preview run in your own app. Your site builds metadata and the sitemap with the SDK, which works on any host. Installing the plugin from the Dyrected Cloud dashboard is not available yet.",
     "sectionPath": "deployment-and-operations/plugins-and-extensions",
     "sourceFile": "apps/docs/content/docs/deployment-and-operations/plugins-and-extensions/seo.mdx",
     "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/seo",

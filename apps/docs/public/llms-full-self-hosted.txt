@@ -8763,6 +8763,7 @@ Start your app and the plugin's collection, pages and tasks are there.
 ## What you can do from here
 
 - **[Notifications](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/notifications)** sends email, WhatsApp, Slack, Telegram and webhook messages when your content changes, with rules you write in the admin, a delivery log and automatic retries. It is the first official plugin, and the best place to see how a plugin behaves in a real app.
+- **[SEO and social metadata](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/seo)** adds SEO fields to your collections, a live Google, X and LinkedIn preview in the editor, and helpers for page metadata, `sitemap.xml` and `robots.txt`.
 - **[Build your own plugin](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/build-your-own)** shows how to package your own collections, tasks and admin screens, and how to test that they follow the plugin rules.
 - **[Multi-tenant](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/multi-tenant/overview)** covers running one Dyrected app for several customers.
 
@@ -8782,7 +8783,7 @@ Some plugins do their work in a background task, and Dyrected does not start tas
 
 ## What is not here yet
 
-More official plugins, such as payments and SEO, are planned. Installing plugins from the Dyrected Cloud dashboard is also planned and is not available yet.
+More official plugins, such as payments, are planned. Installing plugins from the Dyrected Cloud dashboard is also planned and is not available yet.
 
 ---
 
@@ -8790,9 +8791,20 @@ More official plugins, such as payments and SEO, are planned. Installing plugins
 
 Canonical URL: https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/seo
 
-By the end of this page, your `pages` and `posts` will have an **SEO and social** section in the editor with a live preview, and your site will use what editors write for its page titles, share cards and sitemap.
+By the end of this page, your pages will have an **SEO and social** section in the editor with a live preview, and your site will use what editors write for its page titles, share cards, sitemap and `robots.txt`.
 
-`@dyrected/plugin-seo` does three things. It adds the fields editors fill in. It shows them how the page will look on Google, X and LinkedIn while they type. And it gives your site small functions that turn a document into page metadata, a `sitemap.xml` and a `robots.txt`. Your site still serves those files itself, because they must sit at your site's root.
+`@dyrected/plugin-seo` does three things:
+
+- It adds the fields editors fill in: SEO title, description, social image, canonical address and "Hide from search engines".
+- It shows editors how the page will look on Google, X and LinkedIn while they type, and warns when text is too long.
+- It gives your site small functions that turn a document into page metadata, a `sitemap.xml` and a `robots.txt`. Your site still serves those files itself, because they must sit at your site's root.
+
+## Before you start
+
+- A collection for each kind of page you want to optimise, such as `pages` and `posts`, each with a `slug` field and a title field.
+- A `media` collection for social images. If yours has another name, set `mediaCollection`.
+- Public read access on those collections. The sitemap lists only what a visitor can read, so a collection with no public read rule gives an empty sitemap.
+- No field named `seo` on those collections. The plugin adds a group with that name and stops with a message if it finds yours. See [Move from your own `seo` field](#move-from-your-own-seo-field).
 
 <Steps>
 <Step>
@@ -8806,7 +8818,7 @@ pnpm add @dyrected/plugin-seo
 </Step>
 <Step>
 
-### Add it to your config
+### Describe your site once
 
 Name the collections that should get SEO fields. Each one needs a `path`, which says where its documents live on your site. Keep the settings in one small file, so your config and your site read the same address and paths:
 
@@ -8817,11 +8829,18 @@ export const seoOptions = {
   siteUrl: "https://example.com",
   siteName: "Acme",
   collections: {
-    pages: { path: "/{slug}" },
+    pages: { path: "/{slug}", homeSlug: "home" },
     posts: { path: "/blog/{slug}", descriptionField: "excerpt" },
   },
 } satisfies SeoOptions;
 ```
+
+`homeSlug` is the slug of your home page, which lives at `/` instead of `/home`. If every collection lives at `/{slug}`, a list is enough: `collections: ["pages"]`.
+
+</Step>
+<Step>
+
+### Add it to your config
 
 ```ts title="dyrected.config.ts"
 
@@ -8829,14 +8848,44 @@ export const seoOptions = {
 
 
 export default defineConfig({
-  // …your collections, including "pages", "posts" and a "media" collection
+  // …your collections, including "pages", "posts" and "media"
   plugins: [seoPlugin(seoOptions)],
 });
 ```
 
-If every collection lives at `/{slug}`, a list is enough: `collections: ["pages"]`.
+Open a page in the admin. You will see an **SEO and social** group with a preview on top, and the fields below it.
 
-Open a page in the admin. You will see an **SEO and social** group with a preview on top, and fields for the title, description, social image, canonical address and "Hide from search engines".
+</Step>
+<Step>
+
+### Show the preview in the admin
+
+The preview is an admin component, so register it where you render the admin. Put it first, so a component of your own under the same key wins:
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+The Nuxt module registers the plugin's admin components for you. There is nothing to add.
+
+</Tab>
+<Tab value="Next.js">
+
+```tsx title="app/admin/admin-client.tsx"
+"use client";
+
+
+
+
+
+const components = mergeAdminComponents(seoAdmin /* , your other components */);
+
+export function AdminClient(props: { baseUrl?: string }) {
+  return <DyrectedAdmin {...props} components={components} />;
+}
+```
+
+</Tab>
+</Tabs>
 
 </Step>
 <Step>
@@ -8848,33 +8897,40 @@ Open a page in the admin. You will see an **SEO and social** group with a previe
 <Tabs items={['Nuxt', 'Next.js']}>
 <Tab value="Nuxt">
 
-```vue title="pages/[slug].vue"
+```vue title="app/pages/[...slug].vue"
 <script setup lang="ts">
 
 
 
-const { data: doc } = await useFetch(`/api/pages/${useRoute().params.slug}`);
-useSeoMeta(toNuxtSeoMeta(resolveSeo(doc.value, seoOptions.collections.pages, seoOptions)));
+const route = useRoute();
+const slug = Array.isArray(route.params.slug) ? route.params.slug.join("/") : route.params.slug || "home";
+const { data } = await useDyrectedCollection("pages", { where: { slug: { equals: slug } }, limit: 1, depth: 1 });
+const page = data.value?.docs?.[0];
+
+useSeoMeta(toNuxtSeoMeta(resolveSeo(page ?? { slug }, seoOptions.collections.pages, seoOptions)));
 </script>
 ```
 
 </Tab>
 <Tab value="Next.js">
 
-```ts title="app/[slug]/page.tsx"
+```ts title="app/page.tsx"
 
 
 
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const { docs } = await server.collection("pages").find({ where: { slug: { equals: slug } }, limit: 1, depth: 1 });
-  return toNextMetadata(resolveSeo(docs[0]!, seoOptions.collections.pages, seoOptions));
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { docs } = await server.collection("pages").find({ where: { slug: { equals: "home" } }, limit: 1, depth: 1 });
+  if (!docs[0]) return {};
+  return toNextMetadata(resolveSeo(docs[0], seoOptions.collections.pages, seoOptions));
 }
 ```
 
 </Tab>
 </Tabs>
+
+You will see the page's title, description, canonical address, share-card tags and, when the editor ticked "Hide from search engines", a `noindex` robots tag in the page's `<head>`.
 
 </Step>
 <Step>
@@ -8901,6 +8957,16 @@ export default defineEventHandler(async (event) => {
 });
 ```
 
+```ts title="server/routes/robots.txt.ts"
+
+
+
+export default defineEventHandler((event) => {
+  setHeader(event, "content-type", "text/plain");
+  return buildRobotsTxt({ disallow: ["/admin"] }, `${seoOptions.siteUrl}/sitemap.xml`);
+});
+```
+
 </Tab>
 <Tab value="Next.js">
 
@@ -8916,23 +8982,46 @@ export async function GET() {
 }
 ```
 
+```ts title="app/robots.txt/route.ts"
+
+
+
+export async function GET() {
+  const text = buildRobotsTxt({ disallow: ["/admin"] }, `${seoOptions.siteUrl}/sitemap.xml`);
+  return new Response(text, { headers: { "content-type": "text/plain" } });
+}
+```
+
 </Tab>
 </Tabs>
 
-If your app hosts its own Dyrected and has a Server API client, pass that instead: `sitemapEntries(server, seoOptions)`. Do not use `overrideAccess` there, or the sitemap would list drafts.
+Open `/sitemap.xml` on your site. You will see one `<url>` for each page a visitor can read, with the home page at `/`. If your `public/` folder already has a `robots.txt`, delete it, because a static file wins over a route.
 
-For `robots.txt`, use `buildRobotsTxt({ disallow: ["/admin"] }, "https://example.com/sitemap.xml")` the same way, with a `text/plain` content type. Set `blockAll: true` on a staging site to keep it out of search. If your `public/` folder already has a `robots.txt`, delete it, because a static file wins over a route.
+If your app hosts its own Dyrected and you have a Server API client, pass that to `sitemapEntries` instead. Do not use `overrideAccess` there, or the sitemap would list drafts.
 
 </Step>
 </Steps>
 
 <Callout type="warn">
-The sitemap only lists pages that visitors can read. A collection needs a public read rule, for example `access: { read: "true" }`, and a page with drafts turned on must be published, or it does not appear. That is on purpose, so a private page never shows up in a sitemap.
+The sitemap only lists pages that visitors can read. A collection needs a public read rule, for example `access: { read: "true" }`, and a page in a collection with drafts turned on must be published, or it does not appear. That is on purpose, so a private page never shows up in a sitemap.
 </Callout>
 
-<Callout type="info">
-The plugin adds a group named `seo`. If a collection already has a field with that name, the plugin stops with a message instead of letting one silently win. Remove your own `seo` group and the plugin's fields take over. Saved values for `metaTitle` and `metaDescription` keep working.
-</Callout>
+## Move from your own `seo` field
+
+If a collection already has a field named `seo`, the plugin stops when your config loads and tells you which collections have one. Remove your own group and the plugin's takes over. If your group stored `metaTitle` and `metaDescription`, saved values keep working, because the plugin's fields use the same names. A field called `ogImage` is not carried over. The plugin's social image field is called `image`, so editors choose it again.
+
+## How a page's metadata is decided
+
+For each value, the first one that exists wins:
+
+| Value | 1st | 2nd | 3rd |
+| --- | --- | --- | --- |
+| Title | The editor's SEO title | The collection's `titleField` (default `title`) | The `siteName` |
+| Description | The editor's SEO description | The collection's `descriptionField` | Empty |
+| Social image | The editor's social image | The collection's `imageField` | None |
+| Address | The editor's canonical address | `path` filled in from the document | None |
+
+The title is then written with `titleTemplate`. It defaults to `%s | <siteName>`, where `%s` is the page's title.
 
 ## Options
 
@@ -8940,16 +9029,40 @@ The plugin adds a group named `seo`. If a collection already has a field with th
 | --- | --- |
 | `siteUrl` | Your public site with no trailing slash. Required, and it must start with `http://` or `https://`. |
 | `siteName` | Added to page titles and shown on share cards. |
-| `titleTemplate` | How titles are written. `%s` is the page's title. Defaults to `%s \| <siteName>`. |
-| `collections` | A list of slugs, or an object with `path`, `homeSlug`, `titleField`, `descriptionField` and `imageField` for each. `homeSlug` is the slug of your home page, which is served at `/`. |
+| `titleTemplate` | How titles are written. `%s` is the page's title. |
+| `collections` | A list of slugs, or an object keyed by slug. Each can set `path`, `homeSlug`, `titleField`, `descriptionField` and `imageField`. |
 | `mediaCollection` | The collection social images are picked from. Defaults to `media`. |
-| `robots` | `{ disallow, blockAll }` for `buildRobotsTxt`. |
+| `precedence`, `overrides` | The shared plugin options. See [Build your own](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/build-your-own). |
+
+`path` can use `{slug}`, `{id}` and any other top-level text field of the document, for example `/blog/{category}/{slug}`. A document missing a value the path needs is left out of the sitemap.
+
+## Functions
+
+Import the metadata helpers from `@dyrected/plugin-seo/meta`. That entry has no server code, so it is safe in browser bundles. Import `sitemapEntries` and the plugin itself from `@dyrected/plugin-seo`.
+
+| Function | What it gives you |
+| --- | --- |
+| `resolveSeo(doc, collectionOptions, siteOptions)` | The finished title, description, address, image and `noindex` for one document. |
+| `toNextMetadata(seo)` | The object Next.js expects from `generateMetadata`. |
+| `toNuxtSeoMeta(seo)` | The object to give Nuxt's `useSeoMeta`. |
+| `sitemapEntries(source, options)` | The list of pages for the sitemap. `source` is an SDK client or a Server API client. |
+| `buildSitemapXml(entries)` | The text of `sitemap.xml`. |
+| `buildRobotsTxt(options, sitemapUrl)` | The text of `robots.txt`. `options` is `{ disallow?, blockAll? }`. Use `blockAll: true` on staging. |
+
+## If something looks wrong
+
+- **The sitemap is empty.** The collections have no public read rule, or the pages are drafts. Open the collection's API address with no sign-in. If it returns nothing, so will the sitemap.
+- **The home page is listed as `/home`.** Set `homeSlug: "home"` on its collection.
+- **The preview does not show in the editor.** On Next.js, check that the admin merges `@dyrected/plugin-seo/admin`. The preview field has the key `seo.preview`.
+- **`robots.txt` does not change.** A static `public/robots.txt` wins over your route. Delete it.
+- **The plugin stops with "already has one".** A collection has its own `seo` field. See [Move from your own `seo` field](#move-from-your-own-seo-field).
 
 ## What is not in the first version
 
-- **Generated social images.** Editors upload one. If they do not, the collection's `imageField` is used. Generating banners from the title needs an image renderer that cannot run everywhere Dyrected does, so it is left for later.
+- **Site-wide settings in the admin.** Defaults such as a default share image, the X handle, or a "block search engines" switch are set in code for now.
+- **Generated social images.** Editors upload one. If they do not, the collection's `imageField` is used. Generating banners from the title needs an image renderer that cannot run everywhere Dyrected does.
 - **Structured data (JSON-LD), redirects and per-language sitemaps.**
-- **Cloud.** It is not installable from the Cloud dashboard yet.
+- **Installing from the Cloud dashboard.**
 
 ---
 

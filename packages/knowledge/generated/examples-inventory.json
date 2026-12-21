@@ -2158,16 +2158,16 @@
   {
     "id": "/deployment-and-operations/plugins-and-extensions/seo#example-4",
     "page": "/deployment-and-operations/plugins-and-extensions/seo",
-    "language": "vue",
-    "classification": "syntax-checked",
-    "validation": "Inventoried vue example"
+    "language": "tsx",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/seo#example-5",
     "page": "/deployment-and-operations/plugins-and-extensions/seo",
-    "language": "ts",
+    "language": "vue",
     "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "validation": "Inventoried vue example"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/seo#example-6",
@@ -2178,6 +2178,27 @@
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/seo#example-7",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-8",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-9",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-10",
     "page": "/deployment-and-operations/plugins-and-extensions/seo",
     "language": "ts",
     "classification": "syntax-checked",
