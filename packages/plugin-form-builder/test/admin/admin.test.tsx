@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 configure({ asyncUtilTimeout: 5000 });
 
 let client: ReturnType<typeof makeClient>;
+const notify = { success: vi.fn(), error: vi.fn() };
 
 vi.mock("@dyrected/react", async () => {
   const React = await import("react");
@@ -17,6 +18,7 @@ vi.mock("@dyrected/react", async () => {
   type Option = { value: string; label: unknown; disabled?: boolean };
   return {
     useAdminClient: () => client,
+    useAdminNotify: () => notify,
     Input: plain("input", ["size"]),
     Textarea: plain("textarea"),
     Label: plain("label"),
@@ -80,6 +82,8 @@ function makeClient(seed: { forms?: Doc[]; submissions?: Doc[]; captcha?: { prov
 }
 
 beforeEach(() => {
+  notify.success.mockClear();
+  notify.error.mockClear();
   window.history.replaceState(null, "", "/admin/form-builder-center");
 });
 
@@ -89,7 +93,7 @@ afterEach(() => {
 });
 
 describe("FormsCenter admin UI", () => {
-  it("shows starter templates when no forms exist and saves a form from a template", async () => {
+  it("shows starter templates, exposes captcha under the Form tab, and notifies on save", async () => {
     client = makeClient({ captcha: { provider: "turnstile" } });
     render(<FormsCenter />);
 
@@ -98,15 +102,17 @@ describe("FormsCenter admin UI", () => {
     fireEvent.click(templateBtn);
 
     expect(screen.getByLabelText("Form name")).toHaveProperty("value", "Contact us");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Form" }));
     expect(screen.getByLabelText("Ask visitors to pass turnstile")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Save form" }));
     await waitFor(() => expect(client.create).toHaveBeenCalledTimes(1));
     expect(client.create.mock.calls[0]![0]).toBe("form-builder_forms");
-    expect(await screen.findByText("Form saved.")).toBeTruthy();
+    expect(notify.success).toHaveBeenCalledWith("Form saved.");
   });
 
-  it("lets editors add, configure, reorder, preview, and validate fields", async () => {
+  it("lets editors add, configure, reorder, delete+undo, preview, and validate fields", async () => {
     client = makeClient();
     render(<FormsCenter />);
 
@@ -117,28 +123,58 @@ describe("FormsCenter admin UI", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/Give this form a name/);
 
     fireEvent.change(screen.getByLabelText("Form name"), { target: { value: "Intake" } });
-    fireEvent.click(screen.getByRole("button", { name: "Email" }));
-    fireEvent.click(screen.getByRole("button", { name: "Dropdown" }));
+    fireEvent.click(screen.getByRole("button", { name: /Email/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Dropdown/ }));
 
     expect(screen.getByLabelText("Question")).toHaveProperty("value", "Topic");
-    fireEvent.click(screen.getByRole("button", { name: "Add choice" }));
-    expect(screen.getByLabelText("Choice 3 label")).toBeTruthy();
+    // Inline question editing stays synced with the inspector Question input.
+    fireEvent.change(screen.getByLabelText("Edit question"), { target: { value: "How can we help?" } });
+    expect(screen.getByLabelText("Question")).toHaveProperty("value", "How can we help?");
 
-    fireEvent.click(screen.getByRole("button", { name: "File upload" }));
+    // Google Forms-style inline choices: Add option button, Enter key, unique auto-slugs, custom values, and removal.
+    fireEvent.click(screen.getByRole("button", { name: "Add option" }));
+    const choice3 = screen.getByLabelText("Choice 3 label");
+    expect(choice3).toBeTruthy();
+    fireEvent.change(choice3, { target: { value: "General inquiry" } });
+    fireEvent.keyDown(choice3, { key: "Enter" });
+    const choice4 = screen.getByLabelText("Choice 4 label");
+    fireEvent.change(choice4, { target: { value: "General inquiry" } });
+
+    expect(screen.queryByLabelText("Choice 1 value")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Custom stored values"));
+    expect(screen.getByLabelText("Choice 3 value")).toHaveProperty("value", "general-inquiry");
+    expect(screen.getByLabelText("Choice 4 value")).toHaveProperty("value", "general-inquiry-2");
+    fireEvent.change(screen.getByLabelText("Choice 3 value"), { target: { value: "gen" } });
+    expect(screen.getByLabelText("Choice 3 value")).toHaveProperty("value", "gen");
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove choice 4" }));
+    expect(screen.queryByLabelText("Choice 4 label")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove choice 3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove choice 2" }));
+    expect(screen.getByRole("button", { name: "Remove choice 1" })).toHaveProperty("disabled", true);
+
+    fireEvent.click(screen.getByRole("button", { name: /File upload/ }));
     expect(screen.getByLabelText("Accepted file types")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Move Attachment up" }));
+
+    // Delete and undo restores the field cleanly.
+    fireEvent.click(screen.getByRole("button", { name: "Delete Attachment" }));
+    expect(await screen.findByText(/Removed/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByRole("button", { name: "Delete Attachment" })).toBeTruthy();
+
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     expect(screen.getByRole("heading", { name: "Intake" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText(/Email address is required/i)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Back to editor" }));
+    fireEvent.click(screen.getByRole("button", { name: "Build" }));
     fireEvent.click(screen.getByRole("button", { name: "Save form" }));
     await waitFor(() => expect(client.create).toHaveBeenCalledTimes(1));
   });
 
-  it("duplicates and deletes forms from the list", async () => {
+  it("duplicates and deletes forms from the list using icon buttons", async () => {
     client = makeClient({
       forms: [
         {
@@ -153,11 +189,11 @@ describe("FormsCenter admin UI", () => {
     render(<FormsCenter />);
 
     expect(await screen.findByText('<FormBlock formId="contact" />')).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate Contact" }));
     await waitFor(() => expect(client.create).toHaveBeenCalledTimes(1));
 
     const contactRow = screen.getByText("contact").closest("tr")!;
-    fireEvent.click(within(contactRow).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(contactRow).getByRole("button", { name: "Delete Contact" }));
     fireEvent.click(within(contactRow).getByRole("button", { name: "Confirm delete" }));
     await waitFor(() => expect(client.delete).toHaveBeenCalledWith("form-builder_forms", "f1"));
   });
@@ -203,7 +239,7 @@ describe("FormsCenter admin UI", () => {
 
     render(<FormsCenter />);
     await screen.findByText("Contact");
-    fireEvent.click(screen.getByRole("button", { name: "Submissions" }));
+    fireEvent.click(screen.getByRole("button", { name: "View submissions for Contact" }));
 
     expect(await screen.findByText("Export CSV")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));

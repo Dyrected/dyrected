@@ -474,9 +474,9 @@ const Media = defineCollection({
   ],
   access: {
     read: publicRead,
-    create: `${staffWrite} || (user != null && user.service == 'form-builder/submit')`,
+    create: `(${staffWrite}) || (user != null && user.service == 'form-builder/submit')`,
     update: staffWrite,
-    delete: `${adminOnly} || (user != null && user.service == 'form-builder/submit')`,
+    delete: `(${adminOnly}) || (user != null && user.service == 'form-builder/submit')`,
   },
 });
 

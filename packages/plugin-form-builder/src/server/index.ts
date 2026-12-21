@@ -220,7 +220,7 @@ export const formBuilderPlugin = definePlugin<FormBuilderOptions>((options) => {
           slug: SUBMISSIONS,
           labels: { singular: "Submission", plural: "Submissions" },
           // Only the submit endpoint creates submissions. Nobody, signed in or not, can write one over the API.
-          access: { read: `${staff} || ${submitter}`, create: submitter, update: staff, delete: staff },
+          access: { read: `(${staff}) || (${submitter})`, create: submitter, update: staff, delete: staff },
           admin: { hidden: true, useAsTitle: "formName", defaultColumns: ["formName", "status", "createdAt"] },
           fields: [
             { name: "form", type: "relationship", relationTo: FORMS, label: "Form", required: true, admin: { readOnly: true } },
@@ -244,7 +244,14 @@ export const formBuilderPlugin = definePlugin<FormBuilderOptions>((options) => {
             : { attachTo: Array.isArray(options.blocks) ? options.blocks : ["*"] },
         ),
         ctx.addEndpoint(endpoint),
-        ctx.addPage({ slug: "form-builder-center", label: "Forms", icon: "ClipboardList", component: "form-builder.center" }),
+        ctx.addPage({
+          slug: "form-builder-center",
+          label: "Forms",
+          icon: "ClipboardList",
+          layout: "full",
+          component: "form-builder.center",
+          access: staff,
+        }),
       );
     },
   };

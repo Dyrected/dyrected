@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { loadSeoSettings } from "@dyrected/plugin-seo";
 import { seo } from "@/lib/seo";
 import { server } from "@/lib/dyrected-server";
+import { PageBlocks, type PageBlock } from "@/components/PageBlocks";
 import fallbackHomeContent from "./home-content.json";
 import HomePageClient from "./home-page-client";
 
@@ -9,46 +10,48 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 type HomeContent = typeof fallbackHomeContent;
-type LayoutBlock = { blockType?: string } & Record<string, unknown>;
+type LayoutBlock = PageBlock;
 type PageDocument = {
   hero?: HomeContent["hero"];
   layout?: LayoutBlock[];
 };
 
+async function fetchHomePage(): Promise<PageDocument | undefined> {
+  try {
+    const result = await server.collection("pages").find({
+      where: { slug: { equals: "home" } },
+      limit: 1,
+      depth: 1,
+    });
+    return result.docs[0] as PageDocument | undefined;
+  } catch (error) {
+    console.error("Failed to fetch home content from Dyrected:", error);
+    return undefined;
+  }
+}
+
 /** Title, description, share card and robots come from the page's "SEO and social" fields. */
 export async function generateMetadata(): Promise<Metadata> {
-  const result = await server.collection("pages").find({ where: { slug: { equals: "home" } }, limit: 1, depth: 1 });
+  const page = await fetchHomePage();
   // The site settings editors save under "SEO settings" fill in whatever the page leaves empty.
-  return seo.next("pages", result.docs[0], { settings: await loadSeoSettings(server) });
+  return seo.next("pages", page, { settings: await loadSeoSettings(server) });
 }
 
 export default async function Home() {
-  const homeContent = await getHomeContent();
-  const page = (await server.collection("pages").find({ where: { slug: { equals: "home" } }, limit: 1, depth: 1 })).docs[0];
+  const page = await fetchHomePage();
+  const homeContent = page ? pageToHomeContent(page) : fallbackHomeContent;
+  const formBlocks = Array.isArray(page?.layout)
+    ? page.layout.filter((block) => block.blockType === "form-builder_form")
+    : [];
   const settings = await loadSeoSettings(server);
   return (
     <>
       {/* Structured data for search engines: the organisation, the website and the page itself. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: seo.jsonLdScript("pages", page, { settings }) }} />
       <HomePageClient homeContent={homeContent} />
+      {formBlocks.length > 0 && <PageBlocks blocks={formBlocks} />}
     </>
   );
-}
-
-async function getHomeContent(): Promise<HomeContent> {
-  try {
-    const result = await server.collection("pages").find({
-      where: { slug: { equals: "home" } },
-      limit: 1,
-    });
-    const page = result.docs[0] as PageDocument | undefined;
-    if (!page) return fallbackHomeContent;
-
-    return pageToHomeContent(page);
-  } catch (error) {
-    console.error("Failed to fetch home content from Dyrected:", error);
-    return fallbackHomeContent;
-  }
 }
 
 function pageToHomeContent(page: PageDocument): HomeContent {

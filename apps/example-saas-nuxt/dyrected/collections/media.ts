@@ -9,9 +9,9 @@ export const Media = defineCollection({
   upload: true,
   access: {
     read: "true",
-    create: `${staff} || (${formSubmitter})`,
+    create: `(${staff}) || (${formSubmitter})`,
     update: staff,
-    delete: `${staff} || (${formSubmitter})`,
+    delete: `(${staff}) || (${formSubmitter})`,
   },
   fields: [{ name: "alt", type: "text", label: "Alt Text" }],
 });

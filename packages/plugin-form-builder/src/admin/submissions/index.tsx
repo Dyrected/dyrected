@@ -1,10 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
+import { useAdminNotify } from "@dyrected/react";
 import { SUBMISSION_STATUSES, type FormField, type SubmissionStatus } from "../../shared/types.js";
 import { toCsv } from "../../shared/validate.js";
+import {
+  CheckIcon,
+  CloseIcon,
+  DownloadIcon,
+  ShieldAlertIcon,
+  TrashIcon,
+} from "../icons.js";
 import {
   Badge,
   Button,
   EmptyState,
+  IconButton,
   Input,
   Notice,
   SelectInput,
@@ -65,6 +74,7 @@ interface SubmissionsTabProps {
 }
 
 export function SubmissionsTab({ client, setup, forms, initialFormId }: SubmissionsTabProps) {
+  const notify = useAdminNotify();
   const [formFilter, setFormFilter] = useState<string>(initialFormId ?? "all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState<string>("");
@@ -142,6 +152,7 @@ export function SubmissionsTab({ client, setup, forms, initialFormId }: Submissi
     try {
       await client.update(SUBMISSIONS, id, { status });
       setRows((prev) => prev.map((row) => (row.id === id ? { ...row, status } : row)));
+      notify.success(`Marked as ${STATUS_LABEL[status].toLowerCase()}.`);
     } catch (err: any) {
       setError(err?.message ?? "Could not update submission status.");
     }
@@ -154,6 +165,7 @@ export function SubmissionsTab({ client, setup, forms, initialFormId }: Submissi
       setConfirmDeleteId(undefined);
       if (selectedId === id) setSelectedId(undefined);
       setReload((count) => count + 1);
+      notify.success("Submission deleted.");
     } catch (err: any) {
       setError(err?.message ?? "Could not delete submission.");
     }
@@ -206,6 +218,7 @@ export function SubmissionsTab({ client, setup, forms, initialFormId }: Submissi
 
       const slug = selectedForm?.slug ?? "all-forms";
       downloadCsv(`${slug}-submissions.csv`, toCsv(columns, csvRows));
+      notify.success(`Exported ${filtered.length} submission${filtered.length === 1 ? "" : "s"}.`);
     } catch (err: any) {
       setError(err?.message ?? "Could not export submissions.");
     } finally {
@@ -216,13 +229,13 @@ export function SubmissionsTab({ client, setup, forms, initialFormId }: Submissi
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {error && <Notice tone="bad">{error}</Notice>}
 
-      <div style={{ ...card, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-end", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-end", flex: "1 1 420px" }}>
-          <div style={{ minWidth: 180 }}>
-            <label htmlFor="fb-sub-form" style={{ fontSize: 13, fontWeight: 500, display: "block", marginBottom: 4 }}>
+      <div className="fb-toolbar" style={{ padding: "10px 14px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end", flex: "1 1 420px" }}>
+          <div style={{ minWidth: 170 }}>
+            <label htmlFor="fb-sub-form" style={{ fontSize: 12, fontWeight: 500, color: theme.mutedText, display: "block", marginBottom: 3 }}>
               Form
             </label>
             <SelectInput
@@ -240,8 +253,8 @@ export function SubmissionsTab({ client, setup, forms, initialFormId }: Submissi
             />
           </div>
 
-          <div style={{ minWidth: 140 }}>
-            <label htmlFor="fb-sub-status" style={{ fontSize: 13, fontWeight: 500, display: "block", marginBottom: 4 }}>
+          <div style={{ minWidth: 135 }}>
+            <label htmlFor="fb-sub-status" style={{ fontSize: 12, fontWeight: 500, color: theme.mutedText, display: "block", marginBottom: 3 }}>
               Status
             </label>
             <SelectInput
@@ -258,8 +271,8 @@ export function SubmissionsTab({ client, setup, forms, initialFormId }: Submissi
             />
           </div>
 
-          <div style={{ minWidth: 200, flex: "1 1 200px" }}>
-            <label htmlFor="fb-sub-search" style={{ fontSize: 13, fontWeight: 500, display: "block", marginBottom: 4 }}>
+          <div style={{ minWidth: 190, flex: "1 1 190px" }}>
+            <label htmlFor="fb-sub-search" style={{ fontSize: 12, fontWeight: 500, color: theme.mutedText, display: "block", marginBottom: 3 }}>
               Search
             </label>
             <Input
@@ -271,8 +284,9 @@ export function SubmissionsTab({ client, setup, forms, initialFormId }: Submissi
           </div>
         </div>
 
-        <Button variant="primary" disabled={exporting || total === 0} onClick={exportCsv}>
-          {exporting ? "Exporting…" : "Export CSV"}
+        <Button variant="primary" disabled={exporting || total === 0} onClick={() => void exportCsv()}>
+          <DownloadIcon size={14} />
+          <span>{exporting ? "Exporting…" : "Export CSV"}</span>
         </Button>
       </div>
 
@@ -287,8 +301,8 @@ export function SubmissionsTab({ client, setup, forms, initialFormId }: Submissi
           </EmptyState>
         </section>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: selected ? "minmax(0, 1.6fr) minmax(280px, 1fr)" : "minmax(0, 1fr)", gap: 16, alignItems: "start" }}>
-          <div className="fb-scroll" style={card}>
+        <div style={{ display: "grid", gridTemplateColumns: selected ? "minmax(0, 1.6fr) minmax(290px, 1fr)" : "minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
+          <div className="fb-scroll" style={{ ...card, padding: 0 }}>
             <table className="fb-table">
               <thead>
                 <tr>
@@ -317,20 +331,30 @@ export function SubmissionsTab({ client, setup, forms, initialFormId }: Submissi
                       </td>
                       <td style={{ whiteSpace: "nowrap" }}>{formatDate(row.createdAt)}</td>
                       <td style={{ textAlign: "right", whiteSpace: "nowrap" }} onClick={(event) => event.stopPropagation()}>
-                        <div style={{ display: "inline-flex", gap: 6 }}>
-                          {status !== "read" && <Button onClick={() => setStatus(row.id, "read")}>Mark read</Button>}
-                          {status !== "spam" && <Button onClick={() => setStatus(row.id, "spam")}>Spam</Button>}
+                        <div style={{ display: "inline-flex", gap: 3, alignItems: "center" }}>
                           {confirmDeleteId === row.id ? (
                             <>
-                              <Button variant="danger" onClick={() => removeSubmission(row.id)}>
+                              <Button variant="danger" onClick={() => void removeSubmission(row.id)}>
                                 Confirm
                               </Button>
                               <Button onClick={() => setConfirmDeleteId(undefined)}>Cancel</Button>
                             </>
                           ) : (
-                            <Button variant="danger" onClick={() => setConfirmDeleteId(row.id)}>
-                              Delete
-                            </Button>
+                            <>
+                              {status !== "read" && (
+                                <IconButton tone="good" label="Mark read" onClick={() => void setStatus(row.id, "read")}>
+                                  <CheckIcon size={14} />
+                                </IconButton>
+                              )}
+                              {status !== "spam" && (
+                                <IconButton label="Mark as spam" onClick={() => void setStatus(row.id, "spam")}>
+                                  <ShieldAlertIcon size={14} />
+                                </IconButton>
+                              )}
+                              <IconButton tone="danger" label="Delete" onClick={() => setConfirmDeleteId(row.id)}>
+                                <TrashIcon size={14} />
+                              </IconButton>
+                            </>
                           )}
                         </div>
                       </td>
@@ -341,7 +365,7 @@ export function SubmissionsTab({ client, setup, forms, initialFormId }: Submissi
             </table>
 
             {totalPages > 1 && (
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", borderTop: `1px solid ${theme.border}` }}>
                 <span style={helpText}>
                   Page {page} of {totalPages} ({total} total)
                 </span>
@@ -361,7 +385,9 @@ export function SubmissionsTab({ client, setup, forms, initialFormId }: Submissi
             <aside className="fb-sticky" style={{ ...card, display: "flex", flexDirection: "column", gap: 14 }} aria-label="Submission details">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                 <h3 style={heading}>{selected.formName ?? "Submission"}</h3>
-                <Button onClick={() => setSelectedId(undefined)}>Close</Button>
+                <IconButton label="Close" onClick={() => setSelectedId(undefined)}>
+                  <CloseIcon size={15} />
+                </IconButton>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <Badge tone={STATUS_TONE[(selected.status ?? "new") as SubmissionStatus] ?? "neutral"}>
@@ -374,7 +400,7 @@ export function SubmissionsTab({ client, setup, forms, initialFormId }: Submissi
                   <Button
                     key={status}
                     variant={selected.status === status ? "primary" : "quiet"}
-                    onClick={() => setStatus(selected.id, status)}
+                    onClick={() => void setStatus(selected.id, status)}
                   >
                     {STATUS_LABEL[status]}
                   </Button>

@@ -192,6 +192,28 @@ describe("who can touch the data over the API", () => {
     expect((await app.request(`/api/collections/${FORMS}`)).status).toBe(200);
     expect([401, 403]).toContain((await app.request(`/api/collections/${SUBMISSIONS}`)).status);
   });
+
+  it("lets signed-in staff read, update and delete submissions, but not other services or anonymous callers", async () => {
+    const { config, send } = await setup();
+    await send(valid);
+    const client: ServerClient = createServerClient(config as never);
+    const staffUser = { id: "u1", email: "admin@example.com" } as any;
+    const otherService = { id: "s1", service: "other/webhook" } as any;
+
+    // Staff can list, update, and delete — Regression guard for JEXL && / || precedence.
+    const found = await client.collection(SUBMISSIONS).find({}, { user: staffUser });
+    expect(found.docs).toHaveLength(1);
+    const id = (found.docs[0] as any).id;
+    await client.collection(SUBMISSIONS).update(id, { status: "read" } as never, { user: staffUser });
+    await expect(client.collection(SUBMISSIONS).create({ form: "x", data: {} } as never, { user: staffUser })).rejects.toThrow();
+
+    // Other services and anonymous callers cannot read.
+    await expect(client.collection(SUBMISSIONS).find({}, { user: otherService })).rejects.toThrow();
+    await expect(client.collection(SUBMISSIONS).find({})).rejects.toThrow();
+
+    await client.collection(SUBMISSIONS).delete(id, undefined, { user: staffUser });
+    expect((await client.collection(SUBMISSIONS).find({}, { user: staffUser })).docs).toHaveLength(0);
+  });
 });
 
 describe("file fields", () => {

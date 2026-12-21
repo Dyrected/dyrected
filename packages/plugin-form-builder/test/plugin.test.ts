@@ -63,4 +63,20 @@ describe("formBuilderPlugin", () => {
     const disabled = applyPlugins({ blocks: [hero], collections: [pages], globals: [], plugins: [formBuilderPlugin({ blocks: false })] });
     expect((disabled.collections.find((c) => c.slug === "pages")!.fields[0] as any).blocks.map((b: any) => b.slug)).toEqual(["hero"]);
   });
+
+  it("gates the Forms admin page with options.access and allows repositioning it via overrides", () => {
+    const adminRule = "user.roles != null && ('admin' in user.roles)";
+    const { config } = testPlugin(() =>
+      formBuilderPlugin({
+        access: adminRule,
+        overrides: {
+          "form-builder-center": (nav: any) => ({ ...nav, group: "Marketing", after: "pages" }),
+        },
+      }),
+    );
+    const nav = config.admin?.navigation?.find((item: any) => item.slug === "form-builder-center") as any;
+    expect(nav.access).toBe(adminRule);
+    expect(nav.group).toBe("Marketing");
+    expect(nav.after).toBe("pages");
+  });
 });

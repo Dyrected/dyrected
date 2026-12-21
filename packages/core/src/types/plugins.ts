@@ -27,7 +27,7 @@ export interface PluginBaseOptions {
    */
   precedence?: PluginPrecedence;
   /**
-   * Change a collection, global or block this plugin adds, keyed by the slug the plugin gives it.
+   * Change a collection, global, block, or navigation page this plugin adds, keyed by the slug the plugin gives it.
    * A key that matches nothing the plugin adds is a config error, so typos do not pass silently.
    *
    * @example
