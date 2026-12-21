@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineConfig } from "@dyrected/core";
 import { createDyrectedApp, createServerClient } from "@dyrected/core/server";
 import { createClient } from "@dyrected/sdk";
 import { testPlugin } from "@dyrected/core/testing";
 import { InMemoryAdapter } from "@dyrected/core/conformance";
+import { resetHints } from "../../src/shared/env.js";
 import { seoPlugin, sitemapEntries } from "../../src/server/index.js";
 
 const base = {
@@ -77,5 +78,15 @@ describe("sitemapEntries", () => {
     const viaHttp = (await sitemapEntries(http as any, options)).map((e) => e.url).sort();
     expect(viaHttp).toEqual(["https://example.com/home", "https://example.com/new-home"]);
     expect(viaHttp).toEqual(viaServer);
+  });
+
+  it("says why a collection is missing instead of staying silent", async () => {
+    resetHints();
+    vi.stubEnv("NODE_ENV", "development");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await sitemapEntries((await setup()).server, options);
+    expect(warn.mock.calls.flat().join(" ")).toContain('"posts" is not in the sitemap');
+    warn.mockRestore();
+    vi.unstubAllEnvs();
   });
 });

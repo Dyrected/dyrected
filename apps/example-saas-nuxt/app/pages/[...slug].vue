@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
-import { resolveSeo, toNuxtSeoMeta } from '@dyrected/plugin-seo/meta'
-import { seoOptions } from '~~/seo-options'
+import { seo } from '~~/seo'
 
 // Map block slugs to components. <DyrectedBlocks> renders each entry in the
 // page's `layout` array by `blockType` and scopes its data-dy-path base
@@ -50,7 +49,7 @@ if (!page.value && slug.value !== "home") {
 }
 
 // Title, description, share card and robots come from the page's "SEO and social" fields.
-useSeoMeta(toNuxtSeoMeta(resolveSeo(page.value ?? { title: "SnackTrack Pro", slug: slug.value }, seoOptions.collections.pages, seoOptions)));
+useSeoMeta(seo.nuxt("pages", page.value));
 </script>
 
 <template>

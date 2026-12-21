@@ -39,13 +39,36 @@ export interface SeoOptions extends PluginBaseOptions {
   mediaCollection?: string;
   /** What robots.txt says. See {@link buildRobotsTxt}. */
   robots?: RobotsOptions;
+  /**
+   * Whether search engines may index this site. `"production"` (the default) allows it only when the site runs
+   * in production, so a local, preview or staging site is never indexed by accident. It reads `VERCEL_ENV`
+   * when that is set, and `NODE_ENV` otherwise. Set `true` to always allow it, or `false` to never allow it.
+   * @default "production"
+   */
+  indexable?: boolean | "production";
+}
+
+/** One set of rules for the crawlers named in `userAgent`. */
+export interface RobotsGroup {
+  /** The crawler or crawlers this applies to, for example `"GPTBot"` or `"*"` for all of them. */
+  userAgent: string | string[];
+  /** Paths the crawler may fetch. Leave out to allow everything not disallowed. */
+  allow?: string[];
+  /** Paths the crawler must stay out of. `"/"` blocks the whole site. */
+  disallow?: string[];
 }
 
 export interface RobotsOptions {
-  /** Paths crawlers should stay out of, for example `["/admin", "/preview"]`. */
+  /** Paths every crawler should stay out of, for example `["/admin", "/preview"]`. */
   disallow?: string[];
-  /** Block every crawler, for a staging site. @default false */
+  /** Paths every crawler may fetch, for example to open one folder inside a disallowed one. */
+  allow?: string[];
+  /** Block every crawler. Use it for a staging site. @default false */
   blockAll?: boolean;
+  /** Block the well-known AI training and search crawlers listed in {@link AI_CRAWLERS}. @default false */
+  blockAiCrawlers?: boolean;
+  /** Extra rules for named crawlers. They are written after the rules for everyone else. */
+  groups?: RobotsGroup[];
 }
 
 /** What an editor saved in a document's `seo` group. */

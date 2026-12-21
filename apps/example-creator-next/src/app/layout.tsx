@@ -3,8 +3,11 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import siteContent from "@/lib/site-content.json";
+import { seo } from "@/lib/seo";
 
 export const metadata: Metadata = {
+  // Lets relative image and canonical addresses resolve against the site's address.
+  ...seo.base,
   title: siteContent.seo.title,
   description: siteContent.seo.description,
   icons: {

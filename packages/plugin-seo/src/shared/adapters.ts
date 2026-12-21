@@ -6,7 +6,9 @@ import type { ResolvedSeo } from "./types.js";
  */
 export function toNextMetadata(seo: ResolvedSeo) {
   return {
-    title: seo.title,
+    // `absolute` because the title is already written with the site's template. Without it, a `title.template`
+    // in your layout would be applied a second time.
+    title: { absolute: seo.title },
     description: seo.description || undefined,
     alternates: { canonical: seo.url },
     robots: seo.noindex ? { index: false, follow: false } : undefined,
