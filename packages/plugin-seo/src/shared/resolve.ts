@@ -1,3 +1,4 @@
+import { hint, isIndexable } from "./env.js";
 import type { ResolvedSeo, SeoCollectionOptions, SeoOptions, SeoValue } from "./types.js";
 
 type Doc = Record<string, unknown>;
@@ -20,6 +21,7 @@ function text(value: unknown): string {
 /** Joins a site address and a path with exactly one slash between them. */
 export function absoluteUrl(siteUrl: string, path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
+  if (path.startsWith("//")) return `${/^https?:/i.exec(siteUrl)?.[0] ?? "https:"}${path}`;
   return `${siteUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
 }
 
@@ -36,14 +38,19 @@ export function fillPath(path: string, doc: Doc): string | undefined {
 }
 
 /** The path a document is served at, or `undefined` when a placeholder in `path` has no value. */
-export function pathFor(doc: Doc, collection: Pick<SeoCollectionOptions, "path" | "homeSlug">): string | undefined {
-  if (collection.homeSlug !== undefined && doc.slug === collection.homeSlug) return "/";
-  return fillPath(collection.path ?? "/{slug}", doc);
+export function pathFor(doc: object, collection: Pick<SeoCollectionOptions, "path" | "homeSlug">): string | undefined {
+  if (collection.homeSlug !== undefined && (doc as Doc).slug === collection.homeSlug) return "/";
+  return fillPath(collection.path ?? "/{slug}", doc as Doc);
 }
 
+/** An address a browser can load: a full URL or a path on the site. Anything else, such as a bare id, is not one. */
+const isAddress = (value: string) => /^(https?:)?\/\//i.test(value) || value.startsWith("/");
+
 function imageUrl(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (value && typeof value === "object" && typeof (value as { url?: unknown }).url === "string") return (value as { url: string }).url;
+  const found = typeof value === "string" ? value : value && typeof value === "object" && typeof (value as { url?: unknown }).url === "string" ? (value as { url: string }).url : "";
+  if (!found) return "";
+  if (isAddress(found)) return found;
+  hint("image-id", `A social image came back as "${found}", which is not an address. Fetch the document with depth: 1 so the image is populated.`);
   return "";
 }
 
@@ -51,7 +58,8 @@ function imageUrl(value: unknown): string {
  * Works out the metadata for one document: the editor's SEO fields first, then the document's own fields.
  * Pass the document with its image populated (`depth: 1`) so the image has an address.
  */
-export function resolveSeo(doc: Doc, collection: SeoCollectionOptions, site: Pick<SeoOptions, "siteUrl" | "siteName" | "titleTemplate">): ResolvedSeo {
+export function resolveSeo(document: object, collection: SeoCollectionOptions, site: Pick<SeoOptions, "siteUrl" | "siteName" | "titleTemplate" | "indexable">): ResolvedSeo {
+  const doc = document as Doc;
   const seo = (doc.seo ?? {}) as SeoValue;
   const titleField = collection.titleField ?? "title";
   const pageTitle = text(seo.metaTitle) || text(doc[titleField]);
@@ -66,7 +74,7 @@ export function resolveSeo(doc: Doc, collection: SeoCollectionOptions, site: Pic
     url: canonical ? absoluteUrl(site.siteUrl, canonical) : absoluteUrl(site.siteUrl, path ?? "/"),
     image: image ? absoluteUrl(site.siteUrl, image) : undefined,
     siteName: site.siteName,
-    noindex: seo.noindex === true,
+    noindex: seo.noindex === true || !isIndexable(site.indexable),
   };
 }
 

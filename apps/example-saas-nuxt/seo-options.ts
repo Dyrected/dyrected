@@ -4,6 +4,7 @@ import type { SeoOptions } from "@dyrected/plugin-seo/meta";
 export const seoOptions = {
   siteUrl: process.env.NUXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   siteName: "SnackTrack Pro",
+  robots: { disallow: ["/admin"] },
   collections: {
     pages: { path: "/{slug}", homeSlug: "home" },
     blog: { path: "/blog/{slug}" },

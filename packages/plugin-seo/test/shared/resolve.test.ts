@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { buildRobotsTxt, buildSitemapXml, collectionSettings, resolveSeo, toNextMetadata, toNuxtSeoMeta, truncate } from "../../src/shared/index.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetHints } from "../../src/shared/env.js";
+import { AI_CRAWLERS, buildRobotsTxt, buildSitemapXml, collectionSettings, createSeo, resolveSeo, toNextMetadata, toNuxtSeoMeta, truncate } from "../../src/shared/index.js";
 
-const site = { siteUrl: "https://example.com/", siteName: "Acme" };
+const site = { siteUrl: "https://example.com/", siteName: "Acme", indexable: true };
 
 describe("resolveSeo", () => {
   it("uses the editor's fields first and the document's own after", () => {
@@ -49,6 +50,7 @@ describe("adapters", () => {
   const seo = resolveSeo({ title: "T", slug: "a", seo: { image: "/i.png", noindex: true } }, {}, site);
   it("shapes Next.js metadata", () => {
     const meta = toNextMetadata(seo);
+    expect(meta.title).toEqual({ absolute: "T | Acme" });
     expect(meta.alternates.canonical).toBe("https://example.com/a");
     expect(meta.robots).toEqual({ index: false, follow: false });
     expect(meta.openGraph.images).toEqual(["https://example.com/i.png"]);
@@ -70,7 +72,19 @@ describe("sitemap and robots", () => {
   it("writes robots.txt for the default, a disallow list, and a blocked site", () => {
     expect(buildRobotsTxt(undefined, "https://e.com/sitemap.xml")).toBe("User-agent: *\nAllow: /\n\nSitemap: https://e.com/sitemap.xml\n");
     expect(buildRobotsTxt({ disallow: ["/admin"] }, "s")).toContain("Disallow: /admin");
-    expect(buildRobotsTxt({ blockAll: true }, "s")).toContain("Disallow: /\n");
+    expect(buildRobotsTxt({ blockAll: true }, "s")).toBe("User-agent: *\nDisallow: /\n");
+  });
+
+  it("blocks everything, and leaves out the sitemap line, when the site is not indexable", () => {
+    expect(buildRobotsTxt({ disallow: ["/admin"] }, "https://e.com/sitemap.xml", false)).toBe("User-agent: *\nDisallow: /\n");
+  });
+
+  it("writes allow rules, named crawler groups and the AI crawler list", () => {
+    const text = buildRobotsTxt({ disallow: ["/private"], allow: ["/private/open"], blockAiCrawlers: true, groups: [{ userAgent: ["Bingbot"], disallow: ["/beta"] }] }, "https://e.com/sitemap.xml");
+    expect(text).toContain("User-agent: *\nAllow: /private/open\nDisallow: /private");
+    for (const bot of AI_CRAWLERS) expect(text).toContain(`User-agent: ${bot}`);
+    expect(text).toContain("User-agent: Bingbot\nDisallow: /beta");
+    expect(text.trimEnd().endsWith("Sitemap: https://e.com/sitemap.xml")).toBe(true);
   });
 });
 
@@ -79,5 +93,84 @@ describe("truncate", () => {
     expect(truncate("short", 10)).toBe("short");
     expect(truncate("a".repeat(70), 60)).toHaveLength(60);
     expect(truncate("a".repeat(70), 60).endsWith("…")).toBe(true);
+  });
+});
+
+describe("an image that is not an address", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    resetHints();
+  });
+
+  it("is ignored with a hint, instead of becoming a made-up address", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("NODE_ENV", "development");
+    const out = resolveSeo({ title: "T", slug: "a", seo: { image: "img_a1b2c3" } }, {}, site);
+    expect(out.image).toBeUndefined();
+    expect(warn.mock.calls.flat().join(" ")).toContain("depth: 1");
+    vi.unstubAllEnvs();
+  });
+
+  it("still accepts full addresses, protocol-relative ones and paths", () => {
+    expect(resolveSeo({ title: "T", slug: "a", seo: { image: "//cdn.x/i.png" } }, {}, site).image).toBe("https://cdn.x/i.png");
+    expect(resolveSeo({ title: "T", slug: "a", seo: { image: "/i.png" } }, {}, site).image).toBe("https://example.com/i.png");
+  });
+});
+
+describe("indexable", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+  const doc = { title: "T", slug: "a" };
+
+  it("is off outside production by default, and follows VERCEL_ENV when it is set", () => {
+    const base = { siteUrl: "https://e.com" };
+    vi.stubEnv("NODE_ENV", "development");
+    expect(resolveSeo(doc, {}, base).noindex).toBe(true);
+    vi.stubEnv("NODE_ENV", "production");
+    expect(resolveSeo(doc, {}, base).noindex).toBe(false);
+    vi.stubEnv("VERCEL_ENV", "preview");
+    expect(resolveSeo(doc, {}, base).noindex).toBe(true);
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(resolveSeo(doc, {}, base).noindex).toBe(false);
+  });
+
+  it("can be forced on or off", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    expect(resolveSeo(doc, {}, { siteUrl: "https://e.com", indexable: true }).noindex).toBe(false);
+    vi.stubEnv("NODE_ENV", "production");
+    expect(resolveSeo(doc, {}, { siteUrl: "https://e.com", indexable: false }).noindex).toBe(true);
+  });
+});
+
+describe("createSeo", () => {
+  const seo = createSeo({ siteUrl: "https://example.com", siteName: "Acme", indexable: true, collections: { pages: { homeSlug: "home" }, posts: { path: "/blog/{slug}" } } });
+
+  it("gives Next.js, Nuxt and plain results from the collection name", () => {
+    const page = { title: "About", slug: "about", seo: { metaDescription: "Hi" } };
+    expect(seo.resolve("posts", { title: "P", slug: "p" }).url).toBe("https://example.com/blog/p");
+    expect(seo.next("pages", page).title).toEqual({ absolute: "About | Acme" });
+    expect(seo.nuxt("pages", page)).toMatchObject({ title: "About | Acme", description: "Hi" });
+    expect(seo.resolve("pages", { title: "Home", slug: "home" }).url).toBe("https://example.com/");
+  });
+
+  it("works when the document was not found, and keeps working when its methods are pulled out", () => {
+    const { next } = seo;
+    expect(next("pages", undefined).title).toEqual({ absolute: "Acme" });
+    expect(seo.nuxt("pages", null)).toMatchObject({ title: "Acme" });
+  });
+
+  it("accepts documents typed as interfaces, and says which collections exist when the name is wrong", () => {
+    interface Page { title: string; slug: string }
+    const typed: Page = { title: "T", slug: "t" };
+    expect(seo.resolve("pages", typed).pageTitle).toBe("T");
+    // @ts-expect-error "nope" is not one of this site's collections
+    expect(() => seo.resolve("nope", typed)).toThrow(/Known collections: pages, posts/);
+  });
+
+  it("gives a base for the Next.js layout and a robots.txt that follows indexable", () => {
+    expect(seo.base.metadataBase.href).toBe("https://example.com/");
+    expect(seo.robotsTxt()).toContain("Sitemap: https://example.com/sitemap.xml");
+    expect(createSeo({ siteUrl: "https://example.com", indexable: false, collections: ["pages"] }).robotsTxt()).toBe("User-agent: *\nDisallow: /\n");
   });
 });

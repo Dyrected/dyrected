@@ -42915,6 +42915,17 @@ export const seoOptions = {
 
 `homeSlug` is the slug of your home page, which lives at `/` instead of `/home`. If every collection lives at `/{slug}`, a list is enough: `collections: ["pages"]`.
 
+Then bind these options once. Your pages call this file instead of repeating the settings:
+
+```ts title="seo.ts"
+
+
+
+export const seo = createSeo(seoOptions);
+```
+
+`seo` knows your collections. `seo.next("pages", doc)` is checked against the names in `seoOptions.collections`, so a typo is a type error.
+
 </Step>
 <Step>
 
@@ -42970,7 +42981,7 @@ export function AdminClient(props: { baseUrl?: string }) {
 
 ### Use it for your page's metadata
 
-`resolveSeo` combines what the editor wrote with the document's own fields. If the editor left the SEO title empty, it uses the page title. Fetch the document with `depth: 1`, so the social image has an address.
+`seo.next` and `seo.nuxt` combine what the editor wrote with the document's own fields. If the editor left the SEO title empty, they use the page title. Fetch the document with `depth: 1`, so the social image has an address. If the document was not found, pass `undefined` and you get the site's own name and address.
 
 <Tabs items={['Nuxt', 'Next.js']}>
 <Tab value="Nuxt">
@@ -42979,13 +42990,11 @@ export function AdminClient(props: { baseUrl?: string }) {
 <script setup lang="ts">
 
 
-
 const route = useRoute();
 const slug = Array.isArray(route.params.slug) ? route.params.slug.join("/") : route.params.slug || "home";
 const { data } = await useDyrectedCollection("pages", { where: { slug: { equals: slug } }, limit: 1, depth: 1 });
-const page = data.value?.docs?.[0];
 
-useSeoMeta(toNuxtSeoMeta(resolveSeo(page ?? { slug }, seoOptions.collections.pages, seoOptions)));
+useSeoMeta(seo.nuxt("pages", data.value?.docs?.[0]));
 </script>
 ```
 
@@ -42996,19 +43005,26 @@ useSeoMeta(toNuxtSeoMeta(resolveSeo(page ?? { slug }, seoOptions.collections.pag
 
 
 
-
-
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata() {
   const { docs } = await server.collection("pages").find({ where: { slug: { equals: "home" } }, limit: 1, depth: 1 });
-  if (!docs[0]) return {};
-  return toNextMetadata(resolveSeo(docs[0], seoOptions.collections.pages, seoOptions));
+  return seo.next("pages", docs[0]);
 }
+```
+
+Spread `seo.base` into your root layout's `metadata`, once. It sets `metadataBase`, so relative image and canonical addresses resolve against your site:
+
+```ts title="app/layout.tsx"
+
+
+export const metadata = { ...seo.base /* , your other defaults */ };
 ```
 
 </Tab>
 </Tabs>
 
-You will see the page's title, description, canonical address, share-card tags and, when the editor ticked "Hide from search engines", a `noindex` robots tag in the page's `<head>`.
+You will see the page's title, description, canonical address and share-card tags in the page's `<head>`. When the editor ticked "Hide from search engines", or the site is not in production, you will also see a `noindex` robots tag.
+
+The Next.js title is written as `{ absolute: "…" }`, because the plugin has already added your `titleTemplate`. A `title.template` in your layout will not add the site name a second time.
 
 </Step>
 <Step>
@@ -43038,37 +43054,31 @@ export default defineEventHandler(async (event) => {
 ```ts title="server/routes/robots.txt.ts"
 
 
-
 export default defineEventHandler((event) => {
   setHeader(event, "content-type", "text/plain");
-  return buildRobotsTxt({ disallow: ["/admin"] }, `${seoOptions.siteUrl}/sitemap.xml`);
+  return seo.robotsTxt();
 });
 ```
 
 </Tab>
 <Tab value="Next.js">
 
-```ts title="app/sitemap.xml/route.ts"
+```ts title="app/sitemap.ts"
 
 
 
 
-export async function GET() {
+
+// Rebuilt at most once an hour, so a crawler does not read your content on every visit.
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const client = createClient({ baseUrl: process.env.NEXT_PUBLIC_DYRECTED_URL!, apiKey: process.env.NEXT_PUBLIC_DYRECTED_API_KEY });
-  const xml = buildSitemapXml(await sitemapEntries(client, seoOptions));
-  return new Response(xml, { headers: { "content-type": "application/xml" } });
+  return sitemapEntries(client, seoOptions);
 }
 ```
 
-```ts title="app/robots.txt/route.ts"
-
-
-
-export async function GET() {
-  const text = buildRobotsTxt({ disallow: ["/admin"] }, `${seoOptions.siteUrl}/sitemap.xml`);
-  return new Response(text, { headers: { "content-type": "text/plain" } });
-}
-```
+Next.js turns this into `/sitemap.xml` for you. `sitemapEntries` already returns the shape it expects.
 
 </Tab>
 </Tabs>
@@ -43083,6 +43093,27 @@ If your app hosts its own Dyrected and you have a Server API client, pass that t
 <Callout type="warn">
 The sitemap only lists pages that visitors can read. A collection needs a public read rule, for example `access: { read: "true" }`, and a page in a collection with drafts turned on must be published, or it does not appear. That is on purpose, so a private page never shows up in a sitemap.
 </Callout>
+
+## Keep staging out of search engines
+
+A copy of your site that search engines index competes with the real one. By default the plugin only lets a site be indexed when it runs in production. Anywhere else, every page gets a `noindex` tag and `robots.txt` blocks everything.
+
+It decides from `VERCEL_ENV` when that is set, and from `NODE_ENV` otherwise. So `next dev`, a Vercel preview and a staging build with `NODE_ENV=development` are all kept out. If your staging server runs with `NODE_ENV=production`, set `indexable: false` there, for example `indexable: process.env.SITE_ENV === "live"`. Set `indexable: true` to switch the check off.
+
+## Control robots.txt
+
+The `robots` option takes these:
+
+```ts
+robots: {
+  disallow: ["/admin"],       // every crawler stays out
+  allow: ["/admin/help"],     // …except here
+  blockAiCrawlers: true,      // GPTBot, ClaudeBot, Google-Extended and the others in AI_CRAWLERS
+  groups: [{ userAgent: "Bingbot", disallow: ["/beta"] }], // rules for one crawler
+}
+```
+
+The list of AI crawlers changes over time. Import `AI_CRAWLERS` to see it, or write your own `groups` if you need full control.
 
 ## Move from your own `seo` field
 
@@ -43110,6 +43141,8 @@ The title is then written with `titleTemplate`. It defaults to `%s | <siteName>`
 | `titleTemplate` | How titles are written. `%s` is the page's title. |
 | `collections` | A list of slugs, or an object keyed by slug. Each can set `path`, `homeSlug`, `titleField`, `descriptionField` and `imageField`. |
 | `mediaCollection` | The collection social images are picked from. Defaults to `media`. |
+| `indexable` | `"production"` (default), `true` or `false`. See [Keep staging out of search engines](#keep-staging-out-of-search-engines). |
+| `robots` | `disallow`, `allow`, `blockAll`, `blockAiCrawlers` and `groups`. See [Control robots.txt](#control-robotstxt). |
 | `precedence`, `overrides` | The shared plugin options. See [Build your own](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/build-your-own). |
 
 `path` can use `{slug}`, `{id}` and any other top-level text field of the document, for example `/blog/{category}/{slug}`. A document missing a value the path needs is left out of the sitemap.
@@ -43120,16 +43153,22 @@ Import the metadata helpers from `@dyrected/plugin-seo/meta`. That entry has no 
 
 | Function | What it gives you |
 | --- | --- |
-| `resolveSeo(doc, collectionOptions, siteOptions)` | The finished title, description, address, image and `noindex` for one document. |
-| `toNextMetadata(seo)` | The object Next.js expects from `generateMetadata`. |
-| `toNuxtSeoMeta(seo)` | The object to give Nuxt's `useSeoMeta`. |
+| `createSeo(options)` | A helper bound to your settings, with the four methods below. Use it for everything on a page. |
+| `seo.next(collection, doc)` | The object Next.js expects from `generateMetadata`. |
+| `seo.nuxt(collection, doc)` | The object to give Nuxt's `useSeoMeta`. |
+| `seo.resolve(collection, doc)` | The finished title, description, address, image and `noindex`, to build your own tags from. |
+| `seo.robotsTxt()` | The text of `robots.txt`, following `robots` and `indexable`. |
+| `seo.base` | `{ metadataBase }` for your Next.js root layout. |
 | `sitemapEntries(source, options)` | The list of pages for the sitemap. `source` is an SDK client or a Server API client. |
-| `buildSitemapXml(entries)` | The text of `sitemap.xml`. |
-| `buildRobotsTxt(options, sitemapUrl)` | The text of `robots.txt`. `options` is `{ disallow?, blockAll? }`. Use `blockAll: true` on staging. |
+| `buildSitemapXml(entries)` | The text of `sitemap.xml`, for frameworks without a sitemap file convention. |
+
+`resolveSeo`, `toNextMetadata`, `toNuxtSeoMeta` and `buildRobotsTxt` are the same functions `createSeo` calls, if you want to use them on their own.
 
 ## If something looks wrong
 
 - **The sitemap is empty.** The collections have no public read rule, or the pages are drafts. Open the collection's API address with no sign-in. If it returns nothing, so will the sitemap.
+- **Every page has a `noindex` tag.** The site is not running in production, which is on purpose. See [Keep staging out of search engines](#keep-staging-out-of-search-engines).
+- **The social image is missing.** Fetch the document with `depth: 1`. Without it the image is only an id. In development the plugin says so in the console.
 - **The home page is listed as `/home`.** Set `homeSlug: "home"` on its collection.
 - **The preview does not show in the editor.** On Next.js, check that the admin merges `@dyrected/plugin-seo/admin`. The preview field has the key `seo.preview`.
 - **`robots.txt` does not change.** A static `public/robots.txt` wins over your route. Delete it.

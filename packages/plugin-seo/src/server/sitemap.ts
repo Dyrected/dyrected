@@ -1,5 +1,6 @@
 import type { ServerClient } from "@dyrected/core";
 import { absoluteUrl, collectionSettings, pathFor } from "../shared/resolve.js";
+import { hint } from "../shared/env.js";
 import type { SeoOptions, SitemapEntry, SeoValue } from "../shared/types.js";
 
 const PAGE_SIZE = 500;
@@ -45,8 +46,11 @@ export async function sitemapEntries(source: SitemapSource, options: Pick<SeoOpt
       try {
         result = await readPage(source, slug, page);
       } catch (error) {
-        // A collection visitors may not read has nothing public to list.
-        if (isDenied(error)) break;
+        // A collection visitors may not read has nothing public to list, which is right, but say so.
+        if (isDenied(error)) {
+          hint(`denied:${slug}`, `"${slug}" is not in the sitemap because visitors cannot read it. Give it a public read rule, or use a client that can read it, if its pages should be listed.`);
+          break;
+        }
         throw error;
       }
       for (const doc of result.docs) {
@@ -60,5 +64,6 @@ export async function sitemapEntries(source: SitemapSource, options: Pick<SeoOpt
       if (!result.hasNextPage) break;
     }
   }
+  if (entries.length === 0) hint("empty", "The sitemap is empty. Check that your collections have a public read rule and that their pages are published.");
   return entries;
 }

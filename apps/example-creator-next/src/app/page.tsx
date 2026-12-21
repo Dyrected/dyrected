@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { resolveSeo, toNextMetadata } from "@dyrected/plugin-seo/meta";
-import { seoOptions } from "../../seo-options";
+import { seo } from "@/lib/seo";
 import { server } from "@/lib/dyrected-server";
 import fallbackHomeContent from "./home-content.json";
 import HomePageClient from "./home-page-client";
@@ -18,9 +17,7 @@ type PageDocument = {
 /** Title, description, share card and robots come from the page's "SEO and social" fields. */
 export async function generateMetadata(): Promise<Metadata> {
   const result = await server.collection("pages").find({ where: { slug: { equals: "home" } }, limit: 1, depth: 1 });
-  const page = result.docs[0];
-  if (!page) return {};
-  return toNextMetadata(resolveSeo(page, seoOptions.collections.pages, seoOptions));
+  return seo.next("pages", result.docs[0]);
 }
 
 export default async function Home() {

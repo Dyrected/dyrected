@@ -1,7 +1,5 @@
-import { buildRobotsTxt } from "@dyrected/plugin-seo";
-import { seoOptions } from "../../../seo-options";
+import { seo } from "@/lib/seo";
 
 export async function GET() {
-  const text = buildRobotsTxt({ disallow: ["/admin", "/dyrected"] }, `${seoOptions.siteUrl}/sitemap.xml`);
-  return new Response(text, { headers: { "content-type": "text/plain" } });
+  return new Response(seo.robotsTxt(), { headers: { "content-type": "text/plain" } });
 }
