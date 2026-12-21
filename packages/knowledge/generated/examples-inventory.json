@@ -1843,16 +1843,16 @@
   {
     "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-11",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
-    "language": "json",
-    "classification": "parsed",
-    "validation": "Parsed as JSON"
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-12",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-13",
@@ -1865,8 +1865,134 @@
     "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-14",
     "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
     "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/build-your-own#example-15",
+    "page": "/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "language": "ts",
     "classification": "illustrative",
     "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-1",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-2",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-3",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-4",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "tsx",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-5",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-6",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-7",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "vue",
+    "classification": "syntax-checked",
+    "validation": "Inventoried vue example"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-8",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-9",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-10",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "vue",
+    "classification": "syntax-checked",
+    "validation": "Inventoried vue example"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-11",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-12",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-13",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "vue",
+    "classification": "syntax-checked",
+    "validation": "Inventoried vue example"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-14",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-15",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "vue",
+    "classification": "syntax-checked",
+    "validation": "Inventoried vue example"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-16",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-17",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/multi-tenant/dynamic-schemas#example-1",

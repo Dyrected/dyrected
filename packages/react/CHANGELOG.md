@@ -1,5 +1,14 @@
 # @dyrected/react
 
+## 2.33.0
+
+### Patch Changes
+
+- Updated dependencies [65919b0]
+  - @dyrected/core@2.33.0
+  - @dyrected/sdk@2.33.0
+  - @dyrected/admin@2.33.0
+
 ## 2.32.0
 
 ### Patch Changes

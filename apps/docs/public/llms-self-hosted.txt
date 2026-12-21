@@ -49,7 +49,6 @@ This runtime framing is derived from the July 29, 2026 product-boundary and docs
 - [Infrastructure](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/infrastructure/overview): Plan the database, storage, email, logging, and runtime services behind a self-hosted Dyrected application.
 - [Overview](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/performance/overview): The main Dyrected performance levers are query shape, promoted fields, bounded reads, and infrastructure choices that match your deployment target.
 - [Advanced Plugin API](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__advanced-plugin-api)
-- [Form Builder](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__form-builder)
 - [Import Export](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__import-export)
 - [MCP](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__mcp)
 - [Nested Docs](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__nested-docs)
@@ -58,6 +57,7 @@ This runtime framing is derived from the July 29, 2026 product-boundary and docs
 - [Sentry](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__sentry)
 - [Stripe](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__stripe)
 - [Build Your Own Plugin](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/build-your-own): Package collections, tasks, hooks and admin screens into one plugin that an app adds with a single line of config.
+- [Form Builder](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/form-builder): Build forms visually in the Dyrected admin, render them on your site with React or Vue, and keep every submission with spam protection, file uploads, CSV export, and notifications support.
 - [Pattern 3: Dynamic Tenant Schemas](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/multi-tenant/dynamic-schemas): Dynamically load custom per-tenant collections and globals at runtime using the onSchemaFetch hook.
 - [Pattern 2: Header-Scoped Sites (X-Site-Id)](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped): Manage multiple client websites, regional portals, or sub-brands from a single Dyrected backend using the X-Site-Id header.
 - [Multi-Tenant Architecture Overview](https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/multi-tenant/overview): Understand the three multi-tenancy models supported by Dyrected and learn which pattern best fits your product architecture.

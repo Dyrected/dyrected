@@ -2,6 +2,12 @@
 
 All notable changes to the Dyrected platform are documented in this file.
 
+## v2.33.0
+
+- Add Server API parity with the REST API (`upload`, `replaceFile`, `folders`, `deleteMany`, `aggregate`, `trash`, `transition`, `workflowHistory`, `audit`, and `bindServerClient`), add the optional `client/` folder to `checkPluginLayout` / `testPluginLayout` so plugins can ship website-side React and Vue code alongside `shared/`, `server/`, and `admin/`, and add `ctx.addBlock(block, { attachTo })` so plugins can automatically attach blocks to page builders (`"*"`, named collections/globals, or `{ collection, field }` / `{ global, field }`). (`@dyrected/core`)
+
+---
+
 ## v2.32.0
 
 - `<DyrectedAdmin>` takes a new `componentSources` prop: a list of `{ url, integrity }` components bundles to load at run time, for hosts that serve several bundles, such as one per installed plugin. Each bundle is checked against its own integrity hash. They merge in order (a later source wins for any key two define), then `componentsUrl`, then `components`, so a project's own bundle overrides a plugin's. A bundle that fails to download or fails its check is skipped and logged, and the others still load. `componentsUrl` works as before. (`@dyrected/admin`)
@@ -2959,6 +2965,8 @@ All notable changes to the Dyrected platform are documented in this file.
   - Update your server entry points to use the new `createDyrectedApp` factory function.
   - If you have custom integrations targeting internal endpoints, ensure your base URL paths are updated to reflect the removal of the mandatory `/api` prefix.
   - If upgrading an existing installation, migrate your administrative users from the `users` collection to the new `__admins` collection.
+
+- Add `@dyrected/plugin-form-builder` with a drag-and-drop visual form builder, submissions inbox with formula-safe CSV export, 8 field types (text, email, phone, date, dropdown, checkbox, file upload to media, and hidden), pluggable captcha providers (`turnstile`, `recaptcha`, `hcaptcha`, `customCaptcha`), honeypot and per-visitor rate limiting, `onSubmit` callback, notifications rule compatibility, website-side `FormBlock` components for React and Vue 3, and HMAC-signing proxy helpers for Next.js and Nuxt. (`@dyrected/plugin-form-builder`)
 
 - Add `@dyrected/plugin-notifications`, the first Dyrected plugin. Rules send email (Resend), WhatsApp (Cloud API), Slack (incoming webhook), Telegram (bot) and signed webhook messages when content is created, updated or deleted. Write the rules in the admin or in a `notify` option, with `{{ doc.field }}` templates and an optional condition. Messages go through an outbox, a scheduled task sends them with retries and backoff, and one Notifications page shows the delivery log, the rules and the channels. Channels can be set up in the admin too, with secrets encrypted by an `encryptionKey` and never sent back to the browser.
 

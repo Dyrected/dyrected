@@ -585,21 +585,6 @@
     "status": "classified"
   },
   {
-    "id": "deployment-and-operations--plugins-and-extensions--__form-builder",
-    "relativePath": "deployment-and-operations/plugins-and-extensions/__form-builder",
-    "title": "Form Builder",
-    "description": "",
-    "runtime": "self-hosted",
-    "runtimeGroup": "",
-    "runtimeNotes": "",
-    "sectionPath": "deployment-and-operations/plugins-and-extensions",
-    "sourceFile": "apps/docs/content/docs/deployment-and-operations/plugins-and-extensions/__form-builder.mdx",
-    "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/__form-builder",
-    "urlCloud": "https://docs.dyrected.com/docs/cloud/deployment-and-operations/plugins-and-extensions/__form-builder",
-    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/__form-builder",
-    "status": "classified"
-  },
-  {
     "id": "deployment-and-operations--plugins-and-extensions--__import-export",
     "relativePath": "deployment-and-operations/plugins-and-extensions/__import-export",
     "title": "Import Export",
@@ -717,6 +702,21 @@
     "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/build-your-own",
     "urlCloud": "https://docs.dyrected.com/docs/cloud/deployment-and-operations/plugins-and-extensions/build-your-own",
     "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/build-your-own",
+    "status": "classified"
+  },
+  {
+    "id": "deployment-and-operations--plugins-and-extensions--form-builder",
+    "relativePath": "deployment-and-operations/plugins-and-extensions/form-builder",
+    "title": "Form Builder",
+    "description": "Build forms visually in the Dyrected admin, render them on your site with React or Vue, and keep every submission with spam protection, file uploads, CSV export, and notifications support.",
+    "runtime": "self-hosted",
+    "runtimeGroup": "",
+    "runtimeNotes": "The form builder runs inside your own Dyrected app and signs public submissions through a route on your Next.js or Nuxt server. Installing the plugin from the Dyrected Cloud dashboard is not available yet.",
+    "sectionPath": "deployment-and-operations/plugins-and-extensions",
+    "sourceFile": "apps/docs/content/docs/deployment-and-operations/plugins-and-extensions/form-builder.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/form-builder",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/deployment-and-operations/plugins-and-extensions/form-builder",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/plugins-and-extensions/form-builder",
     "status": "classified"
   },
   {
