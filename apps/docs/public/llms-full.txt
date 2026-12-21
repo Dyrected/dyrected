@@ -4018,6 +4018,28 @@ The Cloud admin does the loading for you. If you embed `@dyrected/admin` in your
 
 The bundle is downloaded, checked against `componentsIntegrity`, and run from those verified bytes. Plain `http:` URLs are refused unless you also set `allowInsecureComponents`, for local development only. Components you pass in `components` win over loaded ones for any key both define.
 
+### Loading several bundles
+
+If your host serves more than one bundle, for example one for each plugin you have installed plus one of your own, pass them as `componentSources` instead of `componentsUrl`. Each entry has its own `url` and its own integrity hash, so every bundle is checked against its own fingerprint before it runs:
+
+```tsx
+<AdminUI
+  baseUrl="/dyrected"
+  componentSources={[
+    { url: "https://assets.example.com/notifications.js", integrity: "sha384-<hash of notifications.js>" },
+    { url: "https://assets.example.com/seo.js", integrity: "sha384-<hash of seo.js>" },
+  ]}
+  componentsUrl="https://assets.example.com/components.js"
+  componentsIntegrity="sha384-<value from manifest.json>"
+/>
+```
+
+The bundles are merged in a fixed order, and the later one wins when two define the same key: first the `componentSources` in the order you list them, then `componentsUrl`, then `components`. So your own bundle always overrides a plugin's, and a plugin listed later overrides one listed earlier.
+
+A bundle that fails to download or fails its integrity check is skipped and logged to the browser console, and the others still load. One broken plugin does not take the rest of the admin down with it. `componentsUrl` on its own works exactly as before, and the `allowInsecureComponents` rule applies to every source.
+
+This needs `@dyrected/admin` 2.32 or later.
+
 ---
 
 ## Cloud Operations
@@ -4025,6 +4047,159 @@ The bundle is downloaded, checked against `componentsIntegrity`, and run from th
 Canonical URL: https://docs.dyrected.com/docs/cloud/deployment-and-operations/cloud/overview
 
 Use this section to find the pages that match your Dyrected runtime. Cloud examples stay inside the managed content backend boundary. Self-hosted examples may use the application server runtime, database, hooks, and infrastructure you control.
+
+---
+
+## Install Plugins in Dyrected Cloud
+
+Canonical URL: https://docs.dyrected.com/docs/cloud/deployment-and-operations/cloud/plugins
+
+You can add a plugin to your Cloud project without editing your code. You pick it in the dashboard, fill in its settings, read what it is allowed to touch, and accept. A moment later its collections, admin pages and scheduled tasks are part of your project.
+
+By the end of this page you will have the Notifications plugin installed with a Slack channel, and you will know how to turn it off, go back a version, and move it into your own config if you ever want to.
+
+
+
+This page is about plugins you install from the dashboard. If you list a plugin in your `dyrected.config.ts` and run `dyrected deploy`, that keeps working exactly as before. To write a plugin of your own, start with [Build your own plugin](https://docs.dyrected.com/docs/cloud/start-here/what-is-dyrected).
+
+## Before you start
+
+Your project needs to have been deployed at least once, because installed plugins are added on top of your deployed config:
+
+```bash
+npx dyrected deploy
+```
+
+If you have not deployed yet, the dashboard tells you to do it first and nothing is installed.
+
+You also need to be a project admin or developer, the same people who can deploy.
+
+## Step 1: Pick the plugin
+
+Open your project in the dashboard and choose **Plugins**. Everything you can install is under **Available**. Notifications is marked **By Dyrected**, which means Dyrected publishes and maintains it.
+
+Choose **Install** next to **Notifications**. A panel opens with the plugin's settings.
+
+
+
+Some plugins are listed but cannot be installed yet:
+
+| You see | What it means |
+| --- | --- |
+| **Not reviewed yet** | The plugin is from the community and Dyrected has not reviewed it, so it cannot be installed from the dashboard yet. |
+| **Not in your plan** | The plugin is part of a paid plan you are not on. **See plans** takes you to billing. |
+
+## Step 2: Fill in its settings
+
+The settings form comes from the plugin itself. For Notifications, scroll to **Slack** and choose **Add slack**, then paste your Slack incoming webhook URL:
+
+```text
+https://hooks.slack.com/services/T000/B000/XXXX
+```
+
+
+
+Settings the plugin marks as secret, like this webhook URL, are **stored encrypted** and are never shown again. When you come back later to change a different setting, the field is empty and says it is saved. Leave it empty and the saved value stays. Type a new one and it replaces the old.
+
+Choose **Review changes**. Nothing has been installed yet: Dyrected checks that the plugin works with your project and shows you what would happen.
+
+## Step 3: Read what it can access, then accept
+
+The review has two parts.
+
+**What will change** lists what the plugin adds to your project: new collections, globals, admin pages, scheduled tasks, and the functions that will run on your data. It also lists the secrets that will be stored, by name only.
+
+**What this plugin can access** is the part to read carefully. A plugin only gets what it asks for here, and nothing else:
+
+| Line | What it lets the plugin do |
+| --- | --- |
+| **Can contact these websites** | Make requests to these hosts. Requests to anything else are refused. |
+| **Can read these collections** and **Can change these collections** | Read or write these collections, on top of the collections the plugin adds itself. |
+| **Can read these secrets** | See these project secrets. It cannot see the others. |
+| **Adds these API endpoints** and **Its admin screens can contact** | Shown so you can see them. See [What is enforced](#what-is-enforced). |
+
+If the plugin asks for nothing, the review says so.
+
+When you are happy, choose **Accept and install**. You are accepting exactly what you were shown. If the plugin asked for more between the review and the click, Dyrected stops and asks you to review again.
+
+Your project is switched to the new setup in one step. If anything is wrong, such as a clash with something you already have or a setting the plugin rejects, the review shows what and nothing is installed. Your project is never left half-changed.
+
+Open the project's admin. The Notifications page is there, and so is its delivery log. 
+
+## Change a setting, upgrade or go back
+
+Open **Plugins**. Each installed plugin has a row with its version and whether it is **Active**, **Off** or **Needs attention**.
+
+- **Settings** reopens the form. Changing a setting goes through the same review, but you are asked to accept again only if the plugin now needs more than you accepted before.
+- **Upgrade to x.y.z** appears when a newer version is available. Upgrading goes through the same review. If the new version asks for access you have not accepted, those lines are marked **new**.
+- **Go back to x.y.z** returns to the version you ran before. It uses the settings that version had.
+- **Turn off** stops the plugin and **Turn on** starts it again. Its settings and its data are kept either way.
+
+## Remove a plugin and its data
+
+Choose the bin icon on a plugin's row. The plugin stops running and its settings are cleared, but **the documents it saved stay in your project**, so removing a plugin never deletes content by accident. The page tells you how many are left.
+
+Left-over data is listed under **Data left behind**, and installing the plugin again brings it back. To delete it for good, choose **Delete data** and type the plugin's name to confirm. This cannot be undone.
+
+## Move a plugin into your own code
+
+You can stop using the dashboard for a plugin whenever you like. Choose **Move to code** at the top of **Plugins**. You get the install command and the `plugins` entry for your config, with every secret setting written as an environment variable you set yourself, so the export never contains secret values.
+
+Paste it into `dyrected.config.ts`, deploy, and then **remove the plugin in the dashboard** so it is not declared in two places. While it is in both, Dyrected refuses to install it from the dashboard and tells you which one to remove.
+
+## When Dyrected turns a plugin off
+
+Two things can change a plugin you have installed without you touching it:
+
+- **A version is pulled.** If a version turns out to be unsafe, Dyrected turns it off for everyone running it. The row says why and offers an upgrade when a fixed version exists.
+- **A paid plugin's plan ends.** The plugin is turned off, and the row says your plan no longer includes it. Its settings and data are kept, so it picks up where it left off if you are back on the plan and choose **Turn on**.
+
+A publisher can also **withdraw** a version. It keeps running, but the row suggests upgrading.
+
+If you deploy a new version of your own config that clashes with an installed plugin, for example by defining a collection the plugin also adds, the deploy is refused and says what clashed. Nothing changes until you fix it.
+
+## What is enforced
+
+The access list in the review is not just a label. Cloud checks it every time the plugin runs:
+
+- A plugin can only contact the hosts it listed. Redirects to other hosts are refused too.
+- A plugin can only read or write the collections it listed, plus its own.
+- A plugin can only see the secrets it listed.
+
+These limits apply to the code the plugin wrote. Your own hooks, endpoints and tasks are not limited by them. A function the plugin provides that your own code calls directly runs with your code's access.
+
+
+
+## If something goes wrong
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| "Deploy your project once with `dyrected deploy` before installing plugins." | Plugins are applied on top of a deployed config and you have none yet. | Run `npx dyrected deploy`, then install again. |
+| "is already declared in your dyrected.config.ts" | The plugin is in your code already. | Remove it from the config, or keep managing it in code. |
+| The review shows errors instead of a summary | The plugin does not work with your project as it is, for example a collection name clashes. | Read the lines. Each names the setting or collection involved. |
+| "These secrets do not exist in this project" | A setting points at a project secret that is not there. | Add it on the **Secrets** page, or type the value into the setting. |
+| "has not been reviewed by Dyrected" | A community plugin. | It cannot be installed from the dashboard yet. Add it in code instead. |
+| "is not included in your plan" | A paid plugin. | Choose **See plans**. |
+| A row says **Needs attention** | The plugin could not be applied the last time your project was updated. | Read the message on the row, then open **Settings** and review again. |
+
+## Reference
+
+### Where things live
+
+| Thing | Where |
+| --- | --- |
+| Installed plugins and their settings | **Plugins** in the project |
+| Secret settings you typed | Stored encrypted as project secrets, named `PLUGIN_<PLUGIN>_<SETTING>` |
+| What a plugin added | The same collections, globals and pages as any other, with the plugin's name on them |
+
+
+
+### Who can do what
+
+| Action | Who |
+| --- | --- |
+| Install, change, turn off, remove, delete data, move to code | Project admins and developers, or a CI job with the project API key |
+| Publish a plugin to the catalog | Dyrected |
 
 ---
 

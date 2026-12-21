@@ -3,6 +3,7 @@
   "runtimeDefault": "cloud",
   "pages": [
     "overview",
-    "custom-components"
+    "custom-components",
+    "plugins"
   ]
 }

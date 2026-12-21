@@ -375,6 +375,21 @@
     "status": "classified"
   },
   {
+    "id": "deployment-and-operations--cloud--plugins",
+    "relativePath": "deployment-and-operations/cloud/plugins",
+    "title": "Install Plugins in Dyrected Cloud",
+    "description": "Add a plugin to your Cloud project from the dashboard, see what it can access before you accept it, and turn it off, roll it back or move it into your code later.",
+    "runtime": "cloud",
+    "runtimeGroup": "",
+    "runtimeNotes": "",
+    "sectionPath": "deployment-and-operations/cloud",
+    "sourceFile": "apps/docs/content/docs/deployment-and-operations/cloud/plugins.mdx",
+    "urlCurrent": "https://docs.dyrected.com/docs/deployment-and-operations/cloud/plugins",
+    "urlCloud": "https://docs.dyrected.com/docs/cloud/deployment-and-operations/cloud/plugins",
+    "urlSelfHosted": "https://docs.dyrected.com/docs/self-hosted/deployment-and-operations/cloud/plugins",
+    "status": "classified"
+  },
+  {
     "id": "deployment-and-operations--infrastructure--database--indexes",
     "relativePath": "deployment-and-operations/infrastructure/database/indexes",
     "title": "Indexes",
