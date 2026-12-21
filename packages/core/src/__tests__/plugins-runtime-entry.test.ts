@@ -4,10 +4,22 @@ import { dirname, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   applyPlugins,
+  customVerifier,
+  defineAction,
+  defineEndpoint,
+  definePage,
   definePlugin,
+  defineView,
+  defineWorkspace,
+  displaySection,
   extractFunctionRefs,
   getFunctionOrigin,
+  hmacSignature,
   hydrateFunctionRefs,
+  isSecretRef,
+  secretRef,
+  sharedSecret,
+  stripeSignature,
   ValidationError,
 } from "../plugins-runtime.js";
 
@@ -49,6 +61,28 @@ describe("@dyrected/core/plugins", () => {
     const error = new ValidationError("Pick another name.");
     expect(error).toMatchObject({ name: "ValidationError", statusCode: 400, message: "Pick another name." });
     expect(error).toBeInstanceOf(Error);
+  });
+
+  it("exports pure plugin authoring helpers for endpoints, secrets, pages, views, and detail layouts", () => {
+    const endpoint = defineEndpoint({
+      name: "demo/hook",
+      verify: hmacSignature({ secret: "DEMO_SECRET", header: "x-demo-sig", algorithm: "sha256" }),
+      handler: async () => ({ ok: true }),
+    });
+    expect(endpoint.verify).toEqual({ type: "hmac", secret: "DEMO_SECRET", header: "x-demo-sig", algorithm: "sha256" });
+    expect(stripeSignature({ secret: "STRIPE_SECRET" }).type).toBe("stripe");
+    expect(sharedSecret({ secret: "API_SECRET", header: "x-api-key" }).type).toBe("shared-secret");
+    expect(customVerifier(() => true).type).toBe("custom");
+
+    const ref = secretRef("DEMO_SECRET");
+    expect(isSecretRef(ref)).toBe(true);
+    expect(isSecretRef("plain")).toBe(false);
+
+    expect(definePage({ slug: "demo-home", label: "Demo", component: "demo.home" }).slug).toBe("demo-home");
+    expect(defineWorkspace({ slug: "demo-work", label: "Work" }).slug).toBe("demo-work");
+    expect(defineView({ slug: "demo-list", label: "List", layout: "table" }).slug).toBe("demo-list");
+    expect(defineAction({ name: "demo.run", label: "Run", handler: async () => ({ ok: true }) }).name).toBe("demo.run");
+    expect(displaySection("Details", []).title).toBe("Details");
   });
 
   it("applies a plugin to a rehydrated config and re-extracts it with origins", () => {

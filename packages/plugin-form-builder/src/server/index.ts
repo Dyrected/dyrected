@@ -112,7 +112,7 @@ export const formBuilderPlugin = definePlugin<FormBuilderOptions>((options) => {
   return {
     name: "form-builder",
     pluginApi: 1,
-    requires: { core: "^2.32.0" },
+    requires: { core: "^2.33.0" },
     optionsSchema,
     adminEntry: "@dyrected/plugin-form-builder/admin",
     permissions: {
