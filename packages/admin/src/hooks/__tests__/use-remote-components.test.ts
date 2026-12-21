@@ -94,4 +94,62 @@ describe("useRemoteComponents", () => {
 
     expect(loadRemoteComponents.mock.calls.map((call) => call[0].url)).toEqual(["https://x.test/2.js"])
   })
+
+  describe("several sources", () => {
+    const urls = () => loadRemoteComponents.mock.calls.map((call) => call[0].url)
+
+    it("loads each source, merges them in order, and lets the last win", async () => {
+      loadRemoteComponents.mockImplementation(async ({ url }: { url: string }) =>
+        url.endsWith("one.js") ? { fields: { shared: "one", onlyOne: "1" } } : { fields: { shared: "two", onlyTwo: "2" } },
+      )
+      const sources = [{ url: "https://x.test/one.js", integrity: "sha384-1" }, { url: "https://x.test/two.js", integrity: "sha384-2" }]
+      const { result } = renderHook(() => useRemoteComponents({ sources }))
+
+      await waitFor(() => expect(result.current.status).toBe("ready"))
+      expect(result.current.components!.fields).toEqual({ shared: "two", onlyOne: "1", onlyTwo: "2" })
+      expect(loadRemoteComponents.mock.calls.map((call) => call[0].integrity)).toEqual(["sha384-1", "sha384-2"])
+    })
+
+    it("merges the single url after the sources, so the project's own bundle wins", async () => {
+      loadRemoteComponents.mockImplementation(async ({ url }: { url: string }) => ({ fields: { key: url.includes("own") ? "own" : "plugin" } }))
+      const { result } = renderHook(() => useRemoteComponents({ sources: [{ url: "https://x.test/plugin.js" }], url: "https://x.test/own.js" }))
+
+      await waitFor(() => expect(result.current.status).toBe("ready"))
+      expect(urls()).toEqual(["https://x.test/plugin.js", "https://x.test/own.js"])
+      expect(result.current.components!.fields).toEqual({ key: "own" })
+    })
+
+    it("skips a source that fails and still applies the others", async () => {
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined)
+      loadRemoteComponents.mockImplementation(async ({ url }: { url: string }) => {
+        if (url.includes("bad")) throw new Error("integrity failed")
+        return { fields: { good: true } }
+      })
+      const { result } = renderHook(() => useRemoteComponents({ sources: [{ url: "https://x.test/bad.js" }, { url: "https://x.test/good.js" }] }))
+
+      await waitFor(() => expect(result.current.status).toBe("ready"))
+      expect(result.current.components!.fields).toEqual({ good: true })
+      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("bad.js"), expect.any(Error))
+      consoleError.mockRestore()
+    })
+
+    it("reports an error only when every source fails", async () => {
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined)
+      loadRemoteComponents.mockRejectedValue(new Error("down"))
+      const { result } = renderHook(() => useRemoteComponents({ sources: [{ url: "https://x.test/a.js" }, { url: "https://x.test/b.js" }] }))
+
+      await waitFor(() => expect(result.current.status).toBe("error"))
+      consoleError.mockRestore()
+    })
+
+    it("does not reload when a parent passes an equal list in a new array", async () => {
+      loadRemoteComponents.mockResolvedValue({})
+      const { result, rerender } = renderHook(() => useRemoteComponents({ sources: [{ url: "https://x.test/a.js", integrity: "sha384-a" }] }))
+      await waitFor(() => expect(result.current.status).toBe("ready"))
+
+      rerender()
+      rerender()
+      expect(loadRemoteComponents).toHaveBeenCalledTimes(1)
+    })
+  })
 })
