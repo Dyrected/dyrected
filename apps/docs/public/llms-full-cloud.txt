@@ -31703,6 +31703,12 @@ Canonical URL: https://docs.dyrected.com/docs/cloud/start-here/changelog
 
 Release notes and version history across all Dyrected packages.
 
+## v2.31.0
+
+- Add `@dyrected/core/plugins`, an entry for hosting platforms that run a config inside a sandbox. It exports `applyPlugins`, `definePlugin`, `getFunctionOrigin`, `extractFunctionRefs`, `hydrateFunctionRefs` and `isFunctionRef`, and reaches no Node built-in, so it loads where the main `@dyrected/core` entry (which imports `crypto`) cannot. Apps do not need it: `defineConfig` already applies `plugins`. (`@dyrected/core`)
+
+---
+
 ## v2.30.0
 
 - Record which plugin wrote each function, so a hosting platform can enforce that plugin's declared `permissions`.
@@ -32822,14 +32828,6 @@ Release notes and version history across all Dyrected packages.
   - **Core Jexl Pre-bundling**: Pre-bundled `jexl` into `@dyrected/core` to prevent Vite and browser runtime CJS default export errors across consumer applications.
   - **Public/Default Preferences Read**: Allowed `GET /api/preferences/:key` to use `optionalAuth`, enabling unauthenticated clients (e.g. login screen, theme initialization) to retrieve global preferences and default fallback values without throwing 401 Unauthorized errors. Mutations (`PUT`, `DELETE`) remain protected.
   - **Media Library Clipboard Paste & Progress Indication**: Added global clipboard paste support (`⌘V` / `Ctrl+V`) to `MediaLibraryDialog` with auto-switch to the Upload tab, live upload progress display, toast feedback notifications, and discoverability shortcut badges. (`@dyrected/admin`, `@dyrected/core`)
-
----
-
-## v2.8.3
-
-- - **Lazy Database Connections**: Removed eager initialization in constructors for `@dyrected/db-postgres`, `@dyrected/db-mysql`, and `@dyrected/db-mongodb`. Network sockets, connection pools, and database creation queries are now deferred until the first actual query or explicit lifecycle call, preventing hanging sockets and timers when loading `dyrected.config.ts` during static builds (`nuxt build`, `next build`, type-generation, or CI pipelines).
-  - **Graceful Disconnect & Teardown**: Added `disconnect(): Promise<void>` to `DatabaseAdapter` interface across all database adapters (`@dyrected/db-postgres`, `@dyrected/db-mysql`, `@dyrected/db-mongodb`, `@dyrected/db-sqlite`) and exported `closeAllPostgresClients()` from `@dyrected/db-postgres`.
-  - **Nuxt Lifecycle Teardown**: Added a `close` hook in `@dyrected/nuxt` to automatically call `disconnect()` on active database adapters and flush cached client connection pools when Nuxt finishes building or shuts down.
 
 ---
 
