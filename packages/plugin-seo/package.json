@@ -1,17 +1,36 @@
 {
   "name": "@dyrected/plugin-seo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./meta": { "types": "./dist/meta.d.ts", "import": "./dist/meta.js" },
-    "./admin": { "types": "./dist/admin.d.ts", "import": "./dist/admin.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./meta": {
+      "types": "./dist/meta.d.ts",
+      "import": "./dist/meta.js"
+    },
+    "./admin": {
+      "types": "./dist/admin.d.ts",
+      "import": "./dist/admin.js"
+    }
   },
-  "files": ["dist"],
-  "keywords": ["dyrected-plugin"],
-  "dyrected": { "plugin": true, "pluginApi": 1, "export": "seoPlugin", "core": "^2.28.0", "cloud": "compatible" },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "dyrected-plugin"
+  ],
+  "dyrected": {
+    "plugin": true,
+    "pluginApi": 1,
+    "export": "seoPlugin",
+    "core": "^2.28.0",
+    "cloud": "compatible"
+  },
   "scripts": {
     "build": "tsup --clean --entry.index src/server/index.ts --entry.meta src/shared/index.ts --entry.admin src/admin/index.tsx --format esm --dts --external react --external react-dom --external @dyrected/react --external @dyrected/core",
     "dev": "tsup --entry.index src/server/index.ts --entry.meta src/shared/index.ts --entry.admin src/admin/index.tsx --format esm --dts --watch --external react --external react-dom --external @dyrected/react --external @dyrected/core",
@@ -23,7 +42,8 @@
     "react": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
-    "@dyrected/core": "workspace:*",    "@dyrected/sdk": "workspace:*",
+    "@dyrected/core": "workspace:*",
+    "@dyrected/sdk": "workspace:*",
     "@dyrected/react": "workspace:*",
     "@testing-library/react": "^15.0.0",
     "@types/react": "^19.2.14",
@@ -37,7 +57,12 @@
   "license": "BSL-1.1",
   "author": "Busola Okeowo <busolaokemoney@gmail.com>",
   "homepage": "https://dyrected.com",
-  "repository": { "type": "git", "url": "git+https://github.com/Dyrected/dyrected.git" },
-  "publishConfig": { "access": "public" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dyrected/dyrected.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "Search and social metadata for Dyrected: SEO fields, a live Google and social preview, sitemap and robots helpers"
 }
