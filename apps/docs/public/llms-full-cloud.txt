@@ -4118,6 +4118,8 @@ The review has two parts.
 
 If the plugin asks for nothing, the review says so.
 
+For Notifications, expect to see its channel hosts (Resend, WhatsApp, Slack and Telegram) and also `*`, which means any website. That is because admins can add webhook channels that point anywhere. If you only ever use Slack, you are still accepting that, so read it before you click. 
+
 When you are happy, choose **Accept and install**. You are accepting exactly what you were shown. If the plugin asked for more between the review and the click, Dyrected stops and asks you to review again.
 
 Your project is switched to the new setup in one step. If anything is wrong, such as a clash with something you already have or a setting the plugin rejects, the review shows what and nothing is installed. Your project is never left half-changed.
