@@ -4,11 +4,6 @@ import { collectionSettings } from "../shared/resolve.js";
 import { seoSettingsGlobal } from "./settings.js";
 import type { PreviewSettings, SeoOptions } from "../shared/types.js";
 
-export { sitemapEntries } from "./sitemap.js";
-export type { ContentSource } from "./read.js";
-export { findTranslations } from "./translations.js";
-export { loadSeoSettings } from "./settings.js";
-export { SETTINGS_SLUG } from "./settings.js";
 export * from "../shared/index.js";
 
 const optionsSchema: PluginOptionField[] = [

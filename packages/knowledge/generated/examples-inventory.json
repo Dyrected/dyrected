@@ -2179,7 +2179,7 @@
   {
     "id": "/deployment-and-operations/plugins-and-extensions/seo#example-7",
     "page": "/deployment-and-operations/plugins-and-extensions/seo",
-    "language": "ts",
+    "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
@@ -2215,8 +2215,36 @@
     "id": "/deployment-and-operations/plugins-and-extensions/seo#example-12",
     "page": "/deployment-and-operations/plugins-and-extensions/seo",
     "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-13",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "ts",
     "classification": "illustrative",
     "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-14",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-15",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/seo#example-16",
+    "page": "/deployment-and-operations/plugins-and-extensions/seo",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/production/building-without-a-db-connection#example-1",

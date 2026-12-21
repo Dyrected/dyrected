@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useAdminClient } from "@dyrected/react";
 import type { AdminFieldComponentProps } from "@dyrected/react";
+import { SETTINGS_SLUG } from "../shared/load-settings.js";
 import { DESCRIPTION_LIMIT, TITLE_LIMIT, resolveSeo, truncate } from "../shared/resolve.js";
 import type { PreviewSettings, SeoSettings } from "../shared/types.js";
 
-const SETTINGS_SLUG = "seo_settings";
 
 type Tab = "google" | "x" | "linkedin";
 const TABS: Array<{ id: Tab; label: string }> = [

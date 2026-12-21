@@ -1,6 +1,6 @@
-import { alternatesFor, collectionSettings, urlFor } from "../shared/resolve.js";
-import { hint } from "../shared/env.js";
-import type { SeoOptions, SitemapEntry, SeoValue } from "../shared/types.js";
+import { alternatesFor, collectionSettings, urlFor } from "./resolve.js";
+import { hint } from "./env.js";
+import type { SeoOptions, SitemapEntry, SeoValue } from "./types.js";
 import { isDenied, readPage, type ContentSource } from "./read.js";
 
 const PAGE_SIZE = 500;

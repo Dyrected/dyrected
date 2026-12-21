@@ -7,3 +7,7 @@ export type { SeoCollection } from "./create.js";
 export { isIndexable } from "./env.js";
 export { buildJsonLd, jsonLdScript } from "./jsonld.js";
 export type { JsonLdNode } from "./jsonld.js";
+export { loadSeoSettings, SETTINGS_SLUG } from "./load-settings.js";
+export { findTranslations } from "./translations.js";
+export { sitemapEntries } from "./entries.js";
+export type { ContentSource } from "./read.js";

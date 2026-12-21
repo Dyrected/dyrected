@@ -1,5 +1,5 @@
-import { collectionSettings } from "../shared/resolve.js";
-import type { SeoOptions } from "../shared/types.js";
+import { collectionSettings } from "./resolve.js";
+import type { SeoOptions } from "./types.js";
 import { isDenied, readPage, type ContentSource } from "./read.js";
 
 /**
