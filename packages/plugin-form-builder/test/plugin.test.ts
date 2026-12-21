@@ -1,5 +1,8 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { applyPlugins } from "@dyrected/core";
+import * as leanCore from "@dyrected/core/plugins";
 import { testPlugin, testPluginAdmin } from "@dyrected/core/testing";
 import { formBuilderPlugin, FORM_BLOCK, FORMS, SUBMISSIONS, SUBMIT_ENDPOINT, turnstile } from "../src/server/index.js";
 
@@ -78,5 +81,27 @@ describe("formBuilderPlugin", () => {
     expect(nav.access).toBe(adminRule);
     expect(nav.group).toBe("Marketing");
     expect(nav.after).toBe("pages");
+  });
+
+  it("only imports runtime values from @dyrected/core that @dyrected/core/plugins exports for Cloud", () => {
+    const serverDir = resolve(__dirname, "../src/server");
+    const files = readdirSync(serverDir).filter((name) => name.endsWith(".ts") || name.endsWith(".tsx"));
+    const coreExports = leanCore as Record<string, unknown>;
+    const missing: string[] = [];
+
+    for (const file of files) {
+      const source = readFileSync(resolve(serverDir, file), "utf8");
+      for (const match of source.matchAll(/^import\s+\{([^}]+)\}\s+from\s+["']@dyrected\/core["'];/gm)) {
+        const clause = match[1]!;
+        for (const raw of clause.split(",")) {
+          const name = raw.trim();
+          if (!name || name.startsWith("type ")) continue;
+          const imported = name.split(/\s+as\s+/)[0]!.trim();
+          if (!(imported in coreExports)) missing.push(`${file}: ${imported}`);
+        }
+      }
+    }
+
+    expect(missing).toEqual([]);
   });
 });
