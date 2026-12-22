@@ -67,6 +67,21 @@ export type PluginOptionUIHint =
   /** Secret input with reveal/copy controls and a one-click random key generator. */
   | "secret-generate";
 
+/**
+ * JSON-serializable filter for `ui: "collection"` plugin option pickers.
+ * Keeps `optionsSchema` portable across Cloud V8 isolates (no functions).
+ */
+export interface PluginCollectionFilter {
+  /** Restrict to upload/media collections (`upload: true`). */
+  upload?: boolean;
+  /** Restrict to authentication collections (`auth: true`). */
+  auth?: boolean;
+  /** Restrict to collections with versions enabled (`versions: true`). */
+  versions?: boolean;
+  /** Restrict to collections with drafts enabled (`drafts: true`). */
+  drafts?: boolean;
+}
+
 export type PluginOptionField = Field extends infer Member
   ? Member extends Field
     ? Omit<Member, "fields"> & {
@@ -74,8 +89,8 @@ export type PluginOptionField = Field extends infer Member
         secret?: boolean;
         /** Optional rendering hint for dashboards and setup wizards. */
         ui?: PluginOptionUIHint;
-        /** When `ui` is `"collection"`, restrict the picker to upload/media collections (`upload: true`). */
-        uploadOnly?: boolean;
+        /** When `ui` is `"collection"`, restrict which collections appear in the picker. */
+        collectionFilter?: PluginCollectionFilter;
         /** Helper text shown beneath the option in dashboards and setup wizards. */
         description?: string;
         /** Placeholder text shown inside text, number, URL, or secret inputs. */
