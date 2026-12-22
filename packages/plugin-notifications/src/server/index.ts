@@ -83,17 +83,17 @@ const optionsSchema: PluginOptionField[] = [
     many: true,
     label: "Webhook",
     fields: [
-      { name: "url", type: "url", required: true, label: "URL" },
-      { name: "secret", type: "text", label: "Signing secret", secret: true },
+      { name: "url", type: "url", required: true, label: "URL", placeholder: "https://example.com/webhooks/dyrected" },
+      { name: "secret", type: "text", label: "Signing secret", secret: true, ui: "secret-generate", description: "Used to HMAC-sign outbound webhook payloads." },
     ],
   },
-  { name: "manageInAdmin", type: "boolean", label: "Manage rules and channels in the admin" },
-  { name: "developerGuide", type: "boolean", label: "Show the developer guide tab" },
-  { name: "encryptionKey", type: "text", label: "Encryption key", secret: true },
-  { name: "manageAccess", type: "text", label: "Who can change rules and channels" },
-  { name: "channelsAccess", type: "text", label: "Who can connect channels" },
-  { name: "maxAttempts", type: "number", label: "Attempts before failing" },
-  { name: "access", type: "text", label: "Access rule" },
+  { name: "manageInAdmin", type: "boolean", label: "Manage rules and channels in the admin", defaultValue: true, description: "Adds collections and an admin screen for configuring rules and channels." },
+  { name: "developerGuide", type: "boolean", label: "Show the developer guide tab", defaultValue: true, description: "Shows integration examples inside the Notifications admin screen." },
+  { name: "encryptionKey", type: "text", label: "Encryption key", secret: true, ui: "secret-generate", description: "32-byte key used to encrypt channel credentials stored in the database. Optional if channels are configured in code only." },
+  { name: "manageAccess", type: "text", label: "Who can change rules and channels", ui: "access", description: "Controls who can create, edit, and delete notification rules and channels." },
+  { name: "channelsAccess", type: "text", label: "Who can connect channels", ui: "access", description: "Controls who can connect or rotate channel credentials (defaults to rule managers)." },
+  { name: "maxAttempts", type: "number", label: "Attempts before failing", defaultValue: DEFAULT_MAX_ATTEMPTS, placeholder: "3", description: "How many delivery attempts to make before marking a message as failed." },
+  { name: "access", type: "text", label: "Access rule", ui: "access", description: "Base access rule for viewing notification logs and messages." },
 ];
 
 function managedCollections(options: NotificationsOptions): NonNullable<PluginPermissions["collections"]> {

@@ -7,12 +7,12 @@ import type { PreviewSettings, SeoOptions } from "../shared/types.js";
 export * from "../shared/index.js";
 
 const optionsSchema: PluginOptionField[] = [
-  { name: "siteUrl", type: "url", required: true, label: "Site address" },
-  { name: "siteName", type: "text", label: "Site name" },
-  { name: "titleTemplate", type: "text", label: "Title template" },
-  { name: "mediaCollection", type: "text", label: "Media collection" },
-  { name: "settings", type: "boolean", label: "Site settings in the admin" },
-  { name: "settingsAccess", type: "text", label: "Who can change the site settings" },
+  { name: "siteUrl", type: "url", required: true, label: "Site address", placeholder: "https://example.com", description: "Public origin used to build canonical URLs and sitemap entries." },
+  { name: "siteName", type: "text", label: "Site name", placeholder: "Acme Corp", description: "Default site name added to social share cards and fallback titles." },
+  { name: "titleTemplate", type: "text", label: "Title template", placeholder: "%s | Acme Corp", description: "Use %s for the page's own title." },
+  { name: "mediaCollection", type: "text", label: "Media collection", ui: "collection", uploadOnly: true, description: "Upload collection used for default social images and organization logos." },
+  { name: "settings", type: "boolean", label: "Site settings in the admin", defaultValue: false, description: "Adds an SEO settings global so editors can customize metadata defaults." },
+  { name: "settingsAccess", type: "text", label: "Who can change the site settings", ui: "access", description: "Controls who can update the SEO settings global." },
 ];
 
 /** The SEO fields added to each collection, as one group an editor opens when they want it. */

@@ -43,8 +43,8 @@ export {
 export type { ForwardFormSubmissionArgs, SubmitHandlerOptions } from "./proxy.js";
 
 const optionsSchema: PluginOptionField[] = [
-  { name: "secretName", type: "text", label: "Name of the shared secret" },
-  { name: "access", type: "text", label: "Who can build forms and read submissions" },
+  { name: "secretName", type: "text", label: "Name of the shared secret", ui: "secret-name", defaultValue: "FORM_BUILDER_SECRET", placeholder: "FORM_BUILDER_SECRET", description: "Project secret used to HMAC-verify incoming form submissions." },
+  { name: "access", type: "text", label: "Who can build forms and read submissions", ui: "access", description: "Controls who can manage forms and read submitted entries in the admin." },
 ];
 
 /**
