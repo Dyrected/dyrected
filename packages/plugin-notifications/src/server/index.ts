@@ -35,10 +35,34 @@ const optionsSchema: PluginOptionField[] = [
     name: "email",
     type: "object",
     many: true,
-    label: "Email (Resend or SMTP)",
+    label: "Email",
+    description: "Configure Resend, Seamailer, AWS SES (all work on Cloud & self-hosted), or SMTP (self-hosted only).",
     fields: [
-      { name: "from", type: "text", required: true, label: "From" },
-      { name: "apiKey", type: "text", label: "Resend API key", secret: true },
+      { name: "from", type: "text", required: true, label: "From", placeholder: "Acme <hello@acme.com>" },
+      {
+        name: "provider",
+        type: "select",
+        label: "Provider",
+        defaultValue: "resend",
+        options: [
+          { label: "Resend", value: "resend" },
+          { label: "Seamailer", value: "seamailer" },
+          { label: "AWS SES (HTTP API)", value: "ses" },
+          { label: "SMTP (self-hosted only)", value: "smtp" },
+        ],
+      },
+      { name: "apiKey", type: "text", label: "API key (Resend or Seamailer)", secret: true },
+      {
+        name: "ses",
+        type: "object",
+        label: "AWS SES settings",
+        fields: [
+          { name: "region", type: "text", required: true, label: "AWS region", placeholder: "us-east-1" },
+          { name: "accessKeyId", type: "text", required: true, label: "Access key ID" },
+          { name: "secretAccessKey", type: "text", required: true, label: "Secret access key", secret: true },
+          { name: "sessionToken", type: "text", label: "Session token (optional)", secret: true },
+        ],
+      },
       {
         name: "smtp",
         type: "object",
@@ -105,7 +129,11 @@ function managedCollections(options: NotificationsOptions): NonNullable<PluginPe
 function permissionsFor(options: NotificationsOptions): PluginPermissions {
   const code = codeChannelsOf(options).channels;
   const values = code.flatMap(({ channel, settings }) => {
-    if (channel === "email") return [settings.apiKey, (settings.smtp as { pass?: unknown } | undefined)?.pass];
+    if (channel === "email") {
+      const ses = settings.ses as { secretAccessKey?: unknown; sessionToken?: unknown } | undefined;
+      const smtp = settings.smtp as { pass?: unknown } | undefined;
+      return [settings.apiKey, smtp?.pass, ses?.secretAccessKey, ses?.sessionToken];
+    }
     if (channel === "whatsapp") return [settings.token];
     if (channel === "slack") return [settings.webhookUrl];
     if (channel === "telegram") return [settings.botToken];
@@ -115,7 +143,14 @@ function permissionsFor(options: NotificationsOptions): PluginPermissions {
     .filter((value): value is SecretRef => typeof value === "object" && value !== null)
     .map((ref) => ref.$secret);
   const hosts = code.flatMap(({ channel, settings }) => {
-    if (channel === "email") return [(settings.smtp as { host?: string } | undefined)?.host ?? "api.resend.com"];
+    if (channel === "email") {
+      const ses = settings.ses as { region?: string } | undefined;
+      const smtp = settings.smtp as { host?: string } | undefined;
+      if (ses?.region) return [`email.${ses.region}.amazonaws.com`];
+      if (smtp?.host) return [smtp.host];
+      if (settings.provider === "seamailer") return ["api.seamailer.app"];
+      return ["api.resend.com"];
+    }
     if (channel === "whatsapp") return ["graph.facebook.com"];
     if (channel === "slack") return ["hooks.slack.com"];
     if (channel === "telegram") return ["api.telegram.org"];
@@ -216,9 +251,14 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
           throw new Error(`notificationsPlugin: the Slack channel "${name}" needs a \`webhookUrl\` that starts with https://.`);
         }
         if (channel === "email") {
+          const ses = settings.ses as { region?: unknown; accessKeyId?: unknown; secretAccessKey?: unknown } | undefined;
           const smtp = settings.smtp as { host?: unknown; user?: unknown; pass?: unknown } | undefined;
-          if (!smtp && settings.apiKey === undefined) throw new Error(`notificationsPlugin: the email channel "${name}" needs an \`apiKey\` (Resend) or an \`smtp\` server.`);
-          if (smtp && settings.apiKey !== undefined) throw new Error(`notificationsPlugin: the email channel "${name}" has both \`apiKey\` and \`smtp\`. Give one.`);
+          const configuredCount = [ses, smtp, settings.apiKey !== undefined ? true : undefined].filter(Boolean).length;
+          if (configuredCount === 0) throw new Error(`notificationsPlugin: the email channel "${name}" needs an \`apiKey\` (Resend or Seamailer), \`ses\`, or an \`smtp\` server.`);
+          if (configuredCount > 1) throw new Error(`notificationsPlugin: the email channel "${name}" configures more than one provider (\`apiKey\`, \`ses\`, \`smtp\`). Give one.`);
+          if (ses && (typeof ses.region !== "string" || !ses.region.trim())) throw new Error(`notificationsPlugin: the email channel "${name}" needs \`ses.region\`.`);
+          if (ses && (typeof ses.accessKeyId !== "string" || !ses.accessKeyId.trim())) throw new Error(`notificationsPlugin: the email channel "${name}" needs \`ses.accessKeyId\`.`);
+          if (ses && ses.secretAccessKey === undefined) throw new Error(`notificationsPlugin: the email channel "${name}" needs \`ses.secretAccessKey\`.`);
           if (smtp && (typeof smtp.host !== "string" || smtp.host.trim() === "")) throw new Error(`notificationsPlugin: the email channel "${name}" needs \`smtp.host\`.`);
           if (smtp && smtp.user && smtp.pass === undefined) throw new Error(`notificationsPlugin: the email channel "${name}" has an \`smtp.user\` but no \`smtp.pass\`.`);
         }
@@ -271,6 +311,11 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
         if (fromCode) {
           const settings = fromCode.settings as any;
           if (message.channel === "email") {
+            if (settings.ses) {
+              const secretAccessKey = await ctx.resolveSecret(settings.ses.secretAccessKey);
+              const sessionToken = settings.ses.sessionToken === undefined ? undefined : await ctx.resolveSecret(settings.ses.sessionToken);
+              return sendEmailChannel(message, settings, secretAccessKey, { sessionToken });
+            }
             const secret = settings.smtp ? settings.smtp.pass : settings.apiKey;
             return sendEmailChannel(message, settings, secret === undefined ? undefined : await ctx.resolveSecret(secret));
           }
