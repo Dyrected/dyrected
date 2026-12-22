@@ -1,5 +1,11 @@
 # @dyrected/core
 
+## 2.34.0
+
+### Minor Changes
+
+- f6b208f: Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults.
+
 ## 2.33.1
 
 ### Patch Changes

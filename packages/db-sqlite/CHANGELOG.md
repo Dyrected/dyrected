@@ -1,5 +1,12 @@
 # @dyrected/db-sqlite
 
+## 2.34.0
+
+### Patch Changes
+
+- Updated dependencies [f6b208f]
+  - @dyrected/core@2.34.0
+
 ## 2.33.1
 
 ### Patch Changes
