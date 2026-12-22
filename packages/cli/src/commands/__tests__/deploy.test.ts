@@ -87,6 +87,42 @@ describe("cloudRequest", () => {
   });
 });
 
+describe("cloudRequest pointed at a project address", () => {
+  // What a project host answers for any path outside its own surface (`/cloud/*` and `/sites/*` included).
+  const projectHostNotFound = () => new Response(JSON.stringify({ error: true, code: "NOT_FOUND", message: "Not found." }), { status: 404 });
+  const projectTarget = { apiKey: "sk_live_abc", siteId: "site_1", apiUrl: "https://acme.dyrected.app" };
+
+  it("says the URL is a project address and what to set instead", async () => {
+    const fetchImpl = vi.fn(async () => projectHostNotFound());
+    const error: any = await cloudRequest(projectTarget, "/deployments", { method: "POST", body: {} }, fetchImpl as any).catch((e) => e);
+
+    expect(error).toBeInstanceOf(CloudRequestError);
+    expect(error.status).toBe(404);
+    expect(error.message).toContain("https://acme.dyrected.app is a project address, not the Dyrected Cloud API");
+    expect(error.message).toContain("DYRECTED_URL or --url");
+    expect(error.message).toContain("https://cloud.dyrected.com");
+    expect(fetchImpl).toHaveBeenCalledTimes(2); // /projects, then the legacy /sites fallback
+  });
+
+  it("names the environment variable the URL came from", async () => {
+    vi.stubEnv("DYRECTED_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_DYRECTED_URL", "https://acme.dyrected.app/");
+    const fetchImpl = vi.fn(async () => projectHostNotFound());
+    const error: any = await cloudRequest(projectTarget, "/deployments", {}, fetchImpl as any).catch((e) => e);
+    vi.unstubAllEnvs();
+
+    expect(error.message).toContain("The URL came from NEXT_PUBLIC_DYRECTED_URL; DYRECTED_URL takes priority over it.");
+  });
+
+  it("leaves the Cloud API's own 'project not found' alone", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ error: true, message: "Project not found." }), { status: 404 }));
+    const error: any = await cloudRequest(target, "/deployments", {}, fetchImpl as any).catch((e) => e);
+
+    expect(error).toBeInstanceOf(CloudRequestError);
+    expect(error.message).toBe("Project not found.");
+  });
+});
+
 describe("uploadBundle", () => {
   it("sends exactly what `dyrected bundle` wrote, ready for the server's manifest check", async () => {
     await fs.outputFile(path.join(dir, "dyrected.config.ts"), `export default { collections: [{ slug: "a", fields: [], hooks: { beforeChange: [({ data }) => data] } }], globals: [] };`);
