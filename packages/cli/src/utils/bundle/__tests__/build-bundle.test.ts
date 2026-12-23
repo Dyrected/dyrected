@@ -1,3 +1,4 @@
+import { CORE_VERSION } from "@dyrected/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import fs from "fs-extra";
 import os from "node:os";
@@ -43,6 +44,7 @@ describe("buildBundle", () => {
     const { manifest, directory } = await buildBundle({ configPath, outDir: path.join(dir, "out") });
 
     expect(manifest.compatibility).toMatchObject({ ok: true, findings: [] });
+    expect(manifest.coreVersion).toBe(CORE_VERSION);
     expect(manifest.functions).toEqual(["collections.0.access.read", "collections.0.hooks.beforeChange.0"]);
     expect(path.basename(directory!)).toBe(manifest.version);
 

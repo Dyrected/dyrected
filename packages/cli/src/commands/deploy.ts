@@ -30,6 +30,62 @@ export async function uploadBundle(target: CloudTarget, directory: string, fetch
   );
 }
 
+export interface DeployOptions {
+  apiKey?: string;
+  projectId?: string;
+  siteId?: string;
+  url?: string;
+  envPath?: string;
+  /** Path to `dyrected.config.ts`. Defaults to the one in the app's source directory, then the project root. */
+  config?: string;
+  components?: string;
+  /** Directory the bundle is built into. */
+  out?: string;
+}
+
+/**
+ * Bundles the config and makes it the project's live code and schema. The only way the CLI writes to a Cloud
+ * project's schema: `dyrected deploy`, `dyrected nav push` and the deprecated `sync:schema` all go through here.
+ * Prints compatibility findings and throws when the bundle cannot be deployed.
+ */
+export async function deployProject(options: DeployOptions, cwd = process.cwd()) {
+  const target = await resolveCloudTarget(options, cwd);
+  const configRelative = options.config || resolveConfigPath(cwd, resolveAppSrcDir(cwd));
+  const configPath = path.resolve(cwd, configRelative);
+  if (!fs.existsSync(configPath)) throw new Error(`Could not find a config at "${configRelative}". Pass one with --config.`);
+
+  console.log(chalk.blue(`Building ${configRelative}...`));
+  const { manifest, directory } = await buildBundle({
+    configPath,
+    outDir: path.resolve(cwd, options.out ?? ".dyrected/bundles"),
+    componentsEntry: options.components,
+  });
+
+  for (const finding of manifest.compatibility.findings) {
+    const mark = finding.severity === "error" ? chalk.red("✖") : chalk.yellow("⚠");
+    console.log(`${mark} [${finding.code}] ${finding.message}${finding.file ? chalk.gray(`  (${finding.file})`) : ""}`);
+    console.log(chalk.gray(`   → ${finding.suggestion}`));
+  }
+  if (hasBlockingFindings(manifest.compatibility.findings)) {
+    throw new Error("Fix the problems above before deploying. Nothing was uploaded.");
+  }
+
+  console.log(chalk.blue(`Deploying ${manifest.version} to ${target.apiUrl}...`));
+  const { deployment } = await uploadBundle(target, directory!);
+  console.log(chalk.green(`✔  Deployed ${deployment.version} (${deployment.functionCount} function(s)) to project ${target.siteId}`));
+  return { ...deployment, configPath: configRelative };
+}
+
+/** Prints why a deploy failed, including what Cloud said was missing. */
+export function reportDeployError(error: any) {
+  if (error instanceof CloudRequestError && error.body?.missing) {
+    console.error(chalk.red(`\nCloud rejected the bundle: ${error.message}`));
+    for (const id of error.body.missing) console.error(chalk.red(`   - missing ${id}`));
+  } else {
+    console.error(chalk.red(`\nError: ${error.message}`));
+  }
+}
+
 export function registerDeploy(program: Command) {
   program
     .command("deploy")
@@ -42,6 +98,7 @@ export function registerDeploy(program: Command) {
     .option("--components <path>", "Entry file whose default export is your admin component registry")
     .option("-o, --out <dir>", "Directory to build the bundle into", ".dyrected/bundles")
     .option("--env-path <path>", "Path to an env file to load before deploying")
+    .option("--skip-on-error", "Warn instead of failing when the deploy does not work (for build hooks)")
     .addHelpText(
       "after",
       `
@@ -58,35 +115,14 @@ Examples:
 `,
     )
     .action(async (options) => {
-      const cwd = process.cwd();
       try {
-        const target = await resolveCloudTarget(options, cwd);
-        const configRelative = options.config || resolveConfigPath(cwd, resolveAppSrcDir(cwd));
-        const configPath = path.resolve(cwd, configRelative);
-        if (!fs.existsSync(configPath)) throw new Error(`Could not find a config at "${configRelative}". Pass one with --config.`);
-
-        console.log(chalk.blue(`Building ${configRelative}...`));
-        const { manifest, directory } = await buildBundle({ configPath, outDir: path.resolve(cwd, options.out), componentsEntry: options.components });
-
-        for (const finding of manifest.compatibility.findings) {
-          const mark = finding.severity === "error" ? chalk.red("✖") : chalk.yellow("⚠");
-          console.log(`${mark} [${finding.code}] ${finding.message}${finding.file ? chalk.gray(`  (${finding.file})`) : ""}`);
-          console.log(chalk.gray(`   → ${finding.suggestion}`));
-        }
-        if (hasBlockingFindings(manifest.compatibility.findings)) {
-          throw new Error("Fix the problems above before deploying. Nothing was uploaded.");
-        }
-
-        console.log(chalk.blue(`Deploying ${manifest.version} to ${target.apiUrl}...`));
-        const { deployment } = await uploadBundle(target, directory!);
-        console.log(chalk.green(`✔  Deployed ${deployment.version} (${deployment.functionCount} function(s)) to project ${target.siteId}`));
+        await deployProject(options);
       } catch (error: any) {
-        if (error instanceof CloudRequestError && error.body?.missing) {
-          console.error(chalk.red(`\nCloud rejected the bundle: ${error.message}`));
-          for (const id of error.body.missing) console.error(chalk.red(`   - missing ${id}`));
-        } else {
-          console.error(chalk.red(`\nError: ${error.message}`));
+        if (options.skipOnError) {
+          console.warn(chalk.yellow(`\n⚠  Deploy skipped: ${error.message}`));
+          return;
         }
+        reportDeployError(error);
         process.exit(1);
       }
     });

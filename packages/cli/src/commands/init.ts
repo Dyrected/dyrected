@@ -43,72 +43,31 @@ function buildAddCommand(
   return `pnpm add ${dev ? "-D " : ""}${joined}`.trim();
 }
 
-function buildSyncRunnerScript(): string {
-  return `import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const installedCliPath = path.resolve(__dirname, "../node_modules/dyrected/dist/index.js");
-const workspaceCliPath = path.resolve(__dirname, "../../../packages/cli/dist/index.js");
-
-const cliPath = [installedCliPath, workspaceCliPath].find((candidate) => existsSync(candidate));
-
-if (!cliPath) {
-  console.error("[dyrected sync] Could not find the Dyrected CLI build.");
-  process.exit(1);
-}
-
-const result = spawnSync(process.execPath, [cliPath, "sync:schema", ...process.argv.slice(2)], {
-  cwd: process.cwd(),
-  env: process.env,
-  stdio: "inherit",
-});
-
-if (result.error) {
-  console.error(result.error);
-  process.exit(1);
-}
-
-process.exit(result.status ?? 0);
-`;
-}
-
 function isBackendMode(value: string | undefined): value is BackendMode {
   return value === "cloud" || value === "self-hosted";
 }
 
-async function ensureCloudSyncScripts(cwd: string) {
+/** Wires a Cloud project to deploy on build, replacing the scripts older versions of `init` added. */
+export async function ensureCloudDeployScripts(cwd: string) {
   const packageJsonPath = path.join(cwd, "package.json");
   if (!(await fs.pathExists(packageJsonPath))) return;
 
   const pkg = await fs.readJson(packageJsonPath);
   const scripts = { ...(pkg.scripts || {}) } as Record<string, string>;
-  const syncScriptName = "dyrected:sync-schema";
-  const syncRunnerPath = path.join(cwd, "scripts", "run-dyrected-sync.mjs");
-  const syncScriptCommand = "node ./scripts/run-dyrected-sync.mjs";
-  const buildSyncCommand =
-    "node ./scripts/run-dyrected-sync.mjs --skip-on-error --skip-types";
+  const buildCommand = "dyrected deploy --skip-on-error";
+  const legacyBuildCommand = "node ./scripts/run-dyrected-sync.mjs --skip-on-error --skip-types";
 
-  scripts[syncScriptName] = syncScriptCommand;
-  if (
-    scripts.postbuild !== buildSyncCommand &&
-    !scripts.postbuild?.includes(buildSyncCommand)
-  ) {
-    scripts.postbuild = scripts.postbuild
-      ? `${scripts.postbuild} && ${buildSyncCommand}`
-      : buildSyncCommand;
+  delete scripts["dyrected:sync-schema"];
+  scripts["dyrected:deploy"] = "dyrected deploy";
+  if (scripts.postbuild?.includes(legacyBuildCommand)) {
+    scripts.postbuild = scripts.postbuild.replace(legacyBuildCommand, buildCommand);
+  } else if (!scripts.postbuild?.includes(buildCommand)) {
+    scripts.postbuild = scripts.postbuild ? `${scripts.postbuild} && ${buildCommand}` : buildCommand;
   }
 
   pkg.scripts = scripts;
   await fs.writeJson(packageJsonPath, pkg, { spaces: 2 });
-  await fs.outputFile(syncRunnerPath, buildSyncRunnerScript());
-  console.log(
-    chalk.green("✔  package.json updated with Dyrected Cloud sync scripts"),
-  );
+  console.log(chalk.green("✔  package.json updated with Dyrected Cloud deploy scripts"));
 }
 
 async function ensureGenerateTypesScript(cwd: string) {
@@ -519,7 +478,7 @@ After running init:
         await ensureGenerateTypesScript(cwd);
 
         if (backend === "cloud") {
-          await ensureCloudSyncScripts(cwd);
+          await ensureCloudDeployScripts(cwd);
         }
 
         // ── 4. .env setup ──────────────────────────────────────────────────────
@@ -640,7 +599,7 @@ After running init:
           );
           console.log(
             chalk.cyan(
-              "  3. Run npm run dyrected:sync-schema after editing dyrected.config.ts",
+              "  3. Run npm run dyrected:deploy after editing dyrected.config.ts",
             ),
           );
           console.log(
@@ -674,7 +633,7 @@ After running init:
           );
           console.log(
             chalk.cyan(
-              `  4. Open http://localhost:3000/${adminPath} and run npm run dyrected:sync-schema\n`,
+              `  4. Open http://localhost:3000/${adminPath} and run npm run dyrected:deploy\n`,
             ),
           );
         } else {
