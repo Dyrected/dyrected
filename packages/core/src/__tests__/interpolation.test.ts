@@ -1,3 +1,4 @@
+import { HTTPException } from "hono/http-exception";
 import { describe, expect, it, vi } from "vitest";
 import { createDyrectedApp } from "../app.js";
 import { defineCollection, defineGlobal } from "../index.js";
@@ -132,6 +133,34 @@ describe("?interpolate=true", () => {
 
     expect((await (await app.request("/api/collections/faqs/a?interpolate=true")).json()).q).toBe("$99");
     expect((await (await app.request("/api/collections/faqs?interpolate=true")).json()).docs[0].q).toBe("$99");
+  });
+
+  it("renders the fallback when a global's hook refuses the reader, and keeps other errors", async () => {
+    const refusing = (status: number) =>
+      defineGlobal({
+        slug: `refuses${status}`,
+        hooks: {
+          beforeRead: [
+            () => {
+              throw new HTTPException(status as 403, { message: "no" });
+            },
+          ],
+        },
+        fields: [{ name: "v", type: "text" }],
+      });
+    const db = new InMemoryAdapter();
+    const app = await createDyrectedApp({
+      db,
+      collections: [defineCollection({ slug: "faqs", fields: [{ name: "q", type: "text" }] })],
+      globals: [refusing(401), refusing(403), refusing(500)],
+    } as unknown as DyrectedConfig);
+    db.seed("faqs", [
+      { id: "a", q: "[{{ refuses401.v }}][{{ refuses403.v | default('x') }}]" },
+      { id: "b", q: "{{ refuses500.v }}" },
+    ]);
+
+    expect((await (await app.request("/api/collections/faqs/a?interpolate=true")).json()).q).toBe("[][x]");
+    expect((await app.request("/api/collections/faqs/b?interpolate=true")).status).toBe(500);
   });
 
   it("does not read another project's global", async () => {

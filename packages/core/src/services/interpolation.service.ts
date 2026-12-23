@@ -4,7 +4,6 @@ import { collectPlaceholderGlobals, interpolateTemplate, type PlaceholderContext
 import { sanitizeRichText } from "../utils/rich-text-sanitizer.js";
 import { resolveProjectId } from "../utils/tenant.js";
 import type { RequestScope } from "./collection.service.js";
-import { ServiceError } from "./errors.js";
 
 /**
  * The request's scope with what interpolation needs over HTTP: the project being
@@ -108,7 +107,9 @@ export class InterpolationService {
     try {
       return (await this.readGlobal(global, this.scope)) ?? {};
     } catch (error) {
-      if (error instanceof ServiceError && error.statusCode === 403) return {};
+      // A refusal from the access rule or from a `beforeRead` hook hides this global, not the whole document.
+      const { statusCode, status } = (error ?? {}) as { statusCode?: number; status?: number };
+      if ([401, 403].includes(statusCode ?? status ?? 0)) return {};
       throw error;
     }
   }

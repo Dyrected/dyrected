@@ -72,6 +72,16 @@ describe("interpolateTemplate", () => {
     );
   });
 
+  it("leaves link-like text outside tags as written", () => {
+    const html = '<p>{{ pricing.pro }}</p><pre> href="javascript:void(0)" src="data:x"</pre>';
+    expect(fill(html, { escapeHtml: true })).toBe('<p>99</p><pre> href="javascript:void(0)" src="data:x"</pre>');
+  });
+
+  it("accepts curly quotes and an apostrophe inside straight ones", () => {
+    expect(fill("{{ pricing.x | default(‘soon’) }} {{ pricing.x | default(“later”) }}")).toBe("soon later");
+    expect(fill(`{{ pricing.x | default("don’t") }} {{ pricing.x | default("it's") }}`)).toBe("don’t it's");
+  });
+
   it("walks objects and arrays without changing the input", () => {
     const at = new Date(0);
     const input = { rows: [{ limit: "{{ pricing.pro }} GB", n: 1, at }] };

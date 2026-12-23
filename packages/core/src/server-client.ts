@@ -137,6 +137,10 @@ export interface ServerReadArgs {
    * Replace `{{ globals.<slug>.<field> }}` placeholders with the current values of
    * your globals, as far as the caller may read them.
    *
+   * With `overrideAccess: true` every global is readable, including private ones.
+   * Do not combine the two when the output is shown to someone else and the
+   * content can be written by people you do not trust with those globals.
+   *
    * @example
    * const faq = await server.collection("faqs").findOne(id, { interpolate: true });
    */

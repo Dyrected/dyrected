@@ -31,8 +31,11 @@ const MAX_PLACEHOLDER_DEPTH = 3;
 
 const PLACEHOLDER = /(\\)?\{\{([^{}]*)\}\}/g;
 const PATH = /^[A-Za-z_][\w-]*(?:\.[\w-]+)+$/;
-/** One `| name` or `| name('argument')` filter, quoted arguments may contain `|`. */
-const FILTER = /^\s*\|\s*([A-Za-z]+)\s*(?:\(\s*(?:'([^']*)'|"([^"]*)")?\s*\))?/;
+/**
+ * One `| name` or `| name('argument')` filter. A quoted argument may contain `|`.
+ * Curly quotes count, because word processors and phones type them.
+ */
+const FILTER = /^\s*\|\s*([A-Za-z]+)\s*(?:\(\s*(?:'([^']*)'|"([^"]*)"|‘([^‘’]*)’|“([^“”]*)”)?\s*\))?/;
 
 interface Filter {
   name: string;
@@ -74,9 +77,16 @@ const escapeHtml = (value: string) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
-/** Blanks links whose value became a scheme a browser would run. */
+/** A start tag, allowing `>` inside quoted attribute values. */
+const START_TAG = /<[A-Za-z](?:[^<>"']|"[^"]*"|'[^']*')*>/g;
+
+/** Blanks links whose value became a scheme a browser would run. Text between tags is left alone. */
 function neutralizeUnsafeUrls(html: string): string {
-  return html.replace(
+  return html.replace(START_TAG, neutralizeAttributes);
+}
+
+function neutralizeAttributes(tag: string): string {
+  return tag.replace(
     /(\s(?:href|src)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/gi,
     (match, attribute: string, double?: string, single?: string, bare?: string) => {
       const url = decodeEntities(double ?? single ?? bare ?? "")
@@ -101,7 +111,7 @@ function parseExpression(source: string): Expression | null {
   while (rest.trim()) {
     const match = FILTER.exec(rest);
     if (!match) return null;
-    filters.push({ name: match[1], argument: match[2] ?? match[3] });
+    filters.push({ name: match[1], argument: match[2] ?? match[3] ?? match[4] ?? match[5] });
     rest = rest.slice(match[0].length);
   }
 
