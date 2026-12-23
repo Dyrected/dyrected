@@ -16,6 +16,20 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.35.2
+
+- Remove the raw project/site ID pill badge next to collection items in the sidebar.
+  - @dyrected/core@2.35.2
+  - @dyrected/sdk@2.35.2 (`@dyrected/admin`)
+
+- @dyrected/core@2.35.2
+
+- @dyrected/sdk@2.35.2 (`dyrected`, `@dyrected/next`)
+
+- @dyrected/react@2.35.2 (`@dyrected/next`)
+
+---
+
 ## v2.35.1
 
 - Live preview now shows global placeholders filled in. The Admin asks the server to resolve the unsaved draft (`POST /api/preview-interpolate`) before sending it to the preview, so it works with `useLivePreview` in React and Vue and with `previewMode: "token"`, without changes to your site. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/sdk`)
@@ -971,7 +985,6 @@ All notable changes to the Dyrected platform are documented in this file.
   Added compile-time type safety for field configuration to catch configuration errors at build time instead of runtime:
 
   ### Field Type Improvements:
-
   - **JoinField**: `collection` and `on` are now required
   - **RelationshipField**: `relationTo` is now required
   - **ImageField**: `relationTo` is now required
@@ -980,7 +993,6 @@ All notable changes to the Dyrected platform are documented in this file.
   - **BlocksField**: Requires either `blocks` or `blockReferences`
 
   ### Action & Workflow Improvements:
-
   - **ActionConfig**: Now enforces that either `mutation` or `handler` (or both) is provided via union type
   - **ViewLayout Types**: Layout-specific types enforce required fields:
     - Kanban views require `groupBy`
@@ -988,11 +1000,9 @@ All notable changes to the Dyrected platform are documented in this file.
     - Gantt views require `startDateField` and `endDateField`
 
   ### DefaultValue Type Safety:
-
   - `defaultValue` now matches the field's value type (e.g., multiSelect requires `string[]`, not `string`)
 
   ### Collection Slug Inference (NEW):
-
   - Added `ExtractCollectionSlugs<T>` helper type to extract valid collection slugs from config
   - Added `defineTypedRelationshipField<ValidSlugs>()` - type-safe relationship fields
   - Added `defineTypedImageField<ValidSlugs>()` - type-safe image fields
@@ -1016,12 +1026,10 @@ All notable changes to the Dyrected platform are documented in this file.
   ```
 
   ### Documentation:
-
   - Added guidance that workflow transition `from`/`to` fields should reference defined state names
   - Clarified that select/multiSelect/radio fields should include options configuration
 
   ### Bug Fixes:
-
   - Fixed `r.map is not a function` runtime error in admin collections by enforcing multiSelect defaultValue types
   - Fixed `admins` and `investors` collections to use correct array-typed defaultValues
 
@@ -1290,7 +1298,6 @@ All notable changes to the Dyrected platform are documented in this file.
 ---
 
 ## v2.8.0
-
 
   - **Detail View System**:
 
@@ -2220,7 +2227,6 @@ All notable changes to the Dyrected platform are documented in this file.
   - **UI Refresh**: Updated admin CSS variables and layout container styling for improved aesthetics.
 
   ### 📚 Documentation
-
   - **Structural Changes**: Migrated feature documentation into dedicated guides.
   - **Cloud Rebrand**: Updated app dashboard documentation and references to point to the new `cloud.dyrected.com` domain.
   - **General Polish**: Expanded and updated documentation across multiple files (including fixing the YAML parser bugs in the new markdown format).
@@ -2583,54 +2589,44 @@ All notable changes to the Dyrected platform are documented in this file.
   ## 🛠️ Summary of Resolved Bugs
 
   ### 1. **Bug 1 (MySQL EADDRNOTAVAIL Socket Error)**
-
   - **Fix:** Handled and caught connection failures in `packages/db-mysql/src/index.ts`. If `EADDRNOTAVAIL` is detected on macOS loopback environments, we print a highly informative log advising the user to replace `localhost` with `127.0.0.1` in their `.env` file.
   - **Reference File:** [packages/db-mysql/src/index.ts](file:///Users/busola/Work/dyrected/packages/db-mysql/src/index.ts#L105-L117)
 
   ### 2. **Bug 2 (MySQL Database Auto-Creation)**
-
   - **Fix:** Enhanced the adapter to check if the database exists prior to initializing the connection pool. It temporarily establishes a connection to the server without selecting a database, runs `CREATE DATABASE IF NOT EXISTS \`dbname\``, and gracefully closes the handshake.
   - **Reference File:** [packages/db-mysql/src/index.ts](file:///Users/busola/Work/dyrected/packages/db-mysql/src/index.ts#L79-L93)
 
   ### 3. **Bug 3 (PostgreSQL Parameter Mismatch)**
-
   - **Fix:** Refactored the `find()` queries inside the pg adapter to construct plain SQL query strings, passing them directly to `this.sql.unsafe(queryStr, params)`. This prevents nested tagged template literals from stripping parameterized `$N` value bindings.
   - **Reference File:** [packages/db-postgres/src/index.ts](file:///Users/busola/Work/dyrected/packages/db-postgres/src/index.ts#L65-L119)
 
   ### 4. **Bug 4 (Nuxt TS Configuration Import)**
-
   - **Fix:** Integrated dynamic loading of `"jiti"` (bundled natively with Nuxt/Nitro) inside `packages/nuxt/src/runtime/server/plugins/db.ts` to cleanly transpile and import `dyrected.config.ts` without raw ES Module "Unknown file extension" exceptions.
   - **Reference File:** [packages/nuxt/src/runtime/server/plugins/db.ts](file:///Users/busola/Work/dyrected/packages/nuxt/src/runtime/server/plugins/db.ts#L11-L40)
 
   ### 5. **Bug 5 (Nitro Runtime Import Resolution)**
-
   - **Fix:** Standardized module imports in the Nuxt context by replacing the problematic `"nitro/runtime"` import with `"nitropack/runtime"`.
   - **Reference File:** [packages/nuxt/src/runtime/server/plugins/db.ts](file:///Users/busola/Work/dyrected/packages/nuxt/src/runtime/server/plugins/db.ts#L2-L4)
 
   ### 6. **Bug 6 (Collapsible & Sortable Arrays)**
-
   - **Fix:** Redesigned array field lists into collapsible Cards utilizing draggable handle hooks, supporting both drag-and-drop reordering (`@dnd-kit/sortable`) and dynamic child attribute watch previews (displays key text values as a header preview).
   - **Reference File:** [packages/admin/src/components/forms/form-field-renderer.tsx](file:///Users/busola/Work/dyrected/packages/admin/src/components/forms/form-field-renderer.tsx#L182-L330)
 
   ### 7. **Bug 7 (Path Duplication)**
-
   - **Fix:** Prevented redundant folder prefixes (e.g. `/dyrected/dyrected/`) from being appended to logo media URLs.
   - **Reference File:** [packages/admin/src/lib/utils.ts](file:///Users/busola/Work/dyrected/packages/admin/src/lib/utils.ts#L14-L24)
 
   ### 8. **Bug 8 (Media Previews)**
-
   - **Fix:** Added a direct URL/path string fallback rendering in the admin dashboard `MediaPicker` to instantly load images when an empty relationship payload is returned.
   - **Reference File:** [packages/admin/src/components/forms/fields/media-picker.tsx](file:///Users/busola/Work/dyrected/packages/admin/src/components/forms/fields/media-picker.tsx#L45-L68)
 
   ### 9. **Bug 9 (Media Infinite Scroll)**
-
   - **Fix:** Upgraded the media library lists and selector modal dialog to use React Query's `useInfiniteQuery`, implementing an `IntersectionObserver` scroll listener to paginate assets.
   - **Reference Files:**
     - [packages/admin/src/pages/media/media-page.tsx](file:///Users/busola/Work/dyrected/packages/admin/src/pages/media/media-page.tsx)
     - [packages/admin/src/components/media/media-library-dialog.tsx](file:///Users/busola/Work/dyrected/packages/admin/src/components/media/media-library-dialog.tsx)
 
   ### 10. **Bug 10 (Slugs vs Labels / Dynamic Add Buttons)**
-
   - **Fix:** Swapped out hardcoded string actions with singularized schema collection labels (e.g. "Add Post", "Add Testimonial") and ensured singularized headers show everywhere.
   - **Reference Files:**
     - [packages/admin/src/components/forms/form-field-renderer.tsx](file:///Users/busola/Work/dyrected/packages/admin/src/components/forms/form-field-renderer.tsx)
@@ -2981,11 +2977,9 @@ All notable changes to the Dyrected platform are documented in this file.
   - **Nomenclature Standardization**: Updated all system prompts to use "Nuxt.js" nomenclature and improved schema definition examples.
 
   ### @dyrected/db-postgres & @dyrected/db-sqlite
-
   - **Architecture Documentation**: Added source-level documentation explaining the use of raw SQL drivers (postgres.js/better-sqlite3) alongside Drizzle to support dynamic runtime schemas.
 
   ### @dyrected/admin
-
   - **Internal Maintenance**: Synchronized internal documentation and field renderer context to support the latest core setup workflows. (`@dyrected/core`)
 
 ---
@@ -2998,11 +2992,9 @@ All notable changes to the Dyrected platform are documented in this file.
   - **Nomenclature Standardization**: Updated all system prompts to use "Nuxt.js" nomenclature and improved schema definition examples.
 
   ### @dyrected/db-postgres & @dyrected/db-sqlite
-
   - **Architecture Documentation**: Added source-level documentation explaining the use of raw SQL drivers (postgres.js/better-sqlite3) alongside Drizzle to support dynamic runtime schemas.
 
   ### @dyrected/admin
-
   - **Internal Maintenance**: Synchronized internal documentation and field renderer context to support the latest core setup workflows. (`@dyrected/admin`, `@dyrected/db-postgres`, `@dyrected/db-sqlite`)
 
 - Apps that use the notifications plugin can now pass `dyrected bundle` and deploy to Dyrected Cloud. The plugin loads `nodemailer` by a name held in a variable, so the CLI's bundler no longer pulls it, and Node's `net`, `tls` and `fs`, into the bundle. Sending by SMTP still needs `nodemailer` installed in your app and a runtime that can open TCP connections, so it works self-hosted and not on Cloud. Use Resend or a webhook channel on Cloud. (`@dyrected/plugin-notifications`)

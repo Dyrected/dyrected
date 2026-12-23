@@ -1,5 +1,21 @@
 # example-creator-next
 
+## 0.1.78
+
+### Patch Changes
+
+- Updated dependencies [62321cb]
+  - @dyrected/admin@2.35.2
+  - @dyrected/react@2.35.2
+  - @dyrected/next@2.35.2
+  - @dyrected/plugin-form-builder@3.0.0
+  - @dyrected/plugin-notifications@7.0.0
+  - @dyrected/plugin-seo@3.0.0
+  - @dyrected/core@2.35.2
+  - @dyrected/db-postgres@2.35.2
+  - @dyrected/sdk@2.35.2
+  - @dyrected/storage-cloudinary@2.35.2
+
 ## 0.1.77
 
 ### Patch Changes
