@@ -1,12 +1,9 @@
-/** The value of an environment variable, or `undefined` where there is no `process`, such as in a browser. */
-function env(name: string): string | undefined {
-  return typeof process === "undefined" ? undefined : process.env?.[name];
-}
-
 /** True when the site runs in production: `VERCEL_ENV` decides where it is set, `NODE_ENV` otherwise. */
 export function isProduction(): boolean {
-  const vercel = env("VERCEL_ENV");
-  return vercel !== undefined ? vercel === "production" : env("NODE_ENV") === "production";
+  if (typeof process === "undefined") return false;
+  // Read literal keys so bundlers and Cloud's compatibility check can analyze them statically.
+  const vercel = process.env.VERCEL_ENV;
+  return vercel !== undefined ? vercel === "production" : process.env.NODE_ENV === "production";
 }
 
 /** True outside production, where hints for the developer are shown. */
