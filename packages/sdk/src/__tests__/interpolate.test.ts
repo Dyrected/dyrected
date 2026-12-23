@@ -35,3 +35,18 @@ describe("interpolate", () => {
     );
   });
 });
+
+describe("interpolatePreview", () => {
+  it("posts the draft to be filled", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ data: { q: "$99" } }), { status: 200 }));
+    const client = createClient({ baseUrl: "https://cms.test", fetch: fetch as unknown as typeof globalThis.fetch });
+    const result = await client.interpolatePreview({ collectionSlug: "faqs", data: { q: "{{ pricing.pro }}" } });
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect([url, init.method, JSON.parse(String(init.body))]).toEqual([
+      "https://cms.test/api/preview-interpolate",
+      "POST",
+      { collectionSlug: "faqs", data: { q: "{{ pricing.pro }}" } },
+    ]);
+    expect(result.data).toEqual({ q: "$99" });
+  });
+});

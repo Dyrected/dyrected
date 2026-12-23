@@ -4,6 +4,7 @@ import { Button } from '../ui/button';
 import { ExternalLink, Smartphone, Monitor, RotateCcw, MousePointer2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useDyrected } from '../../providers/dyrected-context';
+import { usePreviewData } from '../../hooks/use-preview-data';
 
 interface LivePreviewPaneProps {
   previewUrl: string;
@@ -36,10 +37,12 @@ function safeStringify(value: unknown): string {
   }
 }
 
-export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collectionSlug, documentId, onFieldFocus }: LivePreviewPaneProps) {
+export function LivePreviewPane({ previewUrl, data: draft, mode = 'postMessage', collectionSlug, documentId, onFieldFocus }: LivePreviewPaneProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const latestDataRef = useRef(data);
   const { client } = useDyrected();
+  // The draft with `{{ globals }}` filled in. `undefined` while that is being worked out.
+  const data = usePreviewData(draft, collectionSlug);
+  const latestDataRef = useRef(data);
   const [isReady, setIsReady] = useState(false);
   const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop');
   const [zoom, setZoom] = useState(0.75);
@@ -68,7 +71,7 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collec
   }, [data]);
 
   useEffect(() => {
-    if (mode !== 'token' || !client || !collectionSlug) return;
+    if (mode !== 'token' || !client || !collectionSlug || data === undefined) return;
     if (dataKey === lastDataKeyRef.current) return;
 
     let cancelled = false;
@@ -105,6 +108,7 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collec
     const handleMessage = (event: MessageEvent) => {
       if (event.data?.type === 'dyrected-live-preview-ready') {
         setIsReady(true);
+        if (latestDataRef.current === undefined) return;
         iframeRef.current?.contentWindow?.postMessage(
           { type: 'dyrected-live-preview', data: latestDataRef.current },
           '*'
@@ -122,7 +126,7 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collec
 
   // Sync data whenever it changes
   useEffect(() => {
-    if (mode === 'postMessage' && isReady) {
+    if (mode === 'postMessage' && isReady && data !== undefined) {
       iframeRef.current?.contentWindow?.postMessage(
         { type: 'dyrected-live-preview', data },
         '*'

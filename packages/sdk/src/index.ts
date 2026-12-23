@@ -837,6 +837,26 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
   }
 
   /**
+   * Fill global placeholders in an unsaved draft without storing anything. The
+   * Admin uses it for live preview. Requires an authenticated request, and only
+   * values from globals that user may read are filled in.
+   *
+   * @example
+   * const { data } = await client.interpolatePreview({ collectionSlug: "faqs", data: draft });
+   */
+  async interpolatePreview<T = Record<string, unknown>>(input: {
+    /** The collection the draft belongs to. Its fields decide which text is filled. */
+    collectionSlug: string;
+    /** The draft as it is in the editor. */
+    data: T;
+  }): Promise<{ data: T }> {
+    return this.request(`/api/preview-interpolate`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  /**
    * AI Assistant methods for managing threads, messaging, human-in-the-loop action approvals,
    * semantic RAG search, and AI chat.
    */
