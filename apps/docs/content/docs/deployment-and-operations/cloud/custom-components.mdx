@@ -1,7 +1,6 @@
 ---
 title: Custom Components in Dyrected Cloud
 description: Take the custom fields, forms and pages you already use in your own app and run them in the admin that Dyrected Cloud hosts for your project, with React or Vue.
-runtime: cloud
 ---
 
 You can keep using your own components with the admin that Dyrected Cloud hosts for your project. You build them into one file, deploy it, and open the project's admin: your custom field, form or page is there, running next to your content.
@@ -160,7 +159,7 @@ Dyrected writes a folder named after the build's content hash under `.dyrected/b
 Set the two values that tie the command to your project. You can copy both from the project's settings page in the dashboard:
 
 ```bash
-export DYRECTED_API_KEY="<your project API key>"
+export DYRECTED_SECRET_KEY="<a secret key>"
 export DYRECTED_PROJECT_ID="<your project ID>"
 npx dyrected deploy
 ```
@@ -171,7 +170,7 @@ npx dyrected deploy
 ✔  Deployed 3f9a1c2b7d41 (0 function(s)) to project <your project ID>
 ```
 
-Uploading identical code again just makes that build live again. Only project admins and developers can deploy, and a CI job can deploy with the project API key.
+Uploading identical code again just makes that build live again. Only project admins and developers can deploy, and a CI job can deploy with a [secret key](/docs/deployment-and-operations/cloud/api-keys).
 
 {/* NEEDS-HUMAN-VERIFY: the exact success line and the "(0 function(s))" wording come from the CLI source, not from a real run against Cloud. */}
 
@@ -274,7 +273,7 @@ The two are joined by links: **Open admin** in the dashboard takes you to your p
 | `-o, --out <dir>` | Where to write builds. Defaults to `.dyrected/bundles`. |
 | `--env-path <path>` | An env file to load first. |
 
-`deploy` also accepts `-k, --api-key`, `--project-id` (or `-s, --site-id`), and `-u, --url`. They default to `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID` (with `DYRECTED_SITE_ID` accepted as an alias), and `DYRECTED_URL` (then Dyrected Cloud).
+`deploy` also accepts `-k, --api-key`, `--project-id` (or `-s, --site-id`), and `-u, --url`. They default to `DYRECTED_SECRET_KEY`, `DYRECTED_PROJECT_ID` (with `DYRECTED_SITE_ID` accepted as an alias), and `DYRECTED_URL` (then Dyrected Cloud).
 
 ### How Dyrected finds your registry
 
@@ -292,7 +291,7 @@ If none exists, no components bundle is built and the admin uses its built-in sc
 | --- | --- |
 | Size of `components.js` | 5 MB |
 | Template and style languages for Vue | HTML and plain CSS |
-| Who can deploy | Project admins and developers, or a CI job with the project API key |
+| Who can deploy | Project admins and developers, or a CI job with a secret key |
 
 ### Loading components yourself
 

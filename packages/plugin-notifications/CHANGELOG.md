@@ -1,5 +1,45 @@
 # @dyrected/plugin-notifications
 
+## 7.0.0
+
+### Patch Changes
+
+- Updated dependencies [17f58ba]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+  - @dyrected/react@2.35.0
+
+## 6.0.1
+
+### Patch Changes
+
+- 7ac003c: Deliver queued notifications immediately after a rule matches in `afterChange` / `afterDelete`, and slow the `notifications:deliver` retry sweep cron from every minute (`* * * * *`) to every 15 minutes (`*/15 * * * *`) — cutting idle runs by 15× for both self-hosted and Cloud projects.
+- Updated dependencies [7ac003c]
+- Updated dependencies [8d97403]
+  - @dyrected/core@2.34.2
+  - @dyrected/react@2.34.2
+
+## 6.0.0
+
+### Minor Changes
+
+- ccdc632: Add AWS SES (v2 REST API signed with Web Crypto SigV4) and Seamailer transactional REST email providers, plus a `provider` dropdown in `optionsSchema` (`resend`, `seamailer`, `ses`, `smtp`). Both new providers use pure `fetch` with zero Node-only dependencies so they run inside Dyrected Cloud V8 isolates.
+- f6b208f: Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults.
+
+### Patch Changes
+
+- Updated dependencies [f6b208f]
+  - @dyrected/core@2.34.0
+  - @dyrected/react@2.34.0
+
+## 5.0.0
+
+### Patch Changes
+
+- Updated dependencies [65919b0]
+  - @dyrected/core@2.33.0
+  - @dyrected/react@2.33.0
+
 ## 4.0.0
 
 ### Patch Changes

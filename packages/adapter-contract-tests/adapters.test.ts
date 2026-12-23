@@ -15,6 +15,7 @@ import { runStorageAdapterContract } from "./storage-contract.js";
 import { runMultiTenantE2E } from "./multi-tenant.e2e.js";
 import { runServerClientE2E } from "./server-client.e2e.js";
 import { runEndpointsE2E } from "./endpoints.e2e.js";
+import { runSeoPluginE2E } from "./plugin-seo.e2e.js";
 
 const tempPaths: string[] = [];
 
@@ -246,6 +247,30 @@ runEndpointsE2E(
 );
 
 runEndpointsE2E(
+  "MongoDB",
+  () =>
+    new MongoAdapter({
+      url: process.env.TEST_MONGODB_URL!,
+      dbName: process.env.TEST_MONGODB_DB || "dyrected_contract",
+    }),
+  { skip: !process.env.TEST_MONGODB_URL },
+);
+
+runSeoPluginE2E("SQLite", () => new SqliteAdapter({ filename: ":memory:" }));
+
+runSeoPluginE2E(
+  "PostgreSQL",
+  () => new PostgresAdapter({ url: process.env.TEST_POSTGRES_URL! }),
+  { skip: !process.env.TEST_POSTGRES_URL },
+);
+
+runSeoPluginE2E(
+  "MySQL",
+  () => new MysqlAdapter({ url: process.env.TEST_MYSQL_URL! }),
+  { skip: !process.env.TEST_MYSQL_URL },
+);
+
+runSeoPluginE2E(
   "MongoDB",
   () =>
     new MongoAdapter({

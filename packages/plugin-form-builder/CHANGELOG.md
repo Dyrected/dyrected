@@ -1,0 +1,51 @@
+# @dyrected/plugin-form-builder
+
+## 3.0.0
+
+### Patch Changes
+
+- Updated dependencies [17f58ba]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+  - @dyrected/react@2.35.0
+
+## 2.0.0
+
+### Minor Changes
+
+- f6b208f: Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults.
+
+### Patch Changes
+
+- Updated dependencies [f6b208f]
+  - @dyrected/core@2.34.0
+  - @dyrected/react@2.34.0
+
+## 1.0.2
+
+### Patch Changes
+
+- 84dc54c: Mark `@dyrected/plugin-form-builder` as `"cloud": "compatible"` and align `dyrected.core` with `^2.33.0` in `package.json`.
+
+## 1.0.1
+
+### Patch Changes
+
+- 0cddbaa: Support plugin `overrides` on `admin.navigation` pages (for repositioning, relabeling, renaming, or gating plugin nav items), forward `options.access` to the `form-builder-center` admin page, widen custom admin pages to reduce unused horizontal margins (with `layout: "full"` padding support when chrome is visible), fix JEXL `&&`/`||` precedence in `form-builder_submissions` read access so signed-in staff can list submissions, and polish the Form Builder admin UI with field-type icons, quiet icon action buttons, WYSIWYG-lite field previews, a single-row studio toolbar with `Cmd/Ctrl+S` and toast notifications, a right-panel `Field | Form` tab switch, Google Forms-style inline dropdown choice editing with drag reorder and optional custom stored values, inline question editing on the selected card, and undo on field delete.
+- da5bcf0: Export pure plugin authoring helpers (`defineEndpoint`, `hmacSignature`, `stripeSignature`, `sharedSecret`, `customVerifier`, `secretRef`, `isSecretRef`, `definePage`, `defineWorkspace`, `defineView`/`defineAction`, and `display*`) from `@dyrected/core/plugins` so plugins using endpoints and secrets can bundle and run in Dyrected Cloud's Node-free isolate, and update `@dyrected/plugin-form-builder`'s `requires.core` to `^2.33.0`.
+- Updated dependencies [0cddbaa]
+- Updated dependencies [da5bcf0]
+  - @dyrected/core@2.33.1
+  - @dyrected/react@2.33.1
+
+## 1.0.0
+
+### Minor Changes
+
+- b78e3b3: Add `@dyrected/plugin-form-builder` with a drag-and-drop visual form builder, submissions inbox with formula-safe CSV export, 8 field types (text, email, phone, date, dropdown, checkbox, file upload to media, and hidden), pluggable captcha providers (`turnstile`, `recaptcha`, `hcaptcha`, `customCaptcha`), honeypot and per-visitor rate limiting, `onSubmit` callback, notifications rule compatibility, website-side `FormBlock` components for React and Vue 3, and HMAC-signing proxy helpers for Next.js and Nuxt.
+
+### Patch Changes
+
+- Updated dependencies [65919b0]
+  - @dyrected/core@2.33.0
+  - @dyrected/react@2.33.0

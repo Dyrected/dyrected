@@ -11,17 +11,10 @@ import { Files, File, Folder } from "fumadocs-ui/components/files";
 import { ArrowUpRight } from "lucide-react";
 import { CopyPageButton } from "@/components/copy-page-button";
 import { CopyPromptButton } from "@/components/copy-prompt-button";
-import { SetupWizard } from "@/components/setup-wizard";
 import { Note, Warning } from "@/components/callouts";
 import { Mermaid } from "@/components/mermaid";
 import { RecipeExample } from "@/components/recipe-example";
-import { CloudOnly, SelfHostedOnly } from "@/components/runtime-content";
-import {
-  RuntimeAwareLink,
-  RuntimeLinkScope,
-} from "@/components/runtime-link-scope";
 import { SafeScriptTag } from "@/components/safe-script-tag";
-import type { DocsSiteRuntime } from "@/lib/docs-runtime";
 
 export function CloudRailCard() {
   return (
@@ -63,13 +56,7 @@ export function CloudRailCard() {
   );
 }
 
-export async function DocsPageContent({
-  page,
-  runtime,
-}: {
-  page: any;
-  runtime: DocsSiteRuntime;
-}) {
+export async function DocsPageContent({ page }: { page: any }) {
   const MDX = page.data.body;
   const rawContent = page.absolutePath
     ? await readFile(page.absolutePath, "utf-8").catch(() => "")
@@ -98,7 +85,6 @@ export async function DocsPageContent({
         <MDX
           components={{
             ...defaultMdxComponents,
-            a: RuntimeAwareLink,
             Tab,
             Tabs,
             Steps,
@@ -110,15 +96,10 @@ export async function DocsPageContent({
             File,
             Folder,
             CopyPromptButton,
-            SetupWizard,
             Note,
             Warning,
             Mermaid,
-            RecipeExample: (props: { id: string }) => (
-              <RecipeExample {...props} runtime={runtime} />
-            ),
-            CloudOnly,
-            SelfHostedOnly,
+            RecipeExample,
             script: SafeScriptTag,
           }}
         />

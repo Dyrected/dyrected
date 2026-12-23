@@ -1,5 +1,42 @@
 # @dyrected/core
 
+## 2.35.0
+
+### Patch Changes
+
+- 17f58ba: Bundling no longer drops fields, blocks or actions that a config uses in more than one place. Reusing the same object
+  was mistaken for a cycle, so every use after the first became empty in the deployed schema, along with its functions.
+  Redeploy to restore them.
+- fc737b4: Global variable placeholders can now be resolved when content is read. Write `{{ globals.pricing.pro }}` (or `{{ pricing.pro }}`) in a `text`, `textarea`, `richText` or `json` field, then ask for it with `?interpolate=true`, `interpolate: true` on the SDK and server client, or `interpolateTemplate()` in your own code. `currency`, `lowercase` and `default` filters are supported. Stored content is unchanged, and a reader only sees values from globals they may read.
+
+## 2.34.2
+
+### Patch Changes
+
+- 7ac003c: Add optional `runWhen` precondition (`{ collection, where? }`) on `TaskConfig` and check it before claiming locks or invoking handlers on scheduled runs (`reason: "idle"`), so both self-hosted runners and Cloud can skip empty queue sweeps.
+- 8d97403: Recognize serialized `{ $fn }` function refs on field `options` in `serializeFieldForApi` (emitting `{ _dynamic: true }`) and in `GET /api/dyrected/options/:collection/:field` (invoking via `FunctionRuntime`).
+
+## 2.34.1
+
+## 2.34.0
+
+### Minor Changes
+
+- f6b208f: Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults.
+
+## 2.33.1
+
+### Patch Changes
+
+- 0cddbaa: Support plugin `overrides` on `admin.navigation` pages (for repositioning, relabeling, renaming, or gating plugin nav items), forward `options.access` to the `form-builder-center` admin page, widen custom admin pages to reduce unused horizontal margins (with `layout: "full"` padding support when chrome is visible), fix JEXL `&&`/`||` precedence in `form-builder_submissions` read access so signed-in staff can list submissions, and polish the Form Builder admin UI with field-type icons, quiet icon action buttons, WYSIWYG-lite field previews, a single-row studio toolbar with `Cmd/Ctrl+S` and toast notifications, a right-panel `Field | Form` tab switch, Google Forms-style inline dropdown choice editing with drag reorder and optional custom stored values, inline question editing on the selected card, and undo on field delete.
+- da5bcf0: Export pure plugin authoring helpers (`defineEndpoint`, `hmacSignature`, `stripeSignature`, `sharedSecret`, `customVerifier`, `secretRef`, `isSecretRef`, `definePage`, `defineWorkspace`, `defineView`/`defineAction`, and `display*`) from `@dyrected/core/plugins` so plugins using endpoints and secrets can bundle and run in Dyrected Cloud's Node-free isolate, and update `@dyrected/plugin-form-builder`'s `requires.core` to `^2.33.0`.
+
+## 2.33.0
+
+### Minor Changes
+
+- 65919b0: Add Server API parity with the REST API (`upload`, `replaceFile`, `folders`, `deleteMany`, `aggregate`, `trash`, `transition`, `workflowHistory`, `audit`, and `bindServerClient`), add the optional `client/` folder to `checkPluginLayout` / `testPluginLayout` so plugins can ship website-side React and Vue code alongside `shared/`, `server/`, and `admin/`, and add `ctx.addBlock(block, { attachTo })` so plugins can automatically attach blocks to page builders (`"*"`, named collections/globals, or `{ collection, field }` / `{ global, field }`).
+
 ## 2.32.0
 
 ### Patch Changes

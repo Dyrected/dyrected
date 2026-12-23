@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
+import { loadSeoSettings } from '@dyrected/plugin-seo/meta'
+import { seo } from '~~/seo'
 
 // Map block slugs to components. <DyrectedBlocks> renders each entry in the
 // page's `layout` array by `blockType` and scopes its data-dy-path base
@@ -47,15 +49,12 @@ if (!page.value && slug.value !== "home") {
   throw createError({ statusCode: 404, statusMessage: "Page Not Found" });
 }
 
-useHead({
-  title: page.value?.seo?.metaTitle || page.value?.title || "SnackTrack Pro",
-  meta: [
-    {
-      name: "description",
-      content: page.value?.seo?.metaDescription || "Enterprise snack management.",
-    },
-  ],
-});
+// Title, description, share card and robots come from the page's "SEO and social" fields.
+const dyrected = useDyrectedClient();
+const { data: settings } = await useAsyncData("seo-settings", () => loadSeoSettings(dyrected));
+useSeoMeta(seo.nuxt("pages", page.value, { settings: settings.value }));
+// The canonical link, language alternates and structured data for search engines.
+useHead(seo.nuxtHead("pages", page.value, { settings: settings.value }));
 </script>
 
 <template>

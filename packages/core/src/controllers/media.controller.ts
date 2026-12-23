@@ -6,6 +6,9 @@ import { mergeDynamicConfig } from "../utils/block-references.js";
 import { getRequestLogger } from "../observability.js";
 import { TRASH_COLLECTION, getTrashEntryId, resolveDocumentTitle, resolveTrashConfig } from "../trash.js";
 import { AuditService } from "../services/audit.service.js";
+import { CollectionService, type RequestScope } from "../services/collection.service.js";
+import { ServiceError } from "../services/errors.js";
+import { toHookRequestContext } from "../utils/access-control.js";
 import { readImageDimensions } from "../utils/image-dimensions.js";
 
 export class MediaController {
@@ -16,318 +19,69 @@ export class MediaController {
     this.collection = collection;
   }
 
-  async upload(c: Context<DyrectedContext>) {
+  /** The service for this controller's collection, including a collection the project defines dynamically. */
+  private async resolveService(c: Context<DyrectedContext>) {
     const config = c.get("config");
-    const storage = config.storage;
-    const imageService = config.image;
-
-    if (!storage) {
-      return c.json({ message: "Storage not configured" }, 500);
-    }
-
-    const body = await c.req.parseBody();
-    const file = body["file"] as File;
-    const folderId = (body["folderId"] as string) || null;
-    const focalPointStr = body["focalPoint"] as string;
-    const focalPoint = focalPointStr ? JSON.parse(focalPointStr) : undefined;
-
-    if (!file) {
-      return c.json({ message: "No file uploaded" }, 400);
-    }
-
     const siteId = c.get("siteId");
-
-    // Resolve the collection config so we can enforce its upload restrictions.
-    let colConfig = config.collections.find(
-      (col) => col.slug === this.collection,
-    );
-    if (!colConfig && config.onSchemaFetch && siteId) {
-      const requestConfig = mergeDynamicConfig(
-        config,
-        await config.onSchemaFetch(siteId),
-      );
-      colConfig = requestConfig.collections.find(
-        (col) => col.slug === this.collection,
-      );
+    let collection = config.collections.find((col) => col.slug === this.collection);
+    if (!collection && config.onSchemaFetch && siteId) {
+      const requestConfig = mergeDynamicConfig(config, await config.onSchemaFetch(siteId));
+      collection = requestConfig.collections.find((col) => col.slug === this.collection);
     }
+    return collection ? new CollectionService(collection) : undefined;
+  }
 
-    const uploadConfig =
-      typeof colConfig?.upload === "object" ? colConfig.upload : undefined;
-    const validationError = validateUpload(file, uploadConfig);
-    if (validationError) {
-      return c.json(
-        { message: validationError.message },
-        validationError.status,
-      );
-    }
-
-    const buffer = new Uint8Array(await file.arrayBuffer());
-
-    const workspaceId = c.get("workspaceId");
-    const prefix = workspaceId
-      ? `${workspaceId}/${siteId}`
-      : siteId || "default";
-
-    const uniqueFilename = generateUniqueUploadFilename(file.name);
-
-    // 1. Process Image if service exists
-    let imageMetadata: any = {};
-    let imageSizes: any = {};
-
-    if (imageService && file.type.startsWith("image/")) {
-      try {
-        const processed = await imageService.process({
-          buffer,
-          mimeType: file.type,
-          config: colConfig?.upload,
-          focalPoint,
-        });
-        imageMetadata = processed.metadata || {};
-        imageSizes = processed.sizes || {};
-      } catch (err) {
-        getRequestLogger(c, this.loggerComponent).error({
-          err,
-          msg: "Image processing failed",
-          collection: this.collection,
-          filename: file.name,
-        });
-      }
-    }
-
-    // 2. Upload main file
-    const fileData = await storage.upload({
-      filename: uniqueFilename,
-      buffer,
-      mimeType: file.type,
-      prefix,
-    });
-
-    // Storage and the image service report the size when they can. Otherwise
-    // read it from the file header, so plain S3/B2/local setups still get it.
-    const headerSize =
-      fileData.width || imageMetadata.width
-        ? undefined
-        : readImageDimensions(buffer, file.type);
-    const width = fileData.width || imageMetadata.width || headerSize?.width;
-    const height = fileData.height || imageMetadata.height || headerSize?.height;
-    const aspectRatio = width && height ? width / height : undefined;
-
-    // Collect custom form fields from body (e.g. alt, title, caption, sku, etc.)
-    const customFields: Record<string, unknown> = {};
-    for (const [key, val] of Object.entries(body)) {
-      if (!["file", "focalPoint", "folderId"].includes(key) && typeof val === "string") {
-        try {
-          customFields[key] = JSON.parse(val);
-        } catch {
-          customFields[key] = val;
-        }
-      }
-    }
-
-    const finalFileData = {
-      ...customFields,
-      ...fileData,
-      ...imageMetadata,
-      originalFilename: file.name,
-      folderId,
-      width,
-      height,
-      aspectRatio,
-      focalPoint,
-      sizes: {} as any,
+  private scope(c: Context<DyrectedContext>): RequestScope {
+    return {
+      config: c.get("config"),
+      user: c.get("user"),
+      req: toHookRequestContext(c.req),
+      hookReq: c.req,
+      projectId: c.get("siteId"),
+      workspaceId: c.get("workspaceId"),
     };
+  }
 
-    // 3. Upload resized versions
-    if (imageSizes) {
-      for (const [sizeName, sizeData] of Object.entries(imageSizes) as [
-        string,
-        any,
-      ][]) {
-        const lastDot = uniqueFilename.lastIndexOf(".");
-        const ext = lastDot !== -1 ? uniqueFilename.substring(lastDot) : "";
-        const baseName = lastDot !== -1 ? uniqueFilename.substring(0, lastDot) : uniqueFilename;
-        const sizeFilename = `${baseName}-${sizeName}${ext}`;
+  private async run(c: Context<DyrectedContext>, status: 200 | 201, work: (service: CollectionService, scope: RequestScope) => Promise<unknown>) {
+    const service = await this.resolveService(c);
+    if (!service) return c.json({ message: `Collection "${this.collection}" not found` }, 404);
+    try {
+      return c.json((await work(service, this.scope(c))) as any, status);
+    } catch (error) {
+      if (error instanceof ServiceError) return c.json(error.body, error.statusCode as any);
+      throw error;
+    }
+  }
 
-        try {
-          const sizeFileData = await storage.upload({
-            filename: sizeFilename,
-            buffer: sizeData.buffer,
-            mimeType: file.type,
-            prefix,
-          });
+  async upload(c: Context<DyrectedContext>) {
+    if (!c.get("config").storage) return c.json({ message: "Storage not configured" }, 500);
+    const body = await c.req.parseBody();
+    const file = body["file"];
+    if (!file || typeof file === "string") return c.json({ message: "No file uploaded" }, 400);
 
-          finalFileData.sizes[sizeName] = {
-            ...sizeFileData,
-            width: sizeData.width,
-            height: sizeData.height,
-          };
-        } catch (err) {
-          getRequestLogger(c, this.loggerComponent).error({
-            err,
-            msg: "Failed to upload image size",
-            collection: this.collection,
-            filename: file.name,
-            sizeName,
-          });
-        }
+    // Form values arrive as text. Numbers, booleans and objects are sent as JSON, so they are read back as such.
+    const data: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(body)) {
+      if (key === "file" || typeof value !== "string") continue;
+      try {
+        data[key] = JSON.parse(value);
+      } catch {
+        data[key] = value;
       }
     }
+    data.folderId = (body["folderId"] as string) || null;
 
-    // 4. Save to database
-    const db = config.db;
-    if (!db) return c.json({ message: "Database not configured" }, 500);
-
-    const doc = await db.create({
-      collection: this.collection,
-      data: finalFileData,
-    });
-
-    return c.json(doc, 201);
+    return this.run(c, 201, (service, scope) => service.upload({ file, data }, scope));
   }
 
   async replace(c: Context<DyrectedContext>) {
     const id = c.req.param("id");
-    const config = c.get("config");
-    const storage = config.storage;
-    const imageService = config.image;
-    const db = config.db;
-
-    if (!storage) {
-      return c.json({ message: "Storage not configured" }, 500);
-    }
-    if (!db) {
-      return c.json({ message: "Database not configured" }, 500);
-    }
-    if (!id) {
-      return c.json({ message: "Missing ID" }, 400);
-    }
-
-    const existingDoc = await db.findOne({ collection: this.collection, id });
-    if (!existingDoc) {
-      return c.json({ message: "Asset not found" }, 404);
-    }
-
+    if (!id) return c.json({ message: "Missing ID" }, 400);
+    if (!c.get("config").storage) return c.json({ message: "Storage not configured" }, 500);
     const body = await c.req.parseBody();
-    const file = body["file"] as File;
-    if (!file) {
-      return c.json({ message: "No file uploaded" }, 400);
-    }
-
-    const siteId = c.get("siteId");
-    let colConfig = config.collections.find((col) => col.slug === this.collection);
-    if (!colConfig && config.onSchemaFetch && siteId) {
-      const requestConfig = mergeDynamicConfig(config, await config.onSchemaFetch(siteId));
-      colConfig = requestConfig.collections.find((col) => col.slug === this.collection);
-    }
-
-    const uploadConfig = typeof colConfig?.upload === "object" ? colConfig.upload : undefined;
-    const validationError = validateUpload(file, uploadConfig);
-    if (validationError) {
-      return c.json({ message: validationError.message }, validationError.status);
-    }
-
-    const buffer = new Uint8Array(await file.arrayBuffer());
-    const workspaceId = c.get("workspaceId");
-    const prefix = workspaceId ? `${workspaceId}/${siteId}` : siteId || "default";
-    const uniqueFilename = generateUniqueUploadFilename(file.name);
-
-    let imageMetadata: any = {};
-    let imageSizes: any = {};
-
-    if (imageService && file.type.startsWith("image/")) {
-      try {
-        const processed = await imageService.process({
-          buffer,
-          mimeType: file.type,
-          config: colConfig?.upload,
-          focalPoint: existingDoc.focalPoint,
-        });
-        imageMetadata = processed.metadata || {};
-        imageSizes = processed.sizes || {};
-      } catch (err) {
-        getRequestLogger(c, this.loggerComponent).error({
-          err,
-          msg: "Image processing failed during replace",
-          collection: this.collection,
-          filename: file.name,
-        });
-      }
-    }
-
-    const fileData = await storage.upload({
-      filename: uniqueFilename,
-      buffer,
-      mimeType: file.type,
-      prefix,
-    });
-
-    // Storage and the image service report the size when they can. Otherwise
-    // read it from the file header, so plain S3/B2/local setups still get it.
-    const headerSize =
-      fileData.width || imageMetadata.width
-        ? undefined
-        : readImageDimensions(buffer, file.type);
-    const width = fileData.width || imageMetadata.width || headerSize?.width;
-    const height = fileData.height || imageMetadata.height || headerSize?.height;
-    const aspectRatio = width && height ? width / height : undefined;
-
-    const finalFileData = {
-      ...fileData,
-      ...imageMetadata,
-      originalFilename: file.name,
-      width,
-      height,
-      aspectRatio,
-      sizes: {} as any,
-    };
-
-    if (imageSizes) {
-      for (const [sizeName, sizeData] of Object.entries(imageSizes) as [string, any][]) {
-        const lastDot = uniqueFilename.lastIndexOf(".");
-        const ext = lastDot !== -1 ? uniqueFilename.substring(lastDot) : "";
-        const baseName = lastDot !== -1 ? uniqueFilename.substring(0, lastDot) : uniqueFilename;
-        const sizeFilename = `${baseName}-${sizeName}${ext}`;
-        try {
-          const sizeFileData = await storage.upload({
-            filename: sizeFilename,
-            buffer: sizeData.buffer,
-            mimeType: file.type,
-            prefix,
-          });
-          finalFileData.sizes[sizeName] = {
-            ...sizeFileData,
-            width: sizeData.width,
-            height: sizeData.height,
-          };
-        } catch (err) {
-          getRequestLogger(c, this.loggerComponent).error({
-            err,
-            msg: "Failed to upload image size during replace",
-            collection: this.collection,
-            filename: file.name,
-            sizeName,
-          });
-        }
-      }
-    }
-
-    // Cleanup old storage file if filename changed
-    if (existingDoc.filename && existingDoc.filename !== fileData.filename) {
-      try {
-        await storage.delete({
-          filename: existingDoc.filename as string,
-          mimeType: existingDoc.mimeType as string | undefined,
-        });
-      } catch {}
-    }
-
-    const updatedDoc = await db.update({
-      collection: this.collection,
-      id,
-      data: finalFileData,
-    });
-
-    return c.json(updatedDoc, 200);
+    const file = body["file"];
+    if (!file || typeof file === "string") return c.json({ message: "No file uploaded" }, 400);
+    return this.run(c, 200, (service, scope) => service.replaceFile({ id, file }, scope));
   }
 
   async find(c: Context<DyrectedContext>) {

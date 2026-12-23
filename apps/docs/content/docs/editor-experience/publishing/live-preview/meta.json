@@ -1,6 +1,5 @@
 {
   "title": "Live Preview",
-  "runtimeDefault": "shared",
   "pages": [
     "overview",
     "frontend",

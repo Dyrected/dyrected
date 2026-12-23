@@ -1,7 +1,7 @@
 # Custom Create & Edit Forms Specification
 
 **Document Version:** 0.1.0 (Draft)
-**Status:** Implemented (core, admin, react, vue, drawer). Docs remain. See [Implementation Status](#11-implementation-status).
+**Status:** Shipped (core, admin, react, vue, drawer, docs). See [Implementation Status](#11-implementation-status).
 **Scope:** `@dyrected/core` (config types), `@dyrected/admin` (routes, controller), `@dyrected/react`, `@dyrected/vue`
 **Part of:** Custom Admin Surfaces (2 of 4). Depends on [Component Registry & Bridge](./custom-components-registry-spec.md).
 
@@ -233,7 +233,7 @@ function ScanForm() {
 | 7 | Throwing form shows "Use default form" | Done | `AdminComponentErrorBoundary` gains `onUseDefault` |
 | 7 | Unresolved key emits `component-unresolved` | Dropped | Same decision as the registry spec. The default form renders and development builds warn |
 | 8.1 | Diagnostics for unknown shell values | Done | Source `adminComponents` in `collectConfigDiagnostics`, returned in `/api/schemas` and listed on the dashboard's attention list |
-| 8.6 | Docs and `check-in` recipe | Docs remain | Example app has a walk-in `createForm` and an `editForm` body swap |
+| 8.6 | Docs and `check-in` recipe | Done | Documented in `apps/docs/content/docs/editor-experience/custom-components/custom-document-forms.mdx`; example app has a walk-in `createForm` and an `editForm` body swap (`guest-forms.tsx`) |
 
 ### Open questions, resolved
 

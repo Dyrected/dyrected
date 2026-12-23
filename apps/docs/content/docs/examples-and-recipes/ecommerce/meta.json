@@ -1,6 +1,5 @@
 {
   "title": "Ecommerce",
-  "runtimePolicy": "explicit-per-page",
   "pages": [
     "overview",
     "__frontend",

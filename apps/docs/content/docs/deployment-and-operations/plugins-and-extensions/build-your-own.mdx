@@ -1,8 +1,6 @@
 ---
 title: Build Your Own Plugin
 description: Package collections, tasks, hooks and admin screens into one plugin that an app adds with a single line of config.
-runtime: self-hosted
-runtimeNotes: Plugins are installed from your config file, and their tasks and hooks run in the app you host yourself, on a server or on serverless hosting. Dyrected Cloud cannot install them yet, so they are self-hosted only for now.
 ---
 
 {/* NEEDS-HUMAN-VERIFY: this page was drafted from the plugin contract in @dyrected/core and the @dyrected/plugin-notifications package. Treat every rule below as unreviewed until the review packet in the PR is signed off. */}
@@ -232,7 +230,7 @@ Do not write `admin: () => import("./admin")` in your plugin. It looks neat, but
 
 ## Lay out the package
 
-Every plugin keeps its source in the same three folders. The point is simple: **code that runs in the browser and code that runs on the server never share a file.** If they did, a bundler could ship your server code, with its secrets and Node imports, to every visitor, or load React on a server that has no use for it.
+Every plugin keeps its source in up to four folders. The point is simple: **code that runs in the browser and code that runs on the server never share a file.** If they did, a bundler could ship your server code, with its secrets and Node imports, to every visitor, or load React on a server that has no use for it.
 
 ```
 reviews/
@@ -255,12 +253,28 @@ reviews/
 | `shared/` | Options, types, and logic that does no I/O, such as a template renderer or a validator. | `shared/`, `@dyrected/core/jexl` | React, Vue, Node, `@dyrected/react`, values from `@dyrected/core` |
 | `server/` | `definePlugin`, tasks, hooks, calls to other services. | `shared/`, `server/`, Node | `admin/`, React, Vue, `@dyrected/react` |
 | `admin/` | Screens, fields and pages. | `shared/`, `admin/`, `@dyrected/react`, `@dyrected/core/jexl` | `server/`, Node, values from `@dyrected/core` |
+| `client/` | Optional website-side components such as a form block or payment button for React or Vue. | `shared/`, `client/`, React, Vue | `server/`, `admin/`, Node, `@dyrected/admin`, values from `@dyrected/core` |
 
 Type-only imports from `@dyrected/*` are fine in any folder, because they leave no code behind.
 
 Values from `@dyrected/core` itself are for `server/` only. Its main entry holds the server runtime and uses Node's `crypto`, so browser code that imports it breaks in Vite-based apps such as Nuxt, with an error about `crypto.randomBytes` in client code. If `shared/` or `admin/` needs to read or check an expression, such as a rule's condition, import `evaluateJexlSync` or `getJexlSyntaxError` from `@dyrected/core/jexl`, which has no Node code in it.
 
-`src/` holds these three folders and nothing else, so a new file always has an obvious home. As a folder grows, split it by what it does. The Notifications plugin puts one file per channel in `server/channels/`, and one folder per tab in `admin/tabs/`.
+`src/` holds these folders and nothing else, so a new file always has an obvious home. Only add `client/` if your plugin ships components for public websites. As a folder grows, split it by what it does. The Notifications plugin puts one file per channel in `server/channels/`, and one folder per tab in `admin/tabs/`.
+
+### Add blocks to page builders
+
+If your plugin provides a block editors should drop into pages (for example a form, payment button, or HubSpot embed), register it with `ctx.addBlock(block, { attachTo })`. Passing `attachTo: ["*"]` adds it to every `blocks` field across non-plugin collections and globals automatically (supporting both inline `blocks` and `blockReferences`), or you can target specific collections, globals, or fields:
+
+```ts
+ctx.addBlock(
+  {
+    slug: "hubspot_form",
+    labels: { singular: "HubSpot Form", plural: "HubSpot Forms" },
+    fields: [{ name: "formId", type: "text", label: "Form ID", required: true }],
+  },
+  { attachTo: ["*"] }, // or [{ collection: "pages", field: "layout" }]
+);
+```
 
 There are no entry files at the top of `src/`. The build reads the main export from `src/server/index.ts` and `./admin` from `src/admin/index.tsx`, so what your package exposes is exactly what those two files export.
 

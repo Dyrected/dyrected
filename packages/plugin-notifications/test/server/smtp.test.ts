@@ -77,7 +77,7 @@ describe("an SMTP channel set in code", () => {
   it("needs exactly one of apiKey and smtp, a host, and a password for a user", () => {
     const build = (email: unknown) => () => testPlugin(() => notificationsPlugin({ email, manageInAdmin: false } as NotificationsOptions));
     expect(build({ from: "a@b.co" })).toThrow(/apiKey.*or an `smtp`/);
-    expect(build({ from: "a@b.co", apiKey: "k", smtp })).toThrow(/both/);
+    expect(build({ from: "a@b.co", apiKey: "k", smtp })).toThrow(/more than one provider/);
     expect(build({ from: "a@b.co", smtp: { port: 25 } })).toThrow();
     expect(build({ from: "a@b.co", smtp: { host: "  " } })).toThrow(/smtp.host/);
     expect(build({ from: "a@b.co", smtp: { host: "mail.test", user: "ada" } })).toThrow(/smtp.pass/);

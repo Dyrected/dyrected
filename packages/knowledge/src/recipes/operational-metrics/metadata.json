@@ -5,8 +5,6 @@
   "problem": "Event managers need real-time summary indicators (total attendees, check-in percentage, collected revenue, and period-over-period growth) without manual counting or slow table scanning.",
   "summary": "Attach metric cards to a view with native database aggregate queries, JEXL transform math, period-over-period trends, and sub-metric breakdowns.",
   "category": "admin-experience",
-  "runtime": "cloud",
-  "runtimeNotes": "Cloud-safe database aggregations and browser JEXL evaluation for real-time KPI metrics.",
   "intents": [
     "add summary cards above a table view",
     "calculate total revenue from quantity and unit price",

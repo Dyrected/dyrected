@@ -1,6 +1,5 @@
 {
   "title": "Deliver Content",
-  "runtimeDefault": "shared",
   "pages": [
     "sdk-api",
     "rest-api",

@@ -78,39 +78,11 @@ npx dyrected generate:types --output ./types/cms.ts
 
 ## `sync:schema`
 
-Push your local schema to Dyrected Cloud so the hosted backend serves the collections, globals, and admin you defined. It reads your credentials from the environment (`DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and `DYRECTED_URL`; `DYRECTED_SITE_ID` is still accepted as an alias) and regenerates your types afterward unless you tell it not to.
+<Callout type="warn">
+`sync:schema` is deprecated. It now runs [`deploy`](/docs/deployment-and-operations/cloud/deployments), so call `deploy` directly in new scripts.
+</Callout>
 
-```bash
-npx dyrected sync:schema
-```
-
-| Flag | Description |
-| --- | --- |
-| `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
-| `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
-| `-s, --site-id <id>` | Alias for `--project-id`. |
-| `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
-| `-c, --config <path>` | Path to your `dyrected.config.ts`. Defaults to `./dyrected.config.ts`. |
-| `--env-path <path>` | Load a specific env file before syncing (for example `./.env.local`). |
-| `--skip-on-error` | Don't fail the process if the sync fails. Useful in CI build steps. |
-| `--skip-types` | Don't regenerate types after a successful sync. |
-
-If your API key or Project ID is missing, `sync:schema` skips quietly rather than failing — so it's safe to leave in a self-hosted build. One caveat worth knowing: Cloud only keeps the parts of your schema it can serialize safely.
-
-That means `sync:schema` now does three different things:
-
-- It keeps string and boolean `accessPolicies`.
-- It keeps supported declarative string hooks on:
-  - collection/global `beforeRead`
-  - collection/global `afterRead`
-  - collection/global `beforeChange`
-  - field `beforeChange`
-  - field `admin.hooks.onChange`
-- It strips function-based access rules, function-based access policies, and unsupported function-only hook families such as `afterChange`, delete hooks, field `afterRead`, and `admin.hooks.options`.
-
-When something is stripped, the CLI warns with the exact schema path that was removed. Replace any function rule, function policy, or function hook you expect Cloud to enforce with a serializable form before relying on it in production.
-
-When you run `init` for a Cloud project, this command is wired into `package.json` as `dyrected:sync-schema` and added to your `postbuild` step, so your schema syncs automatically on deploy.
+Existing scripts keep working, with two differences from the old command: it uploads your functions too, and it fails on a config that cannot run in Cloud. It needs a [secret key](/docs/deployment-and-operations/cloud/api-keys) in `DYRECTED_SECRET_KEY`.
 
 ## `generate:ai-rules`
 
@@ -169,7 +141,7 @@ npx dyrected deploy
 
 | Flag | Description |
 | --- | --- |
-| `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
+| `-k, --api-key <key>` | A project [secret key](/docs/deployment-and-operations/cloud/api-keys). Falls back to `$DYRECTED_SECRET_KEY`, then `$DYRECTED_API_KEY`. |
 | `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
 | `-s, --site-id <id>` | Alias for `--project-id`. |
 | `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
@@ -199,7 +171,7 @@ Shared parent flags (accepted on `secrets`):
 
 | Flag | Description |
 | --- | --- |
-| `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
+| `-k, --api-key <key>` | A project [secret key](/docs/deployment-and-operations/cloud/api-keys). Falls back to `$DYRECTED_SECRET_KEY`, then `$DYRECTED_API_KEY`. |
 | `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
 | `-s, --site-id <id>` | Alias for `--project-id`. |
 | `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
@@ -212,16 +184,16 @@ So you rarely have to type the full command, `init` adds these to your `package.
 ```json
 {
   "scripts": {
-    "dyrected:generate-types": "dyrected generate:types",
-    "dyrected:sync-schema": "node ./scripts/run-dyrected-sync.mjs"
+    "dyrected:generate-types": "dyrected generate:types"
   }
 }
 ```
 
-The `dyrected:sync-schema` script (and the `postbuild` hook that calls it) is only added for Cloud projects. You can always add flags — for example a custom `--output` on the type-generation script — and they'll be respected on your next `init` run.
+You can always add flags — for example a custom `--output` on the type-generation script — and they'll be respected on your next `init` run.
 
 ## Where to go next
 
 - [Generating Types](/docs/reference/typescript/generating-types) — the full type-generation workflow and what the generated file contains.
 - [Configuration Overview](/docs/model-content/configuration/overview) — what the `dyrected.config.ts` that these commands act on actually holds.
-- [Production deployment](/docs/deployment-and-operations/production/deployment) — where `sync:schema` fits into a Cloud deploy.
+- [Production deployment](/docs/deployment-and-operations/production/deployment) — settings for a self-hosted app.
+- [Deployments and rollback](/docs/deployment-and-operations/cloud/deployments) — shipping to Cloud.

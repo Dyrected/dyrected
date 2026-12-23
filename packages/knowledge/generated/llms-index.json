@@ -110,7 +110,7 @@
       "docsPath": "/docs/examples-and-recipes/library/computed-fields-and-totals",
       "canonicalDocs": [
         "/docs/examples-and-recipes/application-patterns/data-lifecycle",
-        "/docs/model-content/content-rules/hooks",
+        "/docs/deployment-and-operations/server-runtime/hooks/overview",
         "/docs/deployment-and-operations/server-runtime/hooks/fields"
       ],
       "snippetStatus": "validated",
@@ -247,7 +247,7 @@
       "docsPath": "/docs/examples-and-recipes/library/declarative-reactive-hooks",
       "canonicalDocs": [
         "/docs/model-content/content-rules/declarative-expressions",
-        "/docs/model-content/content-rules/cloud-safe-hooks",
+        "/docs/model-content/content-rules/declarative-hooks",
         "/docs/deployment-and-operations/server-runtime/hooks/fields"
       ],
       "snippetStatus": "validated",
@@ -2040,6 +2040,12 @@
     {
       "id": "@dyrected/sdk:PREVIEW_TOKEN_PARAM",
       "name": "PREVIEW_TOKEN_PARAM",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
+      "id": "@dyrected/sdk:ReadArgs",
+      "name": "ReadArgs",
       "category": "sdk",
       "sourcePackage": "@dyrected/sdk"
     },

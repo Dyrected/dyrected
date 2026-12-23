@@ -2,6 +2,94 @@
 
 All notable changes to the Dyrected platform are documented in this file.
 
+## v6.0.1
+
+- Deliver queued notifications immediately after a rule matches in `afterChange` / `afterDelete`, and slow the `notifications:deliver` retry sweep cron from every minute (`* * * * *`) to every 15 minutes (`*/15 * * * *`) — cutting idle runs by 15× for both self-hosted and Cloud projects. (`@dyrected/plugin-notifications`)
+
+---
+
+## v6.0.0
+
+- Add AWS SES (v2 REST API signed with Web Crypto SigV4) and Seamailer transactional REST email providers, plus a `provider` dropdown in `optionsSchema` (`resend`, `seamailer`, `ses`, `smtp`). Both new providers use pure `fetch` with zero Node-only dependencies so they run inside Dyrected Cloud V8 isolates. (`@dyrected/plugin-notifications`)
+
+- Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults. (`@dyrected/plugin-notifications`)
+
+---
+
+## v2.35.0
+
+- `dyrected deploy` is now the only way the CLI writes a Dyrected Cloud project's schema.
+
+  - `sync:schema` is deprecated and runs `dyrected deploy`. Its flags still work. Unlike before, it uploads your
+    functions too, and it fails on a config that cannot run in Cloud instead of stripping the unsupported parts.
+  - `nav push` deploys your config when it targets Cloud.
+  - `init` wires `dyrected:deploy` and a `postbuild` step for Cloud projects, replacing the older sync scripts.
+  - `dyrected deploy` accepts `--skip-on-error` for build hooks. With it, Vercel and Netlify preview builds deploy
+    nothing, so a branch cannot replace the live project. This applies to `sync:schema --skip-on-error` too.
+  - The bundle manifest records the `@dyrected/core` version that produced it. (`dyrected`)
+
+- Bundling no longer drops fields, blocks or actions that a config uses in more than one place. Reusing the same object
+  was mistaken for a cycle, so every use after the first became empty in the deployed schema, along with its functions.
+  Redeploy to restore them. (`dyrected`, `@dyrected/core`)
+
+- `deploy`, `secrets`, `sync:schema` and `nav push` now read the project's secret key from `DYRECTED_SECRET_KEY`, falling back to `DYRECTED_API_KEY`. `init` adds the variable to Cloud projects, and the CLI warns when the key it used was rotated and is about to stop working. (`dyrected`)
+
+- Global variable placeholders can now be resolved when content is read. Write `{{ globals.pricing.pro }}` (or `{{ pricing.pro }}`) in a `text`, `textarea`, `richText` or `json` field, then ask for it with `?interpolate=true`, `interpolate: true` on the SDK and server client, or `interpolateTemplate()` in your own code. `currency`, `lowercase` and `default` filters are supported. Stored content is unchanged, and a reader only sees values from globals they may read. (`@dyrected/core`, `@dyrected/nuxt`, `@dyrected/sdk`)
+
+- `create` no longer returns the internal `created_at` and `updated_at` columns alongside `createdAt` and `updatedAt`. This showed up in the document returned by a Trash restore. (`@dyrected/db-postgres`)
+
+---
+
+## v2.34.2
+
+- Guard `normalizeOptions` with `Array.isArray(options)` so select/radio/multi-select fields do not throw `e.map is not a function` if a schema returns a non-array `options` value. (`@dyrected/admin`)
+
+- Add optional `runWhen` precondition (`{ collection, where? }`) on `TaskConfig` and check it before claiming locks or invoking handlers on scheduled runs (`reason: "idle"`), so both self-hosted runners and Cloud can skip empty queue sweeps. (`@dyrected/core`)
+
+- Recognize serialized `{ $fn }` function refs on field `options` in `serializeFieldForApi` (emitting `{ _dynamic: true }`) and in `GET /api/dyrected/options/:collection/:field` (invoking via `FunctionRuntime`). (`@dyrected/core`)
+
+---
+
+## v2.34.1
+
+- Show the sidebar logo, logo text, and collapse/expand controls even when `AdminUI` is rendered with `isEmbedded`. (`@dyrected/admin`)
+
+- Hide the sidebar collection project/site pill when it matches the currently active `siteId` (prevents showing the project ID next to every collection in single-project and Cloud admins).
+  - @dyrected/core@2.34.1
+  - @dyrected/sdk@2.34.1 (`@dyrected/admin`)
+
+- `dyrected deploy`, `secrets` and `sync:schema` now say so when `DYRECTED_URL` (or `--url`) points at a project address such as `https://acme.dyrected.app` instead of the Cloud API, instead of failing with a bare "Not found". The message names the environment variable the URL came from.
+  - @dyrected/core@2.34.1
+  - @dyrected/sdk@2.34.1 (`dyrected`)
+
+- @dyrected/core@2.34.1
+
+- @dyrected/react@2.34.1 (`@dyrected/next`)
+
+- @dyrected/sdk@2.34.1 (`@dyrected/next`)
+
+---
+
+## v2.34.0
+
+- Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults. (`@dyrected/core`)
+
+---
+
+## v2.33.1
+
+- Support plugin `overrides` on `admin.navigation` pages (for repositioning, relabeling, renaming, or gating plugin nav items), forward `options.access` to the `form-builder-center` admin page, widen custom admin pages to reduce unused horizontal margins (with `layout: "full"` padding support when chrome is visible), fix JEXL `&&`/`||` precedence in `form-builder_submissions` read access so signed-in staff can list submissions, and polish the Form Builder admin UI with field-type icons, quiet icon action buttons, WYSIWYG-lite field previews, a single-row studio toolbar with `Cmd/Ctrl+S` and toast notifications, a right-panel `Field | Form` tab switch, Google Forms-style inline dropdown choice editing with drag reorder and optional custom stored values, inline question editing on the selected card, and undo on field delete. (`@dyrected/admin`, `@dyrected/core`)
+
+- Export pure plugin authoring helpers (`defineEndpoint`, `hmacSignature`, `stripeSignature`, `sharedSecret`, `customVerifier`, `secretRef`, `isSecretRef`, `definePage`, `defineWorkspace`, `defineView`/`defineAction`, and `display*`) from `@dyrected/core/plugins` so plugins using endpoints and secrets can bundle and run in Dyrected Cloud's Node-free isolate, and update `@dyrected/plugin-form-builder`'s `requires.core` to `^2.33.0`. (`@dyrected/core`)
+
+---
+
+## v2.33.0
+
+- Add Server API parity with the REST API (`upload`, `replaceFile`, `folders`, `deleteMany`, `aggregate`, `trash`, `transition`, `workflowHistory`, `audit`, and `bindServerClient`), add the optional `client/` folder to `checkPluginLayout` / `testPluginLayout` so plugins can ship website-side React and Vue code alongside `shared/`, `server/`, and `admin/`, and add `ctx.addBlock(block, { attachTo })` so plugins can automatically attach blocks to page builders (`"*"`, named collections/globals, or `{ collection, field }` / `{ global, field }`). (`@dyrected/core`)
+
+---
+
 ## v2.32.0
 
 - `<DyrectedAdmin>` takes a new `componentSources` prop: a list of `{ url, integrity }` components bundles to load at run time, for hosts that serve several bundles, such as one per installed plugin. Each bundle is checked against its own integrity hash. They merge in order (a later source wins for any key two define), then `componentsUrl`, then `components`, so a project's own bundle overrides a plugin's. A bundle that fails to download or fails its check is skipped and logged, and the others still load. `componentsUrl` works as before. (`@dyrected/admin`)
@@ -2850,6 +2938,8 @@ All notable changes to the Dyrected platform are documented in this file.
 
 - Apps that use the notifications plugin can now pass `dyrected bundle` and deploy to Dyrected Cloud. The plugin loads `nodemailer` by a name held in a variable, so the CLI's bundler no longer pulls it, and Node's `net`, `tls` and `fs`, into the bundle. Sending by SMTP still needs `nodemailer` installed in your app and a runtime that can open TCP connections, so it works self-hosted and not on Cloud. Use Resend or a webhook channel on Cloud. (`@dyrected/plugin-notifications`)
 
+- Read `process.env.VERCEL_ENV` and `process.env.NODE_ENV` with literal keys in `isProduction()` instead of dynamic `process.env?.[name]` indexing so `dyrected deploy` compatibility checks pass on Dyrected Cloud. (`@dyrected/plugin-seo`)
+
 ---
 
 ## v2.0.0
@@ -2858,6 +2948,8 @@ All notable changes to the Dyrected platform are documented in this file.
   - **Storage API Update**: The `buffer` parameter in `StorageAdapter.upload` and `resolve` now expects a `Uint8Array` instead of a Node.js `Buffer`. This ensures better compatibility across different JavaScript environments.
   - **File Prefixing**: Added support for an optional `prefix` parameter in `StorageAdapter.upload` to allow organizing files into subfolders or prefixes (supported by Cloudinary, S3, B2, and Local storage).
   - **Alignment**: Standardized `CloudinaryStorageAdapter`, `LocalStorageAdapter`, `S3StorageAdapter`, and `B2StorageAdapter` to strictly follow the `@dyrected/core` interface.
+
+- Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults. (`@dyrected/plugin-form-builder`, `@dyrected/plugin-seo`)
 
 ---
 
@@ -2932,9 +3024,19 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v1.0.2
+
+- Mark `@dyrected/plugin-form-builder` as `"cloud": "compatible"` and align `dyrected.core` with `^2.33.0` in `package.json`. (`@dyrected/plugin-form-builder`)
+
+---
+
 ## v1.0.1
 
 - Initial public release of the Dyrected CMS ecosystem.
+
+- Support plugin `overrides` on `admin.navigation` pages (for repositioning, relabeling, renaming, or gating plugin nav items), forward `options.access` to the `form-builder-center` admin page, widen custom admin pages to reduce unused horizontal margins (with `layout: "full"` padding support when chrome is visible), fix JEXL `&&`/`||` precedence in `form-builder_submissions` read access so signed-in staff can list submissions, and polish the Form Builder admin UI with field-type icons, quiet icon action buttons, WYSIWYG-lite field previews, a single-row studio toolbar with `Cmd/Ctrl+S` and toast notifications, a right-panel `Field | Form` tab switch, Google Forms-style inline dropdown choice editing with drag reorder and optional custom stored values, inline question editing on the selected card, and undo on field delete. (`@dyrected/plugin-form-builder`)
+
+- Export pure plugin authoring helpers (`defineEndpoint`, `hmacSignature`, `stripeSignature`, `sharedSecret`, `customVerifier`, `secretRef`, `isSecretRef`, `definePage`, `defineWorkspace`, `defineView`/`defineAction`, and `display*`) from `@dyrected/core/plugins` so plugins using endpoints and secrets can bundle and run in Dyrected Cloud's Node-free isolate, and update `@dyrected/plugin-form-builder`'s `requires.core` to `^2.33.0`. (`@dyrected/plugin-form-builder`)
 
 ---
 
@@ -2960,6 +3062,8 @@ All notable changes to the Dyrected platform are documented in this file.
   - If you have custom integrations targeting internal endpoints, ensure your base URL paths are updated to reflect the removal of the mandatory `/api` prefix.
   - If upgrading an existing installation, migrate your administrative users from the `users` collection to the new `__admins` collection.
 
+- Add `@dyrected/plugin-form-builder` with a drag-and-drop visual form builder, submissions inbox with formula-safe CSV export, 8 field types (text, email, phone, date, dropdown, checkbox, file upload to media, and hidden), pluggable captcha providers (`turnstile`, `recaptcha`, `hcaptcha`, `customCaptcha`), honeypot and per-visitor rate limiting, `onSubmit` callback, notifications rule compatibility, website-side `FormBlock` components for React and Vue 3, and HMAC-signing proxy helpers for Next.js and Nuxt. (`@dyrected/plugin-form-builder`)
+
 - Add `@dyrected/plugin-notifications`, the first Dyrected plugin. Rules send email (Resend), WhatsApp (Cloud API), Slack (incoming webhook), Telegram (bot) and signed webhook messages when content is created, updated or deleted. Write the rules in the admin or in a `notify` option, with `{{ doc.field }}` templates and an optional condition. Messages go through an outbox, a scheduled task sends them with retries and backoff, and one Notifications page shows the delivery log, the rules and the channels. Channels can be set up in the admin too, with secrets encrypted by an `encryptionKey` and never sent back to the browser.
 
   Each channel can be named, and a type can be set more than once, for example one webhook for orders and one for support. A rule picks a channel with `destination`, the Channels tab lists channels set in code by name, and a Developer guide tab explains the plugin with the app's own collections and channels (turn it off with `developerGuide: false`).
@@ -2975,6 +3079,12 @@ All notable changes to the Dyrected platform are documented in this file.
   The source is now split into `shared`, `server` and `admin` folders, with one file per channel and one folder per admin tab, and its tests check the folder rules with `testPluginLayout`. Nothing changes for apps.
 
   The Notifications page now loads in Nuxt: its admin code no longer imports the Node-only main entry of `@dyrected/core`. The "something changes" recipe opens on a collection that has a field to watch, and an email preview shows while the address is still empty. (`@dyrected/plugin-notifications`)
+
+---
+
+## v0.7.0
+
+- Remove the docs runtime split: the `docsRuntimeManifest` export, `getDocsRuntimeEntry`, the `./docs-runtime-manifest.json` subpath, the `DocsRuntime*` types and the `runtime` / `runtimeNotes` recipe fields are gone. Dyrected now has one documentation set. (`@dyrected/knowledge`)
 
 ---
 
@@ -3431,6 +3541,12 @@ All notable changes to the Dyrected platform are documented in this file.
   skills/dyrected — patch
 
   Restore full SKILL.md with schema migration procedure, access-control principles, intent-to-pattern table, and generated field/recipe inventories. (`@dyrected/knowledge`)
+
+- Add site-wide SEO settings, structured data and alternate languages to the SEO plugin. Editors get an "SEO settings" global for the site name, title template, default description and share image, X account, a "block search engines" switch, robots rules and organisation details, and `loadSeoSettings` passes them to the `createSeo` helpers. `seo.jsonLd`, `seo.jsonLdScript` and `seo.nuxtHead` write JSON-LD for the organisation, website, pages, articles and breadcrumbs. `i18n` links the language versions of a page with `hreflang` in the page, in `findTranslations` and in the sitemap, and adds language and translation key fields. `loadSeoSettings`, `findTranslations` and `sitemapEntries` are now also exported from the browser-safe `/meta` entry. (`@dyrected/plugin-seo`)
+
+- Add `@dyrected/plugin-seo`: SEO and social fields for your collections, a live Google and social preview in the editor, `resolveSeo` with Next.js and Nuxt metadata adapters, and sitemap and robots.txt helpers. (`@dyrected/plugin-seo`)
+
+- Make the SEO plugin safer and shorter to use. `createSeo(options)` binds your settings once, so a page is `seo.next("pages", doc)` or `seo.nuxt("pages", doc)`. Sites that are not in production are marked noindex and blocked in robots.txt by default (the `indexable` option). Next.js titles no longer get a layout template applied twice, a social image that is only an id is ignored with a hint instead of becoming a made-up address, protocol-relative image addresses resolve, the sitemap says why a collection is missing, and `buildRobotsTxt` supports allow rules, crawler groups and `blockAiCrawlers`. (`@dyrected/plugin-seo`)
 
 ---
 

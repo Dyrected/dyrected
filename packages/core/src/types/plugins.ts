@@ -27,7 +27,7 @@ export interface PluginBaseOptions {
    */
   precedence?: PluginPrecedence;
   /**
-   * Change a collection, global or block this plugin adds, keyed by the slug the plugin gives it.
+   * Change a collection, global, block, or navigation page this plugin adds, keyed by the slug the plugin gives it.
    * A key that matches nothing the plugin adds is a config error, so typos do not pass silently.
    *
    * @example
@@ -53,11 +53,48 @@ export interface SecretsProvider {
  * A field describing one plugin option. It is an ordinary {@link Field}, so the same definition
  * can validate the option at load and draw an install form.
  */
+/**
+ * Optional UI rendering hint for a plugin option field so host dashboards
+ * (such as Dyrected Cloud) render specialized pickers instead of guessing by field name.
+ */
+export type PluginOptionUIHint =
+  /** Role/access expression picker with common presets plus a custom expression input. */
+  | "access"
+  /** Collection slug picker populated from the project schema. Combine with `uploadOnly` for media collections. */
+  | "collection"
+  /** Dropdown listing configured project secret names (for options referencing a secret by name). */
+  | "secret-name"
+  /** Secret input with reveal/copy controls and a one-click random key generator. */
+  | "secret-generate";
+
+/**
+ * JSON-serializable filter for `ui: "collection"` plugin option pickers.
+ * Keeps `optionsSchema` portable across Cloud V8 isolates (no functions).
+ */
+export interface PluginCollectionFilter {
+  /** Restrict to upload/media collections (`upload: true`). */
+  upload?: boolean;
+  /** Restrict to authentication collections (`auth: true`). */
+  auth?: boolean;
+  /** Restrict to collections with versions enabled (`versions: true`). */
+  versions?: boolean;
+  /** Restrict to collections with drafts enabled (`drafts: true`). */
+  drafts?: boolean;
+}
+
 export type PluginOptionField = Field extends infer Member
   ? Member extends Field
     ? Omit<Member, "fields"> & {
         /** The value is a secret: UIs mask it and it may be given as a {@link SecretRef}. */
         secret?: boolean;
+        /** Optional rendering hint for dashboards and setup wizards. */
+        ui?: PluginOptionUIHint;
+        /** When `ui` is `"collection"`, restrict which collections appear in the picker. */
+        collectionFilter?: PluginCollectionFilter;
+        /** Helper text shown beneath the option in dashboards and setup wizards. */
+        description?: string;
+        /** Placeholder text shown inside text, number, URL, or secret inputs. */
+        placeholder?: string;
         /** Fields of an `object` option. They can be secrets too. */
         fields?: PluginOptionField[];
         /** An `object` option may also be given as a list of such objects, for example several webhooks. */
@@ -86,6 +123,23 @@ export interface PluginPermissions {
 /** Lifecycle hook names a plugin can append to with `ctx.addHook`. */
 export type PluginHookName = keyof NonNullable<CollectionConfig["hooks"]>;
 
+/**
+ * Where a plugin block should appear in the editor.
+ * - `"*"` attaches to every `type: "blocks"` field across all non-plugin collections and globals.
+ * - `"pages"` attaches to every `type: "blocks"` field on the `pages` collection (or global).
+ * - `{ collection: "pages", field?: "layout" }` attaches to that collection (or specific field).
+ * - `{ global: "homepage", field?: "sections" }` attaches to that global (or specific field).
+ */
+export type BlockAttachTarget =
+  | string
+  | { collection: string; field?: string }
+  | { global: string; field?: string };
+
+export interface AddBlockOptions {
+  /** Automatically attach the block to matching `type: "blocks"` fields so editors can pick it right away. */
+  attachTo?: readonly BlockAttachTarget[];
+}
+
 /** One step of a plugin's transform: takes the config so far and returns a new one. */
 export type PluginOp = (config: DyrectedConfig) => DyrectedConfig;
 
@@ -102,8 +156,11 @@ export interface PluginContext {
   addCollection(collection: CollectionConfig<any>): PluginOp;
   /** Adds a global. Its slug must start `<plugin>_` and must not exist yet. */
   addGlobal(global: GlobalConfig<any>): PluginOp;
-  /** Adds a reusable block. Its slug must start `<plugin>_` and must not exist yet. */
-  addBlock(block: Block): PluginOp;
+  /**
+   * Adds a reusable block. Its slug must start `<plugin>_` and must not exist yet.
+   * Pass `{ attachTo }` to also attach it to `type: "blocks"` fields so editors can pick it right away.
+   */
+  addBlock(block: Block, options?: AddBlockOptions): PluginOp;
   /**
    * Merges fields, hooks, access rules and settings into a collection that already exists.
    * Where the app has set the same value, `precedence` decides. Access rules the app set are kept.

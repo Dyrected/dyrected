@@ -1,3 +1,4 @@
+import { commandKeyFromEnv } from "../utils/cloud-client.js";
 import type { Command } from "commander";
 import type { UserNavigationPreferences } from "@dyrected/core";
 import chalk from "chalk";
@@ -12,7 +13,7 @@ import {
 } from "../utils/nav-serializer.js";
 import { patchConfigNavigation } from "../utils/config-patcher.js";
 
-import { postCloudSchemaSync, sanitizeSchemaForCloudSync } from "./sync-schema.js";
+import { deployProject } from "./deploy.js";
 
 export function registerNav(program: Command) {
   const navCommand = program
@@ -77,7 +78,7 @@ Examples:
             process.env.VITE_DYRECTED_URL ||
             "http://localhost:3000";
 
-          const apiKey = options.apiKey || process.env.DYRECTED_API_KEY;
+          const apiKey = options.apiKey || commandKeyFromEnv();
           const token = options.token || process.env.DYRECTED_TOKEN;
           const scope = options.scope || "global";
           const roleQuery = options.role ? `&role=${encodeURIComponent(options.role)}` : "";
@@ -234,39 +235,20 @@ Examples:
           process.env.NUXT_PUBLIC_DYRECTED_SITE_ID ||
           process.env.NEXT_PUBLIC_DYRECTED_SITE_ID;
 
-        const apiKey = options.apiKey || process.env.DYRECTED_API_KEY;
+        const apiKey = options.apiKey || commandKeyFromEnv();
         const token = options.token || process.env.DYRECTED_TOKEN;
 
         // If targeting Dyrected Cloud (siteId and apiKey available)
         if (siteId && apiKey) {
-          const cloudUrl =
-            options.url ||
-            process.env.DYRECTED_URL ||
-            process.env.NEXT_PUBLIC_DYRECTED_URL ||
-            process.env.NUXT_PUBLIC_DYRECTED_URL ||
-            "https://cloud.dyrected.com";
-
-          console.log(chalk.blue(`Syncing navigation to Dyrected Cloud for project ${siteId}...`));
-
-          const { payload: cloudPayload } = sanitizeSchemaForCloudSync({
-            blocks: config.blocks || [],
-            collections: config.collections || [],
-            globals: config.globals || [],
-            accessPolicies: config.accessPolicies || {},
-            admin: config.admin || {},
-          });
-
-          const response = await postCloudSchemaSync({
-            apiUrl: cloudUrl,
-            projectId: siteId,
+          // Cloud reads code-defined navigation from the deployed config.
+          console.log(chalk.blue(`Deploying navigation to Dyrected Cloud project ${siteId}...`));
+          await deployProject({
             apiKey,
-            payload: cloudPayload,
+            projectId: siteId,
+            url: options.url,
+            envPath: options.envPath,
+            config: options.config,
           });
-
-          if (!response.ok) {
-            const error = await response.json().catch(() => ({ message: response.statusText }));
-            throw new Error(`Cloud sync failed: ${error.message || response.statusText}`);
-          }
 
           console.log(chalk.green(`✔  Navigation successfully pushed to Dyrected Cloud for project ${siteId}`));
           return;

@@ -8,7 +8,7 @@ import type { PathSegment } from "./nested-editor-context"
  * Accepts either a shorthand string array or the full object form.
  */
 export function normalizeOptions(options: string[] | { label: string; value: string }[] | undefined): { label: string; value: string }[] {
-  if (!options) return []
+  if (!Array.isArray(options)) return []
   return options.map(opt => typeof opt === "string" ? { label: opt, value: opt } : opt)
 }
 

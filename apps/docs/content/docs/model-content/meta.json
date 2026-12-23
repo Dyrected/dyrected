@@ -1,6 +1,5 @@
 {
   "title": "Model Content",
-  "runtimeDefault": "shared",
   "pages": [
     "concepts",
     "configuration",

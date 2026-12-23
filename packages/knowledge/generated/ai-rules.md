@@ -675,8 +675,9 @@ Grant the smallest permissions required by the approved editing plan.
   existing behaviour.
 - Keep auth-generated fields out of `auth: true` collection definitions.
 - Use server hooks for correctness; Admin hooks are an optional feedback layer.
-- Use serializable declarative conditions, hooks, and access values when the
-  schema must synchronize to Dyrected Cloud.
+- Dyrected Cloud gets the schema and its server functions from
+  `npx dyrected deploy`. Run `npx dyrected bundle --check` to find code that
+  cannot run there.
 
 ## Type Synchronization Workflow
 
@@ -687,7 +688,7 @@ npx dyrected generate:types
 ```
 
 - `npx dyrected generate:types` outputs `dyrected-types.ts` into your application source directory.
-- `npx dyrected sync:schema` also auto-runs type generation upon successful synchronization.
+- Deploying does not generate types, so run this as well before you deploy.
 - **Always import generated interfaces** into seed scripts, page components, and block definitions to catch schema mismatches (such as array shape errors) at compile time before committing code.
 
 ## Schema and Seed Safety
@@ -1114,7 +1115,7 @@ For every connected area, prove:
 - [Blocks](https://docs.dyrected.com/docs/model-content/fields/blocks)
 - [Admin](https://docs.dyrected.com/docs/editor-experience/overview)
 - [Preview](https://docs.dyrected.com/docs/editor-experience/preview)
-- [Hooks](https://docs.dyrected.com/docs/model-content/content-rules/hooks)
+- [Hooks](https://docs.dyrected.com/docs/deployment-and-operations/server-runtime/hooks/overview)
 - [Database adapters](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/overview)
 - [Storage adapters](https://docs.dyrected.com/docs/model-content/media/storage-adapters)
 - [SDK](https://docs.dyrected.com/docs/deliver-content/sdk-api/overview)

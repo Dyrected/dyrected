@@ -474,6 +474,57 @@ describe("overrides", () => {
       /already exists/,
     );
   });
+
+  it("changes navigation pages the plugin adds, aligns renamed page slugs, and rejects collisions", () => {
+    const withPage = (options: Record<string, unknown>) =>
+      plugin(
+        "pay",
+        (cfg, ctx) =>
+          ctx.compose(cfg, ctx.addPage({ slug: "pay-hub", label: "Payments", component: "pay.hub" })),
+        options,
+      );
+
+    const config = app([
+      withPage({
+        overrides: {
+          "pay-hub": (nav: any) => ({
+            ...nav,
+            slug: "billing-hub",
+            label: "Billing",
+            group: "Finance",
+            after: "orders",
+            order: 5,
+            access: ["admin"],
+          }),
+        },
+      }),
+    ]);
+    const nav = config.admin?.navigation?.find((item: any) => item.slug === "billing-hub") as any;
+    expect(nav).toMatchObject({
+      slug: "billing-hub",
+      label: "Billing",
+      group: "Finance",
+      after: "orders",
+      order: 5,
+      access: ["admin"],
+    });
+    expect(nav.page.slug).toBe("billing-hub");
+
+    expect(() =>
+      applyPlugins({
+        collections: [],
+        globals: [],
+        admin: { navigation: [{ slug: "existing-page", label: "Existing" }] },
+        plugins: [
+          withPage({
+            overrides: {
+              "pay-hub": (navItem: any) => ({ ...navItem, slug: "existing-page" }),
+            },
+          }),
+        ],
+      }),
+    ).toThrow(/already exists/);
+  });
 });
 
 describe("requirements", () => {
@@ -548,5 +599,96 @@ describe("options and secrets", () => {
     await expect(resolve(secretRef("KEY"))).rejects.toThrow(/config\.secrets/);
     later.secrets = { resolve: () => "set-by-host" };
     await expect(resolve(secretRef("KEY"))).resolves.toBe("set-by-host");
+  });
+});
+
+describe("block attachment (ctx.addBlock attachTo)", () => {
+  const heroBlock = { slug: "hero", fields: [{ name: "heading", type: "text" as const }] };
+  const hubspotBlock = { slug: "hubspot_form", labels: { singular: "HubSpot Form", plural: "HubSpot Forms" }, fields: [{ name: "formId", type: "text" as const }] };
+
+  it("attaches to inline blocks and blockReferences across non-plugin collections and globals", () => {
+    const pages = {
+      slug: "pages",
+      fields: [{ name: "layout", type: "blocks" as const, blocks: [heroBlock] }],
+    };
+    const landing = {
+      slug: "landing",
+      fields: [{ type: "row" as const, name: "wrap", fields: [{ name: "sections", type: "blocks" as const, blockReferences: ["hero"] }] }],
+    };
+    const home = {
+      slug: "home",
+      fields: [{ name: "body", type: "blocks" as const, blocks: [heroBlock] }],
+    };
+    const hubspot = plugin("hubspot", (cfg, ctx) =>
+      ctx.compose(
+        cfg,
+        ctx.addCollection({ slug: "hubspot_logs", fields: [{ name: "layout", type: "blocks", blocks: [] }] }),
+        ctx.addBlock(hubspotBlock, { attachTo: ["*"] }),
+      ),
+    );
+    const config = normalizeConfig(
+      applyPlugins({
+        blocks: [heroBlock],
+        collections: [pages, landing],
+        globals: [home],
+        plugins: [hubspot],
+      }) as any,
+    );
+    const pagesLayout = collection(config, "pages").fields.find((f: any) => f.name === "layout");
+    expect(pagesLayout.blocks.map((b: any) => b.slug)).toEqual(["hero", "hubspot_form"]);
+    const landingSections = collection(config, "landing").fields[0].fields[0];
+    expect(landingSections.blockReferences).toEqual(["hero", "hubspot_form"]);
+    expect(landingSections.blocks.map((b: any) => b.slug)).toEqual(["hero", "hubspot_form"]);
+    const homeBody = config.globals.find((g) => g.slug === "home")!.fields[0] as any;
+    expect(homeBody.blocks.map((b: any) => b.slug)).toEqual(["hero", "hubspot_form"]);
+    // Plugin-owned collection is skipped by "*"
+    expect(collection(config, "hubspot_logs").fields[0].blocks).toEqual([]);
+    expect(messages(config)).toEqual([]);
+  });
+
+  it("succeeds with attachTo: ['*'] when no blocks fields exist", () => {
+    const hubspot = plugin("hubspot", (cfg, ctx) =>
+      ctx.compose(cfg, ctx.addBlock(hubspotBlock, { attachTo: ["*"] })),
+    );
+    const config = app([hubspot]);
+    expect(config.blocks?.map((b) => b.slug)).toEqual(["hubspot_form"]);
+  });
+
+  it("attaches to targeted collection/field and global/field", () => {
+    const pages = {
+      slug: "pages",
+      fields: [
+        { name: "layout", type: "blocks" as const, blocks: [heroBlock] },
+        { name: "sidebar", type: "blocks" as const, blocks: [heroBlock] },
+      ],
+    };
+    const home = { slug: "home", fields: [{ name: "sections", type: "blocks" as const, blocks: [heroBlock] }] };
+    const hubspot = plugin("hubspot", (cfg, ctx) =>
+      ctx.compose(
+        cfg,
+        ctx.addBlock(hubspotBlock, {
+          attachTo: [
+            { collection: "pages", field: "layout" },
+            { global: "home", field: "sections" },
+          ],
+        }),
+      ),
+    );
+    const config = applyPlugins({ collections: [pages], globals: [home], plugins: [hubspot] });
+    expect(field(config, "pages", "layout").blocks.map((b: any) => b.slug)).toEqual(["hero", "hubspot_form"]);
+    expect(field(config, "pages", "sidebar").blocks.map((b: any) => b.slug)).toEqual(["hero"]);
+    expect((config.globals[0]!.fields[0] as any).blocks.map((b: any) => b.slug)).toEqual(["hero", "hubspot_form"]);
+  });
+
+  it("reports clear errors for missing collections or non-blocks fields", () => {
+    const missing = plugin("hubspot", (cfg, ctx) =>
+      ctx.compose(cfg, ctx.addBlock(hubspotBlock, { attachTo: [{ collection: "nope", field: "layout" }] })),
+    );
+    expect(() => app([missing])).toThrow(/collection "nope" not found/);
+
+    const wrongType = plugin("hubspot", (cfg, ctx) =>
+      ctx.compose(cfg, ctx.addBlock(hubspotBlock, { attachTo: [{ collection: "orders", field: "total" }] })),
+    );
+    expect(() => app([wrongType])).toThrow(/is not a "blocks" field/);
   });
 });

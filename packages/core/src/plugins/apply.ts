@@ -220,6 +220,40 @@ function applyOverrides(
     });
     result = { ...result, [list]: next };
   }
+
+  const navSlug = (item: any): string | undefined =>
+    item?.slug ?? (typeof item?.page === "object" ? item.page?.slug : undefined);
+  const beforeNav = new Set((input.admin?.navigation ?? []).map(navSlug).filter(Boolean));
+  const navItems = (result.admin?.navigation ?? []) as Array<Record<string, any>>;
+  let navChanged = false;
+  const nextNav = navItems.map((item) => {
+    const slug = navSlug(item);
+    const override = slug ? overrides[slug] : undefined;
+    if (!slug || beforeNav.has(slug) || !override) return item;
+    unused.delete(slug);
+    navChanged = true;
+    const updated = override(item) as Record<string, any>;
+    if (
+      updated?.slug &&
+      updated.slug !== slug &&
+      typeof updated.page === "object" &&
+      updated.page !== null &&
+      updated.page.slug === slug
+    ) {
+      return { ...updated, page: { ...updated.page, slug: updated.slug } };
+    }
+    return updated;
+  });
+  if (navChanged) {
+    const slugs = nextNav.map(navSlug);
+    slugs.forEach((slug, index) => {
+      if (slug && slugs.indexOf(slug) !== index) {
+        error(`admin.navigation.${slug}`, `An override renamed an item to "${slug}", which already exists.`);
+      }
+    });
+    result = { ...result, admin: { ...result.admin, navigation: nextNav } };
+  }
+
   for (const slug of unused) {
     error(`overrides.${slug}`, `\`overrides.${slug}\` matches nothing that plugin "${plugin.name}" adds.`);
   }

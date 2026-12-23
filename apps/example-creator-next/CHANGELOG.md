@@ -1,5 +1,133 @@
 # example-creator-next
 
+## 0.1.76
+
+### Patch Changes
+
+- Updated dependencies [17f58ba]
+- Updated dependencies [fc737b4]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+  - @dyrected/sdk@2.35.0
+  - @dyrected/db-postgres@2.35.0
+  - @dyrected/next@2.35.0
+  - @dyrected/plugin-form-builder@3.0.0
+  - @dyrected/plugin-notifications@7.0.0
+  - @dyrected/plugin-seo@3.0.0
+  - @dyrected/react@2.35.0
+  - @dyrected/storage-cloudinary@2.35.0
+  - @dyrected/admin@2.35.0
+
+## 0.1.75
+
+### Patch Changes
+
+- Updated dependencies [7ac003c]
+- Updated dependencies [8d97403]
+- Updated dependencies [8d97403]
+- Updated dependencies [7ac003c]
+  - @dyrected/core@2.34.2
+  - @dyrected/admin@2.34.2
+  - @dyrected/plugin-notifications@6.0.1
+  - @dyrected/db-postgres@2.34.2
+  - @dyrected/next@2.34.2
+  - @dyrected/plugin-form-builder@2.0.0
+  - @dyrected/plugin-seo@2.0.1
+  - @dyrected/react@2.34.2
+  - @dyrected/sdk@2.34.2
+  - @dyrected/storage-cloudinary@2.34.2
+
+## 0.1.74
+
+### Patch Changes
+
+- Updated dependencies [0a2093d]
+  - @dyrected/plugin-seo@2.0.1
+
+## 0.1.73
+
+### Patch Changes
+
+- Updated dependencies [e0f5937]
+- Updated dependencies [eafb92a]
+  - @dyrected/admin@2.34.1
+  - @dyrected/react@2.34.1
+  - @dyrected/next@2.34.1
+  - @dyrected/plugin-form-builder@2.0.0
+  - @dyrected/plugin-notifications@6.0.0
+  - @dyrected/plugin-seo@2.0.0
+  - @dyrected/core@2.34.1
+  - @dyrected/db-postgres@2.34.1
+  - @dyrected/sdk@2.34.1
+  - @dyrected/storage-cloudinary@2.34.1
+
+## 0.1.72
+
+### Patch Changes
+
+- Updated dependencies [ccdc632]
+- Updated dependencies [f6b208f]
+  - @dyrected/plugin-notifications@6.0.0
+  - @dyrected/core@2.34.0
+  - @dyrected/plugin-seo@2.0.0
+  - @dyrected/plugin-form-builder@2.0.0
+  - @dyrected/db-postgres@2.34.0
+  - @dyrected/next@2.34.0
+  - @dyrected/react@2.34.0
+  - @dyrected/sdk@2.34.0
+  - @dyrected/storage-cloudinary@2.34.0
+  - @dyrected/admin@2.34.0
+
+## 0.1.71
+
+### Patch Changes
+
+- Updated dependencies [84dc54c]
+  - @dyrected/plugin-form-builder@1.0.2
+
+## 0.1.70
+
+### Patch Changes
+
+- Updated dependencies [0cddbaa]
+- Updated dependencies [da5bcf0]
+  - @dyrected/admin@2.33.1
+  - @dyrected/core@2.33.1
+  - @dyrected/plugin-form-builder@1.0.1
+  - @dyrected/react@2.33.1
+  - @dyrected/db-postgres@2.33.1
+  - @dyrected/next@2.33.1
+  - @dyrected/plugin-notifications@5.0.0
+  - @dyrected/plugin-seo@1.0.0
+  - @dyrected/sdk@2.33.1
+  - @dyrected/storage-cloudinary@2.33.1
+
+## 0.1.69
+
+### Patch Changes
+
+- Updated dependencies [65919b0]
+- Updated dependencies [b78e3b3]
+  - @dyrected/core@2.33.0
+  - @dyrected/plugin-form-builder@1.0.0
+  - @dyrected/db-postgres@2.33.0
+  - @dyrected/next@2.33.0
+  - @dyrected/plugin-notifications@5.0.0
+  - @dyrected/plugin-seo@1.0.0
+  - @dyrected/react@2.33.0
+  - @dyrected/sdk@2.33.0
+  - @dyrected/storage-cloudinary@2.33.0
+  - @dyrected/admin@2.33.0
+
+## 0.1.68
+
+### Patch Changes
+
+- Updated dependencies [bb0e3ff]
+- Updated dependencies [c844819]
+- Updated dependencies [5753b35]
+  - @dyrected/plugin-seo@0.2.0
+
 ## 0.1.67
 
 ### Patch Changes

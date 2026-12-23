@@ -1,6 +1,5 @@
 {
   "title": "Recipe Library",
-  "runtimeDefault": "shared",
   "pages": [
     "---Content modeling---",
     "category-taxonomy",

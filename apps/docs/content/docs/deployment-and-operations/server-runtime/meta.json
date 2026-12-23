@@ -1,6 +1,5 @@
 {
-  "title": "Server Runtime",
-  "runtimeDefault": "self-hosted",
+  "title": "Hooks and Tasks",
   "pages": [
     "hooks",
     "tasks"

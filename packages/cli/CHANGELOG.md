@@ -1,5 +1,74 @@
 # dyrected
 
+## 2.35.0
+
+### Minor Changes
+
+- cf3f04b: `dyrected deploy` is now the only way the CLI writes a Dyrected Cloud project's schema.
+
+  - `sync:schema` is deprecated and runs `dyrected deploy`. Its flags still work. Unlike before, it uploads your
+    functions too, and it fails on a config that cannot run in Cloud instead of stripping the unsupported parts.
+  - `nav push` deploys your config when it targets Cloud.
+  - `init` wires `dyrected:deploy` and a `postbuild` step for Cloud projects, replacing the older sync scripts.
+  - `dyrected deploy` accepts `--skip-on-error` for build hooks. With it, Vercel and Netlify preview builds deploy
+    nothing, so a branch cannot replace the live project. This applies to `sync:schema --skip-on-error` too.
+  - The bundle manifest records the `@dyrected/core` version that produced it.
+
+### Patch Changes
+
+- 17f58ba: Bundling no longer drops fields, blocks or actions that a config uses in more than one place. Reusing the same object
+  was mistaken for a cycle, so every use after the first became empty in the deployed schema, along with its functions.
+  Redeploy to restore them.
+- cb506b8: `deploy`, `secrets`, `sync:schema` and `nav push` now read the project's secret key from `DYRECTED_SECRET_KEY`, falling back to `DYRECTED_API_KEY`. `init` adds the variable to Cloud projects, and the CLI warns when the key it used was rotated and is about to stop working.
+- Updated dependencies [17f58ba]
+- Updated dependencies [250a5da]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+  - @dyrected/knowledge@0.7.0
+  - @dyrected/sdk@2.35.0
+
+## 2.34.2
+
+### Patch Changes
+
+- Updated dependencies [7ac003c]
+- Updated dependencies [8d97403]
+  - @dyrected/core@2.34.2
+  - @dyrected/sdk@2.34.2
+
+## 2.34.1
+
+### Patch Changes
+
+- 2969292: `dyrected deploy`, `secrets` and `sync:schema` now say so when `DYRECTED_URL` (or `--url`) points at a project address such as `https://acme.dyrected.app` instead of the Cloud API, instead of failing with a bare "Not found". The message names the environment variable the URL came from.
+  - @dyrected/core@2.34.1
+  - @dyrected/sdk@2.34.1
+
+## 2.34.0
+
+### Patch Changes
+
+- Updated dependencies [f6b208f]
+  - @dyrected/core@2.34.0
+  - @dyrected/sdk@2.34.0
+
+## 2.33.1
+
+### Patch Changes
+
+- Updated dependencies [0cddbaa]
+- Updated dependencies [da5bcf0]
+  - @dyrected/core@2.33.1
+  - @dyrected/sdk@2.33.1
+
+## 2.33.0
+
+### Patch Changes
+
+- Updated dependencies [65919b0]
+  - @dyrected/core@2.33.0
+  - @dyrected/sdk@2.33.0
+
 ## 2.32.0
 
 ### Patch Changes

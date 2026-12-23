@@ -34,7 +34,6 @@ export const Authors = defineCollection({
     displaySection(
       "Published Articles",
       [
-        displayField("blogPosts", { span: 12 }),
         displayRepeat(
           "blogPosts",
           [
@@ -54,12 +53,6 @@ export const Authors = defineCollection({
     ),
   ],
   fields: [
-    {
-      name: "blogPosts",
-      type: "join",
-      collection: "blog",
-      on: "author",
-    },
     { name: "name", type: "text", required: true },
     {
       name: "email",

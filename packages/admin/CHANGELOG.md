@@ -1,5 +1,61 @@
 # @dyrected/admin
 
+## 2.35.0
+
+### Patch Changes
+
+- Updated dependencies [17f58ba]
+- Updated dependencies [250a5da]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+  - @dyrected/knowledge@0.7.0
+  - @dyrected/sdk@2.35.0
+
+## 2.34.2
+
+### Patch Changes
+
+- 8d97403: Guard `normalizeOptions` with `Array.isArray(options)` so select/radio/multi-select fields do not throw `e.map is not a function` if a schema returns a non-array `options` value.
+- Updated dependencies [7ac003c]
+- Updated dependencies [8d97403]
+  - @dyrected/core@2.34.2
+  - @dyrected/sdk@2.34.2
+
+## 2.34.1
+
+### Patch Changes
+
+- e0f5937: Show the sidebar logo, logo text, and collapse/expand controls even when `AdminUI` is rendered with `isEmbedded`.
+- eafb92a: Hide the sidebar collection project/site pill when it matches the currently active `siteId` (prevents showing the project ID next to every collection in single-project and Cloud admins).
+  - @dyrected/core@2.34.1
+  - @dyrected/sdk@2.34.1
+
+## 2.34.0
+
+### Patch Changes
+
+- Updated dependencies [f6b208f]
+  - @dyrected/core@2.34.0
+  - @dyrected/sdk@2.34.0
+
+## 2.33.1
+
+### Patch Changes
+
+- 0cddbaa: Support plugin `overrides` on `admin.navigation` pages (for repositioning, relabeling, renaming, or gating plugin nav items), forward `options.access` to the `form-builder-center` admin page, widen custom admin pages to reduce unused horizontal margins (with `layout: "full"` padding support when chrome is visible), fix JEXL `&&`/`||` precedence in `form-builder_submissions` read access so signed-in staff can list submissions, and polish the Form Builder admin UI with field-type icons, quiet icon action buttons, WYSIWYG-lite field previews, a single-row studio toolbar with `Cmd/Ctrl+S` and toast notifications, a right-panel `Field | Form` tab switch, Google Forms-style inline dropdown choice editing with drag reorder and optional custom stored values, inline question editing on the selected card, and undo on field delete.
+- Updated dependencies [0cddbaa]
+- Updated dependencies [da5bcf0]
+  - @dyrected/core@2.33.1
+  - @dyrected/sdk@2.33.1
+
+## 2.33.0
+
+### Patch Changes
+
+- Updated dependencies [65919b0]
+  - @dyrected/core@2.33.0
+  - @dyrected/sdk@2.33.0
+
 ## 2.32.0
 
 ### Minor Changes

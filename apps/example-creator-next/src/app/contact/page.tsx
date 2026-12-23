@@ -1,36 +1,47 @@
 "use client";
 
-import { useState } from "react";
-import { Send, CheckCircle2, Mail, Globe, Brain } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Mail, Globe, Brain } from "lucide-react";
+import { FormBlock, loadForm, type PublicForm } from "@dyrected/plugin-form-builder/react";
+import { creatorFormClassNames } from "@/components/PageBlocks";
 import contactContent from "./contact-content.json";
 
+const fallbackContactForm: PublicForm = {
+  slug: "contact-us",
+  name: "Contact us",
+  submitLabel: "Broadcast Signal",
+  successMessage: contactContent.success.description,
+  fields: [
+    { name: "fullName", label: "Identifier (Name)", type: "text", required: true, placeholder: "Present Self Name" },
+    { name: "email", label: "Notification Coordinates (Email)", type: "email", required: true, placeholder: "present.you@example.com" },
+    {
+      name: "subject",
+      label: "Transmission Target (Subject)",
+      type: "select",
+      required: true,
+      options: contactContent.subjectOptions.map((option) => ({ label: option, value: option })),
+    },
+    { name: "message", label: "Signal Payload (Message)", type: "text", multiline: true, required: true, placeholder: "Write your signal message here..." },
+  ],
+};
+
 export default function Contact() {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [subject, setSubject] = useState(contactContent.subjectOptions[0]);
-  const [message, setMessage] = useState("");
-  
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState("");
+  const [form, setForm] = useState<PublicForm>(fallbackContactForm);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name || !email || !message) {
-      setError("Please fill out all transmission fields.");
-      return;
-    }
-    if (!/\S+@\S+\.\S+/.test(email)) {
-      setError("Your email address is invalid in this sector.");
-      return;
-    }
-    setError("");
-    setSent(true);
-
-    // Reset fields
-    setName("");
-    setEmail("");
-    setMessage("");
-  };
+  useEffect(() => {
+    let cancelled = false;
+    loadForm("contact-us", { apiBase: "/dyrected" }).then(
+      (loaded) => {
+        if (!cancelled && loaded) setForm(loaded);
+      },
+      () => {
+        // Keep the fallback definition when the API is not seeded yet.
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="flex-1 w-full bg-background pb-16">
@@ -65,7 +76,6 @@ export default function Contact() {
               </div>
 
               <div className="space-y-4">
-                {/* Channel 1 */}
                 <div className="flex items-start gap-4 bg-white/5 border border-white/5 rounded-2xl p-4">
                   <div className="h-10 w-10 flex items-center justify-center rounded-xl bg-primary/20 border border-primary/30 text-primary shrink-0">
                     <Mail className="h-5 w-5" />
@@ -76,7 +86,6 @@ export default function Contact() {
                   </div>
                 </div>
 
-                {/* Channel 2 */}
                 <div className="flex items-start gap-4 bg-white/5 border border-white/5 rounded-2xl p-4">
                   <div className="h-10 w-10 flex items-center justify-center rounded-xl bg-secondary/20 border border-secondary/30 text-secondary shrink-0">
                     <Globe className="h-5 w-5" />
@@ -87,7 +96,6 @@ export default function Contact() {
                   </div>
                 </div>
 
-                {/* Channel 3 */}
                 <div className="flex items-start gap-4 bg-white/5 border border-white/5 rounded-2xl p-4">
                   <div className="h-10 w-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white shrink-0">
                     <Brain className="h-5 w-5 animate-pulse" />
@@ -102,97 +110,13 @@ export default function Contact() {
               </div>
             </div>
 
-            {/* Form Panel */}
+            {/* Form Panel powered by @dyrected/plugin-form-builder */}
             <div className="md:col-span-7">
-              {sent ? (
-                <div className="glass-panel border-white/5 rounded-3xl p-8 text-center space-y-6">
-                  <div className="h-12 w-12 flex items-center justify-center rounded-2xl bg-secondary/20 border border-secondary/30 text-secondary mx-auto">
-                    <CheckCircle2 className="h-6 w-6" />
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className="font-heading text-2xl font-extrabold text-white">{contactContent.success.title}</h3>
-                    <p className="text-sm text-muted-foreground leading-relaxed max-w-sm mx-auto">
-                      {contactContent.success.description}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setSent(false)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-6 py-2.5 text-xs font-semibold text-white bg-white/5 hover:bg-white/10"
-                  >
-                    <span>{contactContent.success.actionLabel}</span>
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={handleSubmit} className="glass-panel border-white/5 rounded-3xl p-6 sm:p-8 space-y-5">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest block">
-                        Identifier (Name)
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Present Self Name"
-                        className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-sm text-white focus:border-primary focus:outline-none"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest block">
-                        Notification Coordinates (Email)
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="present.you@example.com"
-                        className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-sm text-white focus:border-primary focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest block">
-                      Transmission Target (Subject)
-                    </label>
-                    <select
-                      value={subject}
-                      onChange={(e) => setSubject(e.target.value)}
-                      className="w-full rounded-xl bg-[#11111c] border border-white/10 px-4 py-2.5 text-sm text-white focus:border-primary focus:outline-none"
-                    >
-                      {contactContent.subjectOptions.map((option) => (
-                        <option key={option}>{option}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest block">
-                      Signal Payload (Message)
-                    </label>
-                    <textarea
-                      required
-                      rows={5}
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                      placeholder="Write your signal message here..."
-                      className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-sm text-white focus:border-primary focus:outline-none"
-                    />
-                  </div>
-
-                  {error && <p className="text-xs font-semibold text-accent">{error}</p>}
-
-                  <button
-                    type="submit"
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-white hover:scale-102 transition-all shadow-lg"
-                  >
-                    <Send className="h-4 w-4" />
-                    <span>Broadcast Signal</span>
-                  </button>
-                </form>
-              )}
+              <FormBlock
+                form={form}
+                submitUrl="/api/forms/submit"
+                classNames={creatorFormClassNames}
+              />
             </div>
           </div>
         </div>

@@ -6,6 +6,94 @@ runtime: shared
 
 Release notes and version history across all Dyrected packages.
 
+## v6.0.1
+
+- Deliver queued notifications immediately after a rule matches in `afterChange` / `afterDelete`, and slow the `notifications:deliver` retry sweep cron from every minute (`* * * * *`) to every 15 minutes (`*/15 * * * *`) — cutting idle runs by 15× for both self-hosted and Cloud projects. (`@dyrected/plugin-notifications`)
+
+---
+
+## v6.0.0
+
+- Add AWS SES (v2 REST API signed with Web Crypto SigV4) and Seamailer transactional REST email providers, plus a `provider` dropdown in `optionsSchema` (`resend`, `seamailer`, `ses`, `smtp`). Both new providers use pure `fetch` with zero Node-only dependencies so they run inside Dyrected Cloud V8 isolates. (`@dyrected/plugin-notifications`)
+
+- Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults. (`@dyrected/plugin-notifications`)
+
+---
+
+## v2.35.0
+
+- `dyrected deploy` is now the only way the CLI writes a Dyrected Cloud project's schema.
+
+  - `sync:schema` is deprecated and runs `dyrected deploy`. Its flags still work. Unlike before, it uploads your
+    functions too, and it fails on a config that cannot run in Cloud instead of stripping the unsupported parts.
+  - `nav push` deploys your config when it targets Cloud.
+  - `init` wires `dyrected:deploy` and a `postbuild` step for Cloud projects, replacing the older sync scripts.
+  - `dyrected deploy` accepts `--skip-on-error` for build hooks. With it, Vercel and Netlify preview builds deploy
+    nothing, so a branch cannot replace the live project. This applies to `sync:schema --skip-on-error` too.
+  - The bundle manifest records the `@dyrected/core` version that produced it. (`dyrected`)
+
+- Bundling no longer drops fields, blocks or actions that a config uses in more than one place. Reusing the same object
+  was mistaken for a cycle, so every use after the first became empty in the deployed schema, along with its functions.
+  Redeploy to restore them. (`dyrected`, `@dyrected/core`)
+
+- `deploy`, `secrets`, `sync:schema` and `nav push` now read the project's secret key from `DYRECTED_SECRET_KEY`, falling back to `DYRECTED_API_KEY`. `init` adds the variable to Cloud projects, and the CLI warns when the key it used was rotated and is about to stop working. (`dyrected`)
+
+- Global variable placeholders can now be resolved when content is read. Write `{{ globals.pricing.pro }}` (or `{{ pricing.pro }}`) in a `text`, `textarea`, `richText` or `json` field, then ask for it with `?interpolate=true`, `interpolate: true` on the SDK and server client, or `interpolateTemplate()` in your own code. `currency`, `lowercase` and `default` filters are supported. Stored content is unchanged, and a reader only sees values from globals they may read. (`@dyrected/core`, `@dyrected/nuxt`, `@dyrected/sdk`)
+
+- `create` no longer returns the internal `created_at` and `updated_at` columns alongside `createdAt` and `updatedAt`. This showed up in the document returned by a Trash restore. (`@dyrected/db-postgres`)
+
+---
+
+## v2.34.2
+
+- Guard `normalizeOptions` with `Array.isArray(options)` so select/radio/multi-select fields do not throw `e.map is not a function` if a schema returns a non-array `options` value. (`@dyrected/admin`)
+
+- Add optional `runWhen` precondition (`{ collection, where? }`) on `TaskConfig` and check it before claiming locks or invoking handlers on scheduled runs (`reason: "idle"`), so both self-hosted runners and Cloud can skip empty queue sweeps. (`@dyrected/core`)
+
+- Recognize serialized `{ $fn }` function refs on field `options` in `serializeFieldForApi` (emitting `{ _dynamic: true }`) and in `GET /api/dyrected/options/:collection/:field` (invoking via `FunctionRuntime`). (`@dyrected/core`)
+
+---
+
+## v2.34.1
+
+- Show the sidebar logo, logo text, and collapse/expand controls even when `AdminUI` is rendered with `isEmbedded`. (`@dyrected/admin`)
+
+- Hide the sidebar collection project/site pill when it matches the currently active `siteId` (prevents showing the project ID next to every collection in single-project and Cloud admins).
+  - @dyrected/core@2.34.1
+  - @dyrected/sdk@2.34.1 (`@dyrected/admin`)
+
+- `dyrected deploy`, `secrets` and `sync:schema` now say so when `DYRECTED_URL` (or `--url`) points at a project address such as `https://acme.dyrected.app` instead of the Cloud API, instead of failing with a bare "Not found". The message names the environment variable the URL came from.
+  - @dyrected/core@2.34.1
+  - @dyrected/sdk@2.34.1 (`dyrected`)
+
+- @dyrected/core@2.34.1
+
+- @dyrected/react@2.34.1 (`@dyrected/next`)
+
+- @dyrected/sdk@2.34.1 (`@dyrected/next`)
+
+---
+
+## v2.34.0
+
+- Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults. (`@dyrected/core`)
+
+---
+
+## v2.33.1
+
+- Support plugin `overrides` on `admin.navigation` pages (for repositioning, relabeling, renaming, or gating plugin nav items), forward `options.access` to the `form-builder-center` admin page, widen custom admin pages to reduce unused horizontal margins (with `layout: "full"` padding support when chrome is visible), fix JEXL `&&`/`||` precedence in `form-builder_submissions` read access so signed-in staff can list submissions, and polish the Form Builder admin UI with field-type icons, quiet icon action buttons, WYSIWYG-lite field previews, a single-row studio toolbar with `Cmd/Ctrl+S` and toast notifications, a right-panel `Field | Form` tab switch, Google Forms-style inline dropdown choice editing with drag reorder and optional custom stored values, inline question editing on the selected card, and undo on field delete. (`@dyrected/admin`, `@dyrected/core`)
+
+- Export pure plugin authoring helpers (`defineEndpoint`, `hmacSignature`, `stripeSignature`, `sharedSecret`, `customVerifier`, `secretRef`, `isSecretRef`, `definePage`, `defineWorkspace`, `defineView`/`defineAction`, and `display*`) from `@dyrected/core/plugins` so plugins using endpoints and secrets can bundle and run in Dyrected Cloud's Node-free isolate, and update `@dyrected/plugin-form-builder`'s `requires.core` to `^2.33.0`. (`@dyrected/core`)
+
+---
+
+## v2.33.0
+
+- Add Server API parity with the REST API (`upload`, `replaceFile`, `folders`, `deleteMany`, `aggregate`, `trash`, `transition`, `workflowHistory`, `audit`, and `bindServerClient`), add the optional `client/` folder to `checkPluginLayout` / `testPluginLayout` so plugins can ship website-side React and Vue code alongside `shared/`, `server/`, and `admin/`, and add `ctx.addBlock(block, { attachTo })` so plugins can automatically attach blocks to page builders (`"*"`, named collections/globals, or `{ collection, field }` / `{ global, field }`). (`@dyrected/core`)
+
+---
+
 ## v2.32.0
 
 - `<DyrectedAdmin>` takes a new `componentSources` prop: a list of `{ url, integrity }` components bundles to load at run time, for hosts that serve several bundles, such as one per installed plugin. Each bundle is checked against its own integrity hash. They merge in order (a later source wins for any key two define), then `componentsUrl`, then `components`, so a project's own bundle overrides a plugin's. A bundle that fails to download or fails its check is skipped and logged, and the others still load. `componentsUrl` works as before. (`@dyrected/admin`)
@@ -939,185 +1027,6 @@ Release notes and version history across all Dyrected packages.
   - Fix route access guard in `EditEntryPage` to check `canCreate` on creation routes instead of incorrectly checking `canRead`.
   - Synchronize token authentication with the client on startup and invalidate schemas cache on login/logout so permission rules refresh immediately.
   - Fix TypeScript type-narrowing on uploaded file preview in `EditEntryPage`. (`@dyrected/admin`, `@dyrected/core`)
-
----
-
-## v2.13.4
-
-- Resolve Rolldown CommonJS interop error in lazy-loaded `RichTextEditor` chunk by shimming `use-sync-external-store` to native React 18/19 hooks, and inject a browser `window.require` fallback for `react` and `react-dom` in `@dyrected/admin` and `@dyrected/vue`. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/vue`)
-
----
-
-## v2.13.3
-
-- - Bundle all admin UI implementation dependencies into pre-compiled ESM to eliminate Vite runtime dependency discovery and page reloads.
-  - Lazy-load AI SDK dependencies and add `@vercel/oidc` browser shim to eliminate Vite CommonJS export errors.
-  - Hide AI lip trigger when no AI config is specified.
-  - Fix relative ESM import extension for `loadConfig` and add `jiti` dependency to `@dyrected/nuxt`. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/nuxt`)
-
----
-
-## v2.13.1
-
-- - **MySQL Adapter Feature Parity & Resilience (`@dyrected/db-mysql`)**:
-  - **Concurrent Schema Migration Safety**: Added in-memory `tableLocks` mutex and lifecycle table cache to prevent concurrent requests from firing duplicate `ALTER TABLE` queries during initialization.
-  - **Duplicate Field Tolerance**: Caught `ER_DUP_FIELDNAME` (errno `1060`) and duplicate column errors silently during concurrent column promotion.
-  - **AI Chat Storage Provisioning**: Auto-created `_dyrected_ai_threads` and `_dyrected_ai_messages` internal tables with indexes and cascading foreign keys on boot, bringing MySQL to parity with Postgres.
-  - **Promoted Field Types & Backfilling**: Added `DATETIME(3)` column type support for `date`/`datetime` promoted fields and added automatic backfill from JSON `data` into newly promoted SQL columns.
-  - **Connection Resilience & Retries**: Added default keep-alive (`enableKeepAlive: true`, `10000ms`), connection timeout (`20000ms`), exponential backoff retries on pool initialization, and exposed `poolOptions` in `MysqlAdapterConfig`.
-  - **Global Pool Caching**: Cached MySQL connection pool on `globalThis` (`getSharedMysqlClientCache`) and exported `closeAllMysqlClients()` to prevent connection exhaustion during Next.js/Nuxt HMR.
-  - **Column Inspection Caching**: Replaced repetitive `SHOW COLUMNS` queries on every CRUD/aggregate call with an in-memory `tableColumnsCache`.
-
-  - **Configurable Superuser Role (`@dyrected/core`, `@dyrected/admin`)**:
-    - Added `adminRole?: string` to `AuthConfig` interface.
-    - Added `getAdminRoleForCollection` and `isUserAdmin` helper utilities in `@dyrected/core`.
-    - Updated `/first-user` setup endpoint to inspect the collection's configured `adminRole` and `roles` field options, automatically selecting the appropriate superuser role instead of hardcoding `'admin'`.
-    - Decoupled hardcoded `'admin'` checks across routes, controllers, and Admin UI to recognize configured admin roles alongside `'super_admin'` and `'admin'`.
-
-  - **Nuxt Config Loading via `jiti` (`@dyrected/nuxt`)**:
-    - Replaced the static top-level ESM `import` in the generated Nitro plugin with dynamic `loadDyrectedConfig` (via `jiti` with `esmResolve: true`), natively supporting extensionless TypeScript imports and path aliases at initial boot.
-
-  - **Safe Package Publishing & Workspace Protocol Protection (`dyrected`, `scripts/publish-packages.mjs`)**:
-    - Replaced native `npm publish` with `pnpm publish --no-git-checks` so internal `workspace:^` dependencies are automatically resolved into concrete published semver versions.
-    - Added an automated pre-publish assertion (`assertNoRawWorkspaceDeps`) that verifies package tarballs before upload and immediately aborts if any raw `"workspace:"` string is present in the distribution manifest.
-
----
-
-## v2.13.0
-
-- - **Core Client/Server Clean Decoupling & Schema Serialization**:
-  - Decoupled server-only AI services (`ai.service`, `ai-tools`, `rag.service`, `embedding.service`, `ai-rate-limit`, `observability`) strictly into `@dyrected/core/server`.
-  - Cleaned the `@dyrected/core` root entry point to be 100% browser-safe, eliminating `pino` logger and Node.js built-ins (`os`, `fs`, `stream`) from client bundles and Next.js Turbopack applications.
-  - Hardened `/api/schemas` serialization to forward `shared`, `siteId`, and collection-level `ai` configuration, plus field constraints (`unique`, `min`, `max`, `step`, `minLength`, `maxLength`, `pattern`, `allowedTypes`, `maxSize`, `virtual`, `promoted`, `ai`).
-  - Added public AI readiness flags on the schema payload (`ai: { enabled: boolean, provider?: string, model?: string }`).
-
-  - **First-Class Typed SDK AI Module (`@dyrected/sdk`)**:
-    - Implemented typed `client.ai` namespace on `DyrectedClient`:
-      - `client.ai.createThread(input?)`: Create a persistent conversation thread.
-      - `client.ai.listThreads()`: Retrieve all conversation threads.
-      - `client.ai.getThread(id)`: Retrieve a single thread by ID.
-      - `client.ai.deleteThread(id)`: Delete a thread and cascade its messages.
-      - `client.ai.postMessage(threadId, input)`: Post a prompt and receive assistant response.
-      - `client.ai.listMessages(threadId)`: Fetch full history for a thread.
-      - `client.ai.getAction(actionId)`: Fetch details of a pending human-in-the-loop action proposal.
-      - `client.ai.executeAction(actionId)`: Approve and execute a sensitive action proposal.
-      - `client.ai.rejectAction(actionId, input?)`: Reject a pending action proposal with feedback.
-      - `client.ai.searchRAG(input)`: Semantic vector search across indexed collections.
-      - `client.ai.reindexRAG(input?)`: Trigger manual document vector indexing.
-      - `client.ai.chat(messages, options?)`: Stream raw chat responses from `/api/ai/chat`.
-    - Replaced ad-hoc `qs` stringification with pure JSON payload transmission for delete-many and folder actions.
-
-  - **Admin Sidebar Restructuring, Workspace Switcher & Dashboard AI (`@dyrected/admin`)**:
-    - Moved the sidebar collapse toggle to the top-right of the logo row (`[Logo] Dyrected ... [collapse button]`).
-    - Added a compact `WorkspaceSwitcher` (`h-8`, ~32px) directly underneath the logo row, with support for user-restricted site lists and dynamic switching.
-    - Added `setSiteId` to `DyrectedContext` and `DyrectedProvider` with immediate TanStack Query cache invalidation and localStorage persistence.
-    - Added an interactive **AI Assistant Spotlight Card** and **Ask AI Assistant** quick action button on the Dashboard.
-    - Added an **AI Assistant** navigation item (`Sparkles` icon with `⌘J` shortcut badge) in the sidebar.
-    - Positioned **Setup** on the bottom-left and the **ThemeSelector** on the bottom-right of the sidebar footer.
-
-  - **CLI Recursive Layout Flattening (`@dyrected/cli`)**:
-    - Updated `packages/cli/src/utils/type-generator.ts` to recursively flatten `row` layout containers into generated TypeScript interfaces so child fields are never omitted.
-
-  - **Documentation Updates (`apps/docs`)**:
-    - Documented OpenRouter and custom OpenAI-compatible provider configuration in `ai.mdx`.
-    - Added multi-tenant architecture docs: overview, header-scoped tenanting, row-level tenanting, and dynamic schemas.
-    - Added AI privacy and field-level PII scrubber documentation in `ai-privacy.mdx`. (`@dyrected/admin`, `dyrected`, `@dyrected/core`, `@dyrected/sdk`)
-
-- - **OpenAPI & Swagger AI Surface**:
-  - Integrated all `/api/ai/*` endpoints into the live OpenAPI 3.0 specification generator (`/api/openapi.json`) and Swagger UI documentation (`/api/docs`).
-  - Added full request/response schemas for `/api/ai/chat`, `/api/ai/threads`, `/api/ai/threads/{threadId}`, `/api/ai/threads/{threadId}/messages`, `/api/ai/actions/{actionId}`, `/api/ai/actions/{actionId}/execute`, `/api/ai/actions/{actionId}/reject`, `/api/ai/rag/reindex`, and `/api/ai/rag/search`.
-  - Added unit test coverage for AI OpenAPI route definitions in `packages/core/src/__tests__/openapi.test.ts`.
-
-  - **AI Core Prompt Architecture & Safety**:
-    - Streamlined `buildDyrectedSystemPrompt` with dual-mode communication (editorial partner by default, developer mode opt-in).
-    - Enforced proactive mutation proposals (`proposeCreateDocument`, `proposeUpdateDocument`, `proposeUpdateGlobal`) without asking passive permission for content rewrites.
-    - Added automatic provider auto-detection across `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, and `AGENTROUTER_API_KEY`.
-
-  - **Admin Assistant UI & Streaming Enhancements**:
-    - Added live animated streaming carets and streaming status banners with instant abort (`stop()`) support.
-    - Upgraded `TypingDots` with contextual status states ("Thinking...", "Synthesizing data...", "Drafting response...").
-    - Deduplicated tool execution parts and action proposal keys to eliminate React duplicate key warnings.
-
-  - **Comprehensive Documentation Suite (`apps/docs`)**:
-    - Added `model-content/configuration/ai.mdx`: Complete guide to configuring AI, setting brand voice directives, and collection prompts.
-    - Added `editor-experience/ai-assistant.mdx`: Guide to the embedded Lip Trigger assistant drawer, live diff viewers, and human-in-the-loop proposals.
-    - Added `deliver-content/ai-agent-api.mdx`: Programmatic `AIAgent` guide for Server-Sent Events (SSE) streaming and Telegram/WhatsApp webhooks.
-    - Added `deliver-content/rest-api/ai-endpoints.mdx`: Complete REST API reference for all AI endpoints.
-    - Added `examples-and-recipes/library/chat-to-order-proposal.mdx`: Recipe for parsing unstructured customer chat logs into structured database orders.
-    - Added `examples-and-recipes/library/custom-ai-tools.mdx`: Recipe for extending Dyrected AI with custom server-side functions and Zod schemas. (`@dyrected/admin`, `@dyrected/core`)
-
----
-
-## v2.12.0
-
-- - **Digital Asset Management (DAM)**: Added folder hierarchy tree with desktop sticky sidebar and mobile pill carousel, Move to Folder modal, in-place asset replacement, MIME type filter chips, and full-width `MediaLibraryDialog`.
-  - **Focal Point & Smart Cropping**: Integrated focal point picker in Media Inspector with automatic CSS `object-position` calculations in `<DyrectedMedia>` and dynamic CDN crop parameters in Cloudinary/API transformations.
-  - **Spreadsheet Grid Cell Editors**: Added full in-cell editing for select, multi-select, link, date/datetime, media/image, and relationship pickers.
-  - **Action Dialog & Form Engine Parity**: Added async hook support, `setValue(fieldName, value)` sibling mutation support, functional `defaultValue: ({ doc, docs, user }) => ...` serialization/client-evaluation, and unified document context across action dialog modals and collection forms.
-  - **Sticky Table Headers & Mobile Scroll Container**: Consolidated table view scrolling into a single unified scroll container with pinned sticky header rows and sticky selection checkbox columns for smooth vertical and horizontal navigation on desktop and mobile. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/sdk`, `@dyrected/storage-cloudinary`)
-
-- Add `expr` expression builder with `expr.ifElse`, concise shorthands (`expr.empty`, `expr.notEmpty`, `expr.equals`), and fluent transforms (`.slugify()`, `.lower()`, `.upper()`, `.trim()`). Improve `dyrected upgrade` CLI command with sanitized environment execution and streamlined manifest updates. (`dyrected`, `@dyrected/core`)
-
----
-
-## v2.11.0
-
-- Support dynamic and JEXL `defaultValue` evaluation, `admin.hooks.onChange` live reactivity, `admin.hooks.options` cascading dropdowns, and `admin.condition` visibility inside `ActionFormDialog` and `FormEngine`. (`@dyrected/admin`, `@dyrected/core`)
-
-- - Fix Admin UI session staleness and authentication desynchronization:
-  - Add proactive background token refresh timer scheduled 5 minutes before JWT expiration.
-  - Refresh token on browser tab `focus` and `visibilitychange` when returning to an open dashboard.
-  - Dispatch `dyrected:auth-unauthorized` and support `onAuthError` callback in `@dyrected/sdk` on 401 responses.
-  - Automatically attempt token refresh on 401s in Admin UI, falling back to instant login gate transition if session is expired or revoked.
-  - Fix user state leak bug in `DyrectedProvider` that prevented logout and login page rendering.
-  - Call backend `POST /api/collections/:slug/logout` to revoke server session in `__auth_sessions` during logout.
-  - Allow operational view component slots (`afterViewHeader`, `beforeViewHeader`, `beforeViewContent`, `afterViewContent`) to resolve components registered under either `components.collectionView` or `components.collectionList`.
-  - Enhance action and confirmation dialogs for mobile and tall content:
-    - Render as a mobile bottom-sheet (`max-sm:bottom-0`, slide from bottom, top grab handle) on small viewports.
-    - Constrain all fields and custom modal components within the device viewport width (`w-full min-w-0 overflow-x-hidden`).
-    - Enable independent vertical scrolling (`overflow-y-auto`) with fixed, docked headers and action footer buttons.
-  - Add operational view Refresh button in [ViewHeader](file:///Users/busola/Work/dyrected/packages/admin/src/pages/collections/views/view-header.tsx) and mobile action menu:
-    - Refetches both collection/view data and summary metrics in the background.
-    - Keeps current datasets and stats on screen while displaying spinning and pulsing refetch indicators.
-  - Update back button navigation on document edit and global editor pages to use browser history when available, preserving active operational view filters, sorting, and pagination. (`@dyrected/admin`, `dyrected`, `@dyrected/sdk`)
-
----
-
-## v2.10.1
-
-- - Support `submitLabel` on operational view actions to customize the modal submit/run button text.
-  - Automatically prefill action modal forms with the target document's current field values when executing row actions.
-  - Normalize logical operators (`AND`/`and`, `OR`/`or`) case-insensitively in `where-sanitizer`.
-  - Apply schema default values on `create()` before persisting to the database.
-  - Strictly type operational view filters as `WhereClause | string`.
-  - Add thorough JSDoc documentation across all operational view types and interfaces.
-  - Add architecture specs for `npx dyrected doctor` diagnostics and multi-adapter automatic field promotion. (`@dyrected/admin`, `dyrected`, `@dyrected/core`)
-
-- - Added type-safe `when` declarative condition and expression builder to `@dyrected/sdk` and `@dyrected/core`.
-  - Added framework parity for `useDyPath()` and `useDyPathHelper()` in `@dyrected/vue` and auto-imported in `@dyrected/nuxt`.
-  - Enhanced CLI `upgrade` command to automatically refresh `.dyrected/ai-rules.md` with the latest canonical rules when upgrading packages.
-  - Added Marketing Site Page Builder Architecture, Array Field Object Shape Contract, and Type Synchronization Workflow to `@dyrected/knowledge` prompt templates and AI rules.
-  - Added `/docs/[...slug]` legacy catch-all redirect route in documentation.
-
----
-
-## v2.10.0
-
-- - **Aggregate Engine Expansion (`countDistinct`, `distinct`, `groupBy`)**:
-  - Added support for `countDistinct` (`{ countDistinct: "fieldName" }`) to count unique non-null values in a single database query.
-  - Added support for `distinct` (`{ distinct: "fieldName" }`) to extract unique non-null values without loading full documents.
-  - Added grouped aggregation support via `groupBy` parameter (`?groupBy=<field>` or `{ groupBy: "field", aggregates: { ... } }`) returning per-group metric breakdowns with automatic `"__unassigned__"` sentinel handling for missing/null values.
-  - Implemented cross-adapter parity for all aggregation operations across PostgreSQL, SQLite, MySQL, and MongoDB.
-  - Updated live OpenAPI specification (`/api/openapi.json`) and Swagger documentation with complete aggregate schemas and response types.
-
-  - **Grouped Views & Admin UI Performance Optimization**:
-    - Replaced client-side document group extraction with native single-query database aggregations in grouped Table, Kanban, and Spreadsheet views, eliminating $N+1$ query waterfalls and reducing database roundtrips.
-    - Deduplicated schema queries across `AdminShell`, `OperationalViewRoute`, and dashboard pages by utilizing cached context schemas.
-    - Added `defaultView` collection configuration support with automated route redirection and clean sidebar submenu rendering.
-
-- - **Filter Join Operator**: Support `AND` / `OR` toggle in toolbar and URL parameters (`joinOperator=and|or`) for inter-column filter combinations in operational views.
-  - **Action Dialog Document Context**: Pass target document/row context (`doc`, `docs`, `record`, `row`, `data`, `formData`) into action form dialogs, `FieldRenderer`, and custom field components.
-  - **View Features & Action Ordering**: Properly serialize and respect `view.features` (`edit`, `delete`, `duplicate`) and custom `actionOrder` in operational view action menus and table columns. (`@dyrected/admin`, `@dyrected/core`)
 
 ---
 

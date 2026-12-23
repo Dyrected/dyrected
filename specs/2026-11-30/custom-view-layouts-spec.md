@@ -1,7 +1,7 @@
 # Custom View Layouts Specification
 
 **Document Version:** 0.1.0 (Draft)
-**Status:** Phases 1 and 2 implemented (custom layouts, public API, built-ins on the controller). Docs remain. See [Implementation Status](#12-implementation-status).
+**Status:** Shipped (Phases 1 and 2: custom layouts, public API, built-ins on shared controller, layout registry, docs). Native Gantt renderer deferred. See [Implementation Status](#12-implementation-status).
 **Scope:** `@dyrected/core` (view types), `@dyrected/admin` (view engine), `@dyrected/react`, `@dyrected/vue`
 **Part of:** Custom Admin Surfaces (3 of 4). Depends on [Component Registry & Bridge](./custom-components-registry-spec.md).
 
@@ -233,7 +233,7 @@ This is a refactor, not a prerequisite. Phase 1 can ship custom layouts with bui
 | 7 | Layout registry with capabilities | **Done** | `layout-registry.ts`; the page, the header icon and the navigation customizer read it |
 | 7 | App replaces a built-in layout by registering under its name | **Done** | `viewLayouts.kanban`, `viewLayouts.table`, … render in the host shell |
 | 7 | Gantt renderer | **Not started** | `gantt` is accepted and renders as a table, as before. The registry records this as `rendersAs: "table"` |
-| 9.6 | Docs and a "seating chart" recipe | **Not started** | Needs the `apps/docs` human-verified flow |
+| 9.6 | Docs and a "seating chart" recipe | **Done** | `apps/docs/content/docs/editor-experience/custom-components/view-layouts.mdx` and `apps/example-creator-next/src/admin-components/seating-chart.tsx` |
 
 ### Phase 2 notes
 

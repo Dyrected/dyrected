@@ -60,7 +60,7 @@ For decision pages, explain the choice in the way developers actually think abou
 - who owns the backend boundary
 - what infrastructure the team wants to operate
 - where authentication and customer data already live
-- whether the CMS is a managed content service or part of the app runtime
+- whether the CMS is hosted for them or runs inside their app
 - what the visible success signal is after setup
 
 Avoid leading with internal capability names such as hooks, adapters, dispatchers, or policies unless those are already the reader's stated goal.
@@ -145,62 +145,36 @@ Use this rubric for onboarding pages such as `Introduction`, `Quickstart`, and d
 
 ---
 
-## 9. Runtime docs rubric
+## 9. Cloud-first docs rubric
 
-Use this rubric for Cloud, self-hosted, and runtime-choice pages.
+Dyrected is one platform with two places to run it. The docs are one set of pages, not one per hosting choice.
 
-### The core runtime framing
+### Write for Cloud by default
 
-Dyrected Cloud is the managed content backend. It owns content storage, media, content APIs, editor access, publishing workflows, and Cloud-safe hooks defined as content rules.
+The default path is Dyrected Cloud and `npx dyrected deploy`. Function hooks, access rules, tasks, custom components, plugins and webhook endpoints all run there. Show them without a hosting caveat.
 
-Self-hosted Dyrected runs inside the developer's application backend. It is for projects where the CMS must share the app runtime, infrastructure boundary, database strategy, account model, custom endpoints, function hooks, plugins, or server-side integrations.
+### Say something about self-hosting only where behavior differs
 
-Do not frame the choice as “Cloud is simple, self-hosted is advanced.” Frame it as “managed content backend” versus “CMS inside your app backend.”
+Add a short inline note or `Callout` at the point where it matters, such as a step that only self-hosted apps need, or something Cloud cannot run. Setup, adapters, infrastructure and server routes belong in the `self-hosting/` section.
 
-### Cloud docs should sound like managed content infrastructure
+Do not add hosting frontmatter, hosting switchers, or blocks that hide content from some readers. Every reader sees the same page.
 
-Cloud guidance should help developers who think:
+Do not frame the choice as “Cloud is simple, self-hosted is advanced.” Frame it as who runs the backend.
 
-- “I need editable content for a custom website.”
-- “My React or Vue app needs a hosted content API.”
-- “My app already owns customer auth, billing, checkout, and product workflows.”
-- “I want clients or editors to manage content without operating a CMS server.”
+### Check claims against the code
 
-Cloud docs should not imply that Dyrected Cloud hosts arbitrary application backend logic, customer accounts, checkout, payments, product-specific workflows, or unrestricted server code.
-
-When Cloud events or webhooks are mentioned, mark them as coming soon until they are public.
-
-Call Cloud-safe hooks “hooks,” but define them immediately as content rules: serializable behavior Dyrected can sync and run in the hosted content backend.
-
-### Self-hosted docs should sound like runtime ownership
-
-Self-hosted guidance should help developers who think:
-
-- “The CMS must run in the same server as my app.”
-- “The CMS must live behind my network, database, compliance, or deployment boundary.”
-- “Content writes need to run code inside my backend.”
-- “I need custom endpoints, local transactions, plugins, or direct infrastructure access.”
-
-Self-hosted docs should keep the current full-control story, but avoid making the choice feel like a generic “advanced features” upsell.
+Cloud runs functions in an isolate with limits, not in Node.js. Before you say something works in Cloud, check that the Cloud runtime actually supports it. Before you say something is missing or coming soon, check that it has not shipped.
 
 ### Auth boundary
 
-Dyrected has two kinds of login, and both runtimes support both.
+Dyrected has two kinds of login, in Cloud and self-hosted alike.
 
-- **Editor login** is content-workspace access: owners, team members, clients, editors, administrators, invitations, and dashboard access. On Cloud, Dyrected manages it.
-- **Application-user login** is collection auth (`auth: true`). It works on Cloud and self-hosted, and it is independent from editor login.
+- **Editor login** is content-workspace access: owners, team members, clients, editors, administrators, invitations, and dashboard access. In Cloud, Dyrected manages it.
+- **Application-user login** is collection auth (`auth: true`). It is independent from editor login.
 
-Do not describe application-user auth as self-hosted-only, and do not describe it as something Cloud cannot do. A project can also keep application users in its own app or identity provider, so present auth collections as an option, not a requirement.
+A project can also keep application users in its own app or identity provider, so present auth collections as an option, not a requirement.
 
 Always tell Cloud readers to define an explicit `__admins` collection before adding application-user auth collections. Without it, Cloud selects the first auth collection as the dashboard collection and renames it to `accounts`.
-
-### Conditional runtime blocks in shared pages
-
-When a shared page covers features where self-hosted projects have server-only capabilities (such as custom TypeScript async handlers, direct DB access, or arbitrary Node.js code):
-
-- Use `<SelfHostedOnly>` to enclose server-specific code blocks, config options, and explanations so they only appear when the reader is viewing the self-hosted runtime.
-- Use `<CloudOnly>` when Cloud has dedicated managed paths or UI workflows.
-- Never expose unsupported server function code to Cloud readers without enclosing it in `<SelfHostedOnly>`, ensuring Cloud users receive a clean, focused, 100% supported guide without feeling left out or confused.
 
 ---
 
@@ -247,5 +221,5 @@ Keep substantial rewrites review-ready until product or engineering has verified
 - [ ] Every code block is preceded by a prose explanation
 - [ ] The page can be understood by someone who has never read any other Dyrected doc
 - [ ] The voice feels like a calm, practical guide rather than product copy or raw reference text
-- [ ] Runtime pages frame Cloud as managed content infrastructure and self-hosted as runtime ownership
+- [ ] Cloud is the default path, and self-hosting is mentioned only where behavior differs
 - [ ] Product claims with uncertain availability are marked as coming soon or left for review

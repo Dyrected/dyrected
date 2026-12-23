@@ -1,6 +1,5 @@
 {
   "title": "Infrastructure",
-  "runtimeDefault": "self-hosted",
   "pages": [
     "overview",
     "database",

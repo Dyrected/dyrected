@@ -169,9 +169,9 @@ function CustomPageContent() {
   return (
     <PageMetaContext.Provider value={metaContextValue}>
       <PageRouteContext.Provider value={routeContextValue}>
-        <div className={isFullLayout ? "dy-w-full" : "dy-max-w-7xl dy-mx-auto dy-p-6"}>
+        <div className={isFullLayout ? (showChrome ? "dy-w-full dy-px-5 dy-py-4" : "dy-w-full") : "dy-w-full dy-max-w-[1600px] dy-mx-auto dy-px-5 dy-py-5"}>
           {showChrome && (
-            <div className="dy-mb-6">
+            <div className="dy-mb-4">
               {breadcrumbs.length > 1 && (
                 <nav
                   aria-label="Breadcrumb"

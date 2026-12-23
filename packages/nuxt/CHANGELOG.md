@@ -1,5 +1,71 @@
 # @dyrected/nuxt
 
+## 2.35.0
+
+### Patch Changes
+
+- fc737b4: Global variable placeholders can now be resolved when content is read. Write `{{ globals.pricing.pro }}` (or `{{ pricing.pro }}`) in a `text`, `textarea`, `richText` or `json` field, then ask for it with `?interpolate=true`, `interpolate: true` on the SDK and server client, or `interpolateTemplate()` in your own code. `currency`, `lowercase` and `default` filters are supported. Stored content is unchanged, and a reader only sees values from globals they may read.
+- Updated dependencies [17f58ba]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+  - @dyrected/sdk@2.35.0
+  - @dyrected/vue@2.35.0
+  - @dyrected/admin@2.35.0
+
+## 2.34.2
+
+### Patch Changes
+
+- Updated dependencies [7ac003c]
+- Updated dependencies [8d97403]
+- Updated dependencies [8d97403]
+  - @dyrected/core@2.34.2
+  - @dyrected/admin@2.34.2
+  - @dyrected/sdk@2.34.2
+  - @dyrected/vue@2.34.2
+
+## 2.34.1
+
+### Patch Changes
+
+- Updated dependencies [e0f5937]
+- Updated dependencies [eafb92a]
+  - @dyrected/admin@2.34.1
+  - @dyrected/vue@2.34.1
+  - @dyrected/core@2.34.1
+  - @dyrected/sdk@2.34.1
+
+## 2.34.0
+
+### Patch Changes
+
+- Updated dependencies [f6b208f]
+  - @dyrected/core@2.34.0
+  - @dyrected/sdk@2.34.0
+  - @dyrected/vue@2.34.0
+  - @dyrected/admin@2.34.0
+
+## 2.33.1
+
+### Patch Changes
+
+- Updated dependencies [0cddbaa]
+- Updated dependencies [da5bcf0]
+  - @dyrected/admin@2.33.1
+  - @dyrected/core@2.33.1
+  - @dyrected/vue@2.33.1
+  - @dyrected/sdk@2.33.1
+
+## 2.33.0
+
+### Patch Changes
+
+- Updated dependencies [65919b0]
+  - @dyrected/core@2.33.0
+  - @dyrected/sdk@2.33.0
+  - @dyrected/vue@2.33.0
+  - @dyrected/admin@2.33.0
+
 ## 2.32.0
 
 ### Patch Changes

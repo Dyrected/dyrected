@@ -1,5 +1,17 @@
 # @dyrected/knowledge
 
+## 0.7.0
+
+### Minor Changes
+
+- 250a5da: Remove the docs runtime split: the `docsRuntimeManifest` export, `getDocsRuntimeEntry`, the `./docs-runtime-manifest.json` subpath, the `DocsRuntime*` types and the `runtime` / `runtimeNotes` recipe fields are gone. Dyrected now has one documentation set.
+
+### Patch Changes
+
+- Updated dependencies [17f58ba]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+
 ## 0.6.0
 
 ### Minor Changes

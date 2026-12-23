@@ -1,6 +1,6 @@
 import {
+  bindServerClient,
   createServerClient,
-  type ServerCallOptions,
   type ServerClient,
   type ServerConfigInput,
   type UntypedServerSchema,
@@ -26,30 +26,5 @@ export function endpointServerClient(config: DyrectedConfig, endpoint: string, o
     base = createServerClient<UntypedServerSchema>(config as unknown as ServerConfigInput, { allowOverrideAccess: true });
     baseClients.set(config, base);
   }
-  const client = base;
-  const actor = serviceActor(endpoint);
-  const bind = (options?: ServerCallOptions): ServerCallOptions => {
-    if (options?.overrideAccess) onElevated();
-    return { user: actor, ...options };
-  };
-
-  return {
-    collection: (slug: string) => {
-      const target = client.collection(slug);
-      return {
-        find: (args, options) => target.find(args, bind(options)),
-        findOne: (id, args, options) => target.findOne(id, args, bind(options)),
-        create: (data, options) => target.create(data, bind(options)),
-        update: (id, data, options) => target.update(id, data, bind(options)),
-        delete: (id, args, options) => target.delete(id, args, bind(options)),
-      };
-    },
-    global: (slug: string) => {
-      const target = client.global(slug);
-      return {
-        get: (args, options) => target.get(args, bind(options)),
-        update: (data, options) => target.update(data, bind(options)),
-      };
-    },
-  };
+  return bindServerClient(base, { user: serviceActor(endpoint), onElevated });
 }

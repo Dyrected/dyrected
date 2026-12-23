@@ -1,14 +1,15 @@
 ---
 title: Background Tasks
 description: Run recurring jobs such as reconciliation, retries and cleanup from your Dyrected server, with a database lock so each run happens once.
-runtime: self-hosted
-runtimeGroup: tasks
-runtimeNotes: Tasks run inside your own server process, so they are self-hosted only.
 ---
 
 Some work has to happen on a schedule instead of in response to a request: checking a ledger for drift every fifteen minutes, retrying failed payouts, closing out stale sessions. Dyrected ships a small task runner for exactly this, so you don't need a separate scheduler service for the common cases.
 
 A task is a name, a schedule, and a function. The runner takes care of the part that is easy to get wrong: making sure that when you run several instances of your app, each scheduled run still happens only once.
+
+<Callout type="info">
+In Cloud, `npx dyrected deploy` is all you need: scheduled tasks are run for you, and the [isolate runtime limits](/docs/deployment-and-operations/cloud/isolate-runtime#limits) apply. The steps for starting a runner below are for self-hosted apps.
+</Callout>
 
 ## Define a task
 
@@ -59,7 +60,7 @@ The cron expression has the usual five fields (`minute hour day-of-month month d
 
 ## Start the runner
 
-Dyrected doesn't start the runner for you, because a timer is only reliable in a process that stays alive. You choose how it runs.
+When you self-host, Dyrected doesn't start the runner for you, because a timer is only reliable in a process that stays alive. You choose how it runs.
 
 **On a long-lived Node server**, create the runner and start it. `start()` returns immediately, so it never delays your server booting:
 

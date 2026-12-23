@@ -1,7 +1,7 @@
 # Custom Admin Pages Specification
 
 **Document Version:** 0.1.0 (Draft)
-**Status:** Proposed
+**Status:** Shipped (core, admin, react, vue, docs). See [Implementation Status](#13-implementation-status).
 **Scope:** `@dyrected/core` (page + navigation types), `@dyrected/admin` (routes, navigation), `@dyrected/react`, `@dyrected/vue`
 **Part of:** Custom Admin Surfaces (4 of 4). Depends on [Component Registry & Bridge](./custom-components-registry-spec.md).
 
@@ -223,3 +223,12 @@ Registered as `pages: { arrivals: ArrivalsPage }`.
 2. **Route patterns.** Is `splat` enough, leaving pattern parsing to the page (`params` can be dropped for v1), or do we ship declarative `routes` now? Proposal: splat only in v1.
 3. **`chrome: false`.** Should a page be able to opt out of the host header entirely (kiosk screens)? Likely yes, mirroring `formShell: 'none'` in the forms spec.
 4. **Landing page.** Should `admin.homePage: "slug"` let a page replace the dashboard as the landing route? Small and useful, but separable.
+
+## 13. Implementation Status
+
+Shipped across `@dyrected/core`, `@dyrected/admin`, `@dyrected/react`, `@dyrected/vue`, and docs:
+- `definePage` and `PageConfig` in `@dyrected/core` (re-exported from `@dyrected/admin/public` and `@dyrected/core/plugins`), including `layout: "contained" | "full"`, `chrome: false`, access gating, badges, and placement options (`group`, `after`, `before`, `order`, `position`).
+- `CustomPageRoute` mounted at `/pages/:slug/*` and `/pages/:slug` in `@dyrected/admin`.
+- `usePageMeta` and `usePageRoute` hooks/composables with React and Vue bridge support.
+- Documentation in `apps/docs/content/docs/editor-experience/custom-components/custom-pages.mdx`.
+- Verified in production use by `@dyrected/plugin-notifications`, `@dyrected/plugin-form-builder`, and `apps/example-creator-next`.

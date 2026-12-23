@@ -1,6 +1,6 @@
 {
   "name": "example-creator-next",
-  "version": "0.1.67",
+  "version": "0.1.76",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3007",
@@ -14,7 +14,9 @@
     "@dyrected/core": "workspace:*",
     "@dyrected/db-postgres": "workspace:*",
     "@dyrected/next": "workspace:*",
+    "@dyrected/plugin-form-builder": "workspace:*",
     "@dyrected/plugin-notifications": "workspace:*",
+    "@dyrected/plugin-seo": "workspace:*",
     "@dyrected/react": "workspace:*",
     "@dyrected/sdk": "workspace:*",
     "@dyrected/storage-cloudinary": "workspace:^",

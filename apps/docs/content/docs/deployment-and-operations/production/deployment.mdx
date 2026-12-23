@@ -1,20 +1,17 @@
 ---
 title: Deployment
 description: Ship Dyrected to production with the right boundary, durable infrastructure, stable secrets, and a deployment flow that matches how the product actually boots.
-runtime: shared
 ---
 
-This page is the production baseline. By the end, you should know which parts Dyrected expects to exist before launch, what the recommended production shape is, and what happens during deploy for self-hosted and Cloud projects.
+This page is the production baseline for a Dyrected project.
 
-The shortest useful mental model is this:
+- **Dyrected Cloud** runs the database, storage and server for you. You ship with `npx dyrected deploy`.
+- **Self-hosted Dyrected** needs a real database, stable secrets and storage that matches your host. See [Deploying a self-hosted app](/docs/self-hosting/deploying).
+- **Your frontend** still owns host-specific details such as cache invalidation and reverse-proxy protection.
 
-- **Dyrected Cloud** needs a schema push as part of deploy.
-- **Self-hosted Dyrected** needs durable infrastructure at runtime: a real database, stable secrets, and storage that matches your host.
-- **Your frontend still owns the host-specific details** like cache invalidation, edge rules, and reverse-proxy protections.
+## The recommended self-hosted shape
 
-## The recommended production shape
-
-For most production projects, the safest default is:
+For most self-hosted production projects, the safest default is:
 
 - **Postgres** for the database
 - **object storage** for uploads when the host filesystem is ephemeral or shared across instances
@@ -25,29 +22,20 @@ That is the path to recommend unless your infrastructure already standardizes on
 
 If you are deploying to serverless or multi-instance infrastructure, do not use a file-based SQLite database or local upload storage unless you also provide a durable shared volume. Those choices are good for local development and some single-server installs, but they are the wrong default for elastic hosting.
 
-## Choose the right deployment boundary
+## Ship a Cloud project
 
-### Dyrected Cloud
+1. Run `npx dyrected deploy`, from your machine or CI.
+2. Set any [secrets](/docs/deployment-and-operations/cloud/secrets) your functions read.
+3. Run `npx dyrected generate:types` if your app uses generated types.
+4. Deploy your frontend and check the pages that read the changed content.
 
-Use Cloud when you want Dyrected to host the backend boundary and your app just consumes the API. In that model:
+If something is wrong, [roll back](/docs/deployment-and-operations/cloud/deployments#roll-back).
 
-- your app deploy does **not** boot the Dyrected core server
-- schema changes are pushed with `npx dyrected sync:schema`
-- the CLI can wire that sync into `postbuild` for you
+## How a self-hosted app boots
 
-The production question here is mostly workflow: make sure the deploy that introduces a schema change also runs the schema sync.
+Your app process serves the Dyrected API, and the SQL adapters run a startup schema sync when Dyrected starts. `dyrectedNextHandler` starts on the first matching request. In Nuxt, the server handler creates the app when the handler boots. Your host must be able to reach the database at runtime, whatever happened at build time.
 
-### Self-hosted Dyrected
-
-Use self-hosted when the Dyrected backend should run inside your Next.js or Nuxt app. In that model:
-
-- your app process serves the Dyrected API
-- the SQL adapters run startup schema sync when the Dyrected app initializes
-- your host must be able to reach the database at runtime
-
-For Next.js, `dyrectedNextHandler` initializes lazily on the first matching request. For Nuxt, the server handler creates the Dyrected app when the handler boots. In both cases, production readiness is really about runtime readiness, not just whether the code bundle built successfully.
-
-## Production env checklist
+## Self-hosted env checklist
 
 Before you ship, make sure these are set correctly for the environment that will actually serve traffic:
 
@@ -61,29 +49,14 @@ The important production rule is consistency: if multiple instances or environme
 
 If you enable OTLP exporters or a Prometheus scrape endpoint, treat those values as production infrastructure too. Keep OTLP auth headers in server-only environment variables, and only expose a Prometheus route on a boundary that is meant to be scraped by your monitoring system.
 
-## What happens during deploy
+## What happens during a self-hosted deploy
 
-### Self-hosted
+1. Build and release your app.
+2. Start the new runtime with the correct environment.
+3. Let Dyrected start and, for SQL adapters, apply the schema sync.
+4. Smoke-test the admin, the API and one real content route.
 
-The practical flow is:
-
-1. build and release your app
-2. start the new runtime with the correct environment
-3. let Dyrected initialize and, for SQL adapters, apply additive schema sync
-4. smoke-test the admin, API, and one real content route
-
-That startup sync is **additive only**. It creates missing tables and promoted columns, but it does not drop, rename, or retype existing data structures. Treat destructive schema changes as rollout work, not as something the runtime will clean up for you.
-
-### Cloud
-
-The practical flow is:
-
-1. deploy the app that consumes Dyrected
-2. run `npx dyrected sync:schema`
-3. regenerate types if your app uses a generated contract file
-4. smoke-test the routes that depend on the changed schema
-
-If `init` set up your Cloud workflow, `dyrected:sync-schema` is already designed to be safe in builds where credentials are absent: it warns and skips instead of crashing.
+That startup sync is **additive only**. It creates missing tables and promoted columns, but it does not drop, rename or retype existing data. Plan destructive changes as their own rollout.
 
 ## After deploy
 

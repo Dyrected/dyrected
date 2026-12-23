@@ -31,26 +31,62 @@ export interface SmtpSettings {
   pass?: string | SecretRef;
 }
 
+/** Supported email delivery providers. All HTTP providers run in both Node and Cloud isolates. */
+export type EmailProvider = "resend" | "seamailer" | "ses" | "smtp";
+
+/** AWS SES v2 credentials (signed with Web Crypto SigV4 — no AWS SDK required). */
+export interface SesSettings {
+  /** AWS region hosting your verified SES identity, for example `"us-east-1"` or `"eu-west-1"`. */
+  region: string;
+  /** AWS access key ID with `ses:SendEmail` permission. */
+  accessKeyId: string;
+  /** AWS secret access key. */
+  secretAccessKey: string | SecretRef;
+  /** Optional STS session token when using temporary credentials. */
+  sessionToken?: string | SecretRef;
+}
+
 interface EmailSender extends ChannelName {
-  /** The sender, for example `"Acme <hello@acme.com>"`. With Resend its domain must be verified there. */
+  /** The sender, for example `"Acme <hello@acme.com>"`. Its domain/address must be verified with the provider. */
   from: string;
 }
 
-/** Email through Resend's API. Give `apiKey`. */
+/** Email through Resend's API. Give `apiKey` (default HTTP provider). */
 export interface ResendEmailChannel extends EmailSender {
+  provider?: "resend";
   /** Your Resend API key. */
   apiKey: string | SecretRef;
+  smtp?: undefined;
+  ses?: undefined;
+}
+
+/** Email through Seamailer's transactional REST API. */
+export interface SeamailerEmailChannel extends EmailSender {
+  provider: "seamailer";
+  /** Your Seamailer API key. */
+  apiKey: string | SecretRef;
+  smtp?: undefined;
+  ses?: undefined;
+}
+
+/** Email through AWS SES v2 API (SigV4 signed with Web Crypto). */
+export interface SesEmailChannel extends EmailSender {
+  provider?: "ses";
+  ses: SesSettings;
+  apiKey?: undefined;
   smtp?: undefined;
 }
 
 /** Email through an SMTP server. Give `smtp`. Needs the `nodemailer` package. */
 export interface SmtpEmailChannel extends EmailSender {
+  provider?: "smtp";
   smtp: SmtpSettings;
   apiKey?: undefined;
+  ses?: undefined;
 }
 
-/** Email, through Resend (`apiKey`) or through any SMTP server (`smtp`). Give one of the two. */
-export type EmailChannel = ResendEmailChannel | SmtpEmailChannel;
+/** Email, through Resend (`apiKey`), Seamailer (`provider: "seamailer"`), AWS SES (`ses`), or any SMTP server (`smtp`). */
+export type EmailChannel = ResendEmailChannel | SeamailerEmailChannel | SesEmailChannel | SmtpEmailChannel;
 
 export interface WhatsAppChannel extends ChannelName {
   /** The ID of the business phone number messages are sent from. */

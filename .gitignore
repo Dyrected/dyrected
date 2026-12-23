@@ -8,6 +8,7 @@ dist
 build
 out
 .next
+.dyrected
 
 # Local development
 .env

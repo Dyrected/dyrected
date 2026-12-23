@@ -1,8 +1,6 @@
 ---
 title: Plugins
 description: Add a whole capability to your Dyrected app with one line of config, or package your own for other apps to use.
-runtime: self-hosted
-runtimeNotes: Plugins are installed from your config file and run inside your own server, so they are self-hosted only for now.
 ---
 
 {/* NEEDS-HUMAN-VERIFY: the plugin docs are a draft on the feat/plugin-contract branch. Nothing here is final until the review packet in the PR is signed off. */}
@@ -25,6 +23,8 @@ Start your app and the plugin's collection, pages and tasks are there.
 ## What you can do from here
 
 - **[Notifications](/docs/deployment-and-operations/plugins-and-extensions/notifications)** sends email, WhatsApp, Slack, Telegram and webhook messages when your content changes, with rules you write in the admin, a delivery log and automatic retries. It is the first official plugin, and the best place to see how a plugin behaves in a real app.
+- **[SEO and social metadata](/docs/deployment-and-operations/plugins-and-extensions/seo)** adds SEO fields to your collections, a live Google, X and LinkedIn preview in the editor, and helpers for page metadata, `sitemap.xml` and `robots.txt`.
+- **[Form Builder](/docs/deployment-and-operations/plugins-and-extensions/form-builder)** adds a drag-and-drop form editor, a submissions table with CSV export, spam protection, media file uploads, and `<FormBlock />` components for React and Vue.
 - **[Build your own plugin](/docs/deployment-and-operations/plugins-and-extensions/build-your-own)** shows how to package your own collections, tasks and admin screens, and how to test that they follow the plugin rules.
 - **[Multi-tenant](/docs/deployment-and-operations/plugins-and-extensions/multi-tenant/overview)** covers running one Dyrected app for several customers.
 
@@ -42,6 +42,10 @@ Every plugin also accepts `overrides`, which changes something the plugin adds, 
 
 Some plugins do their work in a background task, and Dyrected does not start tasks for you. The plugin's own page tells you if it needs this, and [Background Tasks](/docs/deployment-and-operations/server-runtime/tasks) shows how to start the runner.
 
+## Install from the Cloud dashboard
+
+In Cloud you can also add reviewed plugins without changing your code. See [Dashboard plugins](/docs/deployment-and-operations/cloud/dashboard-plugins).
+
 ## What is not here yet
 
-More official plugins, such as payments and SEO, are planned. Installing plugins from the Dyrected Cloud dashboard is also planned and is not available yet.
+More official plugins, such as payments, are planned.

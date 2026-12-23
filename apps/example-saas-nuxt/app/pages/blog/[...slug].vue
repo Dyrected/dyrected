@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { loadSeoSettings } from "@dyrected/plugin-seo/meta";
+import { seo } from "~~/seo";
 const route = useRoute();
 const slug = computed(() => {
   const s = Array.isArray(route.params.slug) ? route.params.slug.join("/") : route.params.slug;
@@ -39,15 +41,10 @@ const publishedDate = computed(() => {
 const dyTitle = useDyPath("title");
 const dyContent = useDyPath("content");
 
-useHead({
-  title: blog.value?.seo?.metaTitle || blog.value?.title || "SnackTrack Pro Blog",
-  meta: [
-    {
-      name: "description",
-      content: blog.value?.seo?.metaDescription || blog.value?.title || "Enterprise snack management.",
-    },
-  ],
-});
+const dyrected = useDyrectedClient();
+const { data: settings } = await useAsyncData("seo-settings", () => loadSeoSettings(dyrected));
+useSeoMeta(seo.nuxt("blog", blog.value, { settings: settings.value }));
+useHead(seo.nuxtHead("blog", blog.value, { settings: settings.value }));
 </script>
 
 <template>

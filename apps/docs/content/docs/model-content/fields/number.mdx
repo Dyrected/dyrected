@@ -17,7 +17,7 @@ Number fields accept advisory `min` and `max` values. The admin editor uses them
 defineNumberField({ name: 'rating', label: 'Rating', min: 1, max: 5 })
 ```
 
-Like the text length limits, `min` and `max` guide the editing experience but do not reject an out-of-range value on their own. When you need a hard rule — a strict range, rounding, or a computed total — add a [hook](/docs/model-content/content-rules/hooks) that runs on write, so it applies on every path and not just the admin form.
+Like the text length limits, `min` and `max` guide the editing experience but do not reject an out-of-range value on their own. When you need a hard rule — a strict range, rounding, or a computed total — add a [hook](/docs/deployment-and-operations/server-runtime/hooks/overview) that runs on write, so it applies on every path and not just the admin form.
 
 ## Filtering and sorting
 
@@ -69,7 +69,7 @@ Every option is a plain string or JSON-serializable object, so formats round-tri
 
 ### When a format isn't enough
 
-`admin.format` only changes presentation. If you need the *stored* value to be rounded, clamped, or derived — a total that must always equal quantity × price, say — that's a job for a [hook](/docs/model-content/content-rules/hooks) that runs on write, so the rule holds on every path and not just the admin form.
+`admin.format` only changes presentation. If you need the *stored* value to be rounded, clamped, or derived — a total that must always equal quantity × price, say — that's a job for a [hook](/docs/deployment-and-operations/server-runtime/hooks/overview) that runs on write, so the rule holds on every path and not just the admin form.
 
 ## Generated reference
 

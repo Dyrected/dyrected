@@ -1,5 +1,21 @@
 # @dyrected/sdk
 
+## 2.35.0
+
+### Patch Changes
+
+- fc737b4: Global variable placeholders can now be resolved when content is read. Write `{{ globals.pricing.pro }}` (or `{{ pricing.pro }}`) in a `text`, `textarea`, `richText` or `json` field, then ask for it with `?interpolate=true`, `interpolate: true` on the SDK and server client, or `interpolateTemplate()` in your own code. `currency`, `lowercase` and `default` filters are supported. Stored content is unchanged, and a reader only sees values from globals they may read.
+
+## 2.34.2
+
+## 2.34.1
+
+## 2.34.0
+
+## 2.33.1
+
+## 2.33.0
+
 ## 2.32.0
 
 ## 2.31.0

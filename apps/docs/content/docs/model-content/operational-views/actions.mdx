@@ -1,11 +1,11 @@
 ---
 title: Actions
-description: Verbs for operational views — row, bulk, and header actions with confirm, input forms, and Cloud-safe mutations.
+description: Verbs for operational views — row, bulk, and header actions with confirm, input forms, and declarative mutations.
 ---
 
 Views answer "what do I see." Actions answer "what can I do without opening the form." A `defineAction` is a single verb — `Check In`, `Mark Paid`, `Assign Table`, `Send Reminders` — that can surface as a row button, a card button, a bulk-bar button, or a view-header button.
 
-By the end you'll know the 8 keys on `ActionConfig`, how `mutation` vs `handler` decides Cloud-safe vs self-hosted, and how to wire `type`, `confirm`, and `fields` so the button lands in the right place.
+By the end you'll know the 8 keys on `ActionConfig`, how `mutation` vs `handler` decides between a declarative change and your own code, and how to wire `type`, `confirm`, and `fields` so the button lands in the right place.
 
 ## Visual outcome
 
@@ -26,7 +26,7 @@ All mutations run through the collection's `beforeChange` and `afterChange` hook
 
 ## Action examples
 
-### 1. Cloud-safe row action (declarative mutation)
+### 1. Row action with a declarative mutation
 
 Define a row action using a JSON mutation object:
 
@@ -205,11 +205,9 @@ await client.collection("orders").runCollectionAction("markShipped", { id: order
 
 The same action definition can also be referenced from a `defineView`'s own `actions` — the two are not mutually exclusive.
 
-<SelfHostedOnly>
-
 ### 4. Custom TypeScript handler
 
-In self-hosted projects where Dyrected runs inside your Node.js server, you can supply an async `handler` function to run arbitrary server logic or communicate with external APIs (like Stripe or Slack):
+Supply an async `handler` function to run your own logic or call external APIs, such as Stripe or Slack. In Cloud it runs in the [isolate runtime](/docs/deployment-and-operations/cloud/isolate-runtime):
 
 ```ts
 import { defineAction } from "@dyrected/core";
@@ -279,27 +277,7 @@ Available classes: `ValidationError` (400) for input the editor can fix, `Forbid
 
 The server answers with your status and message. The SDK surfaces that message on the thrown error, and the admin shows "\<Action label\> failed" with your message underneath, so editors see guidance instead of a generic failure. Bulk runs evaluate each document separately, so a failure on one row is reported against that row without hiding the rest.
 
-</SelfHostedOnly>
-
 ## Configuration options
-
-<CloudOnly>
-
-| Option        | Type                              | Description                                                                                                                              |
-| ------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`        | `string` **required**             | Unique identifier used for ordering, logging, and SDK triggers.                                                                          |
-| `label`       | `string` **required**             | Button text displayed to editors.                                                                                                        |
-| `submitLabel` | `string`                          | Custom label for the modal confirmation / submission button (defaults to `"Run"` for form dialogs, `"Confirm"` for confirmation modals). |
-| `icon`        | `string`                          | Lucide icon name (e.g. `"UserCheck"`, `"Table2"`).                                                                                       |
-| `type`        | `"row"` \| `"bulk"` \| `"header"` | Where the button appears. Defaults to `"row"`.                                                                                           |
-| `confirm`     | `string`                          | Prompt text that triggers a confirmation modal before execution.                                                                         |
-| `fields`      | `Field[]`                         | Input fields rendered in a modal before the action runs. For row actions, fields automatically prefill from the targeted document.       |
-| `mutation`    | `Record<string, unknown>`         | Declarative mutation object with expressions (`"now()"`, `"input.fieldName"`, `"doc.fieldName"`).                                        |
-| `access`      | `AccessConfig`                    | Permissions controlling who can see or run the action.                                                                                   |
-
-</CloudOnly>
-
-<SelfHostedOnly>
 
 | Option        | Type                              | Description                                                                                                                              |
 | ------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -313,8 +291,6 @@ The server answers with your status and message. The SDK surfaces that message o
 | `mutation`    | `Record<string, unknown>`         | Declarative mutation object with expressions (`"now()"`, `"input.fieldName"`, `"doc.fieldName"`).                                        |
 | `access`      | `AccessConfig`                    | Permissions controlling who can see or run the action.                                                                                   |
 | `handler`     | `(ctx) => Promise<Partial<Doc>>`  | Custom async TypeScript handler for server-side workflows and third-party API integration.                                               |
-
-</SelfHostedOnly>
 
 ## Button placement and ordering
 
@@ -333,14 +309,6 @@ defineView({
   actionOrder: ["checkIn", "view", "edit"], // Places custom Check In first
 });
 ```
-
-<SelfHostedOnly>
-
-## Self-hosted runtime ownership
-
-Because self-hosted projects run directly inside your application backend, `handler` functions let you orchestrate complex multi-step transactions, call email gateways, or trigger background job queues while still routing the update through Dyrected's security and hook boundaries.
-
-</SelfHostedOnly>
 
 ## Next steps
 

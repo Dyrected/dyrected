@@ -232,18 +232,25 @@ function resolveRelative(from: string, specifier: string): string {
   throw new Error(`Could not resolve "${specifier}" from ${from}.`);
 }
 
-/** The three folders a plugin's `src/` is made of. */
-const LAYOUT_AREAS = ["shared", "server", "admin"] as const;
+/** The folders a plugin's `src/` is made of. `client/` is optional: only plugins that ship code for the website have it. */
+const LAYOUT_AREAS = ["shared", "server", "admin", "client"] as const;
 type LayoutArea = (typeof LAYOUT_AREAS)[number];
 
 /** Which folders each folder may import from inside the package. */
-const MAY_IMPORT: Record<LayoutArea, LayoutArea[]> = { shared: ["shared"], server: ["shared", "server"], admin: ["shared", "admin"] };
+const MAY_IMPORT: Record<LayoutArea, LayoutArea[]> = {
+  shared: ["shared"],
+  server: ["shared", "server"],
+  admin: ["shared", "admin"],
+  client: ["shared", "client"],
+};
 
 /** Packages a folder must not import, because they only exist, or only make sense, on the other side. */
 const FORBIDDEN_PACKAGES: Record<LayoutArea, RegExp> = {
   shared: /^(react|react-dom|react\/.*|vue|@dyrected\/(react|vue|admin)(\/.*)?|@dyrected\/core|node:.*)$/,
   server: /^(react|react-dom|react\/.*|vue|@dyrected\/(react|vue|admin)(\/.*)?)$/,
   admin: /^(node:.*|@dyrected\/core|@dyrected\/core\/(server|testing))$/,
+  // Runs in a visitor's browser (and in a site's server render), so it takes no Node and no admin UI.
+  client: /^(node:.*|@dyrected\/admin(\/.*)?|@dyrected\/core|@dyrected\/core\/(server|testing))$/,
 };
 
 /** The source with the text of template strings blanked out, so a code sample in a guide is not read as an import. */
@@ -288,11 +295,13 @@ function sourceFiles(dir: string): string[] {
 /**
  * Checks that a plugin's source follows the recommended folder layout, and returns what breaks it, one line each.
  *
- * `src/` holds three folders and nothing else:
+ * `src/` holds these folders and nothing else:
  *
  * - `shared/` is pure logic and types. It imports only `shared/`, and never React, Vue, Node or `@dyrected/core`.
  * - `server/` runs on a server, an edge runtime or an isolate. It imports `shared/` and `server/`, and never UI code.
  * - `admin/` runs in the browser. It imports `shared/` and `admin/`, and never Node or `@dyrected/core`.
+ * - `client/` is optional. It is code for the website the plugin's content appears on, such as a form or a pay button
+ *   for React or Vue. It imports `shared/` and `client/`, and never Node, the admin UI or `@dyrected/core`.
  *
  * Because the rules are one-way, the browser never receives server code and the server never loads React.
  * Type-only imports from `@dyrected/*` are allowed everywhere, since they leave no code behind. `shared/` and
@@ -316,7 +325,7 @@ export function checkPluginLayout(sourceDir: string): string[] {
         const where = `${relative(root, file)}:${line}`;
         if (specifier.startsWith(".")) {
           const target = relative(root, resolve(dirname(file), specifier)).split(sep)[0] as LayoutArea;
-          if (!(LAYOUT_AREAS as readonly string[]).includes(target)) problems.push(`${where} imports outside the three folders: "${specifier}".`);
+          if (!(LAYOUT_AREAS as readonly string[]).includes(target)) problems.push(`${where} imports outside the plugin's folders: "${specifier}".`);
           else if (!MAY_IMPORT[area].includes(target)) problems.push(`${where} ${area}/ must not import ${target}/ ("${specifier}").`);
         } else if (FORBIDDEN_PACKAGES[area].test(specifier) && !(typeOnly && specifier.startsWith("@dyrected/"))) {
           problems.push(`${where} ${area}/ must not import "${specifier}".`);

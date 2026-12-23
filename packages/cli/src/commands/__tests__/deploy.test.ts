@@ -42,11 +42,20 @@ describe("resolveCloudTarget", () => {
     vi.unstubAllEnvs();
   });
 
+  it("prefers DYRECTED_SECRET_KEY over DYRECTED_API_KEY", async () => {
+    vi.stubEnv("DYRECTED_API_KEY", "content-key");
+    vi.stubEnv("DYRECTED_SECRET_KEY", "secret-key");
+    vi.stubEnv("DYRECTED_PROJECT_ID", "p");
+    expect((await resolveCloudTarget({}, dir)).apiKey).toBe("secret-key");
+    vi.unstubAllEnvs();
+  });
+
   it("explains what is missing", async () => {
+    vi.stubEnv("DYRECTED_SECRET_KEY", "");
     vi.stubEnv("DYRECTED_API_KEY", "");
     vi.stubEnv("DYRECTED_PROJECT_ID", "");
     vi.stubEnv("DYRECTED_SITE_ID", "");
-    await expect(resolveCloudTarget({}, dir)).rejects.toThrow(/DYRECTED_API_KEY and DYRECTED_PROJECT_ID/);
+    await expect(resolveCloudTarget({}, dir)).rejects.toThrow(/DYRECTED_SECRET_KEY and DYRECTED_PROJECT_ID/);
     vi.unstubAllEnvs();
   });
 });
@@ -84,6 +93,42 @@ describe("cloudRequest", () => {
     const error: any = await cloudRequest(target, "/deployments", { method: "POST", body: {} }, fetchImpl as any).catch((e) => e);
     expect(error).toBeInstanceOf(CloudRequestError);
     expect(error).toMatchObject({ message: "nope", status: 422, body: { missing: ["a"] } });
+  });
+});
+
+describe("cloudRequest pointed at a project address", () => {
+  // What a project host answers for any path outside its own surface (`/cloud/*` and `/sites/*` included).
+  const projectHostNotFound = () => new Response(JSON.stringify({ error: true, code: "NOT_FOUND", message: "Not found." }), { status: 404 });
+  const projectTarget = { apiKey: "sk_live_abc", siteId: "site_1", apiUrl: "https://acme.dyrected.app" };
+
+  it("says the URL is a project address and what to set instead", async () => {
+    const fetchImpl = vi.fn(async () => projectHostNotFound());
+    const error: any = await cloudRequest(projectTarget, "/deployments", { method: "POST", body: {} }, fetchImpl as any).catch((e) => e);
+
+    expect(error).toBeInstanceOf(CloudRequestError);
+    expect(error.status).toBe(404);
+    expect(error.message).toContain("https://acme.dyrected.app is a project address, not the Dyrected Cloud API");
+    expect(error.message).toContain("DYRECTED_URL or --url");
+    expect(error.message).toContain("https://cloud.dyrected.com");
+    expect(fetchImpl).toHaveBeenCalledTimes(2); // /projects, then the legacy /sites fallback
+  });
+
+  it("names the environment variable the URL came from", async () => {
+    vi.stubEnv("DYRECTED_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_DYRECTED_URL", "https://acme.dyrected.app/");
+    const fetchImpl = vi.fn(async () => projectHostNotFound());
+    const error: any = await cloudRequest(projectTarget, "/deployments", {}, fetchImpl as any).catch((e) => e);
+    vi.unstubAllEnvs();
+
+    expect(error.message).toContain("The URL came from NEXT_PUBLIC_DYRECTED_URL; DYRECTED_URL takes priority over it.");
+  });
+
+  it("leaves the Cloud API's own 'project not found' alone", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ error: true, message: "Project not found." }), { status: 404 }));
+    const error: any = await cloudRequest(target, "/deployments", {}, fetchImpl as any).catch((e) => e);
+
+    expect(error).toBeInstanceOf(CloudRequestError);
+    expect(error.message).toBe("Project not found.");
   });
 });
 

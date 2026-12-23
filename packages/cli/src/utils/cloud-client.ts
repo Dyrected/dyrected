@@ -1,6 +1,6 @@
 import { loadCommandEnv } from "./env.js";
 
-/** Where and as whom a command talks to Dyrected Cloud. Shared by `sync:schema`, `deploy` and `secrets`. */
+/** Where and as whom a command talks to Dyrected Cloud. Shared by `deploy` and `secrets`. */
 export interface CloudTarget {
   apiKey: string;
   siteId: string;
@@ -8,6 +8,7 @@ export interface CloudTarget {
 }
 
 export interface CloudTargetOptions {
+  /** A project secret key. Read from `DYRECTED_SECRET_KEY` when omitted. */
   apiKey?: string;
   projectId?: string;
   siteId?: string;
@@ -15,10 +16,25 @@ export interface CloudTargetOptions {
   envPath?: string;
 }
 
+/** Where the CLI looks for the Cloud API URL, in priority order, before falling back to Dyrected Cloud. */
+const URL_ENV_VARS = ["DYRECTED_URL", "NEXT_PUBLIC_DYRECTED_URL", "NUXT_PUBLIC_DYRECTED_URL", "VITE_DYRECTED_URL"] as const;
+
+const DEFAULT_CLOUD_URL = "https://cloud.dyrected.com";
+
+/**
+ * The key commands use to change a project: the secret key. `DYRECTED_API_KEY` is still read, for self-hosted servers
+ * and for CI jobs that hold the secret key under that name.
+ */
+export const commandKeyFromEnv = () => process.env.DYRECTED_SECRET_KEY || process.env.DYRECTED_API_KEY;
+
+/** Set by Dyrected Cloud on a request made with a rotated key that is about to stop working. */
+const KEY_EXPIRY_HEADER = "Dyrected-Key-Expires";
+let warnedAboutExpiry = false;
+
 export async function resolveCloudTarget(options: CloudTargetOptions, cwd = process.cwd()): Promise<CloudTarget> {
   await loadCommandEnv({ cwd, envPath: options.envPath });
 
-  const apiKey = options.apiKey || process.env.DYRECTED_API_KEY;
+  const apiKey = options.apiKey || commandKeyFromEnv();
   const siteId =
     options.projectId ||
     options.siteId ||
@@ -26,18 +42,12 @@ export async function resolveCloudTarget(options: CloudTargetOptions, cwd = proc
     process.env.DYRECTED_SITE_ID;
   if (!apiKey || !siteId) {
     throw new Error(
-      "Set DYRECTED_API_KEY and DYRECTED_PROJECT_ID (or pass --api-key and --project-id; legacy DYRECTED_SITE_ID and --site-id are also accepted) to talk to Dyrected Cloud.",
+      "Set DYRECTED_SECRET_KEY and DYRECTED_PROJECT_ID (or pass --api-key and --project-id; legacy DYRECTED_SITE_ID and --site-id are also accepted) to talk to Dyrected Cloud.",
     );
   }
 
-  const apiUrl = (
-    options.url ||
-    process.env.DYRECTED_URL ||
-    process.env.NEXT_PUBLIC_DYRECTED_URL ||
-    process.env.NUXT_PUBLIC_DYRECTED_URL ||
-    process.env.VITE_DYRECTED_URL ||
-    "https://cloud.dyrected.com"
-  ).replace(/\/$/, "");
+  const fromEnv = URL_ENV_VARS.map((name) => process.env[name]).find(Boolean);
+  const apiUrl = (options.url || fromEnv || DEFAULT_CLOUD_URL).replace(/\/$/, "");
 
   return { apiKey, siteId, apiUrl };
 }
@@ -52,6 +62,18 @@ export class CloudRequestError extends Error {
     this.name = "CloudRequestError";
   }
 }
+
+/**
+ * A project address (`<slug>.<project domain>`) serves only `/auth`, `/admin` and the project's own API. It answers
+ * every other path, `/cloud/*` and `/sites/*` included, with this generic 404, which is how a CLI pointed at one by
+ * mistake shows up. The Cloud API's own "project not found" 404 has a different body, so it is left alone.
+ */
+const isProjectAddressNotFound = (status: number, body: any) =>
+  status === 404 && body?.error === true && body?.code === "NOT_FOUND" && body?.message === "Not found.";
+
+/** The environment variable that supplied this URL, if one did, so the message can say where to look. */
+const urlSource = (apiUrl: string): string | undefined =>
+  URL_ENV_VARS.find((name) => process.env[name]?.replace(/\/$/, "") === apiUrl);
 
 export async function cloudRequest<T = any>(
   target: CloudTarget,
@@ -71,7 +93,23 @@ export async function cloudRequest<T = any>(
     response = await fetchImpl(`${target.apiUrl}/cloud/workspaces/sites/${target.siteId}${path}`, requestInit);
   }
 
+  const expires = response.headers?.get(KEY_EXPIRY_HEADER);
+  if (expires && !warnedAboutExpiry) {
+    warnedAboutExpiry = true;
+    console.warn(`This key was rotated and stops working at ${expires}. Update DYRECTED_SECRET_KEY to the new key.`);
+  }
+
   const body = await response.json().catch(() => ({}));
+  if (isProjectAddressNotFound(response.status, body)) {
+    const source = urlSource(target.apiUrl);
+    throw new CloudRequestError(
+      `${target.apiUrl} is a project address, not the Dyrected Cloud API, so it cannot take this request. ` +
+        `Point the CLI at the Cloud API (${DEFAULT_CLOUD_URL} unless you run your own) with DYRECTED_URL or --url.` +
+        (source ? ` The URL came from ${source}${source === "DYRECTED_URL" ? "." : "; DYRECTED_URL takes priority over it."}` : ""),
+      response.status,
+      body,
+    );
+  }
   if (!response.ok) {
     throw new CloudRequestError(body?.message || response.statusText || `Request failed (${response.status})`, response.status, body);
   }

@@ -687,7 +687,8 @@ function SidebarInner({
   onCustomizingChange?: (customizing: boolean) => void
   className?: string
 }) {
-  const { client, user, navigation, badges } = useDyrected()
+  const { client, user, navigation, badges, config } = useDyrected()
+  const activeSiteId = config?.siteId
   const { setupPageVisible } = useAdminFeatures()
   const [userNavPrefs] = usePreference("admin:navigation", DEFAULT_USER_NAV_PREFERENCES, { scope: "auto" })
   const [internalCustomizing, setInternalCustomizing] = useState(false)
@@ -756,6 +757,7 @@ function SidebarInner({
 
   const renderCollectionItem = (col: AdminSidebarCollection) => {
     const isReadOnly = col.access?.read && !col.access?.create && !col.access?.update && !col.access?.delete
+    const collectionScope = col.projectId ?? col.siteId
     const navLabel = (
       <div className="dy-flex dy-items-center dy-gap-1.5 dy-min-w-0">
         <span className="dy-truncate">{col.labels?.plural ?? col.label ?? col.slug}</span>
@@ -763,12 +765,12 @@ function SidebarInner({
           <div className="dy-flex dy-gap-1 dy-shrink-0">
             {col.auth && <Shield className="dy-h-4 dy-w-4 dy-text-primary/70" />}
             {col.shared && <Share2 className="dy-h-4 dy-w-4 dy-text-primary/70" />}
-            {(col.projectId ?? col.siteId) && !col.shared && (
+            {collectionScope && !col.shared && collectionScope !== activeSiteId && (
               <span
                 className="dy-max-w-20 dy-truncate dy-rounded dy-bg-muted dy-px-1.5 dy-text-[10px] dy-font-medium dy-leading-4 dy-text-muted-foreground"
-                title={`Only in the "${col.projectId ?? col.siteId}" project`}
+                title={`Only in the "${collectionScope}" project`}
               >
-                {col.projectId ?? col.siteId}
+                {collectionScope}
               </span>
             )}
             {isReadOnly && <Lock className="dy-h-4 dy-w-4 dy-text-muted-foreground/40" />}
@@ -1101,84 +1103,82 @@ function SidebarInner({
   return (
     <div className={cn("dy-flex dy-h-full dy-min-h-0 dy-flex-col", className)}>
       {/* Logo and Collapse Toggle */}
-      {!isEmbedded && (
-        <div
-          className={cn(
-            "dy-flex dy-items-center dy-h-14 dy-shrink-0 dy-transition-all",
-            collapsed ? "dy-justify-center dy-px-2" : "dy-justify-between dy-px-3.5"
-          )}
-        >
-          <div className="dy-flex dy-items-center dy-gap-2.5 dy-min-w-0 dy-flex-1">
-            {brandText ? (
-              collapsed ? (
-                // Collapsed: show initials in a styled pill
-                <div className="dy-h-7 dy-w-7 dy-flex dy-items-center dy-justify-center dy-rounded-md dy-bg-primary/10 dy-shrink-0">
-                  <span className="dy-text-[11px] dy-font-bold dy-text-primary dy-uppercase dy-tracking-tight dy-leading-none">
-                    {brandText
-                      .split(" ")
-                      .slice(0, 2)
-                      .map((w: string) => w[0])
-                      .join("")}
-                  </span>
-                </div>
-              ) : (
-                // Expanded: full text wordmark
-                <span className="dy-font-serif dy-text-lg dy-font-bold dy-tracking-tight dy-text-foreground dy-truncate dy-leading-none">
-                  {brandText}
+      <div
+        className={cn(
+          "dy-flex dy-items-center dy-h-14 dy-shrink-0 dy-transition-all",
+          collapsed ? "dy-justify-center dy-px-2" : "dy-justify-between dy-px-3.5"
+        )}
+      >
+        <div className="dy-flex dy-items-center dy-gap-2.5 dy-min-w-0 dy-flex-1">
+          {brandText ? (
+            collapsed ? (
+              // Collapsed: show initials in a styled pill
+              <div className="dy-h-7 dy-w-7 dy-flex dy-items-center dy-justify-center dy-rounded-md dy-bg-primary/10 dy-shrink-0">
+                <span className="dy-text-[11px] dy-font-bold dy-text-primary dy-uppercase dy-tracking-tight dy-leading-none">
+                  {brandText
+                    .split(" ")
+                    .slice(0, 2)
+                    .map((w: string) => w[0])
+                    .join("")}
                 </span>
-              )
-            ) : branding?.logo || branding?.logoMark ? (
-              <div className="dy-h-7 dy-w-7 dy-flex dy-items-center dy-justify-center dy-shrink-0">
-                <img
-                  src={getMediaUrl(
-                    collapsed
-                      ? (branding.logoMark || branding.logo)
-                      : (branding.logo || branding.logoMark),
-                    client?.getBaseUrl() || ""
-                  )}
-                  alt={logoAlt}
-                  className={cn(
-                    "dy-max-h-full dy-max-w-full dy-object-contain",
-                    branding.logoDark && !collapsed && "dark:dy-hidden"
-                  )}
-                />
-                {branding.logoDark && !collapsed && (
-                  <img
-                    src={getMediaUrl(branding.logoDark, client?.getBaseUrl() || "")}
-                    alt={logoAlt}
-                    className="dy-hidden dark:dy-block dy-max-h-full dy-max-w-full dy-object-contain"
-                  />
-                )}
               </div>
             ) : (
-              <div className="dy-h-7 dy-w-auto dy-flex dy-items-center dy-justify-center dy-shrink-0">
-                <img src={logo} alt={logoAlt || "Dyrected"} className="dy-h-8 dy-w-auto dark:dy-hidden" />
-                <img src={logoDark} alt={logoAlt || "Dyrected"} className="dy-h-8 dy-w-auto dy-hidden dark:dy-block" />
-              </div>
-            )}
-            {!collapsed && !brandText && appName && (
-              <span className="dy-font-serif dy-text-lg dy-tracking-tight dy-text-foreground dy-flex-1 dy-truncate">
-                {appName}
+              // Expanded: full text wordmark
+              <span className="dy-font-serif dy-text-lg dy-font-bold dy-tracking-tight dy-text-foreground dy-truncate dy-leading-none">
+                {brandText}
               </span>
-            )}
-          </div>
-
-          {/* Top Actions: Collapse */}
-          {onToggleCollapse && (
-            <button
-              type="button"
-              onClick={onToggleCollapse}
-              className={cn(
-                "dy-flex dy-h-7 dy-w-7 dy-items-center dy-justify-center dy-rounded-md dy-text-muted-foreground/50 hover:dy-bg-accent/60 hover:dy-text-foreground dy-transition-colors",
-                collapsed && "dy-hidden"
+            )
+          ) : branding?.logo || branding?.logoMark ? (
+            <div className="dy-h-7 dy-w-7 dy-flex dy-items-center dy-justify-center dy-shrink-0">
+              <img
+                src={getMediaUrl(
+                  collapsed
+                    ? (branding.logoMark || branding.logo)
+                    : (branding.logo || branding.logoMark),
+                  client?.getBaseUrl() || ""
+                )}
+                alt={logoAlt}
+                className={cn(
+                  "dy-max-h-full dy-max-w-full dy-object-contain",
+                  branding.logoDark && !collapsed && "dark:dy-hidden"
+                )}
+              />
+              {branding.logoDark && !collapsed && (
+                <img
+                  src={getMediaUrl(branding.logoDark, client?.getBaseUrl() || "")}
+                  alt={logoAlt}
+                  className="dy-hidden dark:dy-block dy-max-h-full dy-max-w-full dy-object-contain"
+                />
               )}
-              aria-label="Collapse sidebar"
-            >
-              <PanelLeftClose className="dy-h-4 dy-w-4" />
-            </button>
+            </div>
+          ) : (
+            <div className="dy-h-7 dy-w-auto dy-flex dy-items-center dy-justify-center dy-shrink-0">
+              <img src={logo} alt={logoAlt || "Dyrected"} className="dy-h-8 dy-w-auto dark:dy-hidden" />
+              <img src={logoDark} alt={logoAlt || "Dyrected"} className="dy-h-8 dy-w-auto dy-hidden dark:dy-block" />
+            </div>
+          )}
+          {!collapsed && !brandText && appName && (
+            <span className="dy-font-serif dy-text-lg dy-tracking-tight dy-text-foreground dy-flex-1 dy-truncate">
+              {appName}
+            </span>
           )}
         </div>
-      )}
+
+        {/* Top Actions: Collapse */}
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            className={cn(
+              "dy-flex dy-h-7 dy-w-7 dy-items-center dy-justify-center dy-rounded-md dy-text-muted-foreground/50 hover:dy-bg-accent/60 hover:dy-text-foreground dy-transition-colors",
+              collapsed && "dy-hidden"
+            )}
+            aria-label="Collapse sidebar"
+          >
+            <PanelLeftClose className="dy-h-4 dy-w-4" />
+          </button>
+        )}
+      </div>
 
       {/* Workspace Switcher (renders only in multi-tenant mode) */}
       {!isEmbedded && <WorkspaceSwitcher collapsed={collapsed} />}
@@ -1686,7 +1686,7 @@ export function AdminShell({
               )}
 
               {/* Sidebar Expand Lip Trigger */}
-              {collapsed && !isEmbedded && (
+              {collapsed && (
                 <Tooltip delayDuration={200}>
                   <TooltipTrigger asChild>
                     <button

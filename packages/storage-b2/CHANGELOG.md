@@ -1,5 +1,49 @@
 # @dyrected/storage-b2
 
+## 2.35.0
+
+### Patch Changes
+
+- Updated dependencies [17f58ba]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+
+## 2.34.2
+
+### Patch Changes
+
+- Updated dependencies [7ac003c]
+- Updated dependencies [8d97403]
+  - @dyrected/core@2.34.2
+
+## 2.34.1
+
+### Patch Changes
+
+- @dyrected/core@2.34.1
+
+## 2.34.0
+
+### Patch Changes
+
+- Updated dependencies [f6b208f]
+  - @dyrected/core@2.34.0
+
+## 2.33.1
+
+### Patch Changes
+
+- Updated dependencies [0cddbaa]
+- Updated dependencies [da5bcf0]
+  - @dyrected/core@2.33.1
+
+## 2.33.0
+
+### Patch Changes
+
+- Updated dependencies [65919b0]
+  - @dyrected/core@2.33.0
+
 ## 2.32.0
 
 ### Patch Changes

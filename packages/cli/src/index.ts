@@ -25,7 +25,7 @@ Commands:
   upgrade           Upgrade Dyrected packages in the current package or the whole workspace
   generate:types    Generate TypeScript interfaces from your schema
   generate:ai-rules Generate canonical instructions for AI coding tools
-  sync:schema       Push your local schema to Dyrected Cloud
+  sync:schema       Deprecated: runs deploy
   nav pull          Pull UI navigation preferences into dyrected.config.ts
   nav push          Push code navigation to remote/server preferences
   doctor            Check health and diagnostics of your Dyrected configuration

@@ -1,0 +1,49 @@
+---
+title: Database and storage
+description: Choose the database and file storage adapters for a self-hosted Dyrected app.
+---
+
+When you self-host, two settings in `dyrected.config.ts` say where your data goes: `db` for documents and `storage` for uploaded files.
+
+```ts title="dyrected.config.ts"
+import { defineConfig } from "@dyrected/core";
+import { postgresAdapter } from "@dyrected/db-postgres";
+import { s3Storage } from "@dyrected/storage-s3";
+
+export default defineConfig({
+  db: postgresAdapter({ url: process.env.DATABASE_URL! }),
+  storage: s3Storage({
+    bucket: process.env.S3_BUCKET!,
+    region: process.env.S3_REGION!,
+    credentials: {
+      accessKeyId: process.env.S3_ACCESS_KEY_ID!,
+      secretAccessKey: process.env.S3_SECRET_ACCESS_KEY!,
+    },
+  }),
+  collections: [],
+  globals: [],
+});
+```
+
+Replace the empty lists with your collections and globals.
+
+## Pick a database
+
+| Database | Package | Good for |
+| --- | --- | --- |
+| [Postgres](/docs/deployment-and-operations/infrastructure/database/postgres) | `@dyrected/db-postgres` | Most production apps |
+| [MySQL](/docs/deployment-and-operations/infrastructure/database/mysql) | `@dyrected/db-mysql` | Teams already running MySQL |
+| [MongoDB](/docs/deployment-and-operations/infrastructure/database/mongodb) | `@dyrected/db-mongodb` | Teams already running MongoDB |
+| [SQLite](/docs/deployment-and-operations/infrastructure/database/sqlite) | `@dyrected/db-sqlite` | Local development and single servers with a persistent disk |
+
+The SQL adapters add missing tables and columns when the app starts. They never drop, rename or retype anything, so plan those changes as [migrations](/docs/deployment-and-operations/infrastructure/database/migrations).
+
+## Pick file storage
+
+Uploads can go to local disk, Amazon S3, Backblaze B2 or Cloudinary. See [Storage adapters](/docs/model-content/media/storage-adapters).
+
+<Callout type="warn">
+On serverless hosts, or with more than one server, do not use SQLite or local storage. Files written to one instance's disk are not there for the others, and may disappear on the next deploy.
+</Callout>
+
+Email is also yours to configure. See [Email](/docs/deployment-and-operations/infrastructure/email).

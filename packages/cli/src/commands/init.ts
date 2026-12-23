@@ -43,72 +43,51 @@ function buildAddCommand(
   return `pnpm add ${dev ? "-D " : ""}${joined}`.trim();
 }
 
-function buildSyncRunnerScript(): string {
-  return `import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const installedCliPath = path.resolve(__dirname, "../node_modules/dyrected/dist/index.js");
-const workspaceCliPath = path.resolve(__dirname, "../../../packages/cli/dist/index.js");
-
-const cliPath = [installedCliPath, workspaceCliPath].find((candidate) => existsSync(candidate));
-
-if (!cliPath) {
-  console.error("[dyrected sync] Could not find the Dyrected CLI build.");
-  process.exit(1);
-}
-
-const result = spawnSync(process.execPath, [cliPath, "sync:schema", ...process.argv.slice(2)], {
-  cwd: process.cwd(),
-  env: process.env,
-  stdio: "inherit",
-});
-
-if (result.error) {
-  console.error(result.error);
-  process.exit(1);
-}
-
-process.exit(result.status ?? 0);
-`;
-}
-
 function isBackendMode(value: string | undefined): value is BackendMode {
   return value === "cloud" || value === "self-hosted";
 }
 
-async function ensureCloudSyncScripts(cwd: string) {
+/** Every deploy builds into `.dyrected/bundles`, which does not belong in the repository. */
+async function ignoreBundles(cwd: string) {
+  const gitignorePath = path.join(cwd, ".gitignore");
+  const current = (await fs.pathExists(gitignorePath)) ? await fs.readFile(gitignorePath, "utf8") : "";
+  const entry = ".dyrected/bundles/";
+  if (current.split(/\r?\n/).includes(entry)) return;
+  const separator = current && !current.endsWith("\n") ? "\n" : "";
+  await fs.writeFile(gitignorePath, `${current}${separator}${entry}\n`);
+}
+
+/** Wires a Cloud project to deploy on build, replacing the scripts older versions of `init` added. */
+export async function ensureCloudDeployScripts(cwd: string) {
   const packageJsonPath = path.join(cwd, "package.json");
   if (!(await fs.pathExists(packageJsonPath))) return;
 
   const pkg = await fs.readJson(packageJsonPath);
   const scripts = { ...(pkg.scripts || {}) } as Record<string, string>;
-  const syncScriptName = "dyrected:sync-schema";
-  const syncRunnerPath = path.join(cwd, "scripts", "run-dyrected-sync.mjs");
-  const syncScriptCommand = "node ./scripts/run-dyrected-sync.mjs";
-  const buildSyncCommand =
-    "node ./scripts/run-dyrected-sync.mjs --skip-on-error --skip-types";
+  const buildCommand = "dyrected deploy --skip-on-error";
+  // However it was written, so a hand-edited hook does not end up deploying twice.
+  const legacyRunner = /node (?:\.\/)?scripts\/run-dyrected-sync\.mjs(?: --skip-(?:on-error|types))*/;
 
-  scripts[syncScriptName] = syncScriptCommand;
-  if (
-    scripts.postbuild !== buildSyncCommand &&
-    !scripts.postbuild?.includes(buildSyncCommand)
-  ) {
-    scripts.postbuild = scripts.postbuild
-      ? `${scripts.postbuild} && ${buildSyncCommand}`
-      : buildSyncCommand;
+  scripts["dyrected:deploy"] = "dyrected deploy";
+
+  // Deleting a script that another one runs would break the build.
+  const legacyName = "dyrected:sync-schema";
+  if (Object.entries(scripts).some(([name, command]) => name !== legacyName && command.includes(legacyName))) {
+    scripts[legacyName] = "dyrected deploy";
+  } else {
+    delete scripts[legacyName];
+  }
+
+  if (scripts.postbuild && legacyRunner.test(scripts.postbuild)) {
+    scripts.postbuild = scripts.postbuild.replace(legacyRunner, buildCommand);
+  } else if (!scripts.postbuild?.includes(buildCommand)) {
+    scripts.postbuild = scripts.postbuild ? `${scripts.postbuild} && ${buildCommand}` : buildCommand;
   }
 
   pkg.scripts = scripts;
   await fs.writeJson(packageJsonPath, pkg, { spaces: 2 });
-  await fs.outputFile(syncRunnerPath, buildSyncRunnerScript());
-  console.log(
-    chalk.green("✔  package.json updated with Dyrected Cloud sync scripts"),
-  );
+  await ignoreBundles(cwd);
+  console.log(chalk.green("✔  package.json updated with Dyrected Cloud deploy scripts"));
 }
 
 async function ensureGenerateTypesScript(cwd: string) {
@@ -519,7 +498,7 @@ After running init:
         await ensureGenerateTypesScript(cwd);
 
         if (backend === "cloud") {
-          await ensureCloudSyncScripts(cwd);
+          await ensureCloudDeployScripts(cwd);
         }
 
         // ── 4. .env setup ──────────────────────────────────────────────────────
@@ -630,7 +609,7 @@ After running init:
         if (isSpa) {
           console.log(
             chalk.cyan(
-              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, and DYRECTED_PROJECT_ID in .env`,
+              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, DYRECTED_PROJECT_ID, and DYRECTED_SECRET_KEY (for deploy) in .env and your host`,
             ),
           );
           console.log(
@@ -640,7 +619,7 @@ After running init:
           );
           console.log(
             chalk.cyan(
-              "  3. Run npm run dyrected:sync-schema after editing dyrected.config.ts",
+              "  3. Run npm run dyrected:deploy after editing dyrected.config.ts",
             ),
           );
           console.log(
@@ -659,7 +638,7 @@ After running init:
         } else if (backend === "cloud") {
           console.log(
             chalk.cyan(
-              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, and DYRECTED_PROJECT_ID in .env`,
+              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, DYRECTED_PROJECT_ID, and DYRECTED_SECRET_KEY (for deploy) in .env and your host`,
             ),
           );
           console.log(
@@ -674,7 +653,7 @@ After running init:
           );
           console.log(
             chalk.cyan(
-              `  4. Open http://localhost:3000/${adminPath} and run npm run dyrected:sync-schema\n`,
+              `  4. Open http://localhost:3000/${adminPath} and run npm run dyrected:deploy\n`,
             ),
           );
         } else {

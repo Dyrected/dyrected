@@ -1,9 +1,6 @@
 ---
 title: Authentication Overview
-description: Use self-hosted Dyrected collection auth for application users, editor sessions, and custom authentication flows.
-runtime: self-hosted
-runtimeGroup: authentication-overview
-runtimeNotes: Application-user login uses auth collections on both runtimes. Cloud manages dashboard editor access; self-hosted projects manage it themselves.
+description: Use Dyrected collection auth for application users, editor sessions, and custom authentication flows.
 ---
 
 This page helps you put authentication in the right place before you build around it.
@@ -13,11 +10,11 @@ Dyrected has two kinds of login. **Editor login** controls who can enter the das
 In **self-hosted Dyrected**, you also manage editor login yourself. That is where JWT sessions, password reset, invitations, and the dashboard collection described below belong.
 
 
-## Self-hosted collection auth
+## Collection auth
 
-Authentication in self-hosted Dyrected is opt-in and lives on your collections. Turn a collection into a login provider with `auth`, and Dyrected adds the fields, routes, and session behavior needed to use those documents as real accounts.
+Authentication for your own users is opt-in and lives on your collections. Turn a collection into a login provider with `auth`, and Dyrected adds the fields, routes, and session behavior needed to use those documents as real accounts.
 
-Use this path when Dyrected is part of your application backend and should own one or more account collections.
+Use this when Dyrected should own one or more account collections. It works in Cloud and self-hosted projects.
 
 ## What enabling `auth` does
 

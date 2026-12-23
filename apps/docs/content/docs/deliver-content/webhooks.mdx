@@ -1,7 +1,6 @@
 ---
 title: Webhooks
 description: Let a payment provider or another service call your app, and check that the call is really from them.
-runtime: self-hosted
 ---
 
 A webhook is a web address that another service calls when something happens, such as a payment provider telling you a charge went through. This page shows how to declare one, check that the call is genuine, and act on it.
@@ -9,7 +8,7 @@ A webhook is a web address that another service calls when something happens, su
 Dyrected calls these addresses **endpoints**. You declare one in your config, and it is served at `/api/webhooks/<name>`.
 
 <Callout type="info">
-Endpoints run in self-hosted Dyrected. Cloud support is on the way, and the endpoint you write today will not change.
+Endpoints work in Cloud and self-hosted projects. In Cloud, run `npx dyrected deploy` to publish them.
 </Callout>
 
 ## Receive your first webhook
@@ -46,11 +45,18 @@ export default defineConfig({
 });
 ```
 
-Set `PAYSTACK_SECRET_KEY` in your environment, then give Paystack the address `https://your-app.example.com/api/webhooks/paystack`.
+Then store the key and give Paystack the address:
+
+| | Store the secret | Address |
+| --- | --- | --- |
+| Cloud | `npx dyrected secrets set PAYSTACK_SECRET_KEY --stdin` | `https://<project-slug>.dyrected.app/api/webhooks/paystack` |
+| Self-hosted | Your app's environment | `https://your-app.example.com/api/webhooks/paystack` |
+
+{/* NEEDS-HUMAN-VERIFY: that <slug>.dyrected.app resolves in production. */}
 
 Three things are worth noticing:
 
-- `secret` is the **name** of a secret, not the secret. Dyrected looks the value up when a call arrives, in `config.secrets` first and then in the environment. If you write a value instead of a name, `defineEndpoint` stops with an error, so the secret never lands in your code.
+- `secret` is the **name** of a secret, not the secret. Dyrected looks the value up when a call arrives. In Cloud it reads your [project secrets](/docs/deployment-and-operations/cloud/secrets); self-hosted, it reads `config.secrets` first and then the environment. If you write a value instead of a name, `defineEndpoint` stops with an error, so the secret never lands in your code.
 - The signature is checked **before** your handler runs. A call with a missing or wrong signature gets `401` and your code never sees it.
 - Returning normally tells the provider "received". Throwing tells it to try again later.
 
@@ -181,8 +187,9 @@ Failed verification always answers the same way, whatever the cause, so a caller
 
 A plugin adds endpoints with `ctx.addEndpoint`, and names them `<plugin>/<name>`, which makes the address `/api/webhooks/<plugin>/<name>`. The plugin's secrets are plugin options, so a payment plugin installs with a secret name and no code. See [Build your own plugin](/docs/deployment-and-operations/plugins-and-extensions/build-your-own).
 
-## Not yet
+## What to know in Cloud
 
-- Running a handler later, in the background, with retries (`defer`).
-- Cloud: endpoints on a Cloud project host, with a delivery log in the dashboard.
-- Provider presets such as `paystackWebhook()`. They will ship in the payment plugins.
+- The handler runs in the [isolate runtime](/docs/deployment-and-operations/cloud/isolate-runtime), with 10 seconds of total time before your plan's cap.
+- Deliveries are listed on your project's **Functions** page.
+
+Provider presets such as `paystackWebhook()` are not available. Use `hmacSignature()` as above.

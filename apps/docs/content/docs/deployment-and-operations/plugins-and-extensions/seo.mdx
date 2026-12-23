@@ -1,0 +1,454 @@
+---
+title: SEO and social metadata
+description: Give editors fields for search and social sharing, a live Google, X and LinkedIn preview as they type, and the helpers your site needs for page metadata, a sitemap and robots.txt.
+---
+
+{/* NEEDS-HUMAN-VERIFY: drafted from the plugin source and its tests. The settings, structured data, sitemap and robots were run in the Next.js example against a real Postgres database, and the sitemap, `hreflang` lookup and settings are tested on SQLite, Postgres, MySQL and MongoDB. The editor preview has NOT been opened in a browser with settings saved, the languages feature has not been run in an example app, and the Nuxt example's page tags could NOT be checked: its pages fail locally with a "426 Upgrade Required" from the app's own server-side fetch, which is not caused by this plugin. */}
+
+By the end of this page, your pages will have an **SEO and social** section in the editor with a live preview, and your site will use what editors write for its page titles, share cards, sitemap and `robots.txt`.
+
+`@dyrected/plugin-seo` does these things:
+
+- It adds the fields editors fill in: SEO title, description, social image, canonical address and "Hide from search engines".
+- It shows editors how the page will look on Google, X and LinkedIn while they type, and warns when text is too long.
+- It gives your site small functions that turn a document into page metadata, structured data, a `sitemap.xml` and a `robots.txt`. Your site still serves those files itself, because they must sit at your site's root.
+- It adds a **SEO settings** global where editors set the site-wide defaults, and it can link the language versions of a page with `hreflang`.
+
+## Before you start
+
+- A collection for each kind of page you want to optimise, such as `pages` and `posts`, each with a `slug` field and a title field.
+- A `media` collection for social images. If yours has another name, set `mediaCollection`.
+- Public read access on those collections. The sitemap lists only what a visitor can read, so a collection with no public read rule gives an empty sitemap.
+- No field named `seo` on those collections. The plugin adds a group with that name and stops with a message if it finds yours. See [Move from your own `seo` field](#move-from-your-own-seo-field).
+
+<Steps>
+<Step>
+
+### Install the plugin
+
+```bash
+pnpm add @dyrected/plugin-seo
+```
+
+</Step>
+<Step>
+
+### Describe your site once
+
+Name the collections that should get SEO fields. Each one needs a `path`, which says where its documents live on your site. Keep the settings in one small file, so your config and your site read the same address and paths:
+
+```ts title="seo-options.ts"
+import type { SeoOptions } from "@dyrected/plugin-seo/meta";
+
+export const seoOptions = {
+  siteUrl: "https://example.com",
+  siteName: "Acme",
+  collections: {
+    pages: { path: "/{slug}", homeSlug: "home" },
+    posts: { path: "/blog/{slug}", descriptionField: "excerpt" },
+  },
+} satisfies SeoOptions;
+```
+
+`homeSlug` is the slug of your home page, which lives at `/` instead of `/home`. If every collection lives at `/{slug}`, a list is enough: `collections: ["pages"]`.
+
+Then bind these options once. Your pages call this file instead of repeating the settings:
+
+```ts title="seo.ts"
+import { createSeo } from "@dyrected/plugin-seo/meta";
+import { seoOptions } from "./seo-options";
+
+export const seo = createSeo(seoOptions);
+```
+
+`seo` knows your collections. `seo.next("pages", doc)` is checked against the names in `seoOptions.collections`, so a typo is a type error.
+
+</Step>
+<Step>
+
+### Add it to your config
+
+```ts title="dyrected.config.ts"
+import { defineConfig } from "@dyrected/core";
+import { seoPlugin } from "@dyrected/plugin-seo";
+import { seoOptions } from "./seo-options";
+
+export default defineConfig({
+  // …your collections, including "pages", "posts" and "media"
+  plugins: [seoPlugin(seoOptions)],
+});
+```
+
+Open a page in the admin. You will see an **SEO and social** group with a preview on top, and the fields below it.
+
+</Step>
+<Step>
+
+### Show the preview in the admin
+
+The preview is an admin component, so register it where you render the admin. Put it first, so a component of your own under the same key wins:
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+The Nuxt module registers the plugin's admin components for you. There is nothing to add.
+
+</Tab>
+<Tab value="Next.js">
+
+```tsx title="app/admin/admin-client.tsx"
+"use client";
+
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import { mergeAdminComponents } from "@dyrected/react";
+import seoAdmin from "@dyrected/plugin-seo/admin";
+
+const components = mergeAdminComponents(seoAdmin /* , your other components */);
+
+export function AdminClient(props: { baseUrl?: string }) {
+  return <DyrectedAdmin {...props} components={components} />;
+}
+```
+
+</Tab>
+</Tabs>
+
+</Step>
+<Step>
+
+### Use it for your page's metadata
+
+`seo.next` and `seo.nuxt` combine what the editor wrote with the document's own fields and the site settings. If the editor left the SEO title empty, they use the page title. Fetch the document with `depth: 1`, so the social image has an address. If the document was not found, pass `undefined` and you get the site's own name and address.
+
+`loadSeoSettings` reads the site-wide defaults editors saved under **SEO settings**. It never throws: if nothing is saved, you get an empty object and your code options apply.
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+```vue title="app/pages/[...slug].vue"
+<script setup lang="ts">
+import { loadSeoSettings } from "@dyrected/plugin-seo/meta";
+import { seo } from "~~/seo";
+
+const route = useRoute();
+const slug = Array.isArray(route.params.slug) ? route.params.slug.join("/") : route.params.slug || "home";
+const { data } = await useDyrectedCollection("pages", { where: { slug: { equals: slug } }, limit: 1, depth: 1 });
+const page = data.value?.docs?.[0];
+
+const dyrected = useDyrectedClient();
+const { data: settings } = await useAsyncData("seo-settings", () => loadSeoSettings(dyrected));
+
+useSeoMeta(seo.nuxt("pages", page, { settings: settings.value }));
+// The canonical link, language alternates and structured data.
+useHead(seo.nuxtHead("pages", page, { settings: settings.value }));
+</script>
+```
+
+`useSeoMeta` writes the meta tags. `useHead` writes the `<link>` and `<script>` tags, which `useSeoMeta` cannot.
+
+</Tab>
+<Tab value="Next.js">
+
+```tsx title="app/page.tsx"
+import { loadSeoSettings } from "@dyrected/plugin-seo";
+import { seo } from "@/lib/seo";
+import { server } from "@/lib/dyrected-server";
+
+const home = () => server.collection("pages").find({ where: { slug: { equals: "home" } }, limit: 1, depth: 1 });
+
+export async function generateMetadata() {
+  const { docs } = await home();
+  return seo.next("pages", docs[0], { settings: await loadSeoSettings(server) });
+}
+
+export default async function Page() {
+  const { docs } = await home();
+  const settings = await loadSeoSettings(server);
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: seo.jsonLdScript("pages", docs[0], { settings }) }} />
+      {/* …your page */}
+    </>
+  );
+}
+```
+
+Spread `seo.base` into your root layout's `metadata`, once. It sets `metadataBase`, so relative image and canonical addresses resolve against your site:
+
+```ts title="app/layout.tsx"
+import { seo } from "@/lib/seo";
+
+export const metadata = { ...seo.base /* , your other defaults */ };
+```
+
+</Tab>
+</Tabs>
+
+You will see the page's title, description, canonical address, share-card tags and a structured data script in the page's source. When the editor ticked "Hide from search engines", or the site is not in production, you will also see a `noindex` robots tag.
+
+The Next.js title is written as `{ absolute: "…" }`, because the plugin has already added your title template. A `title.template` in your layout will not add the site name a second time.
+
+</Step>
+<Step>
+
+### Add a sitemap and robots.txt
+
+`sitemapEntries` reads your collections the way a visitor would, so drafts and anything your access rules keep private stay out. A page marked "Hide from search engines" is left out too.
+
+Give it the same SDK client your site already uses. That works wherever your site runs, including on Dyrected Cloud, because it only needs your Dyrected address.
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+```ts title="server/routes/sitemap.xml.ts"
+import { buildSitemapXml, sitemapEntries } from "@dyrected/plugin-seo";
+import { seoOptions } from "~~/seo-options";
+
+export default defineEventHandler(async (event) => {
+  setHeader(event, "content-type", "application/xml");
+  return buildSitemapXml(await sitemapEntries(dyrectedClient(event), seoOptions));
+});
+```
+
+```ts title="server/routes/robots.txt.ts"
+import { loadSeoSettings } from "@dyrected/plugin-seo";
+import { seo } from "~~/seo";
+
+export default defineEventHandler(async (event) => {
+  setHeader(event, "content-type", "text/plain");
+  return seo.robotsTxt(await loadSeoSettings(dyrectedClient(event)));
+});
+```
+
+`dyrectedClient(event)` is the small helper from the sitemap route above. Put it in `server/utils/dyrected-client.ts` so both routes share it:
+
+```ts title="server/utils/dyrected-client.ts"
+import { createClient } from "@dyrected/sdk";
+import type { H3Event } from "h3";
+
+export function dyrectedClient(event: H3Event) {
+  const config = useRuntimeConfig().public.dyrected;
+  const base = config.baseUrl ?? "";
+  return createClient({
+    baseUrl: base.startsWith("/") ? `${getRequestURL(event).origin}${base}` : base,
+    apiKey: config.apiKey,
+    projectId: config.projectId ?? config.siteId,
+  });
+}
+```
+
+</Tab>
+<Tab value="Next.js">
+
+```ts title="app/sitemap.ts"
+import type { MetadataRoute } from "next";
+import { createClient } from "@dyrected/sdk";
+import { sitemapEntries } from "@dyrected/plugin-seo";
+import { seoOptions } from "../../seo-options";
+
+// Rebuilt at most once an hour, so a crawler does not read your content on every visit.
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const client = createClient({ baseUrl: process.env.NEXT_PUBLIC_DYRECTED_URL!, apiKey: process.env.NEXT_PUBLIC_DYRECTED_API_KEY });
+  return sitemapEntries(client, seoOptions);
+}
+```
+
+Next.js turns this into `/sitemap.xml` for you. `sitemapEntries` already returns the shape it expects.
+
+</Tab>
+</Tabs>
+
+Open `/sitemap.xml` on your site. You will see one `<url>` for each page a visitor can read, with the home page at `/`. If your `public/` folder already has a `robots.txt`, delete it, because a static file wins over a route.
+
+If your app hosts its own Dyrected and you have a Server API client, pass that to `sitemapEntries` instead. Do not use `overrideAccess` there, or the sitemap would list drafts.
+
+</Step>
+</Steps>
+
+<Callout type="warn">
+The sitemap only lists pages that visitors can read. A collection needs a public read rule, for example `access: { read: "true" }`, and a page in a collection with drafts turned on must be published, or it does not appear. That is on purpose, so a private page never shows up in a sitemap.
+</Callout>
+
+## Keep staging out of search engines
+
+A copy of your site that search engines index competes with the real one. By default the plugin only lets a site be indexed when it runs in production. Anywhere else, every page gets a `noindex` tag and `robots.txt` blocks everything.
+
+It decides from `VERCEL_ENV` when that is set, and from `NODE_ENV` otherwise. So `next dev`, a Vercel preview and a staging build with `NODE_ENV=development` are all kept out. If your staging server runs with `NODE_ENV=production`, set `indexable: false` there, for example `indexable: process.env.SITE_ENV === "live"`. Set `indexable: true` to switch the check off.
+
+## Control robots.txt
+
+The `robots` option takes these:
+
+```ts
+robots: {
+  disallow: ["/admin"],       // every crawler stays out
+  allow: ["/admin/help"],     // …except here
+  blockAiCrawlers: true,      // GPTBot, ClaudeBot, Google-Extended and the others in AI_CRAWLERS
+  groups: [{ userAgent: "Bingbot", disallow: ["/beta"] }], // rules for one crawler
+}
+```
+
+The list of AI crawlers changes over time. Import `AI_CRAWLERS` to see it, or write your own `groups` if you need full control.
+
+## Let editors set site-wide defaults
+
+The plugin adds a global called **SEO settings**. It is for the things you set once for the whole site, so editors can change them without a deploy:
+
+| Setting | What it does |
+| --- | --- |
+| Site name, Title template | Replace `siteName` and `titleTemplate` from your code. Use `%s` for the page's title, for example `%s · Acme`. |
+| Default description | Used on every page that has no description of its own. |
+| Default social image | Used on every page that has no social image of its own. |
+| X account | Written as the `twitter:site` tag, for example `@acme`. |
+| Block search engines | Switch it on for a site that is not ready. Every page gets `noindex` and `robots.txt` blocks everything. |
+| Keep crawlers out of, Block AI crawlers | Added to the rules in `robots.txt`. |
+| Organisation | The name, logo and profile links used in the structured data. |
+
+Everyone can read the settings, because your site does. By default, only signed-in users can change them. Change that with `settingsAccess`, for example `settingsAccess: "user.roles != null && ('admin' in user.roles)"`. Set `settings: false` to keep every setting in code and not add the global.
+
+Your site reads them with `loadSeoSettings` and passes them to the `seo` helpers as `{ settings }`, as the page examples above do. The editor's preview reads them too, so what editors see matches the site. `siteUrl` is not a setting, on purpose: a wrong value would change every canonical address, and it differs between environments.
+
+## Add structured data
+
+Search engines read structured data, called JSON-LD, to show rich results such as breadcrumbs and article details. `seo.jsonLd` and `seo.jsonLdScript` write it for you from the same fields.
+
+Tell the plugin what kind of page each collection holds:
+
+```ts title="seo-options.ts"
+collections: {
+  pages: { path: "/{slug}", homeSlug: "home" },
+  posts: {
+    path: "/blog/{slug}",
+    schema: "BlogPosting",   // or "Article", "NewsArticle"; "WebPage" is the default
+    authorField: "author",   // text, or a related document with a name
+  },
+},
+```
+
+You get, depending on the page:
+
+- **On the home page:** the `Organization` and the `WebSite`, with the name, logo and profile links from the SEO settings.
+- **On every page:** the page itself, as a `WebPage` or the article type you chose. An article gets its headline, description, image, author, publish and change dates, and the publisher.
+- **Breadcrumbs:** a trail made from the page's path, `Home › Blog › Hello`. The last step is the page's title. Set `breadcrumbs: false` on a collection to leave them out.
+
+Dates come from `createdAt` and `updatedAt`. Point `publishedField` and `modifiedField` at your own fields to use others. A value the plugin does not have is left out, never written empty.
+
+In Next.js, add the script to the page as shown above. In Nuxt, `seo.nuxtHead` already includes it. The text is safe to place in a page: `<` is escaped, so a title can never close the script tag.
+
+## Serve your site in more than one language
+
+If each language version of a page is its own document, the plugin can tell search engines which pages are translations of each other, using `hreflang`. Turn it on with `i18n`:
+
+```ts title="seo-options.ts"
+export const seoOptions = {
+  siteUrl: "https://example.com",
+  i18n: { locales: ["en", "fr"], defaultLocale: "en" },
+  collections: {
+    pages: { path: "/{locale}/{slug}", homeSlug: "home" },
+  },
+} satisfies SeoOptions;
+```
+
+`{locale}` in a `path` becomes the page's language. Set `prefixDefaultLocale: false` in `i18n` to serve the default language without the prefix, `/about` instead of `/en/about`.
+
+Then the plugin adds two fields to each of those collections, unless the collection already has them:
+
+- **Language**, a choice of your `locales`.
+- **Translation key**, a text field. Give every language version of a page the same key, for example `about`, and they are linked.
+
+If you already have a language field, or a field that groups translations, use yours: set `localeField` and `translationKeyField` in `i18n`.
+
+Fetch a page's translations next to the page, and pass them in:
+
+```ts
+import { findTranslations } from "@dyrected/plugin-seo/meta";
+
+const translations = await findTranslations(client, seoOptions, "pages", page);
+return seo.next("pages", page, { settings, translations });
+```
+
+You will see a `hreflang` link for each language, plus `x-default` pointing at your default language, in the page. In Next.js they are in `alternates.languages`. In Nuxt, `seo.nuxtHead` adds them as `<link rel="alternate">` tags. The structured data and the Open Graph locale carry the page's language too.
+
+The sitemap lists the same alternates for every page, with no extra code: `sitemapEntries` groups the pages by translation key. A page hidden from search engines is left out of the groups, so no page points to one that search engines cannot index.
+
+A few rules that search engines care about, and that the plugin follows for you: a page lists itself among its alternates, links are written for every language version or none, and if two documents claim the same language the page you are on wins.
+
+## Move from your own `seo` field
+
+If a collection already has a field named `seo`, the plugin stops when your config loads and tells you which collections have one. Remove your own group and the plugin's takes over. If your group stored `metaTitle` and `metaDescription`, saved values keep working, because the plugin's fields use the same names. A field called `ogImage` is not carried over. The plugin's social image field is called `image`, so editors choose it again.
+
+## How a page's metadata is decided
+
+For each value, the first one that exists wins:
+
+| Value | 1st | 2nd | 3rd | 4th |
+| --- | --- | --- | --- | --- |
+| Title | The editor's SEO title | The collection's `titleField` (default `title`) | The site name | |
+| Description | The editor's SEO description | The collection's `descriptionField` | The default description in the settings | Empty |
+| Social image | The editor's social image | The collection's `imageField` | The default image in the settings | None |
+| Address | The editor's canonical address | `path` filled in from the document | | |
+| Site name, title template | The SEO settings | Your code options | | |
+
+The title is then written with the title template. It defaults to `%s | <site name>`, where `%s` is the page's title.
+
+## Options
+
+| Option | What it does |
+| --- | --- |
+| `siteUrl` | Your public site with no trailing slash. Required, and it must start with `http://` or `https://`. |
+| `siteName` | Added to page titles and shown on share cards. |
+| `titleTemplate` | How titles are written. `%s` is the page's title. |
+| `collections` | A list of slugs, or an object keyed by slug. Each can set `path`, `homeSlug`, `titleField`, `descriptionField`, `imageField`, and for structured data `schema`, `authorField`, `publishedField`, `modifiedField` and `breadcrumbs`. |
+| `mediaCollection` | The collection social images are picked from. Defaults to `media`. |
+| `indexable` | `"production"` (default), `true` or `false`. See [Keep staging out of search engines](#keep-staging-out-of-search-engines). |
+| `robots` | `disallow`, `allow`, `blockAll`, `blockAiCrawlers` and `groups`. See [Control robots.txt](#control-robotstxt). |
+| `settings`, `settingsAccess` | Whether to add the SEO settings global (default yes), and who may change it. See [Let editors set site-wide defaults](#let-editors-set-site-wide-defaults). |
+| `i18n` | `locales`, `defaultLocale`, `prefixDefaultLocale`, `localeField` and `translationKeyField`. See [Serve your site in more than one language](#serve-your-site-in-more-than-one-language). |
+| `precedence`, `overrides` | The shared plugin options. See [Build your own](/docs/deployment-and-operations/plugins-and-extensions/build-your-own). |
+
+`path` can use `{slug}`, `{id}` and any other top-level text field of the document, for example `/blog/{category}/{slug}`. A document missing a value the path needs is left out of the sitemap.
+
+## Functions
+
+Import the metadata helpers from `@dyrected/plugin-seo/meta`. That entry has no server code, so it is safe in browser bundles. Import `sitemapEntries` and the plugin itself from `@dyrected/plugin-seo`.
+
+| Function | What it gives you |
+| --- | --- |
+| `createSeo(options)` | A helper bound to your settings, with the methods below. Use it for everything on a page. |
+| `seo.next(collection, doc, context?)` | The object Next.js expects from `generateMetadata`. |
+| `seo.nuxt(collection, doc, context?)` | The object to give Nuxt's `useSeoMeta`. |
+| `seo.nuxtHead(collection, doc, context?)` | The canonical and `hreflang` links, and the structured data script, for Nuxt's `useHead`. |
+| `seo.jsonLd(collection, doc, context?)` | The structured data as a list of schema.org objects. |
+| `seo.jsonLdScript(collection, doc, context?)` | The text to put in a `<script type="application/ld+json">` tag. |
+| `seo.resolve(collection, doc, context?)` | The finished title, description, address, image, `noindex`, language and alternates, to build your own tags from. |
+| `seo.robotsTxt(settings?)` | The text of `robots.txt`, following `robots`, `indexable` and the settings. |
+| `seo.base` | `{ metadataBase }` for your Next.js root layout. |
+| `loadSeoSettings(source)` | What editors saved in SEO settings. Never throws. |
+| `findTranslations(source, options, collection, doc)` | The other language versions of a page. |
+| `sitemapEntries(source, options)` | The list of pages for the sitemap, with `hreflang` alternates when `i18n` is set. |
+| `buildSitemapXml(entries)` | The text of `sitemap.xml`, for frameworks without a sitemap file convention. |
+
+`context` is `{ settings, translations }`, and both parts are optional. `source` is an SDK client or a Server API client. Import everything except `seoPlugin` from `@dyrected/plugin-seo/meta` when the code also runs in the browser, as a Nuxt page does.
+
+`resolveSeo`, `toNextMetadata`, `toNuxtSeoMeta`, `toNuxtLinks`, `buildJsonLd` and `buildRobotsTxt` are the functions `createSeo` calls, if you want to use them on their own.
+
+## If something looks wrong
+
+- **The sitemap is empty.** The collections have no public read rule, or the pages are drafts. Open the collection's API address with no sign-in. If it returns nothing, so will the sitemap.
+- **Every page has a `noindex` tag.** The site is not running in production, which is on purpose. See [Keep staging out of search engines](#keep-staging-out-of-search-engines).
+- **The social image is missing.** Fetch the document with `depth: 1`. Without it the image is only an id. In development the plugin says so in the console.
+- **`hreflang` links are missing.** The page needs a translation key, and its translations must be readable by visitors and not hidden from search engines. Pass `{ translations }` from `findTranslations`, and make sure at least one other language version exists.
+- **The settings do not apply.** Fetch them with `loadSeoSettings` and pass `{ settings }`. Until editors save the SEO settings for the first time, your code options apply.
+- **The home page is listed as `/home`.** Set `homeSlug: "home"` on its collection.
+- **The preview does not show in the editor.** On Next.js, check that the admin merges `@dyrected/plugin-seo/admin`. The preview field has the key `seo.preview`.
+- **`robots.txt` does not change.** A static `public/robots.txt` wins over your route. Delete it.
+- **The plugin stops with "already has one".** A collection has its own `seo` field. See [Move from your own `seo` field](#move-from-your-own-seo-field).
+
+## What is not in this version
+
+- **Generated social images.** Editors upload one. If they do not, the collection's `imageField`, then the default image in the settings, is used. Generating banners from the title needs an image renderer that cannot run everywhere Dyrected does.
+- **Sitemap indexes.** One sitemap file holds up to 50,000 addresses. Larger sites need several files and an index, which is not built yet.
+- **Redirects.** They need a plugin of their own.
+- **Other structured data types,** such as products, events and FAQs. Articles, pages, breadcrumbs, the organisation and the website are covered.

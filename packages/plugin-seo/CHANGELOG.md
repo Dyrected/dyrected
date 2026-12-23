@@ -1,0 +1,47 @@
+# @dyrected/plugin-seo
+
+## 3.0.0
+
+### Patch Changes
+
+- Updated dependencies [17f58ba]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+  - @dyrected/react@2.35.0
+
+## 2.0.1
+
+### Patch Changes
+
+- 0a2093d: Read `process.env.VERCEL_ENV` and `process.env.NODE_ENV` with literal keys in `isProduction()` instead of dynamic `process.env?.[name]` indexing so `dyrected deploy` compatibility checks pass on Dyrected Cloud.
+
+## 2.0.0
+
+### Minor Changes
+
+- f6b208f: Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults.
+
+### Patch Changes
+
+- Updated dependencies [f6b208f]
+  - @dyrected/core@2.34.0
+  - @dyrected/react@2.34.0
+
+## 1.0.0
+
+### Patch Changes
+
+- Updated dependencies [65919b0]
+  - @dyrected/core@2.33.0
+  - @dyrected/react@2.33.0
+
+## 0.2.0
+
+### Minor Changes
+
+- c844819: Add site-wide SEO settings, structured data and alternate languages to the SEO plugin. Editors get an "SEO settings" global for the site name, title template, default description and share image, X account, a "block search engines" switch, robots rules and organisation details, and `loadSeoSettings` passes them to the `createSeo` helpers. `seo.jsonLd`, `seo.jsonLdScript` and `seo.nuxtHead` write JSON-LD for the organisation, website, pages, articles and breadcrumbs. `i18n` links the language versions of a page with `hreflang` in the page, in `findTranslations` and in the sitemap, and adds language and translation key fields. `loadSeoSettings`, `findTranslations` and `sitemapEntries` are now also exported from the browser-safe `/meta` entry.
+- 5753b35: Add `@dyrected/plugin-seo`: SEO and social fields for your collections, a live Google and social preview in the editor, `resolveSeo` with Next.js and Nuxt metadata adapters, and sitemap and robots.txt helpers.
+
+### Patch Changes
+
+- bb0e3ff: Make the SEO plugin safer and shorter to use. `createSeo(options)` binds your settings once, so a page is `seo.next("pages", doc)` or `seo.nuxt("pages", doc)`. Sites that are not in production are marked noindex and blocked in robots.txt by default (the `indexable` option). Next.js titles no longer get a layout template applied twice, a social image that is only an id is ignored with a hint instead of becoming a made-up address, protocol-relative image addresses resolve, the sitemap says why a collection is missing, and `buildRobotsTxt` supports allow rules, crawler groups and `blockAiCrawlers`.
