@@ -1109,3 +1109,4 @@ export * from "./utils/url-pattern.js";
 export * from "./utils/rich-text-sanitizer.js";
 export * from "./utils/brand-colors.js";
 export * from "./utils/brand-diagnostics.js";
+export { interpolateTemplate, type InterpolateOptions, type PlaceholderContext } from "./utils/placeholders.js";

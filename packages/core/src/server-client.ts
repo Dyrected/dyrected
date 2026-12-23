@@ -129,6 +129,20 @@ export type SchemaOf<TConfig extends ServerConfigInput> = {
   };
 };
 
+/** How a single document or global is read. */
+export interface ServerReadArgs {
+  /** How many levels of relationships to fill in. */
+  depth?: number;
+  /**
+   * Replace `{{ globals.<slug>.<field> }}` placeholders with the current values of
+   * your globals, as far as the caller may read them.
+   *
+   * @example
+   * const faq = await server.collection("faqs").findOne(id, { interpolate: true });
+   */
+  interpolate?: boolean;
+}
+
 /** The trash of one collection: documents deleted while the trash was on. */
 export interface ServerTrash<TDoc extends object> {
   /** Deleted documents, newest first. Entries the caller may not delete are left out. 50 per page, at most 100. */
@@ -192,7 +206,7 @@ export interface ServerCollection<TDoc extends object> {
   /** Lists documents. Returns 10 per page with relationships filled one level deep unless told otherwise. */
   find(args?: FindArgs, options?: ServerCallOptions): Promise<PaginatedResult<TDoc>>;
   /** Reads one document. Throws a 404 `ServiceError` when it does not exist. */
-  findOne(id: string, args?: { depth?: number }, options?: ServerCallOptions): Promise<TDoc>;
+  findOne(id: string, args?: ServerReadArgs, options?: ServerCallOptions): Promise<TDoc>;
   create(data: Partial<TDoc>, options?: ServerCallOptions): Promise<TDoc>;
   /**
    * Stores a file and creates its document, for a collection with `upload` set. `data` holds the other fields of the
@@ -229,7 +243,7 @@ export interface ServerCollection<TDoc extends object> {
 }
 
 export interface ServerGlobal<TDoc extends object> {
-  get(args?: { depth?: number }, options?: ServerCallOptions): Promise<TDoc>;
+  get(args?: ServerReadArgs, options?: ServerCallOptions): Promise<TDoc>;
   /** Merges the fields given into the stored global, unless the global sets `patchMode: "replace"`. */
   update(data: Partial<TDoc>, options?: ServerCallOptions): Promise<TDoc>;
 }
@@ -416,7 +430,7 @@ export function createServerClient(rawConfig: ServerConfigInput, clientOptions: 
         },
         async findOne(id, args = {}, options) {
           const { service, scope } = await resolveCollection(slug, bind(options), "GET");
-          return service.findOne({ id, depth: args.depth }, scope);
+          return service.findOne({ id, depth: args.depth, interpolate: args.interpolate }, scope);
         },
         async create(data, options) {
           const { service, scope } = await resolveCollection(slug, bind(options), "POST");

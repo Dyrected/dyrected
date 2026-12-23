@@ -13,7 +13,9 @@ import { createReadonlyDb } from "../utils/readonly-db.js";
 import type { RequestScope, UpdateEvents } from "./collection.service.js";
 import { DefaultsService } from "./defaults.service.js";
 import { ServiceError } from "./errors.js";
+import { InterpolationService } from "./interpolation.service.js";
 import { PopulationService } from "./population.service.js";
+import { resolveProjectId } from "../utils/tenant.js";
 
 export interface GetGlobalEvents {
   /** Called when the global is empty and declares `initialData`. Returns what was stored. */
@@ -23,7 +25,7 @@ export interface GetGlobalEvents {
 export class GlobalService {
   constructor(private readonly global: GlobalConfig) {}
 
-  async get(args: { depth?: number }, scope: RequestScope, events: GetGlobalEvents = {}): Promise<any> {
+  async get(args: { depth?: number; interpolate?: boolean }, scope: RequestScope, events: GetGlobalEvents = {}): Promise<any> {
     const { config, user } = scope;
     const db = this.requireDb(config);
     const readonlyDb = createReadonlyDb(db);
@@ -57,6 +59,14 @@ export class GlobalService {
 
     if (doc && this.global.detail) {
       doc = await evaluateDetailComputed(this.global.detail, doc, user, readonlyDb, getFunctionRuntime(config));
+    }
+
+    if (args.interpolate && doc) {
+      [doc] = await new InterpolationService(scope, readGlobalForPlaceholders).interpolate(
+        [doc],
+        this.global.fields,
+        resolveProjectId(this.global),
+      );
     }
 
     return doc;
@@ -215,6 +225,14 @@ export class GlobalService {
       fromFieldHooks,
     );
   }
+}
+
+/**
+ * A global as the reader may see it, for resolving placeholders: the same hooks,
+ * access rule and field access as a direct read. Nothing is populated or seeded.
+ */
+export function readGlobalForPlaceholders(global: GlobalConfig, scope: RequestScope): Promise<unknown> {
+  return new GlobalService(global).get({ depth: 0 }, scope);
 }
 
 function isFunctionallyEmpty(obj: any): boolean {
