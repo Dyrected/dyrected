@@ -1,5 +1,14 @@
 # @dyrected/db-postgres
 
+## 2.35.0
+
+### Patch Changes
+
+- fc737b4: `create` no longer returns the internal `created_at` and `updated_at` columns alongside `createdAt` and `updatedAt`. This showed up in the document returned by a Trash restore.
+- Updated dependencies [17f58ba]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+
 ## 2.34.2
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @dyrected/next
 
+## 2.35.0
+
+### Patch Changes
+
+- Updated dependencies [17f58ba]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+  - @dyrected/sdk@2.35.0
+  - @dyrected/react@2.35.0
+
 ## 2.34.2
 
 ### Patch Changes

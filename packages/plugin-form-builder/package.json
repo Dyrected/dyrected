@@ -1,6 +1,6 @@
 {
   "name": "@dyrected/plugin-form-builder",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Build forms in the Dyrected admin, render them on your site with React or Vue, and keep every submission with spam protection, file uploads, CSV export, and a hook for notifications",
   "type": "module",
   "main": "./dist/index.js",

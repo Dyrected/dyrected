@@ -1,5 +1,13 @@
 # @dyrected/db-mysql
 
+## 2.35.0
+
+### Patch Changes
+
+- Updated dependencies [17f58ba]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+
 ## 2.34.2
 
 ### Patch Changes

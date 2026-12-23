@@ -1,5 +1,14 @@
 # @dyrected/plugin-notifications
 
+## 7.0.0
+
+### Patch Changes
+
+- Updated dependencies [17f58ba]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+  - @dyrected/react@2.35.0
+
 ## 6.0.1
 
 ### Patch Changes

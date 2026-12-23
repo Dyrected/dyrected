@@ -1,5 +1,16 @@
 # @dyrected/admin
 
+## 2.35.0
+
+### Patch Changes
+
+- Updated dependencies [17f58ba]
+- Updated dependencies [250a5da]
+- Updated dependencies [fc737b4]
+  - @dyrected/core@2.35.0
+  - @dyrected/knowledge@0.7.0
+  - @dyrected/sdk@2.35.0
+
 ## 2.34.2
 
 ### Patch Changes

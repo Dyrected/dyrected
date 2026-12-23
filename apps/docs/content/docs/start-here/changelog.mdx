@@ -1,6 +1,7 @@
 ---
 title: Changelog
 description: Release notes and version history for the Dyrected platform.
+runtime: shared
 ---
 
 Release notes and version history across all Dyrected packages.
@@ -16,6 +17,30 @@ Release notes and version history across all Dyrected packages.
 - Add AWS SES (v2 REST API signed with Web Crypto SigV4) and Seamailer transactional REST email providers, plus a `provider` dropdown in `optionsSchema` (`resend`, `seamailer`, `ses`, `smtp`). Both new providers use pure `fetch` with zero Node-only dependencies so they run inside Dyrected Cloud V8 isolates. (`@dyrected/plugin-notifications`)
 
 - Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults. (`@dyrected/plugin-notifications`)
+
+---
+
+## v2.35.0
+
+- `dyrected deploy` is now the only way the CLI writes a Dyrected Cloud project's schema.
+
+  - `sync:schema` is deprecated and runs `dyrected deploy`. Its flags still work. Unlike before, it uploads your
+    functions too, and it fails on a config that cannot run in Cloud instead of stripping the unsupported parts.
+  - `nav push` deploys your config when it targets Cloud.
+  - `init` wires `dyrected:deploy` and a `postbuild` step for Cloud projects, replacing the older sync scripts.
+  - `dyrected deploy` accepts `--skip-on-error` for build hooks. With it, Vercel and Netlify preview builds deploy
+    nothing, so a branch cannot replace the live project. This applies to `sync:schema --skip-on-error` too.
+  - The bundle manifest records the `@dyrected/core` version that produced it. (`dyrected`)
+
+- Bundling no longer drops fields, blocks or actions that a config uses in more than one place. Reusing the same object
+  was mistaken for a cycle, so every use after the first became empty in the deployed schema, along with its functions.
+  Redeploy to restore them. (`dyrected`, `@dyrected/core`)
+
+- `deploy`, `secrets`, `sync:schema` and `nav push` now read the project's secret key from `DYRECTED_SECRET_KEY`, falling back to `DYRECTED_API_KEY`. `init` adds the variable to Cloud projects, and the CLI warns when the key it used was rotated and is about to stop working. (`dyrected`)
+
+- Global variable placeholders can now be resolved when content is read. Write `{{ globals.pricing.pro }}` (or `{{ pricing.pro }}`) in a `text`, `textarea`, `richText` or `json` field, then ask for it with `?interpolate=true`, `interpolate: true` on the SDK and server client, or `interpolateTemplate()` in your own code. `currency`, `lowercase` and `default` filters are supported. Stored content is unchanged, and a reader only sees values from globals they may read. (`@dyrected/core`, `@dyrected/nuxt`, `@dyrected/sdk`)
+
+- `create` no longer returns the internal `created_at` and `updated_at` columns alongside `createdAt` and `updatedAt`. This showed up in the document returned by a Trash restore. (`@dyrected/db-postgres`)
 
 ---
 
@@ -1002,12 +1027,6 @@ Release notes and version history across all Dyrected packages.
   - Fix route access guard in `EditEntryPage` to check `canCreate` on creation routes instead of incorrectly checking `canRead`.
   - Synchronize token authentication with the client on startup and invalidate schemas cache on login/logout so permission rules refresh immediately.
   - Fix TypeScript type-narrowing on uploaded file preview in `EditEntryPage`. (`@dyrected/admin`, `@dyrected/core`)
-
----
-
-## v2.13.4
-
-- Resolve Rolldown CommonJS interop error in lazy-loaded `RichTextEditor` chunk by shimming `use-sync-external-store` to native React 18/19 hooks, and inject a browser `window.require` fallback for `react` and `react-dom` in `@dyrected/admin` and `@dyrected/vue`. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/vue`)
 
 ---
 
