@@ -1,5 +1,11 @@
 # @dyrected/plugin-seo
 
+## 2.0.1
+
+### Patch Changes
+
+- 0a2093d: Read `process.env.VERCEL_ENV` and `process.env.NODE_ENV` with literal keys in `isProduction()` instead of dynamic `process.env?.[name]` indexing so `dyrected deploy` compatibility checks pass on Dyrected Cloud.
+
 ## 2.0.0
 
 ### Minor Changes

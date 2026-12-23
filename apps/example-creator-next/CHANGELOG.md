@@ -1,5 +1,12 @@
 # example-creator-next
 
+## 0.1.74
+
+### Patch Changes
+
+- Updated dependencies [0a2093d]
+  - @dyrected/plugin-seo@2.0.1
+
 ## 0.1.73
 
 ### Patch Changes
