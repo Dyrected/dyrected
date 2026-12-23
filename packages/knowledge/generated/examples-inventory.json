@@ -1407,6 +1407,69 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/deployment-and-operations/cloud/deployments#example-1",
+    "page": "/deployment-and-operations/cloud/deployments",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/deployments#example-2",
+    "page": "/deployment-and-operations/cloud/deployments",
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/deployments#example-3",
+    "page": "/deployment-and-operations/cloud/deployments",
+    "language": "yaml",
+    "classification": "syntax-checked",
+    "validation": "Inventoried yaml example"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/deployments#example-4",
+    "page": "/deployment-and-operations/cloud/deployments",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/overview#example-1",
+    "page": "/deployment-and-operations/cloud/overview",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/secrets#example-1",
+    "page": "/deployment-and-operations/cloud/secrets",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/secrets#example-2",
+    "page": "/deployment-and-operations/cloud/secrets",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/secrets#example-3",
+    "page": "/deployment-and-operations/cloud/secrets",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/secrets#example-4",
+    "page": "/deployment-and-operations/cloud/secrets",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
     "id": "/deployment-and-operations/infrastructure/database/indexes#example-1",
     "page": "/deployment-and-operations/infrastructure/database/indexes",
     "language": "ts",
@@ -2380,13 +2443,6 @@
     "validation": "Command example; package and CLI names are inventoried"
   },
   {
-    "id": "/deployment-and-operations/production/building-without-a-db-connection#example-2",
-    "page": "/deployment-and-operations/production/building-without-a-db-connection",
-    "language": "bash",
-    "classification": "command",
-    "validation": "Command example; package and CLI names are inventoried"
-  },
-  {
     "id": "/deployment-and-operations/production/preventing-abuse#example-1",
     "page": "/deployment-and-operations/production/preventing-abuse",
     "language": "ts",
@@ -2607,8 +2663,8 @@
     "id": "/deployment-and-operations/server-runtime/hooks/overview#example-2",
     "page": "/deployment-and-operations/server-runtime/hooks/overview",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/deployment-and-operations/server-runtime/hooks/overview#example-3",
@@ -2857,6 +2913,13 @@
   },
   {
     "id": "/deployment-and-operations/server-runtime/hooks/overview#example-38",
+    "page": "/deployment-and-operations/server-runtime/hooks/overview",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/server-runtime/hooks/overview#example-39",
     "page": "/deployment-and-operations/server-runtime/hooks/overview",
     "language": "ts",
     "classification": "syntax-checked",
@@ -5985,125 +6048,6 @@
     "validation": "Contains placeholders or intentionally partial source"
   },
   {
-    "id": "/model-content/content-rules/access-control/cloud#example-1",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-2",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-3",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-4",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-5",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-6",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-7",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-8",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-9",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-10",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-11",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-12",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-13",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-14",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-15",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-16",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/cloud#example-17",
-    "page": "/model-content/content-rules/access-control/cloud",
-    "language": "bash",
-    "classification": "command",
-    "validation": "Command example; package and CLI names are inventoried"
-  },
-  {
     "id": "/model-content/content-rules/access-control/collections#example-1",
     "page": "/model-content/content-rules/access-control/collections",
     "language": "ts",
@@ -6198,8 +6142,8 @@
     "id": "/model-content/content-rules/access-control/collections#example-14",
     "page": "/model-content/content-rules/access-control/collections",
     "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/model-content/content-rules/access-control/collections#example-15",
@@ -6219,8 +6163,8 @@
     "id": "/model-content/content-rules/access-control/collections#example-17",
     "page": "/model-content/content-rules/access-control/collections",
     "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/model-content/content-rules/access-control/collections#example-18",
@@ -6231,27 +6175,6 @@
   },
   {
     "id": "/model-content/content-rules/access-control/collections#example-19",
-    "page": "/model-content/content-rules/access-control/collections",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/collections#example-20",
-    "page": "/model-content/content-rules/access-control/collections",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/collections#example-21",
-    "page": "/model-content/content-rules/access-control/collections",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/collections#example-22",
     "page": "/model-content/content-rules/access-control/collections",
     "language": "ts",
     "classification": "syntax-checked",
@@ -6335,6 +6258,83 @@
     "validation": "Contains placeholders or intentionally partial source"
   },
   {
+    "id": "/model-content/content-rules/access-control/named-policies#example-1",
+    "page": "/model-content/content-rules/access-control/named-policies",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/content-rules/access-control/named-policies#example-2",
+    "page": "/model-content/content-rules/access-control/named-policies",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/model-content/content-rules/access-control/named-policies#example-3",
+    "page": "/model-content/content-rules/access-control/named-policies",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/model-content/content-rules/access-control/named-policies#example-4",
+    "page": "/model-content/content-rules/access-control/named-policies",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/model-content/content-rules/access-control/named-policies#example-5",
+    "page": "/model-content/content-rules/access-control/named-policies",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/model-content/content-rules/access-control/named-policies#example-6",
+    "page": "/model-content/content-rules/access-control/named-policies",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/model-content/content-rules/access-control/named-policies#example-7",
+    "page": "/model-content/content-rules/access-control/named-policies",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/content-rules/access-control/named-policies#example-8",
+    "page": "/model-content/content-rules/access-control/named-policies",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/model-content/content-rules/access-control/named-policies#example-9",
+    "page": "/model-content/content-rules/access-control/named-policies",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/model-content/content-rules/access-control/named-policies#example-10",
+    "page": "/model-content/content-rules/access-control/named-policies",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/model-content/content-rules/access-control/named-policies#example-11",
+    "page": "/model-content/content-rules/access-control/named-policies",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
     "id": "/model-content/content-rules/access-control/overview#example-1",
     "page": "/model-content/content-rules/access-control/overview",
     "language": "json",
@@ -6373,8 +6373,8 @@
     "id": "/model-content/content-rules/access-control/overview#example-6",
     "page": "/model-content/content-rules/access-control/overview",
     "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/model-content/content-rules/access-control/overview#example-7",
@@ -6401,82 +6401,19 @@
     "id": "/model-content/content-rules/access-control/overview#example-10",
     "page": "/model-content/content-rules/access-control/overview",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/model-content/content-rules/access-control/overview#example-11",
     "page": "/model-content/content-rules/access-control/overview",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/model-content/content-rules/access-control/overview#example-12",
     "page": "/model-content/content-rules/access-control/overview",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/overview#example-13",
-    "page": "/model-content/content-rules/access-control/overview",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/overview#example-14",
-    "page": "/model-content/content-rules/access-control/overview",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/overview#example-15",
-    "page": "/model-content/content-rules/access-control/overview",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/access-control/overview#example-16",
-    "page": "/model-content/content-rules/access-control/overview",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/cloud-safe-hooks#example-1",
-    "page": "/model-content/content-rules/cloud-safe-hooks",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/cloud-safe-hooks#example-2",
-    "page": "/model-content/content-rules/cloud-safe-hooks",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/cloud-safe-hooks#example-3",
-    "page": "/model-content/content-rules/cloud-safe-hooks",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/cloud-safe-hooks#example-4",
-    "page": "/model-content/content-rules/cloud-safe-hooks",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/model-content/content-rules/cloud-safe-hooks#example-5",
-    "page": "/model-content/content-rules/cloud-safe-hooks",
     "language": "ts",
     "classification": "illustrative",
     "validation": "Contains placeholders or intentionally partial source"
@@ -6552,242 +6489,39 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/model-content/content-rules/hooks#example-1",
-    "page": "/model-content/content-rules/hooks",
+    "id": "/model-content/content-rules/declarative-hooks#example-1",
+    "page": "/model-content/content-rules/declarative-hooks",
     "language": "ts",
     "classification": "illustrative",
     "validation": "Contains placeholders or intentionally partial source"
   },
   {
-    "id": "/model-content/content-rules/hooks#example-2",
-    "page": "/model-content/content-rules/hooks",
+    "id": "/model-content/content-rules/declarative-hooks#example-2",
+    "page": "/model-content/content-rules/declarative-hooks",
     "language": "ts",
     "classification": "illustrative",
     "validation": "Contains placeholders or intentionally partial source"
   },
   {
-    "id": "/model-content/content-rules/hooks#example-3",
-    "page": "/model-content/content-rules/hooks",
+    "id": "/model-content/content-rules/declarative-hooks#example-3",
+    "page": "/model-content/content-rules/declarative-hooks",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
-    "id": "/model-content/content-rules/hooks#example-4",
-    "page": "/model-content/content-rules/hooks",
+    "id": "/model-content/content-rules/declarative-hooks#example-4",
+    "page": "/model-content/content-rules/declarative-hooks",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
-    "id": "/model-content/content-rules/hooks#example-5",
-    "page": "/model-content/content-rules/hooks",
+    "id": "/model-content/content-rules/declarative-hooks#example-5",
+    "page": "/model-content/content-rules/declarative-hooks",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-6",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-7",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-8",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-9",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-10",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-11",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-12",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-13",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-14",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-15",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-16",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-17",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-18",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-19",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-20",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-21",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-22",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-23",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-24",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-25",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-26",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-27",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-28",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-29",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-30",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-31",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-32",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-33",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/model-content/content-rules/hooks#example-34",
-    "page": "/model-content/content-rules/hooks",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/model-content/fields/array#example-1",
@@ -8430,13 +8164,6 @@
   {
     "id": "/reference/cli#example-12",
     "page": "/reference/cli",
-    "language": "bash",
-    "classification": "command",
-    "validation": "Command example; package and CLI names are inventoried"
-  },
-  {
-    "id": "/reference/cli#example-13",
-    "page": "/reference/cli",
     "language": "json",
     "classification": "parsed",
     "validation": "Parsed as JSON"
@@ -8589,6 +8316,48 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/self-hosting/database-and-storage#example-1",
+    "page": "/self-hosting/database-and-storage",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/self-hosting/running-in-your-app#example-1",
+    "page": "/self-hosting/running-in-your-app",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/self-hosting/running-in-your-app#example-2",
+    "page": "/self-hosting/running-in-your-app",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/self-hosting/running-in-your-app#example-3",
+    "page": "/self-hosting/running-in-your-app",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/self-hosting/running-in-your-app#example-4",
+    "page": "/self-hosting/running-in-your-app",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/self-hosting/running-in-your-app#example-5",
+    "page": "/self-hosting/running-in-your-app",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
     "id": "/start-here/changelog#example-1",
     "page": "/start-here/changelog",
     "language": "ts",
@@ -8624,6 +8393,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/start-here/hosting-options#example-1",
+    "page": "/start-here/hosting-options",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
     "id": "/start-here/installation#example-1",
     "page": "/start-here/installation",
     "language": "bash",
@@ -8647,9 +8423,9 @@
   {
     "id": "/start-here/installation#example-4",
     "page": "/start-here/installation",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
   },
   {
     "id": "/start-here/installation#example-5",
@@ -8660,6 +8436,20 @@
   },
   {
     "id": "/start-here/installation#example-6",
+    "page": "/start-here/installation",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/start-here/installation#example-7",
+    "page": "/start-here/installation",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/start-here/installation#example-8",
     "page": "/start-here/installation",
     "language": "bash",
     "classification": "command",

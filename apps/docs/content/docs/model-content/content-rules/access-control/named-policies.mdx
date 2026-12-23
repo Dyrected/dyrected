@@ -1,0 +1,234 @@
+---
+title: Named access policies
+description: Give an access rule a reusable name, and use the policies built into Dyrected Cloud.
+---
+
+A named policy is an access rule you define once and refer to by name. It keeps the same check from being copied across collections.
+
+## Define your own
+
+Add it to `accessPolicies`, then point a rule at it:
+
+```ts title="dyrected.config.ts"
+export default defineConfig({
+  accessPolicies: {
+    canManageOrders: "'admin' in user.roles || 'editor' in user.roles",
+  },
+  collections: [
+    defineCollection({
+      slug: 'orders',
+      access: {
+        update: { policy: 'canManageOrders' },
+      },
+      fields: [
+        { name: 'status', label: 'Status', type: 'text' },
+      ],
+    }),
+  ],
+  globals: [],
+})
+```
+
+A policy can be `true` or `false`, a Jexl string, or a function. All three work in Cloud after `npx dyrected deploy`. If field access should also show in the admin form as the editor types, prefer a Jexl string.
+
+## Built-in policies in Cloud
+
+Dyrected Cloud provides these without any definition in your config. Self-hosted projects do not have them, so define your own there. If you define a policy with the same name, yours is used.
+
+| Policy | Use it when | Common params |
+|---|---|---|
+| `isAuthenticated` | The caller must be signed in. | — |
+| `hasRole` | Access depends on one or more role strings. | `role`, `roles` |
+| `isSelf` | The record should match the current user's own ID. | `field` |
+| `isOwner` | The record should match a custom ownership field such as `owner`, `ownerId`, or `customerId`. | `field` |
+| `isTenantMember` | Content should stay inside the current workspace, site, or tenant boundary. | `field`, `tenantId` |
+| `hasCapability` | Access depends on one or more capability strings. | `capability`, `capabilities` |
+| `isPublished` | Public reads should only see published entries. | `field`, `value` |
+| `canReadDrafts` | Certain roles or capabilities may read drafts. | `roles`, `capabilities` |
+| `fieldEquals` | You want a reusable equals filter. | `field`, `value` |
+| `fieldIn` | You want a reusable `in` filter. | `field`, `values` |
+| `createdByCurrentUser` | The record should match the user who originally created it. | `field` |
+| `notSelf` | The record should match everyone except the current user. | `field` |
+
+
+## `createdByCurrentUser` vs `isOwner`
+
+These two are easy to mix up.
+
+Both policies return the same *kind* of result: a filter that compares a field on the document to the current user's ID. The difference is not a hidden engine behavior. The difference is the **field they target by default** and the **meaning you are expressing**.
+
+### `createdByCurrentUser`
+
+Use `createdByCurrentUser` when the rule means:
+
+> "The current user may act on records they originally created."
+
+By default, this policy checks the built-in `createdBy` field:
+
+```ts
+access: {
+  read: { policy: 'createdByCurrentUser' },
+}
+```
+
+That is the named-policy version of:
+
+```ts
+access: {
+  read: "{ createdBy: { equals: user.sub } }",
+}
+```
+
+This is a good fit for:
+
+- contact submissions a user opened themselves
+- support tickets the user submitted
+- personal notes or drafts where "creator" is the rule you care about
+
+Dyrected adds `createdBy` automatically through its built-in system fields when `timestamps` are enabled, and `timestamps` default to `true`. So this policy is especially convenient when you want to lean on that built-in field instead of creating your own.
+
+### `isOwner`
+
+Use `isOwner` when the rule means:
+
+> "The current user may act on records owned by them according to this schema."
+
+By default, `isOwner` checks a field named `owner`:
+
+```ts
+access: {
+  read: { policy: 'isOwner' },
+}
+```
+
+That is the named-policy version of:
+
+```ts
+access: {
+  read: "{ owner: { equals: user.sub } }",
+}
+```
+
+In real projects, you will often pass a custom field because many schemas use names like `ownerId`, `customerId`, or `accountId`:
+
+```ts
+access: {
+  read: { policy: 'isOwner', params: { field: 'ownerId' } },
+}
+```
+
+This is a good fit for:
+
+- a project owned by one account
+- an order owned by a customer
+- a workspace record assigned to an owner
+- any document where ownership is a first-class business concept
+
+### The practical difference
+
+Use this rule of thumb:
+
+| If your question is... | Use |
+|---|---|
+| "Who created this record?" | `createdByCurrentUser` |
+| "Who owns this record right now?" | `isOwner` |
+
+That distinction matters because creator and owner are often **not** the same concept in a real app.
+
+If you point both policies at the same field, they behave the same way. For example, `createdByCurrentUser` and `isOwner` with `params: { field: 'createdBy' }` both return the same kind of equality filter. The dedicated policy name exists to make the rule's intent obvious to the next person reading the schema.
+
+For example:
+
+- an admin could create an order on behalf of a customer
+- a team member could create a project that belongs to a workspace owner
+- a record could be reassigned later, while `createdBy` still points to the original creator
+
+Dyrected does not infer those semantics for you. It only compares the current user ID to the field you chose. Your job is to pick the field that matches your business meaning.
+
+### Side-by-side example
+
+Here is the same collection using both policies so the difference is obvious:
+
+```ts
+export const Orders = defineCollection({
+  slug: 'orders',
+  access: {
+    // "Users can read orders they created"
+    read: { policy: 'createdByCurrentUser' },
+
+    // "Users can update orders they own"
+    update: { policy: 'isOwner', params: { field: 'customerId' } },
+  },
+  fields: [
+    { name: 'customerId', label: 'Customer', type: 'text', required: true },
+    { name: 'status', label: 'Status', type: 'text' },
+  ],
+})
+```
+
+In that example:
+
+- `read` follows the built-in `createdBy`
+- `update` follows the custom business field `customerId`
+
+That is a valid setup when "who created it" and "who should control it" are different rules.
+
+### When to use `isSelf` instead
+
+Use `isSelf` when the record itself *is* the user's own record.
+
+For example, a profile collection usually wants:
+
+```ts
+access: {
+  read: { policy: 'isSelf' },
+  update: { policy: 'isSelf' },
+}
+```
+
+That is clearer than `isOwner` when the target document is the user's own account, profile, or member record.
+
+Use this rule of thumb:
+
+- `isSelf`: "this row is me"
+- `isOwner`: "this row belongs to me"
+- `createdByCurrentUser`: "I created this row"
+
+## More examples
+
+### Tenant-scoped data
+
+Use `isTenantMember` when documents should stay inside the current site or workspace boundary:
+
+```ts
+access: {
+  read: { policy: 'isTenantMember', params: { field: 'workspaceId' } },
+  update: { policy: 'isTenantMember', params: { field: 'workspaceId' } },
+}
+```
+
+This is a good fit for multi-tenant project, invoice, or asset collections.
+
+### Reusable equals and `in` filters
+
+Use `fieldEquals` and `fieldIn` when you want small reusable filters without inventing new custom policy names:
+
+```ts
+access: {
+  read: { policy: 'fieldEquals', params: { field: 'status', value: 'published' } },
+}
+```
+
+```ts
+access: {
+  read: { policy: 'fieldIn', params: { field: 'status', values: ['review', 'published'] } },
+}
+```
+
+These are especially useful when you want a named-policy shape but the logic is still simple.
+
+## Related pages
+
+- [Access Control overview](/docs/model-content/content-rules/access-control/overview)
+- [Collection access control](/docs/model-content/content-rules/access-control/collections)
+- [Field access control](/docs/model-content/content-rules/access-control/fields)

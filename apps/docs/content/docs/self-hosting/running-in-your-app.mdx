@@ -1,0 +1,97 @@
+---
+title: Running Dyrected in your app
+description: Install a self-hosted Dyrected backend inside an existing Next.js or Nuxt app.
+---
+
+By the end of this page, your app serves both Dyrected's API and its admin. This works with Next.js (App Router) and Nuxt. React and Vue apps have no server of their own, so they connect to Cloud or to a Dyrected backend you host in Next.js or Nuxt.
+
+## Run the installer
+
+<Tabs items={['Next.js', 'Nuxt']}>
+<Tab value="Next.js">
+
+```bash
+npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p admin
+```
+
+</Tab>
+<Tab value="Nuxt">
+
+```bash
+npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p admin
+```
+
+</Tab>
+</Tabs>
+
+| Flag | Choices |
+| --- | --- |
+| `-d`, database | `sqlite`, `postgres`, `mysql`, `mongodb` |
+| `-s`, storage | `local`, `s3`, `b2`, `cloudinary` |
+| `-p`, admin path | Any path, such as `admin` |
+
+Run `npx dyrected init` without flags to be asked instead. **Quick setup** uses SQLite and local file storage, which is enough to try things out on your machine.
+
+## What it adds
+
+<Tabs items={['Next.js', 'Nuxt']}>
+<Tab value="Next.js">
+
+- `dyrected.config.ts`, with your database and storage adapters
+- `app/dyrected/[...route]/route.ts`, which serves the API
+- `app/admin/page.tsx`, the admin
+- `instrumentation.ts`, which prints the admin and API addresses on start
+
+The route file is short:
+
+```ts title="app/dyrected/[...route]/route.ts"
+import { dyrectedNextHandler } from '@dyrected/next/server'
+import config from '../../../dyrected.config'
+
+export const { GET, POST, PUT, PATCH, DELETE, OPTIONS } = dyrectedNextHandler(config)
+```
+
+</Tab>
+<Tab value="Nuxt">
+
+- `dyrected.config.ts`, with your database and storage adapters
+- `pages/admin/index.vue`, the admin
+- the `@dyrected/nuxt` module in `nuxt.config.ts`, which serves the API
+
+</Tab>
+</Tabs>
+
+## Set your environment
+
+`init` writes `.env.example`. Fill in `.env` with at least:
+
+<Tabs items={['Next.js', 'Nuxt']}>
+<Tab value="Next.js">
+
+```bash title=".env"
+DATABASE_URL=postgres://user:pass@localhost:5432/dyrected
+DYRECTED_JWT_SECRET=a-long-random-string-of-32-characters-or-more
+# Next.js uses this value as written, so include /dyrected
+NEXT_PUBLIC_DYRECTED_URL=http://localhost:3000/dyrected
+```
+
+</Tab>
+<Tab value="Nuxt">
+
+```bash title=".env"
+DATABASE_URL=postgres://user:pass@localhost:5432/dyrected
+DYRECTED_JWT_SECRET=a-long-random-string-of-32-characters-or-more
+# Nuxt adds /dyrected for you
+NUXT_PUBLIC_DYRECTED_URL=http://localhost:3000
+```
+
+</Tab>
+</Tabs>
+
+Add your storage provider's keys too. They are listed in `.env.example`.
+
+## Check that it works
+
+Start your dev server, open `http://localhost:3000/admin` and create the first admin account. When your collections appear in the sidebar, you are done. You do not run `deploy`: your config is part of your app.
+
+Next, look at [Database and storage](/docs/self-hosting/database-and-storage).

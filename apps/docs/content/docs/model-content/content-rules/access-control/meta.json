@@ -1,9 +1,8 @@
 {
   "title": "Access Control",
-  "runtimePolicy": "explicit-per-page",
   "pages": [
     "overview",
-    "cloud",
+    "named-policies",
     "collections",
     "globals",
     "fields"

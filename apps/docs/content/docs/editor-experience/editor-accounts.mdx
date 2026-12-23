@@ -1,9 +1,6 @@
 ---
 title: Editor Accounts
 description: "Understand authentication in Dyrected Cloud and self-hosted Dyrected without mixing editor access with application-user login."
-runtime: cloud
-runtimeGroup: authentication-overview
-runtimeNotes: Cloud supports two kinds of login — Cloud-managed editor access to the dashboard, and application-user login through auth collections you define.
 ---
 
 This page helps you put authentication in the right place before you build around it.
@@ -15,9 +12,7 @@ Dyrected has two kinds of login, and they never mix:
 
 Both **Dyrected Cloud** and **self-hosted Dyrected** support both kinds. The difference is who manages editor login. On Cloud, Dyrected manages dashboard access for you. Self-hosted projects manage it themselves.
 
-<CloudOnly>
-
-## Editor login is workspace access
+## Editor login in Cloud
 
 Think about Dyrected Cloud the way you would think about a managed content workspace. You invite the people who should edit content, publish changes, manage media, and work inside the CMS. Dyrected handles access to that workspace and the hosted content backend behind it.
 
@@ -30,9 +25,9 @@ Use Cloud workspace access for:
 
 Editors sign in through Dyrected Cloud. You do not create passwords for them in your own schema.
 
-## Application-user login on Cloud
+## Application-user login
 
-Mark any collection in your schema with `auth: true` and it becomes a login collection for your application, on Cloud as well as self-hosted. Cloud keeps that collection as you defined it, including its access rules, and does not mix it with the dashboard.
+Mark any collection in your schema with `auth: true` and it becomes a login collection for your application, in Cloud and self-hosted projects. Cloud keeps that collection as you defined it, including its access rules, and does not mix it with the dashboard.
 
 ```ts
 // dyrected.config.ts
@@ -84,7 +79,7 @@ Before inviting a client or teammate, make sure one real content edit already fl
 The first handoff usually looks like this:
 
 1. Create or connect the Cloud project.
-2. Sync the schema so the hosted content backend knows your collections and globals.
+2. Deploy with `npx dyrected deploy` so the hosted content backend knows your collections and globals.
 3. Confirm the frontend can read published content.
 4. Invite the editor or client into the Cloud workspace.
 5. Ask them to make one safe edit and confirm it reaches the site.
@@ -101,22 +96,11 @@ Auth collections give you accounts and login. They do not replace the rest of yo
 
 If you already use an identity provider for your product, you can keep using it. Auth collections are an option, not a requirement.
 
-## Where to go next
+## Collection auth
 
-- [Operations](/docs/deployment-and-operations/authentication/operations) — every auth endpoint with its request and response shape
-- [Handing Off to Editors](/docs/editor-experience/hand-off-to-editors) — invite people into the right editing path
-- [Cloud vs Self-hosted](/docs/start-here/cloud-vs-self-hosted) — compare runtime boundaries
-- [Cloud-safe access control](/docs/model-content/content-rules/access-control/cloud) — write content rules that run in Cloud
+Authentication for your own users is opt-in and lives on your collections. Turn a collection into a login provider with `auth`, and Dyrected adds the fields, routes, and session behavior needed to use those documents as real accounts.
 
-</CloudOnly>
-
-<SelfHostedOnly>
-
-## Self-hosted collection auth
-
-Authentication in self-hosted Dyrected is opt-in and lives on your collections. Turn a collection into a login provider with `auth`, and Dyrected adds the fields, routes, and session behavior needed to use those documents as real accounts.
-
-Use this path when Dyrected is part of your application backend and should own one or more account collections.
+Use this when Dyrected should own one or more account collections. The behavior below is the same in Cloud and self-hosted projects, apart from the signing secret.
 
 ## What enabling `auth` does
 
@@ -145,7 +129,7 @@ export const Users = defineCollection({
 
 That collection now has working login endpoints.
 
-Before anyone can log in, set the signing secret Dyrected uses for session tokens:
+If you self-host, set the signing secret Dyrected uses for session tokens:
 
 ```bash
 # .env.local
@@ -272,5 +256,4 @@ The project credential identifies your application to the Dyrected backend. It i
 - [Handing Off to Editors](/docs/editor-experience/hand-off-to-editors) — onboard your first editors safely
 - [Admin SSO](/docs/deployment-and-operations/authentication/admin-sso) — external dashboard sign-in
 - [Access Control](/docs/model-content/content-rules/access-control/overview) — turn the signed-in user into permissions
-
-</SelfHostedOnly>
+- [Hosting options](/docs/start-here/hosting-options) — compare Cloud and self-hosting

@@ -13,7 +13,7 @@ Most Dyrected problems fall into one of these buckets:
 | ------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | The admin route does not load at all              | The framework integration or route mounting is wrong                | [Admin route does not load](#admin-route-does-not-load)                 |
 | The app loads, but auth or content requests fail  | A required backend setting is missing                               | [Check the backend mode first](#check-the-backend-mode-first)           |
-| Schema changes do not appear in Dyrected Cloud    | Sync did not run, or Cloud-safe config was not used                 | [Schema changes are not showing up](#schema-changes-are-not-showing-up) |
+| Schema changes do not appear in Dyrected Cloud    | The deploy did not run, was refused, or was overwritten by a sync     | [Schema changes are not showing up](#schema-changes-are-not-showing-up) |
 | Sign-in, first-user setup, or session checks fail | The auth collection or JWT setup is incomplete                      | [Auth is not working](#auth-is-not-working)                             |
 | The preview link or live pane does not work       | `previewUrl` is wrong, or the frontend preview wiring is incomplete | [Preview is not working](#preview-is-not-working)                       |
 | Uploads fail or files do not render               | Storage or upload-collection setup is incomplete                    | [Uploads or media are not working](#uploads-or-media-are-not-working)   |
@@ -54,7 +54,7 @@ Your frontend framework may also use public variants:
 - Nuxt: `NUXT_PUBLIC_DYRECTED_URL`, `NUXT_PUBLIC_DYRECTED_API_KEY`, `NUXT_PUBLIC_DYRECTED_PROJECT_ID`
 - Vite React/Vue: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, `VITE_DYRECTED_PROJECT_ID`
 
-The older `*_SITE_ID` names remain accepted as aliases. If `npx dyrected sync:schema` appears to do nothing, check `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID` first. The current CLI warns and skips sync when those are missing; it does not hard-crash by default.
+The older `*_SITE_ID` names remain accepted as aliases. If `npx dyrected deploy` cannot find your project, check `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID` first.
 
 ### Self-hosted
 
@@ -101,17 +101,17 @@ Start simple:
 
 ### Dyrected Cloud projects
 
-If the frontend is connected to Cloud, but the admin schema does not reflect your latest config:
+If the frontend is connected to Cloud, but the admin does not reflect your latest config:
 
-- rerun `npx dyrected sync:schema`
+- run `npx dyrected deploy` and read the output; a refused deploy leaves the old version live
 - confirm `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID`
 - confirm the URL values point at the intended project
-- read the sync output for warnings, not just errors
+- check the project's **Deployments** page for the active build
+- remove any `sync:schema` script or `postbuild` step, which overwrites deployed functions
 
-One important Cloud-specific check: some config has to stay serializable. The current sync command strips unsupported function-based access rules and warns about it. For preview URLs and other admin-facing config that needs to survive Cloud sync, prefer the Cloud-safe forms documented in the feature pages, especially Jexl strings where recommended.
+Go deeper here:
 
-If the shape is Cloud-specific, go deeper here:
-
+- [Deployments and rollback](/docs/deployment-and-operations/cloud/deployments)
 - [Admin Preview](/docs/editor-experience/preview)
 - [Authentication Overview](/docs/editor-experience/editor-accounts)
 

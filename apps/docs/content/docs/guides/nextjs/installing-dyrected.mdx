@@ -92,17 +92,19 @@ Copy the real values from your [Cloud project](https://app.dyrected.com) into `.
 
 </Step>
 <Step>
-### Run the sync script
+### Deploy your config
 
-After the install, run:
+Send your content model to Cloud:
 
 ```bash
-npm run dyrected:sync-schema
+npx dyrected deploy
 ```
 
-The CLI adds this as a script in `package.json` during setup and also adds a postbuild sync step.
+Your schema is written in this repo, and this is how Cloud learns about your collections, globals, functions and admin settings. Run it again after every change.
 
-That is there because your schema is still authored in this repo, but Dyrected Cloud needs that schema pushed so the hosted backend knows about your collections, globals, and admin settings.
+<Callout type="warn">
+If `init` added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
+</Callout>
 
 </Step>
 <Step>
@@ -191,7 +193,7 @@ If something goes wrong, check these first:
 
 - if `/admin` does not load, confirm the admin path you chose during `init`
 - if Cloud content or login is not working, re-check the values you copied into `.env`
-- if schema changes are not showing up in Cloud, run `npm run dyrected:sync-schema`
+- if schema changes are not showing up in Cloud, run `npx dyrected deploy` and read its output
 - if the self-hosted path does not boot, re-check `DATABASE_URL` and `DYRECTED_JWT_SECRET`
 
 For the full troubleshooting guide, see [Troubleshooting](/docs/troubleshooting/overview). That is the right top-level home for deeper error-by-error fixes.

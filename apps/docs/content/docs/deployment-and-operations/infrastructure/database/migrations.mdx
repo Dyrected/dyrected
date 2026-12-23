@@ -1,6 +1,6 @@
 ---
 title: Migrations
-description: How Dyrected keeps your database in step with your schema — automatic schema sync, safe field renames, and pushing schema to Dyrected Cloud.
+description: How Dyrected keeps your database in step with your schema — automatic schema sync, safe field renames, and shipping changes to Dyrected Cloud.
 ---
 
 Schemas change. You add a collection, rename a field, give something a default. In a lot of tools that means writing migration files by hand. Dyrected takes a different approach: it keeps the database schema in step with your config automatically, and gives you a few field-level tools for the changes that need care. There is no migration-file workflow and no `migrate` command to learn.
@@ -103,15 +103,15 @@ Adding `promoted: true` (or adding a field to an `indexes` array) creates a dedi
 
 On SQL adapters (Postgres and MySQL), Dyrected automatically **backfills existing records** by extracting their values from the JSON document body into the newly promoted column. That means filtering and sorting against the freshly promoted field immediately indexes both historical and newly written rows without requiring a manual migration script. If a column was originally created as `TEXT` before an index was applied, Dyrected automatically widens it to `VARCHAR(191)` before establishing the index.
 
-## Pushing your schema to Dyrected Cloud
+## Shipping a schema change to Dyrected Cloud
 
-Self-hosted apps sync their schema at startup. Cloud projects push it explicitly with the CLI:
+Self-hosted apps sync their schema at startup. In Cloud, a change goes live when you deploy it:
 
 ```bash
-npx dyrected sync:schema
+npx dyrected deploy
 ```
 
-This sends your collections, globals, and admin config to your Cloud project. It reads your API key and project ID from `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID` (or `--api-key` and `--project-id` flags; `DYRECTED_SITE_ID` and `--site-id` are still accepted as aliases), and regenerates your TypeScript types afterward unless you pass `--skip-types`. In CI you can pass `--skip-on-error` so a failed sync doesn't fail the build.
+See [Deployments and rollback](/docs/deployment-and-operations/cloud/deployments). Then run `npx dyrected generate:types` to refresh your types.
 
 ## Before a production schema change
 

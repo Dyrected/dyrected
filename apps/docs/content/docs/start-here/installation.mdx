@@ -5,30 +5,31 @@ description: Install Dyrected into an existing Next.js, Nuxt, React, or Vue app 
 
 import { Card } from "@/components/ui/card";
 
-Dyrected installs into an app you already have. The `npx dyrected init` command detects your framework, asks whether you want a **Dyrected Cloud** or **self-hosted** backend when that choice exists, installs the right packages, writes a starter config when needed, and mounts the admin for you. When it finishes, you run your dev server and log in at `/admin`.
+Dyrected installs into an app you already have. By the end of this page your content model is deployed to Dyrected Cloud and you can sign in to the admin.
 
 ## Requirements
 
 Before you install, make sure you have:
 
 - **Node.js 22 or newer** ([download](https://nodejs.org)).
-- **A package manager** — pnpm is recommended, but npm, yarn, and bun all work. The CLI detects which one your project uses.
-- **A supported app to install into**: Next.js (App Router), Nuxt 3, React, or Vue.
+- **A package manager.** pnpm is recommended, but npm, yarn and bun all work. The CLI detects which one your project uses.
+- **A supported app to install into**: Next.js (App Router), Nuxt 3, React or Vue.
+- **A Dyrected Cloud project.** Create one at [app.dyrected.com](https://app.dyrected.com) and keep its Project ID and API key nearby.
 
 <Note>
-  Next.js projects must use the **App Router**. Dyrected mounts its API as a
-  route handler, so `init` stops with an error if it finds a Pages Router
-  project without an `app/` directory. Add an `app/` directory first.
+  Next.js projects must use the **App Router**. `init` stops with an error if it
+  finds a Pages Router project without an `app/` directory.
 </Note>
 
 <Note>
-**Dyrected Cloud is the fastest way to go live** and works with every framework — it hosts the database, storage, and API for you, with no infrastructure to provision. See [Setting up your Cloud project](/docs/guides/nextjs/setting-up-your-cloud-site).
-
-**Next.js and Nuxt** can also self-host the full backend inside your app when you want full control — that is the path this page walks through. **React and Vue** are a frontend and admin only, so they always connect to a Dyrected Cloud backend.
-
+  Running Dyrected yourself instead? Follow [Running Dyrected in your app](/docs/self-hosting/running-in-your-app).
 </Note>
 
-## Quick install
+## Install and deploy
+
+<Steps>
+<Step>
+### Run the installer
 
 From the root of your project, run:
 
@@ -36,61 +37,75 @@ From the root of your project, run:
 npx dyrected init
 ```
 
-The CLI walks you through setup in a few prompts:
+The CLI detects your framework. For Next.js and Nuxt it asks where the backend should run, so choose **Dyrected Cloud**. React and Vue always connect to Cloud. It then installs the packages, writes `dyrected.config.ts`, and adds the admin page.
 
-1. Confirms the framework it detected (or asks, if it can't tell).
-2. For Next.js and Nuxt, asks whether the backend should run in **Dyrected Cloud** or be **self-hosted** in your app.
-3. Asks which path the admin should use — the default is `admin`, so editors log in at `/admin`.
-4. On the self-hosted path, offers **Quick Setup** (SQLite + local file storage), which is the fastest way to get running locally. Decline it to choose a different database and storage adapter.
-
-When it finishes, you have installed packages, environment variable templates, and rules files for AI coding agents. Next.js and Nuxt also get a starter `dyrected.config.ts`; self-hosted installs add the local API runtime, while Cloud installs add schema-sync support instead.
-
-### Choosing a database and storage adapter
-
-Quick Setup uses SQLite and local file storage, which need no external services. Turn it down to pick from the supported adapters instead:
-
-| Type         | Options                                            |
-| ------------ | -------------------------------------------------- |
-| **Database** | SQLite, PostgreSQL, MySQL, MongoDB                 |
-| **Storage**  | Local filesystem, AWS S3, Backblaze B2, Cloudinary |
-
-The CLI installs the matching `@dyrected/db-*` and `@dyrected/storage-*` package and writes both into your config. You can change adapters later by editing `dyrected.config.ts`. See [Database](/docs/deployment-and-operations/infrastructure/database/overview) and [Storage adapters](/docs/model-content/media/storage-adapters) for the full list and configuration.
-
-### Non-interactive install
-
-To skip the prompts — useful in scripts or for AI agents — pass the answers as flags:
-
-For a Cloud-backed install (Next.js or Nuxt):
+To skip the prompts, pass the answers as flags:
 
 ```bash
 npx dyrected init -y -f next -b cloud -p admin
-npx dyrected init -y -f nuxt -b cloud -p admin
 ```
 
-For a self-hosted install (Next.js or Nuxt):
+`-f` is the framework (`next`, `nuxt`, `react` or `vue`), `-b` is the backend and `-p` is the admin path.
+
+</Step>
+<Step>
+### Add your Cloud credentials
+
+Copy the values from your Cloud project into `.env`:
 
 ```bash
-npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p admin
-npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p admin
+DYRECTED_URL=https://cloud.dyrected.com
+DYRECTED_API_KEY=your-project-api-key
+DYRECTED_PROJECT_ID=your-project-id
 ```
 
-- `-y` / `--yes` accepts defaults without prompting
-- `-f` / `--framework` sets the framework (`next`, `nuxt`, `react`, `vue`)
-- `-b` / `--backend` sets the backend mode (`cloud`, `self-hosted`)
-- `-d` / `--db` sets the database adapter (`sqlite`, `postgres`, `mysql`, `mongodb`) for self-hosted installs
-- `-s` / `--storage` sets the storage adapter (`local`, `s3`, `b2`, `cloudinary`) for self-hosted installs
-- `-p` / `--path` sets the admin path (`yourwebsite.com/any-thing-you like`)
+Your browser code needs the same three values under your framework's public prefix: `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_`. The dashboard may still call these "Site ID" and "Site API key", and the `*_SITE_ID` variable names are accepted as aliases.
+
+</Step>
+<Step>
+### Ignore the build output
+
+`deploy` writes its bundles to `.dyrected/bundles/`. Add that folder to `.gitignore`:
+
+```bash title=".gitignore"
+.dyrected/bundles/
+```
+
+Ignore only `bundles/`. `init` also writes `.dyrected/ai-rules.md`, which your coding agent reads and which you should commit.
+
+</Step>
+<Step>
+### Deploy
+
+Send your config to Cloud:
+
+```bash
+npx dyrected deploy
+```
+
+The CLI builds your config, checks that it can run in Cloud, uploads it and makes it live. You should see a line starting `✔  Deployed` with a version and your project ID. Run the same command after every change to your config.
+
+</Step>
+<Step>
+### Sign in
+
+Start your dev server and open `http://localhost:3000/admin` (React and Vue: the route you added, described below). On a new project, create the first admin account. When the sidebar shows your collections, you are done.
+
+</Step>
+</Steps>
+
+<Callout type="warn">
+`init` still adds an older schema sync to Cloud projects: a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` and a `postbuild` step. **Remove all three.** The sync uploads your schema without its functions and overwrites what `deploy` made live, so your hooks, tasks and webhooks would stop working after the next build.
+</Callout>
 
 ## What the CLI creates
 
-Every project gets the same three shared files: `.env` and `.env.example` (environment variable templates for your database, storage, and secrets) and `.dyrected/ai-rules.md`, which teaches AI coding agents how to work with Dyrected. `init` also drops pointer files for common agents (`AGENTS.md`, `CLAUDE.md`, Copilot, and Cursor) — commit these so agents follow the right patterns.
+Every project gets the same three shared files: `.env` and `.env.example` (environment variable templates) and `.dyrected/ai-rules.md`, which teaches AI coding agents how to work with Dyrected. `init` also drops pointer files for common agents (`AGENTS.md`, `CLAUDE.md`, Copilot, and Cursor) — commit these so agents follow the right patterns.
 
 The rest depends on your framework. `init` detects a `src/` directory and adjusts the paths automatically.
 
 <Tabs items={['Next.js', 'Nuxt', 'React', 'Vue']}>
 <Tab value="Next.js">
-
-Next.js can either connect to **Dyrected Cloud** or run the full backend inside your app. The Next.js **App Router** is required either way.
 
 <Files>
   <File name="dyrected.config.ts" />
@@ -102,18 +117,14 @@ Next.js can either connect to **Dyrected Cloud** or run the full backend inside 
   <File name="instrumentation.ts" />
 </Files>
 
-- **`dyrected.config.ts`** — your content model. On self-hosted installs it also includes database and storage settings.
+- **`dyrected.config.ts`** — your content model.
 - **`app/admin/page.tsx`** — the admin panel, served at the path you chose.
 - **`instrumentation.ts`** — logs the admin URL and the active Dyrected API URL on server start.
-
-On the **self-hosted** path, `init` also writes `app/dyrected/[...route]/route.ts` and mounts the content API under `/dyrected`.
-
-Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and their `NEXT_PUBLIC_*` equivalents (the older `*_SITE_ID` names remain accepted as aliases). Self-hosted installs use `DATABASE_URL` and `DYRECTED_JWT_SECRET` for the local runtime, plus `NEXT_PUBLIC_DYRECTED_URL` pointing at your own `/dyrected` route.
 
 </Tab>
 <Tab value="Nuxt">
 
-Nuxt can also connect to **Dyrected Cloud** or run the full backend inside your app, so `init` writes a config and the admin page, then registers the module.
+`init` writes a config and the admin page, then registers the module.
 
 <Files>
   <File name="dyrected.config.ts" />
@@ -125,18 +136,17 @@ Nuxt can also connect to **Dyrected Cloud** or run the full backend inside your 
   </Folder>
 </Files>
 
-- **`dyrected.config.ts`** — your content model. On self-hosted installs it also includes database and storage settings.
+- **`dyrected.config.ts`** — your content model.
 - **`pages/admin/index.vue`** — the admin panel (written under `app/pages/` if you use an `app/` directory).
-- **`nuxt.config.ts`** — `init` adds `@dyrected/nuxt` to your `modules`. On self-hosted installs it mounts the content API; on Cloud installs it points the admin at your Cloud project.
-
-Cloud installs use `DYRECTED_URL`, `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID`, and their `NUXT_PUBLIC_*` equivalents (the older `*_SITE_ID` names remain accepted as aliases). Self-hosted installs use `DATABASE_URL` and `DYRECTED_JWT_SECRET` for the local runtime.
+- **`nuxt.config.ts`** — `init` adds `@dyrected/nuxt` to your `modules` and points the admin at your Cloud project.
 
 </Tab>
 <Tab value="React">
 
-React installs `@dyrected/react` only — it connects to a **Dyrected Cloud** backend, so there is **no local `dyrected.config.ts`**.
+React installs `@dyrected/react`, writes a `dyrected.config.ts`, and connects to your Cloud project.
 
 <Files>
+  <File name="dyrected.config.ts" />
   <File name="admin.tsx" />
 </Files>
 
@@ -147,9 +157,10 @@ Connection settings come from Vite env vars: `VITE_DYRECTED_URL`, `VITE_DYRECTED
 </Tab>
 <Tab value="Vue">
 
-Vue installs `@dyrected/vue` only — it connects to a **Dyrected Cloud** backend, so there is **no local `dyrected.config.ts`**.
+Vue installs `@dyrected/vue`, writes a `dyrected.config.ts`, and connects to your Cloud project.
 
 <Files>
+  <File name="dyrected.config.ts" />
   <Folder name="views" defaultOpen>
     <File name="AdminView.vue" />
   </Folder>
@@ -164,7 +175,7 @@ Connection settings come from Vite env vars: `VITE_DYRECTED_URL`, `VITE_DYRECTED
 
 ## The generated config
 
-For Next.js and Nuxt projects, `dyrected.config.ts` is the source of truth for your CMS. (React and Vue apps connect to a Dyrected Cloud backend that owns this config.) With Quick Setup, the starter config wires SQLite and local storage and defines example collections and globals so you have something to see on first load:
+`dyrected.config.ts` is the source of truth for your content. The starter config defines a few collections and globals so there is something to see on first load:
 
 ```ts
 import {
@@ -178,8 +189,6 @@ import {
   defineArrayField,
   defineTextareaField,
 } from "@dyrected/core";
-import { sqliteAdapter } from "@dyrected/db-sqlite";
-import { localStorage } from "@dyrected/storage-local";
 
 // ── Admin Auth ────────────────────────────────────────────────────────────
 // Reserved collection — sole login gateway for the Dyrected dashboard.
@@ -272,23 +281,14 @@ const Settings = defineGlobal({
 export default defineConfig({
   collections: [Admins, Media, Pages, Posts],
   globals: [Navigation, Settings],
-  db: sqliteAdapter({ filename: "./data.db" }),
-  storage: localStorage({
-    uploadDir: "./public/uploads",
-    staticUrlPrefix: "/uploads",
-  }),
 });
 ```
 
 The reserved `__admins` collection is the login gateway for the dashboard — email and password are managed for you, so you only declare extra fields. Each collection sets an `admin.icon` (a [Lucide](https://lucide.dev/icons) name shown in the sidebar) and `admin.useAsTitle` (the field used as the document's display title). `Pages` also sets `admin.previewUrl` — a [Jexl](https://github.com/TomFrost/Jexl) expression evaluated against the document (plus `siteUrl`) to build the URL the admin previews; relative results are prefixed with your site URL. Replace these examples with your own content model. See [Core concepts](/docs/model-content/concepts) for how collections and globals fit together, and [Configuration](/docs/model-content/configuration/overview) for the full config reference.
 
-## Launch the app
+## Generate types
 
-1. Copy `.env.example` to `.env` and fill in the values. At minimum, set `DYRECTED_JWT_SECRET` to your own secret. Before you deploy, also set `DYRECTED_SETUP_TOKEN` so nobody else can claim the first admin account (see [environment variables](/docs/deployment-and-operations/infrastructure/environment-variables#self-hosted-safety-variables)). Also set `DATABASE_URL` when you're not using SQLite, plus any storage credentials for S3, B2, or Cloudinary.
-2. Start your dev server, for example `pnpm dev`.
-3. Open the admin URL printed in your console — by default `http://localhost:3000/admin` — and create your first admin account.
-
-Once the admin loads and you can log in, generate typed helpers for your content model:
+Generate typed helpers for your content model:
 
 ```bash
 npm run dyrected:generate-types

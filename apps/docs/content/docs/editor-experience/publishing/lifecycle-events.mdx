@@ -1,16 +1,13 @@
 ---
 title: Lifecycle events
 description: "React to workflow changes with the right runtime model: upcoming Cloud events and webhooks, or self-hosted handlers and dispatchers."
-runtime: variant
-runtimeGroup: lifecycle-events
-runtimeNotes: Cloud events/webhooks are coming soon; self-hosted can run handler functions and dispatchers now.
 ---
 
 Use lifecycle events when something should happen after content changes, but that work should not be hidden inside the editor's save button.
 
 Lifecycle events are records of workflow changes: a draft was saved, a document moved through review, or published content changed. They let the rest of your system react after the content operation has a durable event record.
 
-The runtime matters here. In Dyrected Cloud, think in terms of managed content events and webhook destinations, but treat that Cloud surface as coming soon. In self-hosted Dyrected, you can register TypeScript handlers and run the dispatcher inside your own application today.
+Where you react to them depends on [hosting](/docs/start-here/hosting-options). Self-hosted apps register TypeScript handlers and run the dispatcher. Cloud does not run those handlers, so use hooks there.
 
 ## The events
 
@@ -25,29 +22,15 @@ Four events fire on workflow-enabled collections:
 
 `workflow.transitioned` is the broad event. `entry.published` and `entry.unpublished` are the narrow events for changes that affect the live site.
 
-<CloudOnly>
+## Cloud projects
 
-## Cloud events and webhooks are coming soon
+Cloud does not run the `events` handlers in your config. To react to a content change in Cloud, use an [`afterChange` hook](/docs/deployment-and-operations/server-runtime/hooks/collections), which can call other services with `fetch`. It is not retried if it fails.
 
-Use the Cloud model when Dyrected hosts the content backend for your site. Cloud events and webhooks are the intended path for content-scoped side effects:
+{/* NEEDS-HUMAN-VERIFY: confirm deployed events.handlers are never dispatched in Cloud. */}
 
-- revalidate a frontend route
-- notify a team when a document is ready
-- send a signed webhook to another system
-- update a search index
-- trigger content automation after publish
+## Register handlers in code
 
-Keep the boundary tight: Cloud events are for content lifecycle work, not arbitrary application backend hosting. Checkout, customer sessions, product activity, and transactional workflows should stay in your application or the external systems that own them.
-
-Because this Cloud surface is still coming soon, do not build a production Cloud integration that depends on hosted event delivery yet.
-
-</CloudOnly>
-
-<SelfHostedOnly>
-
-## Self-hosted: register handlers in code
-
-In self-hosted Dyrected, handlers live in your config and run inside your application server. Use them when the event needs unrestricted TypeScript or direct access to your runtime.
+When you self-host, handlers live in your config and run inside your application server. Use them when the event needs unrestricted TypeScript or direct access to your runtime.
 
 Add handlers to the `events` block of your config. Each handler receives the event, so branch on `event.name` and `event.collection` before doing work:
 
@@ -161,8 +144,6 @@ const workflow: WorkflowConfig = {
 ```
 
 Use `afterTransition` only for quick in-process reactions. It is not retried like a lifecycle event, so do not use it for side effects that must not be lost.
-
-</SelfHostedOnly>
 
 ## Which one to reach for
 

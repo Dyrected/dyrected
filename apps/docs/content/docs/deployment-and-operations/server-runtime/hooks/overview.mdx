@@ -1,112 +1,13 @@
 ---
-title: Server Hooks
-description: Run unrestricted TypeScript hook functions inside a self-hosted Dyrected backend.
-runtime: self-hosted
-runtimeGroup: hooks-overview
-runtimeNotes: Cloud calls them hooks publicly but defines the supported form as serializable content rules; arbitrary TypeScript hook functions are self-hosted.
+title: Hooks
+description: Clean up, shape and react to content with hook functions that run in Cloud and self-hosted projects.
 ---
 
-Hooks are where content changes get cleaned up, shaped, or reacted to.
+Hooks are where content changes get cleaned up, shaped, or reacted to. You write them as TypeScript functions in your config. In Cloud, `npx dyrected deploy` ships them and they run in the [isolate runtime](/docs/deployment-and-operations/cloud/isolate-runtime). Self-hosted, they run in your own server.
 
-The important first decision is runtime: Cloud hooks are content rules Dyrected can serialize and run on the hosted content backend, while self-hosted Dyrected can run arbitrary TypeScript functions inside your server.
+## Write your first hook
 
-By the end of this page, you should know which hook shape fits your runtime and where to put the behavior you need.
-
-## Start with the runtime boundary
-
-Use **Cloud-safe hooks** when the behavior should survive `sync:schema` and run in Dyrected Cloud. In practice, that means hooks defined as serializable Jexl-style content rules, not arbitrary functions.
-
-Use **function hooks** when the behavior needs arbitrary server code. Function hooks are self-hosted runtime behavior. Reach for them when the logic needs async work, external packages, database writes after persistence, custom integrations, or side effects that belong inside your application server.
-
-If you are building for Cloud and need asynchronous side effects, do not assume a function hook will run on the hosted backend. Cloud content events and webhooks are the intended model for that work, but they are still coming soon.
-
-## The hook surfaces
-
-Dyrected has four hook surfaces:
-
-- **Collection hooks** for document-level logic on repeatable content.
-- **Global hooks** for document-level logic on singleton data such as site settings.
-- **Field hooks** for logic that belongs to one field value.
-- **Admin field hooks** for reactive form behavior in the dashboard.
-
-Admin hooks improve the editing experience, but they are not a security boundary. If a rule must hold on every API path, enforce it with access control, a server hook, or a Cloud-safe rule that runs on the backend.
-
-
-## Self-hosted function hooks
-
-Self-hosted Dyrected can run hook functions because the backend is your Node.js runtime. That means your hook can call services, use packages, read request context, perform side effects, or coordinate with application-specific backend logic.
-
-Use function hooks for self-hosted behavior such as:
-
-- normalizing data with custom TypeScript
-- validating a write against several fields
-- reshaping API responses
-- triggering cache revalidation after a write
-- calling internal services
-- coordinating with database-backed application records
-
-That power is intentionally not the Cloud default. Cloud keeps the content backend managed and predictable; self-hosted gives you the unrestricted runtime.
-
-
-## Where each family fits
-
-### Collections
-
-Collection hooks wrap the full lifecycle of a document in a collection:
-
-- `beforeRead`
-- `afterRead`
-- `beforeChange`
-- `afterChange`
-- `beforeCommit`
-- `beforeDelete`
-- `afterDelete`
-
-Reach for them when the logic depends on several fields, the whole document, or the surrounding operation.
-
-### Globals
-
-Global hooks work the same way, but globals only support the phases that make sense for a singleton document:
-
-- `beforeRead`
-- `afterRead`
-- `beforeChange`
-- `afterChange`
-
-There are no delete hooks because globals are updated in place rather than removed.
-
-### Fields
-
-Field hooks stay close to one value:
-
-- `beforeChange`
-- `afterRead`
-
-They are a good fit for value-level normalization, masking, formatting, and recursive behavior inside nested fields.
-
-### Admin field hooks
-
-Admin field hooks run in the form UI:
-
-- `admin.hooks.onChange`
-- `admin.hooks.options`
-
-Use them to derive a slug, recalculate a total, or update select options as editors change related fields.
-
-`admin.hooks.onChange` also has a declarative string form, which makes it the recommended option when you want the same form behavior to survive Cloud schema sync.
-
-## The recommended decision tree
-
-- Use a **Cloud-safe hook** when the behavior is a simple content rule that must run in Cloud.
-- Use a **field hook** when one value can be transformed on its own.
-- Use a **collection or global hook** when the logic depends on several fields or the surrounding operation.
-- Use an **admin hook** when the goal is immediate editor feedback in the dashboard.
-- Use **access control** when the question is who can read or write.
-- Use a **self-hosted function hook** when the behavior needs arbitrary TypeScript or server-side side effects.
-
-## A self-hosted function-hook example
-
-This collection uses both sides of the lifecycle: `beforeChange` prepares the data that should be stored, and `afterChange` reacts only after the write has succeeded. Because the example includes an async side effect, treat it as self-hosted runtime code.
+This collection uses both sides of a write: `beforeChange` prepares what gets stored, and `afterChange` reacts once the write has succeeded.
 
 ```ts
 import { defineCollection, defineTextField } from '@dyrected/core'
@@ -117,10 +18,6 @@ function slugify(value: string) {
     .trim()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '')
-}
-
-async function revalidateTag(tag: string) {
-  await fetch(`https://example.com/api/revalidate?tag=${tag}`, { method: 'POST' })
 }
 
 export const Posts = defineCollection({
@@ -138,7 +35,7 @@ export const Posts = defineCollection({
     ],
     afterChange: [
       async ({ doc }) => {
-        await revalidateTag(`post-${doc.id}`)
+        await fetch(`https://example.com/api/revalidate?tag=post-${doc.id}`, { method: 'POST' })
       },
     ],
   },
@@ -147,31 +44,67 @@ export const Posts = defineCollection({
 
 What this gives you:
 
-- The slug is derived on the server, so every write path gets the same result.
-- The page revalidation only happens after the document is committed.
+- The slug is derived on the server, so every write gets the same result.
+- The page is revalidated only after the document is saved.
 - A failed revalidation does not undo the saved document.
 
-For a Cloud-safe slug transform, use a hook defined as a content rule instead. Keep the revalidation step outside Cloud hooks until Cloud content events and webhooks are public.
+<Callout type="info">
+In Cloud, functions cannot use Node modules such as `fs`. Call other services with `fetch`, and read keys from [secrets](/docs/deployment-and-operations/cloud/secrets).
+</Callout>
 
+## Where each kind of hook fits
 
-## Runtime rules worth remembering
+| Kind | Phases | Use it when |
+| --- | --- | --- |
+| Collection | `beforeRead`, `afterRead`, `beforeChange`, `afterChange`, `beforeCommit`, `beforeDelete`, `afterDelete`, and the trash and restore phases | The logic depends on the whole document or the operation |
+| Global | `beforeRead`, `afterRead`, `beforeChange`, `afterChange` | The same, for a single document such as site settings |
+| Field | `beforeChange`, `afterRead` | One value can be transformed on its own |
+| Admin field | `admin.hooks.onChange`, `admin.hooks.options` | Editors need feedback while they fill in the form |
+
+Admin field hooks improve editing but are **not** a security boundary. If a rule must hold on every API path, use [access control](/docs/model-content/content-rules/access-control/overview) or a server hook. To have `admin.hooks.onChange` run in the Cloud admin, write it as a [declarative string](/docs/model-content/content-rules/declarative-hooks).
+
+## Rules worth remembering
 
 - Hooks in an array run in order.
-- When a `before*` hook returns a value, that value becomes the input to the next hook in the chain.
-- Declarative string hooks run synchronously.
-- Mixed arrays of functions and strings still chain in order.
-- Throwing inside `beforeRead`, `beforeChange`, or `beforeDelete` stops the operation.
-- `afterChange` and `afterDelete` are for side effects after persistence. Their return values are ignored, and their errors are isolated so a successful write is not turned into a `500`.
-- Server hooks receive a database adapter, but only `afterChange` and `afterDelete` get a writable one.
+- When a `before*` hook returns a value, the next hook receives it.
+- Throwing inside `beforeRead`, `beforeChange` or `beforeDelete` stops the operation.
+- `afterChange` and `afterDelete` run after the write. Their return values are ignored, and their errors do not turn a successful write into a failure.
+- Most server hooks get a read-only database adapter. `afterChange` and `afterDelete` can write.
+- `beforeCommit` writes through `tx`, which [Cloud does not provide](/docs/deployment-and-operations/cloud/isolate-runtime#what-cloud-does-not-run).
+
+## Show editors a friendly error
+
+To stop an operation, throw an error class from `@dyrected/core` with a message written for the person who will read it:
+
+```ts
+import { defineCollection, ForbiddenError } from '@dyrected/core'
+
+export const Orders = defineCollection({
+  slug: 'orders',
+  fields: [/* ... */],
+  hooks: {
+    beforeChange: [
+      ({ data, user }) => {
+        const roles = (user as { roles?: string[] } | null)?.roles ?? []
+        if (data.status === 'refunded' && !roles.includes('manager')) {
+          throw new ForbiddenError('Only managers can mark orders refunded.')
+        }
+        return data
+      },
+    ],
+  },
+})
+```
+
+You can use `ValidationError` (400), `ForbiddenError` (403), `NotFoundError` (404), `ConflictError` (409), or `DyrectedError(message, statusCode)`. A plain `Error` answers `500`. The same classes work in [actions](/docs/model-content/operational-views/actions).
 
 ## What to read next
 
-- [Collection hooks](/docs/deployment-and-operations/server-runtime/hooks/collections) for the full document lifecycle on collections.
-- [Cloud-safe hooks](/docs/model-content/content-rules/cloud-safe-hooks) for the Cloud-specific compatibility rules.
-- [Lifecycle events](/docs/editor-experience/publishing/lifecycle-events) for content events, webhooks, and self-hosted handlers.
-- [Global hooks](/docs/deployment-and-operations/server-runtime/hooks/globals) for singleton settings and site-wide config.
-- [Field hooks](/docs/deployment-and-operations/server-runtime/hooks/fields) for value-level transforms and admin form reactivity.
-- [Hook context](/docs/deployment-and-operations/server-runtime/hooks/context) for the `req`, `user`, and `db` values hooks receive.
+- [Collection hooks](/docs/deployment-and-operations/server-runtime/hooks/collections) for the full document lifecycle.
+- [Global hooks](/docs/deployment-and-operations/server-runtime/hooks/globals) for site-wide settings.
+- [Field hooks](/docs/deployment-and-operations/server-runtime/hooks/fields) for value-level transforms.
+- [Hook context](/docs/deployment-and-operations/server-runtime/hooks/context) for `req`, `user` and `db`.
+- [Declarative hooks](/docs/model-content/content-rules/declarative-hooks) for the string form.
 
 ## Generated reference
 

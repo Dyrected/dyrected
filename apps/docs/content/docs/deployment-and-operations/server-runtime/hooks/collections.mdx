@@ -34,7 +34,7 @@ export const Posts = defineCollection({
 
 Each key accepts an array of hooks that run in order. In self-hosted projects, every collection hook can use the function form. For `beforeRead`, `afterRead`, and `beforeChange`, you can also use a declarative string form when you want the hook to sync cleanly to Dyrected Cloud.
 
-If you are targeting Cloud, read [Cloud-safe hooks](/docs/model-content/content-rules/cloud-safe-hooks) alongside this page. That page is the canonical guide for what survives `sync:schema` and what gets stripped.
+Function hooks and string hooks both run in Cloud after `npx dyrected deploy`. For the string form, see [Declarative hooks](/docs/model-content/content-rules/declarative-hooks).
 
 ## The six lifecycle phases
 
@@ -72,7 +72,7 @@ hooks: {
 }
 ```
 
-For Cloud-safe `beforeRead` details, including the exact expression context, see [Cloud-safe hooks](/docs/model-content/content-rules/cloud-safe-hooks).
+For declarative `beforeRead` details, including the exact expression context, see [Declarative hooks](/docs/model-content/content-rules/declarative-hooks).
 
 <Note>
 Reach for [access control](/docs/model-content/content-rules/access-control/collections) first when the question is who is allowed to see a document at all. Reach for `beforeRead` when the question is how an already-allowed read should be shaped or narrowed at the hook layer.
@@ -97,7 +97,7 @@ hooks: {
 
 `afterRead` receives a read-only database adapter. It can look things up, but it cannot write.
 
-For Cloud-safe shaping, use a declarative string hook:
+For simple shaping, you can use a declarative string hook:
 
 ```ts
 hooks: {
@@ -107,7 +107,7 @@ hooks: {
 }
 ```
 
-For Cloud-safe `afterRead` details, including merge behavior for object returns, see [Cloud-safe hooks](/docs/model-content/content-rules/cloud-safe-hooks).
+For declarative `afterRead` details, including merge behavior for object returns, see [Declarative hooks](/docs/model-content/content-rules/declarative-hooks).
 
 ### `beforeChange`
 
@@ -152,7 +152,7 @@ hooks: {
 }
 ```
 
-For Cloud-safe `beforeChange` details, including the exact expression context and merge behavior, see [Cloud-safe hooks](/docs/model-content/content-rules/cloud-safe-hooks).
+For declarative `beforeChange` details, including the exact expression context and merge behavior, see [Declarative hooks](/docs/model-content/content-rules/declarative-hooks).
 
 ### `afterChange`
 
@@ -177,7 +177,7 @@ hooks: {
 
 If an `afterChange` hook fails, Dyrected logs the error and keeps the write. That makes it the safe place for webhooks, cache busting, emails, and follow-up writes.
 
-`afterChange` is still function-only. It is not part of the Cloud-safe declarative subset because it exists for side effects after persistence.
+`afterChange` is still function-only. It has no string form because it exists for side effects after the write.
 
 ### `beforeCommit`
 
@@ -276,8 +276,8 @@ This phase gets a writable database adapter, and its errors are isolated the sam
 
 ## Related pages
 
-- [Hooks overview](/docs/model-content/content-rules/hooks) for the full map of hook families.
-- [Cloud-safe hooks](/docs/model-content/content-rules/cloud-safe-hooks) for the Cloud-specific subset and sync behavior.
+- [Hooks overview](/docs/deployment-and-operations/server-runtime/hooks/overview) for the full map of hook families.
+- [Declarative hooks](/docs/model-content/content-rules/declarative-hooks) for the Cloud-specific subset and sync behavior.
 - [Global hooks](/docs/deployment-and-operations/server-runtime/hooks/globals) for the singleton lifecycle.
 - [Field hooks](/docs/deployment-and-operations/server-runtime/hooks/fields) for value-level transforms.
 - [Hook context](/docs/deployment-and-operations/server-runtime/hooks/context) for the `req`, `user`, and `db` arguments these hooks receive.

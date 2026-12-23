@@ -1,0 +1,60 @@
+---
+title: Hosting options
+description: Dyrected Cloud hosts everything for you. Self-hosting runs the same platform inside your own server.
+---
+
+Start with **Dyrected Cloud** unless you have a reason not to. You write the config, run `npx dyrected deploy`, and there is no database, storage bucket or CMS server for you to look after.
+
+Self-hosting is a hosting choice, not a different product. Your collections, fields, access rules, hooks and admin customisations are written the same way. What changes is where your code runs and who owns the infrastructure.
+
+## What is the same
+
+Whichever you choose, you get:
+
+- collections and globals, fields and relationships
+- access rules and TypeScript hooks
+- scheduled tasks and `/api/webhooks/<name>` endpoints
+- the admin, including custom components, forms, views and pages
+- plugins
+- the SDK and REST API
+- drafts and publishing workflows
+- auth collections for your app's own users
+
+## What is different
+
+| | Dyrected Cloud | Self-hosted |
+| --- | --- | --- |
+| Database and file storage | Managed for you | You choose the [database](/docs/deployment-and-operations/infrastructure/database/overview) and [storage](/docs/model-content/media/storage-adapters) adapters |
+| Shipping a change | `npx dyrected deploy` | Deploy your app as you normally do |
+| Where your functions run | A sandboxed [V8 isolate](/docs/deployment-and-operations/cloud/isolate-runtime) with resource limits | Your Node.js process |
+| Node.js APIs and the file system | Not available | Available |
+| Secrets | [`dyrected secrets`](/docs/deployment-and-operations/cloud/secrets) | Your environment variables |
+| Your own server routes | Webhook endpoints only | Anything your server can serve |
+| Adding plugins | From the dashboard, or in code | In code |
+| Upgrades, backups, monitoring | Dyrected | You |
+
+## When self-hosting is worth it
+
+Choose it when one of these is a real requirement:
+
+- your code has to call Node.js APIs, native modules or internal libraries that cannot run in a sandbox
+- content must live in a database, network or region that you control
+- you need server routes beyond webhook endpoints, sitting next to the CMS
+- your work needs more time or memory than the [Cloud limits](/docs/deployment-and-operations/cloud/isolate-runtime#limits) allow
+
+If none of these apply, Cloud is less to run. If you are not sure whether your functions will work in Cloud, you do not have to guess:
+
+```bash
+npx dyrected bundle --check
+```
+
+This builds your config the way `deploy` would and lists anything that cannot run in Cloud, without uploading it.
+
+## Cloud plans
+
+Cloud applies workspace limits such as the number of projects and members, media storage and monthly function runs. See [Dyrected pricing](https://dyrected.com/pricing) for the current figures.
+
+## Where to go next
+
+- [Installation](/docs/start-here/installation) to set up on Cloud.
+- [Self-hosting](/docs/self-hosting/overview) if you need to run it yourself.

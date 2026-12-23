@@ -103,19 +103,6 @@ function walk(directory) {
 walk(docsRoot);
 const corpus = mdxFiles.map((file) => fs.readFileSync(file, "utf8")).join("\n");
 const failures = [];
-const warnings = [];
-const runtimeAmbiguousDocsHrefPattern =
-  /\]\((\/docs\/[^)]+)\)|href\s*=\s*["'`](\/docs\/[^"'`]+)["'`]/g;
-const runtimeAmbiguousCodeAllowlist = new Set([
-  "apps/docs/app/docs/page.tsx",
-]);
-
-function collectRuntimeAmbiguousDocsLinks(source) {
-  return [...source.matchAll(runtimeAmbiguousDocsHrefPattern)]
-    .map((match) => match[1] ?? match[2])
-    .filter(Boolean);
-}
-
 for (const [relativeKey, requirements] of Object.entries(hybridPages)) {
   const relative = relativeKey.split("#")[0];
   const filename = path.join(docsRoot, relative);
@@ -303,7 +290,11 @@ for (const file of mdxFiles) {
     };
     visit(example);
   }
-  for (const match of source.matchAll(/\]\((\/docs\/[^)]+)\)/g)) {
+  const docsLinks = [
+    ...source.matchAll(/\]\((\/docs\/[^)\s]+)\)/g),
+    ...source.matchAll(/href=["'](\/docs\/[^"']+)["']/g),
+  ];
+  for (const match of docsLinks) {
     const raw = match[1];
     const [pathname] = raw.split("#");
     const relative = decodeURIComponent(pathname.replace(/^\/docs\/?/, ""));
@@ -338,17 +329,11 @@ for (const file of mdxFiles) {
     }
   }
 
-  const ambiguousLinks = [...new Set(collectRuntimeAmbiguousDocsLinks(source))];
-  for (const link of ambiguousLinks) {
-    warnings.push(
-      `Runtime-ambiguous docs link in ${path.relative(root, file)}: ${link}`,
-    );
-  }
 }
 
+// Links written in the app itself (home page cards and so on) have to resolve too.
 for (const relativeDirectory of ["apps/docs/app", "apps/docs/components"]) {
-  const directory = path.join(root, relativeDirectory);
-  const queue = [directory];
+  const queue = [path.join(root, relativeDirectory)];
 
   while (queue.length > 0) {
     const current = queue.pop();
@@ -360,20 +345,18 @@ for (const relativeDirectory of ["apps/docs/app", "apps/docs/components"]) {
       }
       if (!/\.(?:ts|tsx)$/.test(entry.name)) continue;
 
-      const relative = path.relative(root, target).replace(/\\/g, "/");
-      if (runtimeAmbiguousCodeAllowlist.has(relative)) continue;
-
-      const source = fs.readFileSync(target, "utf8");
-      for (const link of collectRuntimeAmbiguousDocsLinks(source)) {
-        failures.push(
-          `Runtime-ambiguous docs link in ${relative}: ${link}`,
-        );
+      for (const [, raw] of fs.readFileSync(target, "utf8").matchAll(/["'](\/docs\/[a-z0-9_\-/#]+)["']/g)) {
+        const page = raw.split("#")[0].replace(/^\/docs\//, "");
+        if (
+          !fs.existsSync(path.join(docsRoot, `${page}.mdx`)) &&
+          !fs.existsSync(path.join(docsRoot, page, "index.mdx"))
+        ) {
+          failures.push(`Broken docs link in ${path.relative(root, target)}: ${raw}`);
+        }
       }
     }
   }
 }
-
-warnings.forEach((warning) => console.warn(`- ${warning}`));
 
 if (failures.length) {
   failures.forEach((failure) => console.error(`- ${failure}`));

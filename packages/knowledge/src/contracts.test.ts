@@ -10,7 +10,6 @@ import {
   GENERATE_CMS_PROMPT_SELF_HOSTED,
   GENERATE_SITE_PROMPT,
   SKILL,
-  docsRuntimeManifest,
   endpoints,
   recipes,
   references,
@@ -23,7 +22,7 @@ const packageRoot = path.resolve(
 const repositoryRoot = path.resolve(packageRoot, "../..");
 
 describe("generated knowledge contracts", () => {
-  it("keeps runtime manifests identical to committed JSON", () => {
+  it("keeps the exported manifests identical to committed JSON", () => {
     const read = (name: string) =>
       JSON.parse(
         fs.readFileSync(path.join(packageRoot, "generated", name), "utf8"),
@@ -32,7 +31,6 @@ describe("generated knowledge contracts", () => {
     expect(read("recipes.json")).toEqual(recipes);
     expect(read("references.json")).toEqual(references);
     expect(read("endpoints.json")).toEqual(endpoints);
-    expect(read("docs-runtime-manifest.json")).toEqual(docsRuntimeManifest);
   });
 
   it("documents the key public contracts", () => {
@@ -309,21 +307,11 @@ describe("generated knowledge contracts", () => {
     expect(guide.split("\n").length).toBeLessThan(400);
   });
 
-  it("exposes the long-form agent guide through both LLM indexes", () => {
-    const cloudGuideUrl =
-      "https://docs.dyrected.com/docs/cloud/guides/ai-and-coding-agents/using-the-dyrected-prompt";
-    const selfHostedGuideUrl =
-      "https://docs.dyrected.com/docs/self-hosted/guides/ai-and-coding-agents/using-the-dyrected-prompt";
+  it("exposes the long-form agent guide through the LLM indexes", () => {
+    const guideUrl =
+      "https://docs.dyrected.com/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt";
     const llmsIndex = fs.readFileSync(
       path.join(repositoryRoot, "apps/docs/public/llms.txt"),
-      "utf8",
-    );
-    const llmsCloud = fs.readFileSync(
-      path.join(repositoryRoot, "apps/docs/public/llms-cloud.txt"),
-      "utf8",
-    );
-    const llmsSelfHosted = fs.readFileSync(
-      path.join(repositoryRoot, "apps/docs/public/llms-self-hosted.txt"),
       "utf8",
     );
     const llmsFull = fs.readFileSync(
@@ -331,12 +319,9 @@ describe("generated knowledge contracts", () => {
       "utf8",
     );
 
-    expect(llmsIndex).toContain("https://docs.dyrected.com/llms-cloud.txt");
-    expect(llmsIndex).toContain("https://docs.dyrected.com/llms-self-hosted.txt");
-    expect(llmsCloud).toContain(cloudGuideUrl);
-    expect(llmsSelfHosted).toContain(selfHostedGuideUrl);
-    expect(llmsFull).toContain(`Canonical URL: ${cloudGuideUrl}`);
-    expect(llmsFull).toContain(`Canonical URL: ${selfHostedGuideUrl}`);
+    expect(llmsIndex).toContain("https://docs.dyrected.com/llms-full.txt");
+    expect(llmsIndex).toContain(guideUrl);
+    expect(llmsFull).toContain(`Canonical URL: ${guideUrl}`);
   });
 
   it("keeps canonical integration documentation links valid", () => {

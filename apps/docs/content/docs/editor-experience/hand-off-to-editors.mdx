@@ -1,13 +1,11 @@
 ---
 title: Handing Off to Editors
 description: Onboard editors safely after your site is already working, using the right first-access path for either Dyrected Cloud or self-hosted admin.
-runtime: cloud
-runtimeGroup: editor-handoff
 ---
 
 Use this page when your site integration, schema, render path, and first preview flow already work, and you are ready to give someone else access.
 
-By the end, you should know what the safest first editor handoff looks like for your runtime.
+By the end, you should know what the safest first editor handoff looks like for your project.
 
 This page is intentionally shared across frameworks. The onboarding decision is not really about Next.js, Nuxt, Vue, or React. It is about where the admin is running and how new people get into it.
 
@@ -16,8 +14,6 @@ This page is intentionally shared across frameworks. The onboarding decision is 
 Do not onboard anyone until one real content edit already makes it from Dyrected into the frontend.
 
 That is the success signal that matters most. If the builder cannot make one edit and see it appear on the site, an editor should not be the person discovering what is still unfinished.
-
-<CloudOnly>
 
 ## Cloud handoff
 
@@ -42,24 +38,14 @@ Do not use Cloud workspace access as customer login for your app. If the product
 
 Before a real client handoff:
 
-- make sure the schema has synced successfully
+- make sure your latest `npx dyrected deploy` succeeded
 - confirm the frontend reads published Cloud content
 - confirm preview works if the project uses preview
 - invite one editor first, not the whole team
 - ask that editor to make one small safe edit
 - verify the edit reaches the site
 
-## Where to go deeper
-
-- [Authentication Overview](/docs/editor-experience/editor-accounts)
-- [Cloud vs Self-hosted](/docs/start-here/cloud-vs-self-hosted)
-- [Cloud-safe access control](/docs/model-content/content-rules/access-control/cloud)
-
-</CloudOnly>
-
-<SelfHostedOnly>
-
-## Self-hosted admin handoff
+## Self-hosted handoff
 
 Use the self-hosted path when the Dyrected backend and admin are running inside your own application.
 
@@ -131,19 +117,13 @@ For most first handoffs:
 
 The goal is confidence, not speed.
 
-## Known quick-start edge
-
-Some broader docs in the repo describe a scaffolded auth role set that includes `viewer`. This page keeps the first onboarding path narrower:
-
-- for self-hosted starter output, use the current `admin` and `editor` role shape
-- for Cloud, focus on the invitation flow instead of role editing
-
 ## Where to go deeper
 
 Use this page for the first handoff. For the full underlying concepts, continue to:
 
 - [Authentication Overview](/docs/editor-experience/editor-accounts)
 - [Access Control Overview](/docs/model-content/content-rules/access-control/overview)
+- [Hosting options](/docs/start-here/hosting-options)
 
 ## Success check
 
@@ -154,5 +134,3 @@ You are ready to call the onboarding setup review-ready when:
 - the frontend and preview experience behave correctly under that account
 
 At that point, you have moved past setup and into normal product-specific documentation and permission design.
-
-</SelfHostedOnly>

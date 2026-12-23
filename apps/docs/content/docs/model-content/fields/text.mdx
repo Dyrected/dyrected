@@ -17,7 +17,7 @@ Text fields accept two advisory limits: `maxLength` (characters) and `maxWords`.
 defineTextField({ name: 'summary', label: 'Summary', maxLength: 160 })
 ```
 
-These limits guide the editing experience but do not reject an over-length value on their own. When you need a hard cap enforced on every write, add a [hook](/docs/model-content/content-rules/hooks) that validates the value.
+These limits guide the editing experience but do not reject an over-length value on their own. When you need a hard cap enforced on every write, add a [hook](/docs/deployment-and-operations/server-runtime/hooks/overview) that validates the value.
 
 ## Filtering and sorting
 

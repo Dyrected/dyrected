@@ -1,0 +1,149 @@
+---
+title: Declarative hooks
+description: Write short hooks as Jexl expression strings for simple value and read shaping, including live behavior in the admin form.
+---
+
+A declarative hook is a hook written as a Jexl expression string instead of a function. It suits small, synchronous changes: trimming a value, filtering a read, or filling one form field from another.
+
+You do not need strings to run hooks in Cloud. [Function hooks](/docs/deployment-and-operations/server-runtime/hooks/overview) work there too. Reach for a string when the rule is a one-liner, or when the admin form should react in the browser.
+
+## Where you can use a string
+
+| Hook | String form |
+| --- | --- |
+| Collection and global `beforeRead`, `afterRead`, `beforeChange` | Yes |
+| Field `beforeChange` | Yes |
+| Field `admin.hooks.onChange` | Yes |
+| `afterChange`, delete hooks, field `afterRead`, `admin.hooks.options` | No, use a function |
+
+## What a declarative hook can see
+
+Each place gets a small, explicit set of values.
+
+### Collection and global `beforeRead`
+
+Use this when you want to reshape the query before the read runs.
+
+Available values:
+
+- `req`
+- `user`
+- `query`
+
+Example:
+
+```ts
+hooks: {
+  beforeRead: [
+    "user != null ? query : { status: { equals: 'published' } }",
+  ],
+}
+```
+
+### Collection and global `afterRead`
+
+Use this when the stored document is correct, but the returned document should be shaped differently.
+
+Available values:
+
+- `req`
+- `user`
+- `doc`
+
+Example:
+
+```ts
+hooks: {
+  afterRead: [
+    "user != null ? doc : { internalNotes: null }",
+  ],
+}
+```
+
+When the expression returns an object, Dyrected merges that object into the current document before continuing to the next hook.
+
+### Collection and global `beforeChange`
+
+Use this when you want to patch the incoming write payload before create or update.
+
+Available values:
+
+- `req`
+- `user`
+- `data`
+- `doc`
+- `operation`
+
+Example:
+
+```ts
+hooks: {
+  beforeChange: [
+    "{ slug: data.title }",
+  ],
+}
+```
+
+When the expression returns an object, Dyrected merges that object into the current `data` payload before passing it to the next hook.
+
+### Field `beforeChange`
+
+Use this when one field value should be transformed the same way on every write path, including nested `object`, `array`, and `blocks` fields.
+
+Available values:
+
+- `value`
+- `data`
+- `originalDoc`
+- `user`
+
+Example:
+
+```ts
+{
+  name: 'statusLabel',
+  type: 'text',
+  hooks: {
+    beforeChange: [
+      "value != null ? value + '!' : value",
+    ],
+  },
+}
+```
+
+### Field `admin.hooks.onChange`
+
+Use this when a form field should react to sibling values in the admin UI and the logic is small enough to write as an expression.
+
+Available values:
+
+- `value`
+- `siblingData`
+- `data`
+
+Example:
+
+```ts
+{
+  name: 'slug',
+  type: 'text',
+  admin: {
+    hooks: {
+      onChange: "siblingData.title != null ? siblingData.title : value",
+    },
+  },
+}
+```
+
+This declarative form returns the next field value. It does not support imperative `setValue`.
+
+## Mixing strings and functions
+
+One array can hold both. They run in order. Declarative strings run synchronously, so use a function for anything that needs `await`.
+
+Dyrected checks expressions early. If a string uses a value that is not available, or has invalid syntax, the error names the exact config path.
+
+## Related pages
+
+- [Hooks](/docs/deployment-and-operations/server-runtime/hooks/overview) for the overall model.
+- [Declarative expressions](/docs/model-content/content-rules/declarative-expressions) for the expression language.

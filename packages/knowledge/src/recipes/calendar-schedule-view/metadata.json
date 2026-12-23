@@ -5,8 +5,6 @@
   "problem": "Event coordinators need to schedule tasting sessions and inspection bookings across calendar slots without overlapping dates.",
   "summary": "Configure a Calendar operational view using defineView with layout: 'calendar' and dateField pointed to an ISO datetime field.",
   "category": "admin-experience",
-  "runtime": "cloud",
-  "runtimeNotes": "Standard calendar view rendering ISO datetime fields in ReUI calendar components.",
   "intents": [
     "create a calendar view",
     "display bookings on a calendar",

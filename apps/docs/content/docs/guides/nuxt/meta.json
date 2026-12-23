@@ -1,6 +1,5 @@
 {
   "title": "Nuxt",
-  "runtimeDefault": "cloud",
   "pages": [
     "overview",
     "installing-dyrected",

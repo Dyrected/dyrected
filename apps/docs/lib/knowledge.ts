@@ -17,12 +17,7 @@ export type {
   ReferenceEntry,
 } from "@dyrected/knowledge";
 
-export type RuntimeRecipe = Recipe & {
-  runtime: "shared" | "cloud" | "self-hosted" | "variant";
-  runtimeNotes?: string;
-};
-
-export const recipes = recipesJson as readonly RuntimeRecipe[];
+export const recipes = recipesJson as readonly Recipe[];
 
 export function getRecipe(id: string) {
   return recipes.find((recipe) => recipe.id === id);

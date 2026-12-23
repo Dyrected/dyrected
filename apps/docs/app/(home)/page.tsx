@@ -3,7 +3,6 @@ import { Card } from '@/components/ui/card'
 import { InstallCommand } from '@/components/install-command'
 import { CopyPromptButton } from '@/components/copy-prompt-button'
 import { NextLogo, NuxtLogo, ReactLogo, VueLogo } from '@/components/framework-logos'
-import { getRuntimePageUrl } from '@/lib/docs-runtime'
 import {
   Bot,
   Compass,
@@ -14,41 +13,37 @@ import {
   ArrowRight,
 } from 'lucide-react'
 
-const DOCS_PRODUCT_RUNTIME = 'cloud'
 
 // Framework quickstarts. AI agents is a first-class peer, listed first.
 const quickstarts = [
   {
     label: 'AI agents',
     descriptor: 'Set up with a coding agent',
-    href: getRuntimePageUrl(
-      'guides/ai-and-coding-agents/setting-up-your-cloud-site',
-      DOCS_PRODUCT_RUNTIME,
-    ),
+    href: '/docs/guides/ai-and-coding-agents/setting-up-your-cloud-site',
     badge: <Bot size={18} />,
   },
   {
     label: 'Next.js',
     descriptor: 'Cloud or self-hosted',
-    href: getRuntimePageUrl('guides/nextjs/overview', DOCS_PRODUCT_RUNTIME),
+    href: '/docs/guides/nextjs/overview',
     badge: <NextLogo />,
   },
   {
     label: 'Nuxt',
     descriptor: 'Cloud or self-hosted',
-    href: getRuntimePageUrl('guides/nuxt/overview', DOCS_PRODUCT_RUNTIME),
+    href: '/docs/guides/nuxt/overview',
     badge: <NuxtLogo />,
   },
   {
     label: 'React',
     descriptor: 'Cloud-backed setup',
-    href: getRuntimePageUrl('guides/react/overview', DOCS_PRODUCT_RUNTIME),
+    href: '/docs/guides/react/overview',
     badge: <ReactLogo />,
   },
   {
     label: 'Vue',
     descriptor: 'Cloud-backed setup',
-    href: getRuntimePageUrl('guides/vue/overview', DOCS_PRODUCT_RUNTIME),
+    href: '/docs/guides/vue/overview',
     badge: <VueLogo />,
   },
 ]
@@ -62,16 +57,16 @@ export default function HomePage() {
       >
         <div className="mt-2 flex flex-wrap items-center justify-center gap-4">
           <a
-            href={getRuntimePageUrl('start-here/what-is-dyrected', DOCS_PRODUCT_RUNTIME)}
+            href="/docs/start-here/what-is-dyrected"
             className="btn-lime rounded-full px-8 py-3 text-sm font-semibold"
           >
             Start with Cloud
           </a>
           <a
-            href={getRuntimePageUrl('start-here/choose-a-runtime', DOCS_PRODUCT_RUNTIME)}
+            href="/docs/self-hosting/overview"
             className="btn-violet-outline rounded-full px-8 py-3 text-sm font-semibold"
           >
-            Choose a runtime
+            Self-hosting
           </a>
           <a
             href="https://github.com/Dyrected/dyrected"
@@ -98,7 +93,7 @@ export default function HomePage() {
             </div>
             <InstallCommand />
             <a
-              href={getRuntimePageUrl('start-here/installation', DOCS_PRODUCT_RUNTIME)}
+              href="/docs/start-here/installation"
               className="link-violet mt-auto inline-flex items-center gap-1 text-sm font-medium"
             >
               Installation guide
@@ -120,10 +115,7 @@ export default function HomePage() {
               <CopyPromptButton mode="cloud" />
             </div>
             <a
-              href={getRuntimePageUrl(
-                'guides/ai-and-coding-agents/using-the-dyrected-prompt',
-                DOCS_PRODUCT_RUNTIME,
-              )}
+              href="/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt"
               className="link-violet mt-auto inline-flex items-center gap-1 text-sm font-medium"
             >
               Using the Dyrected prompt
@@ -172,37 +164,37 @@ export default function HomePage() {
           <Card
             title="Core concepts"
             description="How collections, fields, globals, and access control fit together in a Dyrected config."
-            href={getRuntimePageUrl('model-content/concepts', DOCS_PRODUCT_RUNTIME)}
+            href="/docs/model-content/concepts"
             icon={<Compass size={20} />}
           />
           <Card
             title="Managing data"
             description="Query and mutate your content with the TypeScript SDK and the REST API."
-            href={getRuntimePageUrl('deliver-content/sdk-api/overview', DOCS_PRODUCT_RUNTIME)}
+            href="/docs/deliver-content/sdk-api/overview"
             icon={<Database size={20} />}
           />
           <Card
             title="The admin panel"
             description="Configure the editing experience your clients and teams actually use every day."
-            href={getRuntimePageUrl('editor-experience/overview', DOCS_PRODUCT_RUNTIME)}
+            href="/docs/editor-experience/overview"
             icon={<Eye size={20} />}
           />
           <Card
             title="Authentication"
-            description="Use Cloud for content-workspace access, or self-hosted collection auth when Dyrected should own application users."
-            href={getRuntimePageUrl('editor-experience/editor-accounts', DOCS_PRODUCT_RUNTIME)}
+            description="Give editors a place to sign in, and use auth collections when your app needs its own users."
+            href="/docs/deployment-and-operations/authentication/overview"
             icon={<ShieldCheck size={20} />}
           />
           <Card
             title="Live preview"
             description="Let editors see content changes reflected in your real frontend as they type."
-            href={getRuntimePageUrl('editor-experience/publishing/live-preview/overview', DOCS_PRODUCT_RUNTIME)}
+            href="/docs/editor-experience/publishing/live-preview/overview"
             icon={<Eye size={20} />}
           />
           <Card
             title="Deployment"
-            description="Deploy Cloud-backed sites and self-hosted runtimes with the right boundary in mind."
-            href={getRuntimePageUrl('deployment-and-operations/production/deployment', DOCS_PRODUCT_RUNTIME)}
+            description="Ship your config with one command, roll back when you need to, and self-host if you prefer."
+            href="/docs/deployment-and-operations/cloud/deployments"
             icon={<Rocket size={20} />}
           />
         </div>

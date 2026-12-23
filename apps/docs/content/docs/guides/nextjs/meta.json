@@ -1,6 +1,5 @@
 {
   "title": "Next.js",
-  "runtimeDefault": "cloud",
   "pages": [
     "overview",
     "setting-up-your-cloud-site",

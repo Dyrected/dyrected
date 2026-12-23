@@ -9,8 +9,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Content should disappear from normal views without being permanently deleted from the database.",
     "summary": "Use an `archived` flag plus read and delete rules so records can be retired safely instead of destroyed.",
     "category": "data-lifecycle",
-    "runtime": "self-hosted",
-    "runtimeNotes": "Uses function-based collection access rules; Cloud should use serializable access policies instead.",
     "intents": [
       "archive content instead of deleting it",
       "hide old records from normal queries",
@@ -39,8 +37,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "You want readable URLs without asking editors to hand-author slugs for every document.",
     "summary": "Generate the slug on the server and optionally mirror it live in Admin so titles and URL fields stay aligned.",
     "category": "data-lifecycle",
-    "runtime": "self-hosted",
-    "runtimeNotes": "Uses a beforeChange function hook and Admin hook function.",
     "intents": [
       "make the URL follow the title",
       "automatically generate a slug",
@@ -70,8 +66,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Event coordinators need to schedule tasting sessions and inspection bookings across calendar slots without overlapping dates.",
     "summary": "Configure a Calendar operational view using defineView with layout: 'calendar' and dateField pointed to an ISO datetime field.",
     "category": "admin-experience",
-    "runtime": "cloud",
-    "runtimeNotes": "Standard calendar view rendering ISO datetime fields in ReUI calendar components.",
     "intents": [
       "create a calendar view",
       "display bookings on a calendar",
@@ -102,8 +96,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Entries need reusable categories so editors can organize content and build filtered listing pages.",
     "summary": "Store taxonomy entries in their own collection and connect content to them with a has-many relationship field.",
     "category": "content-modeling",
-    "runtime": "shared",
-    "runtimeNotes": "Pure schema modeling pattern with no runtime-specific function hooks.",
     "intents": [
       "add categories to posts",
       "model reusable taxonomy entries",
@@ -132,8 +124,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Customer orders arrive inside unstructured chat transcripts and require manual data entry and price calculation.",
     "summary": "Instruct Dyrected AI to extract customer details, query live pricing rules, calculate deposits, and generate an order proposal for approval.",
     "category": "integrations",
-    "runtime": "self-hosted",
-    "runtimeNotes": "Uses Dyrected AI system prompts and collection tools.",
     "intents": [
       "convert chat to order",
       "parse whatsapp conversation to quote",
@@ -162,8 +152,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "You want multi-field calculations (like price totals and remaining balances) to calculate live in the Admin UI while guaranteeing consistency in the database.",
     "summary": "Use beforeChange for server-side persistence guarantees combined with admin.hooks.onChange for instant live reactivity as editors type.",
     "category": "data-lifecycle",
-    "runtime": "self-hosted",
-    "runtimeNotes": "Uses beforeChange for database guarantees and admin.hooks.onChange for live Admin UI reactivity.",
     "intents": [
       "calculate order totals from sibling inputs",
       "compute remaining balances automatically",
@@ -178,7 +166,7 @@ export const recipes: readonly Recipe[] = [
     ],
     "canonicalDocs": [
       "/docs/examples-and-recipes/application-patterns/data-lifecycle",
-      "/docs/model-content/content-rules/hooks",
+      "/docs/deployment-and-operations/server-runtime/hooks/overview",
       "/docs/deployment-and-operations/server-runtime/hooks/fields"
     ],
     "requires": [],
@@ -193,8 +181,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Some fields only make sense after an editor has made an earlier choice.",
     "summary": "Use an Admin condition to hide irrelevant fields until the current form state makes them useful.",
     "category": "admin-experience",
-    "runtime": "shared",
-    "runtimeNotes": "Uses a serializable Jexl Admin condition that is valid in both runtimes.",
     "intents": [
       "show a field conditionally",
       "hide irrelevant form fields",
@@ -223,8 +209,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "A field value is only valid in relation to another field, such as a start date and an end date.",
     "summary": "Use a collection hook to reject invalid combinations before the document reaches the database.",
     "category": "data-lifecycle",
-    "runtime": "self-hosted",
-    "runtimeNotes": "Uses a beforeChange function hook for server-side validation.",
     "intents": [
       "validate fields before saving",
       "make sure an end date is after the start date",
@@ -253,8 +237,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "The AI assistant needs to invoke custom server logic beyond basic collection CRUD operations.",
     "summary": "Register custom tools in config.ai.tools with Zod parameter validation and server execution handlers.",
     "category": "integrations",
-    "runtime": "self-hosted",
-    "runtimeNotes": "Uses config.ai.tools and Zod schemas.",
     "intents": [
       "add custom tool to ai assistant",
       "connect external api to ai",
@@ -281,8 +263,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "A customer dashboard needs to edit customer-owned complaint draft fields and nested order details without recreating form state, validation, and path handling.",
     "summary": "Create one form controller for the signed-in customer record, then use the public form and field APIs in smaller dashboard components so complaint editing stays consistent.",
     "category": "custom-app-surfaces",
-    "runtime": "variant",
-    "runtimeNotes": "Client-side app surface can target either runtime, but app-user authentication remains application-owned.",
     "intents": [
       "build a custom field editor in my app",
       "edit a dyrected document inside a customer dashboard",
@@ -315,8 +295,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Customers need to upload screenshots, import a proof URL, and choose an existing attachment without leaving the complaint form in the app.",
     "summary": "Use the public media APIs together on a customer dashboard page so complaint attachments, uploads, and library selection all share Dyrected's media pipeline.",
     "category": "custom-app-surfaces",
-    "runtime": "variant",
-    "runtimeNotes": "Client media APIs can target either runtime, while storage ownership differs by runtime.",
     "intents": [
       "build a media picker in my app",
       "add upload and media selection to a customer dashboard page",
@@ -349,8 +327,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "The page, layout shell, and Dyrected-powered UI all need to agree on the same light and dark mode.",
     "summary": "Use the public theme provider and hook near the app root so custom shells, dashboards, and Dyrected UI share one resolved theme state.",
     "category": "custom-app-surfaces",
-    "runtime": "shared",
-    "runtimeNotes": "Client-side theme shell pattern is runtime-independent.",
     "intents": [
       "build a theme aware shell around dyrected ui",
       "share dyrected theme state across a dashboard",
@@ -380,8 +356,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "You want live form calculations, dynamic pricing, or auto-slug generation that syncs across environments and works in Dyrected Cloud without server-side function code.",
     "summary": "Use the when fluent builder to produce declarative, sandboxed JEXL expressions that calculate values live as editors type.",
     "category": "data-lifecycle",
-    "runtime": "shared",
-    "runtimeNotes": "Uses declarative JEXL expressions with the when helper, compatible with both Cloud and self-hosted runtimes.",
     "intents": [
       "build reactive form transforms that survive Cloud schema sync",
       "compute field values without writing raw JavaScript functions",
@@ -398,7 +372,7 @@ export const recipes: readonly Recipe[] = [
     ],
     "canonicalDocs": [
       "/docs/model-content/content-rules/declarative-expressions",
-      "/docs/model-content/content-rules/cloud-safe-hooks",
+      "/docs/model-content/content-rules/declarative-hooks",
       "/docs/deployment-and-operations/server-runtime/hooks/fields"
     ],
     "requires": [],
@@ -413,8 +387,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "The valid options for one field depend on what the editor picked in another field.",
     "summary": "Update select options from sibling field data so the next choice stays constrained by the current form state.",
     "category": "admin-experience",
-    "runtime": "self-hosted",
-    "runtimeNotes": "Uses an arbitrary admin.hooks.options function; Cloud should use serializable rules where available.",
     "intents": [
       "make one dropdown depend on another",
       "show states based on the selected country",
@@ -443,8 +415,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Editors need a dedicated place to manage downloadable files instead of attaching them ad hoc in many records.",
     "summary": "Create an upload-enabled collection for documents so downloads stay reusable, searchable, and consistently described.",
     "category": "integrations",
-    "runtime": "variant",
-    "runtimeNotes": "Upload collections exist in both runtimes, but Cloud uses managed storage while self-hosted owns adapters.",
     "intents": [
       "store downloadable documents",
       "create a pdf library",
@@ -473,8 +443,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Content should move through draft and review before the right person is allowed to publish it.",
     "summary": "Attach Dyrected's editorial workflow so documents move through named states instead of going live immediately.",
     "category": "workflows",
-    "runtime": "shared",
-    "runtimeNotes": "Uses the standard editorial workflow rather than arbitrary runtime code.",
     "intents": [
       "add draft and publish states",
       "require review before publishing",
@@ -503,8 +471,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Fulfillment teams need to see orders progress across stages (Requested → Paid → Collected) and drag cards between columns to update status.",
     "summary": "Configure a Kanban operational view using defineView with layout: 'kanban', groupBy: 'statusField', and quick status actions.",
     "category": "admin-experience",
-    "runtime": "cloud",
-    "runtimeNotes": "Cloud-safe drag-and-drop Kanban board with declarative field updates.",
     "intents": [
       "create a kanban board view",
       "group records into status columns",
@@ -535,8 +501,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Compliance reviewers need a focused queue of investors awaiting identity verification, with a visible count of pending work and one-click decisions, instead of searching a full investors collection.",
     "summary": "Define a standalone workspace with defineWorkspace that groups pending, approved, and rejected views over one collection, shows a live pending badge, and restricts access to reviewer roles.",
     "category": "admin-experience",
-    "runtime": "shared",
-    "runtimeNotes": "Declarative workspace, views, and mutation actions. Role names in access must match the roles your auth collection assigns.",
     "intents": [
       "build a KYC review queue",
       "add a compliance workspace to the admin sidebar",
@@ -568,8 +532,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Editors need to manage shared site navigation without hardcoding links into the frontend.",
     "summary": "Use a global with repeatable link rows so navigation stays editable, structured, and reused across pages.",
     "category": "content-modeling",
-    "runtime": "shared",
-    "runtimeNotes": "Pure content modeling pattern with no runtime-specific behavior.",
     "intents": [
       "create editable navigation",
       "store menu links in the cms",
@@ -599,8 +561,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Event managers need real-time summary indicators (total attendees, check-in percentage, collected revenue, and period-over-period growth) without manual counting or slow table scanning.",
     "summary": "Attach metric cards to a view with native database aggregate queries, JEXL transform math, period-over-period trends, and sub-metric breakdowns.",
     "category": "admin-experience",
-    "runtime": "cloud",
-    "runtimeNotes": "Cloud-safe database aggregations and browser JEXL evaluation for real-time KPI metrics.",
     "intents": [
       "add summary cards above a table view",
       "calculate total revenue from quantity and unit price",
@@ -636,8 +596,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Front-of-house staff need a fast list of confirmed attendees with a single-click check-in button, without wading through full collection fields.",
     "summary": "Define a dedicated table view using defineView, filtering confirmed records and attaching a declarative checkIn row action.",
     "category": "admin-experience",
-    "runtime": "cloud",
-    "runtimeNotes": "Fully declarative view and mutation action compatible with Dyrected Cloud and self-hosted runtimes.",
     "intents": [
       "create a filtered table view",
       "add a check-in button to table rows",
@@ -670,8 +628,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "A fulfillment team needs to move orders from requested to paid to shipped, see which orders still need payment, and watch revenue, without jumping between collection pages.",
     "summary": "Define a workspace with defineWorkspace that pairs a kanban pipeline with a filtered payment queue, metric cards, and a badge counting unpaid orders.",
     "category": "admin-experience",
-    "runtime": "shared",
-    "runtimeNotes": "Declarative workspace, views, metrics, and mutation actions. No server handlers required.",
     "intents": [
       "build an order fulfillment dashboard",
       "combine kanban and table views in one workspace",
@@ -703,8 +659,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Records should belong to one user, but administrators still need a way to review or fix any entry.",
     "summary": "Scope writes to the owner by default and return `true` for admin users when they need broader access.",
     "category": "access-control",
-    "runtime": "self-hosted",
-    "runtimeNotes": "Uses function-based access rules and app-user ownership hooks.",
     "intents": [
       "let users edit their own records",
       "allow admins to manage every document",
@@ -733,8 +687,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Signed-in users should only see or manage the records they own.",
     "summary": "Scope reads and writes to the current user in access control, then stamp ownership when records are created.",
     "category": "access-control",
-    "runtime": "self-hosted",
-    "runtimeNotes": "Uses function-based access rules and beforeChange ownership stamping for app users.",
     "intents": [
       "users should only see their own records",
       "add row level access",
@@ -763,8 +715,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Editors need to build or rearrange page sections without turning every page into one giant content object.",
     "summary": "Use blocks to model reusable page sections inside a page layout so pages stay flexible without becoming unstructured.",
     "category": "content-modeling",
-    "runtime": "shared",
-    "runtimeNotes": "Pure schema modeling pattern with no runtime-specific behavior.",
     "intents": [
       "build a page builder",
       "let editors arrange page sections",
@@ -793,8 +743,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Editors need to preview draft content on the real route before it is published.",
     "summary": "Set a relative `previewUrl`, prefer `previewMode: 'postMessage'`, and reserve token mode for routes that cannot receive browser messages.",
     "category": "workflows",
-    "runtime": "variant",
-    "runtimeNotes": "Preview URLs are shared, but token-mode guidance may differ between managed Cloud and self-hosted deployments.",
     "intents": [
       "preview draft content privately",
       "open live preview on the real route",
@@ -823,8 +771,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "One record should point to another record, and you also want the reverse view without storing duplicate data.",
     "summary": "Store the owning relationship on one side and use a join field for the reverse lookup when you need one-to-many content structures.",
     "category": "content-modeling",
-    "runtime": "shared",
-    "runtimeNotes": "Pure schema relationship pattern with no runtime-specific behavior.",
     "intents": [
       "connect posts to authors",
       "show every post written by a user",
@@ -854,8 +800,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Editors need a reusable image library with predictable generated sizes for cards, hero sections, and thumbnails.",
     "summary": "Use upload image sizes so one source image can serve multiple frontend layouts without custom per-page handling.",
     "category": "integrations",
-    "runtime": "variant",
-    "runtimeNotes": "Media modeling is shared, but generated image/storage behavior differs by runtime.",
     "intents": [
       "create responsive image sizes",
       "add generated media thumbnails",
@@ -884,8 +828,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Different roles should have different permissions for reading, editing, publishing, or deleting content.",
     "summary": "Check user roles in collection access control so each operation matches the responsibilities of the current user.",
     "category": "access-control",
-    "runtime": "self-hosted",
-    "runtimeNotes": "Uses function-based access rules for app-user roles; Cloud docs should use built-in policies or Jexl rules.",
     "intents": [
       "only editors can update content",
       "restrict deletion to admins",
@@ -914,8 +856,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "You need to change a field name on a live schema without breaking the documents that already exist.",
     "summary": "Use renameTo and a safe default so old data keeps working while the schema evolves toward the new field name.",
     "category": "data-lifecycle",
-    "runtime": "shared",
-    "runtimeNotes": "Schema evolution pattern is runtime-independent.",
     "intents": [
       "rename a field safely",
       "change a field name without losing data",
@@ -944,8 +884,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "SEO fields are useful, but they clutter the main content form when they sit beside every primary field.",
     "summary": "Use `defineTab` to keep SEO metadata grouped in the Admin without changing the stored document shape.",
     "category": "admin-experience",
-    "runtime": "shared",
-    "runtimeNotes": "Admin layout schema pattern is runtime-independent.",
     "intents": [
       "group seo fields in the admin",
       "move metadata into a separate tab",
@@ -974,8 +912,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "You need one shared place for site name, support details, and other site-wide settings.",
     "summary": "Use a global for singleton content that should be edited once and reused across the site or app.",
     "category": "content-modeling",
-    "runtime": "shared",
-    "runtimeNotes": "Singleton content modeling pattern is runtime-independent.",
     "intents": [
       "create site settings",
       "store one shared settings document",
@@ -1004,8 +940,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Support agents need a shared queue of open tickets, a fast way to spot urgent ones, and their own assigned tickets, without every agent seeing the same unfiltered list.",
     "summary": "Define a workspace with defineWorkspace containing open, urgent, and resolved views, a badge counting open tickets, and a resolve action.",
     "category": "admin-experience",
-    "runtime": "shared",
-    "runtimeNotes": "Declarative workspace and mutation actions. The urgent badge uses a static aggregate filter; per-agent filtering is not covered here.",
     "intents": [
       "build a support ticket queue",
       "add an urgent tickets view",
@@ -1037,8 +971,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Users should only see or manage records that belong to their current workspace or organization.",
     "summary": "Use collection access rules and a create-time hook to keep each tenant's data isolated from the others.",
     "category": "access-control",
-    "runtime": "self-hosted",
-    "runtimeNotes": "Uses function-based access rules and beforeChange tenant stamping for app-user workspaces.",
     "intents": [
       "add multi-tenant access control",
       "scope records to a workspace",
@@ -1067,8 +999,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "Editors need a proper place to upload and reuse files instead of scattering media fields across unrelated documents.",
     "summary": "Create a dedicated upload collection with file rules and metadata fields so media can be managed and reused cleanly.",
     "category": "integrations",
-    "runtime": "variant",
-    "runtimeNotes": "Upload modeling is shared, but Cloud uses managed media while self-hosted owns storage adapters.",
     "intents": [
       "let editors upload images",
       "create a media library",
@@ -1097,8 +1027,6 @@ export const recipes: readonly Recipe[] = [
     "problem": "A guest arrives at the door without an RSVP. The desk needs three inputs and one button, but the record must still go through validation, access rules, and hooks.",
     "summary": "Point createForm at a registered component, render a few built-in inputs with DyrectedField, and call submit with overrides for the values the editor never types.",
     "category": "admin-experience",
-    "runtime": "variant",
-    "runtimeNotes": "The form component runs in the admin, which works the same on either runtime. Registration uses components.forms on DyrectedAdmin.",
     "intents": [
       "replace the create form with my own component",
       "build a custom create screen for a collection",

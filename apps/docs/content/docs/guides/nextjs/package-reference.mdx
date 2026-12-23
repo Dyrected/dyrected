@@ -1,26 +1,13 @@
 ---
 title: Package Reference
 description: Use @dyrected/next for Next.js route handlers, admin embedding, media helpers, and SDK access.
-runtime: variant
-runtimeGroup: framework-guides-nextjs-package-reference
-runtimeNotes: Next.js can host self-hosted Dyrected or consume a Cloud/remote Dyrected API; self-hosted route-handler sections apply only when the backend lives inside Next.
 ---
 
 `@dyrected/next` is the recommended package for Next.js App Router projects. It is the package to reach for when a Next frontend wants first-party Dyrected helpers, or when a self-hosted project needs the Dyrected backend mounted inside the same Next app.
 
 By the end of this page, you should know the recommended mounting pattern, how to embed the admin, and where the Next package fits relative to the SDK and React layer.
 
-<CloudOnly>
-
-For Cloud-backed Next.js projects, treat this page as the framework integration layer around a remote Dyrected API. Dyrected Cloud owns the content backend; your Next app owns rendering, routes, customer auth, and product behavior.
-
-</CloudOnly>
-
-<SelfHostedOnly>
-
-For self-hosted Next.js projects, the route handler and embedded admin sections show how to run Dyrected inside the same Next application runtime.
-
-</SelfHostedOnly>
+Dyrected Cloud hosts the content backend for your Next.js app. If you self-host, the route handler and embedded admin sections show how to run Dyrected inside the same app.
 
 ## What `@dyrected/next` adds
 

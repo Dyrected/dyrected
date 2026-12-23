@@ -1,8 +1,6 @@
 ---
 title: Plugins
 description: Add a whole capability to your Dyrected app with one line of config, or package your own for other apps to use.
-runtime: self-hosted
-runtimeNotes: Plugins are installed from your config file and run inside your own server, so they are self-hosted only for now.
 ---
 
 {/* NEEDS-HUMAN-VERIFY: the plugin docs are a draft on the feat/plugin-contract branch. Nothing here is final until the review packet in the PR is signed off. */}
@@ -44,6 +42,10 @@ Every plugin also accepts `overrides`, which changes something the plugin adds, 
 
 Some plugins do their work in a background task, and Dyrected does not start tasks for you. The plugin's own page tells you if it needs this, and [Background Tasks](/docs/deployment-and-operations/server-runtime/tasks) shows how to start the runner.
 
+## Install from the Cloud dashboard
+
+In Cloud you can also add reviewed plugins without changing your code. See [Dashboard plugins](/docs/deployment-and-operations/cloud/dashboard-plugins).
+
 ## What is not here yet
 
-More official plugins, such as payments, are planned. Installing plugins from the Dyrected Cloud dashboard is also planned and is not available yet.
+More official plugins, such as payments, are planned.

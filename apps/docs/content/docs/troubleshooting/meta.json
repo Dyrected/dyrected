@@ -1,6 +1,5 @@
 {
   "title": "Troubleshooting",
-  "runtimeDefault": "shared",
   "pages": [
     "overview",
     "upgrading-from-2-26"

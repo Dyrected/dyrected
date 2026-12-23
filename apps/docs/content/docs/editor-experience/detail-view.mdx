@@ -354,9 +354,7 @@ displayComputed("Estimated Profit", "doc.price - doc.cost", {
 });
 ```
 
-<SelfHostedOnly>
-
-### Function handlers for self-hosted backends
+### Function handlers
 
 For calculations requiring database aggregations across collections, pass a function handler:
 
@@ -372,8 +370,6 @@ displayComputed(
   { span: 6, format: "number" },
 );
 ```
-
-</SelfHostedOnly>
 
 ---
 
@@ -1755,5 +1751,4 @@ Normalizes a DetailItem (which may be a shorthand string) into a standard Detail
 export function normalizeDetailItem(item: DetailItem): Exclude<DetailItem, string>
 ```
 {/* GENERATED:REFERENCE-DETAIL-VIEW:END */}
-
 

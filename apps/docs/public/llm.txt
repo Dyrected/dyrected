@@ -2,167 +2,435 @@
 
 Dyrected is a code-first content platform for custom websites.
 
-Dyrected Cloud is a managed content backend for website content, media, content APIs, editor access, publishing workflows, and Cloud-safe hooks defined as content rules. Cloud content events and webhooks are coming soon.
+Define your content model in `dyrected.config.ts` and deploy it to Dyrected Cloud with `npx dyrected deploy`. Cloud hosts the database, storage, auth, content API and admin, and runs your hooks, access rules, tasks, custom components, plugins and webhook endpoints.
 
-Self-hosted Dyrected runs inside your server application and supports arbitrary TypeScript hooks, custom authentication, custom endpoints, and broader application-specific backend logic.
+Self-hosting is a hosting choice for the same platform: Dyrected runs inside your own server, where you choose the database and storage adapters, own deployments and migrations, and can mount your own server routes.
 
-Use the Cloud docs when you want managed content infrastructure. Use the self-hosted docs when Dyrected must run inside your own runtime.
+## Full documentation
 
-This runtime framing is derived from the July 29, 2026 product-boundary and docs-architecture specs and should be human-reviewed before being treated as final product positioning.
+- [Complete documentation in one file](https://docs.dyrected.com/llms-full.txt)
 
-## Runtime-specific indexes
+## Documentation
 
-- [Dyrected Cloud concise index](https://docs.dyrected.com/llms-cloud.txt)
-- [Self-hosted Dyrected concise index](https://docs.dyrected.com/llms-self-hosted.txt)
-- [Dyrected Cloud full docs](https://docs.dyrected.com/llms-full-cloud.txt)
-- [Self-hosted Dyrected full docs](https://docs.dyrected.com/llms-full-self-hosted.txt)
-- [Combined compatibility docs](https://docs.dyrected.com/llms-full.txt)
+- [AI Agent & Custom Streaming](https://docs.dyrected.com/docs/deliver-content/ai-agent-api): Learn how to use Dyrected's AIAgent class to stream AI responses, persist multi-turn chat threads, and process external webhooks across Next.js and Nuxt.
+- [Overview](https://docs.dyrected.com/docs/deliver-content/displaying-content/overview): Render the content you fetch with Dyrected's framework components for React, Vue, Next, and Nuxt.
+- [Rendering Media](https://docs.dyrected.com/docs/deliver-content/displaying-content/rendering-media): Display images, videos, audio, and files easily on your public website.
+- [AI Endpoints](https://docs.dyrected.com/docs/deliver-content/rest-api/ai-endpoints): Complete REST API reference for Dyrected AI streaming chat, conversation threads, mutation action approval, and RAG vector indexing.
+- [Overview](https://docs.dyrected.com/docs/deliver-content/rest-api/overview): Endpoint behavior, authentication, filtering, errors, OpenAPI access, and client code generation.
+- [Aggregating Statistics](https://docs.dyrected.com/docs/deliver-content/sdk-api/aggregate): Compute counts, sums, averages, minimums, and maximums across a collection in a single database query without loading documents.
+- [Depth](https://docs.dyrected.com/docs/deliver-content/sdk-api/depth): Control how far Dyrected follows relationships and returns related documents instead of bare IDs.
+- [Filter](https://docs.dyrected.com/docs/deliver-content/sdk-api/filter): Narrow a find to the documents you want with Dyrected's where clause and its operators.
+- [Overview](https://docs.dyrected.com/docs/deliver-content/sdk-api/overview): The typed SDK is the fastest way to read and write Dyrected content from JavaScript and TypeScript.
+- [Pagination](https://docs.dyrected.com/docs/deliver-content/sdk-api/pagination): Read documents a page at a time with limit and page, and use the metadata a find returns to move through the results.
+- [Run an action](https://docs.dyrected.com/docs/deliver-content/sdk-api/run-action): Call a view action from code — row, bulk, or header — with the typed SDK or plain fetch.
+- [Sort](https://docs.dyrected.com/docs/deliver-content/sdk-api/sort): Order the documents a find returns by one field or several, ascending or descending.
+- [Server API](https://docs.dyrected.com/docs/deliver-content/server-api): Read and write content from your own server code, without sending HTTP requests to yourself.
+- [Webhooks](https://docs.dyrected.com/docs/deliver-content/webhooks): Let a payment provider or another service call your app, and check that the call is really from them.
+- [Admin SSO](https://docs.dyrected.com/docs/deployment-and-operations/authentication/admin-sso): Let your team sign in to the Dyrected dashboard with an external identity provider — Okta, Azure AD, Google Workspace, or any OIDC provider — through the adminAuth config, with just-in-time provisioning and your own access rules.
+- [Cookie Strategy](https://docs.dyrected.com/docs/deployment-and-operations/authentication/cookie-strategy): Where to store a Dyrected session token between requests — httpOnly cookies, client-readable cookies, and storage — and what each choice means for security, since the server authenticates only from the Authorization header.
+- [JWT Strategy](https://docs.dyrected.com/docs/deployment-and-operations/authentication/jwt-strategy): How Dyrected signs session tokens — the DYRECTED_JWT_SECRET, HS256 signing, token expiry, the Authorization Bearer header, and how another service can verify a Dyrected token.
+- [Operations](https://docs.dyrected.com/docs/deployment-and-operations/authentication/operations): Every authentication endpoint an auth collection exposes — login, logout, the current user, token refresh, password reset, and invitations — with exact request and response shapes and the matching SDK methods.
+- [Authentication Overview](https://docs.dyrected.com/docs/deployment-and-operations/authentication/overview): Use Dyrected collection auth for application users, editor sessions, and custom authentication flows.
+- [Token Data](https://docs.dyrected.com/docs/deployment-and-operations/authentication/token-data): What a Dyrected session token actually carries — the identity claims sub, email, and collection — and how the full user object in your access rules and hooks is rebuilt from the database on each request.
+- [Custom Components in Dyrected Cloud](https://docs.dyrected.com/docs/deployment-and-operations/cloud/custom-components): Take the custom fields, forms and pages you already use in your own app and run them in the admin that Dyrected Cloud hosts for your project, with React or Vue.
+- [Dashboard plugins and composition](https://docs.dyrected.com/docs/deployment-and-operations/cloud/dashboard-plugins): Install plugins from the Cloud dashboard, understand how they combine with your deployed config, and move them into code.
+- [Deployments and rollback](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments): Ship your config to Dyrected Cloud, understand why a deploy can be refused, and roll back to an earlier build.
+- [Isolate runtime, limits and logs](https://docs.dyrected.com/docs/deployment-and-operations/cloud/isolate-runtime): Know what your functions can use in Dyrected Cloud, how long they can run, and where to read their logs.
+- [Cloud Operations](https://docs.dyrected.com/docs/deployment-and-operations/cloud/overview): Run your project on Dyrected Cloud, from your first deploy to rollback, secrets, plugins and logs.
+- [Secrets](https://docs.dyrected.com/docs/deployment-and-operations/cloud/secrets): Store API keys for your Cloud functions with dyrected secrets, and read them in hooks, tasks and webhooks.
+- [Indexes](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/indexes): Make queries and sorts fast in Dyrected by promoting the fields you filter on, and understand how uniqueness fits in.
+- [Migrations](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/migrations): How Dyrected keeps your database in step with your schema — automatic schema sync, safe field renames, and shipping changes to Dyrected Cloud.
+- [MongoDB](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/mongodb): Connect a self-hosted Dyrected app to MongoDB for document-oriented storage, and understand what changes compared to the relational adapters.
+- [MySQL](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/mysql): Connect a self-hosted Dyrected app to MySQL, a relational adapter that behaves like Postgres.
+- [Overview](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/overview): The database adapter connects self-hosted Dyrected to your database and defines the storage contract.
+- [Postgres](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/postgres): Connect a self-hosted Dyrected app to PostgreSQL, the recommended adapter for most production deployments.
+- [SQLite](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/sqlite): Run a self-hosted Dyrected app on SQLite — the fastest way to get started locally and a fine fit for small single-server apps.
+- [Transactions](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/transactions): Group multiple database writes so they all succeed or all roll back, and understand how transactions behave across Dyrected's adapters.
+- [Overview](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/email): Configure transactional email, customize the built-in auth emails, and understand when Dyrected sends them.
+- [Environment Variables](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/environment-variables): Configure Dyrected URLs, API keys, database connections, and other secrets through environment variables.
+- [Logging and Observability](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/logging): Configure Dyrected's root logger, request logging, redaction, transports, tracing, metrics, and sampling from `dyrected.config.ts`.
+- [Infrastructure](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/overview): Plan the database, storage, email, logging, and runtime services behind a self-hosted Dyrected application.
+- [Overview](https://docs.dyrected.com/docs/deployment-and-operations/performance/overview): The main Dyrected performance levers are query shape, promoted fields, bounded reads, and infrastructure choices that match your deployment target.
+- [Build Your Own Plugin](https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/build-your-own): Package collections, tasks, hooks and admin screens into one plugin that an app adds with a single line of config.
+- [Form Builder](https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/form-builder): Build forms visually in the Dyrected admin, render them on your site with React or Vue, and keep every submission with spam protection, file uploads, CSV export, and notifications support.
+- [Pattern 3: Dynamic Tenant Schemas](https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/multi-tenant/dynamic-schemas): Dynamically load custom per-tenant collections and globals at runtime using the onSchemaFetch hook.
+- [Pattern 2: Header-Scoped Sites (X-Site-Id)](https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/multi-tenant/header-scoped): Manage multiple client websites, regional portals, or sub-brands from a single Dyrected backend using the X-Site-Id header.
+- [Multi-Tenant Architecture Overview](https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/multi-tenant/overview): Understand the three multi-tenancy models supported by Dyrected and learn which pattern best fits your product architecture.
+- [Pattern 1: Row-Level Multi-Tenancy](https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/multi-tenant/row-level): Keep every tenant's records apart in one shared database, with admin.multiTenant stamping the owner on create and access rules scoping everything else.
+- [Notifications](https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/notifications): Send email, WhatsApp, Slack, Telegram and webhook messages when your content changes. Write the rules in the admin or in code, see every delivery, and retry the ones that fail.
+- [Plugins](https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/overview): Add a whole capability to your Dyrected app with one line of config, or package your own for other apps to use.
+- [SEO and social metadata](https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/seo): Give editors fields for search and social sharing, a live Google, X and LinkedIn preview as they type, and the helpers your site needs for page metadata, a sitemap and robots.txt.
+- [Building without a DB connection](https://docs.dyrected.com/docs/deployment-and-operations/production/building-without-a-db-connection): Understand which Dyrected tasks can run during build without a live database, and where the real runtime boundary starts.
+- [Deployment](https://docs.dyrected.com/docs/deployment-and-operations/production/deployment): Ship Dyrected to production with the right boundary, durable infrastructure, stable secrets, and a deployment flow that matches how the product actually boots.
+- [Preventing Abuse](https://docs.dyrected.com/docs/deployment-and-operations/production/preventing-abuse): Protect a production Dyrected app with Dyrected's built-in rate limiting and login lockout, then add the host-layer controls that still belong at your edge.
+- [Collections](https://docs.dyrected.com/docs/deployment-and-operations/server-runtime/hooks/collections): Use collection hooks to shape reads, validate writes, and run side effects around a collection document's lifecycle.
+- [Context](https://docs.dyrected.com/docs/deployment-and-operations/server-runtime/hooks/context): Understand the request, user, document, and database values Dyrected passes into hook functions.
+- [Fields](https://docs.dyrected.com/docs/deployment-and-operations/server-runtime/hooks/fields): Use field hooks for per-value transforms on the server, and admin hooks for reactive form behavior in the dashboard.
+- [Globals](https://docs.dyrected.com/docs/deployment-and-operations/server-runtime/hooks/globals): Use global hooks to shape reads and updates for singleton documents such as site settings.
+- [Hooks](https://docs.dyrected.com/docs/deployment-and-operations/server-runtime/hooks/overview): Clean up, shape and react to content with hook functions that run in Cloud and self-hosted projects.
+- [Background Tasks](https://docs.dyrected.com/docs/deployment-and-operations/server-runtime/tasks): Run recurring jobs such as reconciliation, retries and cleanup from your Dyrected server, with a database lock so each run happens once.
+- [Accessibility](https://docs.dyrected.com/docs/editor-experience/accessibility): The admin is built on accessible primitives, so keyboard and screen-reader support come for free — and the content choices that keep your own data accessible.
+- [AI Editorial Assistant](https://docs.dyrected.com/docs/editor-experience/ai-assistant): How the embedded AI assistant works in the Dyrected admin panel, including live streaming, reasoning accordions, and human-in-the-loop diff proposals.
+- [Audit History](https://docs.dyrected.com/docs/editor-experience/audit-history): Turn on audit logging with one flag to record every create, update, and delete on a collection — with a before-and-after snapshot and the acting user — then read that history from the SDK or the admin.
+- [Calendar View](https://docs.dyrected.com/docs/editor-experience/calendar-view): See dated records on a month, week, or day grid, reschedule by dragging, and open any event to review it and run actions.
+- [Cards View](https://docs.dyrected.com/docs/editor-experience/cards-view): Browse records as a gallery of cards with cover images — search, filter, group, and run quick actions from each card.
+- [CSV Import & Export](https://docs.dyrected.com/docs/editor-experience/csv-import-export): Bring records into a collection from a CSV with guided field mapping and validation, and export the whole collection back out to a file.
+- [Custom Admin Panel Location](https://docs.dyrected.com/docs/editor-experience/custom-admin-panel-location): Mount the embedded admin at whatever route you want by placing its component where your framework's router expects a page.
+- [Admin Components](https://docs.dyrected.com/docs/editor-experience/custom-components/admin-components): Build custom pages and plugin screens from the admin's own inputs, selects, radio buttons, tabs, cards and buttons, so they look and behave like the rest of the admin with no CSS of your own.
+- [Admin Hooks](https://docs.dyrected.com/docs/editor-experience/custom-components/admin-hooks): Read and write documents, move around the admin, show toasts, and check what an editor may do from your own components, without importing a router or a toast library.
+- [Custom Create & Edit Forms](https://docs.dyrected.com/docs/editor-experience/custom-components/custom-document-forms): Replace a collection's create or edit screen with your own component, such as a walk-in desk or a review form, while saving still runs Dyrected's validation, access rules, and hooks.
+- [Custom Admin Pages](https://docs.dyrected.com/docs/editor-experience/custom-components/custom-pages): Add a screen of your own to the admin sidebar, such as a door check-in station or a reconciliation tool, with the admin's header, breadcrumbs, and navigation around it, in React or Vue.
+- [Dashboard](https://docs.dyrected.com/docs/editor-experience/custom-components/dashboard): Add your own components above and below the built-in dashboard — a welcome banner, an analytics widget, a shortcut panel — using the dashboard slots.
+- [List View](https://docs.dyrected.com/docs/editor-experience/custom-components/list-view): Inject your own components around a collection's list — a header, a banner above the table, a summary below it — using the four list slots.
+- [Nuxt Auto-Registration](https://docs.dyrected.com/docs/editor-experience/custom-components/nuxt-auto-registration): Drop a Vue file in components/dyrected and the Nuxt module registers it for you, so you stop maintaining a hand-written map of component keys.
+- [Overview](https://docs.dyrected.com/docs/editor-experience/custom-components/overview): Swap your own React or Vue components into the admin: field inputs, dashboard and list slots, whole view layouts, and full pages. Learn the pattern they all share.
+- [Registration Warnings](https://docs.dyrected.com/docs/editor-experience/custom-components/registration-warnings): What the admin shows when a custom component is missing, unused, slow to load, or throws, and how to turn the development warnings off.
+- [Replacing a Built-in Layout](https://docs.dyrected.com/docs/editor-experience/custom-components/replacing-built-in-layouts): Swap the table, kanban, cards, calendar, or spreadsheet layout for your own component across every view that uses it, and keep Dyrected's toolbar, paging, and dialogs.
+- [Styling Custom Components](https://docs.dyrected.com/docs/editor-experience/custom-components/styling): Make your own field, slot, and layout components look at home in the admin, in light and dark mode, using the admin's theme variables and your app's own CSS.
+- [Typed Component Keys](https://docs.dyrected.com/docs/editor-experience/custom-components/typed-keys): Catch a misspelled or missing component key at compile time instead of finding a blank spot in the admin, using generated types and defineAdminComponents.
+- [Custom View Layouts](https://docs.dyrected.com/docs/editor-experience/custom-components/view-layouts): Draw a view's records your own way, such as a seating chart or a floor plan, while Dyrected keeps the header, filters, search, paging, and action dialogs.
+- [Customizing CSS](https://docs.dyrected.com/docs/editor-experience/customizing-css): Match the admin to your brand with a few config options, then reach for CSS variables when you need full control of the theme, in light and dark mode.
+- [Detail Views](https://docs.dyrected.com/docs/editor-experience/detail-view): Shape the read-first admin screen editors see before they open a collection record or global for editing.
+- [Editor Accounts](https://docs.dyrected.com/docs/editor-experience/editor-accounts): Understand authentication in Dyrected Cloud and self-hosted Dyrected without mixing editor access with application-user login.
+- [Form & Field Hooks](https://docs.dyrected.com/docs/editor-experience/form-and-field-hooks): Use Dyrected's form and field state APIs to build custom admin inputs without reinventing nested path handling, validation wiring, or read-only behavior.
+- [Handing Off to Editors](https://docs.dyrected.com/docs/editor-experience/hand-off-to-editors): Onboard editors safely after your site is already working, using the right first-access path for either Dyrected Cloud or self-hosted admin.
+- [Kanban View](https://docs.dyrected.com/docs/editor-experience/kanban-view): Move records through a pipeline by dragging cards between columns — each column is one status, and dropping a card saves the change.
+- [Table View](https://docs.dyrected.com/docs/editor-experience/list-view): The table is where editors find, filter, and manage records — including selecting several at once to act on them in one step.
+- [Media Hooks & Composables](https://docs.dyrected.com/docs/editor-experience/media-hooks): Build custom uploaders, URL import flows, and media pickers with `@dyrected/react` and `@dyrected/vue` without reimplementing the media pipeline yourself.
+- [Metadata](https://docs.dyrected.com/docs/editor-experience/metadata): Set the admin's browser tab title and favicon so it reads as your product in the tab bar, bookmarks, and history.
+- [Admin Overview](https://docs.dyrected.com/docs/editor-experience/overview): How the Dyrected admin is generated from your schema, where it can run, and what you can customize once it does.
+- [Preferences](https://docs.dyrected.com/docs/editor-experience/preferences): How the admin remembers each editor's view, how a team-wide default cascades, and how to read or write preferences from your own code.
+- [Preview](https://docs.dyrected.com/docs/editor-experience/preview): Give editors a link from any document to its real page on your site, and open that page in a live pane beside the form.
+- [Custom workflows](https://docs.dyrected.com/docs/editor-experience/publishing/custom-workflows): A WorkflowConfig is a plain state machine — build your own when your process has different states, roles, or rules than the built-in publishing flow, with copy-paste recipes for approval chains, scheduling, and translation.
+- [Lifecycle events](https://docs.dyrected.com/docs/editor-experience/publishing/lifecycle-events): React to workflow changes with the right runtime model: upcoming Cloud events and webhooks, or self-hosted handlers and dispatchers.
+- [Client-side integration](https://docs.dyrected.com/docs/editor-experience/publishing/live-preview/client-side): Wire useLivePreview into your pages, annotate elements for click-to-edit with useDyPath and Blocks, and lock the message origin for production — with runnable React, Next.js, Vue, and Nuxt code.
+- [Connecting your frontend](https://docs.dyrected.com/docs/editor-experience/publishing/live-preview/frontend): The mental model behind live data — your page renders published content on the server, then overlays draft content from the admin in the browser, all from one route.
+- [Overview](https://docs.dyrected.com/docs/editor-experience/publishing/live-preview/overview): Watch a document render on your real site as you edit it — draft data streams into a preview pane beside the form, and editors can click the page to jump to the field behind it.
+- [Server-side integration](https://docs.dyrected.com/docs/editor-experience/publishing/live-preview/server-side): Preview drafts on a server-rendered or statically generated frontend that can't receive postMessage — the admin hands your page a short-lived signed token, and your server redeems it for the draft.
+- [Overview](https://docs.dyrected.com/docs/editor-experience/publishing/overview): Editorial workflows give a collection review states and a public snapshot, so editing never changes live content until you publish.
+- [Hooks & Composables](https://docs.dyrected.com/docs/editor-experience/react-hooks): Use Dyrected's hooks and composables to build media flows, editing UI, and themed product surfaces without rebuilding the state layer yourself.
+- [Role Menus](https://docs.dyrected.com/docs/editor-experience/role-menus): Design the sidebar menu a role receives, enforce it so editors cannot add anything back, and preview it as that role.
+- [Spreadsheet View](https://docs.dyrected.com/docs/editor-experience/spreadsheet-view): Switch any collection list into a grid and edit many records inline — no opening one edit form at a time.
+- [Theme Hooks](https://docs.dyrected.com/docs/editor-experience/theme-hooks): Share theme state across a custom admin shell in React or Vue, while keeping the same resolved light and dark behavior the built-in admin uses.
+- [White-Labeling](https://docs.dyrected.com/docs/editor-experience/white-labeling): Make the admin read as your product with one app name for the tab, sign-in screens, sidebar, emails and API docs, plus switches to hide the developer-facing parts.
+- [Examples & Recipes](https://docs.dyrected.com/docs/examples-and-recipes): Browse generated Dyrected recipes by runtime and choose examples that match where your CMS code runs.
+- [Access Control](https://docs.dyrected.com/docs/examples-and-recipes/application-patterns/access-control): Application patterns for row-level access, role-based permissions, and deciding who can operate on which content.
+- [Admin Experience](https://docs.dyrected.com/docs/examples-and-recipes/application-patterns/admin-experience): Application patterns for making Admin forms react to editor input and stay easier to use as content gets more structured.
+- [Content Modeling](https://docs.dyrected.com/docs/examples-and-recipes/application-patterns/content-modeling): Application patterns for reusable sections, relationships between records, and content structures that can grow with a project.
+- [Custom App Surfaces](https://docs.dyrected.com/docs/examples-and-recipes/application-patterns/custom-app-surfaces): Application patterns for building media tools, editing UI, and theme-aware product surfaces directly inside your own app.
+- [Data Lifecycle](https://docs.dyrected.com/docs/examples-and-recipes/application-patterns/data-lifecycle): Application patterns for slugs, validation, and schema changes that need to stay safe as content changes over time.
+- [Integrations](https://docs.dyrected.com/docs/examples-and-recipes/application-patterns/integrations): Application patterns that connect content structure to supporting capabilities such as uploads and media collections.
+- [Application Patterns](https://docs.dyrected.com/docs/examples-and-recipes/application-patterns/overview): Browse Dyrected application patterns by problem, get a short summary of what each one solves, and jump straight to the canonical docs when you need the full explanation.
+- [Workflows](https://docs.dyrected.com/docs/examples-and-recipes/application-patterns/workflows): Application patterns for draft, review, and publishing flows when content should move through named states before it goes live.
+- [Ecommerce (Coming Soon)](https://docs.dyrected.com/docs/examples-and-recipes/ecommerce/overview): What to expect from the Dyrected ecommerce section while the public ecommerce docs are still being prepared.
+- [Booking](https://docs.dyrected.com/docs/examples-and-recipes/examples/booking): A coming-soon booking example focused on scheduling-friendly content models, validation, permissions, and editor-managed service flows.
+- [Chat-to-Order AI Pipeline](https://docs.dyrected.com/docs/examples-and-recipes/examples/chat-to-order): Convert unstructured customer conversations from WhatsApp or Telegram into validated database orders with human review and live pricing math.
+- [Ecommerce](https://docs.dyrected.com/docs/examples-and-recipes/examples/ecommerce): A coming-soon ecommerce example focused on product content, media, relationships, and the editorial patterns teams usually need before launch.
+- [Knowledge Base](https://docs.dyrected.com/docs/examples-and-recipes/examples/knowledge-base): A coming-soon knowledge-base example focused on article modeling, slugs, structured publishing, and content relationships for documentation-style sites.
+- [Overview](https://docs.dyrected.com/docs/examples-and-recipes/examples/overview): Browse the app-shaped Dyrected examples that are planned next, see what each one is meant to teach, and jump to the docs pages that already cover the underlying patterns.
+- [Archive records instead of deleting them](https://docs.dyrected.com/docs/examples-and-recipes/library/archive-instead-of-delete): Add an archive flag, hide archived rows from normal readers, and disable destructive deletion.
+- [Generate a slug from a title](https://docs.dyrected.com/docs/examples-and-recipes/library/auto-slug): Generate stable URL slugs on the server while showing editors the value live in the Admin UI.
+- [Set up a Calendar schedule view](https://docs.dyrected.com/docs/examples-and-recipes/library/calendar-schedule-view): Render appointment and booking documents in interactive monthly, weekly, and daily calendar views.
+- [Create a category taxonomy for content](https://docs.dyrected.com/docs/examples-and-recipes/library/category-taxonomy): Use a reusable categories collection and a has-many relationship from content entries that need tagging.
+- [Chat-to-Order AI Proposals](https://docs.dyrected.com/docs/examples-and-recipes/library/chat-to-order-proposal): How to convert unstructured customer chat transcripts from WhatsApp or Telegram into structured, schema-validated database orders with human review.
+- [Compute fields and calculate totals live](https://docs.dyrected.com/docs/examples-and-recipes/library/computed-fields-and-totals): Automatically compute field values, totals, and balances with server-side guarantees and instant Admin UI reactivity.
+- [Show an Admin field only when it is relevant](https://docs.dyrected.com/docs/examples-and-recipes/library/conditional-admin-field): Use a serializable Admin condition to reveal a field from the editor's current form values.
+- [Validate related fields before saving](https://docs.dyrected.com/docs/examples-and-recipes/library/cross-field-validation): Reject invalid combinations of field values before they reach the database.
+- [Custom Business Logic Tools](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-ai-tools): How to extend Dyrected AI with custom server-side functions and Zod schemas for external APIs, booking calendars, and custom quoting logic.
+- [Build a field editor directly into a page](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-page-field-editor): Let a signed-in customer edit a complaint draft on their dashboard without rebuilding document state or nested field paths.
+- [Build a media picker directly into a page](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-page-media-picker): Let a signed-in customer attach screenshots or receipts while submitting an order complaint from a dashboard page.
+- [Build a theme-aware shell around Dyrected UI](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-theme-shell): Mount one Dyrected theme boundary at the app shell and keep page-level UI aligned with the resolved theme.
+- [Calculate field values and format strings live](https://docs.dyrected.com/docs/examples-and-recipes/library/declarative-reactive-hooks): Automatically calculate prices, format reference codes, and transform field values in real time without custom JavaScript functions.
+- [Update a dropdown from another field](https://docs.dyrected.com/docs/examples-and-recipes/library/dependent-dropdown): Change available Admin UI options immediately when an editor changes a related field.
+- [Create a document download library](https://docs.dyrected.com/docs/examples-and-recipes/library/document-download-library): Use an upload collection for PDFs and office documents that need shared metadata and reuse across the site.
+- [Add draft, review, and publishing states](https://docs.dyrected.com/docs/examples-and-recipes/library/editorial-publishing-workflow): Attach Dyrected's standard editorial workflow and its capability-aware transitions to a collection.
+- [Build a Kanban pipeline board](https://docs.dyrected.com/docs/examples-and-recipes/library/kanban-pipeline-view): Transform status-driven workflows into an interactive drag-and-drop Kanban board grouped by a select field.
+- [Build a KYC review workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/kyc-review-workspace): Give compliance reviewers a dedicated sidebar workspace with a pending queue, a live badge, and approve or reject actions.
+- [Create a navigation global with nested links](https://docs.dyrected.com/docs/examples-and-recipes/library/navigation-global-links): Model reusable navigation links in one global, including one level of child links for grouped menus.
+- [Add KPI metric cards above a view](https://docs.dyrected.com/docs/examples-and-recipes/library/operational-metrics): Compute database counts, sums, revenue totals, period trends, and ratios displayed as hero metric cards above operational views.
+- [Configure an operational table view](https://docs.dyrected.com/docs/examples-and-recipes/library/operational-table-view): Create a task-focused table workspace with filtered records, custom columns, and one-click row actions.
+- [Build an order fulfillment workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/order-fulfillment-workspace): Combine a kanban pipeline, a payment queue, and revenue metrics into one sidebar workspace for the fulfillment team.
+- [Let owners edit records while admins manage everything](https://docs.dyrected.com/docs/examples-and-recipes/library/owner-or-admin-access): Combine ownership rules with an admin override so ordinary users stay scoped while administrators can intervene.
+- [Limit documents to their owner](https://docs.dyrected.com/docs/examples-and-recipes/library/owner-scoped-access): Return a where constraint from access control so authenticated users only read their own records.
+- [Build flexible pages from reusable blocks](https://docs.dyrected.com/docs/examples-and-recipes/library/page-builder-blocks): Define labeled hero, rich-text, and call-to-action blocks for an editor-controlled page layout.
+- [Configure preview URLs with postMessage live preview](https://docs.dyrected.com/docs/examples-and-recipes/library/preview-url-token-mode): Set a preview URL expression and postMessage live preview mode for routable frontend content.
+- [Model a relationship and its reverse lookup](https://docs.dyrected.com/docs/examples-and-recipes/library/relationship-and-reverse-join): Store an author relationship on posts and expose the author's posts through a virtual join field.
+- [Create a responsive image library](https://docs.dyrected.com/docs/examples-and-recipes/library/responsive-image-library): Define reusable image sizes and a thumbnail preset on an upload collection for media-driven projects.
+- [Restrict content operations by user role](https://docs.dyrected.com/docs/examples-and-recipes/library/role-based-access): Allow public reads, editor writes, and administrator deletion with collection access rules.
+- [Rename a field without orphaning existing data](https://docs.dyrected.com/docs/examples-and-recipes/library/safe-field-rename): Use renameTo and a safe default while documents migrate lazily to a new field name.
+- [Group SEO fields into an Admin tab](https://docs.dyrected.com/docs/examples-and-recipes/library/seo-tab-fields): Keep secondary metadata together under an SEO tab so the main editing form stays focused.
+- [Create a site settings global](https://docs.dyrected.com/docs/examples-and-recipes/library/site-settings-global): Keep shared site-wide values in a single global instead of scattering them across collections.
+- [Build a support desk workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/support-desk-workspace): Set up a support inbox with an open-tickets queue, an urgent view, and one-click resolution.
+- [Scope content to the current workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/tenant-scoped-access): Stamp a workspace identifier onto new records and filter reads and writes to that tenant boundary.
+- [Create a media upload collection](https://docs.dyrected.com/docs/examples-and-recipes/library/upload-collection): Enable file uploads and capture accessible metadata in a dedicated media collection.
+- [Build a walk-in check-in form](https://docs.dyrected.com/docs/examples-and-recipes/library/walk-in-check-in-form): Replace a collection's create screen with a small desk form that saves a guest as attending and checked in, through the normal create path.
+- [Add Dyrected skill to your agent](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/add-dyrected-skill-to-your-agent): Install the Dyrected skill in a supported coding-agent runtime so the agent can load Dyrected rules and patterns on demand.
+- [Setting Up Your Cloud Project](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/setting-up-your-cloud-site): Create a Dyrected Cloud project, collect the right credentials, and choose the right editor entry point before you connect an AI-built site.
+- [Using the Dyrected prompt](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt): Give a coding agent a staged, project-aware workflow for connecting an existing site to Dyrected without changing its design or behaviour.
+- [Choose a Package](https://docs.dyrected.com/docs/guides/choose-a-package): Choose the Dyrected package that matches your framework, app shape, and backend boundary.
+- [Adding a Visual Editor in Next.js](https://docs.dyrected.com/docs/guides/nextjs/adding-a-visual-editor-in-nextjs): Add live preview and click-to-edit to a Next.js route that already renders Dyrected content, starting with the simplest supported preview flow.
+- [Let Editors Build Custom Pages in Next.js with Dyrected](https://docs.dyrected.com/docs/guides/nextjs/building-landing-pages-for-marketing): Set up Dyrected so your marketing & content team or clients can build new landing pages from approved reusable sections without waiting on a developer for every copy and layout change.
+- [Defining a Schema](https://docs.dyrected.com/docs/guides/nextjs/defining-a-schema): Turn the starter Dyrected config into a small, Next.js-friendly schema that matches the pages, shared content, and preview routes your site actually needs.
+- [Displaying Content in Next.js](https://docs.dyrected.com/docs/guides/nextjs/displaying-content-in-nextjs): Fetch Dyrected content in Next.js, render common field types correctly, and prove one real route before moving into preview.
+- [Installing Dyrected](https://docs.dyrected.com/docs/guides/nextjs/installing-dyrected): Install Dyrected into an existing Next.js App Router project, starting with the Cloud path and keeping the self-hosted path as a separate follow-up option.
+- [Overview](https://docs.dyrected.com/docs/guides/nextjs/overview): Follow the full Next.js quick start to install Dyrected, model content, render it in your app, add preview, and reach a framework-complete setup.
+- [Package Reference](https://docs.dyrected.com/docs/guides/nextjs/package-reference): Use @dyrected/next for Next.js route handlers, admin embedding, media helpers, and SDK access.
+- [Setting Up Initial Data](https://docs.dyrected.com/docs/guides/nextjs/setting-up-initial-data): Use initialData to seed pages, globals, and safe defaults so a fresh Next.js environment can render real content immediately.
+- [Setting Up Your Cloud Project](https://docs.dyrected.com/docs/guides/nextjs/setting-up-your-cloud-site): Create a Dyrected Cloud project, collect the credentials your Next.js install needs, and choose whether editors will use hosted or embedded admin.
+- [Adding a Visual Editor in Nuxt](https://docs.dyrected.com/docs/guides/nuxt/adding-a-visual-editor-in-nuxtjs): Add live preview and click-to-edit to a Nuxt route that already renders Dyrected content, starting with the simplest supported preview flow.
+- [Let Editors Build Custom Pages in Nuxt with Dyrected](https://docs.dyrected.com/docs/guides/nuxt/building-landing-pages-for-marketing): Set up Dyrected so your marketing and content team or clients can build new landing pages from approved reusable sections without waiting on a developer for every copy and layout change.
+- [Defining a Schema](https://docs.dyrected.com/docs/guides/nuxt/defining-a-schema): Turn the starter Dyrected config into a small, Nuxt-friendly schema that matches the pages, shared content, and preview routes your site actually needs.
+- [Displaying Content in Nuxt](https://docs.dyrected.com/docs/guides/nuxt/displaying-content-in-nuxtjs): Fetch Dyrected content in Nuxt, render common field types correctly, and prove one real route before moving into preview.
+- [Installing Dyrected](https://docs.dyrected.com/docs/guides/nuxt/installing-dyrected): Install Dyrected into an existing Nuxt 3 project, starting with the Cloud path and keeping the self-hosted path as a separate follow-up option.
+- [Overview](https://docs.dyrected.com/docs/guides/nuxt/overview): Follow the full Nuxt quick start to install Dyrected, model content, render it in your app, add preview, and reach a framework-complete setup.
+- [Package Reference](https://docs.dyrected.com/docs/guides/nuxt/package-reference): Use Dyrected in Nuxt with the first-party module, auto-imported composables, auto-registered components, and an optional self-hosted server handler.
+- [Setting Up Initial Data](https://docs.dyrected.com/docs/guides/nuxt/setting-up-initial-data): Use initialData to seed pages, globals, and safe defaults so a fresh Nuxt environment can render real content immediately.
+- [Adding a Visual Editor in React](https://docs.dyrected.com/docs/guides/react/adding-a-visual-editor-in-reactjs): Add live preview and click-to-edit to a React route that already renders Dyrected content, starting with the simplest supported preview flow.
+- [Let Editors Build Custom Pages in React with Dyrected](https://docs.dyrected.com/docs/guides/react/building-landing-pages-for-marketing): Set up Dyrected so your marketing and content team or clients can build new landing pages from approved reusable sections without waiting on a developer for every copy and layout change.
+- [Creating Your First Content](https://docs.dyrected.com/docs/guides/react/creating-your-first-content): Create the first page and shared records in Dyrected Cloud so your React app can render real content instead of wiring against an empty CMS.
+- [Defining a Schema](https://docs.dyrected.com/docs/guides/react/defining-a-schema): Reshape the generated schema for your React app, keep the first content model small, and sync only what the frontend can actually render.
+- [Displaying Content in React](https://docs.dyrected.com/docs/guides/react/displaying-content-in-react): Fetch Dyrected content in a React SPA, render common field types correctly, and prove one real route before moving into preview.
+- [Installing Dyrected](https://docs.dyrected.com/docs/guides/react/installing-dyrected): Install Dyrected into an existing React SPA, connect it to Dyrected Cloud, generate a starter config, and mount the embedded admin route.
+- [Overview](https://docs.dyrected.com/docs/guides/react/overview): Follow the full React quick start to connect Dyrected Cloud, model content, render it in your app, add preview, and hand the editing surface to content teams.
+- [Package Reference](https://docs.dyrected.com/docs/guides/react/package-reference): Use Dyrected in a plain React app with a provider, hooks, live preview, and an embeddable admin route.
+- [SDK](https://docs.dyrected.com/docs/guides/sdk): Use the typed Dyrected SDK in any JavaScript or TypeScript environment when you need a framework-agnostic client instead of a framework integration package.
+- [Adding a Visual Editor in Vue](https://docs.dyrected.com/docs/guides/vue/adding-a-visual-editor-in-vuejs): Add live preview and click-to-edit to a Vue route that already renders Dyrected content, starting with the simplest supported preview flow.
+- [Let Editors Build Custom Pages in Vue with Dyrected](https://docs.dyrected.com/docs/guides/vue/building-landing-pages-for-marketing): Set up Dyrected so your marketing and content team or clients can build new landing pages from approved reusable sections without waiting on a developer for every copy and layout change.
+- [Creating Your First Content](https://docs.dyrected.com/docs/guides/vue/creating-your-first-content): Create the first page and shared records in Dyrected Cloud so your Vue app can render real content instead of wiring against an empty CMS.
+- [Defining a Schema](https://docs.dyrected.com/docs/guides/vue/defining-a-schema): Reshape the generated schema for your Vue app, keep the first content model small, and sync only what the frontend can actually render.
+- [Displaying Content in Vue.js](https://docs.dyrected.com/docs/guides/vue/displaying-content-in-vuejs): Fetch Dyrected content in a Vue SPA, render common field types correctly, and prove one real route before moving into preview.
+- [Installing Dyrected](https://docs.dyrected.com/docs/guides/vue/installing-dyrected): Install Dyrected into an existing Vue SPA, connect it to Dyrected Cloud, generate a starter config, and mount the embedded admin route.
+- [Overview](https://docs.dyrected.com/docs/guides/vue/overview): Follow the full Vue quick start to connect Dyrected Cloud, model content, render it in your app, add preview, and hand the editing surface to content teams.
+- [Package Reference](https://docs.dyrected.com/docs/guides/vue/package-reference): Use Dyrected in a plain Vue 3 app with a provided SDK client, composables, live preview helpers, and a React-in-Vue admin bridge.
+- [Concepts](https://docs.dyrected.com/docs/model-content/concepts): Learn the core Dyrected ideas before you start modeling content.
+- [Configuring AI](https://docs.dyrected.com/docs/model-content/configuration/ai): How to enable and configure schema-aware AI assistants, LLM providers, brand voice directives, and custom tools in dyrected.config.ts.
+- [AI Privacy & Data Redaction](https://docs.dyrected.com/docs/model-content/configuration/ai-privacy): How to prevent customer emails, phone numbers, credentials, and sensitive personal information from reaching external AI providers and vector search indexes.
+- [Collections](https://docs.dyrected.com/docs/model-content/configuration/collections): Use collections for repeatable content such as posts, products, users, and submissions.
+- [Globals](https://docs.dyrected.com/docs/model-content/configuration/globals): Use globals for singleton content such as site settings, navigation, footer content, and SEO defaults.
+- [Overview](https://docs.dyrected.com/docs/model-content/configuration/overview): Learn what lives in `dyrected.config.ts` and how the root config shapes your content model, admin, and runtime.
+- [Trash and Retention](https://docs.dyrected.com/docs/model-content/configuration/trash-and-retention): Move deleted documents to a recoverable holding area and configure automatic retention purges.
+- [Collections](https://docs.dyrected.com/docs/model-content/content-rules/access-control/collections): Read, create, update, and delete rules that decide who can touch a collection's documents.
+- [Fields](https://docs.dyrected.com/docs/model-content/content-rules/access-control/fields): Control whether individual fields can be read or written — enforced on the API and reflected in the admin panel.
+- [Globals](https://docs.dyrected.com/docs/model-content/content-rules/access-control/globals): Read and update rules for a global — the single-document config objects like site settings or a navigation menu.
+- [Named access policies](https://docs.dyrected.com/docs/model-content/content-rules/access-control/named-policies): Give an access rule a reusable name, and use the policies built into Dyrected Cloud.
+- [Overview](https://docs.dyrected.com/docs/model-content/content-rules/access-control/overview): How Dyrected decides who can read and write your data — the rules you attach to collections, globals, and fields.
+- [Declarative Expressions & Conditions](https://docs.dyrected.com/docs/model-content/content-rules/declarative-expressions): Learn how to write type-safe, portable expressions for field visibility, live preview URLs, access control rules, and reactive form hooks using the expr expression builder.
+- [Declarative hooks](https://docs.dyrected.com/docs/model-content/content-rules/declarative-hooks): Write short hooks as Jexl expression strings for simple value and read shaping, including live behavior in the admin form.
+- [Array](https://docs.dyrected.com/docs/model-content/fields/array): A repeatable list where each row shares the same set of fields.
+- [Blocks](https://docs.dyrected.com/docs/model-content/fields/blocks): Flexible content built from a controlled set of typed block variants.
+- [Boolean](https://docs.dyrected.com/docs/model-content/fields/boolean): A true/false toggle, shown to editors as a checkbox or switch.
+- [Date](https://docs.dyrected.com/docs/model-content/fields/date): A field for dates and times, stored as an ISO string and shown with a picker.
+- [Datetime](https://docs.dyrected.com/docs/model-content/fields/datetime): A field for a specific instant, stored as an ISO string and shown with a date-and-time picker.
+- [Email](https://docs.dyrected.com/docs/model-content/fields/email): A text field that validates its value as an email address.
+- [Icon](https://docs.dyrected.com/docs/model-content/fields/icon): A field that stores the name of a Lucide icon as a string.
+- [Image](https://docs.dyrected.com/docs/model-content/fields/image): A reference to a document in an upload-enabled collection, such as an image or file.
+- [Join](https://docs.dyrected.com/docs/model-content/fields/join): A virtual reverse relationship that surfaces documents pointing back at this one.
+- [JSON](https://docs.dyrected.com/docs/model-content/fields/json): A field for arbitrary JSON values.
+- [Money](https://docs.dyrected.com/docs/model-content/fields/money): A monetary field stored as exact integer minor units, so amounts never drift.
+- [Multi Select](https://docs.dyrected.com/docs/model-content/fields/multi-select): A field for choosing several values from a fixed or dynamic set of options.
+- [Number](https://docs.dyrected.com/docs/model-content/fields/number): A numeric field for integers and decimals.
+- [Object](https://docs.dyrected.com/docs/model-content/fields/object): A nested object that groups related fields under a single key.
+- [Overview](https://docs.dyrected.com/docs/model-content/fields/overview): Fields define the shape of every document. Learn the shared field model before reaching for a specific type.
+- [Radio](https://docs.dyrected.com/docs/model-content/fields/radio): A single choice from a small set of options, shown as radio buttons.
+- [Relationship](https://docs.dyrected.com/docs/model-content/fields/relationship): A reference to one or more documents in another collection.
+- [Rich Text](https://docs.dyrected.com/docs/model-content/fields/rich-text): A rich-text field that stores formatted content as an HTML string.
+- [Row](https://docs.dyrected.com/docs/model-content/fields/row): A layout-only field that arranges its child fields horizontally in the admin UI.
+- [Select](https://docs.dyrected.com/docs/model-content/fields/select): A single choice from a fixed or dynamic set of options, shown as a dropdown.
+- [Tabs](https://docs.dyrected.com/docs/model-content/fields/tabs): Use tabs only for clearly separate editor tasks, usually 2 to 3 sections at most.
+- [Text](https://docs.dyrected.com/docs/model-content/fields/text): A single-line string field for short values like titles, names, and slugs.
+- [Textarea](https://docs.dyrected.com/docs/model-content/fields/textarea): A multi-line plain-text field for longer, unformatted content.
+- [Time](https://docs.dyrected.com/docs/model-content/fields/time): A field for a local time of day, used when the date is modeled elsewhere.
+- [URL](https://docs.dyrected.com/docs/model-content/fields/url): A link field that stores a structured link object for external URLs or internal document references.
+- [Managing Media & Folders](https://docs.dyrected.com/docs/model-content/media/digital-asset-management): Organize your digital assets with nested folders, move files, filter by media type, replace assets in-place, and generate URL transforms.
+- [Overview](https://docs.dyrected.com/docs/model-content/media/overview): Understand how upload collections, storage adapters, and file options fit together in Dyrected.
+- [Storage Adapters](https://docs.dyrected.com/docs/model-content/media/storage-adapters): Storage adapters decide where uploaded files live and how their URLs are resolved.
+- [Actions](https://docs.dyrected.com/docs/model-content/operational-views/actions): Verbs for operational views — row, bulk, and header actions with confirm, input forms, and declarative mutations.
+- [Define a view](https://docs.dyrected.com/docs/model-content/operational-views/define-view): The exact shape of defineView — slug, label, layout, filter, groupBy, dateField, columns, sort, actions, metrics, and access.
+- [Calendar layout](https://docs.dyrected.com/docs/model-content/operational-views/layouts/calendar): Month, week, and day views for dated records — dateField onto a ReUI event-calendar grid with a detail drawer.
+- [Cards layout](https://docs.dyrected.com/docs/model-content/operational-views/layouts/cards): A visual gallery — cover image, compact rows, search and faceted filters, per-view column controls.
+- [Kanban layout](https://docs.dyrected.com/docs/model-content/operational-views/layouts/kanban): A status pipeline board — groups by one field, drags to move, built on @dnd-kit with explicit persistence.
+- [Spreadsheet layout](https://docs.dyrected.com/docs/model-content/operational-views/layouts/spreadsheet): An inline-editable grid for bulk fixes — cell editors, copy/paste, and a Save / Discard batch bar.
+- [Table layout](https://docs.dyrected.com/docs/model-content/operational-views/layouts/table): The default workspace for finding, filtering, and acting on records — faceted pills, column controls, and a floating bulk bar.
+- [Metrics](https://docs.dyrected.com/docs/model-content/operational-views/metrics): KPI cards above every view — counts, sums, averages, and JEXL math over native DB aggregates.
+- [Operational Views](https://docs.dyrected.com/docs/model-content/operational-views/overview): One collection, many workspaces — give each job its own table, board, calendar, or gallery without duplicating data.
+- [Routing and preferences](https://docs.dyrected.com/docs/model-content/operational-views/routing-and-preferences): How views wire into the sidebar, URLs, and per-editor localStorage — and how to keep old links working.
+- [UX guidelines](https://docs.dyrected.com/docs/model-content/operational-views/ux-guidelines): How to make each view look right before you ship it — layout choice, column counts, actions, and the visual outcome to expect.
+- [Workspaces and navigation](https://docs.dyrected.com/docs/model-content/operational-views/workspaces-and-navigation): Build a sidebar workspace with defineWorkspace, group it, add a live badge, and keep it in sync with the admin UI.
+- [Blocks](https://docs.dyrected.com/docs/model-content/rich-text/blocks)
+- [Converters](https://docs.dyrected.com/docs/model-content/rich-text/converters)
+- [Converting HTML](https://docs.dyrected.com/docs/model-content/rich-text/converting-html)
+- [Converting JSX](https://docs.dyrected.com/docs/model-content/rich-text/converting-jsx)
+- [Converting Markdown](https://docs.dyrected.com/docs/model-content/rich-text/converting-markdown)
+- [Converting Plaintext](https://docs.dyrected.com/docs/model-content/rich-text/converting-plaintext)
+- [Custom Features](https://docs.dyrected.com/docs/model-content/rich-text/custom-features)
+- [Migration](https://docs.dyrected.com/docs/model-content/rich-text/migration)
+- [Official Features](https://docs.dyrected.com/docs/model-content/rich-text/official-features)
+- [Overview](https://docs.dyrected.com/docs/model-content/rich-text/overview)
+- [Rendering On Demand](https://docs.dyrected.com/docs/model-content/rich-text/rendering-on-demand)
+- [Slate (legacy)](https://docs.dyrected.com/docs/model-content/rich-text/slate)
+- [Views](https://docs.dyrected.com/docs/model-content/rich-text/views)
+- [CLI](https://docs.dyrected.com/docs/reference/cli): The `dyrected` command-line tool — scaffold a project, generate types, sync your schema to the Cloud, emit AI rules, and upgrade packages. Every command and flag in one place.
+- [Generating Types](https://docs.dyrected.com/docs/reference/typescript/generating-types): Generate a Dyrected types file from local config or a running site, and know when that workflow is better than inference alone.
+- [InferSchema](https://docs.dyrected.com/docs/reference/typescript/infer-schema): Derive a typed SDK schema from your exported collection and global constants, and know when this path is better than generating a file.
+- [Overview](https://docs.dyrected.com/docs/reference/typescript/overview): Understand Dyrected's TypeScript story, when inference is enough, and when to generate a shareable types file.
+- [TypeScript Plugin](https://docs.dyrected.com/docs/reference/typescript/typescript-plugin): Understand the current status of IDE-specific TypeScript tooling in Dyrected and what to use today instead of a dedicated language-service plugin.
+- [Database and storage](https://docs.dyrected.com/docs/self-hosting/database-and-storage): Choose the database and file storage adapters for a self-hosted Dyrected app.
+- [Deploying a self-hosted app](https://docs.dyrected.com/docs/self-hosting/deploying): Set the environment and security settings a self-hosted Dyrected app needs before it goes live.
+- [Self-hosting](https://docs.dyrected.com/docs/self-hosting/overview): Run Dyrected inside your own app, with your own database and file storage, and know what changes compared with Cloud.
+- [Running Dyrected in your app](https://docs.dyrected.com/docs/self-hosting/running-in-your-app): Install a self-hosted Dyrected backend inside an existing Next.js or Nuxt app.
+- [Changelog](https://docs.dyrected.com/docs/start-here/changelog): Release notes and version history for the Dyrected platform.
+- [Hosting options](https://docs.dyrected.com/docs/start-here/hosting-options): Dyrected Cloud hosts everything for you. Self-hosting runs the same platform inside your own server.
+- [Installation](https://docs.dyrected.com/docs/start-here/installation): Install Dyrected into an existing Next.js, Nuxt, React, or Vue app with a single CLI command.
+- [Use Cases](https://docs.dyrected.com/docs/start-here/use-cases): The kinds of projects Dyrected fits well, and the ones it does not.
+- [What is Dyrected?](https://docs.dyrected.com/docs/start-here/what-is-dyrected): Dyrected is a code-first content platform for custom websites. Define your content in TypeScript and deploy it with one command.
+- [Troubleshooting](https://docs.dyrected.com/docs/troubleshooting/overview): Narrow a Dyrected problem down quickly by checking the right layer first: admin mounting, backend config, schema sync, auth, preview, uploads, or email.
+- [Upgrading from 2.26](https://docs.dyrected.com/docs/troubleshooting/upgrading-from-2-26): What changed in the security and correctness release after 2.26, who it affects, and the exact change to make if a page, a client, or a sign-in flow stopped working.
 
 ## Intent-to-pattern index
 
-- “archive content instead of deleting it” → [Archive records instead of deleting them](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/archive-instead-of-delete)
-- “hide old records from normal queries” → [Archive records instead of deleting them](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/archive-instead-of-delete)
-- “soft delete documents” → [Archive records instead of deleting them](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/archive-instead-of-delete)
-- “retire entries without removing them” → [Archive records instead of deleting them](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/archive-instead-of-delete)
-- “make the URL follow the title” → [Generate a slug from a title](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/auto-slug)
-- “automatically generate a slug” → [Generate a slug from a title](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/auto-slug)
-- “create friendly URLs from titles” → [Generate a slug from a title](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/auto-slug)
-- “keep a slug synchronized with a title” → [Generate a slug from a title](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/auto-slug)
-- “create a calendar view” → [Set up a Calendar schedule view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/calendar-schedule-view)
-- “display bookings on a calendar” → [Set up a Calendar schedule view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/calendar-schedule-view)
-- “schedule appointments on monthly/weekly view” → [Set up a Calendar schedule view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/calendar-schedule-view)
-- “map dateField to an event calendar” → [Set up a Calendar schedule view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/calendar-schedule-view)
-- “add categories to posts” → [Create a category taxonomy for content](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/category-taxonomy)
-- “model reusable taxonomy entries” → [Create a category taxonomy for content](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/category-taxonomy)
-- “tag content with multiple categories” → [Create a category taxonomy for content](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/category-taxonomy)
-- “build filtered content listings” → [Create a category taxonomy for content](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/category-taxonomy)
-- “convert chat to order” → [Chat-to-order AI proposals](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/chat-to-order-proposal)
-- “parse whatsapp conversation to quote” → [Chat-to-order AI proposals](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/chat-to-order-proposal)
-- “telegram bot order creation” → [Chat-to-order AI proposals](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/chat-to-order-proposal)
-- “automate deposit calculation from chat” → [Chat-to-order AI proposals](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/chat-to-order-proposal)
-- “calculate order totals from sibling inputs” → [Compute fields and calculate totals live](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/computed-fields-and-totals)
-- “compute remaining balances automatically” → [Compute fields and calculate totals live](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/computed-fields-and-totals)
-- “update field values live as an editor types” → [Compute fields and calculate totals live](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/computed-fields-and-totals)
-- “guarantee computed values in the database” → [Compute fields and calculate totals live](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/computed-fields-and-totals)
-- “show a field conditionally” → [Show an Admin field only when it is relevant](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/conditional-admin-field)
-- “hide irrelevant form fields” → [Show an Admin field only when it is relevant](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/conditional-admin-field)
-- “show discount only with a coupon” → [Show an Admin field only when it is relevant](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/conditional-admin-field)
-- “make the admin form react to another field” → [Show an Admin field only when it is relevant](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/conditional-admin-field)
-- “validate fields before saving” → [Validate related fields before saving](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/cross-field-validation)
-- “make sure an end date is after the start date” → [Validate related fields before saving](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/cross-field-validation)
-- “reject invalid form submissions” → [Validate related fields before saving](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/cross-field-validation)
-- “validate multiple fields together” → [Validate related fields before saving](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/cross-field-validation)
-- “add custom tool to ai assistant” → [Custom business logic AI tools](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-ai-tools)
-- “connect external api to ai” → [Custom business logic AI tools](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-ai-tools)
-- “custom server functions for ai” → [Custom business logic AI tools](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-ai-tools)
-- “zod schema ai tools” → [Custom business logic AI tools](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-ai-tools)
-- “build a custom field editor in my app” → [Build a field editor directly into a page](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-page-field-editor)
-- “edit a dyrected document inside a customer dashboard” → [Build a field editor directly into a page](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-page-field-editor)
-- “mount dyrected form state in a customer route” → [Build a field editor directly into a page](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-page-field-editor)
-- “edit nested customer complaint fields without the admin page” → [Build a field editor directly into a page](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-page-field-editor)
-- “build a media picker in my app” → [Build a media picker directly into a page](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-page-media-picker)
-- “add upload and media selection to a customer dashboard page” → [Build a media picker directly into a page](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-page-media-picker)
-- “let customers attach screenshots without using the admin modal” → [Build a media picker directly into a page](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-page-media-picker)
-- “create a complaint attachment picker” → [Build a media picker directly into a page](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-page-media-picker)
-- “build a theme aware shell around dyrected ui” → [Build a theme-aware shell around Dyrected UI](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-theme-shell)
-- “share dyrected theme state across a dashboard” → [Build a theme-aware shell around Dyrected UI](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-theme-shell)
-- “add a dyrected theme switcher to my app shell” → [Build a theme-aware shell around Dyrected UI](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-theme-shell)
-- “keep my product page and dyrected ui on the same theme” → [Build a theme-aware shell around Dyrected UI](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/custom-theme-shell)
-- “build reactive form transforms that survive Cloud schema sync” → [Calculate field values and format strings live](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/declarative-reactive-hooks)
-- “compute field values without writing raw JavaScript functions” → [Calculate field values and format strings live](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/declarative-reactive-hooks)
-- “calculate status-based pricing or conditional totals declaratively” → [Calculate field values and format strings live](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/declarative-reactive-hooks)
-- “format reference codes or IDs from sibling inputs in real-time” → [Calculate field values and format strings live](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/declarative-reactive-hooks)
-- “make one dropdown depend on another” → [Update a dropdown from another field](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/dependent-dropdown)
-- “show states based on the selected country” → [Update a dropdown from another field](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/dependent-dropdown)
-- “create a cascading dropdown” → [Update a dropdown from another field](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/dependent-dropdown)
-- “update select options while editing” → [Update a dropdown from another field](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/dependent-dropdown)
-- “store downloadable documents” → [Create a document download library](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/document-download-library)
-- “create a pdf library” → [Create a document download library](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/document-download-library)
-- “manage shared downloads” → [Create a document download library](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/document-download-library)
-- “add a documents upload collection” → [Create a document download library](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/document-download-library)
-- “add draft and publish states” → [Add draft, review, and publishing states](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/editorial-publishing-workflow)
-- “require review before publishing” → [Add draft, review, and publishing states](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/editorial-publishing-workflow)
-- “create an editorial workflow” → [Add draft, review, and publishing states](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/editorial-publishing-workflow)
-- “let editors submit content for approval” → [Add draft, review, and publishing states](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/editorial-publishing-workflow)
-- “create a kanban board view” → [Build a Kanban pipeline board](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/kanban-pipeline-view)
-- “group records into status columns” → [Build a Kanban pipeline board](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/kanban-pipeline-view)
-- “build an order fulfillment pipeline” → [Build a Kanban pipeline board](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/kanban-pipeline-view)
-- “drag cards to change document status” → [Build a Kanban pipeline board](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/kanban-pipeline-view)
-- “build a KYC review queue” → [Build a KYC review workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/kyc-review-workspace)
-- “add a compliance workspace to the admin sidebar” → [Build a KYC review workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/kyc-review-workspace)
-- “show a pending count badge in navigation” → [Build a KYC review workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/kyc-review-workspace)
-- “approve or reject records with one click” → [Build a KYC review workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/kyc-review-workspace)
-- “create editable navigation” → [Create a navigation global with nested links](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/navigation-global-links)
-- “store menu links in the cms” → [Create a navigation global with nested links](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/navigation-global-links)
-- “manage a navbar global” → [Create a navigation global with nested links](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/navigation-global-links)
-- “add nested navigation links” → [Create a navigation global with nested links](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/navigation-global-links)
-- “add summary cards above a table view” → [Add KPI metric cards above a view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/operational-metrics)
-- “calculate total revenue from quantity and unit price” → [Add KPI metric cards above a view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/operational-metrics)
-- “display door check-in attendance percentage” → [Add KPI metric cards above a view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/operational-metrics)
-- “track period-over-period trend deltas against previous intervals” → [Add KPI metric cards above a view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/operational-metrics)
-- “configure aggregate, trend, and subMetrics on a view” → [Add KPI metric cards above a view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/operational-metrics)
-- “create a filtered table view” → [Configure an operational table view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/operational-table-view)
-- “add a check-in button to table rows” → [Configure an operational table view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/operational-table-view)
-- “customize visible columns on an operational table” → [Configure an operational table view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/operational-table-view)
-- “define an operational view for staff” → [Configure an operational table view](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/operational-table-view)
-- “build an order fulfillment dashboard” → [Build an order fulfillment workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/order-fulfillment-workspace)
-- “combine kanban and table views in one workspace” → [Build an order fulfillment workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/order-fulfillment-workspace)
-- “show unpaid orders count in the sidebar” → [Build an order fulfillment workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/order-fulfillment-workspace)
-- “add revenue metrics to an operations workspace” → [Build an order fulfillment workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/order-fulfillment-workspace)
-- “let users edit their own records” → [Let owners edit records while admins manage everything](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/owner-or-admin-access)
-- “allow admins to manage every document” → [Let owners edit records while admins manage everything](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/owner-or-admin-access)
-- “combine ownership with admin overrides” → [Let owners edit records while admins manage everything](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/owner-or-admin-access)
-- “restrict records to owners unless admin” → [Let owners edit records while admins manage everything](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/owner-or-admin-access)
-- “users should only see their own records” → [Limit documents to their owner](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/owner-scoped-access)
-- “add row level access” → [Limit documents to their owner](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/owner-scoped-access)
-- “scope documents by owner” → [Limit documents to their owner](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/owner-scoped-access)
-- “prevent users reading another user's data” → [Limit documents to their owner](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/owner-scoped-access)
-- “build a page builder” → [Build flexible pages from reusable blocks](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/page-builder-blocks)
-- “let editors arrange page sections” → [Build flexible pages from reusable blocks](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/page-builder-blocks)
-- “create reusable content blocks” → [Build flexible pages from reusable blocks](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/page-builder-blocks)
-- “model flexible landing pages” → [Build flexible pages from reusable blocks](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/page-builder-blocks)
-- “preview draft content privately” → [Configure preview URLs with postMessage live preview](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/preview-url-token-mode)
-- “open live preview on the real route” → [Configure preview URLs with postMessage live preview](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/preview-url-token-mode)
-- “use postmessage preview” → [Configure preview URLs with postMessage live preview](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/preview-url-token-mode)
-- “configure preview urls for a collection” → [Configure preview URLs with postMessage live preview](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/preview-url-token-mode)
-- “connect posts to authors” → [Model a relationship and its reverse lookup](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/relationship-and-reverse-join)
-- “show every post written by a user” → [Model a relationship and its reverse lookup](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/relationship-and-reverse-join)
-- “create a reverse relationship” → [Model a relationship and its reverse lookup](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/relationship-and-reverse-join)
-- “model one-to-many content” → [Model a relationship and its reverse lookup](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/relationship-and-reverse-join)
-- “create responsive image sizes” → [Create a responsive image library](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/responsive-image-library)
-- “add generated media thumbnails” → [Create a responsive image library](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/responsive-image-library)
-- “build a reusable image library” → [Create a responsive image library](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/responsive-image-library)
-- “configure upload image presets” → [Create a responsive image library](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/responsive-image-library)
-- “only editors can update content” → [Restrict content operations by user role](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/role-based-access)
-- “restrict deletion to admins” → [Restrict content operations by user role](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/role-based-access)
-- “make content publicly readable” → [Restrict content operations by user role](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/role-based-access)
-- “add role based access” → [Restrict content operations by user role](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/role-based-access)
-- “rename a field safely” → [Rename a field without orphaning existing data](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/safe-field-rename)
-- “change a field name without losing data” → [Rename a field without orphaning existing data](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/safe-field-rename)
-- “migrate an existing schema” → [Rename a field without orphaning existing data](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/safe-field-rename)
-- “keep old documents working after a rename” → [Rename a field without orphaning existing data](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/safe-field-rename)
-- “group seo fields in the admin” → [Group SEO fields into an Admin tab](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/seo-tab-fields)
-- “move metadata into a separate tab” → [Group SEO fields into an Admin tab](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/seo-tab-fields)
-- “keep forms cleaner with tabs” → [Group SEO fields into an Admin tab](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/seo-tab-fields)
-- “add an seo tab to a collection” → [Group SEO fields into an Admin tab](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/seo-tab-fields)
-- “create site settings” → [Create a site settings global](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/site-settings-global)
-- “store one shared settings document” → [Create a site settings global](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/site-settings-global)
-- “make a singleton config record” → [Create a site settings global](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/site-settings-global)
-- “manage site-wide content in one place” → [Create a site settings global](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/site-settings-global)
-- “build a support ticket queue” → [Build a support desk workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/support-desk-workspace)
-- “add an urgent tickets view” → [Build a support desk workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/support-desk-workspace)
-- “resolve tickets with one click” → [Build a support desk workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/support-desk-workspace)
-- “show open ticket count in navigation” → [Build a support desk workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/support-desk-workspace)
-- “add multi-tenant access control” → [Scope content to the current workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/tenant-scoped-access)
-- “scope records to a workspace” → [Scope content to the current workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/tenant-scoped-access)
-- “keep organizations isolated” → [Scope content to the current workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/tenant-scoped-access)
-- “limit data by tenant” → [Scope content to the current workspace](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/tenant-scoped-access)
-- “let editors upload images” → [Create a media upload collection](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/upload-collection)
-- “create a media library” → [Create a media upload collection](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/upload-collection)
-- “store uploaded files” → [Create a media upload collection](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/upload-collection)
-- “add image uploads to my project” → [Create a media upload collection](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/upload-collection)
-- “replace the create form with my own component” → [Build a walk-in check-in form](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/walk-in-check-in-form)
-- “build a custom create screen for a collection” → [Build a walk-in check-in form](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/walk-in-check-in-form)
-- “check in a guest from a custom admin form” → [Build a walk-in check-in form](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/walk-in-check-in-form)
-- “save a record with values the editor does not type” → [Build a walk-in check-in form](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/walk-in-check-in-form)
-- “use built-in field inputs inside a custom form” → [Build a walk-in check-in form](https://docs.dyrected.com/docs/self-hosted/examples-and-recipes/library/walk-in-check-in-form)
+- “archive content instead of deleting it” → [Archive records instead of deleting them](https://docs.dyrected.com/docs/examples-and-recipes/library/archive-instead-of-delete)
+- “hide old records from normal queries” → [Archive records instead of deleting them](https://docs.dyrected.com/docs/examples-and-recipes/library/archive-instead-of-delete)
+- “soft delete documents” → [Archive records instead of deleting them](https://docs.dyrected.com/docs/examples-and-recipes/library/archive-instead-of-delete)
+- “retire entries without removing them” → [Archive records instead of deleting them](https://docs.dyrected.com/docs/examples-and-recipes/library/archive-instead-of-delete)
+- “make the URL follow the title” → [Generate a slug from a title](https://docs.dyrected.com/docs/examples-and-recipes/library/auto-slug)
+- “automatically generate a slug” → [Generate a slug from a title](https://docs.dyrected.com/docs/examples-and-recipes/library/auto-slug)
+- “create friendly URLs from titles” → [Generate a slug from a title](https://docs.dyrected.com/docs/examples-and-recipes/library/auto-slug)
+- “keep a slug synchronized with a title” → [Generate a slug from a title](https://docs.dyrected.com/docs/examples-and-recipes/library/auto-slug)
+- “create a calendar view” → [Set up a Calendar schedule view](https://docs.dyrected.com/docs/examples-and-recipes/library/calendar-schedule-view)
+- “display bookings on a calendar” → [Set up a Calendar schedule view](https://docs.dyrected.com/docs/examples-and-recipes/library/calendar-schedule-view)
+- “schedule appointments on monthly/weekly view” → [Set up a Calendar schedule view](https://docs.dyrected.com/docs/examples-and-recipes/library/calendar-schedule-view)
+- “map dateField to an event calendar” → [Set up a Calendar schedule view](https://docs.dyrected.com/docs/examples-and-recipes/library/calendar-schedule-view)
+- “add categories to posts” → [Create a category taxonomy for content](https://docs.dyrected.com/docs/examples-and-recipes/library/category-taxonomy)
+- “model reusable taxonomy entries” → [Create a category taxonomy for content](https://docs.dyrected.com/docs/examples-and-recipes/library/category-taxonomy)
+- “tag content with multiple categories” → [Create a category taxonomy for content](https://docs.dyrected.com/docs/examples-and-recipes/library/category-taxonomy)
+- “build filtered content listings” → [Create a category taxonomy for content](https://docs.dyrected.com/docs/examples-and-recipes/library/category-taxonomy)
+- “convert chat to order” → [Chat-to-order AI proposals](https://docs.dyrected.com/docs/examples-and-recipes/library/chat-to-order-proposal)
+- “parse whatsapp conversation to quote” → [Chat-to-order AI proposals](https://docs.dyrected.com/docs/examples-and-recipes/library/chat-to-order-proposal)
+- “telegram bot order creation” → [Chat-to-order AI proposals](https://docs.dyrected.com/docs/examples-and-recipes/library/chat-to-order-proposal)
+- “automate deposit calculation from chat” → [Chat-to-order AI proposals](https://docs.dyrected.com/docs/examples-and-recipes/library/chat-to-order-proposal)
+- “calculate order totals from sibling inputs” → [Compute fields and calculate totals live](https://docs.dyrected.com/docs/examples-and-recipes/library/computed-fields-and-totals)
+- “compute remaining balances automatically” → [Compute fields and calculate totals live](https://docs.dyrected.com/docs/examples-and-recipes/library/computed-fields-and-totals)
+- “update field values live as an editor types” → [Compute fields and calculate totals live](https://docs.dyrected.com/docs/examples-and-recipes/library/computed-fields-and-totals)
+- “guarantee computed values in the database” → [Compute fields and calculate totals live](https://docs.dyrected.com/docs/examples-and-recipes/library/computed-fields-and-totals)
+- “show a field conditionally” → [Show an Admin field only when it is relevant](https://docs.dyrected.com/docs/examples-and-recipes/library/conditional-admin-field)
+- “hide irrelevant form fields” → [Show an Admin field only when it is relevant](https://docs.dyrected.com/docs/examples-and-recipes/library/conditional-admin-field)
+- “show discount only with a coupon” → [Show an Admin field only when it is relevant](https://docs.dyrected.com/docs/examples-and-recipes/library/conditional-admin-field)
+- “make the admin form react to another field” → [Show an Admin field only when it is relevant](https://docs.dyrected.com/docs/examples-and-recipes/library/conditional-admin-field)
+- “validate fields before saving” → [Validate related fields before saving](https://docs.dyrected.com/docs/examples-and-recipes/library/cross-field-validation)
+- “make sure an end date is after the start date” → [Validate related fields before saving](https://docs.dyrected.com/docs/examples-and-recipes/library/cross-field-validation)
+- “reject invalid form submissions” → [Validate related fields before saving](https://docs.dyrected.com/docs/examples-and-recipes/library/cross-field-validation)
+- “validate multiple fields together” → [Validate related fields before saving](https://docs.dyrected.com/docs/examples-and-recipes/library/cross-field-validation)
+- “add custom tool to ai assistant” → [Custom business logic AI tools](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-ai-tools)
+- “connect external api to ai” → [Custom business logic AI tools](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-ai-tools)
+- “custom server functions for ai” → [Custom business logic AI tools](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-ai-tools)
+- “zod schema ai tools” → [Custom business logic AI tools](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-ai-tools)
+- “build a custom field editor in my app” → [Build a field editor directly into a page](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-page-field-editor)
+- “edit a dyrected document inside a customer dashboard” → [Build a field editor directly into a page](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-page-field-editor)
+- “mount dyrected form state in a customer route” → [Build a field editor directly into a page](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-page-field-editor)
+- “edit nested customer complaint fields without the admin page” → [Build a field editor directly into a page](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-page-field-editor)
+- “build a media picker in my app” → [Build a media picker directly into a page](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-page-media-picker)
+- “add upload and media selection to a customer dashboard page” → [Build a media picker directly into a page](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-page-media-picker)
+- “let customers attach screenshots without using the admin modal” → [Build a media picker directly into a page](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-page-media-picker)
+- “create a complaint attachment picker” → [Build a media picker directly into a page](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-page-media-picker)
+- “build a theme aware shell around dyrected ui” → [Build a theme-aware shell around Dyrected UI](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-theme-shell)
+- “share dyrected theme state across a dashboard” → [Build a theme-aware shell around Dyrected UI](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-theme-shell)
+- “add a dyrected theme switcher to my app shell” → [Build a theme-aware shell around Dyrected UI](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-theme-shell)
+- “keep my product page and dyrected ui on the same theme” → [Build a theme-aware shell around Dyrected UI](https://docs.dyrected.com/docs/examples-and-recipes/library/custom-theme-shell)
+- “build reactive form transforms that survive Cloud schema sync” → [Calculate field values and format strings live](https://docs.dyrected.com/docs/examples-and-recipes/library/declarative-reactive-hooks)
+- “compute field values without writing raw JavaScript functions” → [Calculate field values and format strings live](https://docs.dyrected.com/docs/examples-and-recipes/library/declarative-reactive-hooks)
+- “calculate status-based pricing or conditional totals declaratively” → [Calculate field values and format strings live](https://docs.dyrected.com/docs/examples-and-recipes/library/declarative-reactive-hooks)
+- “format reference codes or IDs from sibling inputs in real-time” → [Calculate field values and format strings live](https://docs.dyrected.com/docs/examples-and-recipes/library/declarative-reactive-hooks)
+- “make one dropdown depend on another” → [Update a dropdown from another field](https://docs.dyrected.com/docs/examples-and-recipes/library/dependent-dropdown)
+- “show states based on the selected country” → [Update a dropdown from another field](https://docs.dyrected.com/docs/examples-and-recipes/library/dependent-dropdown)
+- “create a cascading dropdown” → [Update a dropdown from another field](https://docs.dyrected.com/docs/examples-and-recipes/library/dependent-dropdown)
+- “update select options while editing” → [Update a dropdown from another field](https://docs.dyrected.com/docs/examples-and-recipes/library/dependent-dropdown)
+- “store downloadable documents” → [Create a document download library](https://docs.dyrected.com/docs/examples-and-recipes/library/document-download-library)
+- “create a pdf library” → [Create a document download library](https://docs.dyrected.com/docs/examples-and-recipes/library/document-download-library)
+- “manage shared downloads” → [Create a document download library](https://docs.dyrected.com/docs/examples-and-recipes/library/document-download-library)
+- “add a documents upload collection” → [Create a document download library](https://docs.dyrected.com/docs/examples-and-recipes/library/document-download-library)
+- “add draft and publish states” → [Add draft, review, and publishing states](https://docs.dyrected.com/docs/examples-and-recipes/library/editorial-publishing-workflow)
+- “require review before publishing” → [Add draft, review, and publishing states](https://docs.dyrected.com/docs/examples-and-recipes/library/editorial-publishing-workflow)
+- “create an editorial workflow” → [Add draft, review, and publishing states](https://docs.dyrected.com/docs/examples-and-recipes/library/editorial-publishing-workflow)
+- “let editors submit content for approval” → [Add draft, review, and publishing states](https://docs.dyrected.com/docs/examples-and-recipes/library/editorial-publishing-workflow)
+- “create a kanban board view” → [Build a Kanban pipeline board](https://docs.dyrected.com/docs/examples-and-recipes/library/kanban-pipeline-view)
+- “group records into status columns” → [Build a Kanban pipeline board](https://docs.dyrected.com/docs/examples-and-recipes/library/kanban-pipeline-view)
+- “build an order fulfillment pipeline” → [Build a Kanban pipeline board](https://docs.dyrected.com/docs/examples-and-recipes/library/kanban-pipeline-view)
+- “drag cards to change document status” → [Build a Kanban pipeline board](https://docs.dyrected.com/docs/examples-and-recipes/library/kanban-pipeline-view)
+- “build a KYC review queue” → [Build a KYC review workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/kyc-review-workspace)
+- “add a compliance workspace to the admin sidebar” → [Build a KYC review workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/kyc-review-workspace)
+- “show a pending count badge in navigation” → [Build a KYC review workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/kyc-review-workspace)
+- “approve or reject records with one click” → [Build a KYC review workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/kyc-review-workspace)
+- “create editable navigation” → [Create a navigation global with nested links](https://docs.dyrected.com/docs/examples-and-recipes/library/navigation-global-links)
+- “store menu links in the cms” → [Create a navigation global with nested links](https://docs.dyrected.com/docs/examples-and-recipes/library/navigation-global-links)
+- “manage a navbar global” → [Create a navigation global with nested links](https://docs.dyrected.com/docs/examples-and-recipes/library/navigation-global-links)
+- “add nested navigation links” → [Create a navigation global with nested links](https://docs.dyrected.com/docs/examples-and-recipes/library/navigation-global-links)
+- “add summary cards above a table view” → [Add KPI metric cards above a view](https://docs.dyrected.com/docs/examples-and-recipes/library/operational-metrics)
+- “calculate total revenue from quantity and unit price” → [Add KPI metric cards above a view](https://docs.dyrected.com/docs/examples-and-recipes/library/operational-metrics)
+- “display door check-in attendance percentage” → [Add KPI metric cards above a view](https://docs.dyrected.com/docs/examples-and-recipes/library/operational-metrics)
+- “track period-over-period trend deltas against previous intervals” → [Add KPI metric cards above a view](https://docs.dyrected.com/docs/examples-and-recipes/library/operational-metrics)
+- “configure aggregate, trend, and subMetrics on a view” → [Add KPI metric cards above a view](https://docs.dyrected.com/docs/examples-and-recipes/library/operational-metrics)
+- “create a filtered table view” → [Configure an operational table view](https://docs.dyrected.com/docs/examples-and-recipes/library/operational-table-view)
+- “add a check-in button to table rows” → [Configure an operational table view](https://docs.dyrected.com/docs/examples-and-recipes/library/operational-table-view)
+- “customize visible columns on an operational table” → [Configure an operational table view](https://docs.dyrected.com/docs/examples-and-recipes/library/operational-table-view)
+- “define an operational view for staff” → [Configure an operational table view](https://docs.dyrected.com/docs/examples-and-recipes/library/operational-table-view)
+- “build an order fulfillment dashboard” → [Build an order fulfillment workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/order-fulfillment-workspace)
+- “combine kanban and table views in one workspace” → [Build an order fulfillment workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/order-fulfillment-workspace)
+- “show unpaid orders count in the sidebar” → [Build an order fulfillment workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/order-fulfillment-workspace)
+- “add revenue metrics to an operations workspace” → [Build an order fulfillment workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/order-fulfillment-workspace)
+- “let users edit their own records” → [Let owners edit records while admins manage everything](https://docs.dyrected.com/docs/examples-and-recipes/library/owner-or-admin-access)
+- “allow admins to manage every document” → [Let owners edit records while admins manage everything](https://docs.dyrected.com/docs/examples-and-recipes/library/owner-or-admin-access)
+- “combine ownership with admin overrides” → [Let owners edit records while admins manage everything](https://docs.dyrected.com/docs/examples-and-recipes/library/owner-or-admin-access)
+- “restrict records to owners unless admin” → [Let owners edit records while admins manage everything](https://docs.dyrected.com/docs/examples-and-recipes/library/owner-or-admin-access)
+- “users should only see their own records” → [Limit documents to their owner](https://docs.dyrected.com/docs/examples-and-recipes/library/owner-scoped-access)
+- “add row level access” → [Limit documents to their owner](https://docs.dyrected.com/docs/examples-and-recipes/library/owner-scoped-access)
+- “scope documents by owner” → [Limit documents to their owner](https://docs.dyrected.com/docs/examples-and-recipes/library/owner-scoped-access)
+- “prevent users reading another user's data” → [Limit documents to their owner](https://docs.dyrected.com/docs/examples-and-recipes/library/owner-scoped-access)
+- “build a page builder” → [Build flexible pages from reusable blocks](https://docs.dyrected.com/docs/examples-and-recipes/library/page-builder-blocks)
+- “let editors arrange page sections” → [Build flexible pages from reusable blocks](https://docs.dyrected.com/docs/examples-and-recipes/library/page-builder-blocks)
+- “create reusable content blocks” → [Build flexible pages from reusable blocks](https://docs.dyrected.com/docs/examples-and-recipes/library/page-builder-blocks)
+- “model flexible landing pages” → [Build flexible pages from reusable blocks](https://docs.dyrected.com/docs/examples-and-recipes/library/page-builder-blocks)
+- “preview draft content privately” → [Configure preview URLs with postMessage live preview](https://docs.dyrected.com/docs/examples-and-recipes/library/preview-url-token-mode)
+- “open live preview on the real route” → [Configure preview URLs with postMessage live preview](https://docs.dyrected.com/docs/examples-and-recipes/library/preview-url-token-mode)
+- “use postmessage preview” → [Configure preview URLs with postMessage live preview](https://docs.dyrected.com/docs/examples-and-recipes/library/preview-url-token-mode)
+- “configure preview urls for a collection” → [Configure preview URLs with postMessage live preview](https://docs.dyrected.com/docs/examples-and-recipes/library/preview-url-token-mode)
+- “connect posts to authors” → [Model a relationship and its reverse lookup](https://docs.dyrected.com/docs/examples-and-recipes/library/relationship-and-reverse-join)
+- “show every post written by a user” → [Model a relationship and its reverse lookup](https://docs.dyrected.com/docs/examples-and-recipes/library/relationship-and-reverse-join)
+- “create a reverse relationship” → [Model a relationship and its reverse lookup](https://docs.dyrected.com/docs/examples-and-recipes/library/relationship-and-reverse-join)
+- “model one-to-many content” → [Model a relationship and its reverse lookup](https://docs.dyrected.com/docs/examples-and-recipes/library/relationship-and-reverse-join)
+- “create responsive image sizes” → [Create a responsive image library](https://docs.dyrected.com/docs/examples-and-recipes/library/responsive-image-library)
+- “add generated media thumbnails” → [Create a responsive image library](https://docs.dyrected.com/docs/examples-and-recipes/library/responsive-image-library)
+- “build a reusable image library” → [Create a responsive image library](https://docs.dyrected.com/docs/examples-and-recipes/library/responsive-image-library)
+- “configure upload image presets” → [Create a responsive image library](https://docs.dyrected.com/docs/examples-and-recipes/library/responsive-image-library)
+- “only editors can update content” → [Restrict content operations by user role](https://docs.dyrected.com/docs/examples-and-recipes/library/role-based-access)
+- “restrict deletion to admins” → [Restrict content operations by user role](https://docs.dyrected.com/docs/examples-and-recipes/library/role-based-access)
+- “make content publicly readable” → [Restrict content operations by user role](https://docs.dyrected.com/docs/examples-and-recipes/library/role-based-access)
+- “add role based access” → [Restrict content operations by user role](https://docs.dyrected.com/docs/examples-and-recipes/library/role-based-access)
+- “rename a field safely” → [Rename a field without orphaning existing data](https://docs.dyrected.com/docs/examples-and-recipes/library/safe-field-rename)
+- “change a field name without losing data” → [Rename a field without orphaning existing data](https://docs.dyrected.com/docs/examples-and-recipes/library/safe-field-rename)
+- “migrate an existing schema” → [Rename a field without orphaning existing data](https://docs.dyrected.com/docs/examples-and-recipes/library/safe-field-rename)
+- “keep old documents working after a rename” → [Rename a field without orphaning existing data](https://docs.dyrected.com/docs/examples-and-recipes/library/safe-field-rename)
+- “group seo fields in the admin” → [Group SEO fields into an Admin tab](https://docs.dyrected.com/docs/examples-and-recipes/library/seo-tab-fields)
+- “move metadata into a separate tab” → [Group SEO fields into an Admin tab](https://docs.dyrected.com/docs/examples-and-recipes/library/seo-tab-fields)
+- “keep forms cleaner with tabs” → [Group SEO fields into an Admin tab](https://docs.dyrected.com/docs/examples-and-recipes/library/seo-tab-fields)
+- “add an seo tab to a collection” → [Group SEO fields into an Admin tab](https://docs.dyrected.com/docs/examples-and-recipes/library/seo-tab-fields)
+- “create site settings” → [Create a site settings global](https://docs.dyrected.com/docs/examples-and-recipes/library/site-settings-global)
+- “store one shared settings document” → [Create a site settings global](https://docs.dyrected.com/docs/examples-and-recipes/library/site-settings-global)
+- “make a singleton config record” → [Create a site settings global](https://docs.dyrected.com/docs/examples-and-recipes/library/site-settings-global)
+- “manage site-wide content in one place” → [Create a site settings global](https://docs.dyrected.com/docs/examples-and-recipes/library/site-settings-global)
+- “build a support ticket queue” → [Build a support desk workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/support-desk-workspace)
+- “add an urgent tickets view” → [Build a support desk workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/support-desk-workspace)
+- “resolve tickets with one click” → [Build a support desk workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/support-desk-workspace)
+- “show open ticket count in navigation” → [Build a support desk workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/support-desk-workspace)
+- “add multi-tenant access control” → [Scope content to the current workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/tenant-scoped-access)
+- “scope records to a workspace” → [Scope content to the current workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/tenant-scoped-access)
+- “keep organizations isolated” → [Scope content to the current workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/tenant-scoped-access)
+- “limit data by tenant” → [Scope content to the current workspace](https://docs.dyrected.com/docs/examples-and-recipes/library/tenant-scoped-access)
+- “let editors upload images” → [Create a media upload collection](https://docs.dyrected.com/docs/examples-and-recipes/library/upload-collection)
+- “create a media library” → [Create a media upload collection](https://docs.dyrected.com/docs/examples-and-recipes/library/upload-collection)
+- “store uploaded files” → [Create a media upload collection](https://docs.dyrected.com/docs/examples-and-recipes/library/upload-collection)
+- “add image uploads to my project” → [Create a media upload collection](https://docs.dyrected.com/docs/examples-and-recipes/library/upload-collection)
+- “replace the create form with my own component” → [Build a walk-in check-in form](https://docs.dyrected.com/docs/examples-and-recipes/library/walk-in-check-in-form)
+- “build a custom create screen for a collection” → [Build a walk-in check-in form](https://docs.dyrected.com/docs/examples-and-recipes/library/walk-in-check-in-form)
+- “check in a guest from a custom admin form” → [Build a walk-in check-in form](https://docs.dyrected.com/docs/examples-and-recipes/library/walk-in-check-in-form)
+- “save a record with values the editor does not type” → [Build a walk-in check-in form](https://docs.dyrected.com/docs/examples-and-recipes/library/walk-in-check-in-form)
+- “use built-in field inputs inside a custom form” → [Build a walk-in check-in form](https://docs.dyrected.com/docs/examples-and-recipes/library/walk-in-check-in-form)

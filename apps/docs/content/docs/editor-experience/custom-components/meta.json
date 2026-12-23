@@ -1,6 +1,5 @@
 {
   "title": "Custom Components",
-  "runtimeDefault": "self-hosted",
   "pages": [
     "overview",
     "custom-pages",

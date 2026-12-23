@@ -310,7 +310,7 @@ Set `"replace"` only when an integration you can't change today depends on `PATC
 
 Global hooks run around reads and writes of the singleton. Since a global is never created or deleted, its lifecycle is smaller than a collection's: `beforeRead`, `afterRead`, `beforeChange`, and `afterChange`.
 
-The most common use is an `afterChange` hook that revalidates cached pages when settings change, as shown above. Errors in `after*` hooks are isolated, so a failed revalidation never turns a successful save into an error. See [Hooks](/docs/model-content/content-rules/hooks) for the full lifecycle.
+The most common use is an `afterChange` hook that revalidates cached pages when settings change, as shown above. Errors in `after*` hooks are isolated, so a failed revalidation never turns a successful save into an error. See [Hooks](/docs/deployment-and-operations/server-runtime/hooks/overview) for the full lifecycle.
 
 ### `admin`
 

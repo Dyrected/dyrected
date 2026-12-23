@@ -1114,7 +1114,7 @@ For every connected area, prove:
 - [Blocks](https://docs.dyrected.com/docs/model-content/fields/blocks)
 - [Admin](https://docs.dyrected.com/docs/editor-experience/overview)
 - [Preview](https://docs.dyrected.com/docs/editor-experience/preview)
-- [Hooks](https://docs.dyrected.com/docs/model-content/content-rules/hooks)
+- [Hooks](https://docs.dyrected.com/docs/deployment-and-operations/server-runtime/hooks/overview)
 - [Database adapters](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/overview)
 - [Storage adapters](https://docs.dyrected.com/docs/model-content/media/storage-adapters)
 - [SDK](https://docs.dyrected.com/docs/deliver-content/sdk-api/overview)

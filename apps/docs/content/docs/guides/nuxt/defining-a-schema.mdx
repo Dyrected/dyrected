@@ -132,11 +132,11 @@ Your schema should stay slightly behind the frontend's capabilities, not ahead o
 
 </Step>
 <Step>
-### Sync or restart after changing the schema
+### Deploy or restart after changing the schema
 
 After editing `dyrected.config.ts`, make sure the running app sees the new shape.
 
-- On the **Dyrected Cloud** path, run `npm run dyrected:sync-schema` again so Cloud receives the updated schema.
+- On the **Dyrected Cloud** path, run `npx dyrected deploy` again so Cloud receives the updated config.
 - On the **self-hosted** path, restart the dev server if the new config is not reflected immediately.
 
 This is the point where the schema stops being generic starter content and starts becoming your project's real contract.

@@ -1,0 +1,83 @@
+---
+title: Deployments and rollback
+description: Ship your config to Dyrected Cloud, understand why a deploy can be refused, and roll back to an earlier build.
+---
+
+A deployment is one build of your `dyrected.config.ts`: your content model, the functions inside it, and your custom admin components. This page shows how to ship one and how to go back.
+
+## Deploy
+
+From your project root:
+
+```bash
+npx dyrected deploy
+```
+
+The CLI reads `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_API_KEY` from `.env` and `.env.local`, builds your config into `.dyrected/bundles/`, checks it, uploads it and makes it live. A successful run prints a line like this:
+
+```text
+✔  Deployed <version> (<n> functions) to project <project-id>
+```
+
+The version comes from the contents of the build. Deploying the same build again makes that existing deployment live instead of creating a copy.
+
+| Flag | What it does |
+| --- | --- |
+| `-c, --config <path>` | Use a config file other than the detected one |
+| `--components <path>` | Point at your custom admin components |
+| `-o, --out <dir>` | Write the bundle somewhere other than `.dyrected/bundles` |
+| `--env-path <path>` | Load environment variables from another file |
+
+`deploy` does not regenerate your TypeScript types. Run `npx dyrected generate:types` after you change your content model.
+
+## Deploy from CI
+
+Set the three variables as CI secrets and run the same command after your tests:
+
+```yaml title=".github/workflows/deploy.yml"
+- run: npx dyrected deploy
+  env:
+    DYRECTED_URL: https://cloud.dyrected.com
+    DYRECTED_PROJECT_ID: ${{ secrets.DYRECTED_PROJECT_ID }}
+    DYRECTED_API_KEY: ${{ secrets.DYRECTED_API_KEY }}
+```
+
+## Check without deploying
+
+```bash
+npx dyrected bundle --check
+```
+
+This reports whether your config can run in Cloud, without writing or uploading anything. It is a good pull request check.
+
+## When a deploy is refused
+
+A refused deploy changes nothing: your current deployment stays live.
+
+The most common reason is code that Cloud cannot run. Functions run in an isolated JavaScript runtime, not in Node.js, so the build stops on:
+
+- Node modules such as `fs`, `net`, `http`, `child_process` or `worker_threads`
+- native add-ons
+- `process` APIs other than reading a literal name such as `process.env.PAYSTACK_SECRET_KEY`
+- `eval` or `new Function` in your own code
+- a server bundle larger than 5 MB
+
+To call another service, use `fetch`. To store a key, use [`dyrected secrets`](/docs/deployment-and-operations/cloud/secrets). See [Isolate runtime](/docs/deployment-and-operations/cloud/isolate-runtime) for what is available.
+
+A deploy can also be refused because a plugin installed from the dashboard does not work with your new config. Open the project's **Plugins** page, then upgrade, reconfigure or turn off that plugin and deploy again.
+
+<Callout type="info">
+Cloud supplies the database, file storage, email, image processing, logger and cache. Your settings for `db`, `storage`, `email`, `image`, `logger` and `cache` are left out of the bundle, so they have no effect in Cloud.
+</Callout>
+
+## Roll back
+
+1. Open your project in the dashboard and go to **Deployments**.
+2. Find the build you want. The page lists your 100 newest.
+3. Choose **Roll back** and confirm.
+
+The change takes effect within a few seconds. A rollback restores that build's content model, functions and admin components. It does **not** undo changes to your documents, and it does not restore old secret values.
+
+Plugins installed from the dashboard are applied on top of whichever build is live, so a rollback can be refused if an installed plugin does not fit the older build.
+
+There is no CLI command for rollback. To ship an older version from code, check out that commit and run `deploy`.

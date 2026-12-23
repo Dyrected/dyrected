@@ -1,8 +1,6 @@
 ---
 title: SEO and social metadata
 description: Give editors fields for search and social sharing, a live Google, X and LinkedIn preview as they type, and the helpers your site needs for page metadata, a sitemap and robots.txt.
-runtime: self-hosted
-runtimeNotes: The fields and the editor preview run in your own app. Your site builds metadata and the sitemap with the SDK, which works on any host. Installing the plugin from the Dyrected Cloud dashboard is not available yet.
 ---
 
 {/* NEEDS-HUMAN-VERIFY: drafted from the plugin source and its tests. The settings, structured data, sitemap and robots were run in the Next.js example against a real Postgres database, and the sitemap, `hreflang` lookup and settings are tested on SQLite, Postgres, MySQL and MongoDB. The editor preview has NOT been opened in a browser with settings saved, the languages feature has not been run in an example app, and the Nuxt example's page tags could NOT be checked: its pages fail locally with a "426 Upgrade Required" from the app's own server-side fetch, which is not caused by this plugin. */}
@@ -454,4 +452,3 @@ Import the metadata helpers from `@dyrected/plugin-seo/meta`. That entry has no 
 - **Sitemap indexes.** One sitemap file holds up to 50,000 addresses. Larger sites need several files and an index, which is not built yet.
 - **Redirects.** They need a plugin of their own.
 - **Other structured data types,** such as products, events and FAQs. Articles, pages, breadcrumbs, the organisation and the website are covered.
-- **Installing from the Cloud dashboard.**
