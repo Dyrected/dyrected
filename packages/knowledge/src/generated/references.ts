@@ -4417,7 +4417,7 @@ export const references: readonly ReferenceEntry[] = [
       },
       {
         "name": "findOne",
-        "signature": "findOne<T = UnknownRecord>(collection: string, id: string, args: { depth?: number; initialData?: T } = {}): Promise<T>",
+        "signature": "findOne<T = UnknownRecord>(collection: string, id: string, args: ReadArgs<T> = {}): Promise<T>",
         "description": ""
       },
       {
@@ -4462,7 +4462,7 @@ export const references: readonly ReferenceEntry[] = [
       },
       {
         "name": "getGlobal",
-        "signature": "getGlobal<T = UnknownRecord>(slug: string, args: { depth?: number; initialData?: T } = {}): Promise<T>",
+        "signature": "getGlobal<T = UnknownRecord>(slug: string, args: ReadArgs<T> = {}): Promise<T>",
         "description": ""
       },
       {
@@ -4813,6 +4813,32 @@ export const references: readonly ReferenceEntry[] = [
     "description": "The query-string parameter the Admin appends to a preview URL in\n`previewMode: \"token\"`. Read it on your frontend to decide whether to fetch\ndraft data instead of published content.",
     "signature": "export const PREVIEW_TOKEN_PARAM = \"dyPreview\";",
     "members": []
+  },
+  {
+    "id": "@dyrected/sdk:ReadArgs",
+    "name": "ReadArgs",
+    "kind": "interface",
+    "category": "sdk",
+    "sourcePackage": "@dyrected/sdk",
+    "description": "How a single document or global is read.",
+    "signature": "export interface ReadArgs<TDoc = UnknownRecord> {\n  /** How many levels of relationships to fill in. */\n  depth?: number;\n  /**\n   * Have the server replace `{{ globals.<slug>.<field> }}` placeholders with the\n   * current values of your globals. Globals you may not read render as empty, or\n   * as the placeholder's `default(...)`.\n   */\n  interpolate?: boolean;\n  /** Returned, and stored, when the document or global does not exist yet. */\n  initialData?: TDoc;\n}",
+    "members": [
+      {
+        "name": "depth",
+        "signature": "depth?: number",
+        "description": "How many levels of relationships to fill in."
+      },
+      {
+        "name": "interpolate",
+        "signature": "interpolate?: boolean",
+        "description": "Have the server replace `{{ globals.<slug>.<field> }}` placeholders with the\ncurrent values of your globals. Globals you may not read render as empty, or\nas the placeholder's `default(...)`."
+      },
+      {
+        "name": "initialData",
+        "signature": "initialData?: TDoc",
+        "description": "Returned, and stored, when the document or global does not exist yet."
+      }
+    ]
   },
   {
     "id": "@dyrected/sdk:Register",

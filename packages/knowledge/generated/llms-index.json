@@ -2044,6 +2044,12 @@
       "sourcePackage": "@dyrected/sdk"
     },
     {
+      "id": "@dyrected/sdk:ReadArgs",
+      "name": "ReadArgs",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
       "id": "@dyrected/sdk:Register",
       "name": "Register",
       "category": "sdk",
