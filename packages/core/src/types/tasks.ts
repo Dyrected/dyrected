@@ -1,5 +1,17 @@
 import type { DatabaseAdapter } from "./adapters.js";
 
+/**
+ * Declarative precondition checked cheaply by the scheduler (Cloud or self-hosted)
+ * before invoking a task handler or booting a sandbox isolate.
+ * When no matching document exists, the scheduled run is skipped with `reason: "idle"`.
+ */
+export interface TaskRunCondition {
+  /** Collection slug to probe. */
+  collection: string;
+  /** Optional query filter. When omitted, the task runs if the collection has at least one row. */
+  where?: Record<string, unknown>;
+}
+
 /** Minimal structural logger handed to task handlers (a pino logger satisfies it). */
 export interface TaskLogger {
   info(obj: unknown, msg?: string): void;
@@ -38,6 +50,11 @@ export interface TaskConfig {
    * and before its `signal` is aborted. Defaults to 300.
    */
   lockTimeout?: number;
+  /**
+   * Optional declarative precondition checked before running scheduled executions.
+   * Lets both self-hosted runners and Cloud skip idle runs before booting an isolate.
+   */
+  runWhen?: TaskRunCondition;
   /** The work to do. Throw to record the run as failed. */
   run: (context: TaskContext) => void | Promise<void>;
 }
@@ -48,7 +65,7 @@ export interface TaskRunResult {
   name: string;
   status: TaskRunStatus;
   /** Why a run was skipped. */
-  reason?: "locked" | "not-due";
+  reason?: "locked" | "not-due" | "idle";
   /** Failure message when `status` is `"failed"`. */
   error?: string;
   durationMs: number;

@@ -291,6 +291,18 @@ export function createTaskRunner(rawConfig: DyrectedConfig): TaskRunner {
     scheduledFor: Date | undefined,
   ): Promise<TaskRunResult> {
     const started = Date.now();
+    // For scheduled runs, check the declarative precondition before claiming the lock
+    // or invoking the handler so idle queue sweeps avoid unnecessary writes and work.
+    if (scheduledFor && task.runWhen) {
+      const probe = await db!.find({
+        collection: task.runWhen.collection,
+        where: task.runWhen.where,
+        limit: 1,
+      });
+      if (!probe.docs || probe.docs.length === 0) {
+        return { name: task.name, status: "skipped", reason: "idle", durationMs: Date.now() - started };
+      }
+    }
     const lockMs = (task.lockTimeout ?? DEFAULT_LOCK_TIMEOUT_SECONDS) * 1000;
     const token = `${instanceId}:${started}`;
 
