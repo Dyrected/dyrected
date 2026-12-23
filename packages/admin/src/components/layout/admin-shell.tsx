@@ -688,7 +688,6 @@ function SidebarInner({
   className?: string
 }) {
   const { client, user, navigation, badges, config } = useDyrected()
-  const activeSiteId = config?.siteId
   const { setupPageVisible } = useAdminFeatures()
   const [userNavPrefs] = usePreference("admin:navigation", DEFAULT_USER_NAV_PREFERENCES, { scope: "auto" })
   const [internalCustomizing, setInternalCustomizing] = useState(false)
@@ -757,7 +756,6 @@ function SidebarInner({
 
   const renderCollectionItem = (col: AdminSidebarCollection) => {
     const isReadOnly = col.access?.read && !col.access?.create && !col.access?.update && !col.access?.delete
-    const collectionScope = col.projectId ?? col.siteId
     const navLabel = (
       <div className="dy-flex dy-items-center dy-gap-1.5 dy-min-w-0">
         <span className="dy-truncate">{col.labels?.plural ?? col.label ?? col.slug}</span>
@@ -765,14 +763,6 @@ function SidebarInner({
           <div className="dy-flex dy-gap-1 dy-shrink-0">
             {col.auth && <Shield className="dy-h-4 dy-w-4 dy-text-primary/70" />}
             {col.shared && <Share2 className="dy-h-4 dy-w-4 dy-text-primary/70" />}
-            {collectionScope && !col.shared && collectionScope !== activeSiteId && (
-              <span
-                className="dy-max-w-20 dy-truncate dy-rounded dy-bg-muted dy-px-1.5 dy-text-[10px] dy-font-medium dy-leading-4 dy-text-muted-foreground"
-                title={`Only in the "${collectionScope}" project`}
-              >
-                {collectionScope}
-              </span>
-            )}
             {isReadOnly && <Lock className="dy-h-4 dy-w-4 dy-text-muted-foreground/40" />}
           </div>
         )}
