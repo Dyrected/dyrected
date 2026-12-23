@@ -1,9 +1,6 @@
 ---
 title: Build a field editor directly into a page
 description: Let a signed-in customer edit a complaint draft on their dashboard without rebuilding document state or nested field paths.
-runtime: variant
-runtimeGroup: recipe-custom-page-field-editor
-runtimeNotes: Generated recipe page; runtime metadata is sourced from @dyrected/knowledge recipe metadata.
 ---
 
 {/* GENERATED:RECIPE:START */}
@@ -24,7 +21,7 @@ Let a signed-in customer edit a complaint draft on their dashboard without rebui
 
 ## Decisions and cautions
 
-Use this recipe only when its runtime matches the project you are documenting or building. Cloud recipes must stay inside the managed content backend boundary. Self-hosted recipes may use the server runtime, database, hooks, and infrastructure you control.
+Replace the example collection and field names with your own, and check any access rules against who should really read and write. If you deploy to Dyrected Cloud, run `npx dyrected bundle --check` first. It reports anything Cloud cannot run.
 
 ## Complete recipe
 

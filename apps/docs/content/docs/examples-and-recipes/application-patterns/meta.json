@@ -1,6 +1,5 @@
 {
   "title": "Application Patterns",
-  "runtimeDefault": "shared",
   "pages": [
     "overview",
     "content-modeling",

@@ -30,7 +30,7 @@ If you are installing Dyrected manually instead, start with
 
 ## Before you begin
 
-For Dyrected Cloud, create the project and keep its Project ID, Project API key (may still be labeled Site ID and Site API key in the Cloud dashboard), and Base
+For Dyrected Cloud, create the project and keep its Project ID, Publishable key, and Base
 URL ready. The prompt waits until the content plan is approved before asking
 for them.
 
@@ -230,8 +230,8 @@ Initial content should be safe to run more than once:
 - do not create duplicate entries
 - do not fabricate media records
 
-The agent generates types and validates the local schema before running schema
-synchronization. Read [CLI and schema synchronization](/docs/reference/cli)
+The agent generates types and validates the local schema before deploying it.
+Read the [CLI reference](/docs/reference/cli)
 and [Database migrations](/docs/deployment-and-operations/infrastructure/database/migrations) for the current
 commands and deployment differences.
 
@@ -275,7 +275,7 @@ The integration is complete only when all applicable checks pass:
    unchanged.
 7. Generated types, schema validation, lint, type checking, tests, and the
    production build pass.
-8. Schema synchronization runs only after local validation succeeds.
+8. A Cloud deploy runs only after local validation succeeds.
 9. No private credential or non-serializable value reaches browser data.
 
 If a command cannot run because of the local environment, the agent should
@@ -289,7 +289,7 @@ The prompt tells the agent to start with the
 current task page:
 
 - [Installation](/docs/start-here/installation)
-- [CLI and schema synchronization](/docs/reference/cli)
+- [CLI reference](/docs/reference/cli)
 - [Configuration](/docs/model-content/configuration/overview)
 - [Collections](/docs/model-content/configuration/collections)
 - [Globals](/docs/model-content/configuration/globals)

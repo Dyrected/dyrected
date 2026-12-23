@@ -2,6 +2,7 @@ import type { Command } from "commander";
 import chalk from "chalk";
 import path from "path";
 import { loadCommandEnv } from "../utils/env.js";
+import { commandKeyFromEnv } from "../utils/cloud-client.js";
 import { resolveAppSrcDir } from "../utils/detect.js";
 import { runGenerateTypes } from "../utils/type-generator.js";
 import { deployProject, reportDeployError, skipPreviewBuild } from "./deploy.js";
@@ -15,7 +16,7 @@ export function registerSyncSchema(program: Command) {
   program
     .command("sync:schema")
     .description("Deprecated: use `dyrected deploy`")
-    .option("-k, --api-key <key>", "Your Dyrected API Key")
+    .option("-k, --api-key <key>", "A project secret key (default: DYRECTED_SECRET_KEY)")
     .option("--project-id <id>", "Your Dyrected Project ID")
     .option("-s, --site-id <id>", "Alias for --project-id")
     .option("-u, --url <url>", "Cloud API URL (defaults to $DYRECTED_URL, then Dyrected Cloud)")
@@ -28,7 +29,7 @@ export function registerSyncSchema(program: Command) {
       if (skipPreviewBuild(options)) return;
       try {
         await loadCommandEnv({ cwd: process.cwd(), envPath: options.envPath });
-        const apiKey = options.apiKey || process.env.DYRECTED_API_KEY;
+        const apiKey = options.apiKey || commandKeyFromEnv();
         const siteId =
           options.projectId || options.siteId || process.env.DYRECTED_PROJECT_ID || process.env.DYRECTED_SITE_ID;
         // Self-hosted and preview builds run this too, and have nothing to deploy to.

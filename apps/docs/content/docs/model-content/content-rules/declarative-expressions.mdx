@@ -1,11 +1,11 @@
 ---
 title: Declarative Expressions & Conditions
-description: Learn how to write type-safe, Cloud-safe expressions for field visibility, live preview URLs, access control rules, and reactive form hooks using the expr expression builder.
+description: Learn how to write type-safe, portable expressions for field visibility, live preview URLs, access control rules, and reactive form hooks using the expr expression builder.
 ---
 
 When configuring field visibility, live preview routing, access control policies, or reactive form transforms in Dyrected, you can write **declarative expressions**.
 
-Dyrected provides the type-safe `expr` expression builder (`@dyrected/sdk` or `@dyrected/core`) as the recommended standard for constructing these expressions. Because `expr` compiles to pure serializable [JEXL](https://github.com/TomFrost/Jexl) strings, your logic remains 100% portable: it survives `npx dyrected sync:schema` and runs identically across self-hosted servers, headless API runtimes, and Dyrected Cloud.
+Dyrected provides the type-safe `expr` expression builder (`@dyrected/sdk` or `@dyrected/core`) as the recommended standard for constructing these expressions. Because `expr` compiles to pure serializable [JEXL](https://github.com/TomFrost/Jexl) strings, your logic remains 100% portable: it ships with `npx dyrected deploy` and runs identically across self-hosted servers, headless API runtimes, and Dyrected Cloud.
 
 By the end of this guide, you will understand how to build reactive conditions with `expr`, how to configure preview URLs and access rules, and how expressions work under the hood.
 
@@ -254,8 +254,6 @@ export const Posts = defineCollection({
 ## Under the Hood: JEXL Specification & Raw Strings
 
 The `expr` expression builder produces serializable [JEXL (Javascript Expression Language)](https://github.com/TomFrost/Jexl) strings. 
-
-Because expressions run inside a sandboxed JEXL runtime rather than `eval()`, they cannot execute arbitrary Node.js code or perform unauthorized network requests. 
 
 Because expressions run inside a sandboxed JEXL runtime rather than `eval()`, they cannot execute arbitrary Node.js code or perform unauthorized network requests.
 

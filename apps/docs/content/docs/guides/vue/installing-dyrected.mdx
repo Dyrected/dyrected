@@ -18,10 +18,10 @@ Make sure all three of these are true before you run anything:
 Before you run the CLI, open your project in [app.dyrected.com](https://app.dyrected.com/) and keep these three values nearby:
 
 - `Project ID`
-- `Project API key`
+- `Publishable key`
 - `Base URL`
 
-(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+(In the Cloud dashboard, the Project ID may still be labeled `Site ID`.)
 
 ## What this install path does
 
@@ -79,6 +79,7 @@ The SPA scaffold writes these variables into `.env.example`:
 
 - `DYRECTED_URL`
 - `DYRECTED_API_KEY`
+- `DYRECTED_SECRET_KEY` (a [secret key](/docs/deployment-and-operations/cloud/api-keys), for `deploy`)
 - `DYRECTED_PROJECT_ID`
 - `VITE_DYRECTED_URL`
 - `VITE_DYRECTED_API_KEY`
@@ -86,21 +87,23 @@ The SPA scaffold writes these variables into `.env.example`:
 
 Copy the real values from your [Cloud project](https://app.dyrected.com) into `.env`. (The older `DYRECTED_SITE_ID` and `VITE_DYRECTED_SITE_ID` names are still accepted as aliases.)
 
-The `DYRECTED_*` values are what the sync script uses. The `VITE_DYRECTED_*` values are what the embedded admin uses in the browser.
+The `DYRECTED_*` values are what `deploy` uses. The `VITE_DYRECTED_*` values are what the embedded admin uses in the browser.
 
 </Step>
 <Step>
-### Run the sync script
+### Deploy your config
 
-After the install, run:
+Send your content model to Cloud:
 
 ```bash
-npm run dyrected:sync-schema
+npx dyrected deploy
 ```
 
-The CLI adds this script to `package.json` during setup.
+Your schema is written in this repo, and this is how Cloud learns about your collections, globals, functions and admin settings. Run it again after every change.
 
-That script pushes the schema from your local `dyrected.config.ts` to Dyrected Cloud so the hosted backend knows about your collections, globals, and admin settings.
+<Callout type="info">
+`init` also sets your production build to deploy. Add `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` to your hosting provider. See [Deploy on every build](/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
+</Callout>
 
 </Step>
 <Step>
@@ -160,7 +163,7 @@ If something goes wrong, check these first:
 
 - if `/admin` does not load, confirm the route points at the generated admin view
 - if the admin cannot connect, re-check `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, and `VITE_DYRECTED_PROJECT_ID`
-- if schema changes are not showing up in Cloud, run `npm run dyrected:sync-schema`
+- if schema changes are not showing up in Cloud, run `npx dyrected deploy` and read its output
 - if the admin page fails to mount, confirm `react-router-dom` and `@tanstack/react-query` are installed
 
 For the full troubleshooting guide, see [Troubleshooting](/docs/troubleshooting/overview).

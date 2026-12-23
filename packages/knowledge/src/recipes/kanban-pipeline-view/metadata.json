@@ -5,8 +5,6 @@
   "problem": "Fulfillment teams need to see orders progress across stages (Requested → Paid → Collected) and drag cards between columns to update status.",
   "summary": "Configure a Kanban operational view using defineView with layout: 'kanban', groupBy: 'statusField', and quick status actions.",
   "category": "admin-experience",
-  "runtime": "cloud",
-  "runtimeNotes": "Cloud-safe drag-and-drop Kanban board with declarative field updates.",
   "intents": [
     "create a kanban board view",
     "group records into status columns",

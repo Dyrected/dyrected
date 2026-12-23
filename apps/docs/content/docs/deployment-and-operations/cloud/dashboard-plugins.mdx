@@ -1,0 +1,56 @@
+---
+title: Dashboard plugins and composition
+description: Install plugins from the Cloud dashboard, understand how they combine with your deployed config, and move them into code.
+---
+
+In Cloud you can add a plugin from the dashboard without changing your code. Cloud applies it on top of your deployed config. This page explains how the two fit together.
+
+For plugins you declare in `dyrected.config.ts`, see [Plugins](/docs/deployment-and-operations/plugins-and-extensions/overview).
+
+## Install a plugin
+
+Deploy your project at least once first, because plugins are applied on top of a deployed config.
+
+1. Open your project and go to **Plugins**.
+2. Choose a plugin and fill in its options. Options that hold keys take a [secret](/docs/deployment-and-operations/cloud/secrets) name.
+3. Read the permissions it asks for, then accept them.
+
+Only reviewed plugins can be installed from the dashboard, and paid plugins need an entitlement.
+
+## Permissions
+
+| Permission | What it allows |
+| --- | --- |
+| `collections.read`, `collections.write` | Reading or changing the listed collections. A plugin can always use its own. |
+| `secrets` | Reading the listed secrets |
+| `egress` | Calling the listed hosts |
+| `endpoints` | Receiving web requests |
+| `adminNetwork` | Network calls from the plugin's admin screens |
+
+An upgrade asks you to accept again only when it wants more than before. Your own code is not limited by this list; it can do anything the [isolate runtime](/docs/deployment-and-operations/cloud/isolate-runtime) allows.
+
+## How composition works
+
+The config your project runs is your **live deployment plus your enabled plugins**, applied in the order you enabled them.
+
+- A deploy never overwrites your dashboard plugins. They are applied again to the new build.
+- If a plugin does not work with a new build, the deploy is refused and your current version stays live.
+- A plugin declared in your code shows as **In code**. The same plugin cannot be both declared in code and installed from the dashboard.
+
+## Change or remove a plugin
+
+- **Upgrade** moves to a newer version.
+- **Revert** goes back to the previous version or options.
+- **Turn off** stops applying the plugin. You can turn it on again.
+- **Remove** uninstalls it and keeps its collections and data. It also **deletes the secrets its options referred to**. To erase the data as well, use **Delete data** under **Data left behind** and type the name to confirm. That cannot be undone.
+
+## Move a plugin into code
+
+Choose **Move to code** to get the imports, the `plugins` entry, the packages to install and the names of the environment variables it uses. Then:
+
+1. Install the packages and paste the code into `dyrected.config.ts`.
+2. Remove the plugin from the dashboard.
+3. Run `npx dyrected deploy`.
+4. Set its secrets again with `npx dyrected secrets set`, because removing the plugin deleted them.
+
+The plugin is off between steps 2 and 3, so do them together.

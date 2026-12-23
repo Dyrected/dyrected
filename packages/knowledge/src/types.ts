@@ -15,10 +15,6 @@ export interface Recipe {
   problem: string;
   summary: string;
   category: RecipeCategory;
-  /** Runtime where this recipe is valid. */
-  runtime: DocsRuntime;
-  /** Machine-readable migration note for runtime-aware docs tooling. */
-  runtimeNotes?: string;
   /** Plain-language requests that should resolve to this recipe. */
   intents: string[];
   /** Dyrected APIs and concepts demonstrated by the recipe. */
@@ -98,26 +94,4 @@ export interface ExampleInventoryEntry {
     | "command"
     | "illustrative";
   validation: string;
-}
-
-export type DocsRuntime = "shared" | "cloud" | "self-hosted" | "variant";
-
-export type DocsRuntimePolicy = "inherit" | "explicit-per-page";
-
-export type DocsRuntimeManifestStatus = "classified" | "legacy-unclassified";
-
-export interface DocsRuntimeManifestEntry {
-  id: string;
-  relativePath: string;
-  title: string;
-  description: string;
-  runtime: DocsRuntime;
-  runtimeGroup: string;
-  runtimeNotes: string;
-  sectionPath: string;
-  sourceFile: string;
-  urlCurrent: string;
-  urlCloud: string;
-  urlSelfHosted: string;
-  status: DocsRuntimeManifestStatus;
 }

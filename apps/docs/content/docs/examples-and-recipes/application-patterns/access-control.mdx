@@ -1,30 +1,15 @@
 ---
 title: Access Control
 description: Application patterns for row-level access, role-based permissions, and deciding who can operate on which content.
-runtime: variant
-runtimeGroup: application-patterns-access-control
-runtimeNotes: Cloud access patterns should use Jexl strings, serializable policies, and Cloud workspace identity; self-hosted patterns may use function access, hooks, and application-user auth.
 ---
 
 Use these patterns when your main concern is who should be allowed to read, create, update, or delete content. They help you move from broad permissions toward rules that match how real teams and users work.
 
-<CloudOnly>
+These patterns use access rules, hooks and named policies, which run in Cloud and self-hosted projects. The named policies used below are [built into Cloud](/docs/model-content/content-rules/access-control/named-policies); if you self-host, define them yourself.
 
-In Cloud, keep access rules serializable. Use Jexl strings, boolean rules, and named policies that can sync to the hosted content backend. If a recipe stamps ownership with a function hook or depends on app-user accounts, treat that exact implementation as self-hosted and adapt the Cloud version to the Cloud-safe access-control pages.
+## Access rules at a glance
 
-</CloudOnly>
-
-<SelfHostedOnly>
-
-In self-hosted Dyrected, these patterns can use the full application runtime: collection auth, function access rules, function hooks, local policies, and tenant logic that belongs inside your server boundary.
-
-</SelfHostedOnly>
-
-<CloudOnly>
-
-## Cloud-safe access patterns
-
-Use these patterns when Dyrected Cloud owns the content backend and your application still owns product-specific customer behavior.
+Use these for the content Dyrected manages. Your application still owns product-specific customer behavior.
 
 ### Publish public content, keep drafts private
 
@@ -36,7 +21,7 @@ access: {
 }
 ```
 
-This is the safest Cloud default for blogs, guides, marketing pages, catalogs, and documentation content.
+This is a good default for blogs, guides, marketing pages, catalogs, and documentation content.
 
 ### Let editors write content
 
@@ -69,7 +54,7 @@ access: {
 }
 ```
 
-For the difference between creator, owner, and self rules, see [Dyrected Cloud access control](/docs/model-content/content-rules/access-control/cloud#createdbycurrentuser-vs-isowner).
+For the difference between creator, owner, and self rules, see [Named access policies](/docs/model-content/content-rules/access-control/named-policies#createdbycurrentuser-vs-isowner).
 
 ### Scope records to a workspace
 
@@ -82,17 +67,13 @@ access: {
 }
 ```
 
-Keep checkout, billing, customer accounts, and product-specific authorization in your application backend. Cloud access rules should protect the content data Dyrected manages.
+Keep checkout, billing, customer accounts, and product-specific authorization in your application backend. Access rules should protect the content data Dyrected manages.
 
 Read the full docs:
 
-- [Dyrected Cloud access control](/docs/model-content/content-rules/access-control/cloud)
+- [Named access policies](/docs/model-content/content-rules/access-control/named-policies)
 - [Collection access control](/docs/model-content/content-rules/access-control/collections)
 - [Field access control](/docs/model-content/content-rules/access-control/fields)
-
-</CloudOnly>
-
-<SelfHostedOnly>
 
 ## Limit documents to their owner
 
@@ -153,5 +134,3 @@ Read the full docs:
 
 - [Collection access control](/docs/model-content/content-rules/access-control/collections)
 - [Authentication overview](/docs/editor-experience/editor-accounts)
-
-</SelfHostedOnly>

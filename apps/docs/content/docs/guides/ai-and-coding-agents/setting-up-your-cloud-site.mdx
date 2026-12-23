@@ -1,9 +1,6 @@
 ---
 title: Setting Up Your Cloud Project
 description: Create a Dyrected Cloud project, collect the right credentials, and choose the right editor entry point before you connect an AI-built site.
-runtime: cloud
-runtimeGroup: cloud-site-setup-ai-builders
-runtimeNotes: Cloud-only preflight for AI-builder projects that connect to Dyrected Cloud as the managed content backend.
 ---
 
 Use this page when you want Dyrected Cloud to handle the backend for a site you already built with a coding agent or AI app builder. By the end, you should have one Dyrected Cloud project, the three values your integration needs, and a clear decision about whether editors will use the hosted admin or your own `/admin` route.
@@ -48,10 +45,10 @@ Screenshot placeholder: Dyrected Cloud setup screen showing the prompt entry poi
 Every Cloud-backed setup depends on the same three values:
 
 - `Project ID`
-- `Project API key`
+- `Publishable key`
 - `Base URL`
 
-(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+(In the Cloud dashboard, the Project ID may still be labeled `Site ID`.)
 
 These values identify the Cloud project and tell the app where to send content requests.
 
@@ -60,7 +57,7 @@ Create and manage the project in `app.dyrected.com`. That hosted dashboard is th
 The easiest path is to copy the setup prompt from Dyrected and let it ask for these values at the right stage. If you are connecting things manually, keep them nearby before you continue.
 
 <Note>
-Screenshot placeholder: project settings area showing where `Project ID`, `Project API key`, and `Base URL` are surfaced.
+Screenshot placeholder: project settings area showing where `Project ID`, `Publishable key`, and `Base URL` are surfaced.
 </Note>
 
 ## What gets written to environment variables
@@ -116,7 +113,7 @@ For AI-built websites, the recommended order is:
 2. Copy the Dyrected setup prompt.
 3. Paste it into the same AI builder that owns the website code.
 4. Review the editable-content checklist it sends back.
-5. Give it the `Project ID`, `Project API key`, and `Base URL` when it asks.
+5. Give it the `Project ID`, `Publishable key`, and `Base URL` when it asks.
 6. Test one real content change before inviting editors.
 
 That flow is explained in [Using the Dyrected prompt](/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).
@@ -127,7 +124,7 @@ You are ready to move on when:
 
 - the project exists in Dyrected Cloud
 - you know whether the admin will be hosted or embedded
-- you have the `Project ID`, `Project API key`, and `Base URL`
+- you have the `Project ID`, `Publishable key`, and `Base URL`
 - the website project is open in the tool that will make the integration changes
 
 If those four things are true, continue to [Using the Dyrected prompt](/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).

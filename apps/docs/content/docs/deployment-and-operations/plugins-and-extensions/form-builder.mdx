@@ -1,8 +1,6 @@
 ---
 title: Form Builder
 description: Build forms visually in the Dyrected admin, render them on your site with React or Vue, and keep every submission with spam protection, file uploads, CSV export, and notifications support.
-runtime: self-hosted
-runtimeNotes: The form builder runs inside your own Dyrected app and signs public submissions through a route on your Next.js or Nuxt server. Installing the plugin from the Dyrected Cloud dashboard is not available yet.
 ---
 
 {/* NEEDS-HUMAN-VERIFY: drafted from the @dyrected/plugin-form-builder source and automated tests. Proxy submission (JSON and multipart), media file uploads, rate limits, honeypot, captcha verification interface, notifications plugin integration, React and Vue FormBlock components, and CSV formula escaping were verified via automated tests. Visual browser inspection of the drag-and-drop admin UI and live third-party Turnstile, reCAPTCHA, and hCaptcha widgets have NOT been manually tested yet. */}
@@ -14,6 +12,8 @@ A visitor's browser never sends data straight to Dyrected's webhook endpoint. In
 ## Before you start
 
 - A self-hosted Dyrected project running `@dyrected/core` 2.32 or later.
+
+{/* NEEDS-HUMAN-VERIFY: whether this plugin is supported in Cloud. If it is, drop the self-hosted requirement. */}
 - A shared secret environment variable called `FORM_BUILDER_SECRET` set to the same random string on both your Dyrected app and your website server.
 - An upload collection (default `media`) if your forms will accept file uploads.
 

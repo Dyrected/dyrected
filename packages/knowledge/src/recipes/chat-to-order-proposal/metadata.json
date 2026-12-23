@@ -5,8 +5,6 @@
   "problem": "Customer orders arrive inside unstructured chat transcripts and require manual data entry and price calculation.",
   "summary": "Instruct Dyrected AI to extract customer details, query live pricing rules, calculate deposits, and generate an order proposal for approval.",
   "category": "integrations",
-  "runtime": "self-hosted",
-  "runtimeNotes": "Uses Dyrected AI system prompts and collection tools.",
   "intents": [
     "convert chat to order",
     "parse whatsapp conversation to quote",

@@ -26,7 +26,7 @@ JavaScript numbers are floating point, so `52.5 * 1000` comes out as `52500.0000
 
 When a document is created or updated through the API, every money field must be a safe integer. An integer string such as `"5250000"` is converted to a number. Anything else, like `52.5` or `"abc"`, is rejected with a `400` that names the field.
 
-This check covers top-level money fields on collections (including ones inside a `row`). It doesn't cover money fields nested inside `object`, `array` or `blocks` fields, or on globals, so validate those in a [hook](/docs/model-content/content-rules/hooks) if you use them there.
+This check covers top-level money fields on collections (including ones inside a `row`). It doesn't cover money fields nested inside `object`, `array` or `blocks` fields, or on globals, so validate those in a [hook](/docs/deployment-and-operations/server-runtime/hooks/overview) if you use them there.
 
 ## Choosing the currency
 

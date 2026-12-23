@@ -1,8 +1,12 @@
 {
   "title": "Cloud",
-  "runtimeDefault": "cloud",
   "pages": [
     "overview",
+    "api-keys",
+    "deployments",
+    "secrets",
+    "dashboard-plugins",
+    "isolate-runtime",
     "custom-components"
   ]
 }

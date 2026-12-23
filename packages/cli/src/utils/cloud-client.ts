@@ -8,6 +8,7 @@ export interface CloudTarget {
 }
 
 export interface CloudTargetOptions {
+  /** A project secret key. Read from `DYRECTED_SECRET_KEY` when omitted. */
   apiKey?: string;
   projectId?: string;
   siteId?: string;
@@ -20,10 +21,20 @@ const URL_ENV_VARS = ["DYRECTED_URL", "NEXT_PUBLIC_DYRECTED_URL", "NUXT_PUBLIC_D
 
 const DEFAULT_CLOUD_URL = "https://cloud.dyrected.com";
 
+/**
+ * The key commands use to change a project: the secret key. `DYRECTED_API_KEY` is still read, for self-hosted servers
+ * and for CI jobs that hold the secret key under that name.
+ */
+export const commandKeyFromEnv = () => process.env.DYRECTED_SECRET_KEY || process.env.DYRECTED_API_KEY;
+
+/** Set by Dyrected Cloud on a request made with a rotated key that is about to stop working. */
+const KEY_EXPIRY_HEADER = "Dyrected-Key-Expires";
+let warnedAboutExpiry = false;
+
 export async function resolveCloudTarget(options: CloudTargetOptions, cwd = process.cwd()): Promise<CloudTarget> {
   await loadCommandEnv({ cwd, envPath: options.envPath });
 
-  const apiKey = options.apiKey || process.env.DYRECTED_API_KEY;
+  const apiKey = options.apiKey || commandKeyFromEnv();
   const siteId =
     options.projectId ||
     options.siteId ||
@@ -31,7 +42,7 @@ export async function resolveCloudTarget(options: CloudTargetOptions, cwd = proc
     process.env.DYRECTED_SITE_ID;
   if (!apiKey || !siteId) {
     throw new Error(
-      "Set DYRECTED_API_KEY and DYRECTED_PROJECT_ID (or pass --api-key and --project-id; legacy DYRECTED_SITE_ID and --site-id are also accepted) to talk to Dyrected Cloud.",
+      "Set DYRECTED_SECRET_KEY and DYRECTED_PROJECT_ID (or pass --api-key and --project-id; legacy DYRECTED_SITE_ID and --site-id are also accepted) to talk to Dyrected Cloud.",
     );
   }
 
@@ -80,6 +91,12 @@ export async function cloudRequest<T = any>(
   let response = await fetchImpl(`${target.apiUrl}/cloud/workspaces/projects/${target.siteId}${path}`, requestInit);
   if (response.status === 404) {
     response = await fetchImpl(`${target.apiUrl}/cloud/workspaces/sites/${target.siteId}${path}`, requestInit);
+  }
+
+  const expires = response.headers?.get(KEY_EXPIRY_HEADER);
+  if (expires && !warnedAboutExpiry) {
+    warnedAboutExpiry = true;
+    console.warn(`This key was rotated and stops working at ${expires}. Update DYRECTED_SECRET_KEY to the new key.`);
   }
 
   const body = await response.json().catch(() => ({}));

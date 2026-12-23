@@ -1,6 +1,5 @@
 {
   "title": "Content REST API",
-  "runtimeDefault": "shared",
   "pages": [
     "overview",
     "ai-endpoints"

@@ -1,26 +1,13 @@
 ---
 title: Overview
 description: How Dyrected decides who can read and write your data — the rules you attach to collections, globals, and fields.
-runtime: variant
-runtimeGroup: access-control-overview
-runtimeNotes: Cloud access rules must be serializable Jexl strings, booleans, or synced policies; self-hosted can run function rules and function policies.
 ---
 
 Access control is how you decide who can do what with your data. In Dyrected you write that as small rules attached directly to a collection, a global, or a field. There is no separate permissions table and no global role registry to keep in sync — the rule lives next to the thing it protects, and Dyrected runs it on the server for every request.
 
-This page is the model: what a rule is, the shapes it can take, when it runs, and what it can see. The pages that follow show where to put rules for [collections](/docs/model-content/content-rules/access-control/collections), [globals](/docs/model-content/content-rules/access-control/globals), and [fields](/docs/model-content/content-rules/access-control/fields). If you are deploying to Dyrected Cloud, also read [Dyrected Cloud access control](/docs/model-content/content-rules/access-control/cloud) for the Cloud-specific policy limits and built-in policy names.
+This page is the model: what a rule is, the shapes it can take, when it runs, and what it can see. The pages that follow show where to put rules for [collections](/docs/model-content/content-rules/access-control/collections), [globals](/docs/model-content/content-rules/access-control/globals), and [fields](/docs/model-content/content-rules/access-control/fields). For reusable rules and the policies built into Cloud, see [Named access policies](/docs/model-content/content-rules/access-control/named-policies).
 
-<CloudOnly>
-
-In Cloud, treat access rules as content rules that must sync to the hosted content backend. Use booleans, Jexl strings, and serializable named policies. Function rules are self-hosted-only because Cloud does not run arbitrary application code from your schema.
-
-</CloudOnly>
-
-<SelfHostedOnly>
-
-In self-hosted Dyrected, access rules run inside your application backend. Use Jexl strings when they are enough, and use function rules or function policies when the decision needs your server runtime, database boundary, or application-user model.
-
-</SelfHostedOnly>
+Access rules run on the server, both in Dyrected Cloud and when you self-host. Start with a boolean or a Jexl string, and use a function when the decision needs real logic.
 
 ## The mental model
 
@@ -40,32 +27,6 @@ Because the check runs before the database call, a denied read never loads the d
 
 ## The rule shapes
 
-<CloudOnly>
-
-In Cloud, every access rule you sync should be serializable. That means booleans, Jexl strings, or named policies backed by Cloud built-ins, string policies, or boolean policies.
-
-```ts
-access: {
-  read: true,                         // 1. boolean
-  create: "'admin' in user.roles",    // 2. Jexl string
-  delete: { policy: 'isAdmin' },      // 3. named policy
-}
-```
-
-Pick the shape by how much the rule needs to express:
-
-| Shape | Reach for it when | Runs on |
-|---|---|---|
-| **Boolean** | The answer never changes — always open or always closed. | Cloud backend |
-| **Jexl string** | A serializable check like a role test or field comparison. | Cloud backend |
-| **Named policy** | You want a reusable rule and the policy is a Cloud built-in, string policy, or boolean policy. | Cloud backend |
-
-Booleans and Jexl strings cover most Cloud rules. Reach for named policies when the same rule repeats or the policy name makes the intent clearer.
-
-</CloudOnly>
-
-<SelfHostedOnly>
-
 Every access rule can be written in one of four ways. They all produce the same allow / deny / filter result, so you can mix them freely across a project — and even across operations on the same collection.
 
 ```ts
@@ -82,18 +43,16 @@ Pick the shape by what the rule needs to do and where it needs to run:
 
 | Shape | Reach for it when | Runs on |
 |---|---|---|
-| **Boolean** | The answer never changes — always open or always closed. | — |
-| **Jexl string** | A serializable check like a role test or field comparison. Safe to sync to Dyrected Cloud. | Server |
-| **Function** | You need full server logic — async lookups, complex conditions, computed filters. | Self-hosted server only |
-| **Named policy** | You want a reusable rule you can name once and reference everywhere. Serializable policies work with Cloud; function policies stay self-hosted. | Server |
+| **Boolean** | The answer never changes — always open or always closed. | Server |
+| **Jexl string** | A short check like a role test or field comparison. Also works in the admin form. | Server |
+| **Function** | You need full logic: async lookups, complex conditions, computed filters. | Server |
+| **Named policy** | You want a reusable rule you can name once and reference everywhere. | Server |
 
-Booleans and Jexl strings cover most day-to-day rules. Reach for functions when a self-hosted app needs real logic, and named policies when you catch yourself repeating the same rule.
-
-</SelfHostedOnly>
+Booleans and Jexl strings cover most day-to-day rules. Reach for functions when a rule needs real logic, and named policies when you catch yourself repeating the same rule.
 
 ### Jexl strings
 
-A Jexl string is a small expression that Dyrected evaluates on the server. It reads like JavaScript comparison syntax, but it is a restricted, sandboxed language: it cannot call functions, import anything, or reach outside the values you hand it — which is exactly what makes it safe to store and sync to Cloud.
+A Jexl string is a small expression that Dyrected evaluates on the server. It reads like JavaScript comparison syntax, but it is a restricted, sandboxed language: it cannot call functions, import anything, or reach outside the values you hand it — which is exactly what makes it safe to store and send to the admin.
 
 Your rule has the [access context](#what-a-rule-can-see) in scope (`user`, `req`, `doc`, `data`, `id`), plus these building blocks:
 
@@ -127,11 +86,9 @@ access: {
 
 For the complete expression syntax, see the [Jexl reference](https://github.com/TomFrost/Jexl).
 
-<SelfHostedOnly>
-
 ### Functions
 
-A function gives you the full server runtime, including `async` work. It receives the same context as every other rule and can return a boolean or a filter object:
+A function can use `async` work. It receives the same context as every other rule and can return a boolean or a filter object:
 
 ```ts
 access: {
@@ -142,24 +99,14 @@ access: {
 }
 ```
 
-<Warning>
-Functions run only in your self-hosted server — they are **not** synced to Dyrected Cloud. When you run `sync-schema`, the CLI strips function rules from the payload and warns you with their exact paths. For any rule that needs to reach Cloud, use a **Jexl string** or a **named policy** instead.
-</Warning>
+Functions run on the server, in Cloud after `npx dyrected deploy` or in your own app. The admin form cannot run them, so use a Jexl string when the form should react too. In Cloud, a function has the [isolate runtime limits](/docs/deployment-and-operations/cloud/isolate-runtime#limits).
 
-<Note>
-Dyrected also validates declarative access expressions early. If a Jexl rule or string-based policy uses unsupported context or invalid syntax, Dyrected points to the exact config path so you can fix it before sync or runtime.
-</Note>
-
-</SelfHostedOnly>
+Dyrected checks Jexl rules and string policies early. If one uses a value that is not available, or has invalid syntax, the error names the exact config path.
 
 ### Named policies
 
 When the same rule shows up on several collections, define it once under `accessPolicies` and reference it by name.
 
-<CloudOnly>
-
-In Dyrected Cloud, string and boolean policies sync as part of the site schema. Cloud also provides built-in policies such as `isAuthenticated`, `hasRole`, `isOwner`, and `createdByCurrentUser`.
-
 ```ts
 export default defineConfig({
   accessPolicies: {
@@ -179,67 +126,7 @@ export default defineConfig({
 })
 ```
 
-String policies are inlined when the schema is sent to the admin panel, so a field or collection rule that references one stays reactive in the edit form, exactly like an inline Jexl rule.
-
-If you need a policy with parameters, use one of the Cloud built-ins. For the current built-in policy list and common parameters, see [Dyrected Cloud access control](/docs/model-content/content-rules/access-control/cloud#built-in-named-policies-in-dyrected-cloud).
-
-### The same rule, two Cloud-safe ways
-
-These rules are equivalent — each one says "a user can only touch their own documents." The result is identical; the shapes differ in how reusable they are.
-
-<Tabs items={['Jexl string', 'Named policy']}>
-<Tab value="Jexl string">
-
-Serializable and Cloud-safe — a good default.
-
-```ts
-access: {
-  read: "{ owner: { equals: user.sub } }",
-}
-```
-
-</Tab>
-<Tab value="Named policy">
-
-Defined once, referenced everywhere. A string policy is inlined for the admin panel and can sync to Cloud.
-
-```ts
-// defineConfig({ accessPolicies: { ownDocs: "{ owner: { equals: user.sub } }" } })
-
-access: {
-  read: { policy: 'ownDocs' },
-}
-```
-
-</Tab>
-</Tabs>
-
-</CloudOnly>
-
-<SelfHostedOnly>
-
-In self-hosted Dyrected, that policy lives on your server config. String and boolean policies are portable, while function policies can use your application server.
-
-```ts
-export default defineConfig({
-  accessPolicies: {
-    isAdmin: "'admin' in user.roles",
-  },
-  collections: [
-    defineCollection({
-      slug: 'posts',
-      access: {
-        create: { policy: 'isAdmin' },
-        delete: { policy: 'isAdmin' },
-      },
-      fields: [{ name: 'title', label: 'Title', type: 'text' }],
-    }),
-  ],
-  globals: [],
-})
-```
-
-A policy can be a **function** or a **Jexl string** — `accessPolicies: { isAdmin: "'admin' in user.roles" }`. String policies are inlined when the schema is sent to the admin panel, so a field or collection rule that references one stays reactive in the edit form, exactly like an inline Jexl rule. Function policies run on the server only and are not Cloud-portable.
+A policy can be a **function**, a **Jexl string** or a boolean. String policies are inlined when the schema is sent to the admin panel, so a field or collection rule that references one stays reactive in the edit form, exactly like an inline Jexl rule. Function policies run on the server only. Cloud also has [built-in policies](/docs/model-content/content-rules/access-control/named-policies#built-in-policies-in-cloud).
 
 You can pass `params` for a parameterized policy — `{ policy: 'hasRole', params: { role: 'editor' } }` — and read them inside the resolver as `params`. If a rule references a policy that is not registered, Dyrected fails closed and denies the request.
 
@@ -282,12 +169,12 @@ If the policy value is a **Jexl string** or a **boolean**, there is no function 
 
 ### The same rule, three ways
 
-These rules are equivalent — each one says "a user can only touch their own documents." The result is identical; the shapes differ in where they can run and how reusable they are.
+These rules are equivalent — each one says "a user can only touch their own documents." The result is identical; the shapes differ in how reusable they are.
 
 <Tabs items={['Jexl string', 'Named policy', 'Function']}>
 <Tab value="Jexl string">
 
-Serializable and Cloud-safe — a good default.
+Short, and a good default.
 
 ```ts
 access: {
@@ -298,7 +185,7 @@ access: {
 </Tab>
 <Tab value="Named policy">
 
-Defined once, referenced everywhere. A string policy is inlined for the admin panel and can sync to Cloud; a function policy stays on the server.
+Defined once, referenced everywhere. A string policy is inlined for the admin panel; a function policy runs on the server only.
 
 ```ts
 // defineConfig({ accessPolicies: { ownDocs: "{ owner: { equals: user.sub } }" } })
@@ -311,7 +198,7 @@ access: {
 </Tab>
 <Tab value="Function">
 
-Full server logic, including `async` work and lookups.
+Full logic, including `async` work and lookups.
 
 ```ts
 access: {
@@ -321,12 +208,6 @@ access: {
 
 </Tab>
 </Tabs>
-
-<Note>
-Function rules run only in a **self-hosted** app, where your own server executes your config. They are never sent to Dyrected Cloud — `sync-schema` strips them and warns you. For a Cloud-hosted backend, use a Jexl string or a **string/boolean named policy** instead.
-</Note>
-
-</SelfHostedOnly>
 
 ## What a rule can see
 
@@ -397,4 +278,4 @@ access: {
 - [Collection access control](/docs/model-content/content-rules/access-control/collections) — the four operations, row-level filtering, and common recipes.
 - [Global access control](/docs/model-content/content-rules/access-control/globals) — read and update rules for single-document config.
 - [Field access control](/docs/model-content/content-rules/access-control/fields) — hiding and locking individual fields.
-- [Hooks](/docs/model-content/content-rules/hooks) — for logic that needs to transform data or raise custom errors, not just allow or deny.
+- [Hooks](/docs/deployment-and-operations/server-runtime/hooks/overview) — for logic that needs to transform data or raise custom errors, not just allow or deny.

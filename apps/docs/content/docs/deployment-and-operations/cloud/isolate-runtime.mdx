@@ -1,0 +1,81 @@
+---
+title: Isolate runtime, limits and logs
+description: Know what your functions can use in Dyrected Cloud, how long they can run, and where to read their logs.
+---
+
+Cloud runs the functions in your config, such as hooks, access rules, tasks and webhook handlers, in a sandboxed JavaScript runtime called an isolate. Each project and deployed version gets its own.
+
+Treat every call as a fresh start. Do not keep state in a module-level variable; write it to a collection instead.
+
+## What is available
+
+- `fetch`, to public internet addresses. Private and internal addresses are blocked, including through redirects.
+- `console`, captured in your function logs
+- `process.env.NAME`, for your [secrets](/docs/deployment-and-operations/cloud/secrets). `process.env.NODE_ENV` is `"production"`.
+- `setTimeout`, `clearTimeout`, `queueMicrotask`
+- `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, `btoa`, `structuredClone`
+- `crypto.randomUUID`, `crypto.getRandomValues`, and from `crypto.subtle`: `digest`, `sign`, `verify` and `importKey` (raw HMAC keys)
+
+Node modules and native add-ons are not available. [Deploy](/docs/deployment-and-operations/cloud/deployments#when-a-deploy-is-refused) stops if your config needs them.
+
+## What Cloud does not run
+
+These parts of a config work only when you [self-host](/docs/self-hosting/overview):
+
+- writes through `tx` in a `beforeCommit` hook or a workflow `onTransition` handler, because functions receive `db` and `server` but not `tx`
+- `events.handlers` for lifecycle events
+- your own `db`, `storage`, `email`, `image`, `logger` and `cache` settings, which Cloud replaces
+
+{/* NEEDS-HUMAN-VERIFY: tx and events.handlers behaviour comes from reading the Cloud source, not from a run against Cloud. */}
+
+## Limits
+
+These are the starting limits for one call. **CPU** is time spent computing. **Total time** also counts waiting on the database or `fetch`.
+
+| Function | CPU | Total time | Memory | Data fetched | Database calls |
+| --- | --- | --- | --- | --- | --- |
+| Hooks and access rules | 100 ms | 2 s | 32 MB | 2 MB | 200 |
+| Computed values and dynamic options | 100 ms | 2 s | 32 MB | 2 MB | 100 |
+| Actions and webhook handlers | 250 ms | 10 s | 64 MB | 8 MB | 500 |
+| Custom webhook verifiers | 20 ms | 1 s | 32 MB | no `fetch` | no database |
+| Tasks | 2 s | 30 s | 64 MB | 32 MB | 2,000 |
+
+A function can return at most 4 MB. It can log up to 100 lines of 2 KB each.
+
+Your plan multiplies CPU, memory and fetched data, and caps total time:
+
+| Plan | Multiplier | Longest total time |
+| --- | --- | --- |
+| Maker | ×1 | 5 s |
+| Launch | ×1.5 | 15 s |
+| Solo, Shop | ×2 | 30 s |
+| Agency, Platform | ×4 | 60 s |
+
+The cap applies to every row, so on Maker a task has 5 seconds in total, not 30.
+
+A project also has a limit on how many functions run at the same time.
+
+### When a function keeps failing
+
+After five failures in a row, Cloud stops calling that function for 30 seconds. If the next call also fails, it pauses again. An error you throw on purpose with a 4xx status, such as a validation message, does not count.
+
+## Read the logs
+
+Open your project and go to **Functions**. Each run has an outcome:
+
+| Outcome | Meaning |
+| --- | --- |
+| `ok` | Finished normally |
+| `error` | Threw an error |
+| `timeout` | Ran out of time |
+| `limit` | Went over another limit, such as memory |
+| `disabled` | Skipped because of repeated failures |
+| `unresolved` | The function was not found in the live build |
+
+Filter the list, then open a run to see its details and `console` output. The same page shows webhook deliveries, scheduled tasks (which you can run by hand) and your busiest functions.
+
+The logs are in the dashboard only; the CLI does not print them.
+
+## Scheduled tasks
+
+Task schedules are accurate to the minute. If a time is missed, it is skipped rather than run late. Use `runWhen` to skip runs that have nothing to do. See [Scheduled tasks](/docs/deployment-and-operations/server-runtime/tasks).

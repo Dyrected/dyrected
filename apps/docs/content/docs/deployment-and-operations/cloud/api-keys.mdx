@@ -1,0 +1,60 @@
+---
+title: API keys
+description: Use the publishable key in your app and secret keys on your server and CI, and rotate either one without downtime.
+---
+
+A Cloud project has two kinds of key. One is made to be seen. The other must stay private.
+
+| | Publishable key | Secret key |
+| --- | --- | --- |
+| Starts with | `dy_pk_` (older projects: `sk_live_`) | `dy_sk_` |
+| Put it in | Your app, including browser code | Your server and CI only |
+| Reads and writes content | Yes, as far as your access rules allow | Yes, with the same access rules |
+| Deploys, rolls back, manages secrets and plugins | No | Yes |
+| You can view it again | Yes | No, it is shown once |
+
+Anyone who visits your site can read the publishable key. Protect your data with [access rules](/docs/model-content/content-rules/access-control/overview), not by hiding that key.
+
+If your project's key starts with `sk_live_`, it is a publishable key, whatever its name suggests. Your app keeps working with it.
+
+## Create a secret key
+
+1. Open your project in the dashboard and go to **Settings → API Keys**.
+2. Select **Create secret key** and name it after the place that will use it, such as "GitHub Actions".
+3. Copy the key right away. You cannot see it again.
+4. Store it as `DYRECTED_SECRET_KEY`.
+
+```bash
+# .env: keep this file out of git
+DYRECTED_PROJECT_ID=your-project-id
+DYRECTED_SECRET_KEY=dy_sk_your_secret_key
+```
+
+Now `npx dyrected deploy` and `npx dyrected secrets` work from this machine.
+
+Never give a secret key a `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_` name. Those prefixes copy the value into the code your visitors download.
+
+Owners and admins can manage keys. A project can have 20 working secret keys.
+
+## Rotate a key
+
+Rotating gives you a new key and lets the old one keep working for a while, so your site stays up while you switch.
+
+1. In **Settings → API Keys**, select **Rotate** next to the key.
+2. Choose how long the old key keeps working: 1 hour, 24 hours or 7 days.
+3. Copy the new key into the places that use the old one, and redeploy your app if it is the publishable key.
+4. Check **Last used** on the old key. When it stops changing, select **Revoke**, or let the key expire.
+
+While the old key still works, the CLI warns you if you are using it.
+
+## If a key leaks
+
+For a secret key, select **Revoke**. It stops working at once. Then create a new one, and check your [deployment history](/docs/deployment-and-operations/cloud/deployments) and secrets for changes you did not make.
+
+For the publishable key, you only need to act if someone is abusing it. Rotate it and choose **Stop it now**. Your app cannot connect until you redeploy it with the new key.
+
+## If a command says it needs a secret key
+
+`SECRET_KEY_REQUIRED` means the command received the publishable key. Set `DYRECTED_SECRET_KEY` to a secret key and run it again.
+
+`sync:schema` now runs `deploy`, so it needs a secret key too. If your build calls it, add `DYRECTED_SECRET_KEY` to your hosting provider. Otherwise the build still passes, but your changes stop reaching Cloud.

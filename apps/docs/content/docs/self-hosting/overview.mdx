@@ -1,0 +1,25 @@
+---
+title: Self-hosting
+description: Run Dyrected inside your own app, with your own database and file storage, and know what changes compared with Cloud.
+---
+
+Self-hosting runs Dyrected inside your own Next.js or Nuxt app. You bring the database and file storage, and you decide how to deploy. The content model, admin, hooks, access rules and APIs are the same as in Cloud, so the rest of these docs applies to you too.
+
+[Cloud](/docs/start-here/installation) is the quickest way to start. Self-host when you need your data on your own infrastructure, your own server routes, or Node.js packages inside your functions.
+
+## What changes when you self-host
+
+| Topic | Dyrected Cloud | Self-hosted |
+| --- | --- | --- |
+| Shipping a config change | `npx dyrected deploy` | Deploy your app |
+| Database, files, email | Provided | You choose and configure them |
+| Secrets | `dyrected secrets` | Your app's environment variables |
+| What functions can use | The [isolate runtime](/docs/deployment-and-operations/cloud/isolate-runtime) | Anything your server can run |
+| Scheduled tasks | Run for you | [You trigger them](/docs/deployment-and-operations/server-runtime/tasks) |
+| Plugins | In code or from the dashboard | In code |
+
+## Where to go
+
+1. [Running Dyrected in your app](/docs/self-hosting/running-in-your-app) to install it.
+2. [Database and storage](/docs/self-hosting/database-and-storage) to pick adapters.
+3. [Deploying](/docs/self-hosting/deploying) before you go live.

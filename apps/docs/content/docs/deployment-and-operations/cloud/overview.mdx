@@ -1,7 +1,21 @@
 ---
 title: Cloud Operations
-description: Operate Dyrected Cloud projects with the right boundary for schema sync, credentials, usage, and managed content infrastructure.
-runtime: cloud
+description: Run your project on Dyrected Cloud, from your first deploy to rollback, secrets, plugins and logs.
 ---
 
-Use this section to find the pages that match your Dyrected runtime. Cloud examples stay inside the managed content backend boundary. Self-hosted examples may use the application server runtime, database, hooks, and infrastructure you control.
+Dyrected Cloud hosts your database, files, email and admin, and runs the functions in your config. You ship changes with one command:
+
+```bash
+npx dyrected deploy
+```
+
+| I want to | Read |
+| --- | --- |
+| Ship a change, or go back to an earlier build | [Deployments and rollback](/docs/deployment-and-operations/cloud/deployments) |
+| Get or rotate your project keys | [API keys](/docs/deployment-and-operations/cloud/api-keys) |
+| Store a provider's API key | [Secrets](/docs/deployment-and-operations/cloud/secrets) |
+| Add a plugin without changing code | [Dashboard plugins](/docs/deployment-and-operations/cloud/dashboard-plugins) |
+| Know what my functions can do, and read their logs | [Isolate runtime, limits and logs](/docs/deployment-and-operations/cloud/isolate-runtime) |
+| Add my own admin UI | [Custom components](/docs/deployment-and-operations/cloud/custom-components) |
+
+Would you rather host it yourself? See [Self-hosting](/docs/self-hosting/overview).

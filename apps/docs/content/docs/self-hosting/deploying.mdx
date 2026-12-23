@@ -1,0 +1,34 @@
+---
+title: Deploying a self-hosted app
+description: Set the environment and security settings a self-hosted Dyrected app needs before it goes live.
+---
+
+A self-hosted Dyrected app deploys the way the rest of your app does. There is no separate Dyrected step. Before you go live, check the settings below.
+
+## Environment
+
+| Variable | Why |
+| --- | --- |
+| `DATABASE_URL` | Your production database |
+| `DYRECTED_JWT_SECRET` | Signs sign-in tokens. Use a long random value, the same on every instance |
+| `DYRECTED_SETUP_TOKEN` | Stops a stranger claiming the first admin account |
+| `DYRECTED_ADMIN_URL` | The public admin address, used in invite and password-reset emails |
+| `NEXT_PUBLIC_DYRECTED_URL` or `NUXT_PUBLIC_DYRECTED_URL` | Where your app reaches its own API |
+| Storage provider keys | Needed for uploads to S3, B2 or Cloudinary |
+
+See [Environment variables](/docs/deployment-and-operations/infrastructure/environment-variables) for the full list.
+
+## Security checklist
+
+- Set `DYRECTED_SETUP_TOKEN`, then create your admin account. See [Bootstrapping the first account](/docs/deployment-and-operations/authentication/operations#bootstrapping-the-first-account).
+- Serve the app over HTTPS.
+- Write [access rules](/docs/model-content/content-rules/access-control/overview) for every collection that holds private data.
+- Limit [abuse](/docs/deployment-and-operations/production/preventing-abuse) on public endpoints.
+
+## Ship it
+
+1. Deploy your app with the environment set.
+2. Open the admin and confirm it loads.
+3. Open one page that reads content, and edit one record.
+
+The build itself does not need the database, but the running app does. See [Building without a DB connection](/docs/deployment-and-operations/production/building-without-a-db-connection).

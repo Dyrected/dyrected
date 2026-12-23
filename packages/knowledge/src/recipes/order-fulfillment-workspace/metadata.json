@@ -5,8 +5,6 @@
   "problem": "A fulfillment team needs to move orders from requested to paid to shipped, see which orders still need payment, and watch revenue, without jumping between collection pages.",
   "summary": "Define a workspace with defineWorkspace that pairs a kanban pipeline with a filtered payment queue, metric cards, and a badge counting unpaid orders.",
   "category": "admin-experience",
-  "runtime": "shared",
-  "runtimeNotes": "Declarative workspace, views, metrics, and mutation actions. No server handlers required.",
   "intents": [
     "build an order fulfillment dashboard",
     "combine kanban and table views in one workspace",

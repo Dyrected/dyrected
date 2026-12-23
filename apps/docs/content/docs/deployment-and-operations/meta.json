@@ -1,6 +1,5 @@
 {
   "title": "Deployment & Operations",
-  "runtimeDefault": "self-hosted",
   "pages": [
     "cloud",
     "infrastructure",

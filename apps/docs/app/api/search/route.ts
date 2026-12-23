@@ -1,45 +1,27 @@
+import { gzipSync } from "node:zlib";
 import { createSearchAPI } from "fumadocs-core/search/server";
-import { buildRuntimeIndexes } from "@/lib/search-index";
-import {
-  DOCS_DEFAULT_RUNTIME,
-  getRuntimeFromPathname,
-  isDocsSiteRuntime,
-  type DocsSiteRuntime,
-} from "@/lib/docs-runtime";
+import { buildSearchIndexes } from "@/lib/search-index";
 
-const runtimeSearchApis = {
-  cloud: createSearchAPI("advanced", {
-    indexes: buildRuntimeIndexes("cloud"),
-  }),
-  "self-hosted": createSearchAPI("advanced", {
-    indexes: buildRuntimeIndexes("self-hosted"),
-  }),
-} as const;
+export const revalidate = false;
 
-function resolveRuntimeFromReferer(referer: string | null) {
-  if (!referer) return undefined;
+const { staticGET } = createSearchAPI("advanced", {
+  indexes: buildSearchIndexes(),
+});
 
-  try {
-    const pathname = new URL(referer).pathname;
-    return getRuntimeFromPathname(pathname);
-  } catch {
-    return undefined;
-  }
-}
+/**
+ * The whole-site search index, prerendered at build time and downloaded once by
+ * the search dialog.
+ *
+ * It is stored gzipped because the plain JSON is over the 20 MB limit Vercel
+ * puts on a prerendered response. Browsers decompress it transparently.
+ */
+export async function GET() {
+  const index = await (await staticGET()).arrayBuffer();
 
-function resolveSearchRuntime(request: Request): DocsSiteRuntime {
-  const runtimeParam = new URL(request.url).searchParams.get("runtime");
-  if (runtimeParam && isDocsSiteRuntime(runtimeParam)) {
-    return runtimeParam;
-  }
-
-  return (
-    resolveRuntimeFromReferer(request.headers.get("referer")) ??
-    DOCS_DEFAULT_RUNTIME
-  );
-}
-
-export async function GET(request: Request) {
-  const runtime = resolveSearchRuntime(request);
-  return runtimeSearchApis[runtime].GET(request);
+  return new Response(new Uint8Array(gzipSync(Buffer.from(index))), {
+    headers: {
+      "Content-Type": "application/json",
+      "Content-Encoding": "gzip",
+    },
+  });
 }
