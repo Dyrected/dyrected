@@ -4841,7 +4841,7 @@ Now `npx dyrected deploy` and `npx dyrected secrets` work from this machine.
 
 Never give a secret key a `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_` name. Those prefixes copy the value into the code your visitors download.
 
-Owners and admins can manage keys. A project can have 20 working secret keys.
+Owners, admins and project developers can manage secret keys. Only owners and admins can rotate the publishable key. A project can have 20 working secret keys.
 
 ## Rotate a key
 
