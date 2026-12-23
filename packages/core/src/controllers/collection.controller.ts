@@ -4,6 +4,7 @@ import type { DyrectedContext } from "../app.js";
 import type { HookRequestContext } from "../types/request.js";
 import { CollectionService, type RequestScope } from "../services/collection.service.js";
 import { ServiceError } from "../services/errors.js";
+import { withInterpolationScope } from "../services/interpolation.service.js";
 import { AuditService } from "../services/audit.service.js";
 import { hashPassword, verifyPassword } from "../auth/password.js";
 import { revokeAllAuthSessions } from "../auth/sessions.js";
@@ -66,6 +67,12 @@ export class CollectionController {
       selectedTenant: readTenantIdHeader(c.req),
       workspaceId: c.get("workspaceId"),
     };
+  }
+
+  /** The request's scope plus what `?interpolate=true` needs. Call only after `checkTenantAccess`. */
+  private async readScope(c: Context<DyrectedContext>, interpolate: boolean): Promise<RequestScope> {
+    const scope = this.requestScope(c);
+    return interpolate ? withInterpolationScope(scope, resolveAuthorizedSiteId(c)) : scope;
   }
 
   private requestScope(c: Context<DyrectedContext>): RequestScope {
@@ -318,10 +325,14 @@ export class CollectionController {
       throw error;
     }
 
+    const interpolate = c.req.query("interpolate") === "true";
+
+    const scope = await this.readScope(c, interpolate);
+
     return this.respond(c, () =>
       this.service.find(
-        { where, search, limit, page, sort, depth },
-        this.requestScope(c),
+        { where, search, limit, page, sort, depth, interpolate },
+        scope,
         {
           onIgnoredFilters: (fields) =>
             c.header("x-dyrected-ignored-filters", [...new Set(fields)].join(",")),
@@ -389,7 +400,11 @@ export class CollectionController {
 
     const depth = Number.parseInt(c.req.query("depth") || "0", 10);
 
-    return this.respond(c, () => this.service.findOne({ id, depth }, this.requestScope(c)));
+    const interpolate = c.req.query("interpolate") === "true";
+
+    const scope = await this.readScope(c, interpolate);
+
+    return this.respond(c, () => this.service.findOne({ id, depth, interpolate }, scope));
   }
 
   async create(c: Context<DyrectedContext>) {

@@ -6,6 +6,12 @@ export interface QueryArgs<TDoc = UnknownRecord> {
   limit?: number;
   page?: number;
   depth?: number;
+  /**
+   * Have the server replace `{{ globals.<slug>.<field> }}` placeholders with the
+   * current values of your globals. Globals you may not read render as empty, or
+   * as the placeholder's `default(...)`.
+   */
+  interpolate?: boolean;
   search?: string;
   where?: UnknownRecord | string;
   sort?: string;
@@ -41,6 +47,12 @@ export class QueryBuilder<T = UnknownRecord> {
 
   page(page: number): this {
     this.args.page = page;
+    return this;
+  }
+
+  /** Replace global placeholders in the results with their current values. */
+  interpolate(interpolate = true): this {
+    this.args.interpolate = interpolate;
     return this;
   }
 

@@ -50,6 +50,15 @@ export type {
   NavBadgeConfig,
 };
 import { QueryBuilder, type QueryArgs } from "./query-builder.js";
+/**
+ * Fill placeholders in text you already have, for static sites and client-side
+ * rendering where you fetch globals yourself.
+ *
+ * @example
+ * const pricing = await client.global('pricing').get();
+ * interpolateTemplate(faq.answer, { globals: { pricing } });
+ */
+export { interpolateTemplate, type InterpolateOptions, type PlaceholderContext } from "@dyrected/core";
 export {
   resolveLivePreviewOrigin,
   type LivePreviewEnvironment,
@@ -203,6 +212,20 @@ export type {
   AIConfig,
   AIPIIConfig,
 };
+
+/** How a single document or global is read. */
+export interface ReadArgs<TDoc = UnknownRecord> {
+  /** How many levels of relationships to fill in. */
+  depth?: number;
+  /**
+   * Have the server replace `{{ globals.<slug>.<field> }}` placeholders with the
+   * current values of your globals. Globals you may not read render as empty, or
+   * as the placeholder's `default(...)`.
+   */
+  interpolate?: boolean;
+  /** Returned, and stored, when the document or global does not exist yet. */
+  initialData?: TDoc;
+}
 
 /** Shape of a media folder document in the DAM system. */
 export interface MediaFolder {
@@ -1008,6 +1031,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
           if (args.limit) qb.limit(args.limit);
           if (args.page) qb.page(args.page);
           if (args.depth !== undefined) qb.depth(args.depth);
+          if (args.interpolate !== undefined) qb.interpolate(args.interpolate);
           if (args.search) qb.search(args.search);
           if (args.initialData) qb.seed(args.initialData);
         }
@@ -1015,7 +1039,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
       },
       findOne: (
         id: string,
-        args: { depth?: number; initialData?: TSchema["collections"][K] } = {},
+        args: ReadArgs<TSchema["collections"][K]> = {},
       ) => this.findOne<TSchema["collections"][K]>(slug, id, args),
       create: (data: Partial<TSchema["collections"][K]>) =>
         this.create<TSchema["collections"][K]>(slug, data),
@@ -1451,7 +1475,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
   global<K extends keyof TSchema["globals"]>(slug: K & string) {
     return {
       get: (
-        args: { depth?: number; initialData?: TSchema["globals"][K] } = {},
+        args: ReadArgs<TSchema["globals"][K]> = {},
       ) => this.getGlobal<TSchema["globals"][K]>(slug, args),
       update: (data: Partial<TSchema["globals"][K]>) =>
         this.updateGlobal<TSchema["globals"][K]>(slug, data),
@@ -1590,7 +1614,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
   async findOne<T = UnknownRecord>(
     collection: string,
     id: string,
-    args: { depth?: number; initialData?: T } = {},
+    args: ReadArgs<T> = {},
   ): Promise<T> {
     const { initialData, ...queryArgs } = args;
     const query = stringifyQuery(this.applyDefaultDepth(queryArgs), {
@@ -1746,7 +1770,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 
   async getGlobal<T = UnknownRecord>(
     slug: string,
-    args: { depth?: number; initialData?: T } = {},
+    args: ReadArgs<T> = {},
   ): Promise<T> {
     const { initialData, ...queryArgs } = args;
     const query = stringifyQuery(this.applyDefaultDepth(queryArgs), {

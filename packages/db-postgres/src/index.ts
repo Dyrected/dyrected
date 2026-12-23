@@ -575,7 +575,9 @@ export class PostgresAdapter implements DatabaseAdapter {
       } else {
         await this.sql`INSERT INTO ${table} (id, data) VALUES (${id}, ${data})`;
       }
-      return { id, ...data, ...promotedValues };
+      // `created_at` and `updated_at` are storage columns; `data` already has `createdAt` and `updatedAt`.
+      const { created_at: _createdAt, updated_at: _updatedAt, ...promoted } = promotedValues;
+      return { id, ...data, ...promoted };
     } catch (err: any) {
       handlePgError(err);
     }
