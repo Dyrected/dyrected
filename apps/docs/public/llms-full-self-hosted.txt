@@ -2157,6 +2157,32 @@ export const PREVIEW_TOKEN_PARAM = "dyPreview";
 ```
 
 
+## ReadArgs
+
+How a single document or global is read.
+
+```ts
+export interface ReadArgs<TDoc = UnknownRecord> {
+  /** How many levels of relationships to fill in. */
+  depth?: number;
+  /**
+   * Have the server replace `{{ globals.<slug>.<field> }}` placeholders with the
+   * current values of your globals. Globals you may not read render as empty, or
+   * as the placeholder's `default(...)`.
+   */
+  interpolate?: boolean;
+  /** Returned, and stored, when the document or global does not exist yet. */
+  initialData?: TDoc;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>depth</code> (optional) | How many levels of relationships to fill in. |
+| <code>interpolate</code> (optional) | Have the server replace &#96;&#123;&#123; globals.&lt;slug&gt;.&lt;field&gt; &#125;&#125;&#96; placeholders with the current values of your globals. Globals you may not read render as empty, or as the placeholder's &#96;default(...)&#96;. |
+| <code>initialData</code> (optional) | Returned, and stored, when the document or global does not exist yet. |
+
+
 ## Register
 
 Global registration seam for your generated schema.
@@ -7183,7 +7209,7 @@ ctx.addBlock(
   {
     slug: "hubspot_form",
     labels: { singular: "HubSpot Form", plural: "HubSpot Forms" },
-    fields: [{ name: "formId", type: "text", required: true }],
+    fields: [{ name: "formId", type: "text", label: "Form ID", required: true }],
   },
   { attachTo: ["*"] }, // or [{ collection: "pages", field: "layout" }]
 );
