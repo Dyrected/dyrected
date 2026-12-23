@@ -1,5 +1,15 @@
 # @dyrected/vue
 
+## 2.34.1
+
+### Patch Changes
+
+- Updated dependencies [e0f5937]
+- Updated dependencies [eafb92a]
+  - @dyrected/admin@2.34.1
+  - @dyrected/core@2.34.1
+  - @dyrected/sdk@2.34.1
+
 ## 2.34.0
 
 ### Patch Changes

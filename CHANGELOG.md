@@ -10,6 +10,26 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.34.1
+
+- Show the sidebar logo, logo text, and collapse/expand controls even when `AdminUI` is rendered with `isEmbedded`. (`@dyrected/admin`)
+
+- Hide the sidebar collection project/site pill when it matches the currently active `siteId` (prevents showing the project ID next to every collection in single-project and Cloud admins).
+  - @dyrected/core@2.34.1
+  - @dyrected/sdk@2.34.1 (`@dyrected/admin`)
+
+- `dyrected deploy`, `secrets` and `sync:schema` now say so when `DYRECTED_URL` (or `--url`) points at a project address such as `https://acme.dyrected.app` instead of the Cloud API, instead of failing with a bare "Not found". The message names the environment variable the URL came from.
+  - @dyrected/core@2.34.1
+  - @dyrected/sdk@2.34.1 (`dyrected`)
+
+- @dyrected/core@2.34.1
+
+- @dyrected/react@2.34.1 (`@dyrected/next`)
+
+- @dyrected/sdk@2.34.1 (`@dyrected/next`)
+
+---
+
 ## v2.34.0
 
 - Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults. (`@dyrected/core`)

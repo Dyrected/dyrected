@@ -1,5 +1,14 @@
 # @dyrected/admin
 
+## 2.34.1
+
+### Patch Changes
+
+- e0f5937: Show the sidebar logo, logo text, and collapse/expand controls even when `AdminUI` is rendered with `isEmbedded`.
+- eafb92a: Hide the sidebar collection project/site pill when it matches the currently active `siteId` (prevents showing the project ID next to every collection in single-project and Cloud admins).
+  - @dyrected/core@2.34.1
+  - @dyrected/sdk@2.34.1
+
 ## 2.34.0
 
 ### Patch Changes

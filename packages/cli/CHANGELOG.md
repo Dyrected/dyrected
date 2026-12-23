@@ -1,5 +1,13 @@
 # dyrected
 
+## 2.34.1
+
+### Patch Changes
+
+- 2969292: `dyrected deploy`, `secrets` and `sync:schema` now say so when `DYRECTED_URL` (or `--url`) points at a project address such as `https://acme.dyrected.app` instead of the Cloud API, instead of failing with a bare "Not found". The message names the environment variable the URL came from.
+  - @dyrected/core@2.34.1
+  - @dyrected/sdk@2.34.1
+
 ## 2.34.0
 
 ### Patch Changes
