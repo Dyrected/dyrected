@@ -34,10 +34,10 @@ Choose this path when you want the fastest route to a real editor handoff, do no
 Before you run the CLI, open your project in [app.dyrected.com](https://app.dyrected.com/) and keep these three values nearby:
 
 - `Project ID`
-- `Project API key`
+- `Publishable key`
 - `Base URL`
 
-(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+(In the Cloud dashboard, the Project ID may still be labeled `Site ID`.)
 
 <Steps>
 <Step>
@@ -83,6 +83,7 @@ The Cloud scaffold writes these variables into `.env.example`:
 
 - `DYRECTED_URL`
 - `DYRECTED_API_KEY`
+- `DYRECTED_SECRET_KEY` (a [secret key](/docs/deployment-and-operations/cloud/api-keys), for `deploy`)
 - `DYRECTED_PROJECT_ID`
 - `NEXT_PUBLIC_DYRECTED_URL`
 - `NEXT_PUBLIC_DYRECTED_API_KEY`

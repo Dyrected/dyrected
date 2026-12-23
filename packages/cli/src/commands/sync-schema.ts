@@ -1,3 +1,4 @@
+import { commandKeyFromEnv } from "../utils/cloud-client.js";
 import type { Command } from "commander";
 import { applyPlugins } from "@dyrected/core";
 import type { DyrectedConfig } from "@dyrected/core";
@@ -340,7 +341,7 @@ export function registerSyncSchema(program: Command) {
   program
     .command("sync:schema")
     .description("Sync your local Dyrected schema with the Cloud dashboard")
-    .option("-k, --api-key <key>", "Your Dyrected API Key")
+    .option("-k, --api-key <key>", "A project secret key (default: DYRECTED_SECRET_KEY)")
     .option("--project-id <id>", "Your Dyrected Project ID")
     .option("-s, --site-id <id>", "Alias for --project-id")
     .option("-u, --url <url>", "Cloud API URL (defaults to $DYRECTED_URL, then Dyrected Cloud)")
@@ -352,7 +353,7 @@ export function registerSyncSchema(program: Command) {
       "after",
       `
 Examples:
-  # Sync using env vars (DYRECTED_API_KEY, DYRECTED_PROJECT_ID)
+  # Sync using env vars (DYRECTED_SECRET_KEY, DYRECTED_PROJECT_ID)
   $ npx dyrected sync:schema
 
   # Sync using a specific env file
@@ -372,7 +373,7 @@ Examples:
       try {
         await loadCommandEnv({ cwd: process.cwd(), envPath: options.envPath });
 
-        const apiKey = options.apiKey || process.env.DYRECTED_API_KEY;
+        const apiKey = options.apiKey || commandKeyFromEnv();
         const siteId =
           options.projectId ||
           options.siteId ||

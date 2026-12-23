@@ -45,6 +45,7 @@ The core values to check are:
 ```bash
 DYRECTED_URL=
 DYRECTED_API_KEY=
+DYRECTED_SECRET_KEY=
 DYRECTED_PROJECT_ID=
 ```
 
@@ -54,7 +55,7 @@ Your frontend framework may also use public variants:
 - Nuxt: `NUXT_PUBLIC_DYRECTED_URL`, `NUXT_PUBLIC_DYRECTED_API_KEY`, `NUXT_PUBLIC_DYRECTED_PROJECT_ID`
 - Vite React/Vue: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, `VITE_DYRECTED_PROJECT_ID`
 
-The older `*_SITE_ID` names remain accepted as aliases. If `npx dyrected deploy` cannot find your project, check `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID` first.
+The older `*_SITE_ID` names remain accepted as aliases. If `npx dyrected deploy` cannot find your project, check `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` first.
 
 ### Self-hosted
 
@@ -104,7 +105,7 @@ Start simple:
 If the frontend is connected to Cloud, but the admin does not reflect your latest config:
 
 - run `npx dyrected deploy` and read the output; a refused deploy leaves the old version live
-- confirm `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID`
+- confirm `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID`
 - confirm the URL values point at the intended project
 - check the project's **Deployments** page for the active build
 - remove any `sync:schema` script or `postbuild` step, which overwrites deployed functions

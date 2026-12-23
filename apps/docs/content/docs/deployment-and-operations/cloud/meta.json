@@ -2,6 +2,7 @@
   "title": "Cloud",
   "pages": [
     "overview",
+    "api-keys",
     "deployments",
     "secrets",
     "dashboard-plugins",

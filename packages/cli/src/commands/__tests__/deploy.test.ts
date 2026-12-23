@@ -42,11 +42,20 @@ describe("resolveCloudTarget", () => {
     vi.unstubAllEnvs();
   });
 
+  it("prefers DYRECTED_SECRET_KEY over DYRECTED_API_KEY", async () => {
+    vi.stubEnv("DYRECTED_API_KEY", "content-key");
+    vi.stubEnv("DYRECTED_SECRET_KEY", "secret-key");
+    vi.stubEnv("DYRECTED_PROJECT_ID", "p");
+    expect((await resolveCloudTarget({}, dir)).apiKey).toBe("secret-key");
+    vi.unstubAllEnvs();
+  });
+
   it("explains what is missing", async () => {
+    vi.stubEnv("DYRECTED_SECRET_KEY", "");
     vi.stubEnv("DYRECTED_API_KEY", "");
     vi.stubEnv("DYRECTED_PROJECT_ID", "");
     vi.stubEnv("DYRECTED_SITE_ID", "");
-    await expect(resolveCloudTarget({}, dir)).rejects.toThrow(/DYRECTED_API_KEY and DYRECTED_PROJECT_ID/);
+    await expect(resolveCloudTarget({}, dir)).rejects.toThrow(/DYRECTED_SECRET_KEY and DYRECTED_PROJECT_ID/);
     vi.unstubAllEnvs();
   });
 });

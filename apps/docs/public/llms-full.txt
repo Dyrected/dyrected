@@ -872,11 +872,11 @@ The SDK is configured with the origin before `/api`, because SDK methods add `/a
 
 ## Authentication
 
-Depending on your access rules, requests carry a project API key, a user JWT, and — in Cloud mode — a project identifier.
+Depending on your access rules, requests carry a project key, a user JWT, and — in Cloud mode — a project identifier.
 
 | Credential | Header | Typical use |
 |---|---|---|
-| Project API key | `x-api-key` | Trusted server-to-server access |
+| Project key | `x-api-key` | Identifies the project. See [API keys](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys) |
 | User JWT | `Authorization: Bearer …` | User-scoped and admin operations |
 | Project ID | `x-project-id` (alias `x-site-id`) | Choosing the project in Cloud or a header-scoped app |
 | Tenant ID | `x-tenant-id` | A cross-tenant role choosing which tenant it acts as (`admin.multiTenant`) |
@@ -4780,6 +4780,68 @@ If the account has been **deleted** since the token was issued, hydration finds 
 
 ---
 
+## API keys
+
+Canonical URL: https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys
+
+A Cloud project has two kinds of key. One is made to be seen. The other must stay private.
+
+| | Publishable key | Secret key |
+| --- | --- | --- |
+| Starts with | `dy_pk_` (older projects: `sk_live_`) | `dy_sk_` |
+| Put it in | Your app, including browser code | Your server and CI only |
+| Reads and writes content | Yes, as far as your access rules allow | Yes, with the same access rules |
+| Deploys, rolls back, manages secrets and plugins | No | Yes |
+| You can view it again | Yes | No, it is shown once |
+
+Anyone who visits your site can read the publishable key. Protect your data with [access rules](https://docs.dyrected.com/docs/model-content/content-rules/access-control/overview), not by hiding that key.
+
+If your project's key starts with `sk_live_`, it is a publishable key, whatever its name suggests. Your app keeps working with it.
+
+## Create a secret key
+
+1. Open your project in the dashboard and go to **Settings → API Keys**.
+2. Select **Create secret key** and name it after the place that will use it, such as "GitHub Actions".
+3. Copy the key right away. You cannot see it again.
+4. Store it as `DYRECTED_SECRET_KEY`.
+
+```bash
+# .env: keep this file out of git
+DYRECTED_PROJECT_ID=your-project-id
+DYRECTED_SECRET_KEY=dy_sk_your_secret_key
+```
+
+Now `npx dyrected deploy` and `npx dyrected secrets` work from this machine.
+
+Never give a secret key a `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_` name. Those prefixes copy the value into the code your visitors download.
+
+Owners and admins can manage keys. A project can have 20 working secret keys.
+
+## Rotate a key
+
+Rotating gives you a new key and lets the old one keep working for a while, so your site stays up while you switch.
+
+1. In **Settings → API Keys**, select **Rotate** next to the key.
+2. Choose how long the old key keeps working: 1 hour, 24 hours or 7 days.
+3. Copy the new key into the places that use the old one, and redeploy your app if it is the publishable key.
+4. Check **Last used** on the old key. When it stops changing, select **Revoke**, or let the key expire.
+
+While the old key still works, the CLI warns you if you are using it.
+
+## If a key leaks
+
+For a secret key, select **Revoke**. It stops working at once. Then create a new one, and check your [deployment history](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments) and secrets for changes you did not make.
+
+For the publishable key, you only need to act if someone is abusing it. Rotate it and choose **Stop it now**. Your app cannot connect until you redeploy it with the new key.
+
+## If a command says it needs a secret key
+
+`SECRET_KEY_REQUIRED` means the command received the publishable key. Set `DYRECTED_SECRET_KEY` to a secret key and run it again.
+
+Projects that still run `sync:schema` with an `sk_live_` key keep working until you create a secret key or rotate the publishable key. After that, move those builds to [`dyrected deploy`](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments).
+
+---
+
 ## Custom Components in Dyrected Cloud
 
 Canonical URL: https://docs.dyrected.com/docs/deployment-and-operations/cloud/custom-components
@@ -4940,7 +5002,7 @@ Dyrected writes a folder named after the build's content hash under `.dyrected/b
 Set the two values that tie the command to your project. You can copy both from the project's settings page in the dashboard:
 
 ```bash
-export DYRECTED_API_KEY="<your project API key>"
+export DYRECTED_SECRET_KEY="<a secret key>"
 export DYRECTED_PROJECT_ID="<your project ID>"
 npx dyrected deploy
 ```
@@ -4951,7 +5013,7 @@ npx dyrected deploy
 ✔  Deployed 3f9a1c2b7d41 (0 function(s)) to project <your project ID>
 ```
 
-Uploading identical code again just makes that build live again. Only project admins and developers can deploy, and a CI job can deploy with the project API key.
+Uploading identical code again just makes that build live again. Only project admins and developers can deploy, and a CI job can deploy with a [secret key](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys).
 
 
 
@@ -5054,7 +5116,7 @@ The two are joined by links: **Open admin** in the dashboard takes you to your p
 | `-o, --out <dir>` | Where to write builds. Defaults to `.dyrected/bundles`. |
 | `--env-path <path>` | An env file to load first. |
 
-`deploy` also accepts `-k, --api-key`, `--project-id` (or `-s, --site-id`), and `-u, --url`. They default to `DYRECTED_API_KEY`, `DYRECTED_PROJECT_ID` (with `DYRECTED_SITE_ID` accepted as an alias), and `DYRECTED_URL` (then Dyrected Cloud).
+`deploy` also accepts `-k, --api-key`, `--project-id` (or `-s, --site-id`), and `-u, --url`. They default to `DYRECTED_SECRET_KEY`, `DYRECTED_PROJECT_ID` (with `DYRECTED_SITE_ID` accepted as an alias), and `DYRECTED_URL` (then Dyrected Cloud).
 
 ### How Dyrected finds your registry
 
@@ -5072,7 +5134,7 @@ If none exists, no components bundle is built and the admin uses its built-in sc
 | --- | --- |
 | Size of `components.js` | 5 MB |
 | Template and style languages for Vue | HTML and plain CSS |
-| Who can deploy | Project admins and developers, or a CI job with the project API key |
+| Who can deploy | Project admins and developers, or a CI job with a secret key |
 
 ### Loading components yourself
 
@@ -5162,7 +5224,7 @@ From your project root:
 npx dyrected deploy
 ```
 
-The CLI reads `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_API_KEY` from `.env` and `.env.local`, builds your config into `.dyrected/bundles/`, checks it, uploads it and makes it live. A successful run prints a line like this:
+The CLI reads `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` (a [secret key](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys)) from `.env` and `.env.local`, builds your config into `.dyrected/bundles/`, checks it, uploads it and makes it live. A successful run prints a line like this:
 
 ```text
 ✔  Deployed <version> (<n> functions) to project <project-id>
@@ -5188,7 +5250,7 @@ Set the three variables as CI secrets and run the same command after your tests:
   env:
     DYRECTED_URL: https://cloud.dyrected.com
     DYRECTED_PROJECT_ID: ${{ secrets.DYRECTED_PROJECT_ID }}
-    DYRECTED_API_KEY: ${{ secrets.DYRECTED_API_KEY }}
+    DYRECTED_SECRET_KEY: ${{ secrets.DYRECTED_SECRET_KEY }}
 ```
 
 ## Check without deploying
@@ -5329,7 +5391,8 @@ npx dyrected deploy
 | I want to | Read |
 | --- | --- |
 | Ship a change, or go back to an earlier build | [Deployments and rollback](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments) |
-| Store an API key | [Secrets](https://docs.dyrected.com/docs/deployment-and-operations/cloud/secrets) |
+| Get or rotate your project keys | [API keys](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys) |
+| Store a provider's API key | [Secrets](https://docs.dyrected.com/docs/deployment-and-operations/cloud/secrets) |
 | Add a plugin without changing code | [Dashboard plugins](https://docs.dyrected.com/docs/deployment-and-operations/cloud/dashboard-plugins) |
 | Know what my functions can do, and read their logs | [Isolate runtime, limits and logs](https://docs.dyrected.com/docs/deployment-and-operations/cloud/isolate-runtime) |
 | Add my own admin UI | [Custom components](https://docs.dyrected.com/docs/deployment-and-operations/cloud/custom-components) |
@@ -5377,7 +5440,7 @@ npx dyrected secrets delete PAYSTACK_SECRET_KEY
 
 `list` shows names, never values. Values are write-only: to change one, set it again.
 
-The commands read your project from `.env` and `.env.local`, or from these flags: `-k, --api-key`, `--project-id`, `-u, --url` and `--env-path`. Project admins and developers can run them, as can the project API key.
+The commands read your project from `.env` and `.env.local`, or from these flags: `-k, --api-key`, `--project-id`, `-u, --url` and `--env-path`. Project admins and developers can run them, as can a CI job with a [secret key](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys) in `DYRECTED_SECRET_KEY`.
 
 You can do the same in the dashboard under **Secrets**, which can also import a `.env` file.
 
@@ -6832,7 +6895,7 @@ Common examples:
 - `NEXT_PUBLIC_DYRECTED_API_KEY` when a Next integration needs that key in browser-visible runtime config
 - `NUXT_PUBLIC_DYRECTED_API_KEY` when a Nuxt integration needs that key in public runtime config
 
-Dyrected Cloud does not split keys into separate "public" and "private" key types. The framework-prefixed versions are the same API key, exposed through that framework's public runtime config when the integration needs it.
+On Dyrected Cloud, these hold the **publishable key**, which is safe in browser code. Commands that change your project need a **secret key** in `DYRECTED_SECRET_KEY`, which must never have a public prefix. See [API keys](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys).
 
 ### Project ID
 
@@ -6878,11 +6941,14 @@ DYRECTED_JWT_SECRET=change-me-32-characters-minimum
 # Dyrected URL
 NEXT_PUBLIC_DYRECTED_URL=http://localhost:3000
 
-# API key
-DYRECTED_API_KEY=sk_live_...
+# Publishable key
+DYRECTED_API_KEY=dy_pk_...
+
+# Dyrected Cloud: secret key for deploy and secrets. Never add a public prefix.
+DYRECTED_SECRET_KEY=dy_sk_...
 
 # Optional framework-prefixed API key
-NEXT_PUBLIC_DYRECTED_API_KEY=sk_live_...
+NEXT_PUBLIC_DYRECTED_API_KEY=dy_pk_...
 
 # Optional project identifier
 NEXT_PUBLIC_DYRECTED_PROJECT_ID=proj_...
@@ -6896,7 +6962,7 @@ NEXT_PUBLIC_DYRECTED_PROJECT_ID=proj_...
 # .env
 DYRECTED_JWT_SECRET=change-me-32-characters-minimum
 NUXT_PUBLIC_DYRECTED_URL=https://cloud.dyrected.com
-NUXT_PUBLIC_DYRECTED_API_KEY=sk_live_...
+NUXT_PUBLIC_DYRECTED_API_KEY=dy_pk_...
 NUXT_PUBLIC_DYRECTED_PROJECT_ID=proj_...
 ```
 
@@ -25323,10 +25389,10 @@ Screenshot placeholder: Dyrected Cloud setup screen showing the prompt entry poi
 Every Cloud-backed setup depends on the same three values:
 
 - `Project ID`
-- `Project API key`
+- `Publishable key`
 - `Base URL`
 
-(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+(In the Cloud dashboard, the Project ID may still be labeled `Site ID`.)
 
 These values identify the Cloud project and tell the app where to send content requests.
 
@@ -25335,7 +25401,7 @@ Create and manage the project in `app.dyrected.com`. That hosted dashboard is th
 The easiest path is to copy the setup prompt from Dyrected and let it ask for these values at the right stage. If you are connecting things manually, keep them nearby before you continue.
 
 <Note>
-Screenshot placeholder: project settings area showing where `Project ID`, `Project API key`, and `Base URL` are surfaced.
+Screenshot placeholder: project settings area showing where `Project ID`, `Publishable key`, and `Base URL` are surfaced.
 </Note>
 
 ## What gets written to environment variables
@@ -25391,7 +25457,7 @@ For AI-built websites, the recommended order is:
 2. Copy the Dyrected setup prompt.
 3. Paste it into the same AI builder that owns the website code.
 4. Review the editable-content checklist it sends back.
-5. Give it the `Project ID`, `Project API key`, and `Base URL` when it asks.
+5. Give it the `Project ID`, `Publishable key`, and `Base URL` when it asks.
 6. Test one real content change before inviting editors.
 
 That flow is explained in [Using the Dyrected prompt](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).
@@ -25402,7 +25468,7 @@ You are ready to move on when:
 
 - the project exists in Dyrected Cloud
 - you know whether the admin will be hosted or embedded
-- you have the `Project ID`, `Project API key`, and `Base URL`
+- you have the `Project ID`, `Publishable key`, and `Base URL`
 - the website project is open in the tool that will make the integration changes
 
 If those four things are true, continue to [Using the Dyrected prompt](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).
@@ -25440,7 +25506,7 @@ If you are installing Dyrected manually instead, start with
 
 ## Before you begin
 
-For Dyrected Cloud, create the project and keep its Project ID, Project API key (may still be labeled Site ID and Site API key in the Cloud dashboard), and Base
+For Dyrected Cloud, create the project and keep its Project ID, Publishable key, and Base
 URL ready. The prompt waits until the content plan is approved before asking
 for them.
 
@@ -26683,10 +26749,10 @@ Choose this path when you want the fastest route to a real editor handoff, do no
 Before you run the CLI, open your project in [app.dyrected.com](https://app.dyrected.com/) and keep these three values nearby:
 
 - `Project ID`
-- `Project API key`
+- `Publishable key`
 - `Base URL`
 
-(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+(In the Cloud dashboard, the Project ID may still be labeled `Site ID`.)
 
 <Steps>
 <Step>
@@ -26732,6 +26798,7 @@ The Cloud scaffold writes these variables into `.env.example`:
 
 - `DYRECTED_URL`
 - `DYRECTED_API_KEY`
+- `DYRECTED_SECRET_KEY` (a [secret key](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys), for `deploy`)
 - `DYRECTED_PROJECT_ID`
 - `NEXT_PUBLIC_DYRECTED_URL`
 - `NEXT_PUBLIC_DYRECTED_API_KEY`
@@ -27263,10 +27330,10 @@ This page is only the Cloud-specific preflight for readers who already know they
 Create the project in [app.dyrected.com](https://app.dyrected.com), then keep these three values together:
 
 - `Project ID`
-- `Project API key`
+- `Publishable key`
 - `Base URL`
 
-(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+(In the Cloud dashboard, the Project ID may still be labeled `Site ID`.)
 
 Those are the values the Next.js install flow will need when you wire the generated environment variables.
 
@@ -27288,7 +27355,7 @@ Once you have the Cloud project and those three values, continue to [Installing 
 You are ready to continue when:
 
 - the project exists in Dyrected Cloud
-- you have the `Project ID`, `Project API key`, and `Base URL`
+- you have the `Project ID`, `Publishable key`, and `Base URL`
 - you know whether editors will use hosted admin or your own `/admin` route
 
 Once those are true, continue to [Installing Dyrected](https://docs.dyrected.com/docs/guides/nextjs/installing-dyrected).
@@ -28065,10 +28132,10 @@ Choose this path when you want the fastest route to a real editor handoff, do no
 Before you run the CLI, open your project in [app.dyrected.com](https://app.dyrected.com/) and keep these three values nearby:
 
 - `Project ID`
-- `Project API key`
+- `Publishable key`
 - `Base URL`
 
-(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+(In the Cloud dashboard, the Project ID may still be labeled `Site ID`.)
 
 <Steps>
 <Step>
@@ -28114,6 +28181,7 @@ The Cloud scaffold writes these variables into `.env.example`:
 
 - `DYRECTED_URL`
 - `DYRECTED_API_KEY`
+- `DYRECTED_SECRET_KEY` (a [secret key](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys), for `deploy`)
 - `DYRECTED_PROJECT_ID`
 - `NUXT_PUBLIC_DYRECTED_URL`
 - `NUXT_PUBLIC_DYRECTED_API_KEY`
@@ -29382,10 +29450,10 @@ Make sure all three of these are true before you run anything:
 Before you run the CLI, open your project in [app.dyrected.com](https://app.dyrected.com/) and keep these three values nearby:
 
 - `Project ID`
-- `Project API key`
+- `Publishable key`
 - `Base URL`
 
-(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+(In the Cloud dashboard, the Project ID may still be labeled `Site ID`.)
 
 ## What this install path does
 
@@ -29443,6 +29511,7 @@ The SPA scaffold writes these variables into `.env.example`:
 
 - `DYRECTED_URL`
 - `DYRECTED_API_KEY`
+- `DYRECTED_SECRET_KEY` (a [secret key](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys), for `deploy`)
 - `DYRECTED_PROJECT_ID`
 - `VITE_DYRECTED_URL`
 - `VITE_DYRECTED_API_KEY`
@@ -30544,10 +30613,10 @@ Make sure all three of these are true before you run anything:
 Before you run the CLI, open your project in [app.dyrected.com](https://app.dyrected.com/) and keep these three values nearby:
 
 - `Project ID`
-- `Project API key`
+- `Publishable key`
 - `Base URL`
 
-(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+(In the Cloud dashboard, the Project ID may still be labeled `Site ID`.)
 
 ## What this install path does
 
@@ -30605,6 +30674,7 @@ The SPA scaffold writes these variables into `.env.example`:
 
 - `DYRECTED_URL`
 - `DYRECTED_API_KEY`
+- `DYRECTED_SECRET_KEY` (a [secret key](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys), for `deploy`)
 - `DYRECTED_PROJECT_ID`
 - `VITE_DYRECTED_URL`
 - `VITE_DYRECTED_API_KEY`
@@ -41876,7 +41946,7 @@ npx dyrected deploy
 
 | Flag | Description |
 | --- | --- |
-| `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
+| `-k, --api-key <key>` | A project [secret key](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys). Falls back to `$DYRECTED_SECRET_KEY`, then `$DYRECTED_API_KEY`. |
 | `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
 | `-s, --site-id <id>` | Alias for `--project-id`. |
 | `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
@@ -41906,7 +41976,7 @@ Shared parent flags (accepted on `secrets`):
 
 | Flag | Description |
 | --- | --- |
-| `-k, --api-key <key>` | Your Dyrected API key. Falls back to `$DYRECTED_API_KEY`. |
+| `-k, --api-key <key>` | A project [secret key](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys). Falls back to `$DYRECTED_SECRET_KEY`, then `$DYRECTED_API_KEY`. |
 | `--project-id <id>` | Your Dyrected Project ID. Falls back to `$DYRECTED_PROJECT_ID`, then `$DYRECTED_SITE_ID`. |
 | `-s, --site-id <id>` | Alias for `--project-id`. |
 | `-u, --url <url>` | Cloud API URL. Falls back to `$DYRECTED_URL`, then Dyrected Cloud. |
@@ -43922,7 +43992,7 @@ Before you install, make sure you have:
 - **Node.js 22 or newer** ([download](https://nodejs.org)).
 - **A package manager.** pnpm is recommended, but npm, yarn and bun all work. The CLI detects which one your project uses.
 - **A supported app to install into**: Next.js (App Router), Nuxt 3, React or Vue.
-- **A Dyrected Cloud project.** Create one at [app.dyrected.com](https://app.dyrected.com) and keep its Project ID and API key nearby.
+- **A Dyrected Cloud project.** Create one at [app.dyrected.com](https://app.dyrected.com) and keep its Project ID and publishable key nearby.
 
 <Note>
   Next.js projects must use the **App Router**. `init` stops with an error if it
@@ -43963,11 +44033,12 @@ Copy the values from your Cloud project into `.env`:
 
 ```bash
 DYRECTED_URL=https://cloud.dyrected.com
-DYRECTED_API_KEY=your-project-api-key
+DYRECTED_API_KEY=your-publishable-key
 DYRECTED_PROJECT_ID=your-project-id
+DYRECTED_SECRET_KEY=your-secret-key
 ```
 
-Your browser code needs the same three values under your framework's public prefix: `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_`. The dashboard may still call these "Site ID" and "Site API key", and the `*_SITE_ID` variable names are accepted as aliases.
+Your browser code needs the first three values under your framework's public prefix: `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_`. Never give `DYRECTED_SECRET_KEY` a public prefix. It is what lets `deploy` change your project, and you create it in the dashboard under **Settings → API Keys** ([API keys](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys)). The `*_SITE_ID` variable names are accepted as aliases.
 
 </Step>
 <Step>
@@ -44455,6 +44526,7 @@ The core values to check are:
 ```bash
 DYRECTED_URL=
 DYRECTED_API_KEY=
+DYRECTED_SECRET_KEY=
 DYRECTED_PROJECT_ID=
 ```
 
@@ -44464,7 +44536,7 @@ Your frontend framework may also use public variants:
 - Nuxt: `NUXT_PUBLIC_DYRECTED_URL`, `NUXT_PUBLIC_DYRECTED_API_KEY`, `NUXT_PUBLIC_DYRECTED_PROJECT_ID`
 - Vite React/Vue: `VITE_DYRECTED_URL`, `VITE_DYRECTED_API_KEY`, `VITE_DYRECTED_PROJECT_ID`
 
-The older `*_SITE_ID` names remain accepted as aliases. If `npx dyrected deploy` cannot find your project, check `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID` first.
+The older `*_SITE_ID` names remain accepted as aliases. If `npx dyrected deploy` cannot find your project, check `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` first.
 
 ### Self-hosted
 
@@ -44514,7 +44586,7 @@ Start simple:
 If the frontend is connected to Cloud, but the admin does not reflect your latest config:
 
 - run `npx dyrected deploy` and read the output; a refused deploy leaves the old version live
-- confirm `DYRECTED_API_KEY` and `DYRECTED_PROJECT_ID`
+- confirm `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID`
 - confirm the URL values point at the intended project
 - check the project's **Deployments** page for the active build
 - remove any `sync:schema` script or `postbuild` step, which overwrites deployed functions

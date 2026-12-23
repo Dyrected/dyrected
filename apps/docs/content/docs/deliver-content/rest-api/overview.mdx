@@ -19,11 +19,11 @@ The SDK is configured with the origin before `/api`, because SDK methods add `/a
 
 ## Authentication
 
-Depending on your access rules, requests carry a project API key, a user JWT, and — in Cloud mode — a project identifier.
+Depending on your access rules, requests carry a project key, a user JWT, and — in Cloud mode — a project identifier.
 
 | Credential | Header | Typical use |
 |---|---|---|
-| Project API key | `x-api-key` | Trusted server-to-server access |
+| Project key | `x-api-key` | Identifies the project. See [API keys](/docs/deployment-and-operations/cloud/api-keys) |
 | User JWT | `Authorization: Bearer …` | User-scoped and admin operations |
 | Project ID | `x-project-id` (alias `x-site-id`) | Choosing the project in Cloud or a header-scoped app |
 | Tenant ID | `x-tenant-id` | A cross-tenant role choosing which tenant it acts as (`admin.multiTenant`) |

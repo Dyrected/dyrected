@@ -1,3 +1,4 @@
+import { commandKeyFromEnv } from "../utils/cloud-client.js";
 import type { Command } from "commander";
 import type { UserNavigationPreferences } from "@dyrected/core";
 import chalk from "chalk";
@@ -77,7 +78,7 @@ Examples:
             process.env.VITE_DYRECTED_URL ||
             "http://localhost:3000";
 
-          const apiKey = options.apiKey || process.env.DYRECTED_API_KEY;
+          const apiKey = options.apiKey || commandKeyFromEnv();
           const token = options.token || process.env.DYRECTED_TOKEN;
           const scope = options.scope || "global";
           const roleQuery = options.role ? `&role=${encodeURIComponent(options.role)}` : "";
@@ -234,7 +235,7 @@ Examples:
           process.env.NUXT_PUBLIC_DYRECTED_SITE_ID ||
           process.env.NEXT_PUBLIC_DYRECTED_SITE_ID;
 
-        const apiKey = options.apiKey || process.env.DYRECTED_API_KEY;
+        const apiKey = options.apiKey || commandKeyFromEnv();
         const token = options.token || process.env.DYRECTED_TOKEN;
 
         // If targeting Dyrected Cloud (siteId and apiKey available)

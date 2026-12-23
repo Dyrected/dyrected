@@ -13,7 +13,7 @@ From your project root:
 npx dyrected deploy
 ```
 
-The CLI reads `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_API_KEY` from `.env` and `.env.local`, builds your config into `.dyrected/bundles/`, checks it, uploads it and makes it live. A successful run prints a line like this:
+The CLI reads `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` (a [secret key](/docs/deployment-and-operations/cloud/api-keys)) from `.env` and `.env.local`, builds your config into `.dyrected/bundles/`, checks it, uploads it and makes it live. A successful run prints a line like this:
 
 ```text
 ✔  Deployed <version> (<n> functions) to project <project-id>
@@ -39,7 +39,7 @@ Set the three variables as CI secrets and run the same command after your tests:
   env:
     DYRECTED_URL: https://cloud.dyrected.com
     DYRECTED_PROJECT_ID: ${{ secrets.DYRECTED_PROJECT_ID }}
-    DYRECTED_API_KEY: ${{ secrets.DYRECTED_API_KEY }}
+    DYRECTED_SECRET_KEY: ${{ secrets.DYRECTED_SECRET_KEY }}
 ```
 
 ## Check without deploying

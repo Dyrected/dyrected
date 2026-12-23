@@ -1323,6 +1323,13 @@
     "validation": "Contains placeholders or intentionally partial source"
   },
   {
+    "id": "/deployment-and-operations/cloud/api-keys#example-1",
+    "page": "/deployment-and-operations/cloud/api-keys",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
     "id": "/deployment-and-operations/cloud/custom-components#example-1",
     "page": "/deployment-and-operations/cloud/custom-components",
     "language": "tsx",

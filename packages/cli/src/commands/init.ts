@@ -563,7 +563,7 @@ After running init:
         if (isSpa) {
           console.log(
             chalk.cyan(
-              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, and DYRECTED_PROJECT_ID in .env`,
+              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, DYRECTED_PROJECT_ID, and DYRECTED_SECRET_KEY (for deploy) in .env`,
             ),
           );
           console.log(
@@ -592,7 +592,7 @@ After running init:
         } else if (backend === "cloud") {
           console.log(
             chalk.cyan(
-              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, and DYRECTED_PROJECT_ID in .env`,
+              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, DYRECTED_PROJECT_ID, and DYRECTED_SECRET_KEY (for deploy) in .env`,
             ),
           );
           console.log(

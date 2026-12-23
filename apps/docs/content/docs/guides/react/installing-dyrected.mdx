@@ -18,10 +18,10 @@ Make sure all three of these are true before you run anything:
 Before you run the CLI, open your project in [app.dyrected.com](https://app.dyrected.com/) and keep these three values nearby:
 
 - `Project ID`
-- `Project API key`
+- `Publishable key`
 - `Base URL`
 
-(In the Cloud dashboard, these may still be labeled `Site ID` and `Site API key`.)
+(In the Cloud dashboard, the Project ID may still be labeled `Site ID`.)
 
 ## What this install path does
 
@@ -79,6 +79,7 @@ The SPA scaffold writes these variables into `.env.example`:
 
 - `DYRECTED_URL`
 - `DYRECTED_API_KEY`
+- `DYRECTED_SECRET_KEY` (a [secret key](/docs/deployment-and-operations/cloud/api-keys), for `deploy`)
 - `DYRECTED_PROJECT_ID`
 - `VITE_DYRECTED_URL`
 - `VITE_DYRECTED_API_KEY`
