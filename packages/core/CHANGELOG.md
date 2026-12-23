@@ -1,5 +1,12 @@
 # @dyrected/core
 
+## 2.34.2
+
+### Patch Changes
+
+- 7ac003c: Add optional `runWhen` precondition (`{ collection, where? }`) on `TaskConfig` and check it before claiming locks or invoking handlers on scheduled runs (`reason: "idle"`), so both self-hosted runners and Cloud can skip empty queue sweeps.
+- 8d97403: Recognize serialized `{ $fn }` function refs on field `options` in `serializeFieldForApi` (emitting `{ _dynamic: true }`) and in `GET /api/dyrected/options/:collection/:field` (invoking via `FunctionRuntime`).
+
 ## 2.34.1
 
 ## 2.34.0

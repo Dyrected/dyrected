@@ -1,5 +1,15 @@
 # @dyrected/plugin-notifications
 
+## 6.0.1
+
+### Patch Changes
+
+- 7ac003c: Deliver queued notifications immediately after a rule matches in `afterChange` / `afterDelete`, and slow the `notifications:deliver` retry sweep cron from every minute (`* * * * *`) to every 15 minutes (`*/15 * * * *`) — cutting idle runs by 15× for both self-hosted and Cloud projects.
+- Updated dependencies [7ac003c]
+- Updated dependencies [8d97403]
+  - @dyrected/core@2.34.2
+  - @dyrected/react@2.34.2
+
 ## 6.0.0
 
 ### Minor Changes

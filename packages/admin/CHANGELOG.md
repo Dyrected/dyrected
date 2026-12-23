@@ -1,5 +1,15 @@
 # @dyrected/admin
 
+## 2.34.2
+
+### Patch Changes
+
+- 8d97403: Guard `normalizeOptions` with `Array.isArray(options)` so select/radio/multi-select fields do not throw `e.map is not a function` if a schema returns a non-array `options` value.
+- Updated dependencies [7ac003c]
+- Updated dependencies [8d97403]
+  - @dyrected/core@2.34.2
+  - @dyrected/sdk@2.34.2
+
 ## 2.34.1
 
 ### Patch Changes
