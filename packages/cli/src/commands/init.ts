@@ -47,6 +47,16 @@ function isBackendMode(value: string | undefined): value is BackendMode {
   return value === "cloud" || value === "self-hosted";
 }
 
+/** Every deploy builds into `.dyrected/bundles`, which does not belong in the repository. */
+async function ignoreBundles(cwd: string) {
+  const gitignorePath = path.join(cwd, ".gitignore");
+  const current = (await fs.pathExists(gitignorePath)) ? await fs.readFile(gitignorePath, "utf8") : "";
+  const entry = ".dyrected/bundles/";
+  if (current.split(/\r?\n/).includes(entry)) return;
+  const separator = current && !current.endsWith("\n") ? "\n" : "";
+  await fs.writeFile(gitignorePath, `${current}${separator}${entry}\n`);
+}
+
 /** Wires a Cloud project to deploy on build, replacing the scripts older versions of `init` added. */
 export async function ensureCloudDeployScripts(cwd: string) {
   const packageJsonPath = path.join(cwd, "package.json");
@@ -55,18 +65,28 @@ export async function ensureCloudDeployScripts(cwd: string) {
   const pkg = await fs.readJson(packageJsonPath);
   const scripts = { ...(pkg.scripts || {}) } as Record<string, string>;
   const buildCommand = "dyrected deploy --skip-on-error";
-  const legacyBuildCommand = "node ./scripts/run-dyrected-sync.mjs --skip-on-error --skip-types";
+  // However it was written, so a hand-edited hook does not end up deploying twice.
+  const legacyRunner = /node (?:\.\/)?scripts\/run-dyrected-sync\.mjs(?: --skip-(?:on-error|types))*/;
 
-  delete scripts["dyrected:sync-schema"];
   scripts["dyrected:deploy"] = "dyrected deploy";
-  if (scripts.postbuild?.includes(legacyBuildCommand)) {
-    scripts.postbuild = scripts.postbuild.replace(legacyBuildCommand, buildCommand);
+
+  // Deleting a script that another one runs would break the build.
+  const legacyName = "dyrected:sync-schema";
+  if (Object.entries(scripts).some(([name, command]) => name !== legacyName && command.includes(legacyName))) {
+    scripts[legacyName] = "dyrected deploy";
+  } else {
+    delete scripts[legacyName];
+  }
+
+  if (scripts.postbuild && legacyRunner.test(scripts.postbuild)) {
+    scripts.postbuild = scripts.postbuild.replace(legacyRunner, buildCommand);
   } else if (!scripts.postbuild?.includes(buildCommand)) {
     scripts.postbuild = scripts.postbuild ? `${scripts.postbuild} && ${buildCommand}` : buildCommand;
   }
 
   pkg.scripts = scripts;
   await fs.writeJson(packageJsonPath, pkg, { spaces: 2 });
+  await ignoreBundles(cwd);
   console.log(chalk.green("✔  package.json updated with Dyrected Cloud deploy scripts"));
 }
 

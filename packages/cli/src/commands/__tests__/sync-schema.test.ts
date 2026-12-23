@@ -6,7 +6,11 @@ const mocks = vi.hoisted(() => ({
   reportDeployError: vi.fn(),
   runGenerateTypes: vi.fn(),
 }));
-vi.mock("../deploy.js", () => ({ deployProject: mocks.deployProject, reportDeployError: mocks.reportDeployError }));
+vi.mock("../deploy.js", async (importOriginal) => ({
+  skipPreviewBuild: (await importOriginal<typeof import("../deploy.js")>()).skipPreviewBuild,
+  deployProject: mocks.deployProject,
+  reportDeployError: mocks.reportDeployError,
+}));
 vi.mock("../../utils/type-generator.js", () => ({ runGenerateTypes: mocks.runGenerateTypes }));
 vi.mock("../../utils/env.js", () => ({ loadCommandEnv: vi.fn() }));
 
@@ -27,6 +31,9 @@ describe("sync:schema (deprecated)", () => {
     vi.stubEnv("DYRECTED_API_KEY", "sk_live_abc");
     vi.stubEnv("DYRECTED_PROJECT_ID", "proj_1");
     vi.stubEnv("DYRECTED_SITE_ID", "");
+    // Independent of where the tests run.
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("NETLIFY", "");
     warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "log").mockImplementation(() => {});
   });

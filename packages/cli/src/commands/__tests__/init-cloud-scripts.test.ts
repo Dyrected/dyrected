@@ -29,6 +29,27 @@ describe("ensureCloudDeployScripts", () => {
     });
   });
 
+  it("keeps the old script name when another script runs it, and never deploys twice", async () => {
+    expect(
+      await scripts({
+        "dyrected:sync-schema": "node ./scripts/run-dyrected-sync.mjs",
+        prebuild: "npm run dyrected:sync-schema",
+        postbuild: "echo a && node scripts/run-dyrected-sync.mjs",
+      }),
+    ).toEqual({
+      "dyrected:sync-schema": "dyrected deploy",
+      "dyrected:deploy": "dyrected deploy",
+      prebuild: "npm run dyrected:sync-schema",
+      postbuild: "echo a && dyrected deploy --skip-on-error",
+    });
+  });
+
+  it("ignores the built bundles, once", async () => {
+    await fs.writeFile(path.join(dir, ".gitignore"), "node_modules");
+    await scripts({});
+    expect(await fs.readFile(path.join(dir, ".gitignore"), "utf8")).toBe("node_modules\n.dyrected/bundles/\n");
+  });
+
   it("replaces the sync scripts an older init added", async () => {
     expect(
       await scripts({

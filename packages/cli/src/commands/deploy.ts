@@ -30,6 +30,26 @@ export async function uploadBundle(target: CloudTarget, directory: string, fetch
   );
 }
 
+/**
+ * The name of the preview or development environment a host is building, if it is one. A Cloud project has one live
+ * deployment, so a build hook must not replace it with a branch's code.
+ */
+export function previewBuild(env: NodeJS.ProcessEnv = process.env): string | null {
+  if (env.VERCEL_ENV && env.VERCEL_ENV !== "production") return `Vercel ${env.VERCEL_ENV}`;
+  if (env.NETLIFY === "true" && env.CONTEXT && env.CONTEXT !== "production") return `Netlify ${env.CONTEXT}`;
+  return null;
+}
+
+/**
+ * Whether a build hook (`--skip-on-error`) should leave the live project alone. Call before env files are loaded, so
+ * only what the host itself set counts.
+ */
+export function skipPreviewBuild(options: { skipOnError?: boolean }): boolean {
+  const preview = options.skipOnError ? previewBuild() : null;
+  if (preview) console.log(chalk.gray(`Not deploying from a ${preview} build. Run \`dyrected deploy\` to deploy it anyway.`));
+  return Boolean(preview);
+}
+
 export interface DeployOptions {
   apiKey?: string;
   projectId?: string;
@@ -98,7 +118,7 @@ export function registerDeploy(program: Command) {
     .option("--components <path>", "Entry file whose default export is your admin component registry")
     .option("-o, --out <dir>", "Directory to build the bundle into", ".dyrected/bundles")
     .option("--env-path <path>", "Path to an env file to load before deploying")
-    .option("--skip-on-error", "Warn instead of failing when the deploy does not work (for build hooks)")
+    .option("--skip-on-error", "For build hooks: warn instead of failing, and do nothing in Vercel or Netlify preview builds")
     .addHelpText(
       "after",
       `
@@ -115,6 +135,7 @@ Examples:
 `,
     )
     .action(async (options) => {
+      if (skipPreviewBuild(options)) return;
       try {
         await deployProject(options);
       } catch (error: any) {

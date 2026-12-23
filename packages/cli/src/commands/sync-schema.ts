@@ -4,7 +4,7 @@ import path from "path";
 import { loadCommandEnv } from "../utils/env.js";
 import { resolveAppSrcDir } from "../utils/detect.js";
 import { runGenerateTypes } from "../utils/type-generator.js";
-import { deployProject, reportDeployError } from "./deploy.js";
+import { deployProject, reportDeployError, skipPreviewBuild } from "./deploy.js";
 
 /**
  * `sync:schema` is deprecated: it delegates to `deploy`, so a project has one write path and a sync can no longer
@@ -21,10 +21,11 @@ export function registerSyncSchema(program: Command) {
     .option("-u, --url <url>", "Cloud API URL (defaults to $DYRECTED_URL, then Dyrected Cloud)")
     .option("-c, --config <path>", "Path to your dyrected.config.ts")
     .option("--env-path <path>", "Path to an env file to load before deploying")
-    .option("--skip-on-error", "Do not exit with error if the deploy fails (useful for CI builds)")
+    .option("--skip-on-error", "For build hooks: warn instead of failing, and do nothing in Vercel or Netlify preview builds")
     .option("--skip-types", "Skip automatic type generation after a successful deploy")
     .action(async (options) => {
       console.warn(chalk.yellow("\n⚠  `sync:schema` is deprecated and now runs `dyrected deploy`. Update your scripts to call it directly.\n"));
+      if (skipPreviewBuild(options)) return;
       try {
         await loadCommandEnv({ cwd: process.cwd(), envPath: options.envPath });
         const apiKey = options.apiKey || process.env.DYRECTED_API_KEY;

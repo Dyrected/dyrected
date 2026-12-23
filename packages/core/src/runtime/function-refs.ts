@@ -38,7 +38,9 @@ export interface ExtractOptions {
 export function extractFunctionRefs<T>(config: T, options: ExtractOptions = {}): ExtractedConfig<T> {
   const functions = new Map<string, (...args: any[]) => unknown>();
   const origins = new Map<string, string>();
-  const seen = new WeakSet<object>();
+  // The objects and arrays being walked right now. Only meeting one of these again is a cycle: the same field or
+  // action reused in two places is not, and has to appear in both.
+  const ancestors = new Set<object>();
 
   const walk = (value: unknown, path: string): unknown => {
     if (typeof value === "function") {
@@ -47,20 +49,24 @@ export function extractFunctionRefs<T>(config: T, options: ExtractOptions = {}):
       if (origin) origins.set(path, origin);
       return { $fn: path } satisfies FunctionRef;
     }
-    if (Array.isArray(value)) {
-      return value.map((item, index) => walk(item, path ? `${path}.${index}` : String(index)));
-    }
-    if (isPlainObject(value)) {
-      // Cycles can't be expressed in JSON; the second visit is dropped rather than looping forever.
-      if (seen.has(value)) return undefined;
-      seen.add(value);
-      const out: Record<string, unknown> = {};
-      for (const [key, child] of Object.entries(value)) {
-        if (path === "" && options.omit?.includes(key)) continue;
-        const next = walk(child, path ? `${path}.${key}` : key);
-        if (next !== undefined) out[key] = next;
+    if (Array.isArray(value) || isPlainObject(value)) {
+      // Cycles can't be expressed in JSON; the way back in is dropped rather than looping forever.
+      if (ancestors.has(value)) return undefined;
+      ancestors.add(value);
+      try {
+        if (Array.isArray(value)) {
+          return value.map((item, index) => walk(item, path ? `${path}.${index}` : String(index)));
+        }
+        const out: Record<string, unknown> = {};
+        for (const [key, child] of Object.entries(value)) {
+          if (path === "" && options.omit?.includes(key)) continue;
+          const next = walk(child, path ? `${path}.${key}` : key);
+          if (next !== undefined) out[key] = next;
+        }
+        return out;
+      } finally {
+        ancestors.delete(value);
       }
-      return out;
     }
     // Class instances (database adapters, storage clients, services) are not config data. They stay out of
     // the schema; the platform provides its own.
