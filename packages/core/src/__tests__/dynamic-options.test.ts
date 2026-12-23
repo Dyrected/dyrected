@@ -295,4 +295,40 @@ describe("Backend Dynamic Option Queries", () => {
 
     nowSpy.mockRestore();
   });
+
+  it("serializes { $fn } options refs as { _dynamic: true } and invokes them via functionRuntime", async () => {
+    const invoke = vi.fn(async (_fn: unknown) => [{ label: "Nigeria", value: "NG" }]);
+    const posts = defineCollection({
+      slug: "posts",
+      fields: [
+        {
+          name: "country",
+          type: "select",
+          options: { $fn: "collections.0.fields.0.options" } as any,
+        },
+      ],
+    });
+
+    const config = defineConfig({
+      collections: [posts],
+      globals: [],
+      db,
+      ...({ functionRuntime: { invoke } } as object),
+    });
+    const app = await createDyrectedApp({ ...config, exposeSchemaPublicly: true });
+
+    const schemaRes = await app.request("/api/schemas");
+    expect(schemaRes.status).toBe(200);
+    const schemaBody = await schemaRes.json();
+    const field = schemaBody.collections
+      .find((c: any) => c.slug === "posts")
+      .fields.find((f: any) => f.name === "country");
+    expect(field.options).toEqual({ _dynamic: true });
+
+    const optsRes = await app.request("/api/dyrected/options/posts/country");
+    expect(optsRes.status).toBe(200);
+    expect(await optsRes.json()).toEqual([{ label: "Nigeria", value: "NG" }]);
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke.mock.calls[0]?.[0]).toEqual({ $fn: "collections.0.fields.0.options" });
+  });
 });
