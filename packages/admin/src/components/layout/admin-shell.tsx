@@ -687,7 +687,7 @@ function SidebarInner({
   onCustomizingChange?: (customizing: boolean) => void
   className?: string
 }) {
-  const { client, user, navigation, badges, config } = useDyrected()
+  const { client, user, navigation, badges } = useDyrected()
   const { setupPageVisible } = useAdminFeatures()
   const [userNavPrefs] = usePreference("admin:navigation", DEFAULT_USER_NAV_PREFERENCES, { scope: "auto" })
   const [internalCustomizing, setInternalCustomizing] = useState(false)
