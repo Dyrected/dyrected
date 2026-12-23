@@ -1,6 +1,6 @@
 import { loadCommandEnv } from "./env.js";
 
-/** Where and as whom a command talks to Dyrected Cloud. Shared by `sync:schema`, `deploy` and `secrets`. */
+/** Where and as whom a command talks to Dyrected Cloud. Shared by `deploy` and `secrets`. */
 export interface CloudTarget {
   apiKey: string;
   siteId: string;
