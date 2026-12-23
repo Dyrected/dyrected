@@ -969,6 +969,17 @@ export function runTrashAndRetentionAdapterContract(
       expect(found!.id).toBe(explicitId);
       expect(new Date(found!.createdAt).toISOString()).toBe(explicitCreatedAt);
       expect(new Date(found!.updatedAt).toISOString()).toBe(explicitUpdatedAt);
+
+      const listed = await db.find({ collection, limit: 10 });
+      expect(listed.docs.map((doc) => [doc.id, new Date(doc.createdAt).toISOString()])).toEqual([
+        [explicitId, explicitCreatedAt],
+      ]);
+
+      // Restore hands the result of `create` straight to the caller, so storage column names must not appear in it.
+      for (const doc of [created, found!, listed.docs[0]]) {
+        expect(doc).not.toHaveProperty("created_at");
+        expect(doc).not.toHaveProperty("updated_at");
+      }
     });
 
     it("filters numeric purgeAt comparison queries with index", async () => {

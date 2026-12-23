@@ -30,6 +30,23 @@ The version comes from the contents of the build. Deploying the same build again
 
 `deploy` does not regenerate your TypeScript types. Run `npx dyrected generate:types` after you change your content model.
 
+## Deploy on every build
+
+`npx dyrected init` adds this to a Cloud project's `package.json`, so building your app for production also deploys your config:
+
+```json
+{
+  "scripts": {
+    "dyrected:deploy": "dyrected deploy",
+    "postbuild": "dyrected deploy --skip-on-error"
+  }
+}
+```
+
+Set `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` in your hosting provider. Without them, or if the deploy is refused, `--skip-on-error` prints a warning and lets the build finish, so check the build log if a change does not appear.
+
+A project has one live deployment. So with `--skip-on-error`, Vercel and Netlify preview builds deploy nothing, and a branch cannot replace what your live site uses.
+
 ## Deploy from CI
 
 Set the three variables as CI secrets and run the same command after your tests:

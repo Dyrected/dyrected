@@ -186,8 +186,8 @@ npx dyrected nav pull --scope global
 npx dyrected nav push
 ```
 
-<Callout type="warn">
-On Dyrected Cloud, publish code-defined navigation with `npx dyrected deploy`, not `nav push`. `nav push` uses the old schema sync, which overwrites your deployed functions.
+<Callout type="info">
+On Dyrected Cloud, `nav push` deploys your whole config, the same as `npx dyrected deploy`. It needs a [secret key](/docs/deployment-and-operations/cloud/api-keys).
 </Callout>
 
 Add `--dry-run` to `nav pull` to print the generated TypeScript without touching your files. Use `--scope role --role <name>` to pull a single role's layout.

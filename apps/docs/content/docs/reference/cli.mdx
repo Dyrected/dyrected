@@ -79,10 +79,10 @@ npx dyrected generate:types --output ./types/cms.ts
 ## `sync:schema`
 
 <Callout type="warn">
-**Do not use this for Cloud projects.** Use [`deploy`](/docs/deployment-and-operations/cloud/deployments). `sync:schema` uploads your schema without its functions and overwrites what `deploy` made live, so hooks, tasks and webhooks stop working until you deploy again.
+`sync:schema` is deprecated. It now runs [`deploy`](/docs/deployment-and-operations/cloud/deployments), so call `deploy` directly in new scripts.
 </Callout>
 
-This is the older way to send a schema to Cloud. Earlier versions of `init` added it to Cloud projects as a `dyrected:sync-schema` script and a `postbuild` step. Remove both, along with `scripts/run-dyrected-sync.mjs`. `deploy` and `init` warn you if they find them.
+Existing scripts keep working, with two differences from the old command: it uploads your functions too, and it fails on a config that cannot run in Cloud. It needs a [secret key](/docs/deployment-and-operations/cloud/api-keys) in `DYRECTED_SECRET_KEY`.
 
 ## `generate:ai-rules`
 

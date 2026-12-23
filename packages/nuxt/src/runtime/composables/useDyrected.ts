@@ -47,10 +47,12 @@ export const useDyrected = <TSchema extends SchemaShape = RegisteredSchema>(): D
 export const useDyrectedDoc = <K extends CollectionSlug, T = CollectionDoc<K>>(
   collection: K,
   id: string,
-  options?: { depth?: number; initialData?: T },
+  options?: { depth?: number; interpolate?: boolean; initialData?: T },
 ): AsyncData<T | null, Error> => {
   const client = getClient();
-  return useAsyncData<T>(`dyrected:doc:${collection as string}:${id}`, () =>
+  // Resolved and stored text are different data, so they are cached apart.
+  const variant = options?.interpolate ? ':interpolated' : '';
+  return useAsyncData<T>(`dyrected:doc:${collection as string}:${id}${variant}`, () =>
     client.findOne<T>(collection as any, id, options as any),
   );
 };
@@ -62,6 +64,8 @@ export const useDyrectedCollection = <K extends CollectionSlug, T = CollectionDo
   collection: K,
   options?: {
     depth?: number;
+    /** Replace global placeholders such as `{{ pricing.pro }}` with their current values. */
+    interpolate?: boolean;
     limit?: number;
     page?: number;
     sort?: string;
@@ -87,7 +91,7 @@ export const useDyrectedCollection = <K extends CollectionSlug, T = CollectionDo
 // ---------------------------------------------------------------------------
 export function useDyrectedGlobal<K extends GlobalSlug, T = GlobalData<K>>(
   slug: K,
-  options?: { depth?: number; initialData?: T; watch?: any[] },
+  options?: { depth?: number; interpolate?: boolean; initialData?: T; watch?: any[] },
 ): AsyncData<T | null, Error> {
   const client = getClient();
   const key = `dyrected:global:${slug as string}:${JSON.stringify(options || {})}`;

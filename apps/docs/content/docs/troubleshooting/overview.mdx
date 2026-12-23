@@ -13,7 +13,7 @@ Most Dyrected problems fall into one of these buckets:
 | ------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | The admin route does not load at all              | The framework integration or route mounting is wrong                | [Admin route does not load](#admin-route-does-not-load)                 |
 | The app loads, but auth or content requests fail  | A required backend setting is missing                               | [Check the backend mode first](#check-the-backend-mode-first)           |
-| Schema changes do not appear in Dyrected Cloud    | The deploy did not run, was refused, or was overwritten by a sync     | [Schema changes are not showing up](#schema-changes-are-not-showing-up) |
+| Schema changes do not appear in Dyrected Cloud    | The deploy did not run or was refused                                 | [Schema changes are not showing up](#schema-changes-are-not-showing-up) |
 | Sign-in, first-user setup, or session checks fail | The auth collection or JWT setup is incomplete                      | [Auth is not working](#auth-is-not-working)                             |
 | The preview link or live pane does not work       | `previewUrl` is wrong, or the frontend preview wiring is incomplete | [Preview is not working](#preview-is-not-working)                       |
 | Uploads fail or files do not render               | Storage or upload-collection setup is incomplete                    | [Uploads or media are not working](#uploads-or-media-are-not-working)   |
@@ -108,7 +108,7 @@ If the frontend is connected to Cloud, but the admin does not reflect your lates
 - confirm `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID`
 - confirm the URL values point at the intended project
 - check the project's **Deployments** page for the active build
-- remove any `sync:schema` script or `postbuild` step, which overwrites deployed functions
+- if your build deploys for you, search the build log for `Deploy skipped`, and check that the host has `DYRECTED_SECRET_KEY`
 
 Go deeper here:
 

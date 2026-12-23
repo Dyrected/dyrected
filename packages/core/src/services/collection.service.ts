@@ -43,7 +43,10 @@ import { DefaultsService } from "./defaults.service.js";
 import { PopulationService } from "./population.service.js";
 import { RAGService } from "./rag/rag.service.js";
 import { ServiceError, type RestoreConflict } from "./errors.js";
+import { readGlobalForPlaceholders } from "./global.service.js";
+import { InterpolationService } from "./interpolation.service.js";
 import { generateUniqueUploadFilename, validateUpload } from "../utils/upload-validation.js";
+import { resolveProjectId } from "../utils/tenant.js";
 import { readImageDimensions } from "../utils/image-dimensions.js";
 
 const MEDIA_FOLDERS = "_media_folders";
@@ -68,6 +71,11 @@ export interface RequestScope {
   overrideAccess?: boolean;
   /** The project search indexing is filed under. */
   projectId?: string;
+  /**
+   * The config `interpolate` reads globals from, when it differs from `config`.
+   * The HTTP API sets it to include the project's synced schema.
+   */
+  interpolationConfig?: DyrectedConfig;
   /** The tenant chosen for this request, used to stamp records created by cross-tenant roles. */
   selectedTenant?: string;
   /** The workspace the project belongs to, when the host has them. Files are stored under `<workspace>/<project>`. */
@@ -90,6 +98,12 @@ export interface FindArgs {
   sort?: string;
   /** How many levels of relationships to fill in. */
   depth?: number;
+  /**
+   * Replace `{{ globals.<slug>.<field> }}` placeholders with the current values of
+   * your globals, as far as the reader may read them. Off by default, so the
+   * stored text is returned as written.
+   */
+  interpolate?: boolean;
 }
 
 export interface FindEvents {
@@ -202,10 +216,12 @@ export class CollectionService {
       result.docs = result.docs.map((doc: any) => stripAuthSecrets(doc));
     }
 
+    if (args.interpolate) result.docs = await this.interpolate(result.docs, scope);
+
     return result;
   }
 
-  async findOne(args: { id: string; depth?: number }, scope: RequestScope): Promise<any> {
+  async findOne(args: { id: string; depth?: number; interpolate?: boolean }, scope: RequestScope): Promise<any> {
     const { config, user } = scope;
     const db = this.requireDb(config);
     const { id, depth = 0 } = args;
@@ -244,6 +260,8 @@ export class CollectionService {
         getFunctionRuntime(config),
       );
     }
+
+    if (args.interpolate && doc) [doc] = await this.interpolate([doc], scope);
 
     return this.collection.auth && doc && typeof doc === "object" ? stripAuthSecrets(doc) : doc;
   }
@@ -1449,6 +1467,14 @@ export class CollectionService {
     return applyFieldReadAccess(
       { config, fields: this.collection.fields, user, req: scope.req, doc: withFieldHooks },
       withFieldHooks,
+    );
+  }
+
+  private interpolate<T>(docs: T[], scope: RequestScope): Promise<T[]> {
+    return new InterpolationService(scope, readGlobalForPlaceholders).interpolate(
+      docs,
+      this.collection.fields,
+      resolveProjectId(this.collection),
     );
   }
 

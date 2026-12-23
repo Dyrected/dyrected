@@ -4,6 +4,7 @@ import type { GlobalConfig } from "../types/index.js";
 import { GlobalService } from "../services/global.service.js";
 import type { RequestScope } from "../services/collection.service.js";
 import { ServiceError } from "../services/errors.js";
+import { withInterpolationScope } from "../services/interpolation.service.js";
 import { setIgnoredFieldsHeader, toHookRequestContext } from "../utils/access-control.js";
 import { getRequestLogger } from "../observability.js";
 import { HTTPException } from "hono/http-exception";
@@ -79,10 +80,13 @@ export class GlobalController {
     if (!tenantCheck.ok) return tenantCheck.response;
 
     const depth = c.req.query("depth") !== undefined ? Number(c.req.query("depth")) : undefined;
-    const scope = this.requestScope(c);
+    const interpolate = c.req.query("interpolate") === "true";
+    const scope = interpolate
+      ? await withInterpolationScope(this.requestScope(c), resolveAuthorizedSiteId(c))
+      : this.requestScope(c);
 
     return this.respond(c, () =>
-      this.service.get({ depth }, scope, {
+      this.service.get({ depth, interpolate }, scope, {
         seedEmpty: (initialData) => {
           getRequestLogger(c, "global").info({
             msg: "Auto-seeding global from config.initialData",

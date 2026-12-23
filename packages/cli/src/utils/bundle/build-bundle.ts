@@ -1,3 +1,4 @@
+import { CORE_VERSION } from "@dyrected/core";
 import { createHash, randomUUID } from "node:crypto";
 import os from "node:os";
 import { pathToFileURL } from "node:url";
@@ -65,6 +66,8 @@ export interface BundleManifest {
   /** Content hash of the schema and server bundle. Identical inputs give an identical version. */
   version: string;
   createdAt: string;
+  /** The `@dyrected/core` version that produced `schema.json`. A hosting platform records it with the schema. */
+  coreVersion: string;
   schema: { file: string; sha256: string; bytes: number };
   server: { file: string; map: string; sha256: string; bytes: number };
   /** The browser bundle of custom admin components, when the project has any. */
@@ -198,6 +201,7 @@ export async function buildBundle(options: BuildBundleOptions): Promise<BuildBun
   const version = sha256(`${schemaJson}\0${serverJs}${components ? `\0${components.sha256}` : ""}`).slice(0, 12);
   const manifest: BundleManifest = {
     version,
+    coreVersion: CORE_VERSION,
     createdAt: new Date().toISOString(),
     schema: { file: "schema.json", sha256: sha256(schemaJson), bytes: Buffer.byteLength(schemaJson) },
     server: {

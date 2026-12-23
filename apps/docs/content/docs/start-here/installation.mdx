@@ -66,7 +66,7 @@ Your browser code needs the first three values under your framework's public pre
 <Step>
 ### Ignore the build output
 
-`deploy` writes its bundles to `.dyrected/bundles/`. Add that folder to `.gitignore`:
+`deploy` writes its bundles to `.dyrected/bundles/`. `init` adds that folder to `.gitignore` for Cloud projects. If it is missing, add it:
 
 ```bash title=".gitignore"
 .dyrected/bundles/
@@ -96,7 +96,7 @@ Start your dev server and open `http://localhost:3000/admin` (React and Vue: the
 </Steps>
 
 <Callout type="info">
-Set up with an earlier version of the CLI? Remove the `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` and the `postbuild` step it added. They overwrite what `deploy` makes live.
+`init` also adds `npm run dyrected:deploy` and a `postbuild` step, so your production build deploys your config. Set `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` in your hosting provider too, or the build skips the deploy. See [Deploy on every build](/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
 </Callout>
 
 ## What the CLI creates

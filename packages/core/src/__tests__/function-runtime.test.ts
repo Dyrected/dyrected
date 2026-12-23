@@ -246,6 +246,33 @@ describe("extractFunctionRefs / hydrateFunctionRefs", () => {
     expect(hydrated.collections[0].hooks.beforeChange[1]).toBe("{ a: 1 }");
   });
 
+  it("keeps a field, action or function that is reused, in every place it is used", () => {
+    const format = () => "x";
+    const shared = { name: "href", type: "text", hooks: { beforeChange: [format] } };
+    const list = [shared];
+    const { schema, functions } = extractFunctionRefs({ a: { fields: list }, b: { fields: list }, c: [shared, shared] });
+
+    const expected = (path: string) => ({ name: "href", type: "text", hooks: { beforeChange: [{ $fn: path }] } });
+    expect(schema).toEqual({
+      a: { fields: [expected("a.fields.0.hooks.beforeChange.0")] },
+      b: { fields: [expected("b.fields.0.hooks.beforeChange.0")] },
+      c: [expected("c.0.hooks.beforeChange.0"), expected("c.1.hooks.beforeChange.0")],
+    });
+    expect([...functions.values()]).toEqual([format, format, format, format]);
+  });
+
+  it("drops only the way back into a cycle", () => {
+    const parent: Record<string, unknown> = { name: "parent" };
+    parent.child = { name: "child", parent };
+    const list: unknown[] = [1];
+    list.push(list);
+
+    expect(extractFunctionRefs({ parent, list }).schema).toEqual({
+      parent: { name: "parent", child: { name: "child" } },
+      list: [1, undefined],
+    });
+  });
+
   it("leaves unresolved refs in place", () => {
     expect(hydrateFunctionRefs({ a: { $fn: "x" } }, () => undefined)).toEqual({ a: { $fn: "x" } });
   });

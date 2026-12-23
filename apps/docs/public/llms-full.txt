@@ -2153,6 +2153,32 @@ export const PREVIEW_TOKEN_PARAM = "dyPreview";
 ```
 
 
+## ReadArgs
+
+How a single document or global is read.
+
+```ts
+export interface ReadArgs<TDoc = UnknownRecord> {
+  /** How many levels of relationships to fill in. */
+  depth?: number;
+  /**
+   * Have the server replace `{{ globals.<slug>.<field> }}` placeholders with the
+   * current values of your globals. Globals you may not read render as empty, or
+   * as the placeholder's `default(...)`.
+   */
+  interpolate?: boolean;
+  /** Returned, and stored, when the document or global does not exist yet. */
+  initialData?: TDoc;
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>depth</code> (optional) | How many levels of relationships to fill in. |
+| <code>interpolate</code> (optional) | Have the server replace &#96;&#123;&#123; globals.&lt;slug&gt;.&lt;field&gt; &#125;&#125;&#96; placeholders with the current values of your globals. Globals you may not read render as empty, or as the placeholder's &#96;default(...)&#96;. |
+| <code>initialData</code> (optional) | Returned, and stored, when the document or global does not exist yet. |
+
+
 ## Register
 
 Global registration seam for your generated schema.
@@ -4838,7 +4864,7 @@ For the publishable key, you only need to act if someone is abusing it. Rotate i
 
 `SECRET_KEY_REQUIRED` means the command received the publishable key. Set `DYRECTED_SECRET_KEY` to a secret key and run it again.
 
-Projects that still run `sync:schema` with an `sk_live_` key keep working until you create a secret key or rotate the publishable key. After that, move those builds to [`dyrected deploy`](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments).
+`sync:schema` now runs `deploy`, so it needs a secret key too. If your build calls it, add `DYRECTED_SECRET_KEY` to your hosting provider. Otherwise the build still passes, but your changes stop reaching Cloud.
 
 ---
 
@@ -5240,6 +5266,23 @@ The version comes from the contents of the build. Deploying the same build again
 | `--env-path <path>` | Load environment variables from another file |
 
 `deploy` does not regenerate your TypeScript types. Run `npx dyrected generate:types` after you change your content model.
+
+## Deploy on every build
+
+`npx dyrected init` adds this to a Cloud project's `package.json`, so building your app for production also deploys your config:
+
+```json
+{
+  "scripts": {
+    "dyrected:deploy": "dyrected deploy",
+    "postbuild": "dyrected deploy --skip-on-error"
+  }
+}
+```
+
+Set `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` in your hosting provider. Without them, or if the deploy is refused, `--skip-on-error` prints a warning and lets the build finish, so check the build log if a change does not appear.
+
+A project has one live deployment. So with `--skip-on-error`, Vercel and Netlify preview builds deploy nothing, and a branch cannot replace what your live site uses.
 
 ## Deploy from CI
 
@@ -26818,8 +26861,8 @@ npx dyrected deploy
 
 Your schema is written in this repo, and this is how Cloud learns about your collections, globals, functions and admin settings. Run it again after every change.
 
-<Callout type="warn">
-If an earlier version of the CLI added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
+<Callout type="info">
+`init` also sets your production build to deploy. Add `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` to your hosting provider. See [Deploy on every build](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
 </Callout>
 
 </Step>
@@ -28201,8 +28244,8 @@ npx dyrected deploy
 
 Your schema is written in this repo, and this is how Cloud learns about your collections, globals, functions and admin settings. Run it again after every change.
 
-<Callout type="warn">
-If an earlier version of the CLI added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
+<Callout type="info">
+`init` also sets your production build to deploy. Add `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` to your hosting provider. See [Deploy on every build](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
 </Callout>
 
 </Step>
@@ -29533,8 +29576,8 @@ npx dyrected deploy
 
 Your schema is written in this repo, and this is how Cloud learns about your collections, globals, functions and admin settings. Run it again after every change.
 
-<Callout type="warn">
-If an earlier version of the CLI added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
+<Callout type="info">
+`init` also sets your production build to deploy. Add `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` to your hosting provider. See [Deploy on every build](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
 </Callout>
 
 </Step>
@@ -30696,8 +30739,8 @@ npx dyrected deploy
 
 Your schema is written in this repo, and this is how Cloud learns about your collections, globals, functions and admin settings. Run it again after every change.
 
-<Callout type="warn">
-If an earlier version of the CLI added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
+<Callout type="info">
+`init` also sets your production build to deploy. Add `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` to your hosting provider. See [Deploy on every build](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
 </Callout>
 
 </Step>
@@ -41686,8 +41729,8 @@ npx dyrected nav pull --scope global
 npx dyrected nav push
 ```
 
-<Callout type="warn">
-On Dyrected Cloud, publish code-defined navigation with `npx dyrected deploy`, not `nav push`. `nav push` uses the old schema sync, which overwrites your deployed functions.
+<Callout type="info">
+On Dyrected Cloud, `nav push` deploys your whole config, the same as `npx dyrected deploy`. It needs a [secret key](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys).
 </Callout>
 
 Add `--dry-run` to `nav pull` to print the generated TypeScript without touching your files. Use `--scope role --role <name>` to pull a single role's layout.
@@ -41884,10 +41927,10 @@ npx dyrected generate:types --output ./types/cms.ts
 ## `sync:schema`
 
 <Callout type="warn">
-**Do not use this for Cloud projects.** Use [`deploy`](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments). `sync:schema` uploads your schema without its functions and overwrites what `deploy` made live, so hooks, tasks and webhooks stop working until you deploy again.
+`sync:schema` is deprecated. It now runs [`deploy`](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments), so call `deploy` directly in new scripts.
 </Callout>
 
-This is the older way to send a schema to Cloud. Earlier versions of `init` added it to Cloud projects as a `dyrected:sync-schema` script and a `postbuild` step. Remove both, along with `scripts/run-dyrected-sync.mjs`. `deploy` and `init` warn you if they find them.
+Existing scripts keep working, with two differences from the old command: it uploads your functions too, and it fails on a config that cannot run in Cloud. It needs a [secret key](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys) in `DYRECTED_SECRET_KEY`.
 
 ## `generate:ai-rules`
 
@@ -44044,7 +44087,7 @@ Your browser code needs the first three values under your framework's public pre
 <Step>
 ### Ignore the build output
 
-`deploy` writes its bundles to `.dyrected/bundles/`. Add that folder to `.gitignore`:
+`deploy` writes its bundles to `.dyrected/bundles/`. `init` adds that folder to `.gitignore` for Cloud projects. If it is missing, add it:
 
 ```bash title=".gitignore"
 .dyrected/bundles/
@@ -44074,7 +44117,7 @@ Start your dev server and open `http://localhost:3000/admin` (React and Vue: the
 </Steps>
 
 <Callout type="info">
-Set up with an earlier version of the CLI? Remove the `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` and the `postbuild` step it added. They overwrite what `deploy` makes live.
+`init` also adds `npm run dyrected:deploy` and a `postbuild` step, so your production build deploys your config. Set `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` in your hosting provider too, or the build skips the deploy. See [Deploy on every build](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
 </Callout>
 
 ## What the CLI creates
@@ -44494,7 +44537,7 @@ Most Dyrected problems fall into one of these buckets:
 | ------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | The admin route does not load at all              | The framework integration or route mounting is wrong                | [Admin route does not load](#admin-route-does-not-load)                 |
 | The app loads, but auth or content requests fail  | A required backend setting is missing                               | [Check the backend mode first](#check-the-backend-mode-first)           |
-| Schema changes do not appear in Dyrected Cloud    | The deploy did not run, was refused, or was overwritten by a sync     | [Schema changes are not showing up](#schema-changes-are-not-showing-up) |
+| Schema changes do not appear in Dyrected Cloud    | The deploy did not run or was refused                                 | [Schema changes are not showing up](#schema-changes-are-not-showing-up) |
 | Sign-in, first-user setup, or session checks fail | The auth collection or JWT setup is incomplete                      | [Auth is not working](#auth-is-not-working)                             |
 | The preview link or live pane does not work       | `previewUrl` is wrong, or the frontend preview wiring is incomplete | [Preview is not working](#preview-is-not-working)                       |
 | Uploads fail or files do not render               | Storage or upload-collection setup is incomplete                    | [Uploads or media are not working](#uploads-or-media-are-not-working)   |
@@ -44589,7 +44632,7 @@ If the frontend is connected to Cloud, but the admin does not reflect your lates
 - confirm `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID`
 - confirm the URL values point at the intended project
 - check the project's **Deployments** page for the active build
-- remove any `sync:schema` script or `postbuild` step, which overwrites deployed functions
+- if your build deploys for you, search the build log for `Deploy skipped`, and check that the host has `DYRECTED_SECRET_KEY`
 
 Go deeper here:
 

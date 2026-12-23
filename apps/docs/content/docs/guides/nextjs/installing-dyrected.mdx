@@ -103,8 +103,8 @@ npx dyrected deploy
 
 Your schema is written in this repo, and this is how Cloud learns about your collections, globals, functions and admin settings. Run it again after every change.
 
-<Callout type="warn">
-If an earlier version of the CLI added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
+<Callout type="info">
+`init` also sets your production build to deploy. Add `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` to your hosting provider. See [Deploy on every build](/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
 </Callout>
 
 </Step>

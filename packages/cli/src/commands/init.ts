@@ -25,7 +25,6 @@ import {
   writeReactFiles,
   writeVueFiles,
 } from "../utils/writers.js";
-import { findLegacySyncScripts, legacySyncWarning } from "../utils/legacy-sync.js";
 
 function buildAddCommand(
   packageManager: string,
@@ -46,6 +45,49 @@ function buildAddCommand(
 
 function isBackendMode(value: string | undefined): value is BackendMode {
   return value === "cloud" || value === "self-hosted";
+}
+
+/** Every deploy builds into `.dyrected/bundles`, which does not belong in the repository. */
+async function ignoreBundles(cwd: string) {
+  const gitignorePath = path.join(cwd, ".gitignore");
+  const current = (await fs.pathExists(gitignorePath)) ? await fs.readFile(gitignorePath, "utf8") : "";
+  const entry = ".dyrected/bundles/";
+  if (current.split(/\r?\n/).includes(entry)) return;
+  const separator = current && !current.endsWith("\n") ? "\n" : "";
+  await fs.writeFile(gitignorePath, `${current}${separator}${entry}\n`);
+}
+
+/** Wires a Cloud project to deploy on build, replacing the scripts older versions of `init` added. */
+export async function ensureCloudDeployScripts(cwd: string) {
+  const packageJsonPath = path.join(cwd, "package.json");
+  if (!(await fs.pathExists(packageJsonPath))) return;
+
+  const pkg = await fs.readJson(packageJsonPath);
+  const scripts = { ...(pkg.scripts || {}) } as Record<string, string>;
+  const buildCommand = "dyrected deploy --skip-on-error";
+  // However it was written, so a hand-edited hook does not end up deploying twice.
+  const legacyRunner = /node (?:\.\/)?scripts\/run-dyrected-sync\.mjs(?: --skip-(?:on-error|types))*/;
+
+  scripts["dyrected:deploy"] = "dyrected deploy";
+
+  // Deleting a script that another one runs would break the build.
+  const legacyName = "dyrected:sync-schema";
+  if (Object.entries(scripts).some(([name, command]) => name !== legacyName && command.includes(legacyName))) {
+    scripts[legacyName] = "dyrected deploy";
+  } else {
+    delete scripts[legacyName];
+  }
+
+  if (scripts.postbuild && legacyRunner.test(scripts.postbuild)) {
+    scripts.postbuild = scripts.postbuild.replace(legacyRunner, buildCommand);
+  } else if (!scripts.postbuild?.includes(buildCommand)) {
+    scripts.postbuild = scripts.postbuild ? `${scripts.postbuild} && ${buildCommand}` : buildCommand;
+  }
+
+  pkg.scripts = scripts;
+  await fs.writeJson(packageJsonPath, pkg, { spaces: 2 });
+  await ignoreBundles(cwd);
+  console.log(chalk.green("✔  package.json updated with Dyrected Cloud deploy scripts"));
 }
 
 async function ensureGenerateTypesScript(cwd: string) {
@@ -455,6 +497,10 @@ After running init:
 
         await ensureGenerateTypesScript(cwd);
 
+        if (backend === "cloud") {
+          await ensureCloudDeployScripts(cwd);
+        }
+
         // ── 4. .env setup ──────────────────────────────────────────────────────
         const envContent = isSpa
           ? buildViteEnvTemplate()
@@ -563,7 +609,7 @@ After running init:
         if (isSpa) {
           console.log(
             chalk.cyan(
-              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, DYRECTED_PROJECT_ID, and DYRECTED_SECRET_KEY (for deploy) in .env`,
+              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, DYRECTED_PROJECT_ID, and DYRECTED_SECRET_KEY (for deploy) in .env and your host`,
             ),
           );
           console.log(
@@ -573,7 +619,7 @@ After running init:
           );
           console.log(
             chalk.cyan(
-              "  3. Run npx dyrected deploy, and again after editing dyrected.config.ts",
+              "  3. Run npm run dyrected:deploy after editing dyrected.config.ts",
             ),
           );
           console.log(
@@ -592,7 +638,7 @@ After running init:
         } else if (backend === "cloud") {
           console.log(
             chalk.cyan(
-              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, DYRECTED_PROJECT_ID, and DYRECTED_SECRET_KEY (for deploy) in .env`,
+              `  1. Set DYRECTED_URL, DYRECTED_API_KEY, DYRECTED_PROJECT_ID, and DYRECTED_SECRET_KEY (for deploy) in .env and your host`,
             ),
           );
           console.log(
@@ -602,17 +648,12 @@ After running init:
           );
           console.log(
             chalk.cyan(
-              "  3. Run npx dyrected deploy, and again after editing dyrected.config.ts",
+              "  3. Run npm run dyrected:generate-types after schema changes to refresh the generated file",
             ),
           );
           console.log(
             chalk.cyan(
-              "  4. Run npm run dyrected:generate-types after schema changes to refresh the generated file",
-            ),
-          );
-          console.log(
-            chalk.cyan(
-              `  5. Open http://localhost:3000/${adminPath}\n`,
+              `  4. Open http://localhost:3000/${adminPath} and run npm run dyrected:deploy\n`,
             ),
           );
         } else {
@@ -629,11 +670,6 @@ After running init:
               "  3. Run npm run dyrected:generate-types after schema changes to refresh your typed contract file\n",
             ),
           );
-        }
-
-        const legacyScripts = await findLegacySyncScripts(cwd);
-        if (backend === "cloud" && legacyScripts.length > 0) {
-          console.log(chalk.yellow(`${legacySyncWarning(legacyScripts)}\n`));
         }
 
         console.log(chalk.bold.magenta("🤖 Using Claude Code or Cursor?"));

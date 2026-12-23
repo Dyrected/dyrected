@@ -57,4 +57,4 @@ For the publishable key, you only need to act if someone is abusing it. Rotate i
 
 `SECRET_KEY_REQUIRED` means the command received the publishable key. Set `DYRECTED_SECRET_KEY` to a secret key and run it again.
 
-Projects that still run `sync:schema` with an `sk_live_` key keep working until you create a secret key or rotate the publishable key. After that, move those builds to [`dyrected deploy`](/docs/deployment-and-operations/cloud/deployments).
+`sync:schema` now runs `deploy`, so it needs a secret key too. If your build calls it, add `DYRECTED_SECRET_KEY` to your hosting provider. Otherwise the build still passes, but your changes stop reaching Cloud.
