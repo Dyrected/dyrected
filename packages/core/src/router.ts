@@ -1,4 +1,4 @@
-import { getFunctionRuntime } from "./runtime/function-runtime.js";
+import { getFunctionRuntime, isFunctionRef } from "./runtime/function-runtime.js";
 import { Hono } from "hono";
 import type { DyrectedContext } from "./app.js";
 import type { DyrectedConfig, CompiledNavItem, CompiledNavTree, ViewConfig } from "./types/index.js";
@@ -109,6 +109,7 @@ function serializeFieldForApi(f: any): any {
   }
   if (
     typeof serialized.options === "function" ||
+    isFunctionRef(serialized.options) ||
     (serialized.options && typeof serialized.options === "object" && "resolve" in serialized.options)
   ) {
     serialized.options = { _dynamic: true };
@@ -639,7 +640,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     // Get the resolver
     let resolver: any;
     let cacheTTL: number | undefined;
-    if (typeof field.options === "function") {
+    if (typeof field.options === "function" || isFunctionRef(field.options)) {
       resolver = field.options;
     } else if (field.options && typeof field.options === "object" && "resolve" in field.options) {
       resolver = field.options.resolve;
