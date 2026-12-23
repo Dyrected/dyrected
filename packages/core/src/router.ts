@@ -1645,6 +1645,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
   const previewController = new PreviewController();
   app.post("/api/preview-token", requireAuth(config), (c) => previewController.createToken(c));
   app.get("/api/preview-data", (c) => previewController.getData(c));
+  app.post("/api/preview-interpolate", requireAuth(config), (c) => previewController.interpolate(c));
   app.get("/api/audit", (c) => auditController.findAll(c));
   app.get("/api/trash", (c) => CollectionController.listAllTrash(c));
   app.get("/api/trash/:trashId", async (c) => {

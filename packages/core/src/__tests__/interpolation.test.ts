@@ -1,6 +1,7 @@
 import { HTTPException } from "hono/http-exception";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createDyrectedApp } from "../app.js";
+import { signCollectionToken } from "../auth/token.js";
 import { defineCollection, defineGlobal } from "../index.js";
 import { createServerClient } from "../server-client.js";
 import type { DyrectedConfig } from "../types/index.js";
@@ -8,7 +9,7 @@ import { InMemoryAdapter } from "./mocks.js";
 
 const ANSWER = "Pro is {{ globals.pricing.pro }}. Code: {{ vault.code | default('hidden') }}.";
 
-async function setup() {
+async function setup(extra: { collections?: ReturnType<typeof defineCollection>[] } = {}) {
   const db = new InMemoryAdapter();
   const beforeRead = vi.fn();
   const config = {
@@ -26,6 +27,7 @@ async function setup() {
           { name: "related", type: "relationship", relationTo: "faqs" },
         ],
       }),
+      ...(extra.collections ?? []),
     ],
     globals: [
       defineGlobal({
@@ -174,5 +176,49 @@ describe("?interpolate=true", () => {
     db.seed("faqs", [{ id: "a", q: "[{{ globals.theirs.v }}]" }]);
     const server = createServerClient(config, { projectId: "one" });
     expect((await server.collection("faqs").findOne("a", { interpolate: true })).q).toBe("[]");
+  });
+});
+
+describe("POST /api/preview-interpolate", () => {
+  beforeAll(() => {
+    process.env.DYRECTED_JWT_SECRET = "preview-interpolate-test-secret-32-chars";
+  });
+
+  const draft = { question: ANSWER, contact: "{{ pricing.pro }}" };
+
+  async function post(app: Awaited<ReturnType<typeof setup>>["app"], body: unknown, token?: string) {
+    return app.request("/api/preview-interpolate", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(body),
+    });
+  }
+
+  // A token is only honoured for a user that exists in an auth collection.
+  async function setupSignedIn() {
+    const context = await setup({
+      collections: [defineCollection({ slug: "users", auth: true, fields: [] })],
+    });
+    context.db.seed("users", [{ id: "u1", email: "editor@example.com" }]);
+    const token = await signCollectionToken({ sub: "u1", email: "editor@example.com", collection: "users" });
+    return { ...context, token };
+  }
+
+  it("fills a draft as the signed-in editor, and stores nothing", async () => {
+    const { app, db, token } = await setupSignedIn();
+    const res = await post(app, { collectionSlug: "faqs", data: draft }, token);
+    expect(await res.json()).toEqual({
+      data: { question: "Pro is $99. Code: 1234.", contact: "{{ pricing.pro }}" },
+    });
+    expect((await db.find({ collection: "faqs" })).docs).toHaveLength(2);
+  });
+
+  it("refuses a visitor, an unknown collection and a body without a draft", async () => {
+    const { app, token } = await setupSignedIn();
+    expect((await post(app, { collectionSlug: "faqs", data: draft })).status).toBe(401);
+    expect((await post(app, { collectionSlug: "nope", data: draft }, token)).status).toBe(404);
+    for (const body of [{}, { collectionSlug: "faqs" }, { collectionSlug: "faqs", data: [] }]) {
+      expect((await post(app, body, token)).status).toBe(400);
+    }
   });
 });
