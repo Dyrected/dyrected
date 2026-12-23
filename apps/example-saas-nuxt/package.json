@@ -19,6 +19,7 @@
     "@dyrected/plugin-notifications": "workspace:^",
     "@dyrected/plugin-seo": "workspace:^",
     "@dyrected/sdk": "workspace:^",
+    "@dyrected/vue": "workspace:^",
     "chart.js": "^4.4.4",
     "nuxt": "^4.4.5",
     "vue": "^3.5.34",

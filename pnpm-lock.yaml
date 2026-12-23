@@ -207,6 +207,9 @@ importers:
       '@dyrected/sdk':
         specifier: workspace:^
         version: link:../../packages/sdk
+      '@dyrected/vue':
+        specifier: workspace:^
+        version: link:../../packages/vue
       chart.js:
         specifier: ^4.4.4
         version: 4.5.1
