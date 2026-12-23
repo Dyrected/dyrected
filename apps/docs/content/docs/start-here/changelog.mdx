@@ -20,6 +20,12 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.35.1
+
+- Live preview now shows global placeholders filled in. The Admin asks the server to resolve the unsaved draft (`POST /api/preview-interpolate`) before sending it to the preview, so it works with `useLivePreview` in React and Vue and with `previewMode: "token"`, without changes to your site. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/sdk`)
+
+---
+
 ## v2.35.0
 
 - `dyrected deploy` is now the only way the CLI writes a Dyrected Cloud project's schema.
@@ -552,6 +558,7 @@ Release notes and version history across all Dyrected packages.
   **What changed**
 
   The editor now uses the same `isUserAdmin` check as the server, so the button and the permission always agree.
+
   - @dyrected/core@2.24.2
   - @dyrected/sdk@2.24.2 (`@dyrected/admin`)
 
@@ -968,6 +975,7 @@ Release notes and version history across all Dyrected packages.
   Added compile-time type safety for field configuration to catch configuration errors at build time instead of runtime:
 
   ### Field Type Improvements:
+
   - **JoinField**: `collection` and `on` are now required
   - **RelationshipField**: `relationTo` is now required
   - **ImageField**: `relationTo` is now required
@@ -976,6 +984,7 @@ Release notes and version history across all Dyrected packages.
   - **BlocksField**: Requires either `blocks` or `blockReferences`
 
   ### Action & Workflow Improvements:
+
   - **ActionConfig**: Now enforces that either `mutation` or `handler` (or both) is provided via union type
   - **ViewLayout Types**: Layout-specific types enforce required fields:
     - Kanban views require `groupBy`
@@ -983,9 +992,11 @@ Release notes and version history across all Dyrected packages.
     - Gantt views require `startDateField` and `endDateField`
 
   ### DefaultValue Type Safety:
+
   - `defaultValue` now matches the field's value type (e.g., multiSelect requires `string[]`, not `string`)
 
   ### Collection Slug Inference (NEW):
+
   - Added `ExtractCollectionSlugs<T>` helper type to extract valid collection slugs from config
   - Added `defineTypedRelationshipField<ValidSlugs>()` - type-safe relationship fields
   - Added `defineTypedImageField<ValidSlugs>()` - type-safe image fields
@@ -1009,24 +1020,16 @@ Release notes and version history across all Dyrected packages.
   ```
 
   ### Documentation:
+
   - Added guidance that workflow transition `from`/`to` fields should reference defined state names
   - Clarified that select/multiSelect/radio fields should include options configuration
 
   ### Bug Fixes:
+
   - Fixed `r.map is not a function` runtime error in admin collections by enforcing multiSelect defaultValue types
   - Fixed `admins` and `investors` collections to use correct array-typed defaultValues
 
   These changes improve developer experience by surfacing configuration issues at compile time through TypeScript's type system, reducing debugging time and preventing production issues. (`@dyrected/admin`, `@dyrected/core`)
-
----
-
-## v2.13.5
-
-- - Normalize `role` and `roles` fields across core auth middleware and admin auth to allow interchangeable use.
-  - Return collection slug in `GET /me` response to ensure user context collection is always populated.
-  - Fix route access guard in `EditEntryPage` to check `canCreate` on creation routes instead of incorrectly checking `canRead`.
-  - Synchronize token authentication with the client on startup and invalidate schemas cache on login/logout so permission rules refresh immediately.
-  - Fix TypeScript type-narrowing on uploaded file preview in `EditEntryPage`. (`@dyrected/admin`, `@dyrected/core`)
 
 ---
 
