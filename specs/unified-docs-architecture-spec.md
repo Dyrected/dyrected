@@ -62,6 +62,7 @@ There is **one Dyrected**.
 ### 3.3 Single Deploy Path in Docs
 
 - Document **`npx dyrected deploy`** as the primary and canonical way to push config, schema, hooks, tasks, components, and endpoints to Dyrected Cloud.
+- Tell users to add `.dyrected` to their `.gitignore` (deploy builds write local bundle artifacts under `.dyrected/`).
 - Mark `npx dyrected sync-schema` as deprecated in `reference/cli.mdx` and remove it from getting-started guides.
 - Document how dashboard-installed plugins compose cleanly on top of deployed config (never overwritten by `deploy`).
 
