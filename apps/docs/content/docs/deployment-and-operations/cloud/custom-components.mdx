@@ -306,3 +306,25 @@ The Cloud admin does the loading for you. If you embed `@dyrected/admin` in your
 ```
 
 The bundle is downloaded, checked against `componentsIntegrity`, and run from those verified bytes. Plain `http:` URLs are refused unless you also set `allowInsecureComponents`, for local development only. Components you pass in `components` win over loaded ones for any key both define.
+
+### Loading several bundles
+
+If your host serves more than one bundle, for example one for each plugin you have installed plus one of your own, pass them as `componentSources` instead of `componentsUrl`. Each entry has its own `url` and its own integrity hash, so every bundle is checked against its own fingerprint before it runs:
+
+```tsx
+<AdminUI
+  baseUrl="/dyrected"
+  componentSources={[
+    { url: "https://assets.example.com/notifications.js", integrity: "sha384-<hash of notifications.js>" },
+    { url: "https://assets.example.com/seo.js", integrity: "sha384-<hash of seo.js>" },
+  ]}
+  componentsUrl="https://assets.example.com/components.js"
+  componentsIntegrity="sha384-<value from manifest.json>"
+/>
+```
+
+The bundles are merged in a fixed order, and the later one wins when two define the same key: first the `componentSources` in the order you list them, then `componentsUrl`, then `components`. So your own bundle always overrides a plugin's, and a plugin listed later overrides one listed earlier.
+
+A bundle that fails to download or fails its integrity check is skipped and logged to the browser console, and the others still load. One broken plugin does not take the rest of the admin down with it. `componentsUrl` on its own works exactly as before, and the `allowInsecureComponents` rule applies to every source.
+
+This needs `@dyrected/admin` 2.32 or later. {/* NEEDS-HUMAN-VERIFY: confirm allowInsecureComponents applies to every source (packages/admin/src/hooks/use-remote-components.ts) and the version 2.32.0 (changelog: v2.32.0). */}
