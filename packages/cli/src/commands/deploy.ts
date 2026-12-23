@@ -6,6 +6,7 @@ import { buildBundle } from "../utils/bundle/build-bundle.js";
 import { hasBlockingFindings } from "../utils/bundle/compat-check.js";
 import { cloudRequest, CloudRequestError, resolveCloudTarget, type CloudTarget } from "../utils/cloud-client.js";
 import { resolveAppSrcDir } from "../utils/detect.js";
+import { findLegacySyncScripts, legacySyncWarning } from "../utils/legacy-sync.js";
 
 function resolveConfigPath(cwd: string, srcDir: string): string {
   const inSrc = path.join(srcDir, "dyrected.config.ts");
@@ -80,6 +81,9 @@ Examples:
         console.log(chalk.blue(`Deploying ${manifest.version} to ${target.apiUrl}...`));
         const { deployment } = await uploadBundle(target, directory!);
         console.log(chalk.green(`✔  Deployed ${deployment.version} (${deployment.functionCount} function(s)) to project ${target.siteId}`));
+
+        const legacyScripts = await findLegacySyncScripts(cwd);
+        if (legacyScripts.length > 0) console.warn(chalk.yellow(`\n${legacySyncWarning(legacyScripts)}`));
       } catch (error: any) {
         if (error instanceof CloudRequestError && error.body?.missing) {
           console.error(chalk.red(`\nCloud rejected the bundle: ${error.message}`));

@@ -86,7 +86,7 @@ The SPA scaffold writes these variables into `.env.example`:
 
 Copy the real values from your [Cloud project](https://app.dyrected.com) into `.env`. (The older `DYRECTED_SITE_ID` and `VITE_DYRECTED_SITE_ID` names are still accepted as aliases.)
 
-The `DYRECTED_*` values are what the sync script uses. The `VITE_DYRECTED_*` values are what the embedded admin uses in the browser.
+The `DYRECTED_*` values are what `deploy` uses. The `VITE_DYRECTED_*` values are what the embedded admin uses in the browser.
 
 </Step>
 <Step>
@@ -101,7 +101,7 @@ npx dyrected deploy
 Your schema is written in this repo, and this is how Cloud learns about your collections, globals, functions and admin settings. Run it again after every change.
 
 <Callout type="warn">
-If `init` added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
+If an earlier version of the CLI added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
 </Callout>
 
 </Step>

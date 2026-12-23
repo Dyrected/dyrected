@@ -26752,7 +26752,7 @@ npx dyrected deploy
 Your schema is written in this repo, and this is how Cloud learns about your collections, globals, functions and admin settings. Run it again after every change.
 
 <Callout type="warn">
-If `init` added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
+If an earlier version of the CLI added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
 </Callout>
 
 </Step>
@@ -28134,7 +28134,7 @@ npx dyrected deploy
 Your schema is written in this repo, and this is how Cloud learns about your collections, globals, functions and admin settings. Run it again after every change.
 
 <Callout type="warn">
-If `init` added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
+If an earlier version of the CLI added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
 </Callout>
 
 </Step>
@@ -29450,7 +29450,7 @@ The SPA scaffold writes these variables into `.env.example`:
 
 Copy the real values from your [Cloud project](https://app.dyrected.com) into `.env`. (The older `DYRECTED_SITE_ID` and `VITE_DYRECTED_SITE_ID` names are still accepted as aliases.)
 
-The `DYRECTED_*` values are what the sync script uses. The `VITE_DYRECTED_*` values are what the embedded admin uses in the browser.
+The `DYRECTED_*` values are what `deploy` uses. The `VITE_DYRECTED_*` values are what the embedded admin uses in the browser.
 
 </Step>
 <Step>
@@ -29465,7 +29465,7 @@ npx dyrected deploy
 Your schema is written in this repo, and this is how Cloud learns about your collections, globals, functions and admin settings. Run it again after every change.
 
 <Callout type="warn">
-If `init` added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
+If an earlier version of the CLI added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
 </Callout>
 
 </Step>
@@ -30612,7 +30612,7 @@ The SPA scaffold writes these variables into `.env.example`:
 
 Copy the real values from your [Cloud project](https://app.dyrected.com) into `.env`. (The older `DYRECTED_SITE_ID` and `VITE_DYRECTED_SITE_ID` names are still accepted as aliases.)
 
-The `DYRECTED_*` values are what the sync script uses. The `VITE_DYRECTED_*` values are what the embedded admin uses in the browser.
+The `DYRECTED_*` values are what `deploy` uses. The `VITE_DYRECTED_*` values are what the embedded admin uses in the browser.
 
 </Step>
 <Step>
@@ -30627,7 +30627,7 @@ npx dyrected deploy
 Your schema is written in this repo, and this is how Cloud learns about your collections, globals, functions and admin settings. Run it again after every change.
 
 <Callout type="warn">
-If `init` added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
+If an earlier version of the CLI added a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` or a `postbuild` step, remove them. They overwrite your deployed functions.
 </Callout>
 
 </Step>
@@ -41616,6 +41616,10 @@ npx dyrected nav pull --scope global
 npx dyrected nav push
 ```
 
+<Callout type="warn">
+On Dyrected Cloud, publish code-defined navigation with `npx dyrected deploy`, not `nav push`. `nav push` uses the old schema sync, which overwrites your deployed functions.
+</Callout>
+
 Add `--dry-run` to `nav pull` to print the generated TypeScript without touching your files. Use `--scope role --role <name>` to pull a single role's layout.
 
 ## Where to go next
@@ -41813,7 +41817,7 @@ npx dyrected generate:types --output ./types/cms.ts
 **Do not use this for Cloud projects.** Use [`deploy`](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments). `sync:schema` uploads your schema without its functions and overwrites what `deploy` made live, so hooks, tasks and webhooks stop working until you deploy again.
 </Callout>
 
-This is the older way to send a schema to Cloud. It is still in the CLI, and `init` still wires it into Cloud projects as a `dyrected:sync-schema` script and a `postbuild` step. Remove both, along with `scripts/run-dyrected-sync.mjs`.
+This is the older way to send a schema to Cloud. Earlier versions of `init` added it to Cloud projects as a `dyrected:sync-schema` script and a `postbuild` step. Remove both, along with `scripts/run-dyrected-sync.mjs`. `deploy` and `init` warn you if they find them.
 
 ## `generate:ai-rules`
 
@@ -41920,7 +41924,7 @@ So you rarely have to type the full command, `init` adds these to your `package.
 }
 ```
 
-Cloud projects also get the older [`sync:schema`](#syncschema) script, which you should remove. You can always add flags — for example a custom `--output` on the type-generation script — and they'll be respected on your next `init` run.
+You can always add flags — for example a custom `--output` on the type-generation script — and they'll be respected on your next `init` run.
 
 ## Where to go next
 
@@ -43998,8 +44002,8 @@ Start your dev server and open `http://localhost:3000/admin` (React and Vue: the
 </Step>
 </Steps>
 
-<Callout type="warn">
-`init` still adds an older schema sync to Cloud projects: a `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` and a `postbuild` step. **Remove all three.** The sync uploads your schema without its functions and overwrites what `deploy` made live, so your hooks, tasks and webhooks would stop working after the next build.
+<Callout type="info">
+Set up with an earlier version of the CLI? Remove the `dyrected:sync-schema` script, `scripts/run-dyrected-sync.mjs` and the `postbuild` step it added. They overwrite what `deploy` makes live.
 </Callout>
 
 ## What the CLI creates
