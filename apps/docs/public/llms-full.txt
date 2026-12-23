@@ -41744,6 +41744,255 @@ Add `--dry-run` to `nav pull` to print the generated TypeScript without touching
 
 ---
 
+## Reuse values from globals in your content
+
+Canonical URL: https://docs.dyrected.com/docs/model-content/placeholders
+
+A placeholder lets editors write `{{ pricing.proMonthly }}` inside their text instead of typing the price. When the price changes, they update it in one place and every answer, banner and terms page that mentions it follows.
+
+Here is what that looks like:
+
+| Stored in the document | What your site receives |
+| --- | --- |
+| `Pro costs {{ pricing.proMonthly }} a month.` | `Pro costs $99 a month.` |
+
+The stored text never changes. Dyrected fills the value in when your code reads the content and asks for it.
+
+Placeholders need Dyrected 2.35.0 or later.
+
+
+
+## Set up a value and use it
+
+A [global](https://docs.dyrected.com/docs/model-content/configuration/globals) is a single document for values your whole site shares. This config adds a `pricing` global and a collection of frequently asked questions:
+
+```ts title="dyrected.config.ts"
+
+
+const pricing = defineGlobal({
+  slug: "pricing",
+  access: { read: true, update: "user != null" },
+  fields: [
+    { name: "proMonthly", type: "text", label: "Pro, per month" },
+    { name: "supportEmail", type: "email", label: "Support email" },
+  ],
+});
+
+const faqs = defineCollection({
+  slug: "faqs",
+  access: { read: true, create: "user != null", update: "user != null", delete: "user != null" },
+  fields: [
+    { name: "question", type: "text", label: "Question" },
+    { name: "answer", type: "textarea", label: "Answer" },
+  ],
+});
+
+export default defineConfig({
+  collections: [faqs],
+  globals: [pricing],
+});
+```
+
+Keep the other settings you already have in your config. The new parts are the global and the collection. In Cloud, run `npx dyrected deploy` to make them live.
+
+Now open the admin panel, set **Pro, per month** to `$99` and **Support email** to `help@example.com` in the `pricing` global. Then add an FAQ with this answer:
+
+```text
+Pro costs {{ pricing.proMonthly }} a month. Questions? Write to {{ pricing.supportEmail }}.
+```
+
+Editors see the placeholder exactly as they typed it. That is expected: the admin panel shows what is stored.
+
+## Read the filled-in text
+
+Add `interpolate` to a read. "Interpolate" means replacing each placeholder with its value. It is off unless you ask.
+
+With the REST API, add `interpolate=true` to the URL:
+
+```bash
+curl "$DYRECTED_URL/api/collections/faqs?interpolate=true" \
+  -H "x-api-key: $DYRECTED_API_KEY" \
+  -H "x-project-id: $DYRECTED_PROJECT_ID"
+```
+
+The answer comes back as `Pro costs $99 a month. Questions? Write to help@example.com.` The same parameter works on a single document and on a global.
+
+From your app, pass `interpolate: true`:
+
+<Tabs items={['Nuxt', 'Next.js']}>
+<Tab value="Nuxt">
+
+The Dyrected module provides `useDyrectedCollection` without an import:
+
+```vue title="pages/faq.vue"
+<script setup lang="ts">
+const { data } = await useDyrectedCollection("faqs", { interpolate: true });
+</script>
+
+<template>
+  <dl>
+    <template v-for="faq in data?.docs" :key="faq.id">
+      <dt>{{ faq.question }}</dt>
+      <dd>{{ faq.answer }}</dd>
+    </template>
+  </dl>
+</template>
+```
+
+</Tab>
+<Tab value="Next.js">
+
+In a server component, create a client with your project's connection values and read with it:
+
+```tsx title="app/faq/page.tsx"
+
+
+const client = createClient({
+  baseUrl: process.env.DYRECTED_URL!,
+  apiKey: process.env.DYRECTED_API_KEY,
+  projectId: process.env.DYRECTED_PROJECT_ID,
+});
+
+export default async function FaqPage() {
+  const { docs } = await client.collection("faqs").find({ interpolate: true }).exec();
+
+  return (
+    <dl>
+      {docs.map((faq) => (
+        <div key={String(faq.id)}>
+          <dt>{String(faq.question)}</dt>
+          <dd>{String(faq.answer)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+```
+
+</Tab>
+</Tabs>
+
+If you [self-host](https://docs.dyrected.com/docs/self-hosting/overview) and your code runs on the same server as your content, the [Server API](https://docs.dyrected.com/docs/deliver-content/server-api) accepts the same option:
+
+```ts title="faq.ts"
+
+
+
+const server = createServerClient(config);
+
+const { docs } = await server.collection("faqs").find({ interpolate: true });
+const pricing = await server.global("pricing").get({ interpolate: true });
+```
+
+## Write a placeholder
+
+A placeholder is the global's slug, a dot, and the field name, inside double curly braces. You can also start it with `globals.`, so these two mean the same thing:
+
+```text
+{{ pricing.proMonthly }}
+{{ globals.pricing.proMonthly }}
+```
+
+A longer path reaches into a group of fields, such as `{{ company.address.city }}`.
+
+### Format a value or give it a fallback
+
+Add a filter after a `|` character. Filters run from left to right.
+
+| Filter | What it does | Example |
+| --- | --- | --- |
+| `default('…')` | Used when the value is missing or empty | `{{ pricing.teamMonthly \| default('Contact us') }}` |
+| `currency('…')` | Formats a number as money, in US English. Uses `USD` if you give no code | `{{ pricing.seatPrice \| currency('EUR') }}` |
+| `lowercase` | Makes the text lowercase | `{{ pricing.supportEmail \| lowercase }}` |
+
+With `seatPrice` set to `12`, `{{ pricing.seatPrice | currency('EUR') }}` reads as `€12.00`. `currency` leaves a value that is not a number, such as `$99`, as it is.
+
+Only text, numbers and true or false values can be written into a sentence. A list, a group of fields or a missing value reads as empty.
+
+### Show the braces themselves
+
+If you are writing about template code, put a backslash in front. `\{{ pricing.proMonthly }}` reads as `{{ pricing.proMonthly }}`.
+
+Names that are not globals are left alone, so a code sample such as `{{ item.title }}` stays as written without a backslash. The exception is anything starting with `globals.`, which is always treated as a placeholder and reads as empty if nothing matches.
+
+## Where placeholders work
+
+Dyrected fills placeholders in these field types:
+
+- `text`
+- `textarea`
+- `richText`
+- `json`
+
+This includes those fields inside arrays, objects, blocks and related documents that the read fills in. Other fields, such as `email` and `url`, are returned as stored.
+
+A global's own value can contain a placeholder that points to another global. Dyrected follows up to three of these in a row, and stops if a value leads back to itself.
+
+Searching, filtering and sorting use the stored text. Searching for `$99` does not find an answer that says `{{ pricing.proMonthly }}`.
+
+## Keep private values private
+
+Each global is read as the person asking, with the same [access rules](https://docs.dyrected.com/docs/model-content/content-rules/access-control/globals) as reading it directly. If they may not read it, its placeholders read as empty, or as their `default(…)`. Field-level rules apply too.
+
+<Callout type="warn">
+The Server API's `overrideAccess: true` skips access rules, so every global becomes readable, including private ones. Do not combine it with `interpolate` when people you do not trust can write the content and others see the result. Someone could type a placeholder that points at a private value.
+</Callout>
+
+In a project that serves several sites, a placeholder only reads globals that belong to the current project or are shared.
+
+## Fill placeholders yourself
+
+Sometimes you already have the text and the global, for example in a static build or when you want to fetch globals once. `interpolateTemplate` does the same replacement in your own code:
+
+```ts title="render-faq.ts"
+
+
+const client = createClient({
+  baseUrl: process.env.DYRECTED_URL!,
+  apiKey: process.env.DYRECTED_API_KEY,
+  projectId: process.env.DYRECTED_PROJECT_ID,
+});
+
+const pricing = await client.global("pricing").get();
+const faq = await client.collection("faqs").find({ limit: 1 }).exec();
+
+const answers = interpolateTemplate(faq.docs, { globals: { pricing } });
+```
+
+It accepts a string, an object or a list, and returns a new copy. It only knows the globals you pass in, so a placeholder for any other global stays as written.
+
+For HTML, such as a `richText` value, turn on `escapeHtml`. Values are then safe to place inside your markup:
+
+```ts
+
+
+const html = interpolateTemplate(
+  "<p>Plan: {{ pricing.planName }}</p>",
+  { globals: { pricing: { planName: "Pro <Team>" } } },
+  { escapeHtml: true },
+);
+// "<p>Plan: Pro &lt;Team&gt;</p>"
+```
+
+Leave it off for plain text, or a `&` would show up as `&amp;`.
+
+### Live preview
+
+From Dyrected 2.35.1, [live preview](https://docs.dyrected.com/docs/editor-experience/publishing/live-preview/overview) fills placeholders in the draft before it reaches your page, so you don't need to change your site. The preview updates a moment after you stop typing.
+
+Values come from what the signed-in editor may read. An editor can therefore see a value in the preview that a public visitor will not.
+
+## If a placeholder does not fill in
+
+| What you see | Likely reason |
+| --- | --- |
+| The braces are still there | The read did not include `interpolate`, the field type is not one listed above, or the first name is not a global |
+| Nothing where the value should be | The field is empty, the name is misspelled, or the reader may not read that global |
+
+Add `| default('…')` while you investigate. If the fallback appears, Dyrected found the placeholder but had no value it could show.
+
+---
+
 ## Blocks
 
 Canonical URL: https://docs.dyrected.com/docs/model-content/rich-text/blocks

@@ -257,6 +257,7 @@ Self-hosting is a hosting choice for the same platform: Dyrected runs inside you
 - [Routing and preferences](https://docs.dyrected.com/docs/model-content/operational-views/routing-and-preferences): How views wire into the sidebar, URLs, and per-editor localStorage — and how to keep old links working.
 - [UX guidelines](https://docs.dyrected.com/docs/model-content/operational-views/ux-guidelines): How to make each view look right before you ship it — layout choice, column counts, actions, and the visual outcome to expect.
 - [Workspaces and navigation](https://docs.dyrected.com/docs/model-content/operational-views/workspaces-and-navigation): Build a sidebar workspace with defineWorkspace, group it, add a live badge, and keep it in sync with the admin UI.
+- [Reuse values from globals in your content](https://docs.dyrected.com/docs/model-content/placeholders): Write a price or an email address once in a global, then use a placeholder wherever it appears in your content.
 - [Blocks](https://docs.dyrected.com/docs/model-content/rich-text/blocks)
 - [Converters](https://docs.dyrected.com/docs/model-content/rich-text/converters)
 - [Converting HTML](https://docs.dyrected.com/docs/model-content/rich-text/converting-html)
