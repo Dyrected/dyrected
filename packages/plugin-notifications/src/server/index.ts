@@ -349,12 +349,23 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
         return sendWebhook(message, { url: saved.url }, saved.secret);
       };
 
+      const deliverNow = async () => {
+        try {
+          const server = await ctx.serverClient();
+          await deliverPending(server, { maxAttempts, send });
+        } catch (error) {
+          console.error("[notifications] immediate delivery failed; retry sweep will pick it up:", error);
+        }
+      };
+
       const fireFor = (collection: string) => [
         ctx.addHook(collection, "afterChange", async ({ doc, previousDoc, user, operation }) => {
-          await fireRules(await ctx.serverClient(), await currentRules(), { collection, event: operation, doc, previous: previousDoc, user });
+          const queued = await fireRules(await ctx.serverClient(), await currentRules(), { collection, event: operation, doc, previous: previousDoc, user });
+          if (queued > 0) await deliverNow();
         }),
         ctx.addHook(collection, "afterDelete", async ({ doc, user }) => {
-          await fireRules(await ctx.serverClient(), await currentRules(), { collection, event: "delete", doc, user });
+          const queued = await fireRules(await ctx.serverClient(), await currentRules(), { collection, event: "delete", doc, user });
+          if (queued > 0) await deliverNow();
         }),
       ];
 
@@ -509,8 +520,12 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
           : []),
         ctx.addTask({
           name: "notifications:deliver",
-          cron: "* * * * *",
+          cron: "*/15 * * * *",
           lockTimeout: 120,
+          runWhen: {
+            collection: MESSAGES,
+            where: { status: { in: ["pending", "sending"] } },
+          },
           run: async ({ signal }) => {
             const server = await ctx.serverClient();
             await deliverPending(server, {
