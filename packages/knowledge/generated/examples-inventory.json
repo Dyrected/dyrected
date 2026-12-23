@@ -8106,6 +8106,69 @@
     "validation": "Command example; package and CLI names are inventoried"
   },
   {
+    "id": "/model-content/placeholders#example-1",
+    "page": "/model-content/placeholders",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/placeholders#example-2",
+    "page": "/model-content/placeholders",
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/model-content/placeholders#example-3",
+    "page": "/model-content/placeholders",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/model-content/placeholders#example-4",
+    "page": "/model-content/placeholders",
+    "language": "vue",
+    "classification": "syntax-checked",
+    "validation": "Inventoried vue example"
+  },
+  {
+    "id": "/model-content/placeholders#example-5",
+    "page": "/model-content/placeholders",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/placeholders#example-6",
+    "page": "/model-content/placeholders",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/placeholders#example-7",
+    "page": "/model-content/placeholders",
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/model-content/placeholders#example-8",
+    "page": "/model-content/placeholders",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/placeholders#example-9",
+    "page": "/model-content/placeholders",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/reference/cli#example-1",
     "page": "/reference/cli",
     "language": "bash",
