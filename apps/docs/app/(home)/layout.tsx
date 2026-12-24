@@ -28,17 +28,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         ),
       }}
     >
-      <div className="flex min-h-screen flex-col relative overflow-hidden">
-        {/* Directed-paths atmosphere: thin orthogonal connectors at very low opacity */}
-        <div className="docs-atmosphere absolute inset-0 -z-10 h-full w-full" />
-        {/* Lime glow — top center, ties to action color */}
-        <div
-          className="docs-glow-lime absolute left-1/2 -translate-x-1/2 top-0 -z-10 h-[400px] w-[600px] rounded-full blur-[120px]"
-        />
-        {/* Violet glow — offset right, intelligence color */}
-        <div
-          className="docs-glow-violet absolute right-0 top-40 -z-10 h-[300px] w-[400px] rounded-full blur-[100px]"
-        />
+      <div className="relative flex min-h-screen flex-col overflow-x-clip">
         {children}
       </div>
     </HomeLayout>

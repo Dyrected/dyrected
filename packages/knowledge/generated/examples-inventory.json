@@ -8484,13 +8484,6 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/start-here/changelog#example-4",
-    "page": "/start-here/changelog",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
     "id": "/start-here/hosting-options#example-1",
     "page": "/start-here/hosting-options",
     "language": "bash",

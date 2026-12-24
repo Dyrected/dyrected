@@ -1,233 +1,226 @@
-import { Hero } from '@/components/hero'
-import { Card } from '@/components/ui/card'
 import { InstallCommand } from '@/components/install-command'
 import { CopyPromptButton } from '@/components/copy-prompt-button'
 import { NextLogo, NuxtLogo, ReactLogo, VueLogo } from '@/components/framework-logos'
-import {
-  Bot,
-  Compass,
-  Database,
-  ShieldCheck,
-  Eye,
-  Rocket,
-  ArrowRight,
-} from 'lucide-react'
 
+const heroWords = ['Let', 'your', 'client', 'edit', 'the', 'site', 'you', 'built.']
 
-// Framework quickstarts. AI agents is a first-class peer, listed first.
-const quickstarts = [
-  {
-    label: 'AI agents',
-    descriptor: 'Set up with a coding agent',
-    href: '/docs/guides/ai-and-coding-agents/setting-up-your-cloud-site',
-    badge: <Bot size={18} />,
-  },
+const stacks = [
   {
     label: 'Next.js',
-    descriptor: 'Cloud or self-hosted',
     href: '/docs/guides/nextjs/overview',
-    badge: <NextLogo />,
+    logo: <NextLogo size={18} />,
   },
   {
     label: 'Nuxt',
-    descriptor: 'Cloud or self-hosted',
     href: '/docs/guides/nuxt/overview',
-    badge: <NuxtLogo />,
+    logo: <NuxtLogo size={18} />,
   },
   {
     label: 'React',
-    descriptor: 'Cloud-backed setup',
     href: '/docs/guides/react/overview',
-    badge: <ReactLogo />,
+    logo: <ReactLogo size={18} />,
   },
   {
     label: 'Vue',
-    descriptor: 'Cloud-backed setup',
     href: '/docs/guides/vue/overview',
-    badge: <VueLogo />,
+    logo: <VueLogo size={18} />,
+  },
+]
+
+const tasks = [
+  {
+    intent: 'Choose what my client can edit',
+    label: 'Core concepts',
+    href: '/docs/model-content/concepts',
+  },
+  {
+    intent: 'Read and write content from my app',
+    label: 'Managing data',
+    href: '/docs/deliver-content/sdk-api/overview',
+  },
+  {
+    intent: 'Set up the client\u2019s dashboard',
+    label: 'Admin panel',
+    href: '/docs/editor-experience/overview',
+  },
+  {
+    intent: 'Control who can sign in',
+    label: 'Authentication',
+    href: '/docs/deployment-and-operations/authentication/overview',
+  },
+  {
+    intent: 'Show changes before publishing',
+    label: 'Live preview',
+    href: '/docs/editor-experience/publishing/live-preview/overview',
+  },
+  {
+    intent: 'Put it in production',
+    label: 'Deployment',
+    href: '/docs/deployment-and-operations/cloud/deployments',
   },
 ]
 
 export default function HomePage() {
   return (
-    <main className="flex-1 space-y-24 pb-24">
-      <Hero
-        title="Give every custom website a client-ready content backend"
-        description="Dyrected Cloud hosts the CMS backend for your site: structured content, media, content APIs, editor access, workflows, and Cloud-safe hooks defined as content rules. Self-hosted Dyrected is there when the CMS needs to run inside your app backend."
-      >
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-4">
-          <a
-            href="/docs/start-here/what-is-dyrected"
-            className="btn-lime rounded-full px-8 py-3 text-sm font-semibold"
-          >
-            Start with Cloud
-          </a>
-          <a
-            href="/docs/self-hosting/overview"
-            className="btn-violet-outline rounded-full px-8 py-3 text-sm font-semibold"
-          >
-            Self-hosting
-          </a>
-          <a
-            href="https://github.com/Dyrected/dyrected"
-            target="_blank"
-            rel="noreferrer"
-            className="btn-violet-outline rounded-full px-8 py-3 text-sm font-semibold"
-          >
-            Star on GitHub
-          </a>
-        </div>
-      </Hero>
-
-      {/* Set up: for humans (install command) and for agents (copy prompt) */}
-      <section className="container mx-auto max-w-5xl px-4">
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <div className="setup-panel flex flex-col gap-4 rounded-2xl p-6">
-            <div>
-              <h2 className="setup-eyebrow text-xs font-semibold uppercase tracking-wide">
-                For humans
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Scaffold Dyrected into a new or existing project. Same command on any package manager.
-              </p>
-            </div>
-            <InstallCommand />
-            <a
-              href="/docs/start-here/installation"
-              className="link-violet mt-auto inline-flex items-center gap-1 text-sm font-medium"
-            >
-              Installation guide
-              <ArrowRight size={14} />
-            </a>
-          </div>
-
-          <div className="setup-panel flex flex-col gap-4 rounded-2xl p-6">
-            <div>
-              <h2 className="setup-eyebrow text-xs font-semibold uppercase tracking-wide">
-                For agents
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Paste the setup prompt into Claude Code, Cursor, or any coding agent and let it wire
-                Dyrected up for you.
-              </p>
-            </div>
-            <div>
-              <CopyPromptButton mode="cloud" />
-            </div>
-            <a
-              href="/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt"
-              className="link-violet mt-auto inline-flex items-center gap-1 text-sm font-medium"
-            >
-              Using the Dyrected prompt
-              <ArrowRight size={14} />
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* Quickstarts by framework */}
-      <section className="container mx-auto max-w-6xl px-4">
-        <h2
-          className="mb-6 text-2xl font-medium tracking-normal text-foreground"
-          style={{ fontFamily: 'var(--font-display, serif)' }}
-        >
-          Start in your stack
-        </h2>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {quickstarts.map((qs) => (
-            <a
-              key={qs.label}
-              href={qs.href}
-              className="doc-card group flex flex-col gap-3 rounded-xl p-5"
-            >
-              <div className="doc-card-icon flex h-10 w-10 items-center justify-center rounded-lg">
-                {qs.badge}
-              </div>
-              <div>
-                <h3 className="doc-card-title font-medium">{qs.label}</h3>
-                <p className="doc-card-copy mt-0.5 text-xs leading-relaxed">{qs.descriptor}</p>
-              </div>
-            </a>
-          ))}
-        </div>
-      </section>
-
-      {/* Browse by intent — real top-level areas */}
-      <section className="container mx-auto max-w-6xl px-4">
-        <h2
-          className="mb-6 text-2xl font-medium tracking-normal text-foreground"
-          style={{ fontFamily: 'var(--font-display, serif)' }}
-        >
-          Explore the docs
-        </h2>
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          <Card
-            title="Core concepts"
-            description="How collections, fields, globals, and access control fit together in a Dyrected config."
-            href="/docs/model-content/concepts"
-            icon={<Compass size={20} />}
-          />
-          <Card
-            title="Managing data"
-            description="Query and mutate your content with the TypeScript SDK and the REST API."
-            href="/docs/deliver-content/sdk-api/overview"
-            icon={<Database size={20} />}
-          />
-          <Card
-            title="The admin panel"
-            description="Configure the editing experience your clients and teams actually use every day."
-            href="/docs/editor-experience/overview"
-            icon={<Eye size={20} />}
-          />
-          <Card
-            title="Authentication"
-            description="Give editors a place to sign in, and use auth collections when your app needs its own users."
-            href="/docs/deployment-and-operations/authentication/overview"
-            icon={<ShieldCheck size={20} />}
-          />
-          <Card
-            title="Live preview"
-            description="Let editors see content changes reflected in your real frontend as they type."
-            href="/docs/editor-experience/publishing/live-preview/overview"
-            icon={<Eye size={20} />}
-          />
-          <Card
-            title="Deployment"
-            description="Ship your config with one command, roll back when you need to, and self-host if you prefer."
-            href="/docs/deployment-and-operations/cloud/deployments"
-            icon={<Rocket size={20} />}
-          />
-        </div>
-      </section>
-
-      {/* Thin community strip */}
-      <section className="container mx-auto max-w-4xl px-4">
-        <div className="proof-section flex flex-col items-center gap-3 rounded-xl p-8 text-center sm:flex-row sm:justify-between sm:text-left">
-          <div>
-            <h2 className="text-base font-medium text-foreground">Source-available and community-built</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Contribute, ask questions, or follow along as Dyrected grows.
+    <main className="flex w-full flex-1 flex-col">
+      {/* Night band: Hero + Get started path */}
+      <section className="uv-night-band w-full">
+        <div className="mx-auto grid w-full max-w-5xl grid-cols-1 items-start gap-12 px-6 py-16 md:px-10 md:py-24 lg:grid-cols-12 lg:gap-12">
+          <div className="min-w-0 lg:col-span-7 lg:pt-2">
+            <h1 className="uv-hero-title text-4xl font-medium tracking-tight sm:text-5xl lg:text-[3.75rem]">
+              {heroWords.map((word, index) => (
+                <span key={`${word}-${index}`}>
+                  <span className="uv-wm">
+                    <span
+                      className="uv-w"
+                      style={{ animationDelay: `${index * 55}ms` }}
+                    >
+                      {word}
+                    </span>
+                  </span>
+                  {index < heroWords.length - 1 ? ' ' : ''}
+                </span>
+              ))}
+            </h1>
+            <p className="uv-hero-lead mt-6 max-w-[54ch] text-base leading-relaxed sm:text-lg">
+              Add Dyrected to a Next.js, Nuxt, React or Vue project, choose what can be edited, and
+              give your client an admin. Run it on Dyrected Cloud or host it yourself.
             </p>
+            <div className="mt-9 flex flex-wrap items-center gap-3">
+              <a
+                href="/docs/start-here/what-is-dyrected"
+                className="uv-pill-primary inline-flex min-h-[48px] items-center justify-center rounded-full px-7 text-sm font-semibold"
+              >
+                Start the guide
+              </a>
+              <a
+                href="/docs/self-hosting/overview"
+                className="uv-pill-secondary inline-flex min-h-[48px] items-center justify-center rounded-full px-7 text-sm font-medium"
+              >
+                Self-host instead
+              </a>
+            </div>
           </div>
-          <div className="flex shrink-0 gap-6 text-sm font-medium">
-            <a
-              href="https://github.com/Dyrected/dyrected/discussions"
-              target="_blank"
-              rel="noreferrer"
-              className="link-violet"
-            >
-              Ask a question
-            </a>
-            <span className="proof-divider">•</span>
-            <a
-              href="https://github.com/Dyrected/dyrected"
-              target="_blank"
-              rel="noreferrer"
-              className="link-violet"
-            >
-              GitHub
-            </a>
+
+          {/* Get started well — stepped surface inside the night band */}
+          <section
+            aria-labelledby="get-started-heading"
+            className="uv-start-well uv-well-enter min-w-0 rounded-2xl p-6 sm:p-7 lg:col-span-5"
+          >
+            <div className="flex flex-col gap-5">
+              <div>
+                <h2 id="get-started-heading" className="uv-well-heading text-xl font-medium">
+                  Get started
+                </h2>
+                <p className="uv-well-muted mt-1 text-sm">
+                  Run one command in your project.
+                </p>
+              </div>
+
+              <div className="uv-install-scope">
+                <InstallCommand />
+              </div>
+
+              <p className="uv-well-muted text-sm leading-relaxed">
+                You need Node 22 or later. For Cloud, have your Project ID and publishable key ready.
+              </p>
+
+              <div className="uv-well-divider flex flex-col gap-3 border-t pt-4">
+                <p className="uv-well-copy text-sm leading-relaxed">
+                  Using Claude Code or Cursor? Copy the setup prompt instead.
+                </p>
+                <div className="uv-prompt-scope flex items-center">
+                  <CopyPromptButton mode="cloud" />
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      {/* Lavender band: Pick your stack + Find what you need + Footer */}
+      <section className="uv-lavender-band uv-lav-enter w-full flex-1">
+        <div className="mx-auto flex w-full max-w-5xl flex-col px-6 pb-16 pt-12 md:px-10 md:pt-14">
+          {/* Pick your stack */}
+          <div className="uv-band-rule flex flex-col gap-4 border-b pb-8 sm:flex-row sm:items-center sm:justify-between">
+            <p className="uv-band-muted text-sm font-medium">
+              Then pick your stack:
+            </p>
+            <nav aria-label="Framework guides" className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+              {stacks.map((stack) => (
+                <a
+                  key={stack.label}
+                  href={stack.href}
+                  className="uv-stack-pill inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium sm:justify-start"
+                >
+                  <span className="inline-flex shrink-0 items-center" aria-hidden="true">
+                    {stack.logo}
+                  </span>
+                  <span>{stack.label}</span>
+                </a>
+              ))}
+            </nav>
           </div>
+
+          {/* Find what you need */}
+          <section aria-labelledby="find-heading" className="mt-12">
+            <h2 id="find-heading" className="uv-band-heading text-2xl font-medium tracking-tight sm:text-3xl">
+              Find what you need
+            </h2>
+            <div className="mt-6 overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="uv-band-rule border-b">
+                    <th scope="col" className="uv-band-muted py-3 pr-6 text-sm font-medium">
+                      I want to
+                    </th>
+                    <th scope="col" className="uv-band-muted py-3 text-sm font-medium">
+                      Read
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tasks.map((task) => (
+                    <tr key={task.href} className="uv-task-row border-b">
+                      <td className="uv-band-ink py-4 pr-6 text-base">
+                        {task.intent}
+                      </td>
+                      <td className="whitespace-nowrap py-4 text-base font-medium">
+                        <a href={task.href} className="uv-link">
+                          {task.label}
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Footer note */}
+          <footer className="mt-14 pt-6">
+            <p className="uv-band-muted text-sm leading-relaxed">
+              Source-available under BSL 1.1. Ask a question in{' '}
+              <a
+                href="https://github.com/Dyrected/dyrected/discussions"
+                target="_blank"
+                rel="noreferrer"
+                className="uv-link font-medium"
+              >
+                GitHub Discussions
+              </a>{' '}
+              or{' '}
+              <a
+                href="https://github.com/Dyrected/dyrected"
+                target="_blank"
+                rel="noreferrer"
+                className="uv-link font-medium"
+              >
+                read the code
+              </a>
+              .
+            </p>
+          </footer>
         </div>
       </section>
     </main>

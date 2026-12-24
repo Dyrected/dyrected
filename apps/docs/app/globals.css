@@ -1,12 +1,32 @@
+/* Hallmark · redesign: full · theme: ultraviolet (adapted to Dyrected violet + lime brand) · genre: modern-minimal · scope: docs-home · copy: verbatim */
+/* Critique: paired Ultraviolet's night + lavender band rhythm and pill controls with Dyrected's brand pigment (#111110, #7c3dff, #b6ff2e, #f0e9ff); kept the CLI + AI-prompt start panel on the first screen and a full-width task-lookup table below. */
 @import 'tailwindcss';
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
 @source '../node_modules/fumadocs-ui/dist/**/*.js';
 
-/* Dyrected semantic theme tokens */
+/* Dyrected brand tokens — Ultraviolet night + lavender bands */
 :root {
-  --font-sans: DM Sans, ui-sans-serif, system-ui, sans-serif;
-  --font-display: Fraunces, Georgia, serif;
+  --uv-night-bg: #111110;
+  --uv-night-well: #19171f;
+  --uv-night-raised: #211d2b;
+  --uv-night-ink: #f8f7f2;
+  --uv-night-muted: #b8b2c3;
+  --uv-night-rule: #3a3150;
+  --uv-night-accent: #b6ff2e;
+  --uv-night-accent-hover: #9be600;
+  --uv-night-accent-ink: #111110;
+  --uv-night-violet: #a77dff;
+  --uv-band-bg: #f0e9ff;
+  --uv-band-surface: #fefffa;
+  --uv-band-ink: #111110;
+  --uv-band-muted: #554f63;
+  --uv-band-rule: #d6cbed;
+  --uv-band-link: #6427e8;
+  --uv-band-link-hover: #4f1ac2;
+  --uv-stamp-color: #7c3dff;
+  --font-sans: var(--font-dm-sans), 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), 'Fraunces', Georgia, serif;
   color-scheme: light;
   --background: #fefffa;
   --foreground: #111110;
@@ -52,6 +72,14 @@
 }
 
 .dark {
+  --uv-band-bg: #19171f;
+  --uv-band-surface: #211d2b;
+  --uv-band-ink: #f8f7f2;
+  --uv-band-muted: #b8b2c3;
+  --uv-band-rule: #3a3150;
+  --uv-band-link: #a77dff;
+  --uv-band-link-hover: #c3a6ff;
+  --uv-stamp-color: #b6ff2e;
   color-scheme: dark;
   --background: #111110;
   --foreground: #f8f7f2;
@@ -100,6 +128,12 @@
   --color-violet-hover: var(--primary-hover);
 }
 
+html,
+body {
+  overflow-x: clip;
+  scrollbar-color: var(--border) var(--background);
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
@@ -111,7 +145,230 @@ body {
 }
 
 :focus-visible {
-  outline-color: var(--ring);
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Docs homepage — Ultraviolet rhythm with Dyrected brand pigment */
+.uv-night-band {
+  background: var(--uv-night-bg);
+  color: var(--uv-night-ink);
+}
+
+.uv-hero-title {
+  color: var(--uv-night-ink);
+  font-family: var(--font-display), Georgia, serif;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.uv-hero-lead {
+  color: var(--uv-night-muted);
+}
+
+.uv-pill-primary {
+  background: var(--uv-night-accent);
+  color: var(--uv-night-accent-ink);
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.uv-pill-primary:hover {
+  background: var(--uv-night-accent-hover);
+  transform: translateY(-1px);
+}
+
+.uv-pill-primary:active {
+  transform: translateY(0);
+}
+
+.uv-pill-secondary {
+  color: var(--uv-night-ink);
+  box-shadow: inset 0 0 0 1.5px var(--uv-night-rule);
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.uv-pill-secondary:hover {
+  background: var(--uv-night-well);
+  box-shadow: inset 0 0 0 1.5px var(--uv-night-ink);
+}
+
+.uv-start-well {
+  background: var(--uv-night-well);
+  box-shadow: inset 0 0 0 1px var(--uv-night-rule);
+}
+
+.uv-well-heading {
+  color: var(--uv-night-ink);
+  font-family: var(--font-display), Georgia, serif;
+  line-height: 1.2;
+}
+
+.uv-well-copy {
+  color: var(--uv-night-ink);
+}
+
+.uv-well-muted {
+  color: var(--uv-night-muted);
+}
+
+.uv-well-divider {
+  border-color: var(--uv-night-rule);
+}
+
+.uv-install-scope .install-command {
+  background: var(--uv-night-raised);
+  border-color: var(--uv-night-rule);
+  color: var(--uv-night-ink);
+}
+
+.uv-install-scope .install-command code {
+  color: var(--uv-night-ink);
+}
+
+.uv-install-scope .install-command-copy {
+  color: var(--uv-night-muted);
+}
+
+.uv-install-scope .install-command-copy:hover {
+  background: var(--uv-night-bg);
+  color: var(--uv-night-accent);
+}
+
+.uv-install-scope svg {
+  color: var(--uv-night-violet);
+}
+
+.uv-prompt-scope button {
+  border-radius: 9999px;
+  background: var(--uv-night-raised);
+  color: var(--uv-night-ink);
+  box-shadow: inset 0 0 0 1.5px var(--uv-night-rule);
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.uv-prompt-scope button:hover {
+  background: var(--uv-night-bg);
+  box-shadow: inset 0 0 0 1.5px var(--uv-night-violet);
+}
+
+.uv-lavender-band {
+  background: var(--uv-band-bg);
+  color: var(--uv-band-ink);
+}
+
+.uv-band-rule {
+  border-color: var(--uv-band-rule);
+}
+
+.uv-band-heading {
+  color: var(--uv-band-ink);
+  font-family: var(--font-display), Georgia, serif;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.uv-band-ink {
+  color: var(--uv-band-ink);
+}
+
+.uv-band-muted {
+  color: var(--uv-band-muted);
+}
+
+.uv-stack-pill {
+  background: var(--uv-band-surface);
+  color: var(--uv-band-ink);
+  box-shadow: inset 0 0 0 1px var(--uv-band-rule);
+  transition: transform 180ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    box-shadow 180ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .uv-stack-pill:hover {
+    transform: translate(-2px, -3px);
+    box-shadow: 3px 4px 0 var(--uv-stamp-color), inset 0 0 0 1px var(--uv-stamp-color);
+  }
+}
+
+.uv-stack-pill:active {
+  transform: translate(0, 0);
+  box-shadow: 1px 1px 0 var(--uv-stamp-color), inset 0 0 0 1px var(--uv-stamp-color);
+}
+
+/* Masked words + stamp entrance (variant C, genjutsu cast) */
+@keyframes uv-word-rise {
+  from {
+    transform: translateY(110%);
+  }
+  to {
+    transform: translateY(0%);
+  }
+}
+
+@keyframes uv-well-pop {
+  from {
+    opacity: 0.01;
+    transform: translateY(28px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes uv-lav-slide {
+  from {
+    transform: translateY(42px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.uv-wm {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+.uv-w {
+  display: inline-block;
+  animation: uv-word-rise 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.uv-well-enter {
+  animation: uv-well-pop 460ms cubic-bezier(0.34, 1.45, 0.64, 1) 160ms both;
+}
+
+.uv-lav-enter {
+  animation: uv-lav-slide 520ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.uv-task-row {
+  border-color: var(--uv-band-rule);
+  transition: background-color 150ms ease;
+}
+
+.uv-task-row:hover {
+  background: color-mix(in srgb, var(--uv-band-surface) 60%, transparent);
+}
+
+.uv-link {
+  color: var(--uv-band-link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--uv-band-link) 35%, transparent);
+  text-underline-offset: 3px;
+  transition: color 150ms ease, text-decoration-color 150ms ease;
+}
+
+.uv-link:hover {
+  color: var(--uv-band-link-hover);
+  text-decoration-color: currentColor;
 }
 
 /* Branded interactive classes */
@@ -290,8 +547,22 @@ body {
   .btn-violet-outline,
   .btn-dark-on-lime,
   .doc-card,
-  .doc-card-icon {
+  .doc-card-icon,
+  .uv-pill-primary,
+  .uv-pill-secondary,
+  .uv-prompt-scope button,
+  .uv-stack-pill,
+  .uv-task-row,
+  .uv-link {
     transition-duration: 0ms;
+    transform: none !important;
+  }
+
+  .uv-w,
+  .uv-well-enter,
+  .uv-lav-enter {
+    animation: none !important;
+    opacity: 1 !important;
     transform: none !important;
   }
 }
