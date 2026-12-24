@@ -61,6 +61,7 @@ import { SETTINGS_SLUG } from "@dyrected/plugin-seo/meta";
 | `siteUrl` | Yes | — | Public origin used to build canonical URLs and sitemap entries. |
 | `siteName` | No | — | Default site name added to social share cards and fallback titles. |
 | `titleTemplate` | No | — | Title pattern using `%s` for the page's own title (e.g. `"%s | Acme"`). |
+| `tab` | No | `"SEO"` | Admin tab the SEO fields are shown on. Give your own fields `admin: { tab: "SEO" }` to sit beside them. `""` shows them with the other fields. |
 | `mediaCollection` | No | — | Upload collection (`upload: true`) used for default social images and logos. |
 | `settings` | No | `false` | Adds the `seo_settings` global so editors can update site-wide defaults in the admin. |
 | `settingsAccess` | No | — | Access expression controlling who can update the `seo_settings` global. |

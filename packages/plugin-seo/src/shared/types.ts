@@ -49,6 +49,13 @@ export interface SeoOptions extends PluginBaseOptions {
    * @example { pages: { path: "/{slug}" }, posts: { path: "/blog/{slug}", descriptionField: "excerpt" } }
    */
   collections: string[] | Record<string, SeoCollectionOptions>;
+  /**
+   * The admin tab the SEO fields are shown on. To put your own field on the same tab, give it this name:
+   * `defineTextField({ name: "focusKeyword", admin: { tab: "SEO" } })`. Set `""` to show the SEO fields
+   * with the collection's other fields.
+   * @default "SEO"
+   */
+  tab?: string;
   /** The collection social images are picked from. @default "media" */
   mediaCollection?: string;
   /** What robots.txt says. See {@link buildRobotsTxt}. */

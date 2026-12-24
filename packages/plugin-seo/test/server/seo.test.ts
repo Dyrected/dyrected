@@ -29,6 +29,16 @@ describe("seoPlugin", () => {
     expect(config.collections.find((c) => c.slug === "media")!.fields.some((f: any) => f.name === "seo")).toBe(false);
   });
 
+  it("puts the SEO fields on their own tab, unless renamed or turned off", () => {
+    const tabFor = (tab?: string) => {
+      const { config } = testPlugin(() => seoPlugin({ siteUrl: "https://example.com", collections: ["pages"], tab }), { config: base as any });
+      return (config.collections.find((c) => c.slug === "pages")!.fields.find((f: any) => f.name === "seo") as any).admin?.tab;
+    };
+    expect(tabFor()).toBe("SEO");
+    expect(tabFor("Search")).toBe("Search");
+    expect(tabFor("")).toBeUndefined();
+  });
+
   it("uses a different media collection when asked", () => {
     const { config } = testPlugin(() => seoPlugin({ siteUrl: "https://example.com", collections: ["pages"], mediaCollection: "files" }), { config: { collections: [...base.collections, { slug: "files", fields: [] }] } as any });
     const group = config.collections.find((c) => c.slug === "pages")!.fields.find((f: any) => f.name === "seo") as any;
@@ -63,7 +73,7 @@ describe("seoPlugin", () => {
   });
 
   it("can be created with no options, so tools can read its settings", () => {
-    expect(seoPlugin(undefined as any).optionsSchema?.map((f) => f.name)).toEqual(["siteUrl", "siteName", "titleTemplate", "mediaCollection", "settings", "settingsAccess"]);
+    expect(seoPlugin(undefined as any).optionsSchema?.map((f) => f.name)).toEqual(["siteUrl", "siteName", "titleTemplate", "tab", "mediaCollection", "settings", "settingsAccess"]);
   });
 });
 

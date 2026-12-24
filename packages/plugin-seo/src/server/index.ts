@@ -10,17 +10,19 @@ const optionsSchema: PluginOptionField[] = [
   { name: "siteUrl", type: "url", required: true, label: "Site address", placeholder: "https://example.com", description: "Public origin used to build canonical URLs and sitemap entries." },
   { name: "siteName", type: "text", label: "Site name", placeholder: "Acme Corp", description: "Default site name added to social share cards and fallback titles." },
   { name: "titleTemplate", type: "text", label: "Title template", placeholder: "%s | Acme Corp", description: "Use %s for the page's own title." },
+  { name: "tab", type: "text", label: "Admin tab", defaultValue: "SEO", description: "Tab the SEO fields are shown on in the editor. Leave empty to show them with the other fields." },
   { name: "mediaCollection", type: "text", label: "Media collection", ui: "collection", collectionFilter: { upload: true }, description: "Upload collection used for default social images and organization logos." },
   { name: "settings", type: "boolean", label: "Site settings in the admin", defaultValue: false, description: "Adds an SEO settings global so editors can customize metadata defaults." },
   { name: "settingsAccess", type: "text", label: "Who can change the site settings", ui: "access", description: "Controls who can update the SEO settings global." },
 ];
 
-/** The SEO fields added to each collection, as one group an editor opens when they want it. */
-function seoGroup(mediaCollection: string, preview: PreviewSettings) {
+/** The SEO fields added to each collection, as one group on its own tab. */
+function seoGroup(mediaCollection: string, preview: PreviewSettings, tab: string) {
   return {
     name: "seo",
     type: "object" as const,
     label: "SEO and social",
+    ...(tab ? { admin: { tab } } : {}),
     fields: [
       { name: "preview", type: "json" as const, label: "Preview", admin: { component: "seo.preview", hideLabel: true, seo: preview } as Record<string, unknown> },
       { name: "metaTitle", type: "text" as const, label: "SEO title", admin: { description: "Leave empty to use the page title. Around 60 characters or fewer reads best in search." } },
@@ -77,12 +79,16 @@ export const seoPlugin = definePlugin<SeoOptions>((options) => {
       return ctx.compose(config, ...(options.settings === false ? [] : [ctx.addGlobal(seoSettingsGlobal(mediaCollection, options.settingsAccess ?? "user != null"))]), ...slugs.map((slug) => ctx.extendCollection(slug, {
             fields: [
               ...languageFields(slug),
-              seoGroup(mediaCollection, {
-                siteUrl: options.siteUrl,
-                siteName: options.siteName,
-                titleTemplate: options.titleTemplate,
-                collection: settings[slug]!,
-              }),
+              seoGroup(
+                mediaCollection,
+                {
+                  siteUrl: options.siteUrl,
+                  siteName: options.siteName,
+                  titleTemplate: options.titleTemplate,
+                  collection: settings[slug]!,
+                },
+                options.tab ?? "SEO",
+              ),
             ],
           })));
     },
