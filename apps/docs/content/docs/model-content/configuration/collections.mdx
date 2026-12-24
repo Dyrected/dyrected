@@ -346,6 +346,23 @@ export interface CollectionConfig<TDoc extends object = Record<string, unknown>>
   initialData?: Partial<TDoc>[];
 
   /**
+   * The field that tells `initialData` rows apart, such as `"slug"`.
+   *
+   * Without it, the rows are seeded only while the collection is empty. With it, each row is
+   * created once, even when other documents already exist, the first time the collection is
+   * listed or filtered. Editors can then change or delete the document: it is not overwritten
+   * or brought back. If a document already has the same value, nothing is created.
+   *
+   * Every row needs a different text value in this field. Not applied to collections scoped
+   * to a tenant by `admin.multiTenant`.
+   *
+   * @example
+   * initialDataKey: "slug",
+   * initialData: [{ slug: "contact-us", name: "Contact us" }],
+   */
+  initialDataKey?: string;
+
+  /**
    * If `true`, every create, update, and delete operation on this collection
    * is logged to the `__audit` collection with before/after snapshots and the
    * acting user's identity.
@@ -758,6 +775,7 @@ export interface CollectionConfig<TDoc extends object = Record<string, unknown>>
 | <code>idGenerator</code> (optional) | Custom function to generate document IDs. Overrides &#96;idType&#96; and &#96;idPrefix&#96;. |
 | <code>timestamps</code> (optional) | If &#96;true&#96;, Dyrected automatically adds the built-in system fields &#96;createdAt&#96;, &#96;updatedAt&#96;, &#96;createdBy&#96;, and &#96;updatedBy&#96; to every document. Defaults to &#96;true&#96;. |
 | <code>initialData</code> (optional) | Initial documents to seed into this collection the first time it is fetched and found to be empty.  Use this for starter records, demo content, or sensible defaults that should appear automatically before editors create anything themselves. |
+| <code>initialDataKey</code> (optional) | The field that tells &#96;initialData&#96; rows apart, such as &#96;"slug"&#96;.  Without it, the rows are seeded only while the collection is empty. With it, each row is created once, even when other documents already exist, the first time the collection is listed or filtered. Editors can then change or delete the document: it is not overwritten or brought back. If a document already has the same value, nothing is created.  Every row needs a different text value in this field. Not applied to collections scoped to a tenant by &#96;admin.multiTenant&#96;. |
 | <code>audit</code> (optional) | If &#96;true&#96;, every create, update, and delete operation on this collection is logged to the &#96;__audit&#96; collection with before/after snapshots and the acting user's identity.  Turn this on when you need accountability around changes, such as knowing who changed what, inspecting before-and-after state, or supporting compliance and operational review. |
 | <code>workflow</code> (optional) | Optional state-machine workflow for this collection. Workflow-enabled entries keep an editable working revision and an independent public snapshot, so editing published content never changes the live response.  Use this when content moves through stages such as draft, review, and published, or when teams need an approval process before changes go live. |
 | <code>drafts</code> (optional) | If &#96;true&#96;, enables zero-config draft and publish functionality. Documents start as drafts, editors can save working drafts without affecting live content, and any authorized editor can publish or unpublish entries. |

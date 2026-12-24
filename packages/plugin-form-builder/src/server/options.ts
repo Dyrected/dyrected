@@ -1,3 +1,4 @@
+import type { CodeForm } from "./code-forms.js";
 import type { BlockAttachTarget, ServerClient } from "@dyrected/core";
 import type { CaptchaProvider } from "./captcha.js";
 import type { FormField } from "../shared/types.js";
@@ -27,6 +28,14 @@ export interface RateLimitOptions {
 
 /** What an app can give the form builder. */
 export interface FormBuilderOptions {
+  /**
+   * Forms to create for you. Each one is created once, the first time it is asked for, and editors can change,
+   * duplicate or delete it afterwards. Needs `@dyrected/core` 2.36 or later.
+   *
+   * @example
+   * forms: [{ slug: "contact-us", name: "Contact us", fields: [{ name: "email", label: "Email", type: "email" }] }]
+   */
+  forms?: readonly CodeForm[];
   /**
    * The name of the secret the website's server and Dyrected share. The website's server signs every submission with it,
    * so only your own site can send one. Default `"FORM_BUILDER_SECRET"`. Give it the same value in both places.

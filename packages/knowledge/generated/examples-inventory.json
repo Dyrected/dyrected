@@ -2046,37 +2046,37 @@
   {
     "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-10",
     "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
-    "language": "vue",
-    "classification": "syntax-checked",
-    "validation": "Inventoried vue example"
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-11",
     "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
-    "language": "tsx",
+    "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-12",
     "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-13",
-    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
     "language": "vue",
     "classification": "syntax-checked",
     "validation": "Inventoried vue example"
   },
   {
-    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-14",
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-13",
     "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
     "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-14",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-15",
@@ -2094,6 +2094,20 @@
   },
   {
     "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-17",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "vue",
+    "classification": "syntax-checked",
+    "validation": "Inventoried vue example"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-18",
+    "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deployment-and-operations/plugins-and-extensions/form-builder#example-19",
     "page": "/deployment-and-operations/plugins-and-extensions/form-builder",
     "language": "ts",
     "classification": "syntax-checked",

@@ -66,6 +66,16 @@ See the exported types in `@dyrected/plugin-form-builder/proxy` for Next.js and 
 - **Vue / Nuxt:** import from `@dyrected/plugin-form-builder/vue`
 - **Shared validation & client helpers:** import from `@dyrected/plugin-form-builder/client`
 
+## Forms in code
+
+```ts
+formBuilderPlugin({
+  forms: [{ slug: "contact-us", name: "Contact us", fields: [{ name: "email", label: "Email", type: "email" }] }],
+});
+```
+
+Each form is created once, matched by `slug`. After that it belongs to your editors: deploys do not overwrite it, and a deleted form stays deleted. Needs `@dyrected/core` 2.36 or later.
+
 ## Options reference
 
 | Option | Default | Description |

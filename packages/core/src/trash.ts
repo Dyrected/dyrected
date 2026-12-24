@@ -15,6 +15,7 @@ export const TRASH_COLLECTION = "__trash";
 export const INTERNAL_SYSTEM_COLLECTIONS = new Set([
   "__audit",
   "__sessions",
+  "__seeds",
   "__task_locks",
   "__trash",
   "__workflow_history",

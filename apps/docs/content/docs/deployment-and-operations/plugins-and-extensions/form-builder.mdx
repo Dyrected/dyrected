@@ -216,6 +216,58 @@ Submit the form once on your site and switch to the **Submissions** tab under **
 </Step>
 </Steps>
 
+## Declare a form in code
+
+Ship a form with your project, so it is there before anyone opens the admin. This needs `@dyrected/core` 2.36 or later.
+
+```ts title="dyrected.config.ts"
+formBuilderPlugin({
+  forms: [
+    {
+      slug: "contact-us",
+      name: "Contact us",
+      fields: [
+        { name: "email", label: "Email", type: "email", required: true },
+        { name: "message", label: "Message", type: "text", multiline: true },
+      ],
+    },
+  ],
+});
+```
+
+Restart your app and open **Forms** in the admin. **Contact us** is in the list.
+
+From here it is a normal form. Your editors can change its questions, duplicate it to start a new one, or delete it.
+
+| What happens | Result |
+| --- | --- |
+| An editor changes the form, then you deploy | Their changes stay. |
+| An editor deletes the form, then you deploy | It stays deleted. |
+| You add another form to `forms` | It is created, even though forms already exist. |
+| You edit a form in `forms` after it was created | Nothing changes. Edit it in the admin. |
+| You change a form's `slug` | A second form is created. The first one stays. |
+| A form with that `slug` already exists | It is left as it is. |
+
+Your app does not start if two forms share a `slug` or a field name, or a form has no fields. The error names the form and the problem.
+
+A code form is created the first time forms are listed or looked up by `slug`, which both `<FormBlock />` and the admin do. Configs that scope collections per tenant with `admin.multiTenant` do not get code forms yet.
+
+### Put it on your starter homepage
+
+Use the `slug` as the value of a Form block in your page's starting content:
+
+```ts title="dyrected.config.ts"
+globals: [
+  {
+    slug: "home",
+    fields: [{ name: "layout", label: "Layout", type: "blocks", blocks: [] }],
+    initialData: {
+      layout: [{ blockType: "form-builder_form", form: "contact-us" }],
+    },
+  },
+],
+```
+
 ## Using Form blocks inside page builders
 
 By default, `formBuilderPlugin()` automatically attaches the `form-builder_form` block to every `type: "blocks"` field in your collections and globals (whether they use inline `blocks` or `blockReferences`). Editors immediately see **Form** as a block option without editing your page schemas.

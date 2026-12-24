@@ -11,6 +11,7 @@ import type { HookRequestContext } from "../types/request.js";
 import { hookSet, runHooksWithConfig } from "../controllers/hook-runtime.js";
 import { hashPassword } from "../auth/password.js";
 import { getFunctionRuntime } from "../runtime/function-runtime.js";
+import { ensureKeyedSeeds } from "./keyed-seed.js";
 import { evaluateDetailComputed } from "../detail.js";
 import {
   applyFieldReadAccess,
@@ -192,11 +193,21 @@ export class CollectionService {
       if (access.constraint) where = mergeWhereConstraint(where, access.constraint);
     }
 
+    // Keyed rows are looked for on every read, filtered or not: a page asking for one of them by name must find it.
+    // Tenant-scoped collections are left out, because a seeded row has no tenant to belong to.
+    if (this.collection.initialDataKey && !this.tenantPolicy(config)) {
+      await ensureKeyedSeeds(this.collection, {
+        db,
+        create: (row) => this.seed([row], { ...scope, user: undefined }),
+        onError: (key, error) => console.error(`[dyrected] Could not seed "${key}" into "${this.collection.slug}":`, error),
+      });
+    }
+
     const query = { collection: this.collection.slug, limit, page, sort, where, fields: this.collection.fields };
     let result = await db.find(query);
 
-    const { initialData } = this.collection;
-    if (events.seedEmpty && result.total === 0 && initialData && !where && page === 1) {
+    const { initialData, initialDataKey } = this.collection;
+    if (events.seedEmpty && !initialDataKey && result.total === 0 && initialData && !where && page === 1) {
       await events.seedEmpty(initialData);
       result = await db.find(query);
     }
