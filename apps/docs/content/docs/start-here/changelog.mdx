@@ -20,6 +20,18 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v4.0.0
+
+- Add a `forms` option that declares forms in your config. Each one is created once and then belongs to your editors. Needs `@dyrected/core` 2.36 or later; older versions create the forms only while there are none. (`@dyrected/plugin-form-builder`)
+
+---
+
+## v2.36.0
+
+- Add `initialDataKey` to collections. With it, each `initialData` row is created once, even when the collection already has documents, and is not overwritten or brought back after an editor changes or deletes it. (`@dyrected/core`)
+
+---
+
 ## v2.35.3
 
 - @dyrected/core@2.35.3
@@ -934,40 +946,6 @@ Release notes and version history across all Dyrected packages.
   - **SDK:** resolve relative base URLs server-side.
   - **Knowledge:** add KYC review, order fulfillment, and support desk workspace recipes.
   - **Docs:** add the "Workspaces and navigation" guide and remove legacy `list-view-v1` content.
-
----
-
-## v2.16.0
-
-- Align drawer saves with edit-page mutation pipeline and parent query invalidation:
-
-  - Unify drawer mutations across `JoinField` and `DetailRepeatComponent` via a shared `drawerSavePipeline`.
-  - Support password changes (`oldPassword`, `newPassword`, `confirmPassword`) from drawers using `client.changePassword(...)`.
-  - Immediately seed React Query document detail caches upon mutation for zero-flicker UI updates.
-  - Optimistically update parent join lists and caches (`["join", target, onField, parentDocId]`).
-  - Thoroughly invalidate parent document queries (`detail` and `entry`), parent collection list queries, and relation join queries so parent pages update immediately without manual page reload.
-  - Trigger parent query invalidations when executing custom actions in drawer views via `onActionSuccess`.
-  - Provide standardized success and error notifications matching edit-page conventions. (`@dyrected/admin`)
-
-- Schema Integrity, Physical Indexes & Atomic Concurrency
-
-  - add duplicate key error handling, auto-migration for index creation, and expanded column lengths.
-  - add production concurrency and fintech readiness specification with database adapter and documentation updates.
-
----
-
-## v2.15.0
-
-- Detail View drawers, workflow actions, and list config improvements:
-
-  - Join field rows (on the edit page) and detail-repeat rows (on the read-only Detail View) now open into a side drawer showing that row's own collection's Detail View config when it has one (falling back to the edit form otherwise), with a view/edit toggle and prev/next navigation between the already-loaded rows.
-  - Auto-generated Detail View schemas now render join fields as a table instead of badge pills, and table-layout repeat fields no longer duplicate field labels already shown in the column header.
-  - New `collection.actions` (`defineAction`/`displayAction`) let a collection define workflow actions that run against a single document independent of any view, rendered in the Detail View's header toolbar and/or inline via `displayAction(name)` — backed by a new view-less `POST /api/collections/:slug/actions/:action` route and a `client.collection(slug).runCollectionAction()` SDK method.
-  - New `collection.admin.filter` / `sort` / `metrics` / `groupBy` apply directly to a collection's default list view, without needing to define a separate `views` array and mark it as the default.
-  - Inline-editable Detail View fields now show their edit affordance by default on mobile instead of only on hover. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/sdk`)
-
-- - Respect `error.statusCode` from throwing `defineAction` handlers in the collection action runner instead of always returning HTTP 500, matching the workflow-transition error path. Single-row failures now return the thrown status (e.g. 400 for validation failures) with an `{ error: true, message }` body, and bulk runs report the per-row status.
-  - Surface the server's error message in `DyrectedError` for string and bare `{ error }` response bodies, so admin action toasts show the actual validation message instead of a bare status code. (`@dyrected/core`, `@dyrected/sdk`)
 
 ---
 

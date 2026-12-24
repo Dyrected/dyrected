@@ -1,5 +1,17 @@
 # @dyrected/plugin-form-builder
 
+## 4.0.0
+
+### Minor Changes
+
+- b552cfb: Add a `forms` option that declares forms in your config. Each one is created once and then belongs to your editors. Needs `@dyrected/core` 2.36 or later; older versions create the forms only while there are none.
+
+### Patch Changes
+
+- Updated dependencies [b552cfb]
+  - @dyrected/core@2.36.0
+  - @dyrected/react@2.36.0
+
 ## 3.0.0
 
 ### Patch Changes

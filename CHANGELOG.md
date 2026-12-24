@@ -16,6 +16,18 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v4.0.0
+
+- Add a `forms` option that declares forms in your config. Each one is created once and then belongs to your editors. Needs `@dyrected/core` 2.36 or later; older versions create the forms only while there are none. (`@dyrected/plugin-form-builder`)
+
+---
+
+## v2.36.0
+
+- Add `initialDataKey` to collections. With it, each `initialData` row is created once, even when the collection already has documents, and is not overwritten or brought back after an editor changes or deletes it. (`@dyrected/core`)
+
+---
+
 ## v2.35.3
 
 - @dyrected/core@2.35.3

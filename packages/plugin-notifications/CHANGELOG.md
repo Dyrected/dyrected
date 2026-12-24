@@ -1,5 +1,13 @@
 # @dyrected/plugin-notifications
 
+## 8.0.0
+
+### Patch Changes
+
+- Updated dependencies [b552cfb]
+  - @dyrected/core@2.36.0
+  - @dyrected/react@2.36.0
+
 ## 7.0.0
 
 ### Patch Changes
