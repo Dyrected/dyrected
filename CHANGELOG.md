@@ -16,6 +16,24 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.35.3
+
+- @dyrected/core@2.35.3
+
+- @dyrected/sdk@2.35.3
+
+- Fix `dyrected deploy` being refused with "The server bundle must end with `export { functions, schema }`" when a dependency carries licence comments, or with "unresolved imports or exports" when your content includes code samples.
+  - @dyrected/core@2.35.3
+  - @dyrected/sdk@2.35.3 (`dyrected`)
+
+- @dyrected/react@2.35.3 (`@dyrected/next`)
+
+- @dyrected/admin@2.35.3 (`@dyrected/nuxt`, `@dyrected/react`, `@dyrected/vue`)
+
+- @dyrected/vue@2.35.3 (`@dyrected/nuxt`)
+
+---
+
 ## v2.35.2
 
 - Remove the raw project/site ID pill badge next to collection items in the sidebar.
@@ -3611,6 +3629,30 @@ All notable changes to the Dyrected platform are documented in this file.
 - Add `@dyrected/plugin-seo`: SEO and social fields for your collections, a live Google and social preview in the editor, `resolveSeo` with Next.js and Nuxt metadata adapters, and sitemap and robots.txt helpers. (`@dyrected/plugin-seo`)
 
 - Make the SEO plugin safer and shorter to use. `createSeo(options)` binds your settings once, so a page is `seo.next("pages", doc)` or `seo.nuxt("pages", doc)`. Sites that are not in production are marked noindex and blocked in robots.txt by default (the `indexable` option). Next.js titles no longer get a layout template applied twice, a social image that is only an id is ignored with a hint instead of becoming a made-up address, protocol-relative image addresses resolve, the sitemap says why a collection is missing, and `buildRobotsTxt` supports allow rules, crawler groups and `blockAiCrawlers`. (`@dyrected/plugin-seo`)
+
+---
+
+## v0.1.79
+
+- @dyrected/admin@2.35.3 (`example-creator-next`)
+
+- @dyrected/core@2.35.3 (`example-creator-next`)
+
+- @dyrected/db-postgres@2.35.3 (`example-creator-next`)
+
+- @dyrected/next@2.35.3 (`example-creator-next`)
+
+- @dyrected/react@2.35.3 (`example-creator-next`)
+
+- @dyrected/sdk@2.35.3 (`example-creator-next`)
+
+- @dyrected/storage-cloudinary@2.35.3 (`example-creator-next`)
+
+- @dyrected/plugin-form-builder@3.0.0 (`example-creator-next`)
+
+- @dyrected/plugin-notifications@7.0.0 (`example-creator-next`)
+
+- @dyrected/plugin-seo@3.0.0 (`example-creator-next`)
 
 ---
 
