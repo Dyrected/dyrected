@@ -76,6 +76,41 @@ describe("buildBundle", () => {
     }
   });
 
+  it("ends with the export Cloud loads, even when a dependency carries a licence comment", async () => {
+    const configPath = await write("dyrected.config.ts", goodConfig);
+    await write("lib/slugify.ts", `/*! slugify (c) Someone, MIT */\n${slugifyLib}`);
+
+    const { directory } = await buildBundle({ configPath, outDir: path.join(dir, "out") });
+    const serverJs = await fs.readFile(path.join(directory!, "server.js"), "utf8");
+
+    expect(serverJs.trimEnd()).toMatch(/export\s*\{\s*functions\s*,\s*schema\s*\};$/);
+    expect(serverJs).toContain("slugify (c) Someone, MIT");
+  });
+
+  it("keeps code samples in content from looking like imports to Cloud", async () => {
+    const configPath = await write(
+      "dyrected.config.ts",
+      `export default {
+        collections: [{
+          slug: "posts",
+          fields: [{ name: "sample", type: "text", defaultValue: \`
+import { a } from "a";
+export const b = a;
+\` }],
+        }],
+        globals: [],
+      };`,
+    );
+
+    const { directory } = await buildBundle({ configPath, outDir: path.join(dir, "out") });
+    const serverJs = await fs.readFile(path.join(directory!, "server.js"), "utf8");
+    const beforeFinalExport = serverJs.slice(0, serverJs.lastIndexOf("export"));
+
+    expect(beforeFinalExport).not.toMatch(/^\s*(import\s|import\(|export\s)/m);
+    const schema = await fs.readJson(path.join(directory!, "schema.json"));
+    expect(schema.collections[0].fields[0].defaultValue).toBe('\nimport { a } from "a";\nexport const b = a;\n');
+  });
+
   it("is deterministic: the same source gives the same version", async () => {
     const configPath = await write("dyrected.config.ts", goodConfig);
     await write("lib/slugify.ts", slugifyLib);

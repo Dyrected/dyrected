@@ -148,6 +148,12 @@ export async function buildBundle(options: BuildBundleOptions): Promise<BuildBun
       sourcemap: "external",
       metafile: true,
       outfile: "server.js",
+      // Cloud requires `export { functions, schema }` to end the bundle. esbuild otherwise appends dependencies'
+      // licence comments after it, so keep each one beside the code it covers.
+      legalComments: "inline",
+      // Cloud also refuses any line that starts with `import` or `export`, which a multi-line string holding a code
+      // sample would trip. Lowering template literals keeps every string on one line.
+      supported: { "template-literal": false },
       logLevel: "silent",
       define: { "process.env.NODE_ENV": '"production"' },
       plugins: [platformStubPlugin],
