@@ -8366,7 +8366,7 @@ Use the `slug` as the value of a Form block in your page's starting content:
 globals: [
   {
     slug: "home",
-    fields: [{ name: "layout", type: "blocks", blocks: [] }],
+    fields: [{ name: "layout", label: "Layout", type: "blocks", blocks: [] }],
     initialData: {
       layout: [{ blockType: "form-builder_form", form: "contact-us" }],
     },
