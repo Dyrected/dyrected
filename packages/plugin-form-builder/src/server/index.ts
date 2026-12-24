@@ -12,11 +12,13 @@ import {
 } from "../shared/types.js";
 import { formProblems } from "../shared/validate.js";
 import type { FormBuilderOptions } from "./options.js";
+import { codeFormRows, isSafeRedirect, REDIRECT_PROBLEM, SLUG_PATTERN, SLUG_PROBLEM } from "./code-forms.js";
 import { processSubmission, readSubmission } from "./submit.js";
 
 export { customCaptcha, hcaptcha, recaptcha, turnstile } from "./captcha.js";
 export type { CaptchaCheck, CaptchaProvider } from "./captcha.js";
 export type { FormBuilderOptions, RateLimitOptions, SubmissionEvent } from "./options.js";
+export type { CodeForm } from "./code-forms.js";
 export { FORMS, FORM_BLOCK, SUBMISSIONS, SUBMIT_ENDPOINT, SIGNATURE_HEADER, DEFAULT_SECRET_NAME } from "../shared/types.js";
 export type {
   FileUpload,
@@ -108,6 +110,7 @@ export const formBuilderPlugin = definePlugin<FormBuilderOptions>((options) => {
   // The submit endpoint acts as a service actor with this name. It may read and create submissions, and nothing else.
   const submitter = `user != null && user.service == '${SUBMIT_ENDPOINT}'`;
   const captcha = options.captcha;
+  const codeForms = codeFormRows(options.forms ?? []);
 
   return {
     name: "form-builder",
@@ -150,18 +153,19 @@ export const formBuilderPlugin = definePlugin<FormBuilderOptions>((options) => {
           // The website has to draw a form, so anyone can read one. Nothing private is stored on it.
           access: { read: "true", create: staff, update: staff, delete: staff },
           admin: { hidden: true, useAsTitle: "name", defaultColumns: ["name", "slug", "enabled", "updatedAt"], group: "Forms" },
+          ...(codeForms.length > 0 ? { initialDataKey: "slug", initialData: codeForms } : {}),
           hooks: {
             beforeChange: [
               ({ data, doc }) => {
                 const merged = { ...doc, ...data } as Record<string, any>;
                 const slug = (merged.slug as string | undefined)?.trim() || slugFrom(String(merged.name ?? ""));
-                if (!slug || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
-                  throw new ValidationError("The form's slug must use lowercase letters, numbers and hyphens, for example contact-us.");
+                if (!slug || !SLUG_PATTERN.test(slug)) {
+                  throw new ValidationError(SLUG_PROBLEM);
                 }
                 const problems = formProblems(merged.fields);
                 if (problems.length > 0) throw new ValidationError(problems.join(" "));
-                if (merged.redirectUrl && !/^(https?:\/\/|\/(?!\/))/.test(String(merged.redirectUrl))) {
-                  throw new ValidationError("The redirect address must start with https://, http://, or a single / for a page on your own site.");
+                if (merged.redirectUrl && !isSafeRedirect(String(merged.redirectUrl))) {
+                  throw new ValidationError(REDIRECT_PROBLEM);
                 }
                 return { ...data, slug };
               },

@@ -1,4 +1,5 @@
 import type { CollectionConfig, DyrectedConfig, Field } from "../types/index.js";
+import { SEED_LEDGER_COLLECTION, SEED_LEDGER_COLLECTION_CONFIG, assertValidKeyedSeed } from "../services/keyed-seed.js";
 import type { AccessFunction } from "../types/access.js";
 import { applyPlugins } from "../plugins/apply.js";
 import { PLUGIN_INSTALLS_COLLECTION, PLUGIN_INSTALLS_COLLECTION_CONFIG } from "../plugins/installs.js";
@@ -296,6 +297,8 @@ export function normalizeConfig(rawConfig: DyrectedConfig): DyrectedConfig {
   const needsWorkflow = collections.some((col) => col.workflow || col.drafts);
   const needsTasks = (config.tasks?.length ?? 0) > 0;
   const needsAuthSessions = collections.some((col) => !!col.auth);
+  for (const col of collections) assertValidKeyedSeed(col);
+  const needsSeedLedger = collections.some((col) => col.initialDataKey);
   const needsTrash =
     schemaAwareConfig.trash?.enabled === true ||
     collections.some((col) => resolveTrashConfig(col, schemaAwareConfig).enabled);
@@ -569,6 +572,9 @@ export function normalizeConfig(rawConfig: DyrectedConfig): DyrectedConfig {
   }
   if (needsAuthSessions && !normalizedCollections.some((col) => col.slug === AUTH_SESSIONS_COLLECTION)) {
     systemCollections.push(AUTH_SESSIONS_COLLECTION_CONFIG);
+  }
+  if (needsSeedLedger && !normalizedCollections.some((col) => col.slug === SEED_LEDGER_COLLECTION)) {
+    systemCollections.push(SEED_LEDGER_COLLECTION_CONFIG);
   }
   if (needsTrash && !normalizedCollections.some((col) => col.slug === TRASH_COLLECTION)) {
     systemCollections.push(TRASH_COLLECTION_CONFIG);

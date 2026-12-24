@@ -343,6 +343,23 @@ export interface CollectionConfig<TDoc extends object = Record<string, unknown>>
   initialData?: Partial<TDoc>[];
 
   /**
+   * The field that tells `initialData` rows apart, such as `"slug"`.
+   *
+   * Without it, the rows are seeded only while the collection is empty. With it, each row is
+   * created once, even when other documents already exist, the first time the collection is
+   * listed or filtered. Editors can then change or delete the document: it is not overwritten
+   * or brought back. If a document already has the same value, nothing is created.
+   *
+   * Every row needs a different text value in this field. Not applied to collections scoped
+   * to a tenant by `admin.multiTenant`.
+   *
+   * @example
+   * initialDataKey: "slug",
+   * initialData: [{ slug: "contact-us", name: "Contact us" }],
+   */
+  initialDataKey?: string;
+
+  /**
    * If `true`, every create, update, and delete operation on this collection
    * is logged to the `__audit` collection with before/after snapshots and the
    * acting user's identity.

@@ -8322,6 +8322,58 @@ Submit the form once on your site and switch to the **Submissions** tab under **
 </Step>
 </Steps>
 
+## Declare a form in code
+
+Ship a form with your project, so it is there before anyone opens the admin. This needs `@dyrected/core` 2.36 or later.
+
+```ts title="dyrected.config.ts"
+formBuilderPlugin({
+  forms: [
+    {
+      slug: "contact-us",
+      name: "Contact us",
+      fields: [
+        { name: "email", label: "Email", type: "email", required: true },
+        { name: "message", label: "Message", type: "text", multiline: true },
+      ],
+    },
+  ],
+});
+```
+
+Restart your app and open **Forms** in the admin. **Contact us** is in the list.
+
+From here it is a normal form. Your editors can change its questions, duplicate it to start a new one, or delete it.
+
+| What happens | Result |
+| --- | --- |
+| An editor changes the form, then you deploy | Their changes stay. |
+| An editor deletes the form, then you deploy | It stays deleted. |
+| You add another form to `forms` | It is created, even though forms already exist. |
+| You edit a form in `forms` after it was created | Nothing changes. Edit it in the admin. |
+| You change a form's `slug` | A second form is created. The first one stays. |
+| A form with that `slug` already exists | It is left as it is. |
+
+Your app does not start if two forms share a `slug` or a field name, or a form has no fields. The error names the form and the problem.
+
+A code form is created the first time forms are listed or looked up by `slug`, which both `<FormBlock />` and the admin do. Configs that scope collections per tenant with `admin.multiTenant` do not get code forms yet.
+
+### Put it on your starter homepage
+
+Use the `slug` as the value of a Form block in your page's starting content:
+
+```ts title="dyrected.config.ts"
+globals: [
+  {
+    slug: "home",
+    fields: [{ name: "layout", type: "blocks", blocks: [] }],
+    initialData: {
+      layout: [{ blockType: "form-builder_form", form: "contact-us" }],
+    },
+  },
+],
+```
+
 ## Using Form blocks inside page builders
 
 By default, `formBuilderPlugin()` automatically attaches the `form-builder_form` block to every `type: "blocks"` field in your collections and globals (whether they use inline `blocks` or `blockReferences`). Editors immediately see **Form** as a block option without editing your page schemas.
@@ -32213,6 +32265,23 @@ export interface CollectionConfig<TDoc extends object = Record<string, unknown>>
   initialData?: Partial<TDoc>[];
 
   /**
+   * The field that tells `initialData` rows apart, such as `"slug"`.
+   *
+   * Without it, the rows are seeded only while the collection is empty. With it, each row is
+   * created once, even when other documents already exist, the first time the collection is
+   * listed or filtered. Editors can then change or delete the document: it is not overwritten
+   * or brought back. If a document already has the same value, nothing is created.
+   *
+   * Every row needs a different text value in this field. Not applied to collections scoped
+   * to a tenant by `admin.multiTenant`.
+   *
+   * @example
+   * initialDataKey: "slug",
+   * initialData: [{ slug: "contact-us", name: "Contact us" }],
+   */
+  initialDataKey?: string;
+
+  /**
    * If `true`, every create, update, and delete operation on this collection
    * is logged to the `__audit` collection with before/after snapshots and the
    * acting user's identity.
@@ -32625,6 +32694,7 @@ export interface CollectionConfig<TDoc extends object = Record<string, unknown>>
 | <code>idGenerator</code> (optional) | Custom function to generate document IDs. Overrides &#96;idType&#96; and &#96;idPrefix&#96;. |
 | <code>timestamps</code> (optional) | If &#96;true&#96;, Dyrected automatically adds the built-in system fields &#96;createdAt&#96;, &#96;updatedAt&#96;, &#96;createdBy&#96;, and &#96;updatedBy&#96; to every document. Defaults to &#96;true&#96;. |
 | <code>initialData</code> (optional) | Initial documents to seed into this collection the first time it is fetched and found to be empty.  Use this for starter records, demo content, or sensible defaults that should appear automatically before editors create anything themselves. |
+| <code>initialDataKey</code> (optional) | The field that tells &#96;initialData&#96; rows apart, such as &#96;"slug"&#96;.  Without it, the rows are seeded only while the collection is empty. With it, each row is created once, even when other documents already exist, the first time the collection is listed or filtered. Editors can then change or delete the document: it is not overwritten or brought back. If a document already has the same value, nothing is created.  Every row needs a different text value in this field. Not applied to collections scoped to a tenant by &#96;admin.multiTenant&#96;. |
 | <code>audit</code> (optional) | If &#96;true&#96;, every create, update, and delete operation on this collection is logged to the &#96;__audit&#96; collection with before/after snapshots and the acting user's identity.  Turn this on when you need accountability around changes, such as knowing who changed what, inspecting before-and-after state, or supporting compliance and operational review. |
 | <code>workflow</code> (optional) | Optional state-machine workflow for this collection. Workflow-enabled entries keep an editable working revision and an independent public snapshot, so editing published content never changes the live response.  Use this when content moves through stages such as draft, review, and published, or when teams need an approval process before changes go live. |
 | <code>drafts</code> (optional) | If &#96;true&#96;, enables zero-config draft and publish functionality. Documents start as drafts, editors can save working drafts without affecting live content, and any authorized editor can publish or unpublish entries. |
