@@ -169,6 +169,24 @@ describe("auth routes on dynamic collections", () => {
     expect(await (await request(`tokens/verify?token=${token}`)).json()).toMatchObject({ valid: true });
   });
 
+  it("does not hand another collection's owner a reset token or a member's password", async () => {
+    const { request } = await createApp();
+    const outsider = await signCollectionToken({ sub: "customer-1", email: "c@example.com", collection: "customers" });
+    const unknown = await signCollectionToken({ sub: "customer-1", email: "c@example.com", collection: "another-project" });
+
+    const reset = await request("forgot-password", { email: "owner@example.com", sendEmail: false }, outsider);
+    expect(reset.status).toBe(403);
+    const change = { newPassword: "another-password", confirmPassword: "another-password" };
+    expect((await request("admin-1/change-password", change, unknown)).status).not.toBe(200);
+  });
+
+  it("refuses a short password on accept", async () => {
+    const { request, invite } = await createApp();
+    const token = await invite("new@example.com");
+
+    expect((await request("accept-invite", { token, password: "a" })).status).toBe(400);
+  });
+
   it("does not open first-user setup", async () => {
     const { request } = await createApp();
 

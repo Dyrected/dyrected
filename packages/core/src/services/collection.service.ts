@@ -395,6 +395,8 @@ export class CollectionService {
         },
         { surface: "collection.beforeChange", path: `collection:${this.collection.slug}.hooks.beforeChange` },
       );
+      // The document must describe the file just stored, whatever a hook returned: the old files are removed next.
+      data = { ...data, ...stored.data };
       assertImmutableFieldsUnchanged(this.collection.fields, data, existing);
       doc = await this.persistInTransaction(db, this.buildBeforeCommit("update", scope, existing), (writer) =>
         writer.update({ collection: this.collection.slug, id: args.id, data }),

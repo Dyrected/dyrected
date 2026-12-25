@@ -16,7 +16,7 @@ import {
   generateUniqueUploadFilename,
 } from "../utils/upload-validation.js";
 import { resolveAccess } from "../auth/access.js";
-import { getAdminAuthCollection, isUserAdmin, resolveAdminAuthCollection } from "../utils/admin-auth.js";
+import { canManageUsersOf, getAdminAuthCollection } from "../utils/admin-auth.js";
 import { isCollectionAdmin, isDefaultAdminRule } from "../utils/admin-collection-access.js";
 import { buildCollectionSearchWhere } from "../utils/collection-search.js";
 import { resolveAllCollectionViews } from "../utils/navigation.js";
@@ -795,16 +795,8 @@ export class CollectionController {
       return c.json({ message: "Password must be at least 8 characters" }, 400);
     }
 
-    // A role only counts over this collection if it was granted here, by the admin collection, or by the host (an
-    // identity from outside this project's collections). Otherwise a `customers` owner could reset a member.
-    const { collections, adminAuth } = c.get("config");
-    const home = collections.find((collection) => collection.slug === user.collection);
-    const managesUsers =
-      !home ||
-      home.slug === this.collection.slug ||
-      home.slug === resolveAdminAuthCollection(collections, adminAuth?.collectionSlug)?.slug;
-    const isAdmin = managesUsers && isUserAdmin(user, home ?? this.collection);
-    const isSelf = user.sub === id && (!home || home.slug === this.collection.slug);
+    const isAdmin = canManageUsersOf(user, this.collection, c.get("config"));
+    const isSelf = user.sub === id && user.collection === this.collection.slug;
 
     if (!isAdmin && !isSelf) {
       return c.json(

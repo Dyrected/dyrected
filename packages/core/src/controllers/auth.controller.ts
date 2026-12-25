@@ -39,9 +39,12 @@ import {
   matchesSetupToken,
   shouldWarnAboutOpenSetup,
 } from "../utils/setup-token.js";
-import { getAdminRoleForCollection, isUserAdmin } from "../utils/admin-auth.js";
+import { canManageUsersOf, getAdminRoleForCollection } from "../utils/admin-auth.js";
 import { resolveUserRoles } from "../utils/user-roles.js";
 import { flattenNamedFields } from "../plugins/merge.js";
+import { getFunctionRuntime } from "../runtime/function-runtime.js";
+import { createReadonlyDb } from "../utils/readonly-db.js";
+import { executeFieldBeforeChange } from "../utils/hooks.js";
 
 /** Keys an invite body may never set; they are managed by the server. */
 const INVITE_PROTECTED_KEYS = [
@@ -98,18 +101,11 @@ export class AuthController {
   }
 
   /**
-   * True when the signed-in caller holds an administrative role in the
-   * collection they signed in from. Used to gate responses that hand out
+   * True when the signed-in caller administers this collection's accounts. Used to gate responses that hand out
    * credentials (reset and invite tokens) instead of emailing them.
    */
   private isCallerAdmin(c: Context<DyrectedContext>): boolean {
-    const user = c.get("user") as (Record<string, unknown> & { collection?: string }) | undefined;
-    if (!user) return false;
-    const config = c.get("config");
-    const home =
-      config.collections.find((collection) => collection.slug === user.collection) ??
-      this.collection;
-    return isUserAdmin(user, home);
+    return canManageUsersOf(c.get("user"), this.collection, c.get("config"));
   }
 
   /**
@@ -223,7 +219,7 @@ export class AuthController {
       roles,
     };
 
-    return applyFieldWriteAccess(
+    const allowed = await applyFieldWriteAccess(
       {
         config: c.get("config"),
         fields: this.collection.fields,
@@ -235,6 +231,19 @@ export class AuthController {
         operation: "update",
       },
       requested,
+    );
+
+    // The same field processing as any other write, which is what sanitises rich text.
+    const config = c.get("config");
+    return executeFieldBeforeChange(
+      flattenNamedFields(this.collection.fields).filter((field) => field.name in allowed),
+      allowed,
+      existingUser,
+      invitee,
+      createReadonlyDb(config.db!),
+      "",
+      { collection: this.collection.slug },
+      getFunctionRuntime(config),
     );
   }
 
@@ -915,7 +924,6 @@ export class AuthController {
     if (!db) return c.json({ message: "Database not configured" }, 500);
 
     const requestUser = c.get("user") as any;
-    // An invite or reset link resolves to a "user" too, but is not a signed-in one.
     if (!requestUser) {
       return c.json({ error: true, message: "Authentication required." }, 401);
     }
@@ -1119,6 +1127,9 @@ export class AuthController {
         { error: true, message: "token and password are required." },
         400,
       );
+    }
+    if (typeof body.password !== "string" || body.password.length < 8) {
+      return c.json({ error: true, message: "Password must be at least 8 characters." }, 400);
     }
 
     let payload: any;

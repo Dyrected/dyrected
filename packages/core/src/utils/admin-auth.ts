@@ -116,3 +116,19 @@ export function isUserAdmin(
 
   return false;
 }
+
+/**
+ * True when the signed-in user may manage the accounts of `target`, such as setting a password or receiving a reset
+ * token. A role only counts when it was granted in that collection or in the admin collection, so an owner of an
+ * unrelated collection (or of another project) has no say over it.
+ */
+export function canManageUsersOf(
+  user: any,
+  target: CollectionConfig,
+  config: { collections: CollectionConfig[]; adminAuth?: { collectionSlug?: string } },
+): boolean {
+  if (!user) return false;
+  const admin = resolveAdminAuthCollection(config.collections, config.adminAuth?.collectionSlug);
+  const home = [target, admin].find((collection) => collection && collection.slug === user.collection);
+  return Boolean(home) && isUserAdmin(user, home);
+}
