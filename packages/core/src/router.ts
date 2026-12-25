@@ -61,6 +61,23 @@ function getAuthorizedSiteIdSafe(c: any): { siteId?: string; errorResponse?: any
   }
 }
 
+type RequestConfig =
+  | { config: DyrectedConfig; siteId?: string; errorResponse?: undefined }
+  | { errorResponse: Response };
+
+/**
+ * The config one request runs against: the static config, plus the schema of the
+ * project the request is authorised for on hosts that load it per request
+ * (`onSchemaFetch`). Returns the refusal instead when the user may not access
+ * the requested project.
+ */
+async function resolveRequestConfig(c: any, baseConfig: DyrectedConfig): Promise<RequestConfig> {
+  const { siteId, errorResponse } = getAuthorizedSiteIdSafe(c);
+  if (errorResponse) return { errorResponse };
+  if (!siteId || !baseConfig.onSchemaFetch) return { config: baseConfig, siteId };
+  return { config: mergeDynamicConfig(baseConfig, await baseConfig.onSchemaFetch(siteId)), siteId };
+}
+
 /** A tenant's collection by slug. Every tenant has a `media` library, declared or not. */
 function findDynamicCollection(config: DyrectedConfig, slug: string): CollectionConfig | undefined {
   const declared = config.collections.find((col) => col.slug === slug);
@@ -299,11 +316,10 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
   // 1. Schema Endpoints
   // Used by the SDK and Admin to understand the content structure
   app.get("/api/schemas", optionalAuth(config), async (c) => {
-    const { siteId, errorResponse } = getAuthorizedSiteIdSafe(c);
-    if (errorResponse) return errorResponse;
+    const resolved = await resolveRequestConfig(c, config);
+    if (resolved.errorResponse) return resolved.errorResponse;
+    const { config: requestConfig, siteId } = resolved;
 
-    const requestConfig =
-      siteId && config.onSchemaFetch ? mergeDynamicConfig(config, await config.onSchemaFetch(siteId)) : config;
     assertValidDeclarativeHooksInConfig(requestConfig, "/api/schemas");
     assertValidDeclarativeAccessInConfig(requestConfig, "/api/schemas");
     assertValidAdminConditionsInConfig(requestConfig, "/api/schemas");
@@ -732,6 +748,12 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     return c.html(getSwaggerHtml(undefined, { appName: resolveAppName(config.admin) }));
   });
 
+  // Navigation belongs to the project's schema, so its routes read the same config
+  // as /api/schemas. Without `onSchemaFetch` there is only the static config, and
+  // no project to authorise against.
+  const resolveNavigationConfig = async (c: any): Promise<RequestConfig> =>
+    config.onSchemaFetch ? resolveRequestConfig(c, config) : { config };
+
   app.get("/api/preferences/:key", optionalAuth(config), async (c) => {
     const db = config.db;
     const user = c.get("user");
@@ -831,6 +853,13 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
 
     const body = await c.req.json().catch(() => ({}));
 
+    // Personal preferences touch only the user's own record. Everything shared is
+    // checked against the project's schema.
+    const isShared = scope === "global" || scope === "role" || key === NAVIGATION_POLICY_KEY;
+    const resolved: RequestConfig = isShared ? await resolveNavigationConfig(c) : { config };
+    if (resolved.errorResponse) return resolved.errorResponse;
+    const requestConfig = resolved.config;
+
     // Shared navigation values (role/global defaults and role policies) reach other
     // users, so they are validated and stripped of anything user-specific.
     if (key === NAVIGATION_POLICY_KEY) {
@@ -840,7 +869,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
           400,
         );
       }
-      const policy = parseNavigationRolePolicy(body.value, compileNavigation(config));
+      const policy = parseNavigationRolePolicy(body.value, compileNavigation(requestConfig));
       if (!policy) {
         return c.json(
           { error: true, message: "Invalid navigation policy: expected { enforced: boolean, allowed: string[] }." },
@@ -849,11 +878,11 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       }
       body.value = policy;
     } else if (key === "admin:navigation" && (scope === "role" || scope === "global")) {
-      body.value = sanitizeNavigationLayout(body.value, compileNavigation(config));
+      body.value = sanitizeNavigationLayout(body.value, compileNavigation(requestConfig));
     }
 
     if (scope === "global") {
-      const userCol = config.collections?.find((col) => col.slug === user?.collection);
+      const userCol = requestConfig.collections?.find((col) => col.slug === user?.collection);
       const isAdminUser = isUserAdmin(user, userCol);
       if (!isAdminUser) {
         return c.json(
@@ -886,7 +915,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     }
 
     if (scope === "role") {
-      const userCol = config.collections?.find((col) => col.slug === user?.collection);
+      const userCol = requestConfig.collections?.find((col) => col.slug === user?.collection);
       const isAdminUser = isUserAdmin(user, userCol);
       if (!isAdminUser) {
         return c.json(
@@ -958,8 +987,13 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     if (!user?.collection || !user.sub) return c.json({ error: true, message: "Authentication required." }, 401);
     if (!key) return c.json({ error: true, message: "Preference key is required." }, 400);
 
+    const resolved: RequestConfig =
+      scope === "global" || scope === "role" ? await resolveNavigationConfig(c) : { config };
+    if (resolved.errorResponse) return resolved.errorResponse;
+    const requestConfig = resolved.config;
+
     if (scope === "global") {
-      const userCol = config.collections?.find((col) => col.slug === user?.collection);
+      const userCol = requestConfig.collections?.find((col) => col.slug === user?.collection);
       const isAdminUser = isUserAdmin(user, userCol);
       if (!isAdminUser) {
         return c.json(
@@ -975,7 +1009,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     }
 
     if (scope === "role") {
-      const userCol = config.collections?.find((col) => col.slug === user?.collection);
+      const userCol = requestConfig.collections?.find((col) => col.slug === user?.collection);
       const isAdminUser = isUserAdmin(user, userCol);
       if (!isAdminUser) {
         return c.json(
@@ -1024,7 +1058,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
   // rule (boolean, Jexl, function, named policy) goes through the same
   // resolver the API enforces. Row-level constraints still allow the item (the
   // user can read some rows); anything that fails to resolve is denied.
-  const createNavAccessChecker = (c: any, userOverride?: any) => {
+  const createNavAccessChecker = (c: any, requestConfig: DyrectedConfig, userOverride?: any) => {
     const user = userOverride ?? c.get("user");
     const roles = new Set<string>([...(user?.role ? [user.role] : []), ...(Array.isArray(user?.roles) ? user.roles : [])]);
     const args = { user, req: toHookRequestContext(c.req) };
@@ -1032,7 +1066,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       if (rule === undefined || rule === null) return true;
       if (Array.isArray(rule)) return rule.length === 0 || rule.some((r) => roles.has(r));
       try {
-        const result = await resolveAccess(config, rule as any, args);
+        const result = await resolveAccess(requestConfig, rule as any, args);
         return result === undefined || result !== false;
       } catch {
         return false;
@@ -1072,36 +1106,49 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
 
   // The menu a user actually gets: the compiled tree pruned by access, then narrowed
   // by the role menu policy when the administrator has enforced one.
-  const resolveNavigationForUser = async (c: any, user?: any, options?: { ignorePolicy?: boolean }) => {
-    const compiled = compileNavigation(config);
-    const { canAccess, canAccessView } = createNavAccessChecker(c, user);
+  const resolveNavigationForUser = async (
+    c: any,
+    requestConfig: DyrectedConfig,
+    user?: any,
+    options?: { ignorePolicy?: boolean },
+  ) => {
+    const compiled = compileNavigation(requestConfig);
+    const { canAccess, canAccessView } = createNavAccessChecker(c, requestConfig, user);
     const pruned = await pruneNavigationByAccess(compiled, canAccess, canAccessView);
     if (options?.ignorePolicy) return pruned;
     return applyNavigationRolePolicies(pruned, await loadNavigationPolicies(user ?? c.get("user"), compiled));
   };
 
   app.get("/api/admin/navigation", optionalAuth(config), async (c) => {
+    const resolved = await resolveNavigationConfig(c);
+    if (resolved.errorResponse) return resolved.errorResponse;
+    const requestConfig = resolved.config;
+
     const asRole = c.req.query("asRole");
-    if (!asRole) return c.json(await resolveNavigationForUser(c));
+    if (!asRole) return c.json(await resolveNavigationForUser(c, requestConfig));
 
     // "View as role": administrators can preview the menu a role receives. `raw=true`
     // skips the role policy so the editor can list everything the role may be given.
     const user = c.get("user");
     if (!user) return c.json({ error: true, message: "Authentication required." }, 401);
-    const userCol = config.collections?.find((col) => col.slug === user.collection);
+    const userCol = requestConfig.collections?.find((col) => col.slug === user.collection);
     if (!isUserAdmin(user, userCol)) {
       return c.json({ error: true, message: "Only administrators can view navigation as another role." }, 403);
     }
     const asUser = { ...user, role: asRole, roles: [asRole] };
-    return c.json(await resolveNavigationForUser(c, asUser, { ignorePolicy: c.req.query("raw") === "true" }));
+    return c.json(
+      await resolveNavigationForUser(c, requestConfig, asUser, { ignorePolicy: c.req.query("raw") === "true" }),
+    );
   });
 
   app.on(["GET", "POST"], "/api/admin/navigation/badges", optionalAuth(config), async (c) => {
     const db = config.db;
     if (!db) return c.json({ badges: {} });
 
+    const resolved = await resolveNavigationConfig(c);
+    if (resolved.errorResponse) return resolved.errorResponse;
+    const requestConfig = resolved.config;
     const user = c.get("user");
-    const compiled = compileNavigation(config);
 
     // Reconcile with navigation preferences (client query/body, user document, or global)
     let userNavPrefs: any = null;
@@ -1163,15 +1210,15 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     // The base tree is what this user's menu really contains (access pruned, role
     // policy applied). Preferences can only rearrange it, and cannot add anything
     // to a menu locked to a role policy, so badges are never computed for hidden items.
-    const baseTree = await resolveNavigationForUser(c);
+    const baseTree = await resolveNavigationForUser(c, requestConfig);
     let allItems: CompiledNavItem[];
     if (userNavPrefs) {
       const reconciled = reconcileNavigation(
         baseTree,
         userNavPrefs,
         {
-          collections: config.collections as any,
-          globals: config.globals as any,
+          collections: requestConfig.collections as any,
+          globals: requestConfig.globals as any,
         },
         { allowUserItems: !baseTree.locked },
       );
@@ -1182,7 +1229,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       ];
       // Items a user injected carry no access rule of their own; enforce the ones
       // the server tree defines.
-      const { canAccess } = createNavAccessChecker(c);
+      const { canAccess } = createNavAccessChecker(c, requestConfig);
       const allowed = await Promise.all(allItems.map((item) => canAccess(item)));
       allItems = allItems.filter((_, i) => allowed[i]);
     } else {
@@ -1341,24 +1388,33 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     return c.json({ badges });
   });
 
-  // Folder and file replacement routes for dynamic upload collections. Registered before the catch-all,
-  // which would otherwise read "folders" as a document ID, and does not match the deeper file path.
-  const dynamicUpload =
-    (work: (target: ResolvedCollection, c: Context<DyrectedContext>) => Promise<Response>, fixedSlug?: string) =>
+  // A route for a collection that exists only in the project's schema. Static collections have their own
+  // routes, so those (and requests `accepts` turns down) pass on to the next handler.
+  const dynamicCollection =
+    (
+      work: (target: ResolvedCollection, c: Context<DyrectedContext>) => Promise<Response | undefined>,
+      { fixedSlug, accepts }: { fixedSlug?: string; accepts?: (collection: CollectionConfig) => boolean } = {},
+    ) =>
     async (c: Context<DyrectedContext>, next: Next) => {
       const slug = fixedSlug ?? c.req.param("slug")!;
       const config = c.get("config");
-      // Static upload collections have their own routes, registered above.
       if (!config.onSchemaFetch || config.collections.some((col) => col.slug === slug)) return next();
-      const { siteId, errorResponse } = getAuthorizedSiteIdSafe(c);
-      if (errorResponse) return errorResponse;
+      const resolved = await resolveRequestConfig(c, config);
+      if (resolved.errorResponse) return resolved.errorResponse;
+      const { config: requestConfig, siteId } = resolved;
       if (!siteId) return next();
 
-      const requestConfig = mergeDynamicConfig(config, await config.onSchemaFetch(siteId));
       const collection = findDynamicCollection(requestConfig, slug);
-      if (!collection?.upload) return next();
+      if (!collection || (accepts && !accepts(collection))) return next();
       return work({ config: requestConfig, collection, siteId }, c);
     };
+
+  // Folder and file replacement routes for dynamic upload collections. Registered before the catch-all,
+  // which would otherwise read "folders" as a document ID, and does not match the deeper file path.
+  const dynamicUpload = (
+    work: (target: ResolvedCollection, c: Context<DyrectedContext>) => Promise<Response>,
+    fixedSlug?: string,
+  ) => dynamicCollection(work, { fixedSlug, accepts: (collection) => Boolean(collection.upload) });
 
   const folders = (target: ResolvedCollection) => new MediaFolderController(target.collection.slug, target);
   const media = (target: ResolvedCollection) => new MediaController(target.collection.slug, target);
@@ -1940,6 +1996,13 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     "/api/collections/:slug/media/:id/file",
     dynamicUpload((target, c) => media(target).replace(c)),
   );
+
+  // Operational view and collection actions. The catch-all below does not match these deeper paths.
+  const dynamicAction = dynamicCollection(({ config: requestConfig, collection }, c) =>
+    new CollectionController(collection).runViewAction(c, requestConfig),
+  );
+  app.post("/api/collections/:slug/views/:viewSlug/actions/:action", optionalAuth(config), dynamicAction);
+  app.post("/api/collections/:slug/actions/:action", optionalAuth(config), dynamicAction);
 
   // 7b. Core dynamic catch-all for tenant collections (list, create, findOne, update, delete).
   app.all("/api/collections/:slug/:id?", async (c) => {

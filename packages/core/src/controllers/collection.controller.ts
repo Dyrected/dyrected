@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { ActionConfig, CollectionConfig } from "../types/index.js";
+import type { ActionConfig, CollectionConfig, DyrectedConfig } from "../types/index.js";
 import type { DyrectedContext } from "../app.js";
 import type { HookRequestContext } from "../types/request.js";
 import { CollectionService, type RequestScope } from "../services/collection.service.js";
@@ -537,15 +537,17 @@ export class CollectionController {
    * Declarative mutations are resolved server-side (`now()`, `input.*`, `doc.*`)
    * and every write flows through the standard update pipeline so the
    * collection's lifecycle hooks and audit trail still apply.
+   *
+   * @param actionConfig The config that declares the views and access policies.
+   * Pass the project's merged config for a collection loaded per request.
    */
-  async runViewAction(c: Context<DyrectedContext>) {
+  async runViewAction(c: Context<DyrectedContext>, actionConfig: DyrectedConfig = c.get("config")) {
     const tenantCheck = this.checkTenantAccess(c);
     if (!tenantCheck.ok) return tenantCheck.response;
 
-    const config = c.get("config");
-    const db = config.db;
+    const db = actionConfig.db;
     if (!db) return c.json({ message: "Database not configured" }, 500);
-    const allViews = resolveAllCollectionViews(this.collection, config);
+    const allViews = resolveAllCollectionViews(this.collection, actionConfig);
     if (!allViews.length && !this.collection.actions?.length) {
       return c.json({ error: true, message: `Collection ${this.collection.slug} has no views or actions` }, 404);
     }
@@ -597,7 +599,7 @@ export class CollectionController {
       ? allViews.find((candidate) => candidate.slug === viewSlugParam)
       : undefined;
     if (view?.access) {
-      const allowed = await resolveBooleanAccess(config, view.access.update ?? view.access.read ?? true, {
+      const allowed = await resolveBooleanAccess(actionConfig, view.access.update ?? view.access.read ?? true, {
         ...accessArgs,
         data: input,
       } as any);
@@ -608,7 +610,7 @@ export class CollectionController {
 
     // Action-level gate — actions mutate, so they default to update permission.
     if (action.access) {
-      const actionAccess = await resolveBooleanAccess(config, action.access.update ?? true, {
+      const actionAccess = await resolveBooleanAccess(actionConfig, action.access.update ?? true, {
         ...accessArgs,
         data: input,
       } as any);
