@@ -342,7 +342,9 @@ client.setToken(token);
 // POST /api/collections/users/accept-invite → { token, user }
 ```
 
-An invite token defaults to 7 days (configurable via `auth.inviteExpiration`). Accepting an already-used or superseded invite returns `409`.
+Those extra fields can only fill in what the invite left open. Whoever sent the invite decides the account's access, so `roles`, `role`, `status` and anything already set on the pending user are ignored, as is any field the invitee has no write access to. Set those in `data` when you send the invite.
+
+An invite token lasts 48 hours by default (configurable via `auth.inviteExpiration`), and the new password needs at least 8 characters. Accepting an already-used invite returns `409`, a superseded one returns `400`, and a withdrawn one (the pending user was deleted) returns `404`.
 
 ## Where emailed links may point
 

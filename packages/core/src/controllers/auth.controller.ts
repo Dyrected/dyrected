@@ -39,8 +39,12 @@ import {
   matchesSetupToken,
   shouldWarnAboutOpenSetup,
 } from "../utils/setup-token.js";
-import { getAdminRoleForCollection, isUserAdmin } from "../utils/admin-auth.js";
+import { canManageUsersOf, getAdminRoleForCollection } from "../utils/admin-auth.js";
 import { resolveUserRoles } from "../utils/user-roles.js";
+import { flattenNamedFields } from "../plugins/merge.js";
+import { getFunctionRuntime } from "../runtime/function-runtime.js";
+import { createReadonlyDb } from "../utils/readonly-db.js";
+import { executeFieldBeforeChange } from "../utils/hooks.js";
 
 /** Keys an invite body may never set; they are managed by the server. */
 const INVITE_PROTECTED_KEYS = [
@@ -56,6 +60,9 @@ const INVITE_PROTECTED_KEYS = [
   "lockUntil",
   "lockedUntil",
 ] as const;
+
+/** Keys that place an account in a project or workspace. Only whoever manages access may set them. */
+const MEMBERSHIP_KEYS = ["allowedSites", "siteIds", "siteAccess", "siteId", "workspaceId"];
 
 /**
  * Handles auth endpoints for collections with `auth: true`.
@@ -94,18 +101,11 @@ export class AuthController {
   }
 
   /**
-   * True when the signed-in caller holds an administrative role in the
-   * collection they signed in from. Used to gate responses that hand out
+   * True when the signed-in caller administers this collection's accounts. Used to gate responses that hand out
    * credentials (reset and invite tokens) instead of emailing them.
    */
   private isCallerAdmin(c: Context<DyrectedContext>): boolean {
-    const user = c.get("user") as (Record<string, unknown> & { collection?: string }) | undefined;
-    if (!user) return false;
-    const config = c.get("config");
-    const home =
-      config.collections.find((collection) => collection.slug === user.collection) ??
-      this.collection;
-    return isUserAdmin(user, home);
+    return canManageUsersOf(c.get("user"), this.collection, c.get("config"));
   }
 
   /**
@@ -182,6 +182,69 @@ export class AuthController {
     }
 
     return data;
+  }
+
+  /**
+   * The details an invitee may add while accepting: fields the collection declares and the invite left empty. Whoever
+   * sent the invite decided the account's access, so roles, status, membership and server-managed keys are left
+   * alone, and field write access applies.
+   */
+  private async inviteeFields(
+    c: Context<DyrectedContext>,
+    body: Record<string, unknown>,
+    existingUser: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const tenant = c.get("config").admin?.multiTenant;
+    const reserved = new Set<string>([
+      ...INVITE_PROTECTED_KEYS,
+      ...MEMBERSHIP_KEYS,
+      "role",
+      "roles",
+      "status",
+      ...(tenant ? [tenant.tenantField, tenant.userTenantField ?? tenant.tenantField] : []),
+    ]);
+    const isOpen = (value: unknown) =>
+      value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+    const requested: Record<string, unknown> = {};
+    for (const { name } of flattenNamedFields(this.collection.fields)) {
+      if (name in body && !reserved.has(name) && isOpen(existingUser[name])) requested[name] = body[name];
+    }
+
+    // Field rules see the invitee as they will be once signed in, without their secrets.
+    const roles = resolveUserRoles(existingUser);
+    const invitee = {
+      ...this.sanitizeUser(existingUser),
+      sub: String(existingUser.id),
+      collection: this.collection.slug,
+      roles,
+    };
+
+    const allowed = await applyFieldWriteAccess(
+      {
+        config: c.get("config"),
+        fields: this.collection.fields,
+        user: invitee as any,
+        req: toHookRequestContext(c.req),
+        doc: existingUser,
+        data: requested,
+        id: String(existingUser.id),
+        operation: "update",
+      },
+      requested,
+    );
+
+    // The same field processing as any other write, which is what sanitises rich text.
+    const config = c.get("config");
+    return executeFieldBeforeChange(
+      flattenNamedFields(this.collection.fields).filter((field) => field.name in allowed),
+      allowed,
+      existingUser,
+      invitee,
+      createReadonlyDb(config.db!),
+      "",
+      { collection: this.collection.slug },
+      getFunctionRuntime(config),
+    );
   }
 
   private clearLockoutState(c: Context<DyrectedContext>, userId: string) {
@@ -1065,6 +1128,9 @@ export class AuthController {
         400,
       );
     }
+    if (typeof body.password !== "string" || body.password.length < 8) {
+      return c.json({ error: true, message: "Password must be at least 8 characters." }, 400);
+    }
 
     let payload: any;
     try {
@@ -1103,9 +1169,16 @@ export class AuthController {
       limit: 1,
     });
     const existingUser = existing.docs[0] as Record<string, unknown> | undefined;
-    const existingIsPending = existingUser?.status === "pending";
+    // An invite always writes a pending record, so a missing one means the invitation was withdrawn.
+    if (!existingUser) {
+      return c.json(
+        { error: true, code: "USER_NOT_FOUND", message: "This invitation is no longer valid." },
+        404,
+      );
+    }
+    const existingIsPending = existingUser.status === "pending";
 
-    if (existingUser && !existingIsPending && hasUsablePassword(existingUser.password)) {
+    if (!existingIsPending && hasUsablePassword(existingUser.password)) {
       return c.json(
         {
           error: true,
@@ -1118,7 +1191,6 @@ export class AuthController {
     }
 
     if (
-      existingUser &&
       payload.iat &&
       typeof existingUser.invitedAt === "number" &&
       payload.iat * 1000 < existingUser.invitedAt - 2000
@@ -1134,22 +1206,13 @@ export class AuthController {
       );
     }
 
-    const { token: _t, password: _p, ...extraFields } = body;
+    const extraFields = await this.inviteeFields(c, body, existingUser);
     const hashedPassword = await hashPassword(body.password);
-    const user = existingUser
-      ? await db.update({
-        collection: this.collection.slug,
-        id: String(existingUser.id),
-        data: this.buildAcceptedInviteData(hashedPassword, extraFields),
-      })
-      : await db.create({
-        collection: this.collection.slug,
-        data: {
-          ...extraFields,
-          email: inviteeEmail,
-          ...this.buildAcceptedInviteData(hashedPassword, {}),
-        },
-      });
+    const user = await db.update({
+      collection: this.collection.slug,
+      id: String(existingUser.id),
+      data: this.buildAcceptedInviteData(hashedPassword, extraFields),
+    });
 
     // Log them in immediately
     const sessionToken = await issueAuthSessionToken({

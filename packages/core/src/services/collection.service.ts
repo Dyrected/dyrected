@@ -6,6 +6,7 @@ import type {
   DyrectedConfig,
   PaginatedResult,
 } from "../types/index.js";
+import { flattenNamedFields } from "../plugins/merge.js";
 import type { AggregateInput, AggregateResult } from "../types/aggregate.js";
 import type { HookRequestContext } from "../types/request.js";
 import { hookSet, runHooksWithConfig } from "../controllers/hook-runtime.js";
@@ -372,12 +373,44 @@ export class CollectionService {
     const stored = await this.storeFile(args.file, scope, existing.focalPoint as { x: number; y: number } | undefined);
     let doc: BaseDocument;
     try {
-      doc = await db.update({ collection: this.collection.slug, id: args.id, data: { ...stored.data, updatedAt: new Date().toISOString() } });
+      let data: Record<string, unknown> = {
+        ...stored.data,
+        updatedAt: new Date().toISOString(),
+        updatedBy: scope.user?.sub ?? null,
+      };
+      this.assertSameTenant(data, existing, scope);
+      // Only the fields a new file changes. Running every field's hook would overwrite the ones it keeps.
+      const replaced = flattenNamedFields(this.collection.fields).filter((field) => field.name in data);
+      data = await this.fieldBeforeChange(data, existing, scope, replaced);
+      data = await runHooksWithConfig(
+        config,
+        hookSet("collection", this.collection, "beforeChange"),
+        {
+          data,
+          doc: existing,
+          req: scope.hookReq ?? scope.req,
+          user: scope.user,
+          operation: "update",
+          db: createReadonlyDb(db),
+        },
+        { surface: "collection.beforeChange", path: `collection:${this.collection.slug}.hooks.beforeChange` },
+      );
+      // The document must describe the file just stored, whatever a hook returned: the old files are removed next.
+      data = { ...data, ...stored.data };
+      assertImmutableFieldsUnchanged(this.collection.fields, data, existing);
+      doc = await this.persistInTransaction(db, this.buildBeforeCommit("update", scope, existing), (writer) =>
+        writer.update({ collection: this.collection.slug, id: args.id, data }),
+      );
     } catch (error) {
       await this.removeStored(stored.filenames, stored.mimeType, config);
       throw error;
     }
     if (existing.filename && existing.filename !== stored.data.filename) await this.deleteFiles(existing, config);
+
+    this.audit("update", args.id, existing, doc, scope);
+    await this.afterChange({ doc, previousDoc: existing, operation: "update" }, scope);
+    this.index("update", doc, scope);
+
     return this.presentWritten(doc, scope);
   }
 
@@ -1243,9 +1276,10 @@ export class CollectionService {
     data: Record<string, unknown>,
     originalDoc: Record<string, unknown> | null,
     { config, user }: RequestScope,
+    fields = this.collection.fields,
   ) {
     return executeFieldBeforeChange(
-      this.collection.fields,
+      fields,
       data,
       originalDoc,
       user,

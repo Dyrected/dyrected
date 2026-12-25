@@ -72,6 +72,8 @@ Dyrected supports atomic in-place asset replacement:
 
 All relations in other collections pointing to this asset immediately resolve to the new file with zero broken links.
 
+Replacing a file counts as an update to the asset. It needs `update` access, runs your collection's `beforeChange` and `afterChange` hooks, and adds an audit entry when the collection has `audit: true`. So a hook that refreshes your website when content changes also runs here.
+
 ## Focal point and responsive crop
 
 When displaying the same image across multiple aspect ratios (such as mobile portrait cards and desktop landscape banners), critical subject matter can be inadvertently cropped out.
