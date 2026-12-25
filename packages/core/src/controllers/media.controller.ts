@@ -10,17 +10,26 @@ import { CollectionService, type RequestScope } from "../services/collection.ser
 import { ServiceError } from "../services/errors.js";
 import { toHookRequestContext } from "../utils/access-control.js";
 import { readImageDimensions } from "../utils/image-dimensions.js";
+import type { ResolvedCollection } from "../types/resolved-collection.js";
 
 export class MediaController {
   private collection: string;
   private loggerComponent = "media";
 
-  constructor(collection: string = "media") {
+  private resolved?: ResolvedCollection;
+
+  /**
+   * @param collection Slug of the upload collection.
+   * @param resolved The request's config and collection, for a collection that is not in the server's own config.
+   */
+  constructor(collection: string = "media", resolved?: ResolvedCollection) {
     this.collection = collection;
+    this.resolved = resolved;
   }
 
   /** The service for this controller's collection, including a collection the project defines dynamically. */
   private async resolveService(c: Context<DyrectedContext>) {
+    if (this.resolved) return new CollectionService(this.resolved.collection);
     const config = c.get("config");
     const siteId = c.get("siteId");
     let collection = config.collections.find((col) => col.slug === this.collection);
@@ -33,7 +42,7 @@ export class MediaController {
 
   private scope(c: Context<DyrectedContext>): RequestScope {
     return {
-      config: c.get("config"),
+      config: this.resolved?.config ?? c.get("config"),
       user: c.get("user"),
       req: toHookRequestContext(c.req),
       hookReq: c.req,

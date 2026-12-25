@@ -1,7 +1,7 @@
 import { getFunctionRuntime, isFunctionRef } from "./runtime/function-runtime.js";
-import { Hono } from "hono";
+import { Hono, type Context, type Next } from "hono";
 import type { DyrectedContext } from "./app.js";
-import type { DyrectedConfig, CompiledNavItem, CompiledNavTree, ViewConfig } from "./types/index.js";
+import type { CollectionConfig, DyrectedConfig, CompiledNavItem, CompiledNavTree, ViewConfig } from "./types/index.js";
 import { CollectionController } from "./controllers/collection.controller.js";
 import { GlobalController } from "./controllers/global.controller.js";
 import { MediaController } from "./controllers/media.controller.js";
@@ -27,6 +27,7 @@ import {
 import { NAVIGATION_POLICY_KEY } from "./types/navigation.js";
 import { resolveAppName } from "./utils/app-name.js";
 import { mergeDynamicConfig } from "./utils/block-references.js";
+import type { ResolvedCollection } from "./types/resolved-collection.js";
 import { resolveAccess } from "./auth/access.js";
 import { resolveBooleanAccess, toHookRequestContext } from "./utils/access-control.js";
 import { resolveTrashConfig, TRASH_COLLECTION, INTERNAL_SYSTEM_COLLECTIONS } from "./trash.js";
@@ -58,6 +59,13 @@ function getAuthorizedSiteIdSafe(c: any): { siteId?: string; errorResponse?: any
     }
     throw err;
   }
+}
+
+/** A tenant's collection by slug. Every tenant has a `media` library, declared or not. */
+function findDynamicCollection(config: DyrectedConfig, slug: string): CollectionConfig | undefined {
+  const declared = config.collections.find((col) => col.slug === slug);
+  if (declared || slug !== "media") return declared;
+  return { slug: "media", labels: { singular: "Media", plural: "Media" }, upload: true, fields: [] };
 }
 
 /**
@@ -1885,6 +1893,50 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     return new CollectionController(collection).purgeTrashEntry(c);
   });
 
+  // Folder and file replacement routes for dynamic upload collections. Registered before the catch-all,
+  // which would otherwise read "folders" as a document ID, and does not match the deeper file path.
+  const dynamicUpload =
+    (work: (target: ResolvedCollection, c: Context<DyrectedContext>) => Promise<Response>) =>
+    async (c: Context<DyrectedContext>, next: Next) => {
+      const slug = c.req.param("slug")!;
+      const config = c.get("config");
+      // Static upload collections have their own routes, registered above.
+      if (!config.onSchemaFetch || config.collections.some((col) => col.slug === slug)) return next();
+      const { siteId, errorResponse } = getAuthorizedSiteIdSafe(c);
+      if (errorResponse) return errorResponse;
+      if (!siteId) return next();
+
+      const requestConfig = mergeDynamicConfig(config, await config.onSchemaFetch(siteId));
+      const collection = findDynamicCollection(requestConfig, slug);
+      if (!collection?.upload) return next();
+      return work({ config: requestConfig, collection }, c);
+    };
+
+  const folders = (target: ResolvedCollection) => new MediaFolderController(target.collection.slug, target);
+  const media = (target: ResolvedCollection) => new MediaController(target.collection.slug, target);
+
+  app.get(
+    "/api/collections/:slug/folders",
+    dynamicUpload((target, c) => folders(target).list(c)),
+  );
+  app.post(
+    "/api/collections/:slug/folders",
+    dynamicUpload((target, c) => folders(target).create(c)),
+  );
+  app.patch(
+    "/api/collections/:slug/folders/:id",
+    dynamicUpload((target, c) => folders(target).update(c)),
+  );
+  app.delete(
+    "/api/collections/:slug/folders/:id",
+    dynamicUpload((target, c) => folders(target).delete(c)),
+  );
+  app.on(
+    ["POST", "PUT"],
+    "/api/collections/:slug/media/:id/file",
+    dynamicUpload((target, c) => media(target).replace(c)),
+  );
+
   // 7b. Core dynamic catch-all for tenant collections (list, create, findOne, update, delete).
   app.all("/api/collections/:slug/:id?", async (c) => {
     const slug = c.req.param("slug");
@@ -1900,16 +1952,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
 
     if (config.onSchemaFetch && siteId) {
       const requestConfig = mergeDynamicConfig(config, await config.onSchemaFetch(siteId));
-      let collection = requestConfig.collections.find((col) => col.slug === slug);
-
-      if (!collection && slug === "media") {
-        collection = {
-          slug: "media",
-          labels: { singular: "Media", plural: "Media" },
-          upload: true,
-          fields: [],
-        };
-      }
+      const collection = findDynamicCollection(requestConfig, slug);
 
       if (collection) {
         // Handle auth sub-routes for dynamic auth collections
