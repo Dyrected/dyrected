@@ -15,14 +15,18 @@ Instead of forcing a one-size-fits-all approach, Dyrected supports three distinc
 
 Before configuring your collections, review the three architectural options to see where your application fits:
 
-| Pattern | Best For | How Data Is Isolated | License Tier | Dedicated Guide |
+| Pattern | Best For | How Data Is Isolated | Licence | Dedicated Guide |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Row-Level Scoping** | SaaS apps, team workspaces, B2B portals | Shared collections with `tenantId` fields and access control rules | **Community (MIT)** | [Row-Level Multi-Tenancy](./row-level) |
-| **2. Header-Scoped Sites** | Multi-brand networks, regional websites | Collections and globals tagged with `siteId`, routed via `X-Site-Id` header | **Community (MIT)** | [Header-Scoped Sites](./header-scoped) |
+| **1. Row-Level Scoping** | SaaS apps, team workspaces, B2B portals | Shared collections with `tenantId` fields and access control rules | BSL 1.1 | [Row-Level Multi-Tenancy](./row-level) |
+| **2. Header-Scoped Sites** | Multi-brand networks, regional websites | Collections and globals tagged with `siteId`, routed via `X-Site-Id` header | BSL 1.1 | [Header-Scoped Sites](./header-scoped) |
 | **3. Dynamic Schemas** | Custom per-tenant fields, white-label CMS SaaS | Dynamic schema resolution at runtime via the `onSchemaFetch` hook | **Dyrected Platform License** | [Dynamic Tenant Schemas](./dynamic-schemas) |
 
 <Callout type="info">
-**Licensing Distinction:** Row-level multi-tenancy (Pattern 1) and header-scoped site collections (Pattern 2) are 100% open-source under the MIT license. Dynamic schema loading (`onSchemaFetch`) and reselling Dyrected as a managed multi-tenant CMS service require a commercial Dyrected Platform License.
+**Check the licence before you build a platform.** All three patterns are covered by the Business Source License 1.1, which is not an open-source licence. You can use Dyrected in production for your own business, your own websites and applications, and client sites you build or deploy for a client.
+
+You need a commercial licence to offer Dyrected as a hosted or managed service, to include it in a multi-tenant or customer-facing SaaS or platform, or to let other people create and run their own projects or sites with it. Dynamic schema loading (`onSchemaFetch`) is part of the Dyrected Platform License.
+
+Read the [full licence](https://github.com/Dyrected/dyrected/blob/main/LICENSE.md) before you ship.
 </Callout>
 
 ---
