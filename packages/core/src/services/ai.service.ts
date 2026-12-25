@@ -1,3 +1,4 @@
+import { HTTPException } from "hono/http-exception";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { streamText, generateText, createUIMessageStreamResponse, toUIMessageStream, stepCountIs, type LanguageModel, type GenerateTextEndEvent } from "ai";
@@ -291,8 +292,9 @@ export class AIAgent {
   }
 
   async getThread(threadId: string): Promise<AIThread | null> {
-    const thread = await this.db.findOne({ collection: "_dyrected_ai_threads", id: threadId });
-    return thread as AIThread | null;
+    const thread = (await this.db.findOne({ collection: "_dyrected_ai_threads", id: threadId })) as AIThread | null;
+    // A conversation belongs to one person in one project. To anyone else it does not exist.
+    return thread && thread.projectId === this.projectId && thread.userId === this.userId ? thread : null;
   }
 
   async updateThreadTitle(threadId: string, title: string): Promise<void> {
@@ -322,38 +324,28 @@ export class AIAgent {
       if (existing) {
         return existing;
       }
+      // Never reuse the id of someone else's conversation.
+      if (await this.db.findOne({ collection: "_dyrected_ai_threads", id: threadId })) {
+        throw new HTTPException(404, { message: "Thread not found" });
+      }
       return this.createThread(title, threadId);
     }
     return this.createThread(title);
   }
 
   async listThreads(limit = 50): Promise<AIThread[]> {
-    const where: Record<string, any> = { projectId: this.projectId };
-    if (this.userId && this.userId !== 'anonymous') {
-      where.userId = this.userId;
-    }
-
-    let result = await this.db.find({
+    const result = await this.db.find({
       collection: "_dyrected_ai_threads",
-      where,
+      where: { projectId: this.projectId, userId: this.userId },
       sort: "-updatedAt",
       limit,
     });
-
-    // If user-specific lookup returned 0 results, fallback to all threads for this project so historical conversations aren't lost
-    if ((!result?.docs || result.docs.length === 0) && this.userId && this.userId !== 'anonymous') {
-      result = await this.db.find({
-        collection: "_dyrected_ai_threads",
-        where: { projectId: this.projectId },
-        sort: "-updatedAt",
-        limit,
-      });
-    }
 
     return (result?.docs || []) as AIThread[];
   }
 
   async deleteThread(threadId: string): Promise<boolean> {
+    if (!(await this.getThread(threadId))) return false;
     const messages = await this.getMessages(threadId);
     for (const msg of messages) {
       await this.db.delete({ collection: "_dyrected_ai_messages", id: msg.id });

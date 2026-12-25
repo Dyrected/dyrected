@@ -171,7 +171,9 @@ export class AIController {
     if (!threadId) {
       throw new HTTPException(400, { message: "Thread ID required" });
     }
-    await agent.deleteThread(threadId);
+    if (!(await agent.deleteThread(threadId))) {
+      throw new HTTPException(404, { message: "Thread not found" });
+    }
     return c.json({ success: true });
   }
 
