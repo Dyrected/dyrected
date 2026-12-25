@@ -117,6 +117,25 @@ function hasDeployKey(options: DeployOptions): boolean {
 }
 
 /**
+ * Splits the command line at `deploy --cmd <command>`. Whatever follows belongs to the build, because package
+ * managers append a script's arguments to its end: `npm run build -- --mode staging` must reach the build tool.
+ */
+export function splitBuildArgs(argv: string[]): { argv: string[]; buildArgs: string[] } {
+  const deploy = argv.indexOf("deploy", 2);
+  const flag = argv.findIndex((arg, index) => index > deploy && (arg === "--cmd" || arg.startsWith("--cmd=")));
+  if (deploy !== 2 || flag === -1) return { argv, buildArgs: [] };
+
+  const end = argv[flag] === "--cmd" ? flag + 2 : flag + 1;
+  const rest = argv.slice(end);
+  return { argv: argv.slice(0, end), buildArgs: rest[0] === "--" ? rest.slice(1) : rest };
+}
+
+function quoteArg(arg: string) {
+  if (/^[\w@+=:,./-]+$/.test(arg)) return arg;
+  return process.platform === "win32" ? `"${arg.replace(/"/g, '\\"')}"` : `'${arg.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
  * `deploy --cmd`: runs the app's build, then deploys, so a production build keeps the live project up to date.
  * Preview builds and environments without a secret key only build.
  *
@@ -157,7 +176,7 @@ export async function buildThenDeploy(
   }
 }
 
-export function registerDeploy(program: Command) {
+export function registerDeploy(program: Command, buildArgs: string[] = []) {
   program
     .command("deploy")
     .description("Bundle your config and deploy it to your Dyrected Cloud project")
@@ -169,7 +188,7 @@ export function registerDeploy(program: Command) {
     .option("--components <path>", "Entry file whose default export is your admin component registry")
     .option("-o, --out <dir>", "Directory to build the bundle into", ".dyrected/bundles")
     .option("--env-path <path>", "Path to an env file to load before deploying")
-    .option("--cmd <command>", "Build your app with this command first, then deploy if a secret key is set")
+    .option("--cmd <command>", "Build your app with this command first, then deploy if a secret key is set. Put it last: later arguments go to the build")
     .option("--skip-on-error", "For build hooks: warn instead of failing, and do nothing in Vercel or Netlify preview builds")
     .addHelpText(
       "after",
@@ -191,7 +210,7 @@ Examples:
     )
     .action(async (options) => {
       if (options.cmd) {
-        process.exitCode = await buildThenDeploy(options);
+        process.exitCode = await buildThenDeploy({ ...options, cmd: [options.cmd, ...buildArgs.map(quoteArg)].join(" ") });
         return;
       }
       if (skipPreviewBuild(options)) return;

@@ -56,20 +56,39 @@ describe("ensureCloudDeployScripts", () => {
     expect(await scripts({ dev: "vite" })).toEqual({ dev: "vite", "dyrected:deploy": "dyrected deploy" });
   });
 
-  it("keeps the old script name when another script runs it, and never deploys twice", async () => {
+  it("removes the old sync from build hooks, so nothing deploys twice", async () => {
     expect(
       await scripts({
         "dyrected:sync-schema": "node ./scripts/run-dyrected-sync.mjs",
-        build: "next build",
         prebuild: "npm run dyrected:sync-schema",
-        postbuild: "echo a && node scripts/run-dyrected-sync.mjs",
+        build: "pnpm dyrected:sync-schema && next build",
+        postbuild: "echo a && npm run -s dyrected:sync-schema || true",
       }),
     ).toEqual({
-      "dyrected:sync-schema": "dyrected deploy",
       "dyrected:deploy": "dyrected deploy",
       build: 'dyrected deploy --cmd "next build"',
-      prebuild: "npm run dyrected:sync-schema",
       postbuild: "echo a",
+    });
+  });
+
+  it.each(["npx dyrected deploy --skip-on-error", "dyrected deploy --env-path .env.production", "pnpm exec dyrected deploy -c a.ts"])(
+    "removes the hand-written postbuild step %s",
+    async (postbuild) => {
+      expect(await scripts({ build: "next build", postbuild })).toEqual({
+        "dyrected:deploy": "dyrected deploy",
+        build: 'dyrected deploy --cmd "next build"',
+      });
+    },
+  );
+
+  it("leaves the build alone when it cannot take a deploy out of postbuild", async () => {
+    const postbuild = "test -n \"$CI\" || dyrected deploy";
+    expect(await scripts({ build: "next build", postbuild })).toMatchObject({ build: "next build", postbuild });
+  });
+
+  it("keeps the old script name while another script runs it", async () => {
+    expect(await scripts({ build: "next build", release: "npm run dyrected:sync-schema" })).toMatchObject({
+      "dyrected:sync-schema": "dyrected deploy",
     });
   });
 

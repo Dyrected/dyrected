@@ -1451,12 +1451,26 @@
   {
     "id": "/deployment-and-operations/cloud/deployments#example-4",
     "page": "/deployment-and-operations/cloud/deployments",
+    "language": "dockerfile",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/deployments#example-5",
+    "page": "/deployment-and-operations/cloud/deployments",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/deployment-and-operations/cloud/deployments#example-6",
+    "page": "/deployment-and-operations/cloud/deployments",
     "language": "yaml",
     "classification": "syntax-checked",
     "validation": "Inventoried yaml example"
   },
   {
-    "id": "/deployment-and-operations/cloud/deployments#example-5",
+    "id": "/deployment-and-operations/cloud/deployments#example-7",
     "page": "/deployment-and-operations/cloud/deployments",
     "language": "bash",
     "classification": "command",

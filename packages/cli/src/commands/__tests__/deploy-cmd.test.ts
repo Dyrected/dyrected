@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "fs-extra";
 import os from "node:os";
 import path from "node:path";
-import { buildThenDeploy } from "../deploy.js";
+import { buildThenDeploy, splitBuildArgs } from "../deploy.js";
 
 let dir: string;
 let messages: string[];
@@ -92,5 +92,22 @@ describe("deploy --cmd", () => {
     expect(await run({ cmd: build })).toBe(1);
     expect(await run({ cmd: build, skipOnError: true })).toBe(0);
     expect(messages.join("\n")).toContain("Cloud refused the bundle");
+  });
+});
+
+describe("splitBuildArgs", () => {
+  const split = (...args: string[]) => splitBuildArgs(["node", "dyrected", ...args]);
+
+  it("gives the build whatever follows the command, such as arguments to `npm run build`", () => {
+    expect(split("deploy", "--skip-on-error", "--cmd", "vite build", "--mode", "staging", "-c", "x")).toEqual({
+      argv: ["node", "dyrected", "deploy", "--skip-on-error", "--cmd", "vite build"],
+      buildArgs: ["--mode", "staging", "-c", "x"],
+    });
+    expect(split("deploy", "--cmd=vite build", "--", "--debug").buildArgs).toEqual(["--debug"]);
+  });
+
+  it("leaves other command lines alone", () => {
+    expect(split("deploy", "-c", "x").buildArgs).toEqual([]);
+    expect(split("bundle", "--cmd", "a", "b").buildArgs).toEqual([]);
   });
 });

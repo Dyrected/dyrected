@@ -60,12 +60,30 @@ async function ignoreBundles(cwd: string) {
 /** Quotes a command so a script's shell hands it to `deploy --cmd` unchanged. */
 const quoteCommand = (command: string) => `"${command.replace(/["\\$`]/g, "\\$&")}"`;
 
-/** A `postbuild` step an older `init` added, or one a user wrote to do the same. */
+/** One step of a script that runs the schema sync older versions of `init` set up. */
+const SYNC_STEP =
+  /^(?:(?:npx |bunx |pnpm (?:exec )?|yarn )?dyrected(?:@\S+)? sync:schema|node (?:\.\/)?scripts\/run-dyrected-sync\.mjs|(?:npm|pnpm|yarn|bun)(?: run)?(?: -s| --silent)? (?:dyrected:sync-schema|sync:schema))(?: [^|]*)?(?:\|\| *true)?$/;
+
+/** One step of a script that runs `dyrected deploy`, directly or through a script alias. */
 const DEPLOY_STEP =
-  /^(?:dyrected (?:deploy|sync:schema)(?: --[\w-]+)*|node (?:\.\/)?scripts\/run-dyrected-sync\.mjs(?: --[\w-]+)*|(?:npm|pnpm|yarn|bun)(?: run)? dyrected:(?:deploy|sync-schema))$/;
+  /^(?:(?:npx |bunx |pnpm (?:exec )?|yarn )?dyrected(?:@\S+)? deploy|(?:npm|pnpm|yarn|bun)(?: run)?(?: -s| --silent)? dyrected:deploy)(?! .*--cmd)(?: [^|]*)?(?:\|\| *true)?$/;
+
+/** A deploy or sync anywhere in a script, in any spelling. */
+const MENTIONS_DEPLOY = /\bdyrected(?:@\S+)? (?:deploy|sync:schema)\b|\bdyrected:(?:deploy|sync-schema)\b|run-dyrected-sync/;
+
+/** Takes the matching `&&` or `;` steps out of a script, leaving the rest as written. */
+function removeSteps(script: string, ...patterns: RegExp[]) {
+  const parts = script.split(/(\s*(?:&&|;)\s*)/);
+  let result = "";
+  for (let index = 0; index < parts.length; index += 2) {
+    if (patterns.some((pattern) => pattern.test(parts[index].trim()))) continue;
+    result += result ? parts[index - 1] + parts[index] : parts[index];
+  }
+  return result;
+}
 
 /**
- * Wires a Cloud project so its build also deploys, replacing the `postbuild` hooks older versions of `init` added.
+ * Wires a Cloud project so its build also deploys, replacing the hooks older versions of `init` added.
  * The deploy wraps `build` because pnpm 8 and earlier do not run `postbuild`.
  */
 export async function ensureCloudDeployScripts(cwd: string) {
@@ -77,30 +95,44 @@ export async function ensureCloudDeployScripts(cwd: string) {
 
   scripts["dyrected:deploy"] = "dyrected deploy";
 
+  let needsAttention = false;
+  if (scripts.build) {
+    const clean = (name: string, ...patterns: RegExp[]) => {
+      if (!scripts[name]) return;
+      const cleaned = removeSteps(scripts[name], ...patterns);
+      if (cleaned) scripts[name] = cleaned;
+      else delete scripts[name];
+    };
+    clean("prebuild", SYNC_STEP, DEPLOY_STEP);
+    clean("postbuild", SYNC_STEP, DEPLOY_STEP);
+    // A deploy the user wrote into `build` stays; only the old sync is replaced.
+    clean("build", SYNC_STEP);
+
+    const build = scripts.build;
+    // A deploy we could not take out would run twice, so leave the build for the user to change.
+    needsAttention = [scripts.prebuild, scripts.postbuild].some((script) => script && MENTIONS_DEPLOY.test(script));
+    if (build && !needsAttention && !MENTIONS_DEPLOY.test(build)) {
+      scripts.build = `dyrected deploy --cmd ${quoteCommand(build)}`;
+    }
+  }
+
   // Deleting a script that another one runs would break the build.
   const legacyName = "dyrected:sync-schema";
   const legacyIsUsed = Object.entries(scripts).some(
-    ([name, command]) => name !== legacyName && name !== "postbuild" && command.includes(legacyName),
+    ([name, command]) => name !== legacyName && command.includes(legacyName),
   );
   if (legacyIsUsed) scripts[legacyName] = "dyrected deploy";
   else delete scripts[legacyName];
-
-  if (scripts.build) {
-    if (scripts.postbuild) {
-      const steps = scripts.postbuild.split(/\s*&&\s*/);
-      const kept = steps.filter((step) => !DEPLOY_STEP.test(step.trim()));
-      if (kept.length === 0) delete scripts.postbuild;
-      else if (kept.length < steps.length) scripts.postbuild = kept.join(" && ");
-    }
-    if (!/\bdyrected(?: deploy|:deploy)\b/.test(scripts.build)) {
-      scripts.build = `dyrected deploy --cmd ${quoteCommand(scripts.build)}`;
-    }
-  }
 
   pkg.scripts = scripts;
   await fs.writeJson(packageJsonPath, pkg, { spaces: 2 });
   await ignoreBundles(cwd);
   console.log(chalk.green("✔  package.json updated with Dyrected Cloud deploy scripts"));
+  if (needsAttention) {
+    console.log(chalk.yellow("⚠  Your prebuild or postbuild script already deploys, so build was left as it is."));
+    console.log(chalk.yellow('   Remove that step, then set build to: dyrected deploy --cmd "<your build command>"'));
+    return;
+  }
   console.log(
     scripts.build
       ? chalk.cyan("   Your build now deploys too. Add DYRECTED_SECRET_KEY and DYRECTED_PROJECT_ID to your hosting provider.")

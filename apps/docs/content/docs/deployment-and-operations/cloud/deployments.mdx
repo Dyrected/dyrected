@@ -51,15 +51,26 @@ Keep your own build command inside the quotes, such as `nuxt build` or `vite bui
 | Anywhere without a secret key | Builds only, and says why |
 | A Vercel or Netlify preview | Builds only, so a branch cannot replace your live project |
 
-If your build command fails, nothing is deployed. If the deploy fails, the build fails, so you find out straight away. Add `--skip-on-error` if you would rather have a warning and a finished build.
+If your build command fails, nothing is deployed. If the deploy fails, the build fails, so you find out straight away. Add `--skip-on-error` if you would rather have a warning and a finished build. Put it before `--cmd`: everything after your build command is passed to the build, so `npm run build -- --mode staging` still works.
+
+The config goes live as soon as your build command succeeds. If you have a `postbuild` step that fails afterwards, your host keeps the old app running against the new config.
 
 <Callout type="warn">
 A project has one live deployment, and building with the secret key sets it. If your machine has the key, for example in `.env`, running `build` deploys what is on your disk, including changes you have not committed. To build without deploying, leave the key out of that machine.
 </Callout>
 
-Docker builds do not see your host's variables unless you pass them in. Declare `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` as build arguments, and set them as variables in the build stage only.
+Docker builds do not see your host's variables unless you pass them in. Pass the project ID as a build argument, and the secret key as a [build secret](https://docs.docker.com/build/building/secrets/), which is not saved in the image:
 
-**Upgrading an older project?** Earlier versions of `init` added `"postbuild": "dyrected deploy --skip-on-error"`. pnpm 8 and earlier skip `postbuild`, so those builds never deployed. Run `npx dyrected init` again, or change your `build` script as above and delete the old `postbuild` step.
+```dockerfile
+ARG DYRECTED_PROJECT_ID
+RUN --mount=type=secret,id=DYRECTED_SECRET_KEY,env=DYRECTED_SECRET_KEY npm run build
+```
+
+```bash
+docker build --build-arg DYRECTED_PROJECT_ID --secret id=DYRECTED_SECRET_KEY,env=DYRECTED_SECRET_KEY .
+```
+
+**Upgrading an older project?** Earlier versions of `init` added `"postbuild": "dyrected deploy --skip-on-error"`. pnpm 8 and earlier skip `postbuild`, so those builds never deployed. Run `npx dyrected@latest init`, or change your `build` script as above and delete the old `postbuild` step.
 
 ## Deploy from CI
 
