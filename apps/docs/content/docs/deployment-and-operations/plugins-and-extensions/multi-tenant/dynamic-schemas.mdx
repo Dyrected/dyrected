@@ -3,8 +3,6 @@ title: "Pattern 3: Dynamic Tenant Schemas"
 description: Dynamically load custom per-tenant collections and globals at runtime using the onSchemaFetch hook.
 ---
 
-import { Callout } from 'fumadocs-ui/components/callout';
-
 In multi-tenant SaaS platforms, agency networks, and white-label applications, individual enterprise customers often need their own custom collections, specialized fields, or unique branding globals.
 
 Because tenant configurations change dynamically as customers sign up or customize their accounts, these schemas cannot be hardcoded in a static TypeScript file. Dyrected solves this with the `onSchemaFetch` hook.
