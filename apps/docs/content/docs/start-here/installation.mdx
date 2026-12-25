@@ -96,7 +96,7 @@ Start your dev server and open `http://localhost:3000/admin` (React and Vue: the
 </Steps>
 
 <Callout type="info">
-`init` also adds `npm run dyrected:deploy` and a `postbuild` step, so your production build deploys your config. Set `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` in your hosting provider too, or the build skips the deploy. See [Deploy on every build](/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
+`init` also wraps your `build` script in `dyrected deploy --cmd`, so your production build deploys your config. Set `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` in your hosting provider too, or the build skips the deploy. See [Deploy on every build](/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
 </Callout>
 
 ## What the CLI creates

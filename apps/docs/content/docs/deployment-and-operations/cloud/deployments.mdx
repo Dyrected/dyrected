@@ -32,20 +32,34 @@ The version comes from the contents of the build. Deploying the same build again
 
 ## Deploy on every build
 
-`npx dyrected init` adds this to a Cloud project's `package.json`, so building your app for production also deploys your config:
+You do not have to remember to deploy. Let your production build do it: `deploy --cmd` runs your own build command first, then deploys your config. `npx dyrected init` sets this up in a Cloud project by wrapping your `build` script:
 
 ```json
 {
   "scripts": {
-    "dyrected:deploy": "dyrected deploy",
-    "postbuild": "dyrected deploy --skip-on-error"
+    "build": "dyrected deploy --cmd \"next build\"",
+    "dyrected:deploy": "dyrected deploy"
   }
 }
 ```
 
-Set `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` in your hosting provider. Without them, or if the deploy is refused, `--skip-on-error` prints a warning and lets the build finish, so check the build log if a change does not appear.
+Keep your own build command inside the quotes, such as `nuxt build` or `vite build`. Then add `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` in your hosting provider, once. From then on, change your config, push, and your host builds the app and deploys the config. A successful build log ends with the `✔  Deployed` line.
 
-A project has one live deployment. So with `--skip-on-error`, Vercel and Netlify preview builds deploy nothing, and a branch cannot replace what your live site uses.
+| Where the build runs | What happens |
+| --- | --- |
+| Anywhere with a secret key, including your own machine | Builds, then deploys |
+| Anywhere without a secret key | Builds only, and says why |
+| A Vercel or Netlify preview | Builds only, so a branch cannot replace your live project |
+
+If your build command fails, nothing is deployed. If the deploy fails, the build fails, so you find out straight away. Add `--skip-on-error` if you would rather have a warning and a finished build.
+
+<Callout type="warn">
+A project has one live deployment, and building with the secret key sets it. If your machine has the key, for example in `.env`, running `build` deploys what is on your disk, including changes you have not committed. To build without deploying, leave the key out of that machine.
+</Callout>
+
+Docker builds do not see your host's variables unless you pass them in. Declare `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` as build arguments, and set them as variables in the build stage only.
+
+**Upgrading an older project?** Earlier versions of `init` added `"postbuild": "dyrected deploy --skip-on-error"`. pnpm 8 and earlier skip `postbuild`, so those builds never deployed. Run `npx dyrected init` again, or change your `build` script as above and delete the old `postbuild` step.
 
 ## Deploy from CI
 
