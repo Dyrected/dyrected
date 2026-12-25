@@ -2,9 +2,11 @@ import type { Command } from "commander";
 import chalk from "chalk";
 import fs from "fs-extra";
 import path from "path";
+import { spawnSync } from "child_process";
 import { buildBundle } from "../utils/bundle/build-bundle.js";
 import { hasBlockingFindings } from "../utils/bundle/compat-check.js";
 import { cloudRequest, CloudRequestError, resolveCloudTarget, type CloudTarget } from "../utils/cloud-client.js";
+import { loadCommandEnv } from "../utils/env.js";
 import { resolveAppSrcDir } from "../utils/detect.js";
 
 function resolveConfigPath(cwd: string, srcDir: string): string {
@@ -106,7 +108,75 @@ export function reportDeployError(error: any) {
   }
 }
 
-export function registerDeploy(program: Command) {
+/**
+ * Whether this environment holds a key that can deploy. `DYRECTED_API_KEY` usually holds the publishable key, which
+ * cannot, so it only counts when it holds a secret one.
+ */
+function hasDeployKey(options: DeployOptions): boolean {
+  return Boolean(options.apiKey || process.env.DYRECTED_SECRET_KEY || process.env.DYRECTED_API_KEY?.startsWith("dy_sk_"));
+}
+
+/**
+ * Splits the command line at `deploy --cmd <command>`. Whatever follows belongs to the build, because package
+ * managers append a script's arguments to its end: `npm run build -- --mode staging` must reach the build tool.
+ */
+export function splitBuildArgs(argv: string[]): { argv: string[]; buildArgs: string[] } {
+  const deploy = argv.indexOf("deploy", 2);
+  const flag = argv.findIndex((arg, index) => index > deploy && (arg === "--cmd" || arg.startsWith("--cmd=")));
+  if (deploy !== 2 || flag === -1) return { argv, buildArgs: [] };
+
+  const end = argv[flag] === "--cmd" ? flag + 2 : flag + 1;
+  const rest = argv.slice(end);
+  return { argv: argv.slice(0, end), buildArgs: rest[0] === "--" ? rest.slice(1) : rest };
+}
+
+function quoteArg(arg: string) {
+  if (/^[\w@+=:,./-]+$/.test(arg)) return arg;
+  return process.platform === "win32" ? `"${arg.replace(/"/g, '\\"')}"` : `'${arg.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * `deploy --cmd`: runs the app's build, then deploys, so a production build keeps the live project up to date.
+ * Preview builds and environments without a secret key only build.
+ *
+ * @returns The exit code: the build's own when it fails, 1 when the deploy fails, and 0 otherwise.
+ */
+export async function buildThenDeploy(
+  options: DeployOptions & { cmd: string; skipOnError?: boolean },
+  { cwd = process.cwd(), deploy = deployProject }: { cwd?: string; deploy?: (options: DeployOptions, cwd: string) => Promise<unknown> } = {},
+): Promise<number> {
+  // Read before env files are loaded, so only what the host itself set counts.
+  const preview = previewBuild();
+
+  const build = spawnSync(options.cmd, { cwd, shell: true, stdio: "inherit" });
+  if (build.status !== 0) return build.status ?? 1;
+
+  if (preview) {
+    console.log(chalk.gray(`Built. Not deploying from a ${preview} build. Run \`dyrected deploy\` to deploy it anyway.`));
+    return 0;
+  }
+
+  // After the build, which loads its own env files in its own way.
+  await loadCommandEnv({ cwd, envPath: options.envPath });
+  if (!hasDeployKey(options)) {
+    console.log(chalk.yellow("Built. Not deploying, because DYRECTED_SECRET_KEY is not set in this environment."));
+    return 0;
+  }
+
+  try {
+    await deploy(options, cwd);
+    return 0;
+  } catch (error: any) {
+    if (options.skipOnError) {
+      console.warn(chalk.yellow(`\n⚠  Deploy skipped: ${error.message}`));
+      return 0;
+    }
+    reportDeployError(error);
+    return 1;
+  }
+}
+
+export function registerDeploy(program: Command, buildArgs: string[] = []) {
   program
     .command("deploy")
     .description("Bundle your config and deploy it to your Dyrected Cloud project")
@@ -118,6 +188,7 @@ export function registerDeploy(program: Command) {
     .option("--components <path>", "Entry file whose default export is your admin component registry")
     .option("-o, --out <dir>", "Directory to build the bundle into", ".dyrected/bundles")
     .option("--env-path <path>", "Path to an env file to load before deploying")
+    .option("--cmd <command>", "Build your app with this command first, then deploy if a secret key is set. Put it last: later arguments go to the build")
     .option("--skip-on-error", "For build hooks: warn instead of failing, and do nothing in Vercel or Netlify preview builds")
     .addHelpText(
       "after",
@@ -127,6 +198,9 @@ before activating, so a bundle that cannot start is rejected and your current co
 Uploading identical code again just makes it live again, which is how you roll back (or use the dashboard).
 
 Examples:
+  # Use as your build script: builds the app, then deploys. Previews and builds without a secret key only build
+  $ npx dyrected deploy --cmd "next build"
+
   # Deploy using DYRECTED_SECRET_KEY and DYRECTED_PROJECT_ID (DYRECTED_SITE_ID also works)
   $ npx dyrected deploy
 
@@ -135,6 +209,16 @@ Examples:
 `,
     )
     .action(async (options) => {
+      if (options.cmd !== undefined) {
+        // An empty command would otherwise deploy without building, past the preview and secret key checks.
+        if (!options.cmd.trim()) {
+          console.error(chalk.red("--cmd needs your build command, such as --cmd \"next build\"."));
+          process.exitCode = 1;
+          return;
+        }
+        process.exitCode = await buildThenDeploy({ ...options, cmd: [options.cmd, ...buildArgs.map(quoteArg)].join(" ") });
+        return;
+      }
       if (skipPreviewBuild(options)) return;
       try {
         await deployProject(options);

@@ -149,6 +149,8 @@ npx dyrected deploy
 | `--components <path>` | Entry file whose default export is your admin component registry. |
 | `-o, --out <dir>` | Directory to write the bundle into. Defaults to `.dyrected/bundles`. |
 | `--env-path <path>` | Load a specific env file before deploying. |
+| `--cmd <command>` | Run this build command first, then deploy. Without a secret key, and in Vercel or Netlify previews, it only builds. See [Deploy on every build](/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build). |
+| `--skip-on-error` | Warn instead of failing when the deploy fails. Without `--cmd`, it also does nothing in Vercel or Netlify previews. |
 
 ## `secrets`
 
@@ -188,6 +190,8 @@ So you rarely have to type the full command, `init` adds these to your `package.
   }
 }
 ```
+
+A Cloud project also gets `dyrected:deploy`, and its `build` script is wrapped in [`dyrected deploy --cmd`](/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
 
 You can always add flags — for example a custom `--output` on the type-generation script — and they'll be respected on your next `init` run.
 

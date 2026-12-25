@@ -8,7 +8,7 @@ import { registerUpgrade } from "./commands/upgrade.js";
 import { registerNav } from "./commands/nav.js";
 import { registerDoctor } from "./commands/doctor.js";
 import { registerBundle } from "./commands/bundle.js";
-import { registerDeploy } from "./commands/deploy.js";
+import { registerDeploy, splitBuildArgs } from "./commands/deploy.js";
 import { registerSecrets } from "./commands/secrets.js";
 import { registerPlugin } from "./commands/plugin.js";
 
@@ -46,8 +46,9 @@ registerSyncSchema(program);
 registerNav(program);
 registerDoctor(program);
 registerBundle(program);
-registerDeploy(program);
+const { argv, buildArgs } = splitBuildArgs(process.argv);
+registerDeploy(program, buildArgs);
 registerSecrets(program);
 registerPlugin(program);
 
-program.parse();
+program.parse(argv);

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "fs-extra";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { ensureCloudDeployScripts } from "../init.js";
 
 let dir: string;
@@ -22,25 +23,85 @@ const scripts = async (initial: Record<string, string>) => {
 };
 
 describe("ensureCloudDeployScripts", () => {
-  it("deploys after the build, keeping an existing postbuild, however often it runs", async () => {
-    expect(await scripts({ postbuild: "echo done" })).toEqual({
+  it("wraps the build command, however often it runs", async () => {
+    expect(await scripts({ build: "next build" })).toEqual({
       "dyrected:deploy": "dyrected deploy",
-      postbuild: "echo done && dyrected deploy --skip-on-error",
+      build: 'dyrected deploy --cmd "next build"',
     });
   });
 
-  it("keeps the old script name when another script runs it, and never deploys twice", async () => {
+  it("replaces an older postbuild hook, keeping the user's other steps", async () => {
+    expect(
+      await scripts({ build: "nuxt build", postbuild: "echo done && dyrected deploy --skip-on-error" }),
+    ).toEqual({
+      "dyrected:deploy": "dyrected deploy",
+      build: 'dyrected deploy --cmd "nuxt build"',
+      postbuild: "echo done",
+    });
+  });
+
+  it("keeps a build that already deploys as it is", async () => {
+    expect((await scripts({ build: "next build && dyrected deploy" })).build).toBe("next build && dyrected deploy");
+  });
+
+  it.skipIf(process.platform === "win32")("passes a build command with quotes and variables through unchanged", async () => {
+    const original = `echo "a b" 'c' $HOME \\ \`echo d\``;
+    const { build } = await scripts({ build: original });
+    const quoted = build.slice("dyrected deploy --cmd ".length);
+
+    expect(execFileSync("sh", ["-c", `printf %s ${quoted}`]).toString()).toBe(original);
+  });
+
+  it("leaves a project without a build script without one", async () => {
+    expect(await scripts({ dev: "vite" })).toEqual({ dev: "vite", "dyrected:deploy": "dyrected deploy" });
+  });
+
+  it("removes the old sync from build hooks, so nothing deploys twice", async () => {
     expect(
       await scripts({
         "dyrected:sync-schema": "node ./scripts/run-dyrected-sync.mjs",
         prebuild: "npm run dyrected:sync-schema",
-        postbuild: "echo a && node scripts/run-dyrected-sync.mjs",
+        build: "pnpm dyrected:sync-schema && next build",
+        postbuild: "echo a && npm run -s dyrected:sync-schema || true",
       }),
     ).toEqual({
-      "dyrected:sync-schema": "dyrected deploy",
       "dyrected:deploy": "dyrected deploy",
-      prebuild: "npm run dyrected:sync-schema",
-      postbuild: "echo a && dyrected deploy --skip-on-error",
+      build: 'dyrected deploy --cmd "next build"',
+      postbuild: "echo a",
+    });
+  });
+
+  it.each(["npx dyrected deploy --skip-on-error", "pnpm exec dyrected deploy || true"])(
+    "removes the hand-written postbuild step %s",
+    async (postbuild) => {
+      expect(await scripts({ build: "next build", postbuild })).toEqual({
+        "dyrected:deploy": "dyrected deploy",
+        build: 'dyrected deploy --cmd "next build"',
+      });
+    },
+  );
+
+  it.each(["dyrected deploy -c cms/config.ts", "cd cms && dyrected deploy", "npm run cms:deploy"])(
+    "leaves a postbuild it cannot move safely: %s",
+    async (postbuild) => {
+      const initial = { "cms:deploy": "dyrected deploy", build: "next build", postbuild };
+      expect(await scripts(initial)).toMatchObject({ build: "next build", postbuild });
+    },
+  );
+
+  it("keeps a sync:schema script of the user's own", async () => {
+    const result = await scripts({ "sync:schema": "drizzle-kit push", build: "npm run sync:schema && next build" });
+    expect(result.build).toBe('dyrected deploy --cmd "npm run sync:schema && next build"');
+  });
+
+  it("leaves the build alone when it cannot take a deploy out of postbuild", async () => {
+    const postbuild = "test -n \"$CI\" || dyrected deploy";
+    expect(await scripts({ build: "next build", postbuild })).toMatchObject({ build: "next build", postbuild });
+  });
+
+  it("keeps the old script name while another script runs it", async () => {
+    expect(await scripts({ build: "next build", release: "npm run dyrected:sync-schema" })).toMatchObject({
+      "dyrected:sync-schema": "dyrected deploy",
     });
   });
 
@@ -54,8 +115,9 @@ describe("ensureCloudDeployScripts", () => {
     expect(
       await scripts({
         "dyrected:sync-schema": "node ./scripts/run-dyrected-sync.mjs",
+        build: "next build",
         postbuild: "node ./scripts/run-dyrected-sync.mjs --skip-on-error --skip-types",
       }),
-    ).toEqual({ "dyrected:deploy": "dyrected deploy", postbuild: "dyrected deploy --skip-on-error" });
+    ).toEqual({ "dyrected:deploy": "dyrected deploy", build: 'dyrected deploy --cmd "next build"' });
   });
 });
