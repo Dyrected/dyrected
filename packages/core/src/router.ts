@@ -3,6 +3,8 @@ import { Hono, type Context, type Next } from "hono";
 import type { DyrectedContext } from "./app.js";
 import type { CollectionConfig, DyrectedConfig, CompiledNavItem, CompiledNavTree, ViewConfig } from "./types/index.js";
 import { CollectionController } from "./controllers/collection.controller.js";
+import { CollectionService, type RequestScope } from "./services/collection.service.js";
+import { ServiceError } from "./services/errors.js";
 import { GlobalController } from "./controllers/global.controller.js";
 import { MediaController } from "./controllers/media.controller.js";
 import { MediaFolderController } from "./controllers/media-folders.controller.js";
@@ -40,7 +42,7 @@ import {
 } from "./utils/declarative-hooks.js";
 import { getConfigLogger, getRequestLogger } from "./observability.js";
 import { HTTPException } from "hono/http-exception";
-import { getAllowedSitesForUser, readProjectIdHeader, resolveAuthorizedSiteId, resolveProjectId } from "./utils/tenant.js";
+import { getAllowedSitesForUser, readProjectIdHeader, readTenantIdHeader, resolveAuthorizedSiteId, resolveProjectId } from "./utils/tenant.js";
 import { EMAIL_NOT_CONFIGURED_MESSAGE, sendEmail } from "./services/email.service.js";
 
 const SERIALIZED_ADMIN_HOOK_PREFIX = "__dyrected_fn__:";
@@ -76,6 +78,11 @@ async function resolveRequestConfig(c: any, baseConfig: DyrectedConfig): Promise
   if (errorResponse) return { errorResponse };
   if (!siteId || !baseConfig.onSchemaFetch) return { config: baseConfig, siteId };
   return { config: mergeDynamicConfig(baseConfig, await baseConfig.onSchemaFetch(siteId)), siteId };
+}
+
+/** Signed-out callers see the schema, and anything built from it, only when the app publishes it. */
+function hidesSchema(user: unknown, config: DyrectedConfig): boolean {
+  return !user && config.exposeSchemaPublicly !== true;
 }
 
 /** A tenant's collection by slug. Every tenant has a `media` library, declared or not. */
@@ -332,7 +339,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     // Signed-out callers only get what the sign-in screens need: branding, copy
     // overrides and which collection holds the admins. The full schema (every
     // collection, field, access rule and workflow) is for signed-in users.
-    if (!user && requestConfig.exposeSchemaPublicly !== true) {
+    if (hidesSchema(user, requestConfig)) {
       const adminCollection = resolveAdminAuthCollection(collections, requestConfig.adminAuth?.collectionSlug);
       const admin = requestConfig.admin;
       return c.json({
@@ -1125,6 +1132,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     const requestConfig = resolved.config;
 
     const asRole = c.req.query("asRole");
+    if (!asRole && hidesSchema(c.get("user"), requestConfig)) return c.json({ groups: [], ungrouped: [] });
     if (!asRole) return c.json(await resolveNavigationForUser(c, requestConfig));
 
     // "View as role": administrators can preview the menu a role receives. `raw=true`
@@ -1149,6 +1157,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     if (resolved.errorResponse) return resolved.errorResponse;
     const requestConfig = resolved.config;
     const user = c.get("user");
+    if (hidesSchema(user, requestConfig)) return c.json({ badges: {} });
 
     // Reconcile with navigation preferences (client query/body, user document, or global)
     let userNavPrefs: any = null;
@@ -1344,42 +1353,48 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       }
     }
 
-    const collectionTasks = Array.from(requestsByCollection.entries()).map(async ([col, reqs]) => {
-      if (typeof db.aggregate === "function") {
-        try {
+    // Which collection and filter a badge counts can come from the user's own preferences, so every
+    // count goes through the collection service: the caller learns nothing the collection API would
+    // not tell them. A collection they cannot read, or that the project does not have, gets no badge.
+    const scope: RequestScope = {
+      config: requestConfig,
+      user,
+      req: toHookRequestContext(c.req),
+      hookReq: c.req,
+      projectId: resolved.siteId,
+      selectedTenant: readTenantIdHeader(c.req),
+      workspaceId: c.get("workspaceId"),
+    };
+
+    const collectionTasks = Array.from(requestsByCollection.entries()).map(async ([slug, reqs]) => {
+      const collection = findDynamicCollection(requestConfig, slug);
+      if (!collection) return;
+      const project = resolveProjectId(collection);
+      if (project && !collection.shared && project !== resolved.siteId) return;
+      const service = new CollectionService(collection);
+
+      try {
+        if (typeof db.aggregate === "function") {
           const aggregates: Record<string, { count: "*"; where?: Record<string, unknown> }> = {};
           for (const req of reqs) {
             aggregates[req.id] = { count: "*", where: req.where };
           }
-          const agg = await db.aggregate({
-            collection: col,
-            aggregates,
-          });
+          const agg = await service.aggregate({ aggregates }, scope);
           for (const req of reqs) {
             const val = agg?.[req.id];
             req.onResult(typeof val === "number" ? val : 0);
           }
-        } catch {
+        } else {
           for (const req of reqs) {
-            req.onResult(0);
+            const res = await service.find({ where: req.where, limit: 1, depth: 0 }, scope);
+            req.onResult(res.total ?? 0);
           }
         }
-      } else {
-        await Promise.allSettled(
-          reqs.map(async (req) => {
-            try {
-              const res = await db.find({
-                collection: col,
-                where: req.where,
-                limit: 1,
-              });
-              const total = (res as any)?.totalDocs ?? (res as any)?.total ?? 0;
-              req.onResult(total);
-            } catch {
-              req.onResult(0);
-            }
-          })
-        );
+      } catch (error) {
+        // Refused access is expected for some users; anything else is worth a log line.
+        if (!(error instanceof ServiceError && error.statusCode === 403)) {
+          getRequestLogger(c, "navigation").warn({ err: error, collection: slug, msg: "Could not count a navigation badge" });
+        }
       }
     });
 
