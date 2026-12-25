@@ -1,5 +1,17 @@
 # @dyrected/plugin-seo
 
+## 4.1.0
+
+### Minor Changes
+
+- e0d50d4: The SEO fields now sit on their own "SEO" tab in the editor. Put your own fields beside them with `admin: { tab: "SEO" }`, rename the tab with `seoPlugin({ tab: "Search" })`, or set `tab: ""` to keep the fields with the rest of the form.
+
+### Patch Changes
+
+- Updated dependencies [1f32bdc]
+  - @dyrected/core@2.36.1
+  - @dyrected/react@2.36.1
+
 ## 4.0.0
 
 ### Patch Changes

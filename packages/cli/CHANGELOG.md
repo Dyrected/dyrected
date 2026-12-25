@@ -1,5 +1,13 @@
 # dyrected
 
+## 2.36.1
+
+### Patch Changes
+
+- Updated dependencies [1f32bdc]
+  - @dyrected/core@2.36.1
+  - @dyrected/sdk@2.36.1
+
 ## 2.36.0
 
 ### Patch Changes

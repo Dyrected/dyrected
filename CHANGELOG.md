@@ -16,9 +16,21 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v4.1.0
+
+- The SEO fields now sit on their own "SEO" tab in the editor. Put your own fields beside them with `admin: { tab: "SEO" }`, rename the tab with `seoPlugin({ tab: "Search" })`, or set `tab: ""` to keep the fields with the rest of the form. (`@dyrected/plugin-seo`)
+
+---
+
 ## v4.0.0
 
 - Add a `forms` option that declares forms in your config. Each one is created once and then belongs to your editors. Needs `@dyrected/core` 2.36 or later; older versions create the forms only while there are none. (`@dyrected/plugin-form-builder`)
+
+---
+
+## v2.36.1
+
+- Media folders and file replacement now work for collections loaded per request, including every Dyrected Cloud project. Listing folders there answered "Document not found", creating one answered "Collection not found", and replacing a file answered "Not Found". (`@dyrected/core`)
 
 ---
 
