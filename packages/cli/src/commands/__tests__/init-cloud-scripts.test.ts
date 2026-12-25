@@ -71,7 +71,7 @@ describe("ensureCloudDeployScripts", () => {
     });
   });
 
-  it.each(["npx dyrected deploy --skip-on-error", "dyrected deploy --env-path .env.production", "pnpm exec dyrected deploy -c a.ts"])(
+  it.each(["npx dyrected deploy --skip-on-error", "pnpm exec dyrected deploy || true"])(
     "removes the hand-written postbuild step %s",
     async (postbuild) => {
       expect(await scripts({ build: "next build", postbuild })).toEqual({
@@ -80,6 +80,19 @@ describe("ensureCloudDeployScripts", () => {
       });
     },
   );
+
+  it.each(["dyrected deploy -c cms/config.ts", "cd cms && dyrected deploy", "npm run cms:deploy"])(
+    "leaves a postbuild it cannot move safely: %s",
+    async (postbuild) => {
+      const initial = { "cms:deploy": "dyrected deploy", build: "next build", postbuild };
+      expect(await scripts(initial)).toMatchObject({ build: "next build", postbuild });
+    },
+  );
+
+  it("keeps a sync:schema script of the user's own", async () => {
+    const result = await scripts({ "sync:schema": "drizzle-kit push", build: "npm run sync:schema && next build" });
+    expect(result.build).toBe('dyrected deploy --cmd "npm run sync:schema && next build"');
+  });
 
   it("leaves the build alone when it cannot take a deploy out of postbuild", async () => {
     const postbuild = "test -n \"$CI\" || dyrected deploy";

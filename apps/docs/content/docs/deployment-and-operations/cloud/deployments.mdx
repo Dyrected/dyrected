@@ -70,7 +70,7 @@ RUN --mount=type=secret,id=DYRECTED_SECRET_KEY,env=DYRECTED_SECRET_KEY npm run b
 docker build --build-arg DYRECTED_PROJECT_ID --secret id=DYRECTED_SECRET_KEY,env=DYRECTED_SECRET_KEY .
 ```
 
-**Upgrading an older project?** Earlier versions of `init` added `"postbuild": "dyrected deploy --skip-on-error"`. pnpm 8 and earlier skip `postbuild`, so those builds never deployed. Run `npx dyrected@latest init`, or change your `build` script as above and delete the old `postbuild` step.
+**Upgrading an older project?** Earlier versions of `init` added `"postbuild": "dyrected deploy --skip-on-error"`. pnpm 8 and earlier skip `postbuild`, so those builds never deployed. Upgrade `dyrected`, change your `build` script as above, and delete the old `postbuild` step. Move any options that step had, such as `-c`, in front of `--cmd`.
 
 ## Deploy from CI
 

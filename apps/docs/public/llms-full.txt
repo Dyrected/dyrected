@@ -5330,7 +5330,7 @@ RUN --mount=type=secret,id=DYRECTED_SECRET_KEY,env=DYRECTED_SECRET_KEY npm run b
 docker build --build-arg DYRECTED_PROJECT_ID --secret id=DYRECTED_SECRET_KEY,env=DYRECTED_SECRET_KEY .
 ```
 
-**Upgrading an older project?** Earlier versions of `init` added `"postbuild": "dyrected deploy --skip-on-error"`. pnpm 8 and earlier skip `postbuild`, so those builds never deployed. Run `npx dyrected@latest init`, or change your `build` script as above and delete the old `postbuild` step.
+**Upgrading an older project?** Earlier versions of `init` added `"postbuild": "dyrected deploy --skip-on-error"`. pnpm 8 and earlier skip `postbuild`, so those builds never deployed. Upgrade `dyrected`, change your `build` script as above, and delete the old `postbuild` step. Move any options that step had, such as `-c`, in front of `--cmd`.
 
 ## Deploy from CI
 
@@ -44552,7 +44552,7 @@ Start your dev server and open `http://localhost:3000/admin` (React and Vue: the
 </Steps>
 
 <Callout type="info">
-`init` also wraps your `build` script in `dyrected deploy --cmd`, so your production build deploys your config. Set `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` in your hosting provider too, or the build skips the deploy. See [Deploy on every build](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
+`init` also wraps your `build` script in `dyrected deploy --cmd`, so your production build deploys your config. Set `DYRECTED_SECRET_KEY` and `DYRECTED_PROJECT_ID` in your hosting provider too. Without the secret key the build skips the deploy; with the key but no project ID, the build fails. See [Deploy on every build](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build).
 </Callout>
 
 ## What the CLI creates

@@ -62,11 +62,11 @@ const quoteCommand = (command: string) => `"${command.replace(/["\\$`]/g, "\\$&"
 
 /** One step of a script that runs the schema sync older versions of `init` set up. */
 const SYNC_STEP =
-  /^(?:(?:npx |bunx |pnpm (?:exec )?|yarn )?dyrected(?:@\S+)? sync:schema|node (?:\.\/)?scripts\/run-dyrected-sync\.mjs|(?:npm|pnpm|yarn|bun)(?: run)?(?: -s| --silent)? (?:dyrected:sync-schema|sync:schema))(?: [^|]*)?(?:\|\| *true)?$/;
+  /^(?:(?:npx |bunx |pnpm (?:exec )?|yarn )?dyrected(?:@\S+)? sync:schema|node (?:\.\/)?scripts\/run-dyrected-sync\.mjs|(?:npm|pnpm|yarn|bun)(?: run)?(?: -s| --silent)? dyrected:sync-schema)(?: --(?:skip-on-error|skip-types))*(?: *\|\| *true)?$/;
 
 /** One step of a script that runs `dyrected deploy`, directly or through a script alias. */
 const DEPLOY_STEP =
-  /^(?:(?:npx |bunx |pnpm (?:exec )?|yarn )?dyrected(?:@\S+)? deploy|(?:npm|pnpm|yarn|bun)(?: run)?(?: -s| --silent)? dyrected:deploy)(?! .*--cmd)(?: [^|]*)?(?:\|\| *true)?$/;
+  /^(?:(?:npx |bunx |pnpm (?:exec )?|yarn )?dyrected(?:@\S+)? deploy|(?:npm|pnpm|yarn|bun)(?: run)?(?: -s| --silent)? dyrected:deploy)(?! .*--cmd)(?: --(?:skip-on-error|skip-types))*(?: *\|\| *true)?$/;
 
 /** A deploy or sync anywhere in a script, in any spelling. */
 const MENTIONS_DEPLOY = /\bdyrected(?:@\S+)? (?:deploy|sync:schema)\b|\bdyrected:(?:deploy|sync-schema)\b|run-dyrected-sync/;
@@ -75,11 +75,25 @@ const MENTIONS_DEPLOY = /\bdyrected(?:@\S+)? (?:deploy|sync:schema)\b|\bdyrected
 function removeSteps(script: string, ...patterns: RegExp[]) {
   const parts = script.split(/(\s*(?:&&|;)\s*)/);
   let result = "";
+  let movedDirectory = false;
   for (let index = 0; index < parts.length; index += 2) {
-    if (patterns.some((pattern) => pattern.test(parts[index].trim()))) continue;
+    const step = parts[index].trim();
+    // After a `cd`, a step belongs to another directory, so it is not ours to move into `build`.
+    movedDirectory ||= /^cd /.test(step);
+    if (!movedDirectory && patterns.some((pattern) => pattern.test(step))) continue;
     result += result ? parts[index - 1] + parts[index] : parts[index];
   }
   return result;
+}
+
+/** Whether a script deploys, directly or through the scripts it runs. */
+function deploys(script: string, scripts: Record<string, string>, seen = new Set<string>()): boolean {
+  if (MENTIONS_DEPLOY.test(script)) return true;
+  return [...script.matchAll(/\b(?:npm|pnpm|yarn|bun)(?: run)?(?: -s| --silent)? ([\w:.-]+)/g)].some(([, name]) => {
+    if (!scripts[name] || seen.has(name)) return false;
+    seen.add(name);
+    return deploys(scripts[name], scripts, seen);
+  });
 }
 
 /**
@@ -110,8 +124,8 @@ export async function ensureCloudDeployScripts(cwd: string) {
 
     const build = scripts.build;
     // A deploy we could not take out would run twice, so leave the build for the user to change.
-    needsAttention = [scripts.prebuild, scripts.postbuild].some((script) => script && MENTIONS_DEPLOY.test(script));
-    if (build && !needsAttention && !MENTIONS_DEPLOY.test(build)) {
+    needsAttention = [scripts.prebuild, scripts.postbuild].some((script) => script && deploys(script, scripts));
+    if (build && !needsAttention && !deploys(build, scripts)) {
       scripts.build = `dyrected deploy --cmd ${quoteCommand(build)}`;
     }
   }

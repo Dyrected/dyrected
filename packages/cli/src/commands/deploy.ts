@@ -209,7 +209,13 @@ Examples:
 `,
     )
     .action(async (options) => {
-      if (options.cmd) {
+      if (options.cmd !== undefined) {
+        // An empty command would otherwise deploy without building, past the preview and secret key checks.
+        if (!options.cmd.trim()) {
+          console.error(chalk.red("--cmd needs your build command, such as --cmd \"next build\"."));
+          process.exitCode = 1;
+          return;
+        }
         process.exitCode = await buildThenDeploy({ ...options, cmd: [options.cmd, ...buildArgs.map(quoteArg)].join(" ") });
         return;
       }
