@@ -6,6 +6,7 @@ import type {
   DyrectedConfig,
   PaginatedResult,
 } from "../types/index.js";
+import { flattenNamedFields } from "../plugins/merge.js";
 import type { AggregateInput, AggregateResult } from "../types/aggregate.js";
 import type { HookRequestContext } from "../types/request.js";
 import { hookSet, runHooksWithConfig } from "../controllers/hook-runtime.js";
@@ -378,7 +379,9 @@ export class CollectionService {
         updatedBy: scope.user?.sub ?? null,
       };
       this.assertSameTenant(data, existing, scope);
-      data = await this.fieldBeforeChange(data, existing, scope);
+      // Only the fields a new file changes. Running every field's hook would overwrite the ones it keeps.
+      const replaced = flattenNamedFields(this.collection.fields).filter((field) => field.name in data);
+      data = await this.fieldBeforeChange(data, existing, scope, replaced);
       data = await runHooksWithConfig(
         config,
         hookSet("collection", this.collection, "beforeChange"),
@@ -1271,9 +1274,10 @@ export class CollectionService {
     data: Record<string, unknown>,
     originalDoc: Record<string, unknown> | null,
     { config, user }: RequestScope,
+    fields = this.collection.fields,
   ) {
     return executeFieldBeforeChange(
-      this.collection.fields,
+      fields,
       data,
       originalDoc,
       user,

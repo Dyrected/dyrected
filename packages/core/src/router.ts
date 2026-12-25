@@ -2067,14 +2067,14 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       if (collection) {
         // Handle auth sub-routes for dynamic auth collections
         if (collection.auth && id) {
-          const authController = new AuthController(collection);
+          const auth = authController({ config: requestConfig, collection, siteId }, c);
           const method = c.req.method;
-          if (method === "POST" && id === "login") return authController.login(c);
-          if (method === "POST" && id === "logout") return authController.logout(c);
-          if (method === "GET" && id === "me") return authController.me(c);
-          if (method === "POST" && id === "refresh-token") return authController.refreshToken(c);
-          if (method === "POST" && id === "forgot-password") return authController.forgotPassword(c);
-          if (method === "POST" && id === "reset-password") return authController.resetPassword(c);
+          if (method === "POST" && id === "login") return auth.login(c);
+          if (method === "POST" && id === "logout") return auth.logout(c);
+          if (method === "GET" && id === "me") return auth.me(c);
+          if (method === "POST" && id === "refresh-token") return auth.refreshToken(c);
+          if (method === "POST" && id === "forgot-password") return auth.forgotPassword(c);
+          if (method === "POST" && id === "reset-password") return auth.resetPassword(c);
         }
 
         const controller = new CollectionController(collection);

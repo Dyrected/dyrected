@@ -20,14 +20,19 @@ describe("auth routes on dynamic collections", () => {
       { name: "plan", type: "text" },
       { name: "status", type: "text" },
       { name: "roles", type: "json" },
+      { name: "tenantId", type: "text" },
+      { name: "nickname", type: "text", access: { update: "user.sub == id" } },
+      { name: "purpose", type: "text" },
     ],
   };
+  const customers: CollectionConfig = { slug: "customers", auth: true, fields: [{ name: "roles", type: "json" }] };
 
   async function createApp() {
     const db = new InMemoryAdapter();
-    db.seed("members", [{ id: "admin-1", email: "owner@example.com", roles: ["admin"], status: "active" }]);
+    db.seed("members", [{ id: "admin-1", email: "owner@example.com", roles: ["admin"], status: "active", purpose: "fundraising" }]);
+    db.seed("customers", [{ id: "customer-1", email: "c@example.com", roles: ["owner"] }]);
     const app = await createDyrectedApp(
-      defineConfig({ db, collections: [], globals: [], onSchemaFetch: async () => ({ collections: [members], globals: [] }) }),
+      defineConfig({ db, collections: [], globals: [], onSchemaFetch: async () => ({ collections: [members, customers], globals: [] }) }),
     );
     const request = (path: string, body?: unknown, token?: string) =>
       app.request(`http://localhost/api/collections/members/${path}`, {
@@ -46,7 +51,7 @@ describe("auth routes on dynamic collections", () => {
       return ((await response.json()) as { token: string }).token;
     };
     const user = async (email: string) => (await db.find({ collection: "members", where: { email } })).docs[0] as any;
-    return { request, admin, invite, user };
+    return { db, request, admin, invite, user };
   }
 
   it("invites, verifies the link and accepts", async () => {
@@ -105,6 +110,63 @@ describe("auth routes on dynamic collections", () => {
     expect((await request("admin-1/change-password", change, session.token)).status).toBe(403);
     expect((await request(`${session.user.id}/change-password`, change, session.token)).status).toBe(200);
     expect((await request("login", { email: "new@example.com", password: "another-password" })).status).toBe(200);
+  });
+
+  it("ignores membership and undeclared keys, and lets field rules see the invitee", async () => {
+    const { request, invite, user } = await createApp();
+    const token = await invite("new@example.com");
+
+    await request("accept-invite", {
+      token,
+      password: "a-long-password",
+      nickname: "Nick",
+      tenantId: "other-tenant",
+      allowedSites: ["other-project"],
+      siteId: "other-project",
+      isOwner: true,
+    });
+
+    const saved = await user("new@example.com");
+    expect(saved.nickname).toBe("Nick");
+    expect(saved.allowedSites).toBeUndefined();
+    expect(saved.siteId).toBeUndefined();
+    expect(saved.isOwner).toBeUndefined();
+  });
+
+  it("refuses a withdrawn invitation", async () => {
+    const { db, request, invite, user } = await createApp();
+    const token = await invite("new@example.com");
+    await db.delete({ collection: "members", id: (await user("new@example.com")).id });
+
+    expect((await request("accept-invite", { token, password: "a-long-password" })).status).toBe(404);
+    expect(await user("new@example.com")).toBeUndefined();
+  });
+
+  it("does not let an invite link write content", async () => {
+    const { db, request, invite } = await createApp();
+    const token = await invite("new@example.com");
+    const before = (await db.find({ collection: "members" })).total;
+
+    const response = await request("", { email: "sneaky@example.com", password: "a-long-password", roles: ["admin"] }, token);
+
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect((await db.find({ collection: "members" })).total).toBe(before);
+  });
+
+  it("does not let another collection's admin set a member's password", async () => {
+    const { request } = await createApp();
+    const outsider = await signCollectionToken({ sub: "customer-1", email: "c@example.com", collection: "customers" });
+
+    const change = { newPassword: "another-password", confirmPassword: "another-password" };
+    expect((await request("admin-1/change-password", change, outsider)).status).toBe(403);
+  });
+
+  it("accepts a reset link it issued", async () => {
+    const { request, admin } = await createApp();
+    const link = await request("forgot-password", { email: "owner@example.com", sendEmail: false }, admin);
+    const { token } = (await link.json()) as { token: string };
+
+    expect(await (await request(`tokens/verify?token=${token}`)).json()).toMatchObject({ valid: true });
   });
 
   it("does not open first-user setup", async () => {

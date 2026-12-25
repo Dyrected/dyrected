@@ -33,10 +33,10 @@ async function resolveUser(
   payload: CollectionTokenPayload,
   config: DyrectedConfig | undefined,
 ): Promise<AuthenticatedUser | null> {
-  // Purpose tokens (invite/reset) are not full user sessions — their `sub` may be an
-  // invited email rather than a document id, so never try to hydrate them.
+  // Invite and reset links are signed tokens, but they are not sessions. The routes that accept them read the token
+  // themselves, so it never signs anyone in.
   if (payload.purpose) {
-    return payload as AuthenticatedUser;
+    return null;
   }
 
   const db = config?.db;

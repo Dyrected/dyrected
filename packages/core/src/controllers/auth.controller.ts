@@ -41,6 +41,7 @@ import {
 } from "../utils/setup-token.js";
 import { getAdminRoleForCollection, isUserAdmin } from "../utils/admin-auth.js";
 import { resolveUserRoles } from "../utils/user-roles.js";
+import { flattenNamedFields } from "../plugins/merge.js";
 
 /** Keys an invite body may never set; they are managed by the server. */
 const INVITE_PROTECTED_KEYS = [
@@ -56,6 +57,9 @@ const INVITE_PROTECTED_KEYS = [
   "lockUntil",
   "lockedUntil",
 ] as const;
+
+/** Keys that place an account in a project or workspace. Only whoever manages access may set them. */
+const MEMBERSHIP_KEYS = ["allowedSites", "siteIds", "siteAccess", "siteId", "workspaceId"];
 
 /**
  * Handles auth endpoints for collections with `auth: true`.
@@ -185,30 +189,50 @@ export class AuthController {
   }
 
   /**
-   * The details an invitee may add while accepting. Whoever sent the invite decided the account's access, so roles,
-   * status, anything already filled in and server-managed keys are left alone, and field write access applies.
+   * The details an invitee may add while accepting: fields the collection declares and the invite left empty. Whoever
+   * sent the invite decided the account's access, so roles, status, membership and server-managed keys are left
+   * alone, and field write access applies.
    */
   private async inviteeFields(
     c: Context<DyrectedContext>,
     body: Record<string, unknown>,
-    existingUser: Record<string, unknown> | undefined,
+    existingUser: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
-    const requested = { ...body };
-    for (const key of ["token", ...INVITE_PROTECTED_KEYS, "role", "roles", "status"]) delete requested[key];
-    for (const [key, value] of Object.entries(existingUser ?? {})) {
-      if (value !== undefined && value !== null && value !== "") delete requested[key];
+    const tenant = c.get("config").admin?.multiTenant;
+    const reserved = new Set<string>([
+      ...INVITE_PROTECTED_KEYS,
+      ...MEMBERSHIP_KEYS,
+      "role",
+      "roles",
+      "status",
+      ...(tenant ? [tenant.tenantField, tenant.userTenantField ?? tenant.tenantField] : []),
+    ]);
+    const isOpen = (value: unknown) =>
+      value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+    const requested: Record<string, unknown> = {};
+    for (const { name } of flattenNamedFields(this.collection.fields)) {
+      if (name in body && !reserved.has(name) && isOpen(existingUser[name])) requested[name] = body[name];
     }
+
+    // Field rules see the invitee as they will be once signed in, without their secrets.
+    const roles = resolveUserRoles(existingUser);
+    const invitee = {
+      ...this.sanitizeUser(existingUser),
+      sub: String(existingUser.id),
+      collection: this.collection.slug,
+      roles,
+    };
 
     return applyFieldWriteAccess(
       {
         config: c.get("config"),
         fields: this.collection.fields,
-        user: existingUser as any,
+        user: invitee as any,
         req: toHookRequestContext(c.req),
         doc: existingUser,
         data: requested,
-        id: existingUser ? String(existingUser.id) : undefined,
-        operation: existingUser ? "update" : "create",
+        id: String(existingUser.id),
+        operation: "update",
       },
       requested,
     );
@@ -892,7 +916,7 @@ export class AuthController {
 
     const requestUser = c.get("user") as any;
     // An invite or reset link resolves to a "user" too, but is not a signed-in one.
-    if (!requestUser || requestUser.purpose) {
+    if (!requestUser) {
       return c.json({ error: true, message: "Authentication required." }, 401);
     }
 
@@ -1134,9 +1158,16 @@ export class AuthController {
       limit: 1,
     });
     const existingUser = existing.docs[0] as Record<string, unknown> | undefined;
-    const existingIsPending = existingUser?.status === "pending";
+    // An invite always writes a pending record, so a missing one means the invitation was withdrawn.
+    if (!existingUser) {
+      return c.json(
+        { error: true, code: "USER_NOT_FOUND", message: "This invitation is no longer valid." },
+        404,
+      );
+    }
+    const existingIsPending = existingUser.status === "pending";
 
-    if (existingUser && !existingIsPending && hasUsablePassword(existingUser.password)) {
+    if (!existingIsPending && hasUsablePassword(existingUser.password)) {
       return c.json(
         {
           error: true,
@@ -1149,7 +1180,6 @@ export class AuthController {
     }
 
     if (
-      existingUser &&
       payload.iat &&
       typeof existingUser.invitedAt === "number" &&
       payload.iat * 1000 < existingUser.invitedAt - 2000
@@ -1167,20 +1197,11 @@ export class AuthController {
 
     const extraFields = await this.inviteeFields(c, body, existingUser);
     const hashedPassword = await hashPassword(body.password);
-    const user = existingUser
-      ? await db.update({
-        collection: this.collection.slug,
-        id: String(existingUser.id),
-        data: this.buildAcceptedInviteData(hashedPassword, extraFields),
-      })
-      : await db.create({
-        collection: this.collection.slug,
-        data: {
-          ...extraFields,
-          email: inviteeEmail,
-          ...this.buildAcceptedInviteData(hashedPassword, {}),
-        },
-      });
+    const user = await db.update({
+      collection: this.collection.slug,
+      id: String(existingUser.id),
+      data: this.buildAcceptedInviteData(hashedPassword, extraFields),
+    });
 
     // Log them in immediately
     const sessionToken = await issueAuthSessionToken({
