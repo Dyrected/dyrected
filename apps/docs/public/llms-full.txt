@@ -4406,6 +4406,8 @@ client.setToken(token);
 // POST /api/collections/users/accept-invite → { token, user }
 ```
 
+Those extra fields can only fill in what the invite left open. Whoever sent the invite decides the account's access, so `roles`, `role`, `status` and anything already set on the pending user are ignored, as is any field the invitee has no write access to. Set those in `data` when you send the invite.
+
 An invite token defaults to 7 days (configurable via `auth.inviteExpiration`). Accepting an already-used or superseded invite returns `409`.
 
 ## Where emailed links may point
@@ -39030,6 +39032,8 @@ Dyrected supports atomic in-place asset replacement:
 4. The storage adapter replaces the stored file bytes and recalculates dimensions, aspect ratio, filesize, and BlurHash while **preserving the original document ID**.
 
 All relations in other collections pointing to this asset immediately resolve to the new file with zero broken links.
+
+Replacing a file counts as an update to the asset. It needs `update` access, runs your collection's `beforeChange` and `afterChange` hooks, and adds an audit entry when the collection has `audit: true`. So a hook that refreshes your website when content changes also runs here.
 
 ## Focal point and responsive crop
 

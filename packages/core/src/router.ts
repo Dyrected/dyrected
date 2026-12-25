@@ -1409,12 +1409,55 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       return work({ config: requestConfig, collection, siteId }, c);
     };
 
-  // Folder and file replacement routes for dynamic upload collections. Registered before the catch-all,
-  // which would otherwise read "folders" as a document ID, and does not match the deeper file path.
-  const dynamicUpload = (
-    work: (target: ResolvedCollection, c: Context<DyrectedContext>) => Promise<Response>,
-    fixedSlug?: string,
-  ) => dynamicCollection(work, { fixedSlug, accepts: (collection) => Boolean(collection.upload) });
+  // Some routes of a dynamic collection go deeper than the catch-all matches, or would be read by it as a
+  // document ID. Each is registered on its own, for the collections that `supports` accepts.
+  const dynamicRoute =
+    (supports: (collection: CollectionConfig) => unknown) =>
+    (work: (target: ResolvedCollection, c: Context<DyrectedContext>) => Promise<Response>, fixedSlug?: string) =>
+    async (c: Context<DyrectedContext>, next: Next) => {
+      const slug = fixedSlug ?? c.req.param("slug")!;
+      const config = c.get("config");
+      // Static collections have their own routes.
+      if (!config.onSchemaFetch || config.collections.some((col) => col.slug === slug)) return next();
+      const { siteId, errorResponse } = getAuthorizedSiteIdSafe(c);
+      if (errorResponse) return errorResponse;
+      if (!siteId) return next();
+
+      const requestConfig = mergeDynamicConfig(config, await config.onSchemaFetch(siteId));
+      const collection = findDynamicCollection(requestConfig, slug);
+      if (!collection || !supports(collection)) return next();
+      return work({ config: requestConfig, collection, siteId }, c);
+    };
+  const dynamicUpload = dynamicRoute((collection) => collection.upload);
+  const dynamicAuth = dynamicRoute((collection) => collection.auth);
+
+  /** The auth controller reads the request's config and project from the context, so both are set for it. */
+  const authController = (target: ResolvedCollection, c: Context<DyrectedContext>) => {
+    c.set("config", target.config);
+    c.set("siteId", target.siteId);
+    return new AuthController(target.collection);
+  };
+
+  // Account routes. First-user setup stays closed: on a host like this, the signed-in owner is the first user.
+  app.post(
+    "/api/collections/:slug/invite",
+    dynamicAuth((target, c) => authController(target, c).invite(c)),
+  );
+  app.post(
+    "/api/collections/:slug/accept-invite",
+    dynamicAuth((target, c) => authController(target, c).acceptInvite(c)),
+  );
+  app.get(
+    "/api/collections/:slug/tokens/verify",
+    dynamicAuth((target, c) => authController(target, c).verifyToken(c)),
+  );
+  app.post(
+    "/api/collections/:slug/:id/change-password",
+    dynamicAuth((target, c) => {
+      c.set("config", target.config);
+      return new CollectionController(target.collection).changePassword(c);
+    }),
+  );
 
   const folders = (target: ResolvedCollection) => new MediaFolderController(target.collection.slug, target);
   const media = (target: ResolvedCollection) => new MediaController(target.collection.slug, target);

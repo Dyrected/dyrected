@@ -372,12 +372,40 @@ export class CollectionService {
     const stored = await this.storeFile(args.file, scope, existing.focalPoint as { x: number; y: number } | undefined);
     let doc: BaseDocument;
     try {
-      doc = await db.update({ collection: this.collection.slug, id: args.id, data: { ...stored.data, updatedAt: new Date().toISOString() } });
+      let data: Record<string, unknown> = {
+        ...stored.data,
+        updatedAt: new Date().toISOString(),
+        updatedBy: scope.user?.sub ?? null,
+      };
+      this.assertSameTenant(data, existing, scope);
+      data = await this.fieldBeforeChange(data, existing, scope);
+      data = await runHooksWithConfig(
+        config,
+        hookSet("collection", this.collection, "beforeChange"),
+        {
+          data,
+          doc: existing,
+          req: scope.hookReq ?? scope.req,
+          user: scope.user,
+          operation: "update",
+          db: createReadonlyDb(db),
+        },
+        { surface: "collection.beforeChange", path: `collection:${this.collection.slug}.hooks.beforeChange` },
+      );
+      assertImmutableFieldsUnchanged(this.collection.fields, data, existing);
+      doc = await this.persistInTransaction(db, this.buildBeforeCommit("update", scope, existing), (writer) =>
+        writer.update({ collection: this.collection.slug, id: args.id, data }),
+      );
     } catch (error) {
       await this.removeStored(stored.filenames, stored.mimeType, config);
       throw error;
     }
     if (existing.filename && existing.filename !== stored.data.filename) await this.deleteFiles(existing, config);
+
+    this.audit("update", args.id, existing, doc, scope);
+    await this.afterChange({ doc, previousDoc: existing, operation: "update" }, scope);
+    this.index("update", doc, scope);
+
     return this.presentWritten(doc, scope);
   }
 

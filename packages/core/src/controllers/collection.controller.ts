@@ -780,7 +780,7 @@ export class CollectionController {
     if (!id) return c.json({ message: "Missing ID" }, 400);
 
     const user = c.get("user");
-    if (!user) return c.json({ message: "Authentication required" }, 401);
+    if (!user || (user as { purpose?: string }).purpose) return c.json({ message: "Authentication required" }, 401);
 
     const body = await c.req.json().catch(() => null);
     const { oldPassword, newPassword, confirmPassword } = body ?? {};

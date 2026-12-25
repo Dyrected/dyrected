@@ -184,6 +184,36 @@ export class AuthController {
     return data;
   }
 
+  /**
+   * The details an invitee may add while accepting. Whoever sent the invite decided the account's access, so roles,
+   * status, anything already filled in and server-managed keys are left alone, and field write access applies.
+   */
+  private async inviteeFields(
+    c: Context<DyrectedContext>,
+    body: Record<string, unknown>,
+    existingUser: Record<string, unknown> | undefined,
+  ): Promise<Record<string, unknown>> {
+    const requested = { ...body };
+    for (const key of ["token", ...INVITE_PROTECTED_KEYS, "role", "roles", "status"]) delete requested[key];
+    for (const [key, value] of Object.entries(existingUser ?? {})) {
+      if (value !== undefined && value !== null && value !== "") delete requested[key];
+    }
+
+    return applyFieldWriteAccess(
+      {
+        config: c.get("config"),
+        fields: this.collection.fields,
+        user: existingUser as any,
+        req: toHookRequestContext(c.req),
+        doc: existingUser,
+        data: requested,
+        id: existingUser ? String(existingUser.id) : undefined,
+        operation: existingUser ? "update" : "create",
+      },
+      requested,
+    );
+  }
+
   private clearLockoutState(c: Context<DyrectedContext>, userId: string) {
     const db = c.get("config").db;
     if (!db) return Promise.resolve(null);
@@ -861,7 +891,8 @@ export class AuthController {
     if (!db) return c.json({ message: "Database not configured" }, 500);
 
     const requestUser = c.get("user") as any;
-    if (!requestUser) {
+    // An invite or reset link resolves to a "user" too, but is not a signed-in one.
+    if (!requestUser || requestUser.purpose) {
       return c.json({ error: true, message: "Authentication required." }, 401);
     }
 
@@ -1134,7 +1165,7 @@ export class AuthController {
       );
     }
 
-    const { token: _t, password: _p, ...extraFields } = body;
+    const extraFields = await this.inviteeFields(c, body, existingUser);
     const hashedPassword = await hashPassword(body.password);
     const user = existingUser
       ? await db.update({
