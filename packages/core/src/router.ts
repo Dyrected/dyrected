@@ -1341,23 +1341,49 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     return c.json({ badges });
   });
 
+  // Folder and file replacement routes for dynamic upload collections. Registered before the catch-all,
+  // which would otherwise read "folders" as a document ID, and does not match the deeper file path.
+  const dynamicUpload =
+    (work: (target: ResolvedCollection, c: Context<DyrectedContext>) => Promise<Response>, fixedSlug?: string) =>
+    async (c: Context<DyrectedContext>, next: Next) => {
+      const slug = fixedSlug ?? c.req.param("slug")!;
+      const config = c.get("config");
+      // Static upload collections have their own routes, registered above.
+      if (!config.onSchemaFetch || config.collections.some((col) => col.slug === slug)) return next();
+      const { siteId, errorResponse } = getAuthorizedSiteIdSafe(c);
+      if (errorResponse) return errorResponse;
+      if (!siteId) return next();
+
+      const requestConfig = mergeDynamicConfig(config, await config.onSchemaFetch(siteId));
+      const collection = findDynamicCollection(requestConfig, slug);
+      if (!collection?.upload) return next();
+      return work({ config: requestConfig, collection, siteId }, c);
+    };
+
+  const folders = (target: ResolvedCollection) => new MediaFolderController(target.collection.slug, target);
+  const media = (target: ResolvedCollection) => new MediaController(target.collection.slug, target);
+
   // Global Media Fallback (Proxies to the 'media' collection)
-  app.get("/api/media/folders", async (c) => {
-    const folderController = new MediaFolderController("media");
-    return folderController.list(c);
-  });
-  app.post("/api/media/folders", async (c) => {
-    const folderController = new MediaFolderController("media");
-    return folderController.create(c);
-  });
-  app.patch("/api/media/folders/:id", async (c) => {
-    const folderController = new MediaFolderController("media");
-    return folderController.update(c);
-  });
-  app.delete("/api/media/folders/:id", async (c) => {
-    const folderController = new MediaFolderController("media");
-    return folderController.delete(c);
-  });
+  app.get(
+    "/api/media/folders",
+    dynamicUpload((target, c) => folders(target).list(c), "media"),
+    (c) => new MediaFolderController("media").list(c),
+  );
+  app.post(
+    "/api/media/folders",
+    dynamicUpload((target, c) => folders(target).create(c), "media"),
+    (c) => new MediaFolderController("media").create(c),
+  );
+  app.patch(
+    "/api/media/folders/:id",
+    dynamicUpload((target, c) => folders(target).update(c), "media"),
+    (c) => new MediaFolderController("media").update(c),
+  );
+  app.delete(
+    "/api/media/folders/:id",
+    dynamicUpload((target, c) => folders(target).delete(c), "media"),
+    (c) => new MediaFolderController("media").delete(c),
+  );
 
   app.get("/api/media/:filename{.+$}", async (c) => {
     const mediaController = new MediaController("media");
@@ -1892,28 +1918,6 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     if (!collection) return c.json({ message: `Collection "${slug}" not found` }, 404);
     return new CollectionController(collection).purgeTrashEntry(c);
   });
-
-  // Folder and file replacement routes for dynamic upload collections. Registered before the catch-all,
-  // which would otherwise read "folders" as a document ID, and does not match the deeper file path.
-  const dynamicUpload =
-    (work: (target: ResolvedCollection, c: Context<DyrectedContext>) => Promise<Response>) =>
-    async (c: Context<DyrectedContext>, next: Next) => {
-      const slug = c.req.param("slug")!;
-      const config = c.get("config");
-      // Static upload collections have their own routes, registered above.
-      if (!config.onSchemaFetch || config.collections.some((col) => col.slug === slug)) return next();
-      const { siteId, errorResponse } = getAuthorizedSiteIdSafe(c);
-      if (errorResponse) return errorResponse;
-      if (!siteId) return next();
-
-      const requestConfig = mergeDynamicConfig(config, await config.onSchemaFetch(siteId));
-      const collection = findDynamicCollection(requestConfig, slug);
-      if (!collection?.upload) return next();
-      return work({ config: requestConfig, collection }, c);
-    };
-
-  const folders = (target: ResolvedCollection) => new MediaFolderController(target.collection.slug, target);
-  const media = (target: ResolvedCollection) => new MediaController(target.collection.slug, target);
 
   app.get(
     "/api/collections/:slug/folders",

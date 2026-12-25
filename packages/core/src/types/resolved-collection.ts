@@ -4,4 +4,6 @@ import type { CollectionConfig, DyrectedConfig } from "./index.js";
 export interface ResolvedCollection {
   config: DyrectedConfig;
   collection: CollectionConfig;
+  /** The project the request was authorised for. */
+  siteId: string;
 }

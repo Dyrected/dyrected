@@ -10,8 +10,10 @@ describe("media routes on dynamic collections", () => {
     const db = new InMemoryAdapter();
     const stored: string[] = [];
     const removed: string[] = [];
+    const prefixes: (string | undefined)[] = [];
     const storage = {
-      upload: async ({ filename, mimeType, buffer }: { filename: string; mimeType: string; buffer: Uint8Array }) => {
+      upload: async ({ filename, mimeType, buffer, prefix }: { filename: string; mimeType: string; buffer: Uint8Array; prefix?: string }) => {
+        prefixes.push(prefix);
         stored.push(filename);
         return { filename, url: `/files/${filename}`, mimeType, filesize: buffer.byteLength };
       },
@@ -26,18 +28,19 @@ describe("media routes on dynamic collections", () => {
         onSchemaFetch: async () => ({ collections, globals: [] }),
       }),
     );
-    const request = (path: string, method = "GET", body?: unknown) =>
-      app.request(`http://localhost/api/collections/${path}`, {
+    const send = (path: string, method = "GET", body?: unknown) =>
+      app.request(`http://localhost${path}`, {
         method,
         headers: { "X-Site-Id": "site-1", "Content-Type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
+    const request = (path: string, method?: string, body?: unknown) => send(`/api/collections/${path}`, method, body);
     const sendFile = (path: string, name: string, method = "POST") => {
       const body = new FormData();
       body.append("file", new File(["content"], name, { type: "text/plain" }));
       return app.request(`http://localhost/api/collections/${path}`, { method, headers: { "X-Site-Id": "site-1" }, body });
     };
-    return { request, sendFile, stored, removed };
+    return { send, request, sendFile, stored, removed, prefixes };
   }
 
   const uploads = (slug: string, access?: CollectionConfig["access"]): CollectionConfig => ({
@@ -119,4 +122,34 @@ describe("media routes on dynamic collections", () => {
     expect(replaced.status).toBe(403);
     expect(stored).toHaveLength(1);
   });
+
+  it("does not let one collection's routes change another's folders", async () => {
+    const { request } = await createApp([uploads("media"), uploads("documents")]);
+    const folder = (await (await request("media/folders", "POST", { name: "Photos" })).json()) as { id: string };
+    const own = (await (await request("documents/folders", "POST", { name: "Docs" })).json()) as { id: string };
+
+    expect((await request(`documents/folders/${folder.id}`, "PATCH", { name: "Taken" })).status).toBe(404);
+    expect((await request(`documents/folders/${folder.id}`, "DELETE")).status).toBe(404);
+    expect((await request("documents/folders", "POST", { name: "Child", parentId: folder.id })).status).toBe(404);
+    expect((await request(`documents/folders/${own.id}`, "PATCH", { parentId: folder.id })).status).toBe(404);
+    expect(((await (await request("media/folders")).json()) as any).docs).toMatchObject([{ name: "Photos" }]);
+  });
+
+  it("applies the same access rules on the /api/media shorthand", async () => {
+    const { send } = await createApp([uploads("media", { read: "false", create: "false" })]);
+
+    expect((await send("/api/media/folders")).status).toBe(403);
+    expect((await send("/api/media/folders", "POST", { name: "Private" })).status).toBe(403);
+  });
+
+  it("stores a replacement under the same project as the upload", async () => {
+    const { sendFile, prefixes } = await createApp([uploads("media")]);
+    const uploaded = (await (await sendFile("media/media", "first.txt")).json()) as { id: string };
+
+    await sendFile(`media/media/${uploaded.id}/file`, "second.txt");
+
+    expect(prefixes).toHaveLength(2);
+    expect(prefixes[1]).toBe(prefixes[0]);
+  });
 });
+

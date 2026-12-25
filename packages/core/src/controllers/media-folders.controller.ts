@@ -26,7 +26,7 @@ export class MediaFolderController {
     // Folders belong to the upload collection, but the collection only has to exist for its access rules.
     const collection = this.resolved?.collection ??
       config.collections.find((col) => col.slug === this.collection) ?? { slug: this.collection, fields: [] };
-    const scope: RequestScope = { config, user: c.get("user"), req: toHookRequestContext(c.req), hookReq: c.req, projectId: c.get("siteId") };
+    const scope: RequestScope = { config, user: c.get("user"), req: toHookRequestContext(c.req), hookReq: c.req, projectId: this.resolved?.siteId ?? c.get("siteId") };
     try {
       return c.json((await work(new CollectionService(collection as CollectionConfig), scope)) as any, status);
     } catch (error) {

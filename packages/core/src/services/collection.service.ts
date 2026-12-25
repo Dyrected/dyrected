@@ -488,8 +488,8 @@ export class CollectionService {
     const slug = folderSlug(name);
     let path = `/${slug}`;
     if (args.parentId) {
-      const parent = await db.findOne({ collection: MEDIA_FOLDERS, id: args.parentId }).catch(() => null);
-      if (parent?.path) path = `${parent.path}/${slug}`;
+      const parent = await this.requireFolder(db, args.parentId);
+      if (parent.path) path = `${parent.path}/${slug}`;
     }
     const now = new Date().toISOString();
     return db.create({
@@ -502,7 +502,8 @@ export class CollectionService {
   async updateFolder(args: { id: string; name?: string; color?: string | null; parentId?: string | null }, scope: RequestScope): Promise<any> {
     const db = this.requireDb(scope.config);
     await this.assertFolderAccess("update", scope);
-    if (!(await db.findOne({ collection: MEDIA_FOLDERS, id: args.id }))) throw new ServiceError(404, { message: "Folder not found" });
+    await this.requireFolder(db, args.id);
+    if (args.parentId) await this.requireFolder(db, args.parentId);
 
     const data: Record<string, unknown> = { updatedAt: new Date().toISOString() };
     if (args.name !== undefined) {
@@ -520,8 +521,15 @@ export class CollectionService {
   async deleteFolder(id: string, scope: RequestScope): Promise<void> {
     const db = this.requireDb(scope.config);
     await this.assertFolderAccess("delete", scope);
-    if (!(await db.findOne({ collection: MEDIA_FOLDERS, id }))) throw new ServiceError(404, { message: "Folder not found" });
+    await this.requireFolder(db, id);
     await db.delete({ collection: MEDIA_FOLDERS, id });
+  }
+
+  /** A folder of this collection. Another collection's folder is not found, so its access rules cannot be sidestepped. */
+  private async requireFolder(db: ReturnType<CollectionService["requireDb"]>, id: string) {
+    const folder = await db.findOne({ collection: MEDIA_FOLDERS, id }).catch(() => null);
+    if (folder?.collection !== this.collection.slug) throw new ServiceError(404, { message: "Folder not found" });
+    return folder;
   }
 
   private async assertFolderAccess(action: "read" | "create" | "update" | "delete", scope: RequestScope) {

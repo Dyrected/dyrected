@@ -46,7 +46,7 @@ export class MediaController {
       user: c.get("user"),
       req: toHookRequestContext(c.req),
       hookReq: c.req,
-      projectId: c.get("siteId"),
+      projectId: this.resolved?.siteId ?? c.get("siteId"),
       workspaceId: c.get("workspaceId"),
     };
   }
