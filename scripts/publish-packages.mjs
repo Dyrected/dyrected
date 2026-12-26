@@ -75,6 +75,8 @@ async function isAlreadyPublished(pkgName, version) {
   return false;
 }
 
+let publishedSomething = false;
+
 for (const dir of packageDirs) {
   const pkgJsonPath = path.join(dir, 'package.json');
   if (!fs.existsSync(pkgJsonPath)) continue;
@@ -104,14 +106,22 @@ for (const dir of packageDirs) {
       stdio: 'inherit',
       env: { ...process.env }
     });
+    publishedSomething = true;
   } catch (error) {
     // stdio is inherited, so the npm error text is not captured. Ask the registry instead:
     // a 409/"previously published" failure means the version landed (e.g. a retry after a partial run).
     if (await isAlreadyPublished(pkg.name, pkg.version)) {
       console.log(`⏩ [publish] Skipping ${pkg.name}@${pkg.version} (already published on registry)`);
+      publishedSomething = true;
       continue;
     }
     console.error(`❌ Failed to publish ${pkg.name}`);
     throw error;
   }
+}
+
+// Tells the release workflow that there is a release for the agent skill to follow.
+// A workflow step's own output file reaches this script through the environment.
+if (publishedSomething && !isDryRun && process.env.GITHUB_OUTPUT) {
+  fs.appendFileSync(process.env.GITHUB_OUTPUT, 'packages_published=true\n');
 }

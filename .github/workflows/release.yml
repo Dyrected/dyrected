@@ -23,6 +23,8 @@ jobs:
     name: Official Release (main)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      packages_published: ${{ steps.changesets.outputs.packages_published }}
     permissions:
       contents: write
       pull-requests: write
@@ -52,10 +54,22 @@ jobs:
         id: changesets
         uses: changesets/action@v1
         with:
+          # Without this the action runs plain `changeset version`, which leaves
+          # CORE_VERSION, the skill's VERSION file and the changelog behind.
+          version: pnpm version:packages
           publish: pnpm release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
+
+  # Only after a release, so the skill never describes code people can't install.
+  # scripts/publish-packages.mjs sets the output when it has published something.
+  publish-skill:
+    needs: release
+    if: needs.release.outputs.packages_published == 'true'
+    uses: ./.github/workflows/sync-agent-skill.yml
+    secrets:
+      AGENT_SKILLS_REPO_TOKEN: ${{ secrets.AGENT_SKILLS_REPO_TOKEN }}
 
   # ==========================================
   # 2. Snapshot Release on Pull Requests
