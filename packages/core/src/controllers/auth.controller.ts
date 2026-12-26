@@ -1,4 +1,4 @@
-import { describeInviteFields } from "../utils/invite-fields.js";
+import { describeInviteFields, inviteReservedKeys, INVITE_PROTECTED_KEYS } from "../utils/invite-fields.js";
 import type { Context } from "hono";
 import { stripAuthSecrets } from "../utils/auth-secrets.js";
 import {
@@ -50,23 +50,6 @@ import { executeFieldBeforeChange } from "../utils/hooks.js";
 /** Keys an invite body may never set; they are managed by the server. */
 const isFilled = (value: unknown) =>
   value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && value.length === 0);
-
-const INVITE_PROTECTED_KEYS = [
-  "id",
-  "email",
-  "password",
-  "salt",
-  "hash",
-  "invitedAt",
-  "resetPasswordToken",
-  "resetPasswordExpires",
-  "loginAttempts",
-  "lockUntil",
-  "lockedUntil",
-] as const;
-
-/** Keys that place an account in a project or workspace. Only whoever manages access may set them. */
-const MEMBERSHIP_KEYS = ["allowedSites", "siteIds", "siteAccess", "siteId", "workspaceId"];
 
 /**
  * Handles auth endpoints for collections with `auth: true`.
@@ -218,7 +201,7 @@ export class AuthController {
 
   /** The `auth.inviteFields` this invitee still has to fill in. */
   private async openInviteFields(c: Context<DyrectedContext>, existingUser: Record<string, unknown>) {
-    const unfilled = describeInviteFields(this.collection).filter((field) => !isFilled(existingUser[field.name]));
+    const unfilled = describeInviteFields(this.collection, c.get("config").admin?.multiTenant).filter((field) => !isFilled(existingUser[field.name]));
     if (!unfilled.length) return [];
     const probe = Object.fromEntries(unfilled.map((field) => [field.name, ""]));
     const { allowed } = await this.writableByInvitee(c, probe, existingUser);
@@ -236,14 +219,7 @@ export class AuthController {
     existingUser: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     const tenant = c.get("config").admin?.multiTenant;
-    const reserved = new Set<string>([
-      ...INVITE_PROTECTED_KEYS,
-      ...MEMBERSHIP_KEYS,
-      "role",
-      "roles",
-      "status",
-      ...(tenant ? [tenant.tenantField, tenant.userTenantField ?? tenant.tenantField] : []),
-    ]);
+    const reserved = inviteReservedKeys(tenant);
     const requested: Record<string, unknown> = {};
     for (const { name } of flattenNamedFields(this.collection.fields)) {
       if (name in body && !reserved.has(name) && !isFilled(existingUser[name])) requested[name] = body[name];

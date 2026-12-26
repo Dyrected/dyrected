@@ -32,15 +32,29 @@ function storedFields(fields: Field[]): Field[] {
   return fields.flatMap((field) => (field.name ? [field] : storedFields((field as { fields?: Field[] }).fields ?? [])))
 }
 
+/**
+ * A web address with `suffix` on the end of its path, so the host, query and hash stay as they were. Empty when there
+ * is no path to add it to, or for links such as `mailto:`.
+ */
+function copyOfUrl(value: string, suffix: string): string {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value) && !/^https?:\/\//i.test(value)) return ""
+  const [, origin = "", path, rest] = value.match(/^(https?:\/\/[^/?#]*)?([^?#]*)(.*)$/i)!
+  const trimmed = path.replace(/\/+$/, "")
+  if (!trimmed || (!origin && !trimmed.startsWith("/"))) return ""
+  return `${origin}${trimmed}${suffix}${path.slice(trimmed.length)}${rest}`
+}
+
 /** The `attempt`th variation of a value: "Home (copy)", "home-copy-2", "ada+copy@example.com". */
 export function copyOf(value: string, type: string, attempt = 1): string {
   const count = attempt > 1 ? String(attempt) : ""
+  const suffix = `-copy${count && `-${count}`}`
+  if (type === "url") return copyOfUrl(value, suffix)
   if (type === "email" && value.includes("@")) {
     const [local, domain] = value.split("@")
     return `${local}+copy${count}@${domain}`
   }
   if (/\s/.test(value) || /^\p{Lu}/u.test(value)) return `${value} (copy${count && ` ${count}`})`
-  return `${value}-copy${count && `-${count}`}`
+  return `${value}${suffix}`
 }
 
 async function freeValue(
@@ -51,6 +65,7 @@ async function freeValue(
   if (!field.unique) return copyOf(value, field.type)
   for (let attempt = 1; attempt <= 50; attempt++) {
     const candidate = copyOf(value, field.type, attempt)
+    if (!candidate) return ""
     if (!(await isTaken(field.name!, candidate))) return candidate
   }
   throw new Error(`No free value for "${field.label || field.name}". Change the original's value and try again.`)
@@ -81,19 +96,34 @@ export async function planDuplicate({
     if (behaviour === "keep") continue
 
     const original = data[name]
-    delete data[name]
-    // With nothing to copy there is nothing to clash with, so only the title or a required value is worth asking for.
-    const isEmpty = original === undefined || original === null || original === ""
-    if (isEmpty && !field.required && name !== titleField) continue
-    const type = ASKABLE[field.type]
-    if (behaviour === "clear" || !type) continue
-
-    // A number has no obvious next value, so it is left for the person or the server to fill in.
-    const text = typeof original === "string" && original && type !== "number" ? original : ""
-    if (behaviour === "auto") {
-      if (text) data[name] = await freeValue(field, text, isTaken)
+    if (behaviour === "clear") {
+      delete data[name]
       continue
     }
+    // With nothing to copy there is nothing to clash with, so only the title or a required value is worth asking for.
+    const isEmpty = original === undefined || original === null || original === ""
+    if (isEmpty && !field.required && name !== titleField) {
+      delete data[name]
+      continue
+    }
+    const type = (field as { hasMany?: boolean }).hasMany ? undefined : ASKABLE[field.type]
+    // A value that can't be typed or written afresh, such as a date or a link picked from a list, is copied
+    // unless it has to be unique.
+    const isTypable = type && (typeof original !== "object" || original === null)
+    if (!isTypable && !field.unique) continue
+
+    // A number has no obvious next value, so it is left for the person or the server to fill in.
+    const text = typeof original === "string" && type !== "number" ? original : ""
+    if (behaviour === "auto") {
+      const generated = isTypable && text ? await freeValue(field, text, isTaken) : ""
+      if (generated) {
+        data[name] = generated
+        continue
+      }
+      if (!field.unique) continue
+    }
+    delete data[name]
+    if (!type) continue
     prompts.push({
       name,
       label: field.label || name,

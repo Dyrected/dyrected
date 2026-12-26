@@ -7,6 +7,8 @@ export function inviteData(fields: InviteField[], values: InviteValues): Record<
   return Object.fromEntries(
     fields.flatMap((field) => {
       const value = values[field.name]
+      // Unticked is an answer, so a yes/no field is always sent.
+      if (field.type === "boolean") return [[field.name, value === true]]
       if (value === undefined || value === "") return []
       if (field.type === "number") return [[field.name, Number(value)]]
       const option = field.options?.find((candidate) => String(candidate.value) === value)

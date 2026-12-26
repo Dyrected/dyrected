@@ -53,7 +53,7 @@ Seed it as an object: `{ type: "custom", url: "https://…", label: "Order now" 
 
 ## Duplicating
 
-The admin's **Duplicate** asks for the title and any `unique` value. Set `admin.onDuplicate` on a field to `"auto"` (Dyrected writes one, e.g. `home-copy`), `"clear"`, `"keep"` or `"ask"`. Don't add a custom action or hook for this.
+The admin's **Duplicate** asks for the title and any `unique` value. Set `admin.onDuplicate` on a field to `"auto"` (Dyrected writes one, e.g. `home-copy`), `"clear"`, `"keep"` or `"ask"`. Don't add a custom action or hook for this. Only text, textarea, email, URL and number fields can be asked for; `dyrected doctor` flags settings that can't work.
 
 ## Every field
 

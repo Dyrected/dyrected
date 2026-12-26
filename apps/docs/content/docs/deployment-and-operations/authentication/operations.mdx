@@ -363,7 +363,9 @@ export const Users = defineCollection({
 
 The admin's invitation screen now shows **Your name** and **Job title (optional)** above the password. Accepting without a name returns `400` with `code: "FIELD_REQUIRED"`.
 
-A field isn't asked for when the invite already filled it in, or when the invitee has no write access to it. You can list text, textarea, email, url, number, boolean, date, select and radio fields. A name that doesn't exist, another field type, or `role`, `roles`, `status` or `password` stops the server at startup with a message naming the collection and field.
+A field isn't asked for when the invite already filled it in, or when the invitee has no write access to it. You can list text, textarea, email, url, number, boolean, date, select and radio fields. `select` and `radio` fields need a fixed `options` array, and `hasMany` fields aren't supported. A required yes/no field accepts either answer.
+
+The server stops at startup, naming the collection and field, if a name doesn't exist, has another field type, or is one an invitee can't set: `role`, `roles`, `status`, `password`, or a project, workspace or tenant field.
 
 Building your own page? The [token check](#validating-tokens-on-frontend-mount) returns the same list as `inviteFields`, so you can render your inputs from it and pass the values to `acceptInvite`.
 

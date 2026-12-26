@@ -1078,6 +1078,7 @@ export * from "./runtime/index.js";
 export * from "./utils/config.js";
 export * from "./plugins/index.js";
 export { findInviteFieldProblems } from "./utils/invite-fields.js";
+export { findDuplicateSettingProblems } from "./utils/duplicate-settings.js";
 export type { ServerCallOptions, ServerClient, ServerCollection, ServerGlobal } from "./server-client.js";
 export { CORE_VERSION } from "./version.js";
 export * from "./utils/admin-auth.js";

@@ -299,7 +299,7 @@ export function normalizeConfig(rawConfig: DyrectedConfig): DyrectedConfig {
   const needsTasks = (config.tasks?.length ?? 0) > 0;
   const needsAuthSessions = collections.some((col) => !!col.auth);
   for (const col of collections) assertValidKeyedSeed(col);
-  const inviteFieldProblems = findInviteFieldProblems(collections);
+  const inviteFieldProblems = findInviteFieldProblems(collections, config.admin?.multiTenant);
   if (inviteFieldProblems.length) throw new Error(inviteFieldProblems.join("\n"));
   const needsSeedLedger = collections.some((col) => col.initialDataKey);
   const needsTrash =

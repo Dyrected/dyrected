@@ -88,12 +88,14 @@ Here the editor is asked for a title, the web address is written for them, and t
 
 | Value | What happens to the field |
 | --- | --- |
-| `"ask"` | The editor types a value. This is the default for the title field and for unique fields. |
-| `"auto"` | Dyrected writes a value, skipping any that are taken. Works for text, textarea, email and URL fields; other types start empty. |
+| `"ask"` | The editor types a value. This is the default for the title field and for unique fields. Works for text, textarea, email, URL and number fields. |
+| `"auto"` | Dyrected writes a value, skipping any that are taken. Works for text, textarea, email and URL fields. A web address gets `-copy` on its path, so the editor is asked for one with no path. |
 | `"clear"` | The copy starts without a value. |
 | `"keep"` | The value is copied. This is the default for every other field. |
 
-The setting applies to top-level fields, including fields inside a `row`.
+A field of another type, such as a date or a relationship, is copied unless it is unique. A unique one starts empty.
+
+The setting applies to top-level fields, including fields inside a `row`. `npx dyrected doctor` warns you about a setting that can't work.
 
 ## Acting on many rows at once
 

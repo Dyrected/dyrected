@@ -70,8 +70,25 @@ describe("auth.inviteFields", () => {
 
     expect(problems).toEqual([
       'users: auth.inviteFields names "nickname", which is not a field of this collection.',
-      'users: auth.inviteFields names "roles", which only the person sending the invite may set.',
+      'users: auth.inviteFields names "roles", which an invitee can never set. Remove it from the list.',
       'users: auth.inviteFields names "avatar", a relationship field. Use a text, textarea, email, url, number, boolean, date, select or radio field.',
     ]);
   });
 });
+
+describe("findInviteFieldProblems", () => {
+  const collection = (field: Record<string, unknown>) =>
+    ({ slug: "users", auth: { inviteFields: [field.name] }, fields: [field] }) as any;
+
+  it("refuses fields the invitation screen could never save or show", () => {
+    expect(findInviteFieldProblems([collection({ name: "workspaceId", type: "text" })])[0]).toContain("can never set");
+    expect(
+      findInviteFieldProblems([collection({ name: "org", type: "text" })], { tenantField: "org" } as any)[0],
+    ).toContain("can never set");
+    expect(findInviteFieldProblems([collection({ name: "team", type: "radio", options: () => [] })])[0]).toContain("runtime");
+    expect(
+      findInviteFieldProblems([collection({ name: "teams", type: "select", options: ["a"], hasMany: true })])[0],
+    ).toContain("hasMany");
+  });
+});
+

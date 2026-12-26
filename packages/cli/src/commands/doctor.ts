@@ -3,7 +3,7 @@ import chalk from "chalk";
 import fs from "fs-extra";
 import path from "path";
 import { createJiti } from "jiti";
-import { applyPlugins, findInviteFieldProblems, findOrphanedPluginData, type OrphanedPluginData, type PluginState } from "@dyrected/core";
+import { applyPlugins, findDuplicateSettingProblems, findInviteFieldProblems, findOrphanedPluginData, type OrphanedPluginData, type PluginState } from "@dyrected/core";
 import { resolveAppSrcDir } from "../utils/detect.js";
 import { loadCommandEnv } from "../utils/env.js";
 
@@ -156,9 +156,13 @@ Examples:
       const endpointReport = describeEndpoints(config);
       for (const line of endpointReport.lines) console.log(line);
       if (endpointReport.warnings) hasWarnings = true;
-      for (const problem of findInviteFieldProblems(config.collections ?? [])) {
+      for (const problem of findInviteFieldProblems(config.collections ?? [], config.admin?.multiTenant)) {
         console.log(chalk.red(`✖ [auth] ${problem}`));
         hasErrors = true;
+      }
+      for (const problem of findDuplicateSettingProblems(config.collections ?? [])) {
+        console.log(chalk.yellow(`⚠ [duplicate] ${problem}`));
+        hasWarnings = true;
       }
       if (config.db) {
         try {
