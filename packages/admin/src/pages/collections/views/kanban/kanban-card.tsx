@@ -5,6 +5,7 @@ import { CSS } from "@dnd-kit/utilities"
 
 import { Card, CardContent } from "../../../../components/ui/card"
 import { RenderCell } from "../../../../components/ui/render-cell"
+import { needsCardLabel } from "../card-labels"
 import { RowActionsCell } from "../row-actions-cell"
 import { SkeletonActionRow, SkeletonText } from "../view-skeletons"
 import type { SerializedAction, SerializedView } from "../types"
@@ -77,7 +78,7 @@ export function KanbanCard({ slug, doc, schema, client, schemas, view, rowAction
               const field = fieldsByName.get(fieldName)
               if (!field || doc[fieldName] === undefined || doc[fieldName] === null) return null
               const isTitle = fieldName === titleField
-              const showLabel = !!showLabels?.includes(fieldName) && !isTitle
+              const showLabel = !isTitle && (!!showLabels?.includes(fieldName) || needsCardLabel(field))
               return (
                 <div key={fieldName} className={isTitle ? "dy-text-base !dy-font-bold dy-tracking-tight" : "dy-text-xs"}>
                   {isTitle ? (

@@ -17,6 +17,20 @@ import type {
  * than throwing, because these run inside list-cell rendering.
  */
 
+/** Times in the admin use a 12-hour clock, whatever the browser's locale prefers. */
+export const TWELVE_HOUR = { hourCycle: "h12" } as const
+
+// Spelled out because `timeStyle` pads the hour in some locales: "08:05 pm".
+const DATE_TIME = { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", ...TWELVE_HOUR } as const
+
+/** A date and time for people to read, such as "Dec 26, 2026, 8:05 PM". `null` if unparseable. */
+export function formatDateTime(value: unknown): string | null {
+  const date = new Date(String(value ?? ""))
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleString(undefined, DATE_TIME)
+}
+
 type NumberFormatObject = Exclude<NumberFormat, string>
 type DateFormatObject = Exclude<DateFormat, string>
 
@@ -86,7 +100,8 @@ function formatBytes(bytes: number, binary: boolean, maximumFractionDigits: numb
 export function formatNumber(value: unknown, format: NumberFormat | undefined): string {
   const resolved = resolveNumberFormat(format)
   const num = toNumber(value)
-  if (!resolved || num === null) return value == null ? "" : String(value)
+  if (num === null) return value == null ? "" : String(value)
+  if (!resolved) return new Intl.NumberFormat(undefined, { maximumFractionDigits: 20 }).format(num)
 
   try {
     switch (resolved.type) {
@@ -187,15 +202,17 @@ export function formatDate(
       case "time":
         return date.toLocaleTimeString(
           resolved?.locale,
-          resolved?.type === "time" ? { timeStyle: resolved.timeStyle ?? "short" } : { timeStyle: "short" },
+          { timeStyle: (resolved?.type === "time" && resolved.timeStyle) || "short", ...TWELVE_HOUR },
         )
-      case "datetime":
+      case "datetime": {
+        const styles = resolved?.type === "datetime" ? resolved : undefined
         return date.toLocaleString(
           resolved?.locale,
-          resolved?.type === "datetime"
-            ? { dateStyle: resolved.dateStyle ?? "medium", timeStyle: resolved.timeStyle ?? "short" }
-            : { dateStyle: "medium", timeStyle: "short" },
+          styles?.dateStyle || styles?.timeStyle
+            ? { dateStyle: styles.dateStyle ?? "medium", timeStyle: styles.timeStyle ?? "short", ...TWELVE_HOUR }
+            : DATE_TIME,
         )
+      }
       case "date":
       default:
         return date.toLocaleDateString(
@@ -204,7 +221,7 @@ export function formatDate(
         )
     }
   } catch {
-    return date.toLocaleString()
+    return date.toLocaleString(undefined, TWELVE_HOUR)
   }
 }
 

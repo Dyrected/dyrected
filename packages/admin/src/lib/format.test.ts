@@ -96,6 +96,9 @@ describe("formatDate", () => {
   it("parses a bare time value", () => {
     expect(formatDate("14:30", { type: "time", timeStyle: "short", locale: "en-US" }, "time")).toBe("2:30 PM")
   })
+  it("does not pad the hour of a date and time", () => {
+    expect(formatDate("2026-12-26T20:05:00", { type: "datetime", locale: "en-GB" }, "datetime")).toBe("26 Dec 2026, 8:05 pm")
+  })
   it("returns an empty string for nullish values", () => {
     expect(formatDate(null, "date", "date")).toBe("")
   })
@@ -196,5 +199,16 @@ describe("displayToneClass", () => {
   it("returns tone classes and falls back to neutral", () => {
     expect(displayToneClass("success")).toContain("emerald")
     expect(displayToneClass(undefined)).toBe(displayToneClass("neutral"))
+  })
+})
+
+describe("formatNumber without a format", () => {
+  it("groups thousands and keeps decimals", () => {
+    expect(formatNumber(9000, undefined)).toBe(new Intl.NumberFormat().format(9000))
+    expect(formatNumber(0.125, undefined)).toBe(new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(0.125))
+  })
+
+  it("leaves a plain number as stored", () => {
+    expect(formatNumber(2026, "plain")).toBe("2026")
   })
 })

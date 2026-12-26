@@ -96,7 +96,7 @@ export function DatePicker({
   const helperText = date ? formatDate(date.toISOString(), valueFormat, fieldType) : null
 
   return (
-    <div className="dy-flex dy-flex-col dy-gap-2">
+    <div className="dy-flex dy-flex-col dy-gap-2 sm:dy-max-w-xs">
       {label && (
         <span className="dy-text-sm dy-font-medium dy-leading-none">
           {label}
@@ -233,7 +233,7 @@ export function DateRangePicker({ id, value, onChange, label, disabled }: DateRa
   }, [range])
 
   return (
-    <div className="dy-flex dy-flex-col dy-gap-2">
+    <div className="dy-flex dy-flex-col dy-gap-2 sm:dy-max-w-xs">
       {label && (
         <span className="dy-text-sm dy-font-medium dy-leading-none">
           {label}

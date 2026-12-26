@@ -380,7 +380,7 @@ export function CsvImporter({ slug, schema, onClose }: CsvImporterProps) {
         <div className="dy-space-y-4">
           <div
             className={cn(
-              "dy-text-center dy-py-10 dy-border-2 dy-border-dashed dy-rounded-xl dy-transition-colors",
+              "dy-text-center dy-py-10 dy-border-2 dy-border-dashed dy-rounded-xl dy-transition-colors focus-within:dy-ring-2 focus-within:dy-ring-primary",
               isDragging
                 ? "dy-border-primary dy-bg-primary/5"
                 : "dy-border-border hover:dy-bg-muted/30"
@@ -395,10 +395,11 @@ export function CsvImporter({ slug, schema, onClose }: CsvImporterProps) {
                 <p className="dy-text-sm dy-font-semibold">Click to upload or drag & drop</p>
                 <p className="dy-text-xs dy-text-muted-foreground">CSV files only</p>
               </div>
+              {/* Hidden from sight only, so it can still be reached with Tab. */}
               <input
                 type="file"
                 accept=".csv"
-                className="dy-hidden"
+                className="dy-sr-only"
                 onChange={handleFileChange}
               />
             </label>

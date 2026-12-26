@@ -203,14 +203,18 @@ function renderNumberInput(
     field.onChange(next)
   }
 
+  // Buttons only help inside a known range; a price or a quantity with no
+  // limit is quicker to type.
+  const hasStepper = min !== undefined && max !== undefined
+
   return (
-    <div className="dy-flex dy-items-stretch dy-gap-2">
-      <StepperButton
+    <div className="dy-flex dy-items-stretch dy-gap-2 sm:dy-max-w-xs">
+      {hasStepper && <StepperButton
         ariaLabel={`Decrease ${schema.label || schema.name}`}
         icon={<Minus className="dy-h-4 dy-w-4" />}
         disabled={disabled || isStepLimitReached(field.value, min, step, -1)}
         onClick={() => adjustValue(-1)}
-      />
+      />}
       <div className="dy-relative dy-flex-1">
         {adornment?.prefix && (
           <span className="dy-pointer-events-none dy-absolute dy-left-4 dy-top-1/2 dy-z-10 dy--translate-y-1/2 dy-text-sm dy-font-medium dy-text-muted-foreground">
@@ -234,12 +238,12 @@ function renderNumberInput(
           </span>
         )}
       </div>
-      <StepperButton
+      {hasStepper && <StepperButton
         ariaLabel={`Increase ${schema.label || schema.name}`}
         icon={<Plus className="dy-h-4 dy-w-4" />}
         disabled={disabled || isStepLimitReached(field.value, max, step, 1)}
         onClick={() => adjustValue(1)}
-      />
+      />}
     </div>
   )
 }

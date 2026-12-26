@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { FileDown, Loader2, MoreHorizontal } from "lucide-react"
+import { MoreHorizontal } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "../../../components/ui/button"
@@ -15,13 +15,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../../components/ui/dropdown-menu"
 import { CsvImporter } from "../../../components/ui/csv-importer"
 import { buildCsv, csvColumnsForSchema, downloadCsv, fetchAllDocs } from "../../../lib/csv"
-import { useDyrected } from "../../../providers/dyrected-context"
+import { cn } from "../../../lib/utils"
 
 export interface ViewFindArgs {
   where?: Record<string, unknown>
@@ -46,7 +44,7 @@ interface ExportHandlers {
   exportDocs: (docs: Record<string, any>[], filenameSuffix?: string) => void
 }
 
-/** Shared export implementations used by the desktop menu and mobile sheet. */
+/** CSV export of everything that matches, or of the documents already loaded. */
 export function createExportHandlers(args: {
   client: any
   slug: string
@@ -75,75 +73,6 @@ export function createExportHandlers(args: {
   return { exportAll, exportDocs }
 }
 
-export interface ExportMenuItem {
-  key: string
-  label: string
-  onSelect: () => void
-}
-
-/**
- * CSV export dropdown for any layout: everything (all pages) plus the current
- * result set when the caller can supply one.
- */
-export function ExportMenu({
-  slug,
-  schema,
-  findArgs,
-  currentDocs,
-}: {
-  slug: string
-  schema: unknown
-  findArgs?: ViewFindArgs
-  currentDocs?: Record<string, any>[]
-}) {
-  const { client } = useDyrected()
-  const [isExporting, setIsExporting] = React.useState(false)
-  const handlers = createExportHandlers({ client, slug, schema, findArgs })
-
-  const items: ExportMenuItem[] = [
-    {
-      key: "all",
-      label: "All records",
-      onSelect: () => {
-        setIsExporting(true)
-        void handlers.exportAll().finally(() => setIsExporting(false))
-      },
-    },
-  ]
-  if (currentDocs?.length) {
-    items.push({
-      key: "current",
-      label: `Current results (${currentDocs.length})`,
-      onSelect: () => handlers.exportDocs(currentDocs),
-    })
-  }
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="dy-h-8 dy-gap-1.5 dy-px-3 dy-text-xs" disabled={isExporting}>
-          {isExporting ? (
-            <Loader2 className="dy-h-3.5 dy-w-3.5 dy-animate-spin" />
-          ) : (
-            <FileDown className="dy-h-3.5 dy-w-3.5" />
-          )}
-          <span className="dy-hidden sm:dy-inline">Export</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="dy-w-52">
-        <DropdownMenuLabel>Export to CSV</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {items.map((item) => (
-          <DropdownMenuItem key={item.key} onClick={item.onSelect}>
-            <FileDown />
-            {item.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
 interface ImportCsvDialogProps {
   slug: string
   schema: any
@@ -153,7 +82,7 @@ interface ImportCsvDialogProps {
 
 /**
  * Controlled CSV import flow. The caller owns the trigger button so the same
- * dialog can be opened from both the desktop toolbar and the mobile menu.
+ * dialog can be opened from the header menu.
  */
 export function ImportCsvDialog({ slug, schema, open, onOpenChange }: ImportCsvDialogProps) {
   const queryClient = useQueryClient()
@@ -187,14 +116,13 @@ export interface HeaderMenuItem {
   icon?: React.ComponentType<{ className?: string }>
   destructive?: boolean
   disabled?: boolean
+  /** Hidden from `sm:` up, where the header shows this as its own button. */
+  mobileOnly?: boolean
   onSelect: () => void
 }
 
-/**
- * Compact ⋯ menu holding secondary header actions on small screens, where a
- * row of full-width buttons would stack awkwardly. Hidden from `sm:` up.
- */
-export function MobileHeaderMenu({ items }: { items: HeaderMenuItem[] }) {
+/** The ⋯ menu that holds a page header's occasional actions. */
+export function HeaderMenu({ items }: { items: HeaderMenuItem[] }) {
   if (!items.length) return null
 
   return (
@@ -204,7 +132,7 @@ export function MobileHeaderMenu({ items }: { items: HeaderMenuItem[] }) {
           variant="outline"
           size="icon"
           aria-label="More actions"
-          className="dy-h-8 dy-w-8 sm:dy-hidden"
+          className={cn("dy-h-8 dy-w-8", items.every((item) => item.mobileOnly) && "sm:dy-hidden")}
         >
           <MoreHorizontal className="dy-h-4 dy-w-4" />
         </Button>
@@ -215,7 +143,10 @@ export function MobileHeaderMenu({ items }: { items: HeaderMenuItem[] }) {
             key={item.key}
             disabled={item.disabled}
             onSelect={item.onSelect}
-            className={item.destructive ? "dy-text-destructive focus:dy-text-destructive" : undefined}
+            className={cn(
+              item.destructive && "dy-text-destructive focus:dy-text-destructive",
+              item.mobileOnly && "sm:dy-hidden",
+            )}
           >
             {item.icon ? <item.icon /> : null}
             {item.label}

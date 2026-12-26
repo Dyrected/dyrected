@@ -1,6 +1,6 @@
 import * as React from "react"
 import type { Table } from "@tanstack/react-table"
-import { X, Loader2, ChevronDown, Check, Building2 } from "lucide-react"
+import { X, Loader2, ChevronDown, Check, Building2, SlidersHorizontal } from "lucide-react"
 
 import { DataTableFilterMenu } from "./data-table-filter-menu"
 import { DataTableSort } from "./data-table-sort"
@@ -14,12 +14,6 @@ import {
 } from "../../../../components/ui/dropdown-menu"
 import { cn } from "../../../../lib/utils"
 import type { TenantScope } from "../toolbar/use-view-toolbar-state"
-
-/**
- * Shared look for toolbar filter controls: dashed border + muted background so
- * filters read as optional controls rather than required form fields.
- */
-export const FILTER_INPUT_CLASSES = "dy-border-dashed dy-bg-muted/40 hover:dy-bg-muted/60 focus-visible:dy-bg-background"
 
 interface DataTableToolbarProps<TData> extends React.ComponentProps<"div"> {
   table: Table<TData>
@@ -70,6 +64,11 @@ export function DataTableToolbar<TData>({
 }: DataTableToolbarProps<TData>) {
   const isFiltered = table.getState().columnFilters.length > 0 || Boolean(searchValue)
 
+  // Phones keep the controls behind one button so the records stay near the top.
+  const [isOpen, setIsOpen] = React.useState(false)
+  const controlsId = React.useId()
+  const activeCount = table.getState().columnFilters.length + (searchValue ? 1 : 0)
+
   const searchColumn = searchColumnId ? table.getColumn(searchColumnId) : undefined
   const showSearchInput = onSearchChange !== undefined || searchValue !== undefined || searchColumn !== undefined
   const currentSearchValue = searchValue !== undefined ? searchValue : ((searchColumn?.getFilterValue() as string) ?? "")
@@ -90,19 +89,35 @@ export function DataTableToolbar<TData>({
       role="toolbar"
       aria-orientation="horizontal"
       className={cn(
-        "dy-flex dy-flex-col sm:dy-flex-row sm:dy-items-center dy-justify-between dy-gap-2.5 dy-w-full",
+        "dy-flex dy-flex-col dy-gap-2.5 dy-w-full",
         className,
       )}
       {...props}
     >
-      <div className="dy-flex dy-flex-1 dy-flex-wrap dy-items-center dy-gap-2 dy-min-w-0">
+      <Button
+        variant="outline"
+        size="sm"
+        className="dy-h-9 dy-w-full dy-gap-1.5 sm:dy-hidden"
+        aria-expanded={isOpen}
+        aria-controls={controlsId}
+        onClick={() => setIsOpen((open) => !open)}
+      >
+        <SlidersHorizontal className="dy-h-4 dy-w-4" />
+        Search and filter{activeCount ? ` (${activeCount})` : ""}
+      </Button>
+      <div
+        id={controlsId}
+        className={cn(
+          "dy-flex-1 dy-flex-wrap dy-items-center dy-gap-2 dy-min-w-0 sm:dy-flex",
+          isOpen ? "dy-flex" : "dy-hidden",
+        )}
+      >
         {showSearchInput && (
-          <div className="dy-w-full sm:dy-w-44 lg:dy-w-56">
+          <div className="dy-w-full lg:dy-w-56">
             <DebouncedToolbarSearchInput
               placeholder={searchPlaceholder}
               value={currentSearchValue}
               onChange={handleSearchCommit}
-              className={FILTER_INPUT_CLASSES}
             />
           </div>
         )}
@@ -113,10 +128,7 @@ export function DataTableToolbar<TData>({
               <Button
                 variant="outline"
                 size="sm"
-                className={cn(
-                  "dy-h-8 dy-gap-1.5 dy-border-dashed dy-px-2.5 dy-text-xs dy-font-normal",
-                  FILTER_INPUT_CLASSES,
-                )}
+                className="dy-h-8 dy-gap-1.5 dy-px-2.5 dy-text-xs dy-font-normal"
                 aria-label="Filter matching logic"
               >
                 <span className="dy-text-muted-foreground">Match:</span>
@@ -156,10 +168,7 @@ export function DataTableToolbar<TData>({
               <Button
                 variant="outline"
                 size="sm"
-                className={cn(
-                  "dy-h-8 dy-gap-1.5 dy-border-dashed dy-px-2.5 dy-text-xs dy-font-normal",
-                  FILTER_INPUT_CLASSES,
-                )}
+                className="dy-h-8 dy-gap-1.5 dy-px-2.5 dy-text-xs dy-font-normal"
                 aria-label="Group table by field"
               >
                 <span className="dy-text-muted-foreground">Group:</span>
@@ -196,7 +205,6 @@ export function DataTableToolbar<TData>({
             aria-label="Reset filters"
             variant="outline"
             size="sm"
-            className="dy-border-dashed"
             onClick={() => {
               table.resetColumnFilters()
               if (onSearchChange) onSearchChange("")
@@ -220,7 +228,7 @@ export function DataTableToolbar<TData>({
           <Button
             variant="outline"
             size="sm"
-            className={cn("dy-h-8 dy-gap-1.5", FILTER_INPUT_CLASSES)}
+            className="dy-h-8 dy-gap-1.5"
             aria-pressed={tenantScope.allTenants}
             title={
               tenantScope.allTenants
@@ -233,6 +241,7 @@ export function DataTableToolbar<TData>({
             {tenantScope.allTenants ? "All tenants" : tenantScope.tenant}
           </Button>
         )}
+        {children && <div className="dy-flex dy-items-center dy-gap-2 dy-shrink-0 sm:dy-ml-auto">{children}</div>}
         {isFetching && (
           <div className="dy-flex dy-items-center dy-gap-1.5 dy-px-2 dy-py-1 dy-text-xs dy-text-muted-foreground dy-animate-fade-in">
             <Loader2 className="dy-h-3.5 dy-w-3.5 dy-animate-spin dy-text-primary" />
@@ -240,11 +249,6 @@ export function DataTableToolbar<TData>({
           </div>
         )}
       </div>
-      {children && (
-        <div className="dy-flex dy-items-center dy-gap-2 dy-self-end sm:dy-self-center dy-shrink-0">
-          {children}
-        </div>
-      )}
     </div>
   )
 }

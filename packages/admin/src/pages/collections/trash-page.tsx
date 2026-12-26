@@ -14,6 +14,7 @@ import { useDyrected } from "../../providers/dyrected-context"
 import { PageHeader } from "../../components/ui/page-header"
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
+import { HeaderMenu } from "./views/view-io-actions"
 import { TrashViewTable } from "../trash/trash-view-table"
 import { TrashPreviewSheet } from "../trash/trash-preview-sheet"
 import { RestoreConflictDialog } from "../trash/restore-conflict-dialog"
@@ -272,17 +273,17 @@ export function CollectionTrashPage() {
         }
       >
         <div className="dy-flex dy-items-center dy-gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            className="dy-h-8 dy-gap-1.5 dy-text-xs"
-            title="Refresh"
-          >
-            <RefreshCw className={isFetching ? "dy-h-3.5 dy-w-3.5 dy-animate-spin" : "dy-h-3.5 dy-w-3.5"} />
-            <span className="dy-hidden sm:dy-inline">Refresh</span>
-          </Button>
+          <HeaderMenu
+            items={[
+              {
+                key: "refresh",
+                label: isFetching ? "Refreshing data…" : "Refresh data",
+                icon: RefreshCw,
+                disabled: isFetching,
+                onSelect: () => void refetch(),
+              },
+            ]}
+          />
 
           {canDelete && total > 0 && (
             <Button

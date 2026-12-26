@@ -179,6 +179,16 @@ export interface FieldBase {
 }
 
 export interface BaseFieldAdmin {
+  /**
+   * Set to `"sidebar"` to move a field into the narrow column beside the edit
+   * form, where settings such as status, dates or a slug stay in view. On
+   * narrow screens the column drops below the form.
+   *
+   * Applies to top-level fields.
+   *
+   * @example admin: { position: "sidebar" }
+   */
+  position?: "sidebar";
   /** Placeholder text shown when the input has no value. */
   placeholder?: string;
   /** For nested object-like fields, choose which child field should summarize the value in admin surfaces. */
@@ -509,6 +519,12 @@ export type NumberLimitFieldAdmin = {
  * configure it (`format: { type: "currency", currency: "NGN" }`).
  */
 export type NumberFormat =
+  /**
+   * The number exactly as stored, without thousands separators. Use it for
+   * values that are not quantities, such as a year or a reference number.
+   * Numbers with no `format` are grouped (`9000` → `9,000`).
+   */
+  | "plain"
   /** Shorthand for the matching object form, using that format's defaults. */
   | "decimal"
   | "currency"
@@ -681,6 +697,16 @@ export interface UrlLinkValue {
   value?: string;
   /** Optional display label shown for the link. */
   label?: string;
+  /**
+   * The editor asked for the link to open in a new tab. Render it with
+   * `target="_blank"` and `rel="noopener"`.
+   */
+  newTab?: boolean;
+  /**
+   * The editor asked search engines not to follow the link, for example a paid
+   * or untrusted one. Add `nofollow` to the link's `rel`.
+   */
+  noFollow?: boolean;
 }
 
 /**

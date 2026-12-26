@@ -77,6 +77,16 @@ Exported interface from @dyrected/core.
 
 ```ts
 export interface BaseFieldAdmin {
+  /**
+   * Set to `"sidebar"` to move a field into the narrow column beside the edit
+   * form, where settings such as status, dates or a slug stay in view. On
+   * narrow screens the column drops below the form.
+   *
+   * Applies to top-level fields.
+   *
+   * @example admin: { position: "sidebar" }
+   */
+  position?: "sidebar";
   /** Placeholder text shown when the input has no value. */
   placeholder?: string;
   /** For nested object-like fields, choose which child field should summarize the value in admin surfaces. */
@@ -109,6 +119,7 @@ export interface BaseFieldAdmin {
 
 | Option | Description |
 | --- | --- |
+| <code>position</code> (optional) | Set to &#96;"sidebar"&#96; to move a field into the narrow column beside the edit form, where settings such as status, dates or a slug stay in view. On narrow screens the column drops below the form.  Applies to top-level fields. |
 | <code>placeholder</code> (optional) | Placeholder text shown when the input has no value. |
 | <code>useAsTitle</code> (optional) | For nested object-like fields, choose which child field should summarize the value in admin surfaces. |
 | <code>component</code> (optional) | Custom component key registered in the Admin UI. |

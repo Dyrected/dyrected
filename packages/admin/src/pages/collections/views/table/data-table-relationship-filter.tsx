@@ -349,7 +349,7 @@ export function DataTableRelationshipFilter<TData, TValue>({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="dy-border-dashed dy-font-normal">
+        <Button variant="outline" size="sm" className="dy-font-normal">
           {selectedValues.size > 0 ? (
             <span
               role="button"

@@ -31,7 +31,6 @@ import type { SerializedView } from "../types"
 import { DataGrid } from "./data-grid"
 import { SkeletonSpreadsheet } from "./../view-skeletons"
 import type { CellVariantMeta, DataGridTableMeta } from "./data-grid-types"
-import { ExportMenu } from "../view-io-actions"
 import { resolveViewFilter, resolveViewSort } from "../resolve-view-filter"
 
 export interface SpreadsheetLayoutProps {
@@ -616,12 +615,6 @@ export function SpreadsheetLayout({
         onGroupByChange={handleGroupByChange}
         groupByOptions={groupByOptions}
       >
-        <ExportMenu
-          slug={slug}
-          schema={schema}
-          findArgs={{ where: serverWhere, sort: serverSort }}
-          currentDocs={exportableDocs}
-        />
         <DataTableViewOptions
           table={table}
           preferences={preferences.preferences}

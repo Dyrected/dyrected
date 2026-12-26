@@ -93,7 +93,7 @@ export function MediaFilterBar({
         </div>
 
         {/* View mode & Sort controls */}
-        <div className="dy-flex dy-items-center dy-gap-2">
+        <div className="dy-flex dy-flex-wrap dy-items-center dy-gap-2">
           {/* Aspect Ratio Toggle (Cards Mode Only) */}
           {viewMode === "grid" && (
             <DropdownMenu>

@@ -20,7 +20,7 @@ export function TimePicker({ id, value, onChange, label, disabled }: TimePickerP
   }
 
   return (
-    <div className="dy-flex dy-flex-col dy-gap-2">
+    <div className="dy-flex dy-flex-col dy-gap-2 sm:dy-max-w-xs">
       {label && (
         <span className="dy-text-sm dy-font-medium dy-leading-none dy-peer-disabled:dy-cursor-not-allowed dy-peer-disabled:dy-opacity-70">
           {label}

@@ -7,7 +7,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table"
 
-import { useSearchParams } from "react-router-dom"
+import { useSearchParams, useNavigate } from "react-router-dom"
 import { Checkbox } from "../../../../components/ui/checkbox"
 import { usePublishViewData } from "../../../../hooks/use-publish-view-data"
 import type { ViewDataHandlers, ViewDataSlice } from "../../../../providers/view-controller"
@@ -15,11 +15,11 @@ import { DataTable } from "./data-table"
 import { DataTableToolbar } from "./data-table-toolbar"
 import { DataTableViewOptions } from "./data-table-view-options"
 import { GroupedTableView } from "./grouped-table-view"
+import { RowActionsCell } from "../row-actions-cell"
 import { getGroupableFields, useTableGroups } from "./use-table-groups"
 import { buildViewColumns } from "../build-view-columns"
 import { BulkActionBar } from "../bulk-action-bar"
 import { useColumnPreferences } from "../use-column-preferences"
-import { ExportMenu } from "../view-io-actions"
 import { SkeletonTable } from "../view-skeletons"
 import { useLayoutActions } from "../use-layout-actions"
 import { loadToolbarState, persistToolbarState } from "../toolbar-persistence"
@@ -176,6 +176,12 @@ export function TableLayout({
     variant: "table",
   })
 
+  const navigate = useNavigate()
+  const openRecord = React.useCallback(
+    (doc: Record<string, any>) => navigate(`/collections/${slug}/${String(doc.id)}${hasDetail ? "" : "/edit"}`),
+    [navigate, slug, hasDetail],
+  )
+
   const columns = React.useMemo(() => {
     return buildViewColumns({
       schema,
@@ -186,10 +192,33 @@ export function TableLayout({
         slug,
         hasDetail,
         resolvePreview,
-        actions: rowActions,
-        onRunAction,
-        isRunning: isRunningAction,
       },
+      trailingColumns: rowActions.length
+        ? [
+            {
+              id: "actions",
+              size: 56,
+              minSize: 56,
+              maxSize: 56,
+              enableResizing: false,
+              enableSorting: false,
+              enableHiding: false,
+              meta: { __isActions: true } as any,
+              header: () => <span className="dy-sr-only">Actions</span>,
+              cell: ({ row }: any) => (
+                <RowActionsCell
+                  actions={rowActions}
+                  docId={String(row.original.id)}
+                  doc={row.original}
+                  onRun={onRunAction}
+                  isRunning={isRunningAction}
+                  maxInline={0}
+                  className="dy-justify-center"
+                />
+              ),
+            },
+          ]
+        : [],
       leadingColumns: [
         {
           id: "select",
@@ -442,12 +471,6 @@ export function TableLayout({
         onJoinOperatorChange={handleJoinOperatorChange}
         tenantScope={toolbar.tenantScope}
       >
-        <ExportMenu
-          slug={slug}
-          schema={schema}
-          findArgs={{ where: serverWhere, sort: serverSort }}
-          currentDocs={serverDocs}
-        />
         <DataTableViewOptions
           table={table}
           preferences={columnPreferences.preferences}
@@ -466,6 +489,7 @@ export function TableLayout({
 
       {isGrouped ? (
         <GroupedTableView
+          onRowClick={openRecord}
           columns={columns}
           groupStates={groupStates}
           columnOrder={columnOrder}
@@ -489,6 +513,7 @@ export function TableLayout({
         <DataTable
           table={table}
           isFetching={isFetching}
+          onRowClick={openRecord}
           actionBar={
             <BulkActionBar
               actions={actions}

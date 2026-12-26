@@ -31,6 +31,7 @@ import {
   toHookRequestContext,
 } from "../utils/access-control.js";
 import { resolveActionMutation } from "../utils/action-mutation.js";
+import { matchesActionCondition } from "../utils/action-condition.js";
 import { generateDocumentId } from "../utils/id.js";
 import { TRASH_COLLECTION, getTrashEntryId, resolveDocumentTitle, resolveTrashConfig } from "../trash.js";
 import {
@@ -619,6 +620,10 @@ export class CollectionController {
       }
     }
 
+    if (isHeaderAction && !requestedIds.length && !matchesActionCondition(action.condition, null, user)) {
+      return c.json({ error: true, message: `"${action.label}" is not available right now.` }, 409);
+    }
+
     if (isHeaderAction && !requestedIds.length) {
       if (typeof action.handler === "function" || isFunctionRef(action.handler)) {
         try {
@@ -657,6 +662,10 @@ export class CollectionController {
       const targetDoc = await db.findOne({ collection: this.collection.slug, id });
       if (!targetDoc) {
         results.push({ id, ok: false, status: 404, error: "Not Found" });
+        continue;
+      }
+      if (!matchesActionCondition(action.condition, targetDoc as Record<string, unknown>, user)) {
+        results.push({ id, ok: false, status: 409, error: `"${action.label}" is not available for this record.` });
         continue;
       }
 

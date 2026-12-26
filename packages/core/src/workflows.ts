@@ -30,6 +30,10 @@ export interface PublishingWorkflowOptions {
   editors?: string[];
   /** Role values allowed to also publish and unpublish. Defaults to `["publisher", "admin"]`. */
   publishers?: string[];
+  /** Freeze the content while it is in review. Defaults to `false`. */
+  lockDuringReview?: boolean;
+  /** Nobody may publish an entry they wrote or submitted. Defaults to `false`. */
+  requireAnotherApprover?: boolean;
 }
 
 /**
@@ -52,7 +56,7 @@ export function definePublishingWorkflow(options: PublishingWorkflowOptions = {}
     draftState: "draft",
     states: [
       { name: "draft", label: "Draft", color: "neutral" },
-      { name: "in_review", label: "In review", color: "warning" },
+      { name: "in_review", label: "In review", color: "warning", ...(options.lockDuringReview ? { locked: true } : {}) },
       { name: "published", label: "Published", color: "success", published: true },
     ],
     transitions: [
@@ -69,6 +73,7 @@ export function definePublishingWorkflow(options: PublishingWorkflowOptions = {}
         from: "in_review",
         to: "published",
         requiredCapabilities: ["entry.publish"],
+        ...(options.requireAnotherApprover ? { requireAnotherUser: true } : {}),
       },
       {
         name: "reject",
@@ -123,7 +128,8 @@ export function simplePublishingWorkflow(): WorkflowConfig {
 }
 
 function publicMetadata(meta: WorkflowMetadata): WorkflowMetadata {
-  const { availableTransitions: _availableTransitions, ...safe } = meta;
+  // Who worked on the entry is for people who can see its drafts, not for readers.
+  const { availableTransitions: _availableTransitions, contributors: _contributors, movedBy: _movedBy, ...safe } = meta;
   return safe;
 }
 
@@ -160,16 +166,32 @@ export function canViewWorkflowDraft(workflow: WorkflowConfig, user?: Authentica
   return false;
 }
 
+/** Whether `user` wrote the entry or sent it to where it is now. No signed-in user counts as yes. */
+function workedOn(meta: WorkflowMetadata, user?: AuthenticatedUser): boolean {
+  if (!user?.sub) return true;
+  return meta.movedBy === user.sub || (meta.contributors ?? []).includes(user.sub);
+}
+
 export function availableWorkflowTransitions(
   workflow: WorkflowConfig,
   state: string,
   user?: AuthenticatedUser,
+  /** The document's workflow data, needed to apply `requireAnotherUser`. */
+  meta?: WorkflowMetadata,
 ): WorkflowTransition[] {
   const capabilities = workflowCapabilities(workflow, user);
   return workflow.transitions.filter((transition) => {
     const from = Array.isArray(transition.from) ? transition.from : [transition.from];
+    if (transition.requireAnotherUser && meta && workedOn(meta, user)) return false;
     return from.includes(state) && (transition.requiredCapabilities ?? []).every((item) => capabilities.has(item));
   });
+}
+
+/** Why the content cannot be edited right now, or `undefined` when it can. */
+export function workflowLockMessage(doc: BaseDocument, workflow: WorkflowConfig): string | undefined {
+  const meta = doc.__workflow as WorkflowMetadata | undefined;
+  const state = workflow.states.find((item) => item.name === meta?.state);
+  return state?.locked ? `This entry is locked while it is "${state.label}".` : undefined;
 }
 
 export function initializeWorkflowDocument(data: Record<string, unknown>, workflow: WorkflowConfig) {
@@ -232,7 +254,7 @@ export function materializeWorkflowDocument(
     ...working,
     _workflow: {
       ...meta,
-      availableTransitions: availableWorkflowTransitions(workflow, meta.state, user).map((item) => item.name),
+      availableTransitions: availableWorkflowTransitions(workflow, meta.state, user, meta).map((item) => item.name),
     },
   };
 }
@@ -381,6 +403,7 @@ export async function saveWorkflowDraft(args: {
           : previous.state,
       revision: baselineRevision + 1,
       ...(isLegacyPublishedDoc ? { publishedRevision: baselineRevision } : {}),
+      ...(user?.sub ? { contributors: Array.from(new Set([...(previous?.contributors ?? []), user.sub])) } : {}),
     };
     const updateData: Record<string, unknown> = {
       ...data,
@@ -416,7 +439,11 @@ export async function createWorkflowDocument(args: {
   let event!: LifecycleEvent;
   await prepareWorkflowTables(db, collection.slug);
   const doc = await db.transaction(async (tx) => {
-    const created = await tx.create({ collection: collection.slug, data });
+    const meta = data.__workflow as WorkflowMetadata | undefined;
+    const created = await tx.create({
+      collection: collection.slug,
+      data: meta && user?.sub ? { ...data, __workflow: { ...meta, contributors: [user.sub] } } : data,
+    });
     event = createLifecycleEvent({
       name: "revision.created",
       collection: collection.slug,
@@ -465,6 +492,12 @@ export async function transitionWorkflow(args: {
   }
   if (!availableWorkflowTransitions(workflow, meta.state, user).some((item) => item.name === transition.name)) {
     throw Object.assign(new Error(`You do not have permission to perform "${transition.label}".`), { statusCode: 403 });
+  }
+  if (transition.requireAnotherUser && workedOn(meta, user)) {
+    throw Object.assign(
+      new Error(`Someone else has to "${transition.label}", because you wrote or sent this entry.`),
+      { statusCode: 403 },
+    );
   }
   if (transition.requireComment && !comment?.trim()) {
     throw Object.assign(new Error(`A comment is required for "${transition.label}".`), { statusCode: 400 });
@@ -524,6 +557,9 @@ export async function transitionWorkflow(args: {
     const nextMeta: WorkflowMetadata = {
       ...lockedMeta,
       state: transition.to,
+      movedBy: user?.sub,
+      // What is live has been approved, so the next change starts a new set of authors.
+      ...(targetState.published ? { contributors: [] } : {}),
       ...(targetState.published
         ? { publishedRevision: lockedMeta.revision, publishedAt: now, publishedBy: user?.sub }
         : {}),

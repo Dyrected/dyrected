@@ -1,7 +1,7 @@
 # Admin UI: flaws and improvements
 
 **Date:** 2026-12-26
-**Status:** Items 1 to 9 and 19 are built. Of item 16, the form width is done. The rest are proposed.
+**Status:** All items are built. Items 1 to 9 and 19 are in PR #88; 10 to 18 are awaiting review.
 **Scope:** `packages/admin`, plus two items that need `packages/core`.
 
 ## How this was found

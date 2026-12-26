@@ -1,3 +1,4 @@
+import { TWELVE_HOUR } from "../../../../lib/format"
 import { useMemo } from "react"
 import { ExternalLink, Clock } from "lucide-react"
 
@@ -74,6 +75,7 @@ export function EventDetailSheet({
     const startTimeStr = start.toLocaleTimeString(undefined, {
       hour: "numeric",
       minute: "2-digit",
+      ...TWELVE_HOUR,
     })
 
     if (endDateField && doc[endDateField]) {
@@ -82,6 +84,7 @@ export function EventDetailSheet({
         const endTimeStr = end.toLocaleTimeString(undefined, {
           hour: "numeric",
           minute: "2-digit",
+          ...TWELVE_HOUR,
         })
         return `${dateStr} • ${startTimeStr} – ${endTimeStr}`
       }

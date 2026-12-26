@@ -63,6 +63,44 @@ You get three states — **draft → in review → published** — and four tran
   zero-config shorthand for `definePublishingWorkflow()` with exactly those defaults.
 </Callout>
 
+## Require a second person to approve
+
+Roles decide *what* someone may do. They don't stop a publisher from approving their own article. If your team wants a second pair of eyes on everything, turn on these two options:
+
+```ts
+import { defineCollection, defineTextField, definePublishingWorkflow } from "@dyrected/core";
+
+export const Posts = defineCollection({
+  slug: "posts",
+  workflow: definePublishingWorkflow({
+    editors: ["writer"],
+    publishers: ["managing-editor"],
+    lockDuringReview: true,
+    requireAnotherApprover: true,
+  }),
+  fields: [defineTextField({ name: "title", label: "Title", required: true })],
+});
+```
+
+`lockDuringReview` freezes the content while it is **In review**, so the approver publishes exactly what they read. `requireAnotherApprover` means nobody can publish an entry they wrote or submitted. Both are off unless you turn them on.
+
+To check it, sign in as a writer and submit a post. The form is now read-only. Sign in as a managing editor, and you can approve it or send it back.
+
+What the server enforces:
+
+- Saving a locked entry, or replacing its file, answers `409`. To change it, send it back to draft first.
+- Publishing your own work answers `403`. Someone counts as having worked on an entry if they created it or saved a draft since it was last published, or if they ran the step that put it where it is now.
+- Server code that writes with `overrideAccess` can still change a locked entry.
+- The lock covers editing. It doesn't stop someone who is allowed to delete the entry.
+
+<Callout type="warn">
+  Check that at least two people can publish before you turn on `requireAnotherApprover`. A publisher working alone
+  has nobody to approve their work. Entries saved before you upgraded don't record who wrote them, so the rule applies
+  from the next save or transition.
+</Callout>
+
+In a workflow you write yourself, set the same rules where you need them: `locked: true` on a state, and `requireAnotherUser: true` on a transition.
+
 When your states or transitions differ too — not just the role names — build your own `WorkflowConfig` from scratch; the reference at the bottom of this page lists every field.
 
 ## What you get
@@ -75,6 +113,8 @@ When your states or transitions differ too — not just the role names — build
 ## Editing workflow entries in the Admin
 
 Workflow-enabled editing is designed around one rule: **saving a draft and changing workflow state are different actions**.
+
+The **Activity** panel on the edit screen shows where an entry is, the note left on the last step, and who did what. It shows each person's name, or their email address if they have no name, to anyone who can open that history.
 
 - Saving updates the working revision only.
 - Publishing, unpublishing, submitting for review, rejecting, and every custom transition stay explicit.
@@ -170,6 +210,8 @@ export function availableWorkflowTransitions(
   workflow: WorkflowConfig,
   state: string,
   user?: AuthenticatedUser,
+  /** The document's workflow data, needed to apply `requireAnotherUser`. */
+  meta?: WorkflowMetadata,
 ): WorkflowTransition[]
 ```
 
@@ -378,6 +420,10 @@ export interface PublishingWorkflowOptions {
   editors?: string[];
   /** Role values allowed to also publish and unpublish. Defaults to `["publisher", "admin"]`. */
   publishers?: string[];
+  /** Freeze the content while it is in review. Defaults to `false`. */
+  lockDuringReview?: boolean;
+  /** Nobody may publish an entry they wrote or submitted. Defaults to `false`. */
+  requireAnotherApprover?: boolean;
 }
 ```
 
@@ -385,6 +431,8 @@ export interface PublishingWorkflowOptions {
 | --- | --- |
 | <code>editors</code> (optional) | Role values allowed to edit and submit for review. Defaults to &#96;["editor"]&#96;. |
 | <code>publishers</code> (optional) | Role values allowed to also publish and unpublish. Defaults to &#96;["publisher", "admin"]&#96;. |
+| <code>lockDuringReview</code> (optional) | Freeze the content while it is in review. Defaults to &#96;false&#96;. |
+| <code>requireAnotherApprover</code> (optional) | Nobody may publish an entry they wrote or submitted. Defaults to &#96;false&#96;. |
 
 
 ## saveWorkflowDraft
@@ -490,6 +538,15 @@ export interface WorkflowConfig<TDoc extends object = Record<string, unknown>> {
 | <code>hooks</code> (optional) | Server-side hooks that run around every transition. |
 
 
+## workflowLockMessage
+
+Why the content cannot be edited right now, or `undefined` when it can.
+
+```ts
+export function workflowLockMessage(doc: BaseDocument, workflow: WorkflowConfig): string | undefined
+```
+
+
 ## WorkflowMetadata
 
 Exported interface from @dyrected/core.
@@ -500,6 +557,10 @@ export interface WorkflowMetadata {
   state: string;
   /** Revision counter, incremented on every committed transition. */
   revision: number;
+  /** IDs of the people who created or changed the content since it was last published. */
+  contributors?: string[];
+  /** ID of the person who performed the latest transition. */
+  movedBy?: string;
   /** Revision number currently exposed as the public snapshot, once published. */
   publishedRevision?: number;
   /** ISO timestamp of the most recent publish. */
@@ -515,6 +576,8 @@ export interface WorkflowMetadata {
 | --- | --- |
 | <code>state</code> (required) | The document's current workflow state, e.g. &#96;"draft"&#96; or &#96;"published"&#96;. |
 | <code>revision</code> (required) | Revision counter, incremented on every committed transition. |
+| <code>contributors</code> (optional) | IDs of the people who created or changed the content since it was last published. |
+| <code>movedBy</code> (optional) | ID of the person who performed the latest transition. |
 | <code>publishedRevision</code> (optional) | Revision number currently exposed as the public snapshot, once published. |
 | <code>publishedAt</code> (optional) | ISO timestamp of the most recent publish. |
 | <code>publishedBy</code> (optional) | Id of the user who last published this document. |
@@ -606,6 +669,14 @@ export interface WorkflowState {
   published?: boolean;
   /** Optional visual tone used by the Admin UI. */
   color?: "neutral" | "warning" | "success" | "danger" | "info";
+  /**
+   * The content cannot be changed while the entry is in this state, so what gets
+   * approved is what was sent. Move it to another state to edit it again. Trusted
+   * server code (`overrideAccess`) is not held back.
+   *
+   * @example { name: "review", label: "Waiting for approval", locked: true }
+   */
+  locked?: boolean;
 }
 ```
 
@@ -615,6 +686,7 @@ export interface WorkflowState {
 | <code>label</code> (required) | Label rendered in the Admin UI. |
 | <code>published</code> (optional) | Marks the state whose revision is visible to public readers. |
 | <code>color</code> (optional) | Optional visual tone used by the Admin UI. |
+| <code>locked</code> (optional) | The content cannot be changed while the entry is in this state, so what gets approved is what was sent. Move it to another state to edit it again. Trusted server code (&#96;overrideAccess&#96;) is not held back. |
 
 
 ## WorkflowTransition
@@ -640,6 +712,14 @@ export interface WorkflowTransition {
   requiredCapabilities?: string[];
   /** Require a non-empty comment when performing the transition. */
   requireComment?: boolean;
+  /**
+   * The person running this step must not be someone who wrote the entry since it
+   * was last published, or who moved it into its current state. Use it on an
+   * approval step so nobody approves their own work.
+   *
+   * @example { name: "approve", label: "Approve", from: "review", to: "published", requireAnotherUser: true }
+   */
+  requireAnotherUser?: boolean;
   /** Remove the public snapshot after this transition commits. */
   unpublish?: boolean;
   /**
@@ -660,6 +740,7 @@ export interface WorkflowTransition {
 | <code>to</code> (required) | Target state this transition leads to. Must match a name in the workflow's &#96;states&#96; array. |
 | <code>requiredCapabilities</code> (optional) | Every listed capability is required. |
 | <code>requireComment</code> (optional) | Require a non-empty comment when performing the transition. |
+| <code>requireAnotherUser</code> (optional) | The person running this step must not be someone who wrote the entry since it was last published, or who moved it into its current state. Use it on an approval step so nobody approves their own work. |
 | <code>unpublish</code> (optional) | Remove the public snapshot after this transition commits. |
 | <code>onTransition</code> (optional) | Runs inside the transition's database transaction, after the workflow state is written and before it commits. Writes made through &#96;tx&#96; commit or roll back together with the state change; throw to abort the transition and leave the document in its original state. |
 

@@ -282,6 +282,7 @@ export async function serializeActionsForApi(actions: any[] | undefined, seriali
       submitLabel: action.submitLabel,
       fields: action.fields?.map(serializeFieldForApi),
       mutation: action.mutation,
+      condition: action.condition,
       // Self-hosted handlers are intentionally omitted: they never leave the server.
       access: action.access ? await serializeAccessConfig(action.access) : undefined,
     })),
@@ -489,6 +490,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
                   to: t.to,
                   requiredCapabilities: t.requiredCapabilities,
                   requireComment: t.requireComment,
+                  requireAnotherUser: t.requireAnotherUser,
                   unpublish: t.unpublish,
                 })),
                 roles: col.workflow.roles,

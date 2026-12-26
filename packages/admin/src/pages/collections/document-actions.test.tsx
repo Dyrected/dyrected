@@ -14,7 +14,7 @@ const onDelete = vi.fn()
 const actions: DocumentAction[] = [
   { key: "delete", label: "Move to trash", icon: Trash2, destructive: true, onSelect: onDelete },
   { key: "new", label: "New", icon: Plus, onSelect: vi.fn() },
-  { key: "preview", label: "Show preview", icon: Plus, placement: "header", onSelect: vi.fn() },
+  { key: "preview", label: "Show preview", icon: Plus, placement: "rail", onSelect: vi.fn() },
   { key: "pane", label: "Preview pane", icon: Plus, placement: "menu", onSelect: vi.fn() },
 ]
 

@@ -177,7 +177,7 @@ export function DataTableFilterMenu<TData>({
         }}
       >
         <PopoverTrigger asChild>
-          <Button variant="outline" size="sm" className="dy-border-dashed dy-font-normal">
+          <Button variant="outline" size="sm" className="dy-font-normal">
             <ListFilter className="dy-h-3.5 dy-w-3.5" />
             Filter{allActiveFilters.length > 0 ? ` (${allActiveFilters.length})` : ""}
           </Button>

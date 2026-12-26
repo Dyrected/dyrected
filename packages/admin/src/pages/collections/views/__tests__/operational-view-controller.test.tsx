@@ -50,9 +50,8 @@ vi.mock("../metric-cards", () => ({ MetricCards: () => null }))
 vi.mock("../action-dialogs", () => ({ ActionDialogs: () => null }))
 vi.mock("../delete-entries-dialog", () => ({ DeleteEntriesDialog: () => null }))
 vi.mock("../view-io-actions", () => ({
-  ExportMenu: () => null,
   ImportCsvDialog: () => null,
-  MobileHeaderMenu: () => null,
+  HeaderMenu: () => null,
   createExportHandlers: () => ({ exportAll: vi.fn(), exportFiltered: vi.fn() }),
 }))
 

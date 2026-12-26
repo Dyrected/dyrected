@@ -1918,6 +1918,12 @@
       "sourcePackage": "@dyrected/core"
     },
     {
+      "id": "@dyrected/core:workflowLockMessage",
+      "name": "workflowLockMessage",
+      "category": "workflows",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
       "id": "@dyrected/core:WorkflowMetadata",
       "name": "WorkflowMetadata",
       "category": "workflows",

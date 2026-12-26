@@ -19,7 +19,7 @@ interface DataTableViewOptionsProps<TData> {
 }
 
 /**
- * The toolbar's View control: drag-to-reorder columns with visibility toggles,
+ * The toolbar's Fields control: drag-to-reorder columns with visibility toggles,
  * quick show/hide shortcuts, and preference persistence (personal or global).
  * Derives labels/managed ids from the TanStack table and delegates rendering to
  * the shared ViewOptionsPanel.

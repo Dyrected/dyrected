@@ -602,6 +602,20 @@ export const checkInMetric = {
 };
 ```
 
+## Match the currency on the records
+
+A currency card formats only the card. Set the same currency on the number field, so the total above and the values in the table or on the cards read alike:
+
+```ts
+defineNumberField({
+  name: "total",
+  label: "Total",
+  admin: { format: { type: "currency", currency: "NGN" } },
+});
+```
+
+A number field with no `format` is shown with thousands separators (`9000` reads `9,000`). For a value that isn't a quantity, such as a year, use `format: "plain"`.
+
 ## Explaining a metric with `description`
 
 A number is only useful if everyone reads it the same way. Add a `description` to say what a card counts, over what period, and with which filter:

@@ -1,3 +1,4 @@
+import { TWELVE_HOUR } from "../../../lib/format"
 /**
  * Formats resolved metric values for display in stat cards.
  */
@@ -18,6 +19,7 @@ export function formatMetricValue(
           day: "numeric",
           hour: "2-digit",
           minute: "2-digit",
+          ...TWELVE_HOUR,
         })
       }
     }

@@ -116,3 +116,19 @@ export function createBuiltinActions(options: SystemActionOptions): {
 
   return { row, bulk }
 }
+
+/** Whether a record satisfies an action's `condition`; the server checks it again. */
+export function isActionAvailable(
+  action: { condition?: string },
+  doc: Record<string, unknown> | undefined,
+  user: unknown,
+): boolean {
+  if (!action.condition || !doc) return true
+  try {
+    const expression = action.condition.replace(/===/g, "==").replace(/!==/g, "!=")
+    return !!jexl.evalSync(expression, { ...doc, doc, data: doc, user })
+  } catch (error) {
+    console.warn("Action condition evaluation failed:", error)
+    return false
+  }
+}

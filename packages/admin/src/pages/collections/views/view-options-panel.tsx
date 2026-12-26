@@ -62,8 +62,8 @@ export interface ViewOptionsPanelProps {
  * pickers; consumers derive `managedIds`/`labelById` from their own source.
  */
 export function ViewOptionsPanel({
-  label = "View",
-  sectionLabel = "Columns",
+  label = "Fields",
+  sectionLabel = "Fields",
   managedIds,
   labelById,
   hiddenIds,

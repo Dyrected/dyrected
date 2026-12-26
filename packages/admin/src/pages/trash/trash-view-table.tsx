@@ -33,6 +33,7 @@ import { Skeleton } from "../../components/ui/skeleton"
 import type { TrashEntrySnapshot } from "./trash-types"
 import { cn } from "../../lib/utils"
 import { useMediaQuery } from "../../hooks/use-media-query"
+import { TWELVE_HOUR } from "../../lib/format"
 
 // Below Tailwind's `md`, each entry is a card instead of a table row.
 const CARD_LAYOUT_QUERY = "(max-width: 767px)"
@@ -107,6 +108,7 @@ function formatDateTime(timestamp: number | string | undefined | null): string {
       year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
+      ...TWELVE_HOUR,
     })
   } catch {
     return String(timestamp)

@@ -1505,9 +1505,15 @@ export function AdminShell({
 
   // Desktop: collapsed state (sidebar still sits in the layout)
   const [collapsed, setCollapsed] = useState(false)
-  const sidebarControl = React.useMemo(() => ({ collapsed, setCollapsed }), [collapsed])
   // Mobile: open/close overlay
   const [mobileOpen, setMobileOpen] = useState(false)
+  // A page with its own header replaces the phone top bar.
+  const [pageHasHeader, setPageHasHeader] = useState(false)
+  const openMobileMenu = React.useCallback(() => setMobileOpen(true), [])
+  const sidebarControl = React.useMemo(
+    () => ({ collapsed, setCollapsed, setPageHasHeader, openMobileMenu: isEmbedded ? undefined : openMobileMenu }),
+    [collapsed, isEmbedded, openMobileMenu],
+  )
   // Navigation Customizer state (inline sidebar takeover)
   const [isCustomizing, setIsCustomizing] = useState(false)
 
@@ -1745,13 +1751,13 @@ export function AdminShell({
               className={cn(
                 "dy-relative dy-flex dy-min-h-0 dy-min-w-0 dy-flex-1 dy-flex-col dy-overflow-auto dy-bg-page",
                 // Height of the sticky phone bar, for pages that size themselves to the screen.
-                !isEmbedded && "[--dy-topbar-height:3.5rem] md:[--dy-topbar-height:0px]",
+                !isEmbedded && !pageHasHeader && "[--dy-topbar-height:3.5rem] md:[--dy-topbar-height:0px]",
               )}
             >
               {/* Phone top bar. Hidden on desktop, and when embedded: the host
                   dashboard renders the single mobile bar there. Brand, theme and
                   account live inside the nav drawer the button opens. */}
-              {!isEmbedded && <MobileTopBar onOpenMenu={() => setMobileOpen(true)} />}
+              {!isEmbedded && !pageHasHeader && <MobileTopBar onOpenMenu={openMobileMenu} />}
 
               <div className="dy-flex-1 dy-py-6 dy-px-4 lg:dy-py-10 lg:dy-px-6">
                 {children}

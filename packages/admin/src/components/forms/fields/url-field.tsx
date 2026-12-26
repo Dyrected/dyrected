@@ -2,6 +2,7 @@
 import * as React from "react"
 import { useDyrected } from "../../../providers/dyrected-context"
 import { Input } from "../../ui/input"
+import { Checkbox } from "../../ui/checkbox"
 import {
   Command,
   CommandEmpty,
@@ -28,7 +29,7 @@ interface UrlFieldProps {
   context?: { user: any, schemas?: any, siblingData: any }
 }
 
-const parseValue = (val: any, siteUrl: string): { type: "custom" | "internal", url: string, relationTo?: string, value?: string, label?: string } => {
+const parseValue = (val: any, siteUrl: string): { type: "custom" | "internal", url: string, relationTo?: string, value?: string, label?: string, newTab?: boolean, noFollow?: boolean } => {
   if (!val) return { type: "custom", url: "" }
 
   if (typeof val === "string") {
@@ -50,6 +51,8 @@ const parseValue = (val: any, siteUrl: string): { type: "custom" | "internal", u
       relationTo: val.relationTo,
       value: val.value,
       label: val.label,
+      newTab: val.newTab,
+      noFollow: val.noFollow,
     }
   }
 
@@ -142,7 +145,13 @@ export function UrlField({ schema, field, disabled }: UrlFieldProps) {
     }
   }, [client, schemas, collections])
 
-  const handleUpdate = (url: string, label: string, relationTo?: string, docId?: string) => {
+  const handleUpdate = (
+    url: string,
+    label: string,
+    relationTo?: string,
+    docId?: string,
+    options: { newTab?: boolean; noFollow?: boolean } = currentData,
+  ) => {
     const isInternal = !!(relationTo && docId)
     let cleanedUrl = url
     if (isInternal && cleanedUrl.startsWith(siteUrl)) {
@@ -154,6 +163,8 @@ export function UrlField({ schema, field, disabled }: UrlFieldProps) {
       relationTo: isInternal ? relationTo : undefined,
       value: isInternal ? docId : undefined,
       label: label || undefined,
+      newTab: options.newTab || undefined,
+      noFollow: options.noFollow || undefined,
     }
     field.onChange(newValue)
   }
@@ -233,9 +244,16 @@ export function UrlField({ schema, field, disabled }: UrlFieldProps) {
   const selectedCollectionLabel = collections.find((c: any) => c.slug === collectionValue)?.labels?.singular || collectionValue
   const linkSpec = getLinkSpec(urlValue, (schema as UrlFieldSchema).admin?.format, "url")
 
+  const linkOptions = [
+    { key: "newTab", label: "Open in a new tab", hint: "Visitors keep your page open." },
+    { key: "noFollow", label: "Don't let search engines follow it", hint: "Use for paid or untrusted links." },
+  ] as const
+
   return (
-    <div className="dy-gap-3 dy-w-full dy-flex dy-flex-col md:dy-flex-row md:dy-justify-between">
-      <div className="md:dy-w-2/3">
+    <div className="dy-w-full dy-flex dy-flex-col dy-gap-3">
+    {/* Wraps rather than following the screen width: the form can be narrow beside the preview. */}
+    <div className="dy-gap-3 dy-w-full dy-flex dy-flex-wrap">
+      <div className="dy-min-w-0 dy-flex-[2_1_16rem]">
 
         <span className="dy-text-xs dy-font-semibold dy-text-muted-foreground dy-uppercase dy-tracking-wider dy-block dy-mb-2">
           Link
@@ -340,7 +358,7 @@ export function UrlField({ schema, field, disabled }: UrlFieldProps) {
         )}
       </div>
 
-      <div className="md:dy-w-1/3">
+      <div className="dy-min-w-0 dy-flex-[1_1_10rem]">
         <span className="dy-text-xs dy-font-semibold dy-text-muted-foreground dy-uppercase dy-tracking-wider dy-block dy-mb-2">
           Label (Optional)
         </span>
@@ -352,6 +370,26 @@ export function UrlField({ schema, field, disabled }: UrlFieldProps) {
           disabled={disabled}
           className="dy-bg-field-surface dy-border-field"
         />
+      </div>
+    </div>
+      <div className="dy-flex dy-flex-wrap dy-gap-x-6 dy-gap-y-2">
+        {linkOptions.map((option) => (
+          <label key={option.key} className="dy-flex dy-cursor-pointer dy-items-start dy-gap-2">
+            <Checkbox
+              className="dy-mt-0.5"
+              aria-label={option.label}
+              checked={!!currentData[option.key]}
+              disabled={disabled || !urlValue}
+              onCheckedChange={(checked) =>
+                handleUpdate(urlValue, labelValue, collectionValue, docValue, { ...currentData, [option.key]: checked === true })
+              }
+            />
+            <span>
+              <span className="dy-block dy-text-sm">{option.label}</span>
+              <span className="dy-block dy-text-xs dy-text-muted-foreground">{option.hint}</span>
+            </span>
+          </label>
+        ))}
       </div>
     </div>
   )

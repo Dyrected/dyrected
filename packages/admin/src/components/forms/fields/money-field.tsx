@@ -36,7 +36,7 @@ export function MoneyField({ schema, field, siblingData, disabled }: MoneyFieldP
 
   const label = schema.label || schema.name
   return (
-    <div className="dy-flex dy-items-stretch dy-gap-2">
+    <div className="dy-flex dy-items-stretch dy-gap-2 sm:dy-max-w-xs">
       {currency ? (
         <span className="dy-inline-flex dy-items-center dy-rounded-md dy-border dy-border-input dy-bg-muted/40 dy-px-3 dy-text-xs dy-font-medium dy-text-muted-foreground">
           {currency}

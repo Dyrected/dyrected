@@ -4511,15 +4511,15 @@
     "id": "/editor-experience/publishing/overview#example-4",
     "page": "/editor-experience/publishing/overview",
     "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/editor-experience/publishing/overview#example-5",
     "page": "/editor-experience/publishing/overview",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/editor-experience/publishing/overview#example-6",
@@ -4726,6 +4726,20 @@
   },
   {
     "id": "/editor-experience/publishing/overview#example-35",
+    "page": "/editor-experience/publishing/overview",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/publishing/overview#example-36",
+    "page": "/editor-experience/publishing/overview",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/publishing/overview#example-37",
     "page": "/editor-experience/publishing/overview",
     "language": "ts",
     "classification": "syntax-checked",
@@ -7583,7 +7597,7 @@
   {
     "id": "/model-content/fields/url#example-3",
     "page": "/model-content/fields/url",
-    "language": "ts",
+    "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
@@ -7603,6 +7617,13 @@
   },
   {
     "id": "/model-content/fields/url#example-6",
+    "page": "/model-content/fields/url",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/url#example-7",
     "page": "/model-content/fields/url",
     "language": "ts",
     "classification": "syntax-checked",
@@ -7778,6 +7799,13 @@
   },
   {
     "id": "/model-content/operational-views/actions#example-11",
+    "page": "/model-content/operational-views/actions",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/operational-views/actions#example-12",
     "page": "/model-content/operational-views/actions",
     "language": "ts",
     "classification": "syntax-checked",
@@ -8065,6 +8093,13 @@
   },
   {
     "id": "/model-content/operational-views/metrics#example-20",
+    "page": "/model-content/operational-views/metrics",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/operational-views/metrics#example-21",
     "page": "/model-content/operational-views/metrics",
     "language": "tsx",
     "classification": "syntax-checked",

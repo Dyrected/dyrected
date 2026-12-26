@@ -3,6 +3,9 @@ import { InMemoryAdapter } from "./mocks.js";
 import { defineCollection, defineConfig } from "../index.js";
 import {
   publishingWorkflow,
+  definePublishingWorkflow,
+  availableWorkflowTransitions,
+  workflowLockMessage,
   simplePublishingWorkflow,
   initializeWorkflowDocument,
   materializeWorkflowDocument,
@@ -15,6 +18,7 @@ import {
 } from "../workflows.js";
 import type { AuthenticatedUser, WorkflowMetadata } from "../types/index.js";
 import { EditorialPosts } from "./fixtures/editorial-workflow.js";
+import { resolveActorNames } from "../utils/actor-names.js";
 import { generateOpenApi } from "../utils/openapi.js";
 import { createDyrectedApp } from "../app.js";
 
@@ -809,5 +813,80 @@ describe("dispatchPendingLifecycleEvents", () => {
 
     expect(await dispatchPendingLifecycleEvents(exhaustedConfig, 50)).toBe(0);
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe("locked states and separate approvers", () => {
+  const workflow = definePublishingWorkflow({
+    editors: ["writer"],
+    publishers: ["approver"],
+    lockDuringReview: true,
+    requireAnotherApprover: true,
+  });
+  const collection = defineCollection({ slug: "articles", workflow, fields: [{ name: "title", type: "text" }] });
+  const writer = { sub: "writer-1", email: "w@test.com", roles: ["writer"], collection: "users" };
+  const approver = { sub: "approver-1", email: "a@test.com", roles: ["approver"], collection: "users" };
+  // Holds both roles, so only the four-eyes rule stands in the way.
+  const both = { sub: "both-1", email: "b@test.com", roles: ["writer", "approver"], collection: "users" };
+
+  async function submitted(author: typeof writer) {
+    const db = new InMemoryAdapter();
+    const config = defineConfig({ collections: [collection], globals: [], db });
+    const { doc } = await createWorkflowDocument({
+      config,
+      collection,
+      data: initializeWorkflowDocument({ title: "Draft" }, workflow),
+      user: author,
+    });
+    const move = (transitionName: string, user: typeof writer) =>
+      transitionWorkflow({ config, collection, id: doc.id, transitionName, user, comment: "ok", req: {} as never });
+    await move("submit", author);
+    const stored = async () => (await db.findOne({ collection: "articles", id: doc.id }))!;
+    return { move, stored };
+  }
+
+  it("does not let someone approve what they wrote, even with the capability", async () => {
+    const { move, stored } = await submitted(both);
+    const doc = await stored();
+    const meta = doc.__workflow as WorkflowMetadata;
+
+    expect(availableWorkflowTransitions(workflow, meta.state, both, meta).map((t) => t.name)).not.toContain("publish");
+    await expect(move("publish", both)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(move("publish", approver)).resolves.toBeTruthy();
+    expect(((await stored()).__workflow as WorkflowMetadata).contributors).toEqual([]);
+  });
+
+  it("reports the lock while in review and not once sent back", async () => {
+    const { move, stored } = await submitted(writer);
+    expect(workflowLockMessage(await stored(), workflow)).toContain("In review");
+
+    await move("reject", approver);
+    expect(workflowLockMessage(await stored(), workflow)).toBeUndefined();
+  });
+
+  it("hides who worked on an entry from readers", () => {
+    const visible = materializeWorkflowDocument(
+      {
+        id: "1",
+        __published: { title: "Live" },
+        __workflow: { state: "published", revision: 2, contributors: ["writer-1"], movedBy: "approver-1" },
+      },
+      workflow,
+    );
+    expect(visible?._workflow).not.toHaveProperty("contributors");
+    expect(visible?._workflow).not.toHaveProperty("movedBy");
+  });
+});
+
+describe("resolveActorNames", () => {
+  it("uses the person's name, and their email when they have none", async () => {
+    const db = new InMemoryAdapter();
+    await db.create({ collection: "users", data: { id: "u1", name: "Ada Owner", email: "ada@test.com" } });
+    await db.create({ collection: "users", data: { id: "u2", email: "wale@test.com" } });
+    const users = defineCollection({ slug: "users", auth: true, fields: [] });
+
+    const names = await resolveActorNames(defineConfig({ collections: [users], globals: [], db }), ["u1", "u2", "gone", null]);
+
+    expect(Object.fromEntries(names)).toEqual({ u1: "Ada Owner", u2: "wale@test.com" });
   });
 });

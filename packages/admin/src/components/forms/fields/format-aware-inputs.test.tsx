@@ -46,6 +46,8 @@ describe("format-aware edit inputs", () => {
           type: "number",
           name: "price",
           label: "Price",
+          min: 0,
+          max: 100,
           admin: { format: { type: "currency", currency: "USD" } },
         }}
         field={{ value: 25, onChange, name: "price", ref: { current: null } }}
@@ -56,6 +58,17 @@ describe("format-aware edit inputs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Increase Price" }))
     expect(onChange).toHaveBeenCalledWith(25.01)
+  })
+
+  it("offers no steppers without a minimum and a maximum", () => {
+    render(
+      <TextField
+        schema={{ type: "number", name: "guests", label: "Guests", min: 1 }}
+        field={{ value: 2, onChange: vi.fn(), name: "guests", ref: { current: null } }}
+      />
+    )
+
+    expect(screen.queryByRole("button", { name: "Increase Guests" })).toBeNull()
   })
 
   it("uses the rating control as the number editor", async () => {

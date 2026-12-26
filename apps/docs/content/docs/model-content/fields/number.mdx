@@ -110,6 +110,12 @@ configure it (`format: { type: "currency", currency: "NGN" }`).
 
 ```ts
 export type NumberFormat =
+  /**
+   * The number exactly as stored, without thousands separators. Use it for
+   * values that are not quantities, such as a year or a reference number.
+   * Numbers with no `format` are grouped (`9000` → `9,000`).
+   */
+  | "plain"
   /** Shorthand for the matching object form, using that format's defaults. */
   | "decimal"
   | "currency"

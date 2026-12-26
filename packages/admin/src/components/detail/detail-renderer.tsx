@@ -14,6 +14,7 @@ import { useCollectionActions } from "../../pages/collections/views/use-view-act
 import { ActionDialogs } from "../../pages/collections/views/action-dialogs"
 import { cn } from "../../lib/utils"
 import { useDyrected } from "../../providers/dyrected-context"
+import { isActionAvailable } from "../../pages/collections/views/system-actions"
 import type { DetailItem, DetailSpan } from "@dyrected/core"
 
 export interface DetailRendererProps {
@@ -115,6 +116,7 @@ export function DetailRenderer({
     targetDoc: any,
     itemOptions?: { span?: DetailSpan; variant?: string; size?: string; label?: string },
   ) {
+    if (!isActionAvailable(action, targetDoc, user)) return null
     const ids = targetDoc?.id != null ? [String(targetDoc.id)] : []
     const running = isActionRunning(action.name, ids)
     const Icon = action.icon ? resolveAdminIcon(action.icon, null as any) : null

@@ -1,9 +1,12 @@
 import * as React from "react"
-import { Link } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { useDyrected } from "../../providers/dyrected-context"
 import { Button } from "../../components/ui/button"
+import { MediaName, isMissingAlt } from "../../components/media/media-name"
+import { PageHeader } from "../../components/ui/page-header"
+import { HeaderMenu } from "../collections/views/view-io-actions"
 import { Input } from "../../components/ui/input"
 import { cn, getMediaUrl, getDisplayFilename } from "../../lib/utils"
 import {
@@ -89,6 +92,7 @@ export function MediaPage({ collectionSlug, schema }: { collectionSlug: string, 
 
   const queryClient = useQueryClient()
   const [search, setSearch] = React.useState("")
+  const navigate = useNavigate()
   const [isUploadOpen, setIsUploadOpen] = React.useState(false)
   const [uploadFiles, setUploadFiles] = React.useState<File[]>([])
   const [selectedItem, setSelectedItem] = React.useState<Media | null>(null)
@@ -398,40 +402,29 @@ export function MediaPage({ collectionSlug, schema }: { collectionSlug: string, 
         registry={components?.collectionList}
         componentProps={collectionComponentProps}
       />
-      <div className="dy-flex dy-flex-col dy-gap-4 dy-border-b dy-border-border/50 dy-pb-5 sm:dy-flex-row sm:dy-items-end sm:dy-justify-between sm:dy-pb-6 !dy-mt-0">
-        <div className="dy-min-w-0">
-          <div className="dy-flex dy-items-center dy-gap-2 dy-mb-1">
-            <ImageIcon className="dy-h-5 dy-w-5 dy-flex-shrink-0 dy-text-primary" />
-            <h1 className="dy-min-w-0 dy-break-words dy-text-2xl dy-font-bold dy-tracking-tight dy-text-foreground sm:dy-text-3xl">
-              {schema.labels?.plural ?? (collectionSlug !== 'media' ? (collectionSlug.charAt(0).toUpperCase() + collectionSlug.slice(1)) : "Media Library")}
-            </h1>
-          </div>
-          <p className="dy-text-sm dy-leading-5 dy-text-muted-foreground">
-            Manage your images, documents, and other assets for this site.
-          </p>
-        </div>
+      <PageHeader
+        title={schema.labels?.plural ?? (collectionSlug !== "media" ? collectionSlug.charAt(0).toUpperCase() + collectionSlug.slice(1) : "Media Library")}
+        icon={ImageIcon}
+      >
         <div className="dy-flex dy-items-center dy-gap-2">
-          {isTrashEnabled && (
-            <Button
-              asChild
-              variant="outline"
-              className="dy-h-10 dy-gap-2 dy-px-3.5 dy-rounded-lg"
-            >
-              <Link to={`/collections/${collectionSlug}/trash`}>
-                <Trash2 className="dy-h-4 dy-w-4" />
-                <span>Trash</span>
-                {typeof trashData?.total === "number" && trashData.total > 0 && (
-                  <span className="dy-ml-0.5 dy-rounded-full dy-bg-muted dy-px-1.5 dy-py-0.5 dy-text-xs dy-font-semibold dy-tabular-nums">
-                    {trashData.total}
-                  </span>
-                )}
-              </Link>
-            </Button>
-          )}
+          <HeaderMenu
+            items={
+              isTrashEnabled
+                ? [
+                    {
+                      key: "trash",
+                      label: `Trash${typeof trashData?.total === "number" && trashData.total > 0 ? ` (${trashData.total})` : ""}`,
+                      icon: Trash2,
+                      onSelect: () => void navigate(`/collections/${collectionSlug}/trash`),
+                    },
+                  ]
+                : []
+            }
+          />
           {canCreate && <Dialog open={isUploadOpen} onOpenChange={handleUploadOpenChange}>
             <DialogTrigger asChild>
-              <Button className="dy-h-10 dy-w-full dy-justify-center dy-px-4 dy-rounded-lg dy-bg-primary hover:dy-bg-primary/90 dy-shadow-md dy-transition-all active:dy-scale-95 sm:dy-w-auto">
-                <Upload className="dy-mr-2 dy-h-4 dy-w-4" />
+              <Button size="sm" className="dy-h-8 dy-flex-1 dy-gap-1.5 dy-px-3 dy-text-xs sm:dy-flex-none">
+                <Upload className="dy-h-3.5 dy-w-3.5" />
                 Upload Assets
               </Button>
             </DialogTrigger>
@@ -454,11 +447,11 @@ export function MediaPage({ collectionSlug, schema }: { collectionSlug: string, 
           </DialogContent>
         </Dialog>}
         </div>
-      </div>
+      </PageHeader>
 
-      <div className="dy-flex dy-flex-col md:dy-flex-row dy-gap-4 dy-min-h-[calc(100vh-220px)]">
+      <div className="dy-flex dy-flex-col lg:dy-flex-row dy-gap-4 dy-min-h-[calc(100vh-220px)]">
         {/* Desktop Sidebar Folder Tree */}
-        <div className="dy-hidden md:dy-block dy-self-start dy-sticky dy-top-4">
+        <div className="dy-hidden lg:dy-block dy-self-start dy-sticky dy-top-4">
           <FolderTree
             folders={folders}
             activeFolderId={activeFolderId}
@@ -474,7 +467,7 @@ export function MediaPage({ collectionSlug, schema }: { collectionSlug: string, 
         {/* Main Workspace */}
         <div className="dy-flex-1 dy-flex dy-flex-col dy-min-w-0">
           {/* Mobile Horizontal Pill Carousel */}
-          <div className="dy-block md:dy-hidden dy-mb-1">
+          <div className="dy-block lg:dy-hidden dy-mb-1">
             <FolderPillCarousel
               folders={folders}
               activeFolderId={activeFolderId}
@@ -738,7 +731,10 @@ function MediaListView({ items, baseUrl, isTrash, selectedId, sortValue, onSort,
                 )}
               </div>
               <div className="dy-min-w-0 dy-flex-1">
-                <p className="dy-truncate dy-text-sm dy-font-semibold dy-text-foreground/90" title={item.filename}>{getDisplayFilename(item.filename)}</p>
+                <div className="dy-text-sm dy-font-semibold dy-text-foreground/90">
+                  <MediaName item={item} />
+                </div>
+                {isMissingAlt(item) && <p className="dy-text-[11px] dy-font-medium dy-text-amber-700 dark:dy-text-amber-400">No alt text</p>}
                 <p className="dy-truncate dy-text-[11px] dy-text-muted-foreground sm:dy-hidden">
                   {(item.mimeType?.split("/")[1] || "file")} · {formatBytes(item.filesize)}
                 </p>
@@ -847,7 +843,7 @@ function MediaCard({ item, baseUrl, isTrash, onDelete, onMoveToFolder, onClick, 
               )}
               <img
                 src={previewUrl}
-                alt={item.filename}
+                alt={typeof item.alt === "string" && item.alt ? item.alt : getDisplayFilename(item.filename)}
                 className="dy-object-cover dy-w-full dy-h-full dy-transition-transform dy-duration-500 dy-group-hover:dy-scale-110 dy-relative dy-z-10"
                 loading="lazy"
               />
@@ -867,9 +863,9 @@ function MediaCard({ item, baseUrl, isTrash, onDelete, onMoveToFolder, onClick, 
         </AspectRatio>
       </CardHeader>
       <CardContent className="!dy-p-3 dy-bg-card">
-        <p className="dy-text-[11px] dy-font-bold dy-truncate dy-text-foreground/90 dy-mb-0.5" title={item.filename}>
-          {getDisplayFilename(item.filename)}
-        </p>
+        <div className="dy-text-[11px] dy-font-bold dy-text-foreground/90 dy-mb-0.5">
+          <MediaName item={item} />
+        </div>
         <div className="dy-flex dy-items-center dy-justify-between">
           <p className="dy-text-[9px] dy-text-muted-foreground dy-font-bold dy-uppercase dy-tracking-wider">
             {item.mimeType?.split("/")[1] || "file"}
@@ -878,6 +874,7 @@ function MediaCard({ item, baseUrl, isTrash, onDelete, onMoveToFolder, onClick, 
             {((item.filesize || (item.size as number) || 0) / 1024).toFixed(1)} KB
           </p>
         </div>
+        {isMissingAlt(item) && <p className="dy-mt-1 dy-text-[11px] dy-font-medium dy-text-amber-700 dark:dy-text-amber-400">No alt text</p>}
       </CardContent>
       <div className="dy-absolute dy-top-2 dy-right-2 dy-z-30 dy-flex dy-items-center dy-gap-1.5" onClick={(e) => e.stopPropagation()}>
         {onMoveToFolder && (

@@ -172,10 +172,12 @@ export function FolderTree({
             <button
               type="button"
               onClick={(e) => toggleExpand(folder.id, e)}
+              aria-expanded={isExpanded}
+              aria-label={`${isExpanded ? "Collapse" : "Expand"} ${folder.name}`}
               className="dy-p-0.5 dy-rounded hover:dy-bg-muted/80 dy-text-muted-foreground hover:dy-text-foreground"
             >
               {isExpanded ? (
-                <ChevronDown className="dy-h-3.5 dy-3.5" />
+                <ChevronDown className="dy-h-3.5 dy-w-3.5" />
               ) : (
                 <ChevronRight className="dy-h-3.5 dy-w-3.5" />
               )}

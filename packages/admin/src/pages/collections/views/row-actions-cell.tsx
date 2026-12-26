@@ -10,6 +10,8 @@ import {
 } from "../../../components/ui/dropdown-menu"
 import { resolveAdminIcon } from "../../../lib/admin-icons"
 import type { SerializedAction } from "./types"
+import { isActionAvailable } from "./system-actions"
+import { useDyrected } from "../../../providers/dyrected-context"
 import { cn } from "../../../lib/utils"
 
 interface RowActionsCellProps {
@@ -64,8 +66,10 @@ function useContainerWidth<T extends HTMLElement>() {
  * Dynamically measures available container width to decide how many buttons fit inline,
  * cleanly collapsing remaining actions into a dropdown menu to prevent card overflow.
  */
-export function RowActionsCell({ actions, docId, doc, onRun, isRunning, maxInline, wrap = false, className }: RowActionsCellProps) {
+export function RowActionsCell({ actions: allActions, docId, doc, onRun, isRunning, maxInline, wrap = false, className }: RowActionsCellProps) {
   const [containerRef, width] = useContainerWidth<HTMLDivElement>()
+  const { user } = useDyrected()
+  const actions = allActions.filter((action) => isActionAvailable(action, doc, user))
 
   if (!actions.length) return null
 
@@ -154,7 +158,7 @@ export function RowActionsCell({ actions, docId, doc, onRun, isRunning, maxInlin
             <Button
               variant="ghost"
               size="icon"
-              className="dy-h-7 dy-w-7 dy-shrink-0 dy-text-muted-foreground hover:dy-text-foreground"
+              className="dy-h-9 dy-w-9 can-hover:dy-h-7 can-hover:dy-w-7 dy-shrink-0 dy-text-muted-foreground hover:dy-text-foreground"
               aria-label="More actions"
             >
               <MoreHorizontal className="dy-h-4 dy-w-4" />

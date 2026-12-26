@@ -241,6 +241,18 @@ export interface ActionConfigBase<TDoc extends Record<string, unknown> = Record<
   confirm?: string;
   /** Optional interactive modal form fields prompting the user for input before executing. */
   fields?: Field[];
+  /**
+   * Offers the action only for records that match, so "Start baking" is not
+   * shown on an order that is already baking.
+   *
+   * A JEXL expression in the same form as a field's `admin.condition`. The
+   * record's fields are available by name (also as `doc` and `data`), along
+   * with `user`. The admin hides the action when it is false, and the server
+   * refuses to run it.
+   *
+   * @example "status == 'new'"
+   */
+  condition?: string;
   /** Role-based access rules controlling who can trigger this action. */
   access?: AccessConfig;
 }
@@ -473,6 +485,18 @@ export interface DefineActionOptions<TDoc extends Record<string, unknown> = Reco
   mutation?: Partial<TDoc> | Record<string, unknown>;
   /** Self-hosted server handler function executed when the action is triggered. */
   handler?: (context: ActionContext<TDoc>) => Promise<unknown> | unknown;
+  /**
+   * Offers the action only for records that match, so "Start baking" is not
+   * shown on an order that is already baking.
+   *
+   * A JEXL expression in the same form as a field's `admin.condition`. The
+   * record's fields are available by name (also as `doc` and `data`), along
+   * with `user`. The admin hides the action when it is false, and the server
+   * refuses to run it.
+   *
+   * @example "status == 'new'"
+   */
+  condition?: string;
   /** Role-based access rules controlling who can trigger this action. */
   access?: AccessConfig;
 }

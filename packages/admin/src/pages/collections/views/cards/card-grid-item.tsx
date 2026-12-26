@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react"
 
 import { Card, CardContent, CardHeader, CardTitle } from "../../../../components/ui/card"
 import { RenderCell } from "../../../../components/ui/render-cell"
+import { needsCardLabel } from "../card-labels"
 import { getMediaUrl } from "../../../../lib/utils"
 import { RowActionsCell } from "../row-actions-cell"
 import type { SerializedAction, SerializedView } from "../types"
@@ -134,7 +135,7 @@ export function CardGridItem({ slug, doc, schema, client, schemas, view, actions
           {(shownColumns.length ? shownColumns : (view.columns ?? [])).slice(0, 4).map((fieldName, index) => {
             const field = fieldsByName.get(fieldName)
             if (!field || doc[fieldName] === undefined || doc[fieldName] === null || doc[fieldName] === docTitle) return null
-            const showLabel = !!showLabels?.includes(fieldName)
+            const showLabel = !!showLabels?.includes(fieldName) || needsCardLabel(field)
             return (
               <div key={fieldName} className={index === 0 ? "dy-text-sm dy-font-medium" : "dy-text-xs"}>
                 {showLabel ? (

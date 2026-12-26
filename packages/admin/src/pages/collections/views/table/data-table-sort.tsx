@@ -80,7 +80,7 @@ export function DataTableSort<TData>({ table }: { table: Table<TData> }) {
         <Button
           variant="outline"
           size="sm"
-          className={cn("dy-border-dashed dy-font-normal", active && "dy-bg-muted/60")}
+          className={cn("dy-font-normal", active && "dy-bg-muted/60")}
         >
           {active ? (
             <>

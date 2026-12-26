@@ -116,6 +116,8 @@ export function buildSchemaShape(fields: FieldSchema[], isEdit: boolean = false)
         relationTo: z.string().optional(),
         value: z.string().optional(),
         label: z.string().optional(),
+        newTab: z.boolean().optional(),
+        noFollow: z.boolean().optional(),
       })
       validator = z.union([z.string(), urlObjectSchema])
       if (field.required) {

@@ -222,7 +222,7 @@ describe("CustomLayout", () => {
 
     // Same toolbar the table uses: search input plus the field filter menu.
     expect(screen.getByRole("toolbar")).toBeTruthy()
-    expect(screen.getByRole("button", { name: /filter/i })).toBeTruthy()
+    expect(screen.getByRole("button", { name: /^filter/i })).toBeTruthy()
     expect(screen.getByPlaceholderText(/search/i)).toBeTruthy()
     expect(find).toHaveBeenCalledTimes(1)
   })

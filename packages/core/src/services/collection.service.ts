@@ -39,6 +39,7 @@ import {
   publishedStateName,
   saveWorkflowDraft,
   transitionWorkflow,
+  workflowLockMessage,
 } from "../workflows.js";
 import { withoutDriverResult } from "../utils/driver-result.js";
 import { AuditService } from "./audit.service.js";
@@ -51,6 +52,7 @@ import { InterpolationService } from "./interpolation.service.js";
 import { generateUniqueUploadFilename, validateUpload } from "../utils/upload-validation.js";
 import { resolveProjectId } from "../utils/tenant.js";
 import { readImageDimensions } from "../utils/image-dimensions.js";
+import { withActorNames } from "../utils/actor-names.js";
 
 const MEDIA_FOLDERS = "_media_folders";
 const folderSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -370,6 +372,7 @@ export class CollectionService {
     const existing = await db.findOne({ collection: this.collection.slug, id: args.id });
     if (!existing) throw new ServiceError(404, { message: "Asset not found" });
     await this.assertAccess("update", scope, { id: args.id, doc: existing });
+    this.assertUnlocked(existing, scope);
 
     const stored = await this.storeFile(args.file, scope, existing.focalPoint as { x: number; y: number } | undefined);
     let doc: BaseDocument;
@@ -596,6 +599,7 @@ export class CollectionService {
 
     this.assertSameTenant(data, originalDoc, scope);
     await this.assertAccess("update", scope, { id, doc: originalDoc, data });
+    this.assertUnlocked(originalDoc, scope);
 
     data = normalizeMoneyFields(this.collection.fields, data);
 
@@ -1017,6 +1021,13 @@ export class CollectionService {
 
   // ─── Workflow and audit ───────────────────────────────────────────────────
 
+  /** Refuses a content change while the workflow state is locked. Trusted server code may still write. */
+  private assertUnlocked(doc: BaseDocument, scope: RequestScope) {
+    if (scope.overrideAccess || !this.collection.workflow) return;
+    const message = workflowLockMessage(doc, this.collection.workflow);
+    if (message) throw new ServiceError(409, { message });
+  }
+
   private requireWorkflow() {
     if (!this.collection.workflow) throw new ServiceError(404, { message: "Workflows are not enabled for this collection" });
     return this.collection.workflow;
@@ -1064,12 +1075,13 @@ export class CollectionService {
       });
       if (!access.allowed) throw this.denied();
     }
-    return db.find({
+    const history = await db.find({
       collection: WORKFLOW_HISTORY_COLLECTION,
       where: { collection: { equals: this.collection.slug }, documentId: { equals: args.id } },
       sort: "-createdAt",
       limit: Math.min(args.limit || 50, 100),
     });
+    return { ...history, docs: await withActorNames(config, history.docs, "actorId", "actorName") };
   }
 
   /**
@@ -1105,13 +1117,14 @@ export class CollectionService {
     if (!this.collection.audit) throw new ServiceError(404, { message: "Audit is not enabled for this collection" });
     const { denied, where } = await this.auditScope(scope);
     if (denied) throw this.denied();
-    return db.find({
+    const log = await db.find({
       collection: "__audit",
       where: args.where ? mergeWhereConstraint(where, args.where) : where,
       limit: Math.min(args.limit || 50, 100),
       page: Math.max(args.page || 1, 1),
       sort: args.sort || "-timestamp",
     });
+    return { ...log, docs: await withActorNames(scope.config, log.docs, "user", "userName") };
   }
 
   /**

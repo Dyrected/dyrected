@@ -233,7 +233,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export function availableWorkflowTransitions(\n  workflow: WorkflowConfig,\n  state: string,\n  user?: AuthenticatedUser,\n): WorkflowTransition[]",
+    "signature": "export function availableWorkflowTransitions(\n  workflow: WorkflowConfig,\n  state: string,\n  user?: AuthenticatedUser,\n  /** The document's workflow data, needed to apply `requireAnotherUser`. */\n  meta?: WorkflowMetadata,\n): WorkflowTransition[]",
     "members": []
   },
   {
@@ -243,8 +243,13 @@ export const references: readonly ReferenceEntry[] = [
     "category": "fields",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export interface BaseFieldAdmin {\n  /** Placeholder text shown when the input has no value. */\n  placeholder?: string;\n  /** For nested object-like fields, choose which child field should summarize the value in admin surfaces. */\n  useAsTitle?: string;\n  /** Custom component key registered in the Admin UI. */\n  component?: string;\n  /** Help text rendered below the field. */\n  description?: string;\n  /** Hides the field from the Admin form without deleting stored data. */\n  hidden?: boolean;\n  /** Excludes the field from Admin list filtering. */\n  filterable?: boolean;\n  /** Renders the field as non-editable in the Admin UI. */\n  readOnly?: boolean;\n  /** Hides the field's label in the Admin form (e.g. single-field array rows where the label is redundant). */\n  hideLabel?: boolean;\n  /** Reactive condition controlling whether the field is visible in the Admin UI. */\n  condition?:\n    | ((\n        data: Record<string, unknown>,\n        siblingData: Record<string, unknown>,\n      ) => boolean)\n    | string;\n  /** Tab name used when the edit form is rendered as tabs. */\n  tab?: string;\n  /** CSS width hint used when the field appears inside a `row`. */\n  width?: string;\n}",
+    "signature": "export interface BaseFieldAdmin {\n  /**\n   * Set to `\"sidebar\"` to move a field into the narrow column beside the edit\n   * form, where settings such as status, dates or a slug stay in view. On\n   * narrow screens the column drops below the form.\n   *\n   * Applies to top-level fields.\n   *\n   * @example admin: { position: \"sidebar\" }\n   */\n  position?: \"sidebar\";\n  /** Placeholder text shown when the input has no value. */\n  placeholder?: string;\n  /** For nested object-like fields, choose which child field should summarize the value in admin surfaces. */\n  useAsTitle?: string;\n  /** Custom component key registered in the Admin UI. */\n  component?: string;\n  /** Help text rendered below the field. */\n  description?: string;\n  /** Hides the field from the Admin form without deleting stored data. */\n  hidden?: boolean;\n  /** Excludes the field from Admin list filtering. */\n  filterable?: boolean;\n  /** Renders the field as non-editable in the Admin UI. */\n  readOnly?: boolean;\n  /** Hides the field's label in the Admin form (e.g. single-field array rows where the label is redundant). */\n  hideLabel?: boolean;\n  /** Reactive condition controlling whether the field is visible in the Admin UI. */\n  condition?:\n    | ((\n        data: Record<string, unknown>,\n        siblingData: Record<string, unknown>,\n      ) => boolean)\n    | string;\n  /** Tab name used when the edit form is rendered as tabs. */\n  tab?: string;\n  /** CSS width hint used when the field appears inside a `row`. */\n  width?: string;\n}",
     "members": [
+      {
+        "name": "position",
+        "signature": "position?: \"sidebar\"",
+        "description": "Set to `\"sidebar\"` to move a field into the narrow column beside the edit\nform, where settings such as status, dates or a slug stay in view. On\nnarrow screens the column drops below the form.\n\nApplies to top-level fields."
+      },
       {
         "name": "placeholder",
         "signature": "placeholder?: string",
@@ -904,7 +909,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "operational-views",
     "sourcePackage": "@dyrected/core",
     "description": "Options for defining a custom workflow action with `defineAction`.",
-    "signature": "export interface DefineActionOptions<TDoc extends Record<string, unknown> = Record<string, unknown>> {\n  /** Unique action identifier (e.g. `\"checkIn\"`, `\"markPaid\"`). */\n  name: string;\n  /** Button label displayed in the UI. */\n  label: string;\n  /** Lucide icon name for the button (e.g. `\"UserCheck\"`, `\"CheckCircle\"`). */\n  icon?: string;\n  /** Action placement: `'row'` (per-row), `'bulk'` (multi-row selection bar), or `'header'` (view header). Defaults to `'row'`. */\n  type?: ActionType;\n  /** Optional confirmation prompt shown before executing (e.g. `\"Confirm guest check-in at the door?\"`). */\n  confirm?: string;\n  /** Optional interactive modal form fields prompting the user for input before executing. */\n  fields?: Field[];\n  /** Declarative database mutation applied to targeted documents (e.g. `{ checkedIn: true, checkedInAt: \"now()\" }`). */\n  mutation?: Partial<TDoc> | Record<string, unknown>;\n  /** Self-hosted server handler function executed when the action is triggered. */\n  handler?: (context: ActionContext<TDoc>) => Promise<unknown> | unknown;\n  /** Role-based access rules controlling who can trigger this action. */\n  access?: AccessConfig;\n}",
+    "signature": "export interface DefineActionOptions<TDoc extends Record<string, unknown> = Record<string, unknown>> {\n  /** Unique action identifier (e.g. `\"checkIn\"`, `\"markPaid\"`). */\n  name: string;\n  /** Button label displayed in the UI. */\n  label: string;\n  /** Lucide icon name for the button (e.g. `\"UserCheck\"`, `\"CheckCircle\"`). */\n  icon?: string;\n  /** Action placement: `'row'` (per-row), `'bulk'` (multi-row selection bar), or `'header'` (view header). Defaults to `'row'`. */\n  type?: ActionType;\n  /** Optional confirmation prompt shown before executing (e.g. `\"Confirm guest check-in at the door?\"`). */\n  confirm?: string;\n  /** Optional interactive modal form fields prompting the user for input before executing. */\n  fields?: Field[];\n  /** Declarative database mutation applied to targeted documents (e.g. `{ checkedIn: true, checkedInAt: \"now()\" }`). */\n  mutation?: Partial<TDoc> | Record<string, unknown>;\n  /** Self-hosted server handler function executed when the action is triggered. */\n  handler?: (context: ActionContext<TDoc>) => Promise<unknown> | unknown;\n  /**\n   * Offers the action only for records that match, so \"Start baking\" is not\n   * shown on an order that is already baking.\n   *\n   * A JEXL expression in the same form as a field's `admin.condition`. The\n   * record's fields are available by name (also as `doc` and `data`), along\n   * with `user`. The admin hides the action when it is false, and the server\n   * refuses to run it.\n   *\n   * @example \"status == 'new'\"\n   */\n  condition?: string;\n  /** Role-based access rules controlling who can trigger this action. */\n  access?: AccessConfig;\n}",
     "members": [
       {
         "name": "name",
@@ -945,6 +950,11 @@ export const references: readonly ReferenceEntry[] = [
         "name": "handler",
         "signature": "handler?: (context: ActionContext<TDoc>) => Promise<unknown> | unknown",
         "description": "Self-hosted server handler function executed when the action is triggered."
+      },
+      {
+        "name": "condition",
+        "signature": "condition?: string",
+        "description": "Offers the action only for records that match, so \"Start baking\" is not\nshown on an order that is already baking.\n\nA JEXL expression in the same form as a field's `admin.condition`. The\nrecord's fields are available by name (also as `doc` and `data`), along\nwith `user`. The admin hides the action when it is false, and the server\nrefuses to run it."
       },
       {
         "name": "access",
@@ -3240,7 +3250,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "fields",
     "sourcePackage": "@dyrected/core",
     "description": "How a `number` field's value is presented in read-only Admin surfaces (list\ncells and read-only inputs). Display only — the stored value is unchanged, and\nediting still uses a plain numeric input. Every option is JSON-serializable so\nit round-trips through Dyrected Cloud.\n\nPass a shorthand string for defaults (`format: \"currency\"`) or an object to\nconfigure it (`format: { type: \"currency\", currency: \"NGN\" }`).",
-    "signature": "export type NumberFormat =\n  /** Shorthand for the matching object form, using that format's defaults. */\n  | \"decimal\"\n  | \"currency\"\n  | \"percent\"\n  | \"compact\"\n  | \"bytes\"\n  | \"rating\"\n  /** Grouped number, e.g. `1234.5` → `1,234.5`. */\n  | {\n      type: \"decimal\";\n      /** BCP 47 locale tag. Defaults to the viewer's browser locale. */\n      locale?: string;\n      minimumFractionDigits?: number;\n      maximumFractionDigits?: number;\n    }\n  /** Currency amount, e.g. `1234.5` → `$1,234.50`. */\n  | {\n      type: \"currency\";\n      /** ISO 4217 currency code, e.g. `\"USD\"`, `\"NGN\"`, `\"EUR\"`. Defaults to `\"USD\"`. */\n      currency?: string;\n      /** BCP 47 locale tag. Defaults to the viewer's browser locale. */\n      locale?: string;\n      minimumFractionDigits?: number;\n      maximumFractionDigits?: number;\n    }\n  /**\n   * Percentage. By default the stored value is a ratio, so `0.5` → `50%`. Set\n   * `scale: false` when the stored value is already a percentage, so `50` → `50%`.\n   */\n  | {\n      type: \"percent\";\n      /** BCP 47 locale tag. Defaults to the viewer's browser locale. */\n      locale?: string;\n      /** `false` when the stored number is already scaled to 0–100. Defaults to `true`. */\n      scale?: boolean;\n      minimumFractionDigits?: number;\n      maximumFractionDigits?: number;\n    }\n  /** A measurement unit, e.g. `5` → `5 km` with `unit: \"kilometer\"`. */\n  | {\n      type: \"unit\";\n      /** A [sanctioned Intl unit](https://tc39.es/proposal-unified-intl-numberformat/section6/locales-currencies-tz_proposed_out.html#sec-issanctionedsimpleunitidentifier), e.g. `\"kilometer\"`, `\"liter\"`, `\"celsius\"`. */\n      unit: string;\n      unitDisplay?: \"short\" | \"long\" | \"narrow\";\n      /** BCP 47 locale tag. Defaults to the viewer's browser locale. */\n      locale?: string;\n      maximumFractionDigits?: number;\n    }\n  /** Abbreviated large numbers, e.g. `1200` → `1.2K`. */\n  | {\n      type: \"compact\";\n      /** BCP 47 locale tag. Defaults to the viewer's browser locale. */\n      locale?: string;\n      maximumFractionDigits?: number;\n    }\n  /** A byte count rendered with units, e.g. `1536` → `1.5 KB`. */\n  | {\n      type: \"bytes\";\n      /** Use 1024-based units (`KiB`, `MiB`) instead of 1000-based (`KB`, `MB`). Defaults to `false`. */\n      binary?: boolean;\n      maximumFractionDigits?: number;\n    }\n  /** A star rating, e.g. `4` → `★★★★☆` with `max: 5`. */\n  | {\n      type: \"rating\";\n      /** Total number of stars. Defaults to `5`. */\n      max?: number;\n    };",
+    "signature": "export type NumberFormat =\n  /**\n   * The number exactly as stored, without thousands separators. Use it for\n   * values that are not quantities, such as a year or a reference number.\n   * Numbers with no `format` are grouped (`9000` → `9,000`).\n   */\n  | \"plain\"\n  /** Shorthand for the matching object form, using that format's defaults. */\n  | \"decimal\"\n  | \"currency\"\n  | \"percent\"\n  | \"compact\"\n  | \"bytes\"\n  | \"rating\"\n  /** Grouped number, e.g. `1234.5` → `1,234.5`. */\n  | {\n      type: \"decimal\";\n      /** BCP 47 locale tag. Defaults to the viewer's browser locale. */\n      locale?: string;\n      minimumFractionDigits?: number;\n      maximumFractionDigits?: number;\n    }\n  /** Currency amount, e.g. `1234.5` → `$1,234.50`. */\n  | {\n      type: \"currency\";\n      /** ISO 4217 currency code, e.g. `\"USD\"`, `\"NGN\"`, `\"EUR\"`. Defaults to `\"USD\"`. */\n      currency?: string;\n      /** BCP 47 locale tag. Defaults to the viewer's browser locale. */\n      locale?: string;\n      minimumFractionDigits?: number;\n      maximumFractionDigits?: number;\n    }\n  /**\n   * Percentage. By default the stored value is a ratio, so `0.5` → `50%`. Set\n   * `scale: false` when the stored value is already a percentage, so `50` → `50%`.\n   */\n  | {\n      type: \"percent\";\n      /** BCP 47 locale tag. Defaults to the viewer's browser locale. */\n      locale?: string;\n      /** `false` when the stored number is already scaled to 0–100. Defaults to `true`. */\n      scale?: boolean;\n      minimumFractionDigits?: number;\n      maximumFractionDigits?: number;\n    }\n  /** A measurement unit, e.g. `5` → `5 km` with `unit: \"kilometer\"`. */\n  | {\n      type: \"unit\";\n      /** A [sanctioned Intl unit](https://tc39.es/proposal-unified-intl-numberformat/section6/locales-currencies-tz_proposed_out.html#sec-issanctionedsimpleunitidentifier), e.g. `\"kilometer\"`, `\"liter\"`, `\"celsius\"`. */\n      unit: string;\n      unitDisplay?: \"short\" | \"long\" | \"narrow\";\n      /** BCP 47 locale tag. Defaults to the viewer's browser locale. */\n      locale?: string;\n      maximumFractionDigits?: number;\n    }\n  /** Abbreviated large numbers, e.g. `1200` → `1.2K`. */\n  | {\n      type: \"compact\";\n      /** BCP 47 locale tag. Defaults to the viewer's browser locale. */\n      locale?: string;\n      maximumFractionDigits?: number;\n    }\n  /** A byte count rendered with units, e.g. `1536` → `1.5 KB`. */\n  | {\n      type: \"bytes\";\n      /** Use 1024-based units (`KiB`, `MiB`) instead of 1000-based (`KB`, `MB`). Defaults to `false`. */\n      binary?: boolean;\n      maximumFractionDigits?: number;\n    }\n  /** A star rating, e.g. `4` → `★★★★☆` with `max: 5`. */\n  | {\n      type: \"rating\";\n      /** Total number of stars. Defaults to `5`. */\n      max?: number;\n    };",
     "members": []
   },
   {
@@ -3367,7 +3377,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
     "description": "Role mapping for `definePublishingWorkflow`. Map your app's own role\nvalues onto the publishing workflow's two capability tiers.",
-    "signature": "export interface PublishingWorkflowOptions {\n  /** Role values allowed to edit and submit for review. Defaults to `[\"editor\"]`. */\n  editors?: string[];\n  /** Role values allowed to also publish and unpublish. Defaults to `[\"publisher\", \"admin\"]`. */\n  publishers?: string[];\n}",
+    "signature": "export interface PublishingWorkflowOptions {\n  /** Role values allowed to edit and submit for review. Defaults to `[\"editor\"]`. */\n  editors?: string[];\n  /** Role values allowed to also publish and unpublish. Defaults to `[\"publisher\", \"admin\"]`. */\n  publishers?: string[];\n  /** Freeze the content while it is in review. Defaults to `false`. */\n  lockDuringReview?: boolean;\n  /** Nobody may publish an entry they wrote or submitted. Defaults to `false`. */\n  requireAnotherApprover?: boolean;\n}",
     "members": [
       {
         "name": "editors",
@@ -3378,6 +3388,16 @@ export const references: readonly ReferenceEntry[] = [
         "name": "publishers",
         "signature": "publishers?: string[]",
         "description": "Role values allowed to also publish and unpublish. Defaults to `[\"publisher\", \"admin\"]`."
+      },
+      {
+        "name": "lockDuringReview",
+        "signature": "lockDuringReview?: boolean",
+        "description": "Freeze the content while it is in review. Defaults to `false`."
+      },
+      {
+        "name": "requireAnotherApprover",
+        "signature": "requireAnotherApprover?: boolean",
+        "description": "Nobody may publish an entry they wrote or submitted. Defaults to `false`."
       }
     ]
   },
@@ -3639,7 +3659,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "fields",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export interface UrlLinkValue {\n  /** Whether the link is a custom URL or a reference to an internal document. */\n  type: \"custom\" | \"internal\";\n  /** The link URL. Absolute for custom links; may be a site-relative path for internal links. */\n  url?: string;\n  /** For internal links, the collection slug of the referenced document. */\n  relationTo?: string;\n  /** For internal links, the ID of the referenced document. */\n  value?: string;\n  /** Optional display label shown for the link. */\n  label?: string;\n}",
+    "signature": "export interface UrlLinkValue {\n  /** Whether the link is a custom URL or a reference to an internal document. */\n  type: \"custom\" | \"internal\";\n  /** The link URL. Absolute for custom links; may be a site-relative path for internal links. */\n  url?: string;\n  /** For internal links, the collection slug of the referenced document. */\n  relationTo?: string;\n  /** For internal links, the ID of the referenced document. */\n  value?: string;\n  /** Optional display label shown for the link. */\n  label?: string;\n  /**\n   * The editor asked for the link to open in a new tab. Render it with\n   * `target=\"_blank\"` and `rel=\"noopener\"`.\n   */\n  newTab?: boolean;\n  /**\n   * The editor asked search engines not to follow the link, for example a paid\n   * or untrusted one. Add `nofollow` to the link's `rel`.\n   */\n  noFollow?: boolean;\n}",
     "members": [
       {
         "name": "type",
@@ -3665,6 +3685,16 @@ export const references: readonly ReferenceEntry[] = [
         "name": "label",
         "signature": "label?: string",
         "description": "Optional display label shown for the link."
+      },
+      {
+        "name": "newTab",
+        "signature": "newTab?: boolean",
+        "description": "The editor asked for the link to open in a new tab. Render it with\n`target=\"_blank\"` and `rel=\"noopener\"`."
+      },
+      {
+        "name": "noFollow",
+        "signature": "noFollow?: boolean",
+        "description": "The editor asked search engines not to follow the link, for example a paid\nor untrusted one. Add `nofollow` to the link's `rel`."
       }
     ]
   },
@@ -3974,13 +4004,23 @@ export const references: readonly ReferenceEntry[] = [
     ]
   },
   {
+    "id": "@dyrected/core:workflowLockMessage",
+    "name": "workflowLockMessage",
+    "kind": "function",
+    "category": "workflows",
+    "sourcePackage": "@dyrected/core",
+    "description": "Why the content cannot be edited right now, or `undefined` when it can.",
+    "signature": "export function workflowLockMessage(doc: BaseDocument, workflow: WorkflowConfig): string | undefined",
+    "members": []
+  },
+  {
     "id": "@dyrected/core:WorkflowMetadata",
     "name": "WorkflowMetadata",
     "kind": "interface",
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export interface WorkflowMetadata {\n  /** The document's current workflow state, e.g. `\"draft\"` or `\"published\"`. */\n  state: string;\n  /** Revision counter, incremented on every committed transition. */\n  revision: number;\n  /** Revision number currently exposed as the public snapshot, once published. */\n  publishedRevision?: number;\n  /** ISO timestamp of the most recent publish. */\n  publishedAt?: string;\n  /** Id of the user who last published this document. */\n  publishedBy?: string;\n  /** Transitions currently allowed for the requesting user. Response-only. */\n  availableTransitions?: string[];\n}",
+    "signature": "export interface WorkflowMetadata {\n  /** The document's current workflow state, e.g. `\"draft\"` or `\"published\"`. */\n  state: string;\n  /** Revision counter, incremented on every committed transition. */\n  revision: number;\n  /** IDs of the people who created or changed the content since it was last published. */\n  contributors?: string[];\n  /** ID of the person who performed the latest transition. */\n  movedBy?: string;\n  /** Revision number currently exposed as the public snapshot, once published. */\n  publishedRevision?: number;\n  /** ISO timestamp of the most recent publish. */\n  publishedAt?: string;\n  /** Id of the user who last published this document. */\n  publishedBy?: string;\n  /** Transitions currently allowed for the requesting user. Response-only. */\n  availableTransitions?: string[];\n}",
     "members": [
       {
         "name": "state",
@@ -3991,6 +4031,16 @@ export const references: readonly ReferenceEntry[] = [
         "name": "revision",
         "signature": "revision: number",
         "description": "Revision counter, incremented on every committed transition."
+      },
+      {
+        "name": "contributors",
+        "signature": "contributors?: string[]",
+        "description": "IDs of the people who created or changed the content since it was last published."
+      },
+      {
+        "name": "movedBy",
+        "signature": "movedBy?: string",
+        "description": "ID of the person who performed the latest transition."
       },
       {
         "name": "publishedRevision",
@@ -4108,7 +4158,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export interface WorkflowState {\n  /** Stable machine-readable state key. */\n  name: string;\n  /** Label rendered in the Admin UI. */\n  label: string;\n  /** Marks the state whose revision is visible to public readers. */\n  published?: boolean;\n  /** Optional visual tone used by the Admin UI. */\n  color?: \"neutral\" | \"warning\" | \"success\" | \"danger\" | \"info\";\n}",
+    "signature": "export interface WorkflowState {\n  /** Stable machine-readable state key. */\n  name: string;\n  /** Label rendered in the Admin UI. */\n  label: string;\n  /** Marks the state whose revision is visible to public readers. */\n  published?: boolean;\n  /** Optional visual tone used by the Admin UI. */\n  color?: \"neutral\" | \"warning\" | \"success\" | \"danger\" | \"info\";\n  /**\n   * The content cannot be changed while the entry is in this state, so what gets\n   * approved is what was sent. Move it to another state to edit it again. Trusted\n   * server code (`overrideAccess`) is not held back.\n   *\n   * @example { name: \"review\", label: \"Waiting for approval\", locked: true }\n   */\n  locked?: boolean;\n}",
     "members": [
       {
         "name": "name",
@@ -4129,6 +4179,11 @@ export const references: readonly ReferenceEntry[] = [
         "name": "color",
         "signature": "color?: \"neutral\" | \"warning\" | \"success\" | \"danger\" | \"info\"",
         "description": "Optional visual tone used by the Admin UI."
+      },
+      {
+        "name": "locked",
+        "signature": "locked?: boolean",
+        "description": "The content cannot be changed while the entry is in this state, so what gets\napproved is what was sent. Move it to another state to edit it again. Trusted\nserver code (`overrideAccess`) is not held back."
       }
     ]
   },
@@ -4139,7 +4194,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export interface WorkflowTransition {\n  /** Stable transition key used by the REST and SDK APIs. */\n  name: string;\n  label: string;\n  /**\n   * Source state(s) this transition originates from.\n   * Must match names in the workflow's `states` array.\n   */\n  from: string | string[];\n  /**\n   * Target state this transition leads to.\n   * Must match a name in the workflow's `states` array.\n   */\n  to: string;\n  /** Every listed capability is required. */\n  requiredCapabilities?: string[];\n  /** Require a non-empty comment when performing the transition. */\n  requireComment?: boolean;\n  /** Remove the public snapshot after this transition commits. */\n  unpublish?: boolean;\n  /**\n   * Runs inside the transition's database transaction, after the workflow state\n   * is written and before it commits. Writes made through `tx` commit or roll\n   * back together with the state change; throw to abort the transition and\n   * leave the document in its original state.\n   */\n  onTransition?: WorkflowOnTransitionHook;\n}",
+    "signature": "export interface WorkflowTransition {\n  /** Stable transition key used by the REST and SDK APIs. */\n  name: string;\n  label: string;\n  /**\n   * Source state(s) this transition originates from.\n   * Must match names in the workflow's `states` array.\n   */\n  from: string | string[];\n  /**\n   * Target state this transition leads to.\n   * Must match a name in the workflow's `states` array.\n   */\n  to: string;\n  /** Every listed capability is required. */\n  requiredCapabilities?: string[];\n  /** Require a non-empty comment when performing the transition. */\n  requireComment?: boolean;\n  /**\n   * The person running this step must not be someone who wrote the entry since it\n   * was last published, or who moved it into its current state. Use it on an\n   * approval step so nobody approves their own work.\n   *\n   * @example { name: \"approve\", label: \"Approve\", from: \"review\", to: \"published\", requireAnotherUser: true }\n   */\n  requireAnotherUser?: boolean;\n  /** Remove the public snapshot after this transition commits. */\n  unpublish?: boolean;\n  /**\n   * Runs inside the transition's database transaction, after the workflow state\n   * is written and before it commits. Writes made through `tx` commit or roll\n   * back together with the state change; throw to abort the transition and\n   * leave the document in its original state.\n   */\n  onTransition?: WorkflowOnTransitionHook;\n}",
     "members": [
       {
         "name": "name",
@@ -4170,6 +4225,11 @@ export const references: readonly ReferenceEntry[] = [
         "name": "requireComment",
         "signature": "requireComment?: boolean",
         "description": "Require a non-empty comment when performing the transition."
+      },
+      {
+        "name": "requireAnotherUser",
+        "signature": "requireAnotherUser?: boolean",
+        "description": "The person running this step must not be someone who wrote the entry since it\nwas last published, or who moved it into its current state. Use it on an\napproval step so nobody approves their own work."
       },
       {
         "name": "unpublish",
@@ -5624,7 +5684,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "A single workflow history entry returned by `client.workflowHistory()`.",
-    "signature": "export interface WorkflowHistoryEntry {\n  id: string;\n  collection: string;\n  documentId: string;\n  transition: string;\n  from: string;\n  to: string;\n  revision: number;\n  comment: string | null;\n  actorId: string | null;\n  createdAt: string;\n}",
+    "signature": "export interface WorkflowHistoryEntry {\n  id: string;\n  collection: string;\n  documentId: string;\n  transition: string;\n  from: string;\n  to: string;\n  revision: number;\n  comment: string | null;\n  actorId: string | null;\n  /** The person's name, or their email when they have no name. Absent when the account no longer exists. */\n  actorName?: string;\n  createdAt: string;\n}",
     "members": [
       {
         "name": "id",
@@ -5670,6 +5730,11 @@ export const references: readonly ReferenceEntry[] = [
         "name": "actorId",
         "signature": "actorId: string | null",
         "description": ""
+      },
+      {
+        "name": "actorName",
+        "signature": "actorName?: string",
+        "description": "The person's name, or their email when they have no name. Absent when the account no longer exists."
       },
       {
         "name": "createdAt",
