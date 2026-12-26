@@ -1,6 +1,6 @@
 # Skill evals
 
-Seven tasks that check whether the Dyrected skill leads an agent to the right result.
+Eleven tasks that check whether the Dyrected skill leads an agent to the right result.
 
 Each folder is one case: `prompt.md` is what the user types, `graders/` holds one checkable
 statement per file, and `place-files.sh` copies a starting site from `fixtures/`.
@@ -13,6 +13,7 @@ From the repository root:
 pnpm skill:eval check                                   # do the starting sites still build?
 pnpm skill:eval run deploy --config new --config baseline
 pnpm skill:eval report <results-folder>
+pnpm skill:eval view <results-folder>                   # a page with each check, reason and reply
 ```
 
 `check` costs nothing but time. `run` starts real agents on your Claude account, so name the cases you need. It gives a stopped agent one go-ahead, asks a second agent to grade the checks, and prints a comparison. `pnpm skill:eval help` lists the options.

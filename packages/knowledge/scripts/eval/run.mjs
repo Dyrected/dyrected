@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { CONFIGS, GO_AHEAD, STOP_AT_FIRST_REPLY, listCases, readCase, report, toGrading } from "./lib.mjs";
+import { CONFIGS, GO_AHEAD, STOP_AT_FIRST_REPLY, listCases, readCase, report, reportPage, toGrading } from "./lib.mjs";
 
 const packageRoot = path.resolve(import.meta.dirname, "../..");
 const repositoryRoot = path.resolve(packageRoot, "../..");
@@ -19,7 +19,8 @@ const HELP = `Skill evals: does the Dyrected skill lead an agent to the right re
   pnpm skill:eval check [case...]           Install and build each starting site. No model calls.
   pnpm skill:eval prepare <case>            Set up one starting site to work in by hand
   pnpm skill:eval run [case...]             Run agents on the cases and grade them. Uses your Claude account.
-  pnpm skill:eval report <results-folder>   Compare the results
+  pnpm skill:eval report <results-folder>   Print the comparison
+  pnpm skill:eval view <results-folder>     Write a page with every check and reply
 
 Options
   --config <new|baseline|none>  Which skill the agent gets. Repeat it to compare. Default: new
@@ -200,6 +201,13 @@ const commands = {
   report: () => {
     if (!names[0]) throw new Error("Give the results folder: pnpm skill:eval report <folder>");
     console.log(report(fromCaller(names[0])));
+  },
+  view: () => {
+    if (!names[0]) throw new Error("Give the results folder: pnpm skill:eval view <folder>");
+    const results = fromCaller(names[0]);
+    const page = path.join(results, "report.html");
+    fs.writeFileSync(page, reportPage(results));
+    console.log(`Open ${page}`);
   },
   prepare: () => {
     if (names.length !== 1) throw new Error("Name one case: pnpm skill:eval prepare <case>");

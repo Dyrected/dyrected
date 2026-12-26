@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { listCases, readCase, report, toGrading } from "./lib.mjs";
+import { listCases, readCase, report, reportPage, toGrading } from "./lib.mjs";
 
 const evalsRoot = path.resolve(import.meta.dirname, "../../evals");
 
@@ -53,5 +53,31 @@ describe("report", () => {
       ].join("\n"),
     );
     fs.rmSync(root, { recursive: true, force: true });
+  });
+});
+
+describe("reportPage", () => {
+  it("shows checks and replies as text, never as markup", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "dyrected-page-"));
+    const run = path.join(root, "a", "with_skill");
+    fs.mkdirSync(path.join(run, "outputs"), { recursive: true });
+    fs.writeFileSync(path.join(run, "outputs/reply.md"), "<script>alert(1)</script>");
+    fs.writeFileSync(
+      path.join(run, "grading.json"),
+      JSON.stringify({
+        summary: { passed: 0, total: 1 },
+        expectations: [{ text: "Uses <img>", passed: false, evidence: 'said "no"' }],
+      }),
+    );
+    const page = reportPage(root);
+    expect(page).not.toContain("<script>");
+    expect(page).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(page).toContain("Uses &lt;img&gt;");
+    expect(page).toContain("said &quot;no&quot;");
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("says which folder to give when there is nothing to show", () => {
+    expect(() => reportPage(path.join(os.tmpdir(), "dyrected-missing"))).toThrow("does not exist");
   });
 });

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: new-section-style
+expected_outcome: |
+  Adds a variant or a new block without rewriting the stored one.
+context:
+  scaffold_script: place-files.sh
