@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Dashboard } from "./dashboard"
 
 const useDyrectedMock = vi.fn()
@@ -14,6 +14,8 @@ vi.mock("@tanstack/react-query", () => ({
   useQuery: (options: unknown) => useQueryMock(options),
   useQueries: () => [],
 }))
+
+afterEach(cleanup)
 
 describe("Dashboard component slots", () => {
   beforeEach(() => {
@@ -55,5 +57,38 @@ describe("Dashboard component slots", () => {
     expect(html.indexOf('data-testid="before-dashboard"')).toBeLessThan(html.indexOf("Dashboard"))
     expect(html.indexOf('data-testid="after-dashboard"')).toBeGreaterThan(html.indexOf("Needs attention"))
     expect(screen.getByTestId("before-dashboard").getAttribute("data-collections")).toBe("1")
+  })
+})
+
+describe("Dashboard setup problems", () => {
+  function renderFor(roles: string[]) {
+    const schemas = {
+      collections: [{ slug: "members", auth: true, fields: [{ name: "roles", type: "multiSelect" }] }],
+      globals: [],
+      hasStorage: false,
+    }
+    useQueryMock.mockReturnValue({ data: undefined, isLoading: false })
+    useDyrectedMock.mockReturnValue({
+      client: {},
+      user: { id: "u1", collection: "members", roles },
+      schemas,
+      components: {},
+    })
+    return render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    )
+  }
+
+  it("shows them to an administrator", () => {
+    renderFor(["admin"])
+    expect(screen.getByText("Media storage is not set up")).toBeTruthy()
+  })
+
+  it("does not show them to an editor", () => {
+    const { container } = renderFor(["editor"])
+    expect(container.textContent).not.toContain("Media storage is not set up")
+    expect(container.textContent).toContain("Nothing needs your attention right now.")
   })
 })

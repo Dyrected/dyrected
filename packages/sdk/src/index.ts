@@ -275,6 +275,8 @@ export interface WorkflowHistoryEntry {
   revision: number;
   comment: string | null;
   actorId: string | null;
+  /** The person's name, or their email when they have no name. Absent when the account no longer exists, or when you can't see drafts. */
+  actorName?: string;
   createdAt: string;
 }
 
@@ -1725,6 +1727,21 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
         body: JSON.stringify(opts),
       },
     );
+  }
+
+  /**
+   * Fetch what visitors see now for a workflow document, to compare it with the working copy.
+   *
+   * Sends `GET /api/collections/:collection/:id/published`. Requires a signed-in user who
+   * may read the document. Field read access applies.
+   *
+   * @returns `{ published: null }` when nothing is published.
+   */
+  async publishedVersion<T = Record<string, unknown>>(
+    collection: string,
+    id: string,
+  ): Promise<{ published: T | null }> {
+    return this.request(`/api/collections/${collection}/${id}/published`);
   }
 
   /**

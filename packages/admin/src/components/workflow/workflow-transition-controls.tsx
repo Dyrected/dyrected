@@ -11,6 +11,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu"
 import {
@@ -59,6 +62,8 @@ type TransitionExecutionResult = {
 type PendingCommentTransition = {
   transition: WorkflowTransition
   context: PreparedWorkflowTransitionContext
+  /** The transition cannot run without a comment. */
+  required: boolean
 }
 
 function formatSingleTransitionSuccessMessage(
@@ -70,7 +75,7 @@ function formatSingleTransitionSuccessMessage(
     : `${transitionLabel} completed`
 }
 
-function StateIcon({ color }: { color?: string }) {
+export function StateIcon({ color }: { color?: string }) {
   if (color === "success") return <CheckCircle className="dy-h-3.5 dy-w-3.5" />
   if (color === "warning") return <Clock className="dy-h-3.5 dy-w-3.5" />
   if (color === "danger") return <XCircle className="dy-h-3.5 dy-w-3.5" />
@@ -80,11 +85,13 @@ function StateIcon({ color }: { color?: string }) {
 
 function WorkflowCommentDialogBody({
   transition,
+  required,
   pending,
   onConfirm,
   onCancel,
 }: {
   transition: WorkflowTransition
+  required: boolean
   pending: boolean
   onConfirm: (comment: string) => void
   onCancel: () => void
@@ -96,7 +103,7 @@ function WorkflowCommentDialogBody({
       <DialogHeader>
         <DialogTitle>{transition.label}</DialogTitle>
         <DialogDescription>
-          Add the required comment before applying this workflow transition.
+          {required ? "Add a comment to continue." : "Add a comment if it helps."} It shows in Activity.
         </DialogDescription>
       </DialogHeader>
       <div className="dy-space-y-2">
@@ -107,7 +114,7 @@ function WorkflowCommentDialogBody({
           className="dy-min-h-28 dy-w-full dy-rounded-lg dy-border dy-border-border/60 dy-bg-background dy-px-3 dy-py-2 dy-text-sm dy-text-foreground placeholder:dy-text-muted-foreground focus:dy-outline-none focus:dy-ring-2 focus:dy-ring-primary/30"
           value={comment}
           onChange={(event) => setComment(event.target.value)}
-          placeholder={`Required for "${transition.label}"`}
+          aria-label="Comment"
           autoFocus
         />
       </div>
@@ -121,7 +128,7 @@ function WorkflowCommentDialogBody({
         </Button>
         <Button
           onClick={() => onConfirm(comment.trim())}
-          disabled={pending || !comment.trim()}
+          disabled={pending || (required && !comment.trim())}
         >
           {pending ? <Loader2 className="dy-h-4 dy-w-4 dy-animate-spin" /> : transition.label}
         </Button>
@@ -132,11 +139,13 @@ function WorkflowCommentDialogBody({
 
 function WorkflowCommentDialog({
   transition,
+  required = true,
   pending,
   onOpenChange,
   onConfirm,
 }: {
   transition: WorkflowTransition | null
+  required?: boolean
   pending: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: (comment: string) => void
@@ -147,6 +156,7 @@ function WorkflowCommentDialog({
         <WorkflowCommentDialogBody
           key={transition.name}
           transition={transition}
+          required={required}
           pending={pending}
           onConfirm={onConfirm}
           onCancel={() => onOpenChange(false)}
@@ -286,13 +296,13 @@ function useWorkflowTransitionExecutor({
     },
   })
 
-  const requestTransition = React.useCallback(async (transition: WorkflowTransition) => {
+  const requestTransition = React.useCallback(async (transition: WorkflowTransition, options?: { withComment?: boolean }) => {
     try {
       setIsPreparing(true)
       const context = await (prepareTransition?.(transition) ?? Promise.resolve(getDefaultContext()))
       if (!context || context.documentIds.length === 0) return
-      if (transition.requireComment) {
-        setCommentTransition({ transition, context })
+      if (transition.requireComment || options?.withComment) {
+        setCommentTransition({ transition, context, required: !!transition.requireComment })
         return
       }
       mutation.mutate({ transition, context })
@@ -310,7 +320,7 @@ function useWorkflowTransitionExecutor({
     if (!commentTransition) return
     mutation.mutate({
       transition: commentTransition.transition,
-      comment,
+      comment: comment || undefined,
       context: commentTransition.context,
     })
   }, [commentTransition, mutation])
@@ -338,6 +348,7 @@ export function WorkflowTransitionSplitButton({
   documentLabel,
   className,
   prepareTransition,
+  block = false,
 }: {
   collection: string
   documentId: string
@@ -351,6 +362,8 @@ export function WorkflowTransitionSplitButton({
   documentLabel?: string
   className?: string
   prepareTransition?: PrepareWorkflowTransition
+  /** Fill the width with a touch-sized button, for the bar at the bottom of a phone. */
+  block?: boolean
 }) {
   const transitions = React.useMemo(
     () => getAvailableWorkflowTransitions(workflowConfig, workflowMeta),
@@ -360,6 +373,7 @@ export function WorkflowTransitionSplitButton({
     () => groupWorkflowTransitions(transitions),
     [transitions],
   )
+  const noteTransitions = transitions.filter((transition) => !transition.requireComment)
   const primaryTransition = React.useMemo(
     () => getPrimaryWorkflowTransition(transitions),
     [transitions],
@@ -390,9 +404,11 @@ export function WorkflowTransitionSplitButton({
   const hasTransitions = transitions.length > 0
   const hasMenuItems = hasTransitions || (!!onSaveDraft && !saveDraftIsPrimary)
   const isBusy = mutation.isPending || isPreparing || !!saveDraftPending
+  // With nothing to press, say where the entry is rather than that there are no actions.
+  const currentStateLabel = workflowConfig.states.find((state) => state.name === workflowMeta.state)?.label ?? workflowMeta.state
   const primaryLabel = saveDraftIsPrimary
     ? (saveDraftPending ? "Saving draft..." : "Save draft")
-    : (primaryTransition?.label ?? "No actions")
+    : (primaryTransition?.label ?? currentStateLabel)
   const primaryDisabled = saveDraftIsPrimary
     ? isBusy
     : (!primaryTransition || isBusy)
@@ -403,12 +419,12 @@ export function WorkflowTransitionSplitButton({
 
   return (
     <>
-      <div className={cn("dy-inline-flex dy-items-center", className)}>
-        <div className="dy-mx-1 dy-h-6 dy-w-px dy-bg-border/60" />
-        <div className="dy-inline-flex dy-overflow-hidden dy-rounded-lg dy-border dy-border-primary/20 dy-shadow-sm">
+      <div className={cn("dy-items-center", block ? "dy-flex dy-w-full" : "dy-inline-flex", className)}>
+        {!block && <div className="dy-mx-1 dy-h-6 dy-w-px dy-bg-border/60" />}
+        <div className={cn(block ? "dy-flex dy-w-full" : "dy-inline-flex", "dy-overflow-hidden dy-rounded-lg dy-border dy-border-primary/20 dy-shadow-sm")}>
           <Button
             size="sm"
-            className="dy-h-9 dy-rounded-none dy-border-0 dy-px-4 dy-font-bold dy-bg-primary dy-text-primary-foreground hover:dy-bg-primary/90"
+            className={cn("dy-rounded-none dy-border-0 dy-px-4 dy-font-bold dy-bg-primary dy-text-primary-foreground hover:dy-bg-primary/90", block ? "dy-h-11 dy-flex-1" : "dy-h-9")}
             disabled={primaryDisabled}
             onClick={() => {
               if (saveDraftIsPrimary) {
@@ -419,7 +435,7 @@ export function WorkflowTransitionSplitButton({
                 void requestTransition(primaryTransition)
               }
             }}
-            title={saveDraftIsPrimary ? "Save draft" : (primaryTransition?.label ?? "No workflow actions available")}
+            title={saveDraftIsPrimary ? "Save draft" : (primaryTransition?.label ?? `Nothing for you to do while this is ${currentStateLabel.toLowerCase()}`)}
           >
             {saveDraftIsPrimary && saveDraftPending ? (
               <span className="dy-flex dy-items-center dy-gap-2">
@@ -435,65 +451,88 @@ export function WorkflowTransitionSplitButton({
               primaryLabel
             )}
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="dy-h-9 dy-rounded-none dy-border-0 dy-px-2 dy-text-primary-foreground hover:dy-bg-primary/90 hover:dy-text-primary-foreground"
-                disabled={!hasMenuItems || isBusy}
-                aria-label="More workflow actions"
-              >
-                <ChevronDown className="dy-h-4 dy-w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="dy-min-w-56">
-              {onSaveDraft && !saveDraftIsPrimary && (
-                <DropdownMenuItem
-                  onClick={() => void onSaveDraft()}
+          {hasMenuItems && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  className={cn("dy-rounded-none dy-border-0 dy-border-l dy-border-solid dy-border-primary-foreground/25", block ? "dy-h-11 dy-w-12" : "dy-h-9 dy-px-2")}
                   disabled={isBusy}
-                  className="dy-flex dy-items-center dy-gap-2"
+                  aria-label="More workflow actions"
                 >
-                  {saveDraftPending ? (
-                    <Loader2 className="dy-h-3.5 dy-w-3.5 dy-animate-spin" />
-                  ) : (
-                    <Save className="dy-h-3.5 dy-w-3.5" />
-                  )}
-                  <span className="dy-flex-1">
-                    {saveDraftPending ? "Saving draft..." : "Save draft"}
-                  </span>
-                </DropdownMenuItem>
-              )}
-              {hasTransitions && (
-                <>
-                  {onSaveDraft && <DropdownMenuSeparator />}
-                  <WorkflowTransitionActionItems
-                    transitions={groupedTransitions.normal}
-                    workflowConfig={workflowConfig}
-                    onSelect={(transition) => {
-                      void requestTransition(transition)
-                    }}
+                  <ChevronDown className="dy-h-4 dy-w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="dy-min-w-56">
+                {onSaveDraft && !saveDraftIsPrimary && (
+                  <DropdownMenuItem
+                    onClick={() => void onSaveDraft()}
                     disabled={isBusy}
-                  />
-                  {groupedTransitions.unpublish.length > 0 && groupedTransitions.normal.length > 0 && (
-                    <DropdownMenuSeparator />
-                  )}
-                  <WorkflowTransitionActionItems
-                    transitions={groupedTransitions.unpublish}
-                    workflowConfig={workflowConfig}
-                    onSelect={(transition) => {
-                      void requestTransition(transition)
-                    }}
-                    disabled={isBusy}
-                  />
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                    className="dy-flex dy-items-center dy-gap-2"
+                  >
+                    {saveDraftPending ? (
+                      <Loader2 className="dy-h-3.5 dy-w-3.5 dy-animate-spin" />
+                    ) : (
+                      <Save className="dy-h-3.5 dy-w-3.5" />
+                    )}
+                    <span className="dy-flex-1">
+                      {saveDraftPending ? "Saving draft..." : "Save draft"}
+                    </span>
+                  </DropdownMenuItem>
+                )}
+                {hasTransitions && (
+                  <>
+                    {onSaveDraft && <DropdownMenuSeparator />}
+                    <WorkflowTransitionActionItems
+                      transitions={groupedTransitions.normal}
+                      workflowConfig={workflowConfig}
+                      onSelect={(transition) => {
+                        void requestTransition(transition)
+                      }}
+                      disabled={isBusy}
+                    />
+                    {groupedTransitions.unpublish.length > 0 && groupedTransitions.normal.length > 0 && (
+                      <DropdownMenuSeparator />
+                    )}
+                    <WorkflowTransitionActionItems
+                      transitions={groupedTransitions.unpublish}
+                      workflowConfig={workflowConfig}
+                      onSelect={(transition) => {
+                        void requestTransition(transition)
+                      }}
+                      disabled={isBusy}
+                    />
+                    {noteTransitions.length > 0 && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger disabled={isBusy} className="dy-gap-2">
+                            <MessageSquarePlus className="dy-h-3.5 dy-w-3.5" />
+                            With a note
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent className="dy-min-w-48">
+                            <WorkflowTransitionActionItems
+                              transitions={noteTransitions}
+                              workflowConfig={workflowConfig}
+                              onSelect={(transition) => {
+                                void requestTransition(transition, { withComment: true })
+                              }}
+                              disabled={isBusy}
+                            />
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                      </>
+                    )}
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
       <WorkflowCommentDialog
         transition={commentTransition?.transition ?? null}
+        required={commentTransition?.required}
         pending={mutation.isPending}
         onOpenChange={(open) => !open && setCommentTransition(null)}
         onConfirm={confirmComment}
@@ -568,143 +607,6 @@ export function WorkflowTransitionMenu({
         onOpenChange={(open) => !open && setCommentTransition(null)}
         onConfirm={confirmComment}
       />
-    </>
-  )
-}
-
-export function WorkflowTransitionPanelActions({
-  collection,
-  documentId,
-  workflowConfig,
-  workflowMeta,
-  onSaveDraft,
-  saveDraftPending,
-  prepareTransition,
-}: {
-  collection: string
-  documentId: string
-  workflowConfig: WorkflowConfig
-  workflowMeta: WorkflowMetadata
-  onSaveDraft?: () => Promise<void> | void
-  saveDraftPending?: boolean
-  prepareTransition?: PrepareWorkflowTransition
-}) {
-  const transitions = React.useMemo(
-    () => getAvailableWorkflowTransitions(workflowConfig, workflowMeta),
-    [workflowConfig, workflowMeta],
-  )
-  const groupedTransitions = React.useMemo(
-    () => groupWorkflowTransitions(transitions),
-    [transitions],
-  )
-  const {
-    requestTransition,
-    commentTransition,
-    setCommentTransition,
-    confirmComment,
-    mutation,
-    isPreparing,
-  } = useWorkflowTransitionExecutor({
-    collection,
-    documentIds: [documentId],
-    expectedRevisions: { [documentId]: workflowMeta.revision },
-    invalidateQueryKeys: [
-      ["entry", collection, documentId],
-      ["collection", collection],
-      ["workflow-history", collection, documentId],
-    ],
-    prepareTransition,
-  })
-  const activeTransitionName = (mutation.variables as { transition?: WorkflowTransition } | undefined)?.transition?.name
-
-  if (transitions.length === 0 && !onSaveDraft) {
-    return (
-      <p className="dy-text-xs dy-text-muted-foreground/50 dy-italic">
-        No transitions available from this state.
-      </p>
-    )
-  }
-
-  return (
-    <>
-      <div className="dy-space-y-2">
-        {onSaveDraft && (
-          <Button
-            size="sm"
-            variant="secondary"
-            className="dy-w-full dy-h-9 dy-rounded-lg dy-text-xs dy-font-semibold dy-justify-start dy-gap-2"
-            disabled={mutation.isPending || isPreparing || saveDraftPending}
-            onClick={() => void onSaveDraft()}
-          >
-            {saveDraftPending ? <Loader2 className="dy-h-3.5 dy-w-3.5 dy-animate-spin" /> : <Save className="dy-h-3.5 dy-w-3.5" />}
-            {saveDraftPending ? "Saving draft..." : "Save draft"}
-          </Button>
-        )}
-        {groupedTransitions.normal.map((transition) => {
-          const isLoading = mutation.isPending && activeTransitionName === transition.name
-          const targetState = workflowConfig.states.find((state) => state.name === transition.to)
-          return (
-            <Button
-              key={transition.name}
-              size="sm"
-              variant="default"
-              className="dy-w-full dy-h-9 dy-rounded-lg dy-text-xs dy-font-semibold dy-justify-start dy-gap-2"
-              disabled={mutation.isPending || isPreparing}
-              onClick={() => {
-                void requestTransition(transition)
-              }}
-            >
-              {isLoading ? <Loader2 className="dy-h-3.5 dy-w-3.5 dy-animate-spin" /> : <StateIcon color={targetState?.color} />}
-              {transition.label}
-            </Button>
-          )
-        })}
-        {groupedTransitions.unpublish.length > 0 && groupedTransitions.normal.length > 0 && (
-          <div className="dy-px-1 dy-pt-2">
-            <div className="dy-h-px dy-bg-border/60" />
-          </div>
-        )}
-        {groupedTransitions.unpublish.map((transition) => {
-          const isLoading = mutation.isPending && activeTransitionName === transition.name
-          const targetState = workflowConfig.states.find((state) => state.name === transition.to)
-          return (
-            <Button
-              key={transition.name}
-              size="sm"
-              variant="outline"
-              className="dy-w-full dy-h-9 dy-rounded-lg dy-text-xs dy-font-semibold dy-justify-start dy-gap-2"
-              disabled={mutation.isPending || isPreparing}
-              onClick={() => {
-                void requestTransition(transition)
-              }}
-            >
-              {isLoading ? <Loader2 className="dy-h-3.5 dy-w-3.5 dy-animate-spin" /> : <StateIcon color={targetState?.color} />}
-              {transition.label}
-            </Button>
-          )
-        })}
-      </div>
-      <WorkflowCommentDialog
-        transition={commentTransition?.transition ?? null}
-        pending={mutation.isPending}
-        onOpenChange={(open) => !open && setCommentTransition(null)}
-        onConfirm={confirmComment}
-      />
-    </>
-  )
-}
-
-export function WorkflowDetailsMenuItem({
-  onSelect,
-}: {
-  onSelect: () => void
-}) {
-  return (
-    <>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem onClick={onSelect}>
-        Workflow details
-      </DropdownMenuItem>
     </>
   )
 }

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Pencil,
   Trash2,
@@ -26,6 +26,7 @@ import {
 import { getMediaPreviewUrl, isExternalMedia } from "../../lib/external-media";
 import { getTransformedMediaUrl, cn } from "../../lib/utils";
 import type { AspectRatioMode } from "./media-filter-bar";
+import { MediaName, getMediaName, isMissingAlt } from "./media-name";
 
 interface MediaCardProps {
   item: any;
@@ -61,6 +62,7 @@ export function MediaCard({
   onMoveToFolder,
   onClick,
 }: MediaCardProps) {
+  const navigate = useNavigate();
   const [isLoaded, setIsLoaded] = React.useState(false);
   const [hasCopied, setHasCopied] = React.useState(false);
 
@@ -176,7 +178,7 @@ export function MediaCard({
             }}
             className={cn(
               "dy-pointer-events-auto dy-p-1 dy-rounded-md dy-bg-background/80 dy-backdrop-blur-sm dy-transition-opacity",
-              isSelected ? "dy-opacity-100" : "dy-opacity-0 group-hover:dy-opacity-100"
+              isSelected ? "dy-opacity-100" : "can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100"
             )}
           >
             <Checkbox checked={isSelected} className="dy-h-4 dy-w-4" />
@@ -199,7 +201,8 @@ export function MediaCard({
               <Button
                 size="icon"
                 variant="secondary"
-                className="dy-h-6 dy-w-6 dy-rounded-md dy-bg-background/80 hover:dy-bg-background dy-backdrop-blur-sm dy-shadow-sm dy-text-foreground opacity-90 sm:dy-opacity-0 sm:group-hover:dy-opacity-100 dy-transition-opacity"
+                aria-label={`Actions for ${getMediaName(item).base}`}
+                className="dy-h-6 dy-w-6 dy-rounded-md dy-bg-background/80 hover:dy-bg-background dy-backdrop-blur-sm dy-shadow-sm dy-text-foreground dy-opacity-90 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-visible:dy-opacity-100 data-[state=open]:dy-opacity-100 dy-transition-opacity"
               >
                 <MoreVertical className="dy-h-3.5 dy-w-3.5" />
               </Button>
@@ -219,7 +222,9 @@ export function MediaCard({
               <DropdownMenuItem
                 onClick={(e) => {
                   e.stopPropagation();
+                  // Touch screens have no hover overlay, so this is their way to the edit page.
                   if (onClick) onClick();
+                  else navigate(editPath);
                 }}
               >
                 <Pencil className="dy-h-3.5 dy-w-3.5 dy-mr-2" />
@@ -246,7 +251,7 @@ export function MediaCard({
       </div>
 
       {/* Hover Overlay Action Bar */}
-      <div className="dy-absolute dy-inset-0 dy-flex dy-items-center dy-justify-center dy-gap-2 dy-bg-black/40 dy-backdrop-blur-[2px] dy-opacity-0 group-hover:dy-opacity-100 dy-transition-all dy-duration-200">
+      <div className="dy-absolute dy-inset-0 dy-hidden can-hover:dy-flex dy-items-center dy-justify-center dy-gap-2 dy-bg-black/40 dy-backdrop-blur-[2px] can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100 dy-transition-all dy-duration-200">
         <Button
           size="icon"
           variant="secondary"
@@ -299,9 +304,14 @@ export function MediaCard({
 
       {/* Bottom Metadata Gradient Banner */}
       <div className="dy-absolute dy-bottom-0 dy-left-0 dy-right-0 dy-p-2 dy-bg-gradient-to-t dy-from-black/80 dy-via-black/40 dy-to-transparent dy-opacity-90 group-hover:dy-opacity-100 dy-transition-opacity">
-        <p className="dy-text-[11px] dy-text-white dy-truncate dy-font-medium">
-          {item.originalFilename || item.filename}
-        </p>
+        {isMissingAlt(item) && (
+          <Badge variant="secondary" className="dy-mb-1 dy-h-5 dy-bg-amber-100 dy-text-[10px] dy-text-amber-900">
+            No alt text
+          </Badge>
+        )}
+        <div className="dy-text-[11px] dy-text-white dy-font-medium">
+          <MediaName item={item} />
+        </div>
         <div className="dy-flex dy-items-center dy-justify-between dy-mt-0.5">
           <span className="dy-text-[9px] dy-text-white/70 dy-uppercase dy-tracking-wider">
             {item.mimeType?.split("/")[1] || "asset"}

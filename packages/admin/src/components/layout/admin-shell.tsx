@@ -48,6 +48,7 @@ const DyrectedAILipTrigger = React.lazy(() =>
   import("../ai/DyrectedAILipTrigger").then((m) => ({ default: m.DyrectedAILipTrigger }))
 )
 import { WorkspaceSwitcher } from "./workspace-switcher"
+import { usePageTitle } from "../document-meta"
 import logo from "../../assets/dyrected.svg"
 import logoDark from "../../assets/dyrected-dark.svg"
 import type { AdminSchemas } from "../../types/admin-components"
@@ -1477,6 +1478,20 @@ function readStoredSidebarWidth() {
   return clampSidebarWidth(parseInt(saved, 10))
 }
 
+/** Sticky bar above the page on phones, so the menu button never covers content. */
+function MobileTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
+  const title = usePageTitle()
+
+  return (
+    <header className="dy-sticky dy-top-0 dy-z-40 dy-flex dy-h-14 dy-shrink-0 dy-items-center dy-justify-between dy-gap-2 dy-border-b dy-border-border dy-bg-background/95 dy-pl-4 dy-pr-2 dy-backdrop-blur-sm md:dy-hidden">
+      <p className="dy-m-0 dy-min-w-0 dy-truncate dy-text-sm dy-font-semibold dy-text-foreground">{title}</p>
+      <Button variant="ghost" size="icon" className="dy-shrink-0" onClick={onOpenMenu} aria-label="Open menu">
+        <Menu className="dy-h-5 dy-w-5" />
+      </Button>
+    </header>
+  )
+}
+
 export function AdminShell({
   children,
   isEmbedded = false,
@@ -1490,9 +1505,15 @@ export function AdminShell({
 
   // Desktop: collapsed state (sidebar still sits in the layout)
   const [collapsed, setCollapsed] = useState(false)
-  const sidebarControl = React.useMemo(() => ({ collapsed, setCollapsed }), [collapsed])
   // Mobile: open/close overlay
   const [mobileOpen, setMobileOpen] = useState(false)
+  // A page with its own header replaces the phone top bar.
+  const [pageHasHeader, setPageHasHeader] = useState(false)
+  const openMobileMenu = React.useCallback(() => setMobileOpen(true), [])
+  const sidebarControl = React.useMemo(
+    () => ({ collapsed, setCollapsed, setPageHasHeader, openMobileMenu: isEmbedded ? undefined : openMobileMenu }),
+    [collapsed, isEmbedded, openMobileMenu],
+  )
   // Navigation Customizer state (inline sidebar takeover)
   const [isCustomizing, setIsCustomizing] = useState(false)
 
@@ -1726,24 +1747,17 @@ export function AdminShell({
               </SheetContent>
             </Sheet>
 
-            <main className="dy-relative dy-flex dy-min-h-0 dy-min-w-0 dy-flex-1 dy-flex-col dy-overflow-auto dy-bg-background/95">
-              {/* Mobile top header — hidden on desktop, and hidden entirely when
-                embedded (the host dashboard renders the single mobile bar). */}
-              {!isEmbedded && (
-                /* Mobile header is intentionally minimal: a single hamburger at
-                   the top-right. Brand, theme, and account all live inside the
-                   nav drawer it opens, so nothing is lost. */
-                // <header className="md:dy-hidden dy-sticky dy-top-0 dy-z-20 dy-flex dy-h-14 dy-items-center dy-justify-end dy-border-b dy-border-border dy-bg-background/95 dy-backdrop-blur-sm dy-px-3 dy-shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setMobileOpen(true)}
-                  className="dy-fixed md:dy-hidden dy-z-10 dy-top-2 dy-right-2 dy-flex dy-h-9 dy-w-9 dy-items-center dy-justify-center dy-rounded-md dy-text-accent-foreground dy-bg-accent hover:dy-bg-accent hover:dy-text-foreground dy-transition-colors"
-                  aria-label="Open menu"
-                >
-                  <Menu className="dy-h-5 dy-w-5" />
-                </button>
-                // </header>
+            <main
+              className={cn(
+                "dy-relative dy-flex dy-min-h-0 dy-min-w-0 dy-flex-1 dy-flex-col dy-overflow-auto dy-bg-page",
+                // Height of the sticky phone bar, for pages that size themselves to the screen.
+                !isEmbedded && !pageHasHeader && "[--dy-topbar-height:3.5rem] md:[--dy-topbar-height:0px]",
               )}
+            >
+              {/* Phone top bar. Hidden on desktop, and when embedded: the host
+                  dashboard renders the single mobile bar there. Brand, theme and
+                  account live inside the nav drawer the button opens. */}
+              {!isEmbedded && !pageHasHeader && <MobileTopBar onOpenMenu={openMobileMenu} />}
 
               <div className="dy-flex-1 dy-py-6 dy-px-4 lg:dy-py-10 lg:dy-px-6">
                 {children}

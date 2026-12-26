@@ -5,7 +5,7 @@ import { FileDown, FileUp, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react
 
 import { Button } from "../../../components/ui/button"
 import { useDyrected } from "../../../providers/dyrected-context"
-import { cn, getSiteUrl } from "../../../lib/utils"
+import { getSiteUrl } from "../../../lib/utils"
 import { resolvePreviewUrl } from "../../../lib/preview-url"
 import { AdminComponentSlot } from "../../../components/admin-component-slot"
 import { InviteDialog } from "../../../components/collections/invite-dialog"
@@ -23,9 +23,8 @@ import { ViewModeSwitcher } from "./view-mode-switcher"
 import { MetricCards } from "./metric-cards"
 import { ActionDialogs } from "./action-dialogs"
 import {
-  ExportMenu,
   ImportCsvDialog,
-  MobileHeaderMenu,
+  HeaderMenu,
   createExportHandlers,
   type HeaderMenuItem,
 } from "./view-io-actions"
@@ -349,17 +348,6 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
 
   const headerActions = resolvedActions.headerActions
   const docIds: string[] = []
-  // Table and spreadsheet render their own Export menu with filtered counts;
-  // the header-level export covers the non-filtering layouts only.
-  const headerHasExport = !isTabular
-
-  const exportHandlers = createExportHandlers({
-    client,
-    slug,
-    schema,
-    findArgs: { where: resolveViewFilter(view.filter), sort: resolveViewSort(view.sort) },
-  })
-
   const isTrashEnabled = schema?.trash?.enabled !== false && !schema?.slug?.startsWith("__")
   const { data: trashData } = useQuery({
     queryKey: ["trash-count", slug],
@@ -371,44 +359,6 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
   })
 
   const [isImportOpen, setIsImportOpen] = useState(false)
-
-  const mobileMenuItems: HeaderMenuItem[] = [
-    {
-      key: "refresh",
-      label: isFetchingData ? "Refreshing data…" : "Refresh data",
-      icon: RefreshCw,
-      disabled: isFetchingData,
-      onSelect: () => void handleRefresh(),
-    },
-    ...(isTrashEnabled
-      ? [
-          {
-            key: "trash",
-            label: `Trash${typeof trashData?.total === "number" && trashData.total > 0 ? ` (${trashData.total})` : ""}`,
-            icon: Trash2,
-            onSelect: () => void navigate(`/collections/${slug}/trash`),
-          },
-        ]
-      : []),
-    ...headerActions.map((action) => ({
-      key: `header:${action.name}`,
-      label: action.label,
-      onSelect: () => handleRunAction(action, docIds),
-    })),
-    ...(headerHasExport
-      ? [
-        {
-          key: "export-all",
-          label: "Export all records",
-          icon: FileDown,
-          onSelect: () => void exportHandlers.exportAll(),
-        },
-      ]
-      : []),
-    ...(canCreate
-      ? [{ key: "import", label: "Import CSV", icon: FileUp, onSelect: () => setIsImportOpen(true) }]
-      : []),
-  ]
 
   // Slots see the same documents as the layout on screen. Only the fields they
   // use are read, so a selection change does not re-render the whole page.
@@ -422,6 +372,69 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
     () => controller.getState().isLoading,
     () => controller.getState().isLoading,
   )
+
+  // Export covers what the layout is showing: its filters and its sort.
+  const exportWhere = useSyncExternalStore(
+    controller.subscribe,
+    () => controller.getState().where,
+    () => controller.getState().where,
+  )
+  const exportSort = useSyncExternalStore(
+    controller.subscribe,
+    () => resolveViewSort(controller.getState().sort),
+    () => resolveViewSort(controller.getState().sort),
+  )
+  const exportHandlers = createExportHandlers({
+    client,
+    slug,
+    schema,
+    findArgs: { where: exportWhere ?? resolveViewFilter(view.filter), sort: exportSort },
+  })
+
+  const headerMenuItems: HeaderMenuItem[] = [
+    ...headerActions.map((action) => ({
+      key: `header:${action.name}`,
+      label: action.label,
+      mobileOnly: true,
+      onSelect: () => handleRunAction(action, docIds),
+    })),
+    {
+      key: "refresh",
+      label: isFetchingData ? "Refreshing data…" : "Refresh data",
+      icon: RefreshCw,
+      disabled: isFetchingData,
+      onSelect: () => void handleRefresh(),
+    },
+    ...(canCreate
+      ? [{ key: "import", label: "Import CSV", icon: FileUp, onSelect: () => setIsImportOpen(true) }]
+      : []),
+    {
+      key: "export-all",
+      label: "Export all records",
+      icon: FileDown,
+      onSelect: () => void exportHandlers.exportAll(),
+    },
+    ...(slotDocuments.length
+      ? [
+          {
+            key: "export-current",
+            label: `Export current results (${slotDocuments.length})`,
+            icon: FileDown,
+            onSelect: () => exportHandlers.exportDocs(slotDocuments as Record<string, any>[]),
+          },
+        ]
+      : []),
+    ...(isTrashEnabled
+      ? [
+          {
+            key: "trash",
+            label: `Trash${typeof trashData?.total === "number" && trashData.total > 0 ? ` (${trashData.total})` : ""}`,
+            icon: Trash2,
+            onSelect: () => void navigate(`/collections/${slug}/trash`),
+          },
+        ]
+      : []),
+  ]
 
   const slotProps: CollectionViewSlotProps = {
     client: client!,
@@ -537,24 +550,9 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
           label={view.label}
           icon={view.icon}
           layout={layout}
-          description={schema.labels ? `Collection: ${schema.labels.plural || schema.labels.singular}` : undefined}
         >
           <div className="dy-flex dy-w-full dy-items-center dy-gap-2 sm:dy-w-auto sm:dy-justify-end">
             {isTabular && <ViewModeSwitcher mode={viewMode.mode} onChange={viewMode.setMode} />}
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void handleRefresh()}
-              disabled={isFetchingData}
-              className="dy-h-8 dy-gap-1.5 dy-px-2.5 dy-text-xs"
-              title="Refresh view data"
-            >
-              <RefreshCw className={cn("dy-h-3.5 dy-w-3.5", isFetchingData && "dy-animate-spin")} />
-              <span className="dy-hidden md:dy-inline">
-                {isFetchingData ? "Refreshing…" : "Refresh"}
-              </span>
-            </Button>
 
             {headerActions.length > 0 && (
               <div className="dy-hidden sm:dy-flex sm:dy-items-center sm:dy-gap-2">
@@ -579,28 +577,6 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
               </div>
             )}
 
-            {headerHasExport && (
-              <span className="dy-hidden sm:dy-inline-flex">
-                <ExportMenu
-                  slug={slug}
-                  schema={schema}
-                  findArgs={{ where: resolveViewFilter(view.filter), sort: resolveViewSort(view.sort) }}
-                />
-              </span>
-            )}
-
-            {canCreate && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="dy-hidden dy-h-8 dy-gap-1.5 dy-px-3 dy-text-xs sm:dy-inline-flex"
-                onClick={() => setIsImportOpen(true)}
-              >
-                <FileUp className="dy-h-3.5 dy-w-3.5" />
-                Import
-              </Button>
-            )}
-
             {inviteConfig?.enabled && (
               <InviteDialog
                 collectionSlug={slug}
@@ -608,6 +584,8 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
                 inviteRoleField={inviteConfig.roleField}
               />
             )}
+
+            <HeaderMenu items={headerMenuItems} />
 
             {canCreate && (
               <Button asChild size="sm" className="dy-h-8 dy-flex-1 dy-px-3 dy-text-xs sm:dy-flex-none">
@@ -617,27 +595,6 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
                 </Link>
               </Button>
             )}
-
-            {isTrashEnabled && (
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="dy-h-8 dy-gap-1.5 dy-px-3 dy-text-xs"
-              >
-                <Link to={`/collections/${slug}/trash`}>
-                  <Trash2 className="dy-h-3.5 dy-w-3.5" />
-                  <span>Trash</span>
-                  {typeof trashData?.total === "number" && trashData.total > 0 && (
-                    <span className="dy-ml-0.5 dy-rounded-full dy-bg-muted dy-px-1.5 dy-py-0.5 dy-text-[10px] dy-font-semibold dy-tabular-nums">
-                      {trashData.total}
-                    </span>
-                  )}
-                </Link>
-              </Button>
-            )}
-
-            <MobileHeaderMenu items={mobileMenuItems} />
           </div>
         </ViewHeader>
 

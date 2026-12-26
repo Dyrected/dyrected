@@ -28,6 +28,7 @@ import {
 import { Button } from "../../components/ui/button"
 import { Badge } from "../../components/ui/badge"
 import type { TrashEntrySnapshot } from "./trash-types"
+import { TWELVE_HOUR } from "../../lib/format"
 
 interface TrashPreviewSheetProps {
   entry: TrashEntrySnapshot | null
@@ -68,6 +69,7 @@ function formatFriendlyDateTime(val: unknown): string {
     year: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    ...TWELVE_HOUR,
   })
 }
 

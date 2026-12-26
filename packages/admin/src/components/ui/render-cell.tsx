@@ -14,6 +14,7 @@ import {
   getLinkSpec,
   getOptionBadge,
   getRatingSpec,
+  optionLabel,
   isCodeText,
   type BadgeSpec,
 } from "../../lib/format"
@@ -49,6 +50,7 @@ export function RenderCell({ value, field, client, schemas, row }: RenderCellPro
   if (field.type === "select" || field.type === "radio") {
     const badge = getOptionBadge(value, field.admin?.format, field.options)
     if (badge) return <TonePill spec={badge} />
+    if (typeof value !== "object") return <span className="dy-text-sm">{optionLabel(value, field.options)}</span>
   }
 
   // Handle MultiSelect (badge per selected value)

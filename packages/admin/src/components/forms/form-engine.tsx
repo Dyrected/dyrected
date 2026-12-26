@@ -15,7 +15,9 @@ import {
   stripSerializedFunctionHookPrefix,
 } from "./hooks-sandbox"
 import { FormFieldRenderer } from "./form-field-renderer"
-import { AlertCircle, ChevronRight, Lock, Home } from "lucide-react"
+import { NestedBreadcrumb } from "./nested-breadcrumb"
+import { FORM_TOP_BAR_CLASS } from "./form-top-bar"
+import { AlertCircle, Lock } from "lucide-react"
 import { toast } from "sonner"
 import { useSearchParams } from "react-router-dom"
 import { cn } from "../../lib/utils"
@@ -75,6 +77,8 @@ interface FormEngineProps {
    * form, so `useDyrectedForm`, `useField`, and `DyrectedField` work in it.
    */
   body?: React.ReactNode
+  /** Extra content at the top of the side column, above fields placed there. */
+  sidebar?: React.ReactNode
 }
 
 export interface SubmitCurrentDraftOptions {
@@ -146,6 +150,7 @@ function FormEngineInner({
   defaultTabLabel,
   autosave,
   body,
+  sidebar,
 }: FormEngineProps, ref: React.ForwardedRef<FormEngineHandle>) {
   const { user } = useDyrected()
   const { activePath, navigateToPath, getStableId } = useNestedEditor()
@@ -481,6 +486,8 @@ function FormEngineInner({
 
   // Draft recovery
   useEffect(() => {
+    // Nothing restored into a locked form could be saved. Keep the draft until the form opens for editing.
+    if (readOnly) return
     const draftKey = `dyrected_draft:${collection}:${defaultValues?.id || "global"}`
     if (hasCheckedRef.current === draftKey) return
     hasCheckedRef.current = draftKey
@@ -515,7 +522,7 @@ function FormEngineInner({
         console.error("Failed to parse draft", e)
       }
     }
-  }, [collection, defaultValues, fields, form])
+  }, [collection, defaultValues, fields, form, readOnly])
 
   // Autosave on dirty
   useEffect(() => {
@@ -885,7 +892,7 @@ function FormEngineInner({
     if (tabbed.length === 0) {
       return (
         <>
-          <div className="dy--mx-3 dy-flex dy-flex-wrap dy-gap-y-6">
+          <div className="dy--mx-3 dy-flex dy-flex-wrap dy-gap-y-5">
             {list.map(renderFieldColumn)}
           </div>
           {/* ── Change Password Section (edit mode + auth collections only) ── */}
@@ -907,12 +914,12 @@ function FormEngineInner({
     }
 
     return (
-      <div className="dy-space-y-6">
+      <div className="dy-space-y-5">
         <Tabs value={current} onValueChange={setActiveTab}>
           {/* Compact underline tab bar, pinned at the top and horizontally
               scrollable on narrow screens. Hidden (but kept mounted) while
               drilled into a block so the active tab is preserved. */}
-          <div className={cn("dy-mb-5 dy-overflow-x-auto dy-border-b dy-border-border", tabHidden && "dy-hidden")}>
+          <div data-form-top-bar className={cn(FORM_TOP_BAR_CLASS, "dy-mb-4 dy-overflow-x-auto", tabHidden && "dy-hidden")}>
             <div className="dy-flex dy-items-center dy-gap-5 dy-min-w-max">
               {order.map((tab) => {
                 const errCount = tabErrorsCount.get(tab) || 0
@@ -942,7 +949,7 @@ function FormEngineInner({
           </div>
           {order.map((tab) => (
             <TabsContent key={tab} value={tab}>
-              <div className="dy--mx-3 dy-flex dy-flex-wrap dy-gap-y-6 dy-pt-2">
+              <div className="dy--mx-3 dy-flex dy-flex-wrap dy-gap-y-5">
                 {groups.get(tab)!.map(renderFieldColumn)}
               </div>
               {tab === defaultTab && passwordSection && (
@@ -963,7 +970,31 @@ function FormEngineInner({
     return renderFieldsContent(list, excluded.size === 0)
   }
 
-  const fieldsContent = renderFieldsContent(visibleFields, true)
+  // A drilled-in block takes the whole form, so the side column waits outside it.
+  const sideFields = isDrilledIn ? [] : visibleFields.filter((f) => f.admin?.position === "sidebar")
+  const mainFields = sideFields.length ? visibleFields.filter((f) => f.admin?.position !== "sidebar") : visibleFields
+  const hasSideColumn = !isDrilledIn && (sideFields.length > 0 || !!sidebar)
+  const fieldsContent = hasSideColumn ? (
+    // Wraps below the form whenever the two no longer fit, including beside the live preview.
+    <div className="dy-flex dy-flex-wrap dy-items-start dy-gap-6">
+      <div className="dy-min-w-0 dy-max-w-3xl dy-flex-[999_1_34rem]">{renderFieldsContent(mainFields, true)}</div>
+      <aside className="dy-min-w-0 dy-flex-[1_1_16rem] dy-space-y-5">
+        {sidebar}
+        {sideFields.map((field) => (
+          <FormFieldRenderer
+            key={field.name}
+            schema={field}
+            basePath=""
+            control={form.control}
+            collection={collection}
+            documentId={documentId}
+          />
+        ))}
+      </aside>
+    </div>
+  ) : (
+    renderFieldsContent(visibleFields, true)
+  )
 
   const bodyApi: FormEngineBodyApi = {
     control: form.control,
@@ -976,35 +1007,6 @@ function FormEngineInner({
 
   return (
     <>
-      {/* Breadcrumb navigation — visible when drilled into a nested container */}
-      {isDrilledIn && (
-        <nav className="dy-flex dy-items-center dy-gap-1 dy-text-xs dy-text-muted-foreground dy-mb-4 dy-flex-wrap">
-          <button
-            type="button"
-            className="dy-flex dy-items-center dy-gap-1 hover:dy-text-foreground dy-transition-colors"
-            onClick={() => navigateToPath([])}
-          >
-            <Home className="dy-w-3 dy-h-3" />
-            <span>Content</span>
-          </button>
-          {activePath.map((segment, idx) => (
-            <React.Fragment key={segment.stableId ?? segment.basePath}>
-              <ChevronRight className="dy-w-3 dy-h-3 dy-flex-shrink-0" />
-              {idx === activePath.length - 1 ? (
-                <span className="dy-font-semibold dy-text-foreground">{segment.breadcrumbLabel}</span>
-              ) : (
-                <button
-                  type="button"
-                  className="hover:dy-text-foreground dy-transition-colors"
-                  onClick={() => navigateToPath(activePath.slice(0, idx + 1))}
-                >
-                  {segment.breadcrumbLabel}
-                </button>
-              )}
-            </React.Fragment>
-          ))}
-        </nav>
-      )}
       <DyrectedFormProvider controller={formController}>
        <FormEngineBodyProvider value={bodyApi}>
         <Form {...form}>
@@ -1013,16 +1015,16 @@ function FormEngineInner({
             onSubmit={handleSubmitEvent}
             className="dy-space-y-8"
           >
-          {/* Hidden fields */}
-          {resolvedFields
-            .filter((f) => f.admin?.hidden)
-            .map((field) => (
-              <input
-                key={field.name}
-                type="hidden"
-                {...form.register(field.name as Parameters<typeof form.register>[0])}
-              />
-            ))}
+          {isDrilledIn && (
+            <NestedBreadcrumb
+              rootLabel={defaultTab}
+              fields={resolvedFields}
+              activePath={activePath}
+              getValue={(path) => form.getValues(path as never)}
+              getStableId={getStableId}
+              onNavigate={navigateToPath}
+            />
+          )}
 
           {/* Global validation error summary. A custom body shows errors its own way. */}
           {!body && flatErrors.length > 0 && (
@@ -1081,6 +1083,16 @@ function FormEngineInner({
               )}
             </div>
           )}
+          {/* Hidden fields */}
+          {resolvedFields
+            .filter((f) => f.admin?.hidden)
+            .map((field) => (
+              <input
+                key={field.name}
+                type="hidden"
+                {...form.register(field.name as Parameters<typeof form.register>[0])}
+              />
+            ))}
           </form>
         </Form>
        </FormEngineBodyProvider>

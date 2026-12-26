@@ -14,24 +14,23 @@ import {
   type SubmitOptions,
   type SubmitResult,
 } from "../../providers/document-context"
+import { DocumentActions, DocumentRail, type DocumentAction } from "./document-actions"
 import { resolveFormComponent } from "./forms/resolve-form-component"
 import { collectSubmitErrors } from "./forms/submit-errors"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { ChevronLeft, Plus, ChevronDown } from "lucide-react"
+import { ChevronLeft, Plus, ChevronDown, Menu, X } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { Badge } from "../../components/ui/badge"
 import { cn, getMediaUrl, getDisplayFilename, getSiteUrl } from "../../lib/utils"
 import { getWorkflowBadgePresentation, /*WORKFLOW_BADGE_COLORS */ } from "../../lib/workflow-badge"
 import { resolvePreviewUrl } from "../../lib/preview-url"
-import { Archive, Save, Volume2, FileIcon, Mail, GripVertical, Settings2, Workflow, Info, Eye, EyeOff, Pencil, History, Loader2, AlertCircle, Trash2 } from "lucide-react"
-import type { LucideIcon } from "lucide-react"
+import { Archive, MessageSquare, Save, Volume2, FileIcon, Mail, GripVertical, Settings2, Eye, EyeOff, Pencil, History, Loader2, AlertCircle, Trash2 } from "lucide-react"
 import { Popover, PopoverTrigger, PopoverContent } from "../../components/ui/popover"
 import { LivePreviewPane } from "../../components/live-preview/LivePreviewPane"
 import { NestedEditorProvider, useNestedEditor } from "../../components/forms/nested-editor-context"
 import { resolveContainerPath } from "../../components/forms/utils"
-import { useSidebarControl } from "../../components/layout/sidebar-control"
-import type { Field as FieldSchema, PaginatedResult } from "@dyrected/sdk"
-import { WorkflowPanel } from "../../components/workflow/WorkflowPanel"
+import { ClaimsPageHeader, useSidebarControl } from "../../components/layout/sidebar-control"
+import type { Field as FieldSchema } from "@dyrected/sdk"
 import { WorkflowTransitionSplitButton } from "../../components/workflow/workflow-transition-controls"
 import { resolveDocumentTitle } from "../../lib/document-title"
 import { DraftLiveCompareSheet } from "../../components/workflow/draft-live-compare-sheet"
@@ -54,18 +53,18 @@ import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useCallback, useMemo } from "react"
+import { PublishingStatusCard } from "./publishing-status-card"
 import { resolvePublishingStatus, resolveWorkflowState } from "../../lib/workflow-ui"
-import { buildDraftLiveComparison } from "../../lib/draft-live-compare"
 import type { WorkflowTransition } from "@dyrected/core"
 import { isUserAdmin } from "@dyrected/core"
 import { applyTenantFieldPolicy, resolveTenantUi } from "../../lib/multi-tenant"
 import {
   AdminCommandListSkeleton,
   AdminEditorSkeleton,
-  AdminSectionSkeleton,
 } from "../../components/layout/admin-loading"
 import { AdminNotFound } from "../../components/layout/admin-not-found"
-import { useIsMobile } from "../../hooks/use-mobile"
+import { ActivityPanel, useWorkflowNote } from "./activity-panel"
+import { useMediaQuery } from "../../hooks/use-media-query"
 
 const FormEngine = lazy(async () => {
   const module = await import("../../components/forms/form-engine")
@@ -139,53 +138,6 @@ function SortableFieldItem({
  * an icon + label button on desktop so action meaning is visible without relying
  * on tooltips.
  */
-function HeaderAction({
-  icon: Icon,
-  label,
-  onClick,
-  active,
-  disabled,
-  busy,
-  title,
-  className,
-}: {
-  icon: LucideIcon
-  label: string
-  onClick: () => void
-  active?: boolean
-  disabled?: boolean
-  busy?: boolean
-  title?: string
-  className?: string
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title || label}
-      aria-label={title || label}
-      className={cn(
-        "dy-inline-flex dy-h-9 dy-w-9 lg:dy-w-auto dy-items-center dy-justify-center lg:dy-justify-start lg:dy-gap-2 dy-rounded-lg lg:dy-px-3 dy-transition-all",
-        active
-          ? "dy-bg-muted dy-text-primary"
-          : "dy-text-muted-foreground hover:dy-bg-muted/60 hover:dy-text-foreground",
-        disabled && "dy-opacity-50 dy-pointer-events-none",
-        className,
-      )}
-    >
-      {busy ? (
-        <span className="dy-h-4 dy-w-4 dy-animate-spin dy-rounded-full dy-border-2 dy-border-current dy-border-t-transparent" />
-      ) : (
-        <Icon className="dy-h-4 dy-w-4" />
-      )}
-      <span className="dy-hidden lg:dy-inline dy-text-xs dy-font-medium">
-        {label}
-      </span>
-    </button>
-  )
-}
-
 function DraftSaveStatusBadge({
   state,
 }: {
@@ -232,14 +184,18 @@ function DraftSaveStatusBadge({
 
   return (
     <div className={cn(
-      "dy-inline-flex dy-items-center dy-gap-1.5 dy-rounded-full dy-border dy-px-2.5 dy-py-1 dy-text-[11px] dy-font-semibold",
+      "dy-inline-flex dy-items-center dy-gap-1.5 dy-rounded-full dy-border dy-px-1 dy-py-1 dy-text-[11px] dy-font-semibold sm:dy-px-2.5",
       presentation.className,
     )}>
       <Icon className={cn("dy-h-3.5 dy-w-3.5", state === "saving" && "dy-animate-spin")} />
-      <span>{presentation.label}</span>
+      {/* On a phone the icon alone says "saved"; anything that needs attention is spelled out. */}
+      <span className={cn((state === "saved" || state === "idle") && "dy-sr-only sm:dy-not-sr-only")}>{presentation.label}</span>
     </div>
   )
 }
+
+// Tailwind's `lg`: from here the preview sits beside the form. Below it they take turns.
+const SIDE_BY_SIDE_QUERY = "(min-width: 1024px)"
 
 /**
  * Live preview pane wired to the nested editor. On a preview iframe click,
@@ -336,14 +292,16 @@ function PreviewPaneWithNav({
 }
 
 export function EditEntryPage() {
-  const isMobile = useIsMobile()
+  const isSideBySide = useMediaQuery(SIDE_BY_SIDE_QUERY)
+  const isPhone = useMediaQuery("(max-width: 767px)")
+  const shellNav = useSidebarControl()
   const { slug, id } = useParams()
   const [searchParams] = useSearchParams()
   const { client, user } = useDyrected()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [showPreview, setShowPreview] = useState(false)
-  const [activeTab, setActiveTab] = useState<'edit' | 'workflow' | 'audit'>('edit')
+  const [activeTab, setActiveTab] = useState<'edit' | 'activity'>('edit')
   // Mobile only: the form and preview cannot sit side-by-side on a narrow
   // screen, so one pane is shown at a time. false = form, true = preview.
   const [mobilePreview, setMobilePreview] = useState(false)
@@ -631,6 +589,7 @@ export function EditEntryPage() {
   // have an existing entry with a _workflow metadata object.
   const workflowConfig = (schema as any)?.workflow ?? null
   const workflowMeta = isEdit && entry ? (entry as any)._workflow ?? null : null
+  const workflowNote = useWorkflowNote(slug!, id, workflowMeta)
 
   const hasStatus = schema?.fields.some((f: { name?: string }) => f.name === "status")
   // const currentStatus = entry?.status || "draft"
@@ -658,6 +617,11 @@ export function EditEntryPage() {
     ? getWorkflowBadgePresentation((workflowState as { color?: string }).color)
     : null
   const showStatusBadge = workflowConfig ? !!workflowMeta : hasStatus
+
+  const statusCard = isEdit && publishingStatus && (schema?.workflow || schema?.drafts) ? (
+    <PublishingStatusCard status={publishingStatus} createdAt={entry?.createdAt} updatedAt={entry?.updatedAt} />
+  ) : null
+  const hasSideColumn = !!statusCard || !!schema?.fields.some((f: any) => f.admin?.position === "sidebar")
 
   const siteUrl = getSiteUrl(schemas?.admin?.siteUrl)
   const previewUrl = resolvePreviewUrl(schema?.admin?.previewUrl, previewData || entry, siteUrl)
@@ -698,6 +662,12 @@ export function EditEntryPage() {
       console.warn("Update access eval failed:", e)
     }
   }
+  // A locked workflow state freezes the content for everyone, whatever their access.
+  const lockedState = resolveWorkflowState(workflowConfig, workflowMeta)
+  const isLocked = !!lockedState?.locked
+  canUpdate = canUpdate && !isLocked
+  // A locked entry, or one this person cannot edit, has nothing to save before a workflow step.
+  const canSaveBeforeStep = !!canUpdate
 
   const deleteAccess = (schema?.access as Record<string, unknown> | undefined)?.delete
   let canDelete = true
@@ -786,20 +756,6 @@ export function EditEntryPage() {
   }
 
   const workflowAvailable = !!(workflowConfig && isEdit && workflowMeta)
-  const liveSnapshot = (entry?.__published && typeof entry.__published === "object"
-    ? entry.__published
-    : null) as Record<string, unknown> | null
-  const compareToLiveEnabled = workflowAvailable && !!liveSnapshot
-  const compareToLiveReason = !workflowAvailable
-    ? "Workflow is not enabled for this entry."
-    : liveSnapshot
-      ? null
-      : "No live snapshot exists yet. Publish this entry once to compare future draft changes."
-  const draftLiveComparison = useMemo(() => buildDraftLiveComparison({
-    fields: orderedFields as FieldSchema[],
-    draft: (previewData || entry || null) as Record<string, unknown> | null,
-    live: liveSnapshot,
-  }), [entry, liveSnapshot, orderedFields, previewData])
   const workflowAutosaveConfig = resolveWorkflowAutosaveSettings(schema)
   const workflowAutosaveEnabled = Boolean(
     isEdit
@@ -817,18 +773,25 @@ export function EditEntryPage() {
 
   const currentDoc = (previewData || entry) as Record<string, any> | undefined
 
+  const saveDraft = saveMutation.mutateAsync
   const persistDraft = useCallback((
     data: Record<string, unknown>,
     mode: "manual" | "autosave" | "transition",
   ) => {
-    const promise = saveMutation.mutateAsync({ data, mode })
+    const promise = saveDraft({ data, mode })
     draftSavePromiseRef.current = promise.finally(() => {
       if (draftSavePromiseRef.current === promise) {
         draftSavePromiseRef.current = null
       }
     })
     return promise
-  }, [saveMutation])
+  }, [saveDraft])
+
+  // Stable between renders: the form reports its values again whenever this callback changes.
+  const handleDataChange = useCallback(
+    (newData: Record<string, unknown>) => setPreviewData({ ...entry, ...newData }),
+    [entry],
+  )
 
   const handleManualSave = useCallback((data: Record<string, unknown>) => {
     return persistDraft(data, "manual")
@@ -849,9 +812,12 @@ export function EditEntryPage() {
     }
   }, [handleWorkflowAutosave, workflowAutosaveConfig.delayMs, workflowAutosaveEnabled])
 
-  const showWorkflowAutosaveStatus = workflowAutosaveEnabled && activeTab === "edit"
+  // Wide screens dock history and workflow beside the form; narrower ones swap them in for it.
+  const formVisible = activeTab === "edit" || isSideBySide
+  const dockedPanel = isSideBySide && activeTab !== "edit" ? activeTab : null
+  const showWorkflowAutosaveStatus = workflowAutosaveEnabled && formVisible
   const showManualSaveChrome = !workflowAutosaveEnabled
-  const showLivePreview = activeTab === 'edit' && showPreview && !!previewUrl
+  const showLivePreview = formVisible && showPreview && !!previewUrl
   const showWorkflowSidebar = false
   const formPaneWidth = 100 - previewPaneWidth
 
@@ -956,13 +922,13 @@ export function EditEntryPage() {
       await draftSavePromiseRef.current
     }
 
-    if (formEngineRef.current?.isDirty()) {
+    if (canSaveBeforeStep && formEngineRef.current?.isDirty()) {
       const { context } = await saveCurrentDraftNow("transition")
       return context
     }
 
     return resolveTransitionContextFromDoc((entry ?? null) as Record<string, unknown> | null)
-  }, [entry, resolveTransitionContextFromDoc, saveCurrentDraftNow])
+  }, [canSaveBeforeStep, entry, resolveTransitionContextFromDoc, saveCurrentDraftNow])
 
   // ── Custom create/edit form ────────────────────────────────────────────────
   const { components } = useDyrected()
@@ -1120,17 +1086,163 @@ export function EditEntryPage() {
     ? (siblingEntries?.docs || [])
     : (siblingEntries?.docs?.filter((d) => String(d.id) !== id).slice(0, 4) || [])
 
+  const movesToTrash =
+    (schema?.trash as any)?.enabled !== false && schema?.trash !== false && !schema?.slug?.startsWith("__")
+  const entryName = schema?.labels?.singular || schema?.slug || "entry"
+  const documentActions: DocumentAction[] = []
+  if (showLivePreview) {
+    // Phones can't show the form and the preview side by side, so this swaps between them.
+    documentActions.push({
+      key: "preview-pane",
+      icon: mobilePreview ? Pencil : Eye,
+      label: mobilePreview ? "Edit" : "Preview",
+      title: mobilePreview ? "Back to the form" : "Show live preview",
+      active: mobilePreview,
+      placement: "menu",
+      onSelect: () => setMobilePreview((v) => !v),
+    })
+  }
+  // Creating another record is not an action on this one, so it sits beside the title. There is no
+  // room for it there below `lg`, where it joins the menu instead.
+  const createLabel = `New ${schema?.labels?.singular || schema?.slug || "entry"}`
+  const createAnother = () => navigate(`/collections/${slug}/new`)
+  if (isEdit && canCreate) {
+    documentActions.push({
+      key: "new",
+      icon: Plus,
+      label: createLabel,
+      placement: "menu",
+      onSelect: createAnother,
+    })
+  }
+  documentActions.push({
+    key: "layout",
+    icon: Settings2,
+    label: "Form layout",
+    shortLabel: "Layout",
+    title: "Configure form layout",
+    active: isConfiguringView,
+    onSelect: () => setIsConfiguringView(!isConfiguringView),
+  })
+  const showChanges = Boolean(schema?.audit && isEdit && canReadAudit)
+  if (workflowAvailable || showChanges) {
+    documentActions.push({
+      key: "activity",
+      icon: History,
+      label: "Activity",
+      title: activeTab === "activity" ? "Hide activity" : "Show activity",
+      active: activeTab === "activity",
+      hasNotice: !!workflowNote,
+      onSelect: () => setActiveTab((tab) => (tab === "activity" ? "edit" : "activity")),
+    })
+  }
+  // Wide screens show or hide the preview beside the form; the menu's own switch covers phones.
+  if (previewUrl && formVisible) {
+    documentActions.push({
+      key: "preview",
+      icon: showPreview ? Eye : EyeOff,
+      label: "Preview",
+      title: showPreview && !dockedPanel ? "Hide preview" : "Show live preview",
+      active: showPreview && !dockedPanel,
+      placement: "rail",
+      // A docked panel covers the preview, so asking for the preview closes the panel.
+      onSelect: () => {
+        if (!dockedPanel) return setShowPreview((v) => !v)
+        setActiveTab("edit")
+        setShowPreview(true)
+      },
+    })
+  }
+  if (schema?.auth && isEdit && isAdminUser && !isSelf && entry?.email) {
+    documentActions.push({
+      key: "reset-password",
+      icon: Mail,
+      label: "Reset password",
+      shortLabel: "Reset",
+      title: `Send password reset link to ${entry.email}`,
+      busy: sendingReset,
+      disabled: sendingReset,
+      onSelect: handleSendResetLink,
+    })
+  }
+  if (isEdit && canDelete) {
+    documentActions.push({
+      key: "delete",
+      icon: Trash2,
+      label: movesToTrash ? "Move to trash" : "Delete",
+      title: movesToTrash ? `Move this ${entryName} to trash` : `Delete this ${entryName}`,
+      destructive: true,
+      onSelect: () => setIsDeleteDialogOpen(true),
+    })
+  }
+
+  const documentInfo = isEdit ? { id, createdAt: entry?.createdAt, updatedAt: entry?.updatedAt } : {}
+
+  const activityPanel = activeTab === "activity" && (
+    <ActivityPanel
+      collection={slug!}
+      documentId={id!}
+      fields={fieldsList}
+      showChanges={showChanges}
+      workflow={workflowAvailable ? {
+        config: workflowConfig,
+        meta: workflowMeta,
+        onCompareToLive: () => setCompareSheetOpen(true),
+        userId: (user?.sub ?? user?.id) as string | undefined,
+      } : undefined}
+    />
+  )
+  const canSave = isEdit ? canUpdate : canCreate
+  // The header button is the one place to move a document along, including for people who
+  // may approve it but not edit it.
+  const showWorkflowButton = workflowAvailable && (canSave || isLocked || (workflowMeta.availableTransitions?.length ?? 0) > 0)
+  // In the header, except on a phone, where it would push the title off the row.
+  const renderWorkflowButton = (block: boolean, onComplete?: () => void) => showWorkflowButton && (
+    <WorkflowTransitionSplitButton
+      block={block}
+      onComplete={onComplete}
+      collection={slug!}
+      documentId={id!}
+      documentLabel={documentLabel}
+      workflowConfig={workflowConfig}
+      workflowMeta={workflowMeta}
+      onPendingChange={setWorkflowTransitionPending}
+      onSaveDraft={canSave ? () => saveCurrentDraftNow("manual").then(() => undefined) : undefined}
+      saveDraftPending={saveMutation.isPending}
+      prepareTransition={prepareWorkflowTransition}
+      invalidateQueryKeys={[
+        ["collections", slug!],
+        ["collection", slug!],
+        ["workflow-history", slug!, id!],
+        ["audit-log", slug!, id!],
+      ]}
+    />
+  )
+  const workflowButton = renderWorkflowButton(isPhone)
+
   return (
     <NestedEditorProvider drillInEnabled={!!showLivePreview}>
-      <div key={id || "new"} className={cn("dy-flex dy-flex-col dy--mt-6 dy--mb-6 dy--mx-4 lg:dy--mt-10 lg:dy--mb-10 lg:dy--mx-6", showLivePreview ? "dy-h-screen" : "")}>
+      <div key={id || "new"} className={cn("dy-flex dy-flex-col dy--mt-6 dy--mb-6 dy--mx-4 lg:dy--mt-10 lg:dy--mb-10 lg:dy--mx-6", showLivePreview ? "dy-h-[calc(100dvh-var(--dy-topbar-height,0px))]" : "", isPhone && showWorkflowButton && "dy-min-h-[calc(100dvh-var(--dy-topbar-height,0px))]")}>
         {/* Top action bar — title/status on the left, actions on the right.
             Replaces the former far-right vertical rail. */}
         {!hideChrome && (
-        <div className="dy-flex dy-flex-wrap dy-shrink-0 dy-items-center dy-gap-2 dy-border-b dy-border-border/50 dy-bg-background dy-px-3 dy-py-2">
+        <div className="dy-flex dy-shrink-0 dy-items-center dy-gap-1 dy-border-b dy-border-border/50 dy-bg-background dy-px-2 dy-py-2 md:dy-flex-wrap md:dy-gap-2 md:dy-px-3">
+          <ClaimsPageHeader />
+          {shellNav?.openMobileMenu && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="dy-h-9 dy-w-8 dy-shrink-0 dy-rounded-lg md:dy-hidden"
+              onClick={shellNav.openMobileMenu}
+              aria-label="Open menu"
+            >
+              <Menu className="dy-h-5 dy-w-5" />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"
-            className="dy-h-9 dy-w-9 dy-rounded-lg hover:dy-bg-muted dy-shrink-0"
+            className="dy-h-9 dy-w-8 dy-rounded-lg hover:dy-bg-muted dy-shrink-0 sm:dy-w-9"
             onClick={() => {
               if (window.history.length > 1) {
                 navigate(-1)
@@ -1147,15 +1259,15 @@ export function EditEntryPage() {
           >
             <ChevronLeft className="dy-h-4 dy-w-4" />
           </Button>
-          <div className="dy-flex dy-items-center dy-gap-2 dy-min-w-0">
+          <div className="dy-flex dy-items-center dy-gap-1 dy-min-w-0 sm:dy-gap-2">
             {isEdit ? (
               <>
-                <span className="dy-text-base dy-font-serif dy-font-bold dy-tracking-tight dy-text-foreground dy-mr-0.5">
+                <span className="dy-hidden dy-text-base dy-font-serif dy-font-bold dy-tracking-tight dy-text-foreground dy-mr-0.5 md:dy-inline">
                   Edit
                 </span>
                 <Popover open={switcherOpen} onOpenChange={setSwitcherOpen}>
-                  <PopoverTrigger className="dy-flex dy-items-center dy-gap-1 dy-text-base dy-font-serif dy-font-bold dy-tracking-tight dy-text-foreground hover:dy-bg-muted/80 dy-px-2 dy-py-1 dy-rounded-lg dy-transition-all dy-outline-none dy-min-w-0">
-                    <span className="dy-truncate dy-max-w-[150px] sm:dy-max-w-none dy-inline-block">
+                  <PopoverTrigger className="dy-flex dy-items-center dy-gap-1 dy-text-base dy-font-serif dy-font-bold dy-tracking-tight dy-text-foreground hover:dy-bg-muted/80 dy-px-1 dy-py-1 dy-rounded-lg dy-transition-all dy-outline-none dy-min-w-0 sm:dy-px-2">
+                    <span className="dy-truncate dy-min-w-0 dy-max-w-[150px] sm:dy-max-w-none dy-inline-block">
                       {isEdit && entry ? resolveDocumentTitle({
                         entry,
                         collection: schema,
@@ -1219,7 +1331,7 @@ export function EditEntryPage() {
                 {publishingStatus?.workflowStateLabel && workflowStagePresentation && (
                   <Badge
                     className={cn(
-                      "dy-px-2 dy-py-0 dy-rounded-full dy-text-[10px] dy-font-semibold dy-tracking-wide dy-shrink-0",
+                      "dy-hidden sm:dy-inline-flex dy-px-2 dy-py-0 dy-rounded-full dy-text-[10px] dy-font-semibold dy-tracking-wide dy-shrink-0",
                       workflowStagePresentation.className,
                     )}
                     style={workflowStagePresentation.style}
@@ -1233,150 +1345,31 @@ export function EditEntryPage() {
                 )}
               </>
             )}
+            {isEdit && canCreate && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="dy-hidden dy-h-8 dy-shrink-0 dy-gap-1.5 dy-rounded-lg dy-text-xs lg:dy-inline-flex"
+                onClick={createAnother}
+              >
+                <Plus className="dy-h-3.5 dy-w-3.5" />
+                {createLabel}
+              </Button>
+            )}
           </div>
 
-          <div className="dy-ml-auto dy-flex dy-items-center dy-gap-1">
-            {/* Mobile-only Edit/Preview switch — the two panes can't sit
-                side-by-side on a phone, so this swaps between them. */}
-            {showLivePreview && (
-              <HeaderAction
-                icon={mobilePreview ? Pencil : Eye}
-                label={mobilePreview ? "Edit" : "Preview"}
-                active={mobilePreview}
-                title={mobilePreview ? "Back to the form" : "Show live preview"}
-                onClick={() => setMobilePreview((v) => !v)}
-                className="lg:dy-hidden"
-              />
-            )}
-            {isEdit && canCreate && (
-              <HeaderAction
-                icon={Plus}
-                label="New"
-                title="Add new entry"
-                onClick={() => navigate(`/collections/${slug}/new`)}
-              />
-            )}
-            <HeaderAction
-              icon={Settings2}
-              label="View"
-              active={isConfiguringView}
-              title="Configure form layout"
-              onClick={() => setIsConfiguringView(!isConfiguringView)}
+          <div className="dy-ml-auto dy-flex dy-shrink-0 dy-items-center dy-gap-1">
+            <DocumentActions
+              actions={documentActions}
+              info={documentInfo}
             />
-            {workflowAvailable && (
-              <HeaderAction
-                icon={Workflow}
-                label="Workflow details"
-                active={activeTab === "workflow"}
-                title={activeTab === "workflow" ? "Hide workflow details" : "Show workflow details"}
-                onClick={() => setActiveTab((tab) => tab === "workflow" ? "edit" : "workflow")}
-              />
-            )}
-            {schema?.audit && isEdit && canReadAudit && (
-              <HeaderAction
-                icon={History}
-                label="Audit Log"
-                active={activeTab === "audit"}
-                title={activeTab === "audit" ? "Hide Audit Log" : "Show Audit Log"}
-                onClick={() => setActiveTab((tab) => tab === "audit" ? "edit" : "audit")}
-              />
-            )}
-            {/* Desktop preview show/hide. On mobile the Edit/Preview switch above
-                handles pane visibility, so this is hidden there. */}
-            {previewUrl && activeTab === "edit" && (
-              <HeaderAction
-                icon={showPreview ? Eye : EyeOff}
-                label="Preview"
-                active={showPreview}
-                title={showPreview ? "Hide preview" : "Show live preview"}
-                onClick={() => setShowPreview((v) => !v)}
-                className="dy-hidden lg:dy-flex"
-              />
-            )}
-            {schema?.auth && isEdit && isAdminUser && !isSelf && entry?.email && (
-              <HeaderAction
-                icon={Mail}
-                label="Reset password"
-                busy={sendingReset}
-                disabled={sendingReset}
-                title={`Send password reset link to ${entry.email}`}
-                onClick={handleSendResetLink}
-              />
-            )}
-            {isEdit && canDelete && (() => {
-              const isTrash = (schema?.trash as any)?.enabled !== false && schema?.trash !== false && !schema?.slug?.startsWith("__")
-              return (
-                <HeaderAction
-                  icon={Trash2}
-                  label={isTrash ? "Move to trash" : "Delete"}
-                  title={isTrash
-                    ? `Move this ${schema?.labels?.singular || schema?.slug || "entry"} to trash`
-                    : `Delete this ${schema?.labels?.singular || schema?.slug || "entry"}`}
-                  onClick={() => setIsDeleteDialogOpen(true)}
-                  className="hover:dy-text-destructive hover:dy-bg-destructive/10"
-                />
-              )
-            })()}
-            {/* Document metadata popover */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  title="Document info"
-                  aria-label="Document info"
-                  className="dy-flex dy-h-9 dy-w-9 dy-items-center dy-justify-center dy-rounded-lg dy-transition-all dy-text-muted-foreground hover:dy-bg-muted/60 hover:dy-text-foreground"
-                >
-                  <Info className="dy-h-4 dy-w-4" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent side="bottom" align="end" className="dy-w-64 dy-space-y-3">
-                <div className="dy-space-y-1">
-                  <p className="dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-wider dy-text-muted-foreground/50">Document ID</p>
-                  <code className="dy-text-xs dy-font-mono dy-text-muted-foreground/80 dy-select-all dy-break-all">
-                    {isEdit ? id : "Pending…"}
-                  </code>
-                </div>
-                {isEdit && (
-                  <>
-                    <div className="dy-space-y-1">
-                      <p className="dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-wider dy-text-muted-foreground/50">Created At</p>
-                      <p className="dy-text-xs dy-font-medium dy-text-muted-foreground/80">
-                        {entry?.createdAt ? new Date(entry.createdAt).toLocaleString() : 'N/A'}
-                      </p>
-                    </div>
-                    <div className="dy-space-y-1">
-                      <p className="dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-wider dy-text-muted-foreground/50">Last Updated</p>
-                      <p className="dy-text-xs dy-font-medium dy-text-muted-foreground/80">
-                        {entry?.updatedAt ? new Date(entry.updatedAt).toLocaleString() : 'N/A'}
-                      </p>
-                    </div>
-                  </>
-                )}
-              </PopoverContent>
-            </Popover>
 
-            {(isEdit ? canUpdate : canCreate) && activeTab === "edit" && (
+            {!isPhone && workflowButton}
+            {canSave && formVisible && (
               /* Desktop save lives in the header. On mobile it moves to the
                  docked bottom save bar, so this is hidden below md. */
               <>
-                {workflowAvailable && (
-                  <WorkflowTransitionSplitButton
-                    collection={slug!}
-                    documentId={id!}
-                    documentLabel={documentLabel}
-                    workflowConfig={workflowConfig}
-                    workflowMeta={workflowMeta}
-                    onPendingChange={setWorkflowTransitionPending}
-                    onSaveDraft={() => saveCurrentDraftNow("manual").then(() => undefined)}
-                    saveDraftPending={saveMutation.isPending}
-                    prepareTransition={prepareWorkflowTransition}
-                    invalidateQueryKeys={[
-                      ["entry", slug!, id!],
-                      ["collection", slug!],
-                      ["workflow-history", slug!, id!],
-                    ]}
-                  />
-                )}
                 {showManualSaveChrome && formShell === "full" && (
                   <div className="dy-hidden md:dy-flex dy-items-center">
                     <div className="dy-mx-1 dy-h-6 dy-w-px dy-bg-border/60" />
@@ -1424,9 +1417,10 @@ export function EditEntryPage() {
                 showLivePreview ? "lg:dy-flex-none lg:dy-opacity-100" : "lg:dy-w-0 lg:dy-opacity-0 lg:dy-border-r-0",
               // Mobile: single-pane. Full width only when the mobile Preview tab
               // is selected; otherwise fully hidden so the form gets the screen.
-                mobilePreview && showLivePreview ? "dy-flex-1 dy-w-full dy-opacity-100" : "dy-hidden"
+                mobilePreview && showLivePreview ? "dy-flex-1 dy-w-full dy-opacity-100" : "dy-hidden",
+                dockedPanel && "lg:dy-hidden"
               )}
-              style={showLivePreview && !isMobile ? { width: `${previewPaneWidth}%` } : undefined}
+              style={showLivePreview && isSideBySide ? { width: `${previewPaneWidth}%` } : undefined}
             >
               <div className="dy-h-full">
                 <PreviewPaneWithNav
@@ -1436,7 +1430,7 @@ export function EditEntryPage() {
                   collectionSlug={slug}
                   documentId={id && id !== "new" ? id : undefined}
                   fields={orderedFields}
-                  active={!!showLivePreview}
+                  active={showLivePreview && (isSideBySide || mobilePreview)}
                   onFieldNavigate={() => setMobilePreview(false)}
                 />
               </div>
@@ -1445,7 +1439,10 @@ export function EditEntryPage() {
 
           {showLivePreview && (
             <div
-              className="dy-relative dy-hidden lg:dy-flex dy-w-3 dy-flex-none dy-items-center dy-justify-center dy-bg-background/70"
+              className={cn(
+                "dy-relative dy-hidden dy-w-3 dy-flex-none dy-items-center dy-justify-center dy-bg-background/70",
+                dockedPanel ? "lg:dy-hidden" : "lg:dy-flex"
+              )}
               aria-hidden="true"
             >
               <button
@@ -1468,46 +1465,53 @@ export function EditEntryPage() {
 
           {/* Right Column: Header + Form */}
           <div className={cn(
-            "dy-px-4 dy-py-6 md:dy-px-4 lg:dy-px-4 lg:dy-py-6 dy-transition-all dy-duration-500",
-            showLivePreview ? "dy-flex-none dy-w-full lg:dy-w-auto dy-min-w-0 dy-overflow-y-auto" : showWorkflowSidebar ? "dy-flex-1 dy-max-w-3xl xl:dy-max-w-4xl dy-mx-auto dy-w-full dy-overflow-y-auto" : "dy-flex-1 dy-max-w-4xl xl:dy-max-w-5xl dy-mx-auto dy-w-full",
+            "dy-px-4 dy-py-6 md:dy-px-4 lg:dy-px-4 lg:dy-py-6 [&:has([data-form-top-bar])]:dy-pt-0 dy-transition-all dy-duration-500",
+            dockedPanel ? "dy-flex-1 dy-min-w-0 dy-overflow-y-auto" : showLivePreview ? "dy-flex-none dy-w-full lg:dy-w-auto dy-min-w-0 dy-overflow-y-auto [--dy-topbar-height:0px]" : showWorkflowSidebar ? "dy-flex-1 dy-max-w-3xl xl:dy-max-w-4xl dy-mx-auto dy-w-full dy-overflow-y-auto" : cn("dy-flex-1 dy-mx-auto dy-w-full", hasSideColumn ? "dy-max-w-6xl" : "dy-max-w-3xl"),
             // Mobile single-pane: yield the screen to the preview when selected.
             mobilePreview && showLivePreview ? "dy-hidden lg:dy-block" : ""
           )}
-          style={showLivePreview && !isMobile ? { width: `calc(${formPaneWidth}% - 0.75rem)` } : undefined}
+          style={showLivePreview && isSideBySide && !dockedPanel ? { width: `calc(${formPaneWidth}% - 0.75rem)` } : undefined}
           >
             <div className="dy-space-y-4">
-              {activeTab === "workflow" && workflowAvailable && (
-                <div className="dy-animate-in dy-fade-in dy-duration-200 dy-max-w-3xl dy-mx-auto dy-py-6">
-                  <WorkflowPanel
-                    collection={slug!}
-                    documentId={id!}
-                    workflowMeta={workflowMeta}
-                    workflowConfig={workflowConfig}
-                    compareToLiveEnabled={compareToLiveEnabled}
-                    compareToLiveReason={compareToLiveReason}
-                    onCompareToLive={() => setCompareSheetOpen(true)}
-                    onSaveDraft={() => saveCurrentDraftNow("manual").then(() => undefined)}
-                    saveDraftPending={saveMutation.isPending}
-                    prepareTransition={prepareWorkflowTransition}
-                  />
+              {!dockedPanel && activityPanel && (
+                <div className="dy-max-w-3xl dy-mx-auto dy-space-y-3 dy-py-4">
+                  <div className="dy-flex dy-items-center dy-justify-between">
+                    <h2 className="dy-m-0 dy-text-base dy-font-bold">Activity</h2>
+                    <Button type="button" variant="ghost" size="icon" className="dy-h-9 dy-w-9" onClick={() => setActiveTab("edit")} aria-label="Close panel">
+                      <X className="dy-h-4 dy-w-4" />
+                    </Button>
+                  </div>
+                  {activityPanel}
                 </div>
               )}
 
-              {activeTab === "audit" && (
-                <div className="dy-animate-in dy-fade-in dy-duration-200 dy-max-w-3xl dy-mx-auto dy-py-6">
-                  <AuditPanel
-                    collection={slug!}
-                    documentId={id!}
-                  />
-                </div>
-              )}
-
-              {activeTab === "edit" && (
+              {formVisible && (
                 <div className="dy-animate-in dy-space-y-8 dy-pb-32">
-                  {!canUpdate && isEdit && (
-                    <div className="dy-p-4 dy-rounded-lg dy-bg-amber-50 dy-border dy-border-amber-200 dy-text-amber-800 dy-text-sm dy-flex dy-items-center dy-gap-3">
-                      <Archive className="dy-h-4 dy-w-4" />
-                      You have read-only access to this collection.
+                  {(workflowNote || (!canUpdate && isEdit)) && (
+                    <div className="dy-space-y-2">
+                      {workflowNote && (
+                        <div role="status" className="dy-flex dy-items-start dy-gap-3 dy-rounded-lg dy-border dy-border-amber-200 dy-bg-amber-50 dy-px-4 dy-py-3 dy-text-sm dy-leading-5 dy-text-amber-900 dark:dy-border-amber-500/30 dark:dy-bg-amber-500/10 dark:dy-text-amber-100">
+                          <MessageSquare className="dy-mt-0.5 dy-h-4 dy-w-4 dy-shrink-0" />
+                          <p className="dy-m-0 dy-min-w-0 dy-flex-1">
+                            <span className="dy-font-semibold">Note from {workflowNote.author}:</span> {workflowNote.text}
+                          </p>
+                          {activeTab !== "activity" && (
+                            <Button type="button" variant="ghost" size="sm" className="-dy-my-1 dy-h-7 dy-shrink-0" onClick={() => setActiveTab("activity")}>
+                              View activity
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                      {!canUpdate && isEdit && (
+                        <div className="dy-flex dy-items-start dy-gap-3 dy-rounded-lg dy-border dy-border-amber-200 dy-bg-amber-50 dy-px-4 dy-py-3 dy-text-sm dy-leading-5 dy-text-amber-900 dark:dy-border-amber-500/30 dark:dy-bg-amber-500/10 dark:dy-text-amber-100">
+                          <Archive className="dy-mt-0.5 dy-h-4 dy-w-4 dy-shrink-0" />
+                          <p className="dy-m-0 dy-min-w-0 dy-flex-1">
+                            {isLocked
+                              ? `This entry is locked while it is ${lockedState!.label.toLowerCase()}. It can be edited once it moves on.`
+                              : "You have read-only access to this collection."}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
                   {schema.upload && currentDoc && (currentDoc.filename || currentDoc.url) && (
@@ -1596,7 +1600,7 @@ export function EditEntryPage() {
                         <div className="dy-pointer-events-auto dy-mx-auto dy-max-w-2xl dy-px-4 dy-pb-6">
                           <div className="dy-flex dy-items-center dy-justify-between dy-gap-3 dy-rounded-2xl dy-border dy-border-border/50 dy-bg-background/80 dy-backdrop-blur-xl dy-px-4 dy-py-3 dy-shadow-xl dy-shadow-black/10 dy-animate-in dy-slide-in-from-bottom-2 dy-fade-in dy-duration-200">
                             <p className="dy-text-sm dy-font-medium dy-text-muted-foreground">
-                              View
+                              Form layout
                             </p>
                             <div className="dy-flex dy-items-center dy-gap-2">
                               <Button
@@ -1670,7 +1674,7 @@ export function EditEntryPage() {
                           defaultValues={isEdit ? entry : { ...queryParamsDefaults, ...entry }}
                           onSubmit={handleManualSave}
                           autosave={autosaveConfig}
-                          onDataChange={(newData) => setPreviewData({ ...entry, ...newData })}
+                          onDataChange={handleDataChange}
                           onChange={(dirty) => setIsDirty(dirty)}
                           isLoading={saveMutation.isPending || workflowTransitionPending || isPreferenceLoading}
                           submitLabel={isEdit ? "Save Changes" : "Create Entry"}
@@ -1680,6 +1684,7 @@ export function EditEntryPage() {
                           documentId={id}
                           defaultTabLabel={schema?.labels?.singular || 'General'}
                           body={customBody}
+                          sidebar={statusCard}
                         />
                       </Suspense>
                     );
@@ -1748,17 +1753,57 @@ export function EditEntryPage() {
             </div>
           </div>
 
+          {dockedPanel && (
+            <aside
+              aria-label="Activity"
+              className="dy-w-[22rem] dy-shrink-0 dy-overflow-y-auto dy-border-l dy-border-border/50 dy-bg-background dy-px-4 dy-pb-4"
+            >
+              <div className="dy-flex dy-items-center dy-justify-between dy-py-2">
+                <h2 className="dy-m-0 dy-text-base dy-font-bold">Activity</h2>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="dy-h-8 dy-w-8"
+                  onClick={() => setActiveTab("edit")}
+                  aria-label="Close panel"
+                >
+                  <X className="dy-h-4 dy-w-4" />
+                </Button>
+              </div>
+              {activityPanel}
+            </aside>
+          )}
+          {!hideChrome && <DocumentRail actions={documentActions} />}
         </div>
+        {isPhone && !hideChrome && workflowButton && (
+          <div className="dy-sticky dy-bottom-0 dy-z-20 dy-shrink-0 dy-border-t dy-border-border dy-bg-background/95 dy-px-4 dy-py-3 dy-backdrop-blur-sm">
+            {workflowButton}
+          </div>
+        )}
       </div>
-      {workflowAvailable && compareToLiveEnabled && (
+      {workflowAvailable && (
         <DraftLiveCompareSheet
           open={compareSheetOpen}
           onOpenChange={setCompareSheetOpen}
-          comparison={draftLiveComparison}
+          collection={slug!}
+          documentId={id!}
+          publishedRevision={workflowMeta.publishedRevision}
+          fields={fieldsList}
+          draft={(previewData || entry) as Record<string, unknown> | undefined}
+          preview={previewUrl ? {
+            previewUrl,
+            data: previewData || entry,
+            mode: schema?.admin?.previewMode,
+            collectionSlug: slug,
+            documentId: id,
+            liveUrlFor: (published) => resolvePreviewUrl(schema?.admin?.previewUrl, published, siteUrl),
+          } : undefined}
+          actions={renderWorkflowButton(true, () => setCompareSheetOpen(false))}
         />
       )}
       {isDeleteDialogOpen && id && (() => {
-        const isTrash = (schema?.trash as any)?.enabled !== false && schema?.trash !== false && !schema?.slug?.startsWith("__")
+        const isTrash = movesToTrash
         const retentionDays = (schema?.trash as any)?.retentionDays
         const desc = isTrash
           ? (retentionDays !== undefined && retentionDays !== null
@@ -1793,137 +1838,5 @@ export function EditEntryPage() {
         )
       })()}
     </NestedEditorProvider>
-  )
-}
-
-interface AuditEntry {
-  id: string
-  operation: string
-  user: string | null
-  timestamp: string
-  changes: string
-}
-
-function AuditPanel({ collection, documentId }: { collection: string; documentId: string }) {
-  const { client } = useDyrected()
-
-  const { data: auditData, isLoading } = useQuery({
-    queryKey: ["audit-log", collection, documentId],
-    queryFn: async () => {
-      const result = await client!.collectionAudit(collection, {
-        where: { documentId }
-      })
-      return result as PaginatedResult<AuditEntry>
-    },
-  })
-
-  if (isLoading) {
-    return (
-      <AdminSectionSkeleton className="dy-py-2" rows={3} />
-    )
-  }
-
-  const logs = auditData?.docs || []
-
-  if (logs.length === 0) {
-    return (
-      <div className="dy-text-center dy-py-12 dy-text-muted-foreground dy-text-sm">
-        No audit logs found for this document.
-      </div>
-    )
-  }
-
-  return (
-    <div className="dy-space-y-6">
-      <div className="dy-flex dy-items-center dy-justify-between">
-        <h2 className="dy-text-lg dy-font-bold">Audit History</h2>
-      </div>
-      <div className="dy-space-y-4">
-        {logs.map((log) => {
-          let changeDetails = null
-          try {
-            const parsed = JSON.parse(log.changes)
-            const before = parsed.before || {}
-            const after = parsed.after || {}
-            const diffs: { field: string; from: unknown; to: unknown }[] = []
-
-            const allKeys = Array.from(new Set([...Object.keys(before), ...Object.keys(after)]))
-            for (const key of allKeys) {
-              if (["updatedAt", "updatedBy", "createdAt", "createdBy", "id"].includes(key)) continue
-              if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
-                diffs.push({ field: key, from: before[key], to: after[key] })
-              }
-            }
-
-            if (diffs.length > 0) {
-              changeDetails = (
-                <div className="dy-mt-3 dy-overflow-x-auto dy-rounded-lg dy-border dy-border-border/40">
-                  <table className="dy-w-full dy-text-left dy-text-xs">
-                    <thead>
-                      <tr className="dy-bg-muted/40 dy-border-b dy-border-border/40">
-                        <th className="dy-px-3 dy-py-2 dy-font-semibold dy-text-muted-foreground">Field</th>
-                        <th className="dy-px-3 dy-py-2 dy-font-semibold dy-text-muted-foreground">Before</th>
-                        <th className="dy-px-3 dy-py-2 dy-font-semibold dy-text-muted-foreground">After</th>
-                      </tr>
-                    </thead>
-                    <tbody className="dy-divide-y dy-divide-border/30">
-                      {diffs.map((diff) => (
-                        <tr key={diff.field}>
-                          <td className="dy-px-3 dy-py-2 dy-font-mono dy-font-semibold dy-text-foreground">{diff.field}</td>
-                          <td className="dy-px-3 dy-py-2 dy-text-muted-foreground dy-max-w-[200px] dy-truncate" title={JSON.stringify(diff.from)}>
-                            {diff.from === null || diff.from === undefined ? (
-                              <span className="dy-italic dy-text-muted-foreground/40">empty</span>
-                            ) : typeof diff.from === "object" ? (
-                              JSON.stringify(diff.from)
-                            ) : (
-                              String(diff.from)
-                            )}
-                          </td>
-                          <td className="dy-px-3 dy-py-2 dy-text-foreground dy-max-w-[200px] dy-truncate" title={JSON.stringify(diff.to)}>
-                            {diff.to === null || diff.to === undefined ? (
-                              <span className="dy-italic dy-text-muted-foreground/40">empty</span>
-                            ) : typeof diff.to === "object" ? (
-                              JSON.stringify(diff.to)
-                            ) : (
-                              String(diff.to)
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )
-            }
-          } catch {
-            // Ignore parse errors
-          }
-
-          return (
-            <div key={log.id} className="dy-p-5 dy-rounded-2xl dy-border dy-border-border/60 dy-bg-card dy-shadow-sm dy-space-y-2">
-              <div className="dy-flex dy-items-center dy-justify-between">
-                <div className="dy-flex dy-items-center dy-gap-2">
-                  <span className={cn(
-                    "dy-px-2 dy-py-0.5 dy-rounded-full dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-wider",
-                    log.operation === "create" ? "dy-bg-emerald-50 dy-text-emerald-700 dy-border dy-border-emerald-200" :
-                      log.operation === "delete" ? "dy-bg-red-50 dy-text-red-700 dy-border dy-border-red-200" :
-                        "dy-bg-blue-50 dy-text-blue-700 dy-border dy-border-blue-200"
-                  )}>
-                    {log.operation}
-                  </span>
-                  <span className="dy-text-xs dy-text-muted-foreground">
-                    by <span className="dy-font-mono dy-text-foreground">{log.user || "System"}</span>
-                  </span>
-                </div>
-                <span className="dy-text-xs dy-text-muted-foreground">
-                  {new Date(log.timestamp).toLocaleString()}
-                </span>
-              </div>
-              {changeDetails}
-            </div>
-          )
-        })}
-      </div>
-    </div>
   )
 }

@@ -51,7 +51,7 @@ export function IconPicker({ schema, field, disabled, className, placeholder, hi
             className={cn(
               hidePreview
                 ? "dy-flex-1 dy-justify-start dy-gap-1.5 dy-h-7 dy-rounded-md dy-border-border/50 dy-bg-background dy-px-2 dy-text-xs dy-font-normal hover:dy-bg-accent/40 dy-transition-colors"
-                : "dy-flex-1 dy-justify-start dy-gap-3 dy-h-12 dy-rounded-lg dy-border-border/40 dy-bg-background/50 dy-font-normal hover:dy-shadow-md dy-transition-all",
+                : "dy-flex-1 dy-justify-start dy-gap-3 dy-h-[var(--dy-control-height)] dy-rounded-lg dy-border-field dy-bg-field-surface dy-font-normal hover:dy-shadow-md dy-transition-all",
               className
             )}
           >
@@ -159,7 +159,7 @@ export function IconPicker({ schema, field, disabled, className, placeholder, hi
       </Popover>
 
       {!hidePreview && SelectedIcon && (
-        <div className="dy-flex dy-items-center dy-justify-center dy-h-12 dy-w-12 dy-rounded-lg dy-border dy-border-border/40 dy-bg-background/50 dy-shrink-0">
+        <div className="dy-flex dy-items-center dy-justify-center dy-h-[var(--dy-control-height)] dy-w-[var(--dy-control-height)] dy-rounded-lg dy-border dy-border-field dy-bg-field-surface dy-shrink-0">
           {React.createElement(SelectedIcon, { className: "dy-h-6 dy-w-6 dy-text-foreground/70" })}
         </div>
       )}

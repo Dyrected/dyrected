@@ -25,6 +25,7 @@ describe("useAdminFeatures", () => {
       systemInfo: true,
       docsUrl: DEFAULT_DOCS_URL,
       setupPageVisible: true,
+      canFixSetup: true,
     })
   })
 
@@ -33,6 +34,13 @@ describe("useAdminFeatures", () => {
     expect(features.systemInfo).toBe(false)
     expect(features.setupPrompt).toBe(true)
     expect(features.setupPageVisible).toBe(true)
+  })
+
+  it("lets only administrators fix setup, unless the project has no roles to tell people apart", () => {
+    const collections = [{ slug: "users", auth: true, fields: [{ name: "roles", type: "multiSelect" }] }]
+    useDyrectedMock.mockReturnValue({ user: editorUser, schemas: { collections, globals: [] } })
+    expect(renderHook(() => useAdminFeatures()).result.current.canFixSetup).toBe(false)
+    expect(setup({}, editorUser).canFixSetup).toBe(true)
   })
 
   it("hides system info when the host turns it off", () => {

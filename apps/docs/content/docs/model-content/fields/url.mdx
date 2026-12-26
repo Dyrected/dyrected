@@ -21,6 +21,30 @@ defineUrlField({ name: 'website', label: 'Website', admin: { format: 'link' } })
 
 Links open in a new tab by default; pass `{ type: 'link', newTab: false }` to open in the same tab instead. This changes only how the value displays, not what's stored.
 
+## Let editors choose how a link opens
+
+Under every link, editors get two checkboxes: **Open in a new tab** and **Don't let search engines follow it**. They are saved on the value as `newTab` and `noFollow`, and are left out when unticked.
+
+Dyrected stores the choice, and your site applies it. Build `target` and `rel` from the two flags:
+
+```tsx title="components/cta-link.tsx"
+import type { UrlLinkValue } from '@dyrected/core'
+
+export function CtaLink({ link }: { link: UrlLinkValue }) {
+  const rel = [link.newTab && 'noopener', link.noFollow && 'nofollow'].filter(Boolean).join(' ')
+
+  return (
+    <a href={link.url} target={link.newTab ? '_blank' : undefined} rel={rel || undefined}>
+      {link.label || link.url}
+    </a>
+  )
+}
+```
+
+A link with neither box ticked renders as an ordinary link in the same tab.
+
+This is separate from `admin.format`, which only changes how a link looks inside the admin.
+
 ## Generated reference
 
 The contract below is generated from the public `@dyrected/core` exports by `@dyrected/knowledge`, so it stays in sync with the package. See [Fields](/docs/model-content/fields/overview) for the shared field options every type accepts.
@@ -82,6 +106,16 @@ export interface UrlLinkValue {
   value?: string;
   /** Optional display label shown for the link. */
   label?: string;
+  /**
+   * The editor asked for the link to open in a new tab. Render it with
+   * `target="_blank"` and `rel="noopener"`.
+   */
+  newTab?: boolean;
+  /**
+   * The editor asked search engines not to follow the link, for example a paid
+   * or untrusted one. Add `nofollow` to the link's `rel`.
+   */
+  noFollow?: boolean;
 }
 ```
 
@@ -92,4 +126,6 @@ export interface UrlLinkValue {
 | <code>relationTo</code> (optional) | For internal links, the collection slug of the referenced document. |
 | <code>value</code> (optional) | For internal links, the ID of the referenced document. |
 | <code>label</code> (optional) | Optional display label shown for the link. |
+| <code>newTab</code> (optional) | The editor asked for the link to open in a new tab. Render it with &#96;target="_blank"&#96; and &#96;rel="noopener"&#96;. |
+| <code>noFollow</code> (optional) | The editor asked search engines not to follow the link, for example a paid or untrusted one. Add &#96;nofollow&#96; to the link's &#96;rel&#96;. |
 {/* GENERATED:REFERENCE-FIELD-URL:END */}

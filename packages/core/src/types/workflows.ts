@@ -19,6 +19,14 @@ export interface WorkflowState {
   published?: boolean;
   /** Optional visual tone used by the Admin UI. */
   color?: "neutral" | "warning" | "success" | "danger" | "info";
+  /**
+   * The content cannot be changed while the entry is in this state, so what gets
+   * approved is what was sent. Move it to another state to edit it again. Trusted
+   * server code (`overrideAccess`) is not held back.
+   *
+   * @example { name: "review", label: "Waiting for approval", locked: true }
+   */
+  locked?: boolean;
 }
 
 export interface WorkflowTransition {
@@ -39,6 +47,14 @@ export interface WorkflowTransition {
   requiredCapabilities?: string[];
   /** Require a non-empty comment when performing the transition. */
   requireComment?: boolean;
+  /**
+   * The person running this step must not be someone who wrote the entry since it
+   * was last published, or who moved it into its current state. Use it on an
+   * approval step so nobody approves their own work.
+   *
+   * @example { name: "approve", label: "Approve", from: "review", to: "published", requireAnotherUser: true }
+   */
+  requireAnotherUser?: boolean;
   /** Remove the public snapshot after this transition commits. */
   unpublish?: boolean;
   /**
@@ -114,6 +130,10 @@ export interface WorkflowMetadata {
   state: string;
   /** Revision counter, incremented on every committed transition. */
   revision: number;
+  /** IDs of the people who created or changed the content since it was last published. */
+  contributors?: string[];
+  /** ID of the person who performed the latest transition. */
+  movedBy?: string;
   /** Revision number currently exposed as the public snapshot, once published. */
   publishedRevision?: number;
   /** ISO timestamp of the most recent publish. */

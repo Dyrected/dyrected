@@ -123,7 +123,7 @@ export function SelectField({ schema, field, disabled, collection, siblingValues
           aria-expanded={open}
           disabled={disabled || (isDynamic && isLoading)}
           className={cn(
-            "dy-h-12 dy-w-full dy-justify-between dy-rounded-lg dy-border-border/40 dy-bg-background/50 dy-px-4 dy-font-normal dy-shadow-sm dy-transition-all hover:dy-shadow-md",
+            "dy-h-[var(--dy-control-height)] dy-w-full dy-justify-between dy-rounded-lg dy-border-field dy-bg-field-surface dy-px-3 dy-font-normal dy-shadow-sm dy-transition-all hover:dy-shadow-md",
             !selectedOption && "dy-text-muted-foreground"
           )}
         >

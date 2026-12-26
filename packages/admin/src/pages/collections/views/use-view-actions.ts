@@ -54,9 +54,14 @@ function useActionRunner(options: {
     async (action: PendingAction, input?: Record<string, unknown>): Promise<boolean> => {
       setRunningKey(keyOf(action.actionName, action.ids));
       try {
-        await runRequest(action, input);
-        const scope = action.ids.length > 1 ? `${action.ids.length} items` : undefined;
-        toast.success(`${action.label} completed${scope ? ` — ${scope}` : ""}`);
+        const result = (await runRequest(action, input)) as { updated?: number; failed?: number } | undefined;
+        if (action.ids.length > 1 && result?.failed) {
+          // A bulk run skips records the action does not apply to.
+          toast.warning(`${action.label}: ${result.updated ?? 0} updated, ${result.failed} skipped`);
+        } else {
+          const scope = action.ids.length > 1 ? `${action.ids.length} items` : undefined;
+          toast.success(`${action.label} completed${scope ? `: ${scope}` : ""}`);
+        }
         await onSuccess?.(action);
         return true;
       } catch (error: any) {

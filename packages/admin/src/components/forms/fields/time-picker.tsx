@@ -20,7 +20,7 @@ export function TimePicker({ id, value, onChange, label, disabled }: TimePickerP
   }
 
   return (
-    <div className="dy-flex dy-flex-col dy-gap-2">
+    <div className="dy-flex dy-flex-col dy-gap-2 sm:dy-max-w-xs">
       {label && (
         <span className="dy-text-sm dy-font-medium dy-leading-none dy-peer-disabled:dy-cursor-not-allowed dy-peer-disabled:dy-opacity-70">
           {label}
@@ -34,7 +34,7 @@ export function TimePicker({ id, value, onChange, label, disabled }: TimePickerP
           value={value || ""}
           onChange={handleChange}
           disabled={disabled}
-          className="dy-h-11 dy-pl-9 dy-bg-background hover:dy-bg-muted/50 dy-border-border/60 dy-shadow-sm dy-transition-all hover:dy-shadow-md dy-text-sm"
+          className="dy-h-[var(--dy-control-height)] dy-pl-9 dy-bg-field-surface hover:dy-bg-muted/50 dy-border-field dy-shadow-sm dy-transition-all hover:dy-shadow-md dy-text-sm"
         />
       </div>
     </div>

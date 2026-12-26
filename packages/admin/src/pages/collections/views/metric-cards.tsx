@@ -863,7 +863,14 @@ export function MetricCards({
   const count = isLoading ? Math.max(metrics.length, 3) : metrics.length
 
   return (
-    <div className={cn("dy-grid dy-gap-3", getGridCols(count), className)}>
+    <div
+      className={cn(
+        // Phones get one row that scrolls sideways, so the records stay near the top.
+        "dy-flex dy-gap-3 dy-overflow-x-auto sm:dy-grid sm:dy-overflow-visible [&>*]:dy-w-[72%] [&>*]:dy-shrink-0 sm:[&>*]:dy-w-auto",
+        getGridCols(count),
+        className,
+      )}
+    >
       {isLoading
         ? Array.from({ length: count }, (_, i) => {
           const isLastOdd = count % 2 === 1 && i === count - 1

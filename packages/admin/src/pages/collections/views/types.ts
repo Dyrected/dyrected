@@ -63,6 +63,8 @@ export interface SerializedAction {
    * Defaults to `"row"`.
    */
   type?: "row" | "bulk" | "header"
+  /** JEXL expression; the action is offered only for records that match it. */
+  condition?: string
   /** Optional confirmation prompt or description shown before executing the action. */
   confirm?: string
   /**

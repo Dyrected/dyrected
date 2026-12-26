@@ -277,6 +277,34 @@ Available classes: `ValidationError` (400) for input the editor can fix, `Forbid
 
 The server answers with your status and message. The SDK surfaces that message on the thrown error, and the admin shows "\<Action label\> failed" with your message underneath, so editors see guidance instead of a generic failure. Bulk runs evaluate each document separately, so a failure on one row is reported against that row without hiding the rest.
 
+## Show an action only when it applies
+
+Say an order is already baking. A **Start baking** button on it only invites a mistake. Add a `condition` so the action appears on the records it makes sense for:
+
+```ts
+import { defineAction } from "@dyrected/core";
+
+export const startBakingAction = defineAction({
+  name: "startBaking",
+  label: "Start baking",
+  type: "row",
+  condition: "status == 'new'",
+  mutation: { status: "baking" },
+});
+```
+
+Now new orders show the button and the others don't.
+
+The condition is a JEXL expression, like the string form of a field's `admin.condition`. You can read the record's fields by name (also as `doc` or `data`) and the signed-in `user`.
+
+The server checks it again before running the action, so calling the API directly doesn't get around it:
+
+- **One record:** the request fails with status `409`.
+- **Several records:** matching records are updated, the rest are skipped, and the admin says how many of each.
+- **Header actions:** there is no record, so only `user` is available.
+
+An expression that can't be evaluated counts as false. If a button has vanished everywhere, check the condition for a typo.
+
 ## Configuration options
 
 | Option        | Type                              | Description                                                                                                                              |
@@ -289,6 +317,7 @@ The server answers with your status and message. The SDK surfaces that message o
 | `confirm`     | `string`                          | Prompt text that triggers a confirmation modal before execution.                                                                         |
 | `fields`      | `Field[]`                         | Input fields rendered in a modal before the action runs. For row actions, fields automatically prefill from the targeted document.       |
 | `mutation`    | `Record<string, unknown>`         | Declarative mutation object with expressions (`"now()"`, `"input.fieldName"`, `"doc.fieldName"`).                                        |
+| `condition`   | `string`                          | JEXL expression deciding which records the action applies to. Checked in the admin and on the server.                                    |
 | `access`      | `AccessConfig`                    | Permissions controlling who can see or run the action.                                                                                   |
 | `handler`     | `(ctx) => Promise<Partial<Doc>>`  | Custom async TypeScript handler for server-side workflows and third-party API integration.                                               |
 

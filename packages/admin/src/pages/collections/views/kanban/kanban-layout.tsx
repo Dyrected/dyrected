@@ -375,7 +375,6 @@ export function KanbanLayout({
         data={docs}
       >
       <ViewOptionsPanel
-        label="Fields"
         managedIds={allFieldIds}
         labelById={labelByIdFrom(allFieldIds, fieldsByName)}
         hiddenIds={fieldPreferences.preferences.hidden}

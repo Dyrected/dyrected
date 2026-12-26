@@ -266,7 +266,7 @@ function SortableBlockItem({
             type="button"
             variant="ghost"
             size="icon"
-            className="dy-h-7 dy-w-7 dy-text-muted-foreground/50 hover:dy-text-primary hover:dy-bg-primary/10 dy-opacity-0 group-hover:dy-opacity-100 focus-visible:dy-opacity-100 dy-transition-opacity"
+            className="dy-h-7 dy-w-7 dy-text-muted-foreground/50 hover:dy-text-primary hover:dy-bg-primary/10 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-visible:dy-opacity-100 dy-transition-opacity"
             onClick={(e) => { e.stopPropagation(); onDuplicate(); }}
             title="Duplicate block"
           >
@@ -276,7 +276,7 @@ function SortableBlockItem({
             type="button"
             variant="ghost"
             size="icon"
-            className="dy-h-7 dy-w-7 dy-text-muted-foreground/50 hover:dy-text-destructive hover:dy-bg-destructive/10 dy-opacity-0 group-hover:dy-opacity-100 focus-visible:dy-opacity-100 dy-transition-opacity"
+            className="dy-h-7 dy-w-7 dy-text-muted-foreground/50 hover:dy-text-destructive hover:dy-bg-destructive/10 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-visible:dy-opacity-100 dy-transition-opacity"
             onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(true); }}
             title="Delete block"
           >

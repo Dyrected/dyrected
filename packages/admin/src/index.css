@@ -4,6 +4,19 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * One height for every form control. Compact with a mouse; a comfortable target on touch.
+ */
+:root {
+  --dy-control-height: 2.75rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root {
+    --dy-control-height: 2.25rem;
+  }
+}
+
 @layer base {
   /*
    * Everything below that styles bare elements (the Preflight clone, heading,
@@ -232,6 +245,22 @@
     --sidebar-accent-foreground: 266 82% 88%;
     --sidebar-border: 256 20% 21%;
     --sidebar-ring: 259 100% 70%;
+  }
+
+  /*
+   * Form surfaces: white fields, set off from a faintly tinted page by a soft border. All three are
+   * mixed from the theme's colours, so a project's branding carries through.
+   */
+  .dy-admin-ui {
+    --page-tint: color-mix(in srgb, hsl(var(--primary)) 4%, hsl(var(--background)));
+    --field-bg: hsl(var(--card));
+    --field-border: color-mix(in srgb, color-mix(in srgb, hsl(var(--primary)) 50%, hsl(var(--foreground))) 20%, hsl(var(--card)));
+  }
+
+  .dy-admin-ui[data-theme="dark"] {
+    /* Fields are already lighter than the page here; a tint would wash that out. */
+    --page-tint: hsl(var(--background));
+    --field-border: color-mix(in srgb, color-mix(in srgb, hsl(var(--primary)) 40%, hsl(var(--foreground))) 26%, hsl(var(--card)));
   }
 
   .dy-admin-ui {

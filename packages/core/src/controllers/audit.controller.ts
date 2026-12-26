@@ -8,6 +8,7 @@ import { mergeWhereConstraint, toHookRequestContext } from "../utils/access-cont
 import { CollectionService } from "../services/collection.service.js";
 import { mergeDynamicConfig } from "../utils/block-references.js";
 import { resolveAuthorizedSiteId } from "../utils/tenant.js";
+import { withActorNames } from "../utils/actor-names.js";
 
 type AuditQuery = {
   limit: number;
@@ -126,7 +127,7 @@ export class AuditController {
       sort: query.sort,
     });
 
-    return c.json(result);
+    return c.json({ ...result, docs: await withActorNames(config, result.docs, "user", "userName") });
   }
 
   async findAll(c: Context<DyrectedContext>) {
@@ -163,6 +164,6 @@ export class AuditController {
       sort: query.sort,
     });
 
-    return c.json(result);
+    return c.json({ ...result, docs: await withActorNames(config, result.docs, "user", "userName") });
   }
 }

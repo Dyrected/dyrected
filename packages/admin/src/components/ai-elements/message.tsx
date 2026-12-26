@@ -181,7 +181,7 @@ export const MessageActions = React.forwardRef<HTMLDivElement, MessageActionsPro
     <div
       ref={ref}
       className={cn(
-        'dy-flex dy-items-center dy-gap-1 dy-pt-1.5 dy-transition-opacity dy-opacity-80 md:dy-opacity-0 md:group-hover/msg:dy-opacity-100',
+        'dy-flex dy-items-center dy-gap-1 dy-pt-1.5 dy-transition-opacity dy-opacity-80 can-hover:dy-opacity-0 can-hover:group-hover/msg:dy-opacity-100 focus-within:dy-opacity-100',
         className
       )}
       {...props}

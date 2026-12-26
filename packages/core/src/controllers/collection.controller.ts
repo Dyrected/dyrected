@@ -31,6 +31,7 @@ import {
   toHookRequestContext,
 } from "../utils/access-control.js";
 import { resolveActionMutation } from "../utils/action-mutation.js";
+import { matchesActionCondition } from "../utils/action-condition.js";
 import { generateDocumentId } from "../utils/id.js";
 import { TRASH_COLLECTION, getTrashEntryId, resolveDocumentTitle, resolveTrashConfig } from "../trash.js";
 import {
@@ -619,6 +620,10 @@ export class CollectionController {
       }
     }
 
+    if (isHeaderAction && !requestedIds.length && !matchesActionCondition(action.condition, null, user)) {
+      return c.json({ error: true, message: `"${action.label}" is not available right now.` }, 409);
+    }
+
     if (isHeaderAction && !requestedIds.length) {
       if (typeof action.handler === "function" || isFunctionRef(action.handler)) {
         try {
@@ -657,6 +662,21 @@ export class CollectionController {
       const targetDoc = await db.findOne({ collection: this.collection.slug, id });
       if (!targetDoc) {
         results.push({ id, ok: false, status: 404, error: "Not Found" });
+        continue;
+      }
+      // The button was shown or hidden from the record as the admin lists it, so the condition reads the same shape.
+      let shown = targetDoc as Record<string, unknown>;
+      if (action.condition) {
+        try {
+          shown = await this.service.findOne({ id, depth: 1 }, this.requestScope(c));
+        } catch (error) {
+          if (!(error instanceof ServiceError)) throw error;
+          results.push({ id, ok: false, status: error.statusCode, error: "Not Found" });
+          continue;
+        }
+      }
+      if (!matchesActionCondition(action.condition, shown, user)) {
+        results.push({ id, ok: false, status: 409, error: `"${action.label}" is not available for this record.` });
         continue;
       }
 
@@ -740,6 +760,14 @@ export class CollectionController {
       const status = typeof (error as { statusCode?: unknown }).statusCode === "number" ? (error as { statusCode: number }).statusCode : 500;
       return c.json({ error: true, message: error instanceof Error ? error.message : String(error) }, status as 400);
     }
+  }
+
+  async publishedVersion(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+    const id = c.req.param("id");
+    if (!id) return c.json({ message: "Missing ID" }, 400);
+    return this.respond(c, () => this.service.publishedVersion({ id }, this.requestScope(c)));
   }
 
   async workflowHistory(c: Context<DyrectedContext>) {

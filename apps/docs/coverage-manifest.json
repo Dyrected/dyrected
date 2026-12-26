@@ -12,7 +12,8 @@
       "materializeWorkflowDocument",
       "transitionWorkflow",
       "saveWorkflowDraft",
-      "createWorkflowDocument"
+      "createWorkflowDocument",
+      "workflowLockMessage"
     ],
     "lifecycleEvents": [
       "dispatchLifecycleEvent",

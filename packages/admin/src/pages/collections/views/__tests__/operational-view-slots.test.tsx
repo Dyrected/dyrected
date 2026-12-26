@@ -78,9 +78,10 @@ vi.mock("../delete-entries-dialog", () => ({
 }))
 
 vi.mock("../view-io-actions", () => ({
-  ExportMenu: () => null,
   ImportCsvDialog: () => null,
-  MobileHeaderMenu: () => null,
+  HeaderMenu: ({ items }: { items: Array<{ key: string; label: string; onSelect: () => void }> }) => (
+    <>{items.map((item) => <button key={item.key} onClick={item.onSelect}>{item.label}</button>)}</>
+  ),
   createExportHandlers: () => ({ exportAll: vi.fn(), exportFiltered: vi.fn() }),
 }))
 
@@ -257,7 +258,7 @@ describe("OperationalViewPage component slots", () => {
       </QueryClientProvider>,
     )
 
-    const refreshBtn = screen.getByTitle("Refresh view data")
+    const refreshBtn = screen.getByRole("button", { name: "Refresh data" })
     expect(refreshBtn).toBeDefined()
     expect(refreshBtn.textContent).toContain("Refresh")
 

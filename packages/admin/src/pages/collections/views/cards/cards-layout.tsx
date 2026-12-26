@@ -227,7 +227,6 @@ export function CardsLayout({
         }}
       >
         <ViewOptionsPanel
-          label="Fields"
           managedIds={allFieldIds}
           labelById={labelByIdFrom(allFieldIds, fieldsByName)}
           hiddenIds={fieldPreferences.preferences.hidden}

@@ -1,17 +1,8 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Link } from "react-router-dom"
-import { Loader2, MoreHorizontal, ExternalLink } from "lucide-react"
+import { ExternalLink } from "lucide-react"
 
-import { Button } from "../../../components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../../../components/ui/dropdown-menu"
 import { RenderCell } from "../../../components/ui/render-cell"
-import { cn } from "../../../lib/utils"
-import type { SerializedAction } from "./types"
 import type { ViewColumnMeta } from "./types"
 
 /** Configuration for the auto-linked primary (title) column. */
@@ -21,11 +12,6 @@ export interface PrimaryColumnLink {
   hasDetail: boolean
   /** Resolves the external preview URL for a document, when configured. */
   resolvePreview?: (doc: Record<string, any>) => string | null
-  /** Resolved row actions rendered as compact links under the title. */
-  actions?: SerializedAction[]
-  onRunAction?: (action: SerializedAction, ids: string[], targetContext?: { doc?: Record<string, any>; docs?: Record<string, any>[] }) => void
-  /** Returns true while this action × selection is executing. */
-  isRunning?: (action: SerializedAction, ids: string[]) => boolean
 }
 
 interface BuildViewColumnsOptions {
@@ -129,7 +115,7 @@ function resolvePrimaryField(fieldNames: string[], schema: any): string | undefi
   return configured && fieldNames.includes(configured) ? configured : fieldNames[0]
 }
 
-/** Title link into the admin, plus the v1-style action link row beneath it. */
+/** Title link into the admin, with the live preview link when there is one. */
 function renderPrimaryCell(
   doc: Record<string, any>,
   rendered: React.ReactNode,
@@ -140,7 +126,6 @@ function renderPrimaryCell(
     ? `/collections/${link.slug}/${id}`
     : `/collections/${link.slug}/${id}/edit`
   const previewUrl = link.resolvePreview?.(doc) ?? null
-  const actions = link.actions ?? []
 
   return (
     <div className="dy-flex dy-min-w-[200px] dy-flex-col dy-gap-0.5">
@@ -165,114 +150,8 @@ function renderPrimaryCell(
           </a>
         )}
       </div>
-      {actions.length > 0 && link.onRunAction ? (
-        <PrimaryActionLinks
-          docId={id}
-          doc={doc}
-          actions={actions}
-          onRun={link.onRunAction}
-          isRunning={link.isRunning}
-        />
-      ) : null}
     </div>
   )
-}
-
-/** Inline limit for the primary-cell link row: View | Edit | Delete by default. */
-const PRIMARY_INLINE_ACTIONS = 3
-
-/**
- * Compact text-link actions under the row title — mirrors list-view-v1's
- * "View | Preview | Edit | Delete" pattern. First three render inline; the
- * rest (customs, Duplicate) collapse into a ⋯ menu.
- */
-function PrimaryActionLinks({
-  docId,
-  doc,
-  actions,
-  onRun,
-  isRunning,
-}: {
-  docId: string
-  doc?: Record<string, any>
-  actions: SerializedAction[]
-  onRun: (action: SerializedAction, ids: string[], targetContext?: { doc?: Record<string, any>; docs?: Record<string, any>[] }) => void
-  isRunning?: (action: SerializedAction, ids: string[]) => boolean
-}) {
-  const inline = actions.slice(0, PRIMARY_INLINE_ACTIONS)
-  const overflow = actions.slice(PRIMARY_INLINE_ACTIONS)
-
-  return (
-    <div className="dy-flex dy-items-center dy-gap-1 dy-leading-none">
-      {inline.map((action, index) => {
-        const running = isRunning?.(action, [docId]) ?? false
-        return (
-          <span key={`${action.name}:${index}`} className="dy-flex dy-items-center dy-gap-1">
-            {index > 0 && <span className="dy-text-muted-foreground/40 dy-text-xs">|</span>}
-            <button
-              type="button"
-              disabled={running}
-              aria-busy={running || undefined}
-              className={cn(
-                cnLinkClasses(action.destructive),
-                running && "dy-pointer-events-none",
-              )}
-              onClick={(event) => {
-                event.stopPropagation()
-                onRun(action, [docId], doc ? { doc, docs: [doc] } : undefined)
-              }}
-            >
-              {running ? (
-                <span className="dy-inline-flex dy-items-center dy-gap-1">
-                  <Loader2 className="dy-h-3 dy-w-3 dy-animate-spin" />
-                  {action.label}…
-                </span>
-              ) : (
-                action.label
-              )}
-            </button>
-          </span>
-        )
-      })}
-      {overflow.length > 0 ? (
-        <span className="dy-flex dy-items-center dy-gap-1">
-          {inline.length > 0 && <span className="dy-text-muted-foreground/40 dy-text-xs">|</span>}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="dy-h-5 dy-w-5 dy-text-muted-foreground hover:dy-text-foreground"
-                aria-label="More actions"
-                title={overflow.map((action) => action.label).join(", ")}
-              >
-                <MoreHorizontal className="dy-h-3.5 dy-w-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="dy-min-w-36">
-              {overflow.map((action) => (
-                <DropdownMenuItem
-                  key={action.name}
-                  onClick={() => onRun(action, [docId], doc ? { doc, docs: [doc] } : undefined)}
-                  className={action.destructive ? "dy-text-destructive focus:dy-text-destructive" : undefined}
-                >
-                  {action.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </span>
-      ) : null}
-    </div>
-  )
-}
-
-function cnLinkClasses(destructive?: boolean): string {
-  const base =
-    "dy-cursor-pointer dy-text-xs dy-underline-offset-2 hover:dy-underline dy-transition-colors dy-duration-150"
-  return destructive
-    ? `${base} dy-text-muted-foreground hover:dy-text-destructive`
-    : `${base} dy-text-muted-foreground hover:dy-text-foreground`
 }
 
 /** Multi-select facet matching supporting raw arrays or { operator, value } with negation. */

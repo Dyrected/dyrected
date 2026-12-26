@@ -43,7 +43,7 @@ const DialogContent = React.forwardRef<
         <DialogPrimitive.Content
           ref={ref}
           className={cn(
-            "dy-fixed dy-z-50 dy-grid dy-w-full dy-gap-4 dy-border dy-bg-background dy-p-6 dy-shadow-2xl dy-duration-200",
+            "dy-fixed dy-z-50 dy-grid dy-grid-cols-[minmax(0,1fr)] dy-w-full dy-gap-4 dy-border dy-bg-background dy-p-6 dy-shadow-2xl dy-duration-200",
             // Mobile: bottom sheet style, pinned to bottom, rounded top
             "max-sm:dy-bottom-0 max-sm:dy-left-0 max-sm:dy-right-0 max-sm:dy-top-auto max-sm:dy-max-h-[92dvh] max-sm:dy-max-w-none max-sm:dy-rounded-t-2xl max-sm:dy-rounded-b-none max-sm:dy-border-b-0 max-sm:dy-translate-x-0 max-sm:dy-translate-y-0",
             "max-sm:data-[state=open]:dy-slide-in-from-bottom max-sm:data-[state=closed]:dy-slide-out-to-bottom",

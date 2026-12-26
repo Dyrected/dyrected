@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/select"
+import { HeaderMenu } from "../collections/views/view-io-actions"
 import { TrashViewTable } from "./trash-view-table"
 import { TrashPreviewSheet } from "./trash-preview-sheet"
 import { RestoreConflictDialog } from "./restore-conflict-dialog"
@@ -250,17 +251,17 @@ export function GlobalTrashPage() {
         description="Cross-collection view of all soft-deleted documents. Items can be restored or kept indefinitely."
       >
         <div className="dy-flex dy-items-center dy-gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            className="dy-h-8 dy-gap-1.5 dy-text-xs"
-            title="Refresh"
-          >
-            <RefreshCw className={isFetching ? "dy-h-3.5 dy-w-3.5 dy-animate-spin" : "dy-h-3.5 dy-w-3.5"} />
-            <span className="dy-hidden sm:dy-inline">Refresh</span>
-          </Button>
+          <HeaderMenu
+            items={[
+              {
+                key: "refresh",
+                label: isFetching ? "Refreshing data…" : "Refresh data",
+                icon: RefreshCw,
+                disabled: isFetching,
+                onSelect: () => void refetch(),
+              },
+            ]}
+          />
 
           {total > 0 && (
             <Button

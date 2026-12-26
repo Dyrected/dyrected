@@ -70,3 +70,12 @@ describe("AdminShell sidebar style", () => {
     expect(css).toContain("--dy-density: 0.85;")
   })
 })
+
+describe("AdminShell phone top bar", () => {
+  it("holds the page title and the menu button", () => {
+    const { container } = renderShell()
+    const bar = container.querySelector("main > header")
+    expect(bar?.textContent).toContain("Dashboard")
+    expect(bar?.querySelector('button[aria-label="Open menu"]')).toBeTruthy()
+  })
+})

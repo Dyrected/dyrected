@@ -536,7 +536,7 @@ export function MediaLibraryDialog({
                                 </div>
                               </div>
                             )}
-                            <div className="dy-absolute dy-inset-x-0 dy-bottom-0 dy-z-20 dy-p-2 dy-bg-gradient-to-t dy-from-black/80 dy-via-black/40 dy-to-transparent dy-opacity-100 dy-transition-opacity sm:dy-opacity-0 sm:dy-group-hover:dy-opacity-100">
+                            <div className="dy-absolute dy-inset-x-0 dy-bottom-0 dy-z-20 dy-p-2 dy-bg-gradient-to-t dy-from-black/80 dy-via-black/40 dy-to-transparent dy-opacity-100 dy-transition-opacity can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100">
                               <p className="dy-text-[9px] dy-text-white dy-truncate dy-font-bold dy-uppercase dy-tracking-wider">{getDisplayFilename(String(item.filename ?? ""))}</p>
                             </div>
                           </button>

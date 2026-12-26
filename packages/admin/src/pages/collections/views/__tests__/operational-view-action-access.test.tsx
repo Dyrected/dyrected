@@ -78,9 +78,8 @@ vi.mock("../delete-entries-dialog", () => ({
 }))
 
 vi.mock("../view-io-actions", () => ({
-  ExportMenu: () => null,
   ImportCsvDialog: () => null,
-  MobileHeaderMenu: () => null,
+  HeaderMenu: () => null,
   createExportHandlers: () => ({ exportAll: vi.fn(), exportFiltered: vi.fn() }),
 }))
 

@@ -216,13 +216,13 @@ export class SqliteAdapter implements DatabaseAdapter {
           promotedOverlay[col] = r[col];
         }
       }
-      return {
+      return this.withBooleans(args.collection, {
         id: r.id,
         ...parsedData,
         ...promotedOverlay,
         createdAt: r.created_at,
         updatedAt: r.updated_at,
-      };
+      });
     });
 
     const totalPages = Math.ceil(count / limit);
@@ -260,13 +260,13 @@ export class SqliteAdapter implements DatabaseAdapter {
       }
     }
 
-    return { 
-      id: row.id, 
+    return this.withBooleans(params.collection, {
+      id: row.id,
       ...parsedData,
       ...promotedOverlay,
       createdAt: row.created_at,
       updatedAt: row.updated_at
-    };
+    });
   }
 
   async create(params: { collection: string; data: any }) {
@@ -389,7 +389,8 @@ export class SqliteAdapter implements DatabaseAdapter {
           setClauses.push(`${escapedCol} = ?`);
           setParams.push(val);
           jsonPaths.push(`'$.${key}', ${escapedCol}`);
-        } else if (typeof val === 'object' && val !== null) {
+        } else if (typeof val === 'boolean' || (typeof val === 'object' && val !== null)) {
+          // Bound directly, a boolean would be stored as 1 or 0.
           jsonPaths.push(`'$.${key}', json(?)`);
           jsonParams.push(JSON.stringify(val));
         } else {
@@ -440,6 +441,19 @@ export class SqliteAdapter implements DatabaseAdapter {
   }
 
   /** Applies {@link coerceTypedWhere} using the collection's declared field types. */
+  /**
+   * SQLite has no boolean type: a promoted column, or a row written by an earlier version, holds 1
+   * or 0 for a boolean field. Give the field back its own type.
+   */
+  private withBooleans<T extends Record<string, any>>(collection: string, doc: T): T {
+    for (const field of this.collectionConfigs.get(collection)?.fields ?? []) {
+      if (field.type !== 'boolean' || !field.name) continue;
+      const value = doc[field.name];
+      if (value === 0 || value === 1) (doc as Record<string, any>)[field.name] = value === 1;
+    }
+    return doc;
+  }
+
   private coerceWhereValues(collection: string, where: any): any {
     return coerceTypedWhere(where, this.collectionConfigs.get(collection)?.fields);
   }

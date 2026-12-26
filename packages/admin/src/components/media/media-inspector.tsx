@@ -215,7 +215,7 @@ function MediaInspectorForm({
               size="sm"
               disabled={isReplacing}
               onClick={() => fileInputRef.current?.click()}
-              className="dy-absolute dy-bottom-2 dy-right-2 dy-h-7 dy-px-2 dy-text-[11px] dy-bg-background/90 dy-backdrop-blur dy-shadow-md hover:dy-bg-background dy-opacity-90 sm:dy-opacity-0 sm:dy-group-hover:dy-opacity-100 dy-transition-all"
+              className="dy-absolute dy-bottom-2 dy-right-2 dy-h-7 dy-px-2 dy-text-[11px] dy-bg-background/90 dy-backdrop-blur dy-shadow-md hover:dy-bg-background dy-opacity-90 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-visible:dy-opacity-100 dy-transition-all"
             >
               <RefreshCw className={cn("dy-h-3 dy-w-3 dy-mr-1.5", isReplacing && "dy-animate-spin")} />
               {isReplacing ? "Replacing..." : "Replace File"}

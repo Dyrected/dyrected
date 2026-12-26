@@ -39,7 +39,9 @@ import {
   publishedStateName,
   saveWorkflowDraft,
   transitionWorkflow,
+  workflowLockMessage,
 } from "../workflows.js";
+import { withoutDriverResult } from "../utils/driver-result.js";
 import { AuditService } from "./audit.service.js";
 import { DefaultsService } from "./defaults.service.js";
 import { PopulationService } from "./population.service.js";
@@ -50,6 +52,8 @@ import { InterpolationService } from "./interpolation.service.js";
 import { generateUniqueUploadFilename, validateUpload } from "../utils/upload-validation.js";
 import { resolveProjectId } from "../utils/tenant.js";
 import { readImageDimensions } from "../utils/image-dimensions.js";
+import { withActorNames } from "../utils/actor-names.js";
+import { publishedFileOf, withoutPublishingData } from "../utils/publishing-data.js";
 
 const MEDIA_FOLDERS = "_media_folders";
 const folderSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -283,7 +287,7 @@ export class CollectionService {
     const db = this.requireDb(config);
     const readonlyDb = createReadonlyDb(db);
 
-    let data = this.prepareNew(input, user);
+    let data = this.prepareNew(withoutPublishingData(input), user);
 
     // Stamp (or reject) the owning tenant before access rules run, so a rule
     // like `data.tenantId === user.tenantId` sees the final value.
@@ -369,6 +373,7 @@ export class CollectionService {
     const existing = await db.findOne({ collection: this.collection.slug, id: args.id });
     if (!existing) throw new ServiceError(404, { message: "Asset not found" });
     await this.assertAccess("update", scope, { id: args.id, doc: existing });
+    this.assertUnlocked(existing, scope);
 
     const stored = await this.storeFile(args.file, scope, existing.focalPoint as { x: number; y: number } | undefined);
     let doc: BaseDocument;
@@ -398,14 +403,32 @@ export class CollectionService {
       // The document must describe the file just stored, whatever a hook returned: the old files are removed next.
       data = { ...data, ...stored.data };
       assertImmutableFieldsUnchanged(this.collection.fields, data, existing);
-      doc = await this.persistInTransaction(db, this.buildBeforeCommit("update", scope, existing), (writer) =>
-        writer.update({ collection: this.collection.slug, id: args.id, data }),
-      );
+      const beforeCommit = this.buildBeforeCommit("update", scope, existing);
+      // A new file is an edit like any other: it makes a draft and counts whoever chose it as an author.
+      doc = this.collection.workflow
+        ? (
+            await saveWorkflowDraft({
+              config,
+              collection: this.collection,
+              id: args.id,
+              originalDoc: existing,
+              data: withoutPublishingData(data),
+              user: scope.user,
+              enforceLock: !scope.overrideAccess,
+              beforeCommit,
+            })
+          ).doc
+        : await this.persistInTransaction(db, beforeCommit, (writer) =>
+            writer.update({ collection: this.collection.slug, id: args.id, data }),
+          );
     } catch (error) {
       await this.removeStored(stored.filenames, stored.mimeType, config);
       throw error;
     }
-    if (existing.filename && existing.filename !== stored.data.filename) await this.deleteFiles(existing, config);
+    const stillLive = (doc.__published as Record<string, unknown> | undefined)?.filename === existing.filename;
+    if (existing.filename && existing.filename !== stored.data.filename && !stillLive) {
+      await this.deleteFiles(existing, config);
+    }
 
     this.audit("update", args.id, existing, doc, scope);
     await this.afterChange({ doc, previousDoc: existing, operation: "update" }, scope);
@@ -582,7 +605,7 @@ export class CollectionService {
     const { id } = args;
 
     // Passwords are only changed through the change-password flow.
-    let data = { ...args.data };
+    let data = withoutPublishingData(args.data);
     if (this.collection.auth) {
       delete data.password;
       delete data.oldPassword;
@@ -595,6 +618,7 @@ export class CollectionService {
 
     this.assertSameTenant(data, originalDoc, scope);
     await this.assertAccess("update", scope, { id, doc: originalDoc, data });
+    this.assertUnlocked(originalDoc, scope);
 
     data = normalizeMoneyFields(this.collection.fields, data);
 
@@ -630,6 +654,7 @@ export class CollectionService {
             originalDoc,
             data,
             user,
+            enforceLock: !scope.overrideAccess,
             beforeCommit,
           })
         ).doc
@@ -731,7 +756,7 @@ export class CollectionService {
       mode: "permanent",
     });
 
-    await this.deleteFiles(doc, config);
+    await this.deleteAllFiles(doc, config);
     await db.delete({ collection: this.collection.slug, id });
 
     this.audit("delete", id, doc, null, scope);
@@ -944,7 +969,7 @@ export class CollectionService {
     const { entry, snapshot } = await this.trashEntry(id, scope);
     await this.assertTrashAccess("delete", scope, entry, snapshot);
 
-    await this.deleteFiles(snapshot, config);
+    await this.deleteAllFiles(snapshot, config);
     await db.delete({ collection: TRASH_COLLECTION, id: entry.id });
     if (this.collection.audit) {
       AuditService.log(
@@ -989,7 +1014,7 @@ export class CollectionService {
           throw error;
         }
       }
-      await this.deleteFiles(snapshot, config);
+      await this.deleteAllFiles(snapshot, config);
       await runHooksWithConfig(
         config,
         hookSet("collection", this.collection, "afterDelete"),
@@ -1016,6 +1041,13 @@ export class CollectionService {
 
   // ─── Workflow and audit ───────────────────────────────────────────────────
 
+  /** Refuses a content change while the workflow state is locked. Trusted server code may still write. */
+  private assertUnlocked(doc: BaseDocument, scope: RequestScope) {
+    if (scope.overrideAccess || !this.collection.workflow) return;
+    const message = workflowLockMessage(doc, this.collection.workflow);
+    if (message) throw new ServiceError(409, { message });
+  }
+
   private requireWorkflow() {
     if (!this.collection.workflow) throw new ServiceError(404, { message: "Workflows are not enabled for this collection" });
     return this.collection.workflow;
@@ -1032,6 +1064,9 @@ export class CollectionService {
     const { config, user } = scope;
     this.requireDb(config);
     const workflow = this.requireWorkflow();
+    const before = this.collection.upload
+      ? await config.db!.findOne({ collection: this.collection.slug, id: args.id })
+      : null;
     const doc = await transitionWorkflow({
       config,
       collection: this.collection,
@@ -1043,15 +1078,56 @@ export class CollectionService {
       user,
       req: scope.req,
     });
+    // A file replaced while published stayed for the live copy. Remove it once nothing refers to it.
+    const replaced = before ? publishedFileOf(before) : undefined;
+    if (replaced && replaced.filename !== (doc.__published as Record<string, unknown> | undefined)?.filename) {
+      await this.deleteFiles(replaced, config);
+    }
     const visible = materializeWorkflowDocument(doc as any, workflow, user);
     return this.collection.auth && visible ? stripAuthSecrets(visible) : visible;
+  }
+
+  /**
+   * What visitors see now, or `null` when nothing is published. Read and field access apply
+   * as they do to the working copy.
+   */
+  async publishedVersion(args: { id: string }, scope: RequestScope): Promise<{ published: BaseDocument | null }> {
+    const { config, user } = scope;
+    const db = this.requireDb(config);
+    this.requireWorkflow();
+    const stored = await db.findOne({ collection: this.collection.slug, id: args.id });
+    const visible = stored ? this.materialize(stored, scope) : null;
+    if (!visible) throw new ServiceError(404, { message: "Document not found" });
+    if (!scope.overrideAccess) {
+      const access = await resolveCollectionAccess(config, this.collection.slug, "read", this.collection.access?.read, {
+        id: args.id,
+        user,
+        req: scope.req,
+        doc: visible,
+      });
+      if (!access.allowed) throw this.denied();
+    }
+    // With no user, the document materializes as the public sees it.
+    const live = materializeWorkflowDocument(stored as BaseDocument, this.collection.workflow!, undefined);
+    if (!live) return { published: null };
+    let presented: any = await this.presentStored(live, scope);
+    // Related records come expanded, as they do on the working copy this is compared with.
+    if (presented) {
+      presented = await this.population(scope).populate({
+        data: presented,
+        fields: this.collection.fields,
+        currentDepth: 0,
+        maxDepth: 1,
+      });
+    }
+    return { published: this.collection.auth && presented ? stripAuthSecrets(presented) : presented };
   }
 
   /** The recorded transitions of one document, newest first. Needs read access to the document. */
   async workflowHistory(args: { id: string; limit?: number }, scope: RequestScope): Promise<PaginatedResult> {
     const { config, user } = scope;
     const db = this.requireDb(config);
-    this.requireWorkflow();
+    const workflow = this.requireWorkflow();
     const doc = await db.findOne({ collection: this.collection.slug, id: args.id });
     if (!doc) throw new ServiceError(404, { message: "Not Found" });
     if (!scope.overrideAccess) {
@@ -1063,12 +1139,15 @@ export class CollectionService {
       });
       if (!access.allowed) throw this.denied();
     }
-    return db.find({
+    const history = await db.find({
       collection: WORKFLOW_HISTORY_COLLECTION,
       where: { collection: { equals: this.collection.slug }, documentId: { equals: args.id } },
       sort: "-createdAt",
       limit: Math.min(args.limit || 50, 100),
     });
+    // Staff names are for people who work on drafts, not for everyone who can read the entry.
+    if (!scope.overrideAccess && !canViewWorkflowDraft(workflow, user)) return history;
+    return { ...history, docs: await withActorNames(config, history.docs, "actorId", "actorName") };
   }
 
   /**
@@ -1104,13 +1183,14 @@ export class CollectionService {
     if (!this.collection.audit) throw new ServiceError(404, { message: "Audit is not enabled for this collection" });
     const { denied, where } = await this.auditScope(scope);
     if (denied) throw this.denied();
-    return db.find({
+    const log = await db.find({
       collection: "__audit",
       where: args.where ? mergeWhereConstraint(where, args.where) : where,
       limit: Math.min(args.limit || 50, 100),
       page: Math.max(args.page || 1, 1),
       sort: args.sort || "-timestamp",
     });
+    return { ...log, docs: await withActorNames(scope.config, log.docs, "user", "userName") };
   }
 
   /**
@@ -1331,14 +1411,14 @@ export class CollectionService {
     beforeCommit: ((tx: DatabaseAdapter, doc: BaseDocument) => Promise<void>) | undefined,
     write: (writer: DatabaseAdapter) => Promise<BaseDocument>,
   ): Promise<BaseDocument> {
-    if (!beforeCommit) return write(db);
+    if (!beforeCommit) return withoutDriverResult(await write(db));
     if (!db.transaction) {
       throw new Error(
         `Collection "${this.collection.slug}" defines beforeCommit hooks but the configured database adapter does not support transactions.`,
       );
     }
     return db.transaction(async (tx) => {
-      const doc = await write(tx);
+      const doc = withoutDriverResult(await write(tx));
       await beforeCommit(tx, doc);
       return doc;
     });
@@ -1397,6 +1477,13 @@ export class CollectionService {
       documentId,
       projectId: projectId ?? "default",
     }).catch((err) => console.error(`[dyrected/rag] Auto-delete chunks failed:`, err?.message || err));
+  }
+
+  /** Removes the files of a deleted entry, including any only its live copy still used. */
+  private async deleteAllFiles(doc: any, config: DyrectedConfig) {
+    await this.deleteFiles(doc, config);
+    const live = publishedFileOf(doc);
+    if (live) await this.deleteFiles(live, config);
   }
 
   private async deleteFiles(doc: any, config: DyrectedConfig) {

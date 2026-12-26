@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { PREVIEW_TOKEN_PARAM } from '@dyrected/sdk';
 import { Button } from '../ui/button';
 import { ExternalLink, Smartphone, Monitor, RotateCcw, MousePointer2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { useDyrected } from '../../providers/dyrected-context';
-import { usePreviewData } from '../../hooks/use-preview-data';
+import { usePreviewFrame } from './use-preview-frame';
 
 interface LivePreviewPaneProps {
   previewUrl: string;
@@ -17,122 +15,14 @@ interface LivePreviewPaneProps {
   onFieldFocus?: (path: string) => void;
 }
 
-/** Append the preview token to a resolved (absolute) preview URL. */
-function withPreviewToken(url: string, token: string): string {
-  try {
-    const u = new URL(url);
-    u.searchParams.set(PREVIEW_TOKEN_PARAM, token);
-    return u.toString();
-  } catch {
-    const sep = url.includes('?') ? '&' : '?';
-    return `${url}${sep}${PREVIEW_TOKEN_PARAM}=${encodeURIComponent(token)}`;
-  }
-}
-
-function safeStringify(value: unknown): string {
-  try {
-    return JSON.stringify(value) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-export function LivePreviewPane({ previewUrl, data: draft, mode = 'postMessage', collectionSlug, documentId, onFieldFocus }: LivePreviewPaneProps) {
+export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collectionSlug, documentId, onFieldFocus }: LivePreviewPaneProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const { client } = useDyrected();
-  // The draft with `{{ globals }}` filled in. `undefined` while that is being worked out.
-  const data = usePreviewData(draft, collectionSlug);
-  const latestDataRef = useRef(data);
-  const [isReady, setIsReady] = useState(false);
   const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop');
   const [zoom, setZoom] = useState(0.75);
   const [editMode, setEditMode] = useState(true);
-
-  // Token mode: mint a short-lived token carrying the draft and load the iframe
-  // at `previewUrl?dyPreview=<token>`, so a server-rendered frontend can fetch
-  // the draft during its render. Refresh-based (a mint + reload per change),
-  // debounced so we don't mint on every keystroke.
-  const [tokenSrc, setTokenSrc] = useState<string | null>(null);
-  const [tokenError, setTokenError] = useState<string | null>(null);
-  const lastDataKeyRef = useRef<string | null>(null);
-
-  // Serialize the draft to a stable primitive so this effect only re-runs when
-  // the data actually changes — not on every parent render. Depending on the
-  // `data` object directly made the effect thrash: each render cancelled the
-  // in-flight mint (via the cleanup below), so a token that minted successfully
-  // was discarded before it could reach the iframe, and the debounce timer kept
-  // getting cleared. `dataKey` changes only on a real edit, so cancellation now
-  // means "the draft changed again", which is exactly when we want to discard a
-  // stale mint.
-  const dataKey = safeStringify(data);
-
-  useEffect(() => {
-    latestDataRef.current = data;
-  }, [data]);
-
-  useEffect(() => {
-    if (mode !== 'token' || !client || !collectionSlug || data === undefined) return;
-    if (dataKey === lastDataKeyRef.current) return;
-
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const { token } = await client.createPreviewToken({ collectionSlug, documentId, data });
-        if (cancelled) return;
-        lastDataKeyRef.current = dataKey;
-        setTokenSrc(withPreviewToken(previewUrl, token));
-        setTokenError(null);
-      } catch (err) {
-        if (cancelled) return;
-        setTokenError(err instanceof Error ? err.message : 'Failed to create preview token.');
-      }
-    }, 800);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-    // `data` is intentionally read from the closure; `dataKey` is its stable
-    // primitive proxy and drives re-runs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, client, collectionSlug, documentId, previewUrl, dataKey]);
-
-  // The URL actually loaded into the iframe. In token mode we wait for the first
-  // token before adding it; until then the frame shows published content.
-  const iframeSrc = mode === 'token' ? tokenSrc ?? previewUrl : previewUrl;
-
-  // Handle postMessage communication
-  useEffect(() => {
-    if (mode !== 'postMessage') return;
-
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'dyrected-live-preview-ready') {
-        setIsReady(true);
-        if (latestDataRef.current === undefined) return;
-        iframeRef.current?.contentWindow?.postMessage(
-          { type: 'dyrected-live-preview', data: latestDataRef.current },
-          '*'
-        );
-      }
-
-      if (event.data?.type === 'dyrected-element-clicked' && event.data.path) {
-        onFieldFocus?.(event.data.path);
-      }
-    };
-
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, [mode, onFieldFocus]);
-
-  // Sync data whenever it changes
-  useEffect(() => {
-    if (mode === 'postMessage' && isReady && data !== undefined) {
-      iframeRef.current?.contentWindow?.postMessage(
-        { type: 'dyrected-live-preview', data },
-        '*'
-      );
-    }
-  }, [data, isReady, mode]);
+  const { iframeSrc, isReady, setIsReady, tokenError } = usePreviewFrame(iframeRef, {
+    previewUrl, data, mode, collectionSlug, documentId, onFieldFocus,
+  });
 
   // Notify iframe when edit mode changes
   useEffect(() => {

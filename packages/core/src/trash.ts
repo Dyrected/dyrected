@@ -5,6 +5,7 @@ import type {
   TaskConfig,
 } from "./types/index.js";
 import { runCollectionHooks } from "./utils/hooks.js";
+import { publishedFileOf } from "./utils/publishing-data.js";
 
 export const TRASH_COLLECTION = "__trash";
 
@@ -245,11 +246,14 @@ export function createTrashPurgeTask(config: DyrectedConfig): TaskConfig {
             // 1. Upload collection: delete storage file and variants
             if (colConfig?.upload && config.storage && snapshot?.filename) {
               try {
-                await config.storage.delete({ filename: snapshot.filename as string });
-                if (snapshot.sizes && typeof snapshot.sizes === "object") {
-                  for (const size of Object.values(snapshot.sizes) as any[]) {
-                    if (size?.filename) {
-                      await config.storage.delete({ filename: size.filename });
+                // The live copy of a workflow entry may still use an earlier file.
+                for (const stored of [snapshot, publishedFileOf(snapshot) as any].filter(Boolean)) {
+                  await config.storage.delete({ filename: stored.filename as string });
+                  if (stored.sizes && typeof stored.sizes === "object") {
+                    for (const size of Object.values(stored.sizes) as any[]) {
+                      if (size?.filename) {
+                        await config.storage.delete({ filename: size.filename });
+                      }
                     }
                   }
                 }

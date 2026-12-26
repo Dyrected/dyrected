@@ -1885,6 +1885,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 | <code>update</code> (required) |  |
 | <code>delete</code> (required) |  |
 | <code>transition</code> (required) | Perform a workflow transition on a document.  Sends &#96;POST /api/collections/:collection/:id/transitions/:transition&#96;. Requires the client to have a valid bearer token set via &#96;setToken()&#96;. |
+| <code>publishedVersion</code> (required) | Fetch what visitors see now for a workflow document, to compare it with the working copy.  Sends &#96;GET /api/collections/:collection/:id/published&#96;. Requires a signed-in user who may read the document. Field read access applies. |
 | <code>workflowHistory</code> (required) | Fetch the workflow history for a document.  Sends &#96;GET /api/collections/:collection/:id/workflow-history&#96;. |
 | <code>audit</code> (required) | Fetch audit entries across every audited collection the current caller can read.  Sends &#96;GET /api/audit&#96;. |
 | <code>collectionAudit</code> (required) | Fetch audit entries for a single collection.  Sends &#96;GET /api/collections/:collection/__audit&#96;. |
@@ -2778,6 +2779,8 @@ export interface WorkflowHistoryEntry {
   revision: number;
   comment: string | null;
   actorId: string | null;
+  /** The person's name, or their email when they have no name. Absent when the account no longer exists, or when you can't see drafts. */
+  actorName?: string;
   createdAt: string;
 }
 ```
@@ -2793,6 +2796,7 @@ export interface WorkflowHistoryEntry {
 | <code>revision</code> (required) |  |
 | <code>comment</code> (required) |  |
 | <code>actorId</code> (required) |  |
+| <code>actorName</code> (optional) | The person's name, or their email when they have no name. Absent when the account no longer exists, or when you can't see drafts. |
 | <code>createdAt</code> (required) |  |
 
 ---
@@ -19116,8 +19120,8 @@ The [publishing workflow](https://docs.dyrected.com/docs/editor-experience/publi
 
 A `WorkflowConfig` is four fields:
 
-- **`states`** — every state a document can be in. Give **exactly one** `published: true`; that's the revision the public API serves. Everything else is internal.
-- **`transitions`** — the allowed moves. Each names a `from` and `to` state, the `requiredCapabilities` a user needs to perform it, and optionally `requireComment: true`. Mark the move that pulls content offline with `unpublish: true`.
+- **`states`** — every state a document can be in. Give **exactly one** `published: true`; that's the revision the public API serves. Everything else is internal. Add `locked: true` to a state to stop edits while an entry is in it.
+- **`transitions`** — the allowed moves. Each names a `from` and `to` state, the `requiredCapabilities` a user needs to perform it, and optionally `requireComment: true` or `requireAnotherUser: true` (whoever wrote or sent the entry can't take this step). Mark the move that pulls content offline with `unpublish: true`.
 - **`roles`** — how your app's `user.roles` values map to capabilities. Capability names like `entry.edit` or `entry.approve` are **just strings you invent and grant** — the workflow only cares that a transition's `requiredCapabilities` are covered by the acting user's roles.
 - **`initialState`** — the state new documents start in.
 
@@ -19192,7 +19196,7 @@ An `author` drafts and submits; only `counsel` can approve or send it back (and 
 
 ## Two-key approval (maker–checker)
 
-Regulated settings — banking, finance, anything with separation-of-duties rules — often need two different people to sign off on a change, the classic **maker–checker** control. Add a state between the two approvals so a single role can't do both. Here a document must be checked, then independently approved, before it can publish:
+Regulated settings — banking, finance, anything with separation-of-duties rules — often need two different people to sign off on a change, the classic **maker–checker** control. Separate roles aren't enough on their own, because one person can hold both. Add `requireAnotherUser: true` to the approval, and `locked: true` so the content can't change while it waits. Here a document is checked, then approved by someone else, before it can publish:
 
 ```ts
 
@@ -19201,24 +19205,24 @@ const dualApproval: WorkflowConfig = {
   initialState: "draft",
   states: [
     { name: "draft", label: "Draft", color: "neutral" },
-    { name: "checked", label: "First review", color: "warning" },
-    { name: "approved", label: "Second review", color: "info" },
+    { name: "checked", label: "Checked", color: "warning", locked: true },
+    { name: "approved", label: "Approved", color: "info", locked: true },
     { name: "published", label: "Published", color: "success", published: true },
   ],
   transitions: [
     { name: "check", label: "First sign-off", from: "draft", to: "checked", requiredCapabilities: ["entry.check"] },
-    { name: "approve", label: "Second sign-off", from: "checked", to: "approved", requiredCapabilities: ["entry.approve"] },
+    { name: "approve", label: "Second sign-off", from: "checked", to: "approved", requiredCapabilities: ["entry.approve"], requireAnotherUser: true },
     { name: "publish", label: "Publish", from: "approved", to: "published", requiredCapabilities: ["entry.publish"] },
     { name: "unpublish", label: "Unpublish", from: "published", to: "draft", requiredCapabilities: ["entry.publish"], unpublish: true },
   ],
   roles: [
-    { role: "reviewer", capabilities: ["entry.check"] },
+    { role: "reviewer", capabilities: ["entry.edit", "entry.check"] },
     { role: "approver", capabilities: ["entry.approve", "entry.publish"] },
   ],
 };
 ```
 
-Because `check` and `approve` require different capabilities held by different roles, no single person can push a document through both gates.
+Whoever wrote the document or gave the first sign-off can't give the second, even if their roles would allow it. The server answers `403`.
 
 ## Scheduled or embargoed publishing
 
@@ -20115,6 +20119,45 @@ You get three states — **draft → in review → published** — and four tran
   zero-config shorthand for `definePublishingWorkflow()` with exactly those defaults.
 </Callout>
 
+## Require a second person to approve
+
+Roles decide *what* someone may do. They don't stop a publisher from approving their own article. If your team wants a second pair of eyes on everything, turn on these two options:
+
+```ts
+
+
+export const Posts = defineCollection({
+  slug: "posts",
+  workflow: definePublishingWorkflow({
+    editors: ["writer"],
+    publishers: ["managing-editor"],
+    lockDuringReview: true,
+    requireAnotherApprover: true,
+  }),
+  fields: [defineTextField({ name: "title", label: "Title", required: true })],
+});
+```
+
+`lockDuringReview` freezes the content while it is **In review**, so the approver publishes exactly what they read. `requireAnotherApprover` means nobody can publish an entry they wrote or submitted. Both are off unless you turn them on.
+
+To check it, sign in as a writer and submit a post. The form is now read-only. Sign in as a managing editor, and you can approve it or send it back.
+
+What the server enforces:
+
+- Saving a locked entry, or replacing its file, answers `409`. To change it, send it back to draft first.
+- Replacing a file counts as writing the entry. It becomes a draft, and visitors keep the published file until the new one is published.
+- Publishing your own work answers `403`. Someone counts as having worked on an entry if they created it or saved a draft since it was last published, or if they ran the step that put it where it is now.
+- Server code that writes with `overrideAccess` can still change a locked entry.
+- The lock covers editing. It doesn't stop someone who is allowed to delete the entry.
+
+<Callout type="warn">
+  Check that at least two people can publish before you turn on `requireAnotherApprover`. A publisher working alone
+  has nobody to approve their work. Entries saved before you upgraded don't record who wrote them, so the rule applies
+  from the next save or transition.
+</Callout>
+
+In a workflow you write yourself, set the same rules where you need them: `locked: true` on a state, and `requireAnotherUser: true` on a transition.
+
 When your states or transitions differ too — not just the role names — build your own `WorkflowConfig` from scratch; the reference at the bottom of this page lists every field.
 
 ## What you get
@@ -20127,6 +20170,18 @@ When your states or transitions differ too — not just the role names — build
 ## Editing workflow entries in the Admin
 
 Workflow-enabled editing is designed around one rule: **saving a draft and changing workflow state are different actions**.
+
+The **Activity** panel on the edit screen shows where an entry is, the note left on the last step, and who did what. People who can see drafts also see each person's name, or their email address if they have no name. Other readers don't get names.
+
+When a published entry has newer changes, **Compare to live** in the same panel shows what visitors will see change. It names the field that changed inside each section, marks removed and added words, shows old and new photos, and has the publish button.
+
+If the collection has a `previewUrl`, a **Page** tab also shows your published page beside the draft preview, at desktop or phone width. It needs no extra setup: the live side is the same address visitors load, and the draft side uses your existing [live preview](https://docs.dyrected.com/docs/editor-experience/publishing/live-preview/overview). If your site keeps preview mode in a cookie of its own, check that the live side still shows published content.
+
+To build your own comparison, read what is live right now. `published` is `null` when nothing is published, and the usual read and field permissions apply:
+
+```ts
+const { published } = await client.publishedVersion("posts", postId);
+```
 
 - Saving updates the working revision only.
 - Publishing, unpublishing, submitting for review, rejecting, and every custom transition stay explicit.
@@ -20222,6 +20277,8 @@ export function availableWorkflowTransitions(
   workflow: WorkflowConfig,
   state: string,
   user?: AuthenticatedUser,
+  /** The document's workflow data, needed to apply `requireAnotherUser`. */
+  meta?: WorkflowMetadata,
 ): WorkflowTransition[]
 ```
 
@@ -20430,6 +20487,10 @@ export interface PublishingWorkflowOptions {
   editors?: string[];
   /** Role values allowed to also publish and unpublish. Defaults to `["publisher", "admin"]`. */
   publishers?: string[];
+  /** Freeze the content while it is in review. Defaults to `false`. */
+  lockDuringReview?: boolean;
+  /** Nobody may publish an entry they wrote or submitted. Defaults to `false`. */
+  requireAnotherApprover?: boolean;
 }
 ```
 
@@ -20437,6 +20498,8 @@ export interface PublishingWorkflowOptions {
 | --- | --- |
 | <code>editors</code> (optional) | Role values allowed to edit and submit for review. Defaults to &#96;["editor"]&#96;. |
 | <code>publishers</code> (optional) | Role values allowed to also publish and unpublish. Defaults to &#96;["publisher", "admin"]&#96;. |
+| <code>lockDuringReview</code> (optional) | Freeze the content while it is in review. Defaults to &#96;false&#96;. |
+| <code>requireAnotherApprover</code> (optional) | Nobody may publish an entry they wrote or submitted. Defaults to &#96;false&#96;. |
 
 
 ## saveWorkflowDraft
@@ -20451,6 +20514,8 @@ export async function saveWorkflowDraft(args: {
   originalDoc: BaseDocument;
   data: Record<string, unknown>;
   user?: AuthenticatedUser;
+  /** Refuses the save when the entry is in a locked state by the time it is written. */
+  enforceLock?: boolean;
   /** Runs inside the write transaction, after the draft is saved. */
   beforeCommit?: (tx: DatabaseAdapter, doc: BaseDocument) => Promise<void>;
 }): Promise<{ doc: BaseDocument; event: LifecycleEvent }>
@@ -20542,6 +20607,15 @@ export interface WorkflowConfig<TDoc extends object = Record<string, unknown>> {
 | <code>hooks</code> (optional) | Server-side hooks that run around every transition. |
 
 
+## workflowLockMessage
+
+Why the content cannot be edited right now, or `undefined` when it can.
+
+```ts
+export function workflowLockMessage(doc: BaseDocument, workflow: WorkflowConfig): string | undefined
+```
+
+
 ## WorkflowMetadata
 
 Exported interface from @dyrected/core.
@@ -20552,6 +20626,10 @@ export interface WorkflowMetadata {
   state: string;
   /** Revision counter, incremented on every committed transition. */
   revision: number;
+  /** IDs of the people who created or changed the content since it was last published. */
+  contributors?: string[];
+  /** ID of the person who performed the latest transition. */
+  movedBy?: string;
   /** Revision number currently exposed as the public snapshot, once published. */
   publishedRevision?: number;
   /** ISO timestamp of the most recent publish. */
@@ -20567,6 +20645,8 @@ export interface WorkflowMetadata {
 | --- | --- |
 | <code>state</code> (required) | The document's current workflow state, e.g. &#96;"draft"&#96; or &#96;"published"&#96;. |
 | <code>revision</code> (required) | Revision counter, incremented on every committed transition. |
+| <code>contributors</code> (optional) | IDs of the people who created or changed the content since it was last published. |
+| <code>movedBy</code> (optional) | ID of the person who performed the latest transition. |
 | <code>publishedRevision</code> (optional) | Revision number currently exposed as the public snapshot, once published. |
 | <code>publishedAt</code> (optional) | ISO timestamp of the most recent publish. |
 | <code>publishedBy</code> (optional) | Id of the user who last published this document. |
@@ -20658,6 +20738,14 @@ export interface WorkflowState {
   published?: boolean;
   /** Optional visual tone used by the Admin UI. */
   color?: "neutral" | "warning" | "success" | "danger" | "info";
+  /**
+   * The content cannot be changed while the entry is in this state, so what gets
+   * approved is what was sent. Move it to another state to edit it again. Trusted
+   * server code (`overrideAccess`) is not held back.
+   *
+   * @example { name: "review", label: "Waiting for approval", locked: true }
+   */
+  locked?: boolean;
 }
 ```
 
@@ -20667,6 +20755,7 @@ export interface WorkflowState {
 | <code>label</code> (required) | Label rendered in the Admin UI. |
 | <code>published</code> (optional) | Marks the state whose revision is visible to public readers. |
 | <code>color</code> (optional) | Optional visual tone used by the Admin UI. |
+| <code>locked</code> (optional) | The content cannot be changed while the entry is in this state, so what gets approved is what was sent. Move it to another state to edit it again. Trusted server code (&#96;overrideAccess&#96;) is not held back. |
 
 
 ## WorkflowTransition
@@ -20692,6 +20781,14 @@ export interface WorkflowTransition {
   requiredCapabilities?: string[];
   /** Require a non-empty comment when performing the transition. */
   requireComment?: boolean;
+  /**
+   * The person running this step must not be someone who wrote the entry since it
+   * was last published, or who moved it into its current state. Use it on an
+   * approval step so nobody approves their own work.
+   *
+   * @example { name: "approve", label: "Approve", from: "review", to: "published", requireAnotherUser: true }
+   */
+  requireAnotherUser?: boolean;
   /** Remove the public snapshot after this transition commits. */
   unpublish?: boolean;
   /**
@@ -20712,6 +20809,7 @@ export interface WorkflowTransition {
 | <code>to</code> (required) | Target state this transition leads to. Must match a name in the workflow's &#96;states&#96; array. |
 | <code>requiredCapabilities</code> (optional) | Every listed capability is required. |
 | <code>requireComment</code> (optional) | Require a non-empty comment when performing the transition. |
+| <code>requireAnotherUser</code> (optional) | The person running this step must not be someone who wrote the entry since it was last published, or who moved it into its current state. Use it on an approval step so nobody approves their own work. |
 | <code>unpublish</code> (optional) | Remove the public snapshot after this transition commits. |
 | <code>onTransition</code> (optional) | Runs inside the transition's database transaction, after the workflow state is written and before it commits. Writes made through &#96;tx&#96; commit or roll back together with the state change; throw to abort the transition and leave the document in its original state. |
 
@@ -37249,6 +37347,12 @@ configure it (`format: { type: "currency", currency: "NGN" }`).
 
 ```ts
 export type NumberFormat =
+  /**
+   * The number exactly as stored, without thousands separators. Use it for
+   * values that are not quantities, such as a year or a reference number.
+   * Numbers with no `format` are grouped (`9000` → `9,000`).
+   */
+  | "plain"
   /** Shorthand for the matching object form, using that format's defaults. */
   | "decimal"
   | "currency"
@@ -37457,6 +37561,16 @@ Exported interface from @dyrected/core.
 
 ```ts
 export interface BaseFieldAdmin {
+  /**
+   * Set to `"sidebar"` to move a field into the narrow column beside the edit
+   * form, where settings such as status, dates or a slug stay in view. On
+   * narrow screens the column drops below the form.
+   *
+   * Applies to top-level fields.
+   *
+   * @example admin: { position: "sidebar" }
+   */
+  position?: "sidebar";
   /** Placeholder text shown when the input has no value. */
   placeholder?: string;
   /** For nested object-like fields, choose which child field should summarize the value in admin surfaces. */
@@ -37489,6 +37603,7 @@ export interface BaseFieldAdmin {
 
 | Option | Description |
 | --- | --- |
+| <code>position</code> (optional) | Set to &#96;"sidebar"&#96; to move a field into the narrow column beside the edit form, where settings such as status, dates or a slug stay in view. On narrow screens the column drops below the form.  Applies to top-level fields. |
 | <code>placeholder</code> (optional) | Placeholder text shown when the input has no value. |
 | <code>useAsTitle</code> (optional) | For nested object-like fields, choose which child field should summarize the value in admin surfaces. |
 | <code>component</code> (optional) | Custom component key registered in the Admin UI. |
@@ -38887,6 +39002,30 @@ defineUrlField({ name: 'website', label: 'Website', admin: { format: 'link' } })
 
 Links open in a new tab by default; pass `{ type: 'link', newTab: false }` to open in the same tab instead. This changes only how the value displays, not what's stored.
 
+## Let editors choose how a link opens
+
+Under every link, editors get two checkboxes: **Open in a new tab** and **Don't let search engines follow it**. They are saved on the value as `newTab` and `noFollow`, and are left out when unticked.
+
+Dyrected stores the choice, and your site applies it. Build `target` and `rel` from the two flags:
+
+```tsx title="components/cta-link.tsx"
+
+
+export function CtaLink({ link }: { link: UrlLinkValue }) {
+  const rel = [link.newTab && 'noopener', link.noFollow && 'nofollow'].filter(Boolean).join(' ')
+
+  return (
+    <a href={link.url} target={link.newTab ? '_blank' : undefined} rel={rel || undefined}>
+      {link.label || link.url}
+    </a>
+  )
+}
+```
+
+A link with neither box ticked renders as an ordinary link in the same tab.
+
+This is separate from `admin.format`, which only changes how a link looks inside the admin.
+
 ## Generated reference
 
 The contract below is generated from the public `@dyrected/core` exports by `@dyrected/knowledge`, so it stays in sync with the package. See [Fields](https://docs.dyrected.com/docs/model-content/fields/overview) for the shared field options every type accepts.
@@ -38948,6 +39087,16 @@ export interface UrlLinkValue {
   value?: string;
   /** Optional display label shown for the link. */
   label?: string;
+  /**
+   * The editor asked for the link to open in a new tab. Render it with
+   * `target="_blank"` and `rel="noopener"`.
+   */
+  newTab?: boolean;
+  /**
+   * The editor asked search engines not to follow the link, for example a paid
+   * or untrusted one. Add `nofollow` to the link's `rel`.
+   */
+  noFollow?: boolean;
 }
 ```
 
@@ -38958,6 +39107,8 @@ export interface UrlLinkValue {
 | <code>relationTo</code> (optional) | For internal links, the collection slug of the referenced document. |
 | <code>value</code> (optional) | For internal links, the ID of the referenced document. |
 | <code>label</code> (optional) | Optional display label shown for the link. |
+| <code>newTab</code> (optional) | The editor asked for the link to open in a new tab. Render it with &#96;target="_blank"&#96; and &#96;rel="noopener"&#96;. |
+| <code>noFollow</code> (optional) | The editor asked search engines not to follow the link, for example a paid or untrusted one. Add &#96;nofollow&#96; to the link's &#96;rel&#96;. |
 
 ---
 
@@ -39940,6 +40091,34 @@ Available classes: `ValidationError` (400) for input the editor can fix, `Forbid
 
 The server answers with your status and message. The SDK surfaces that message on the thrown error, and the admin shows "\<Action label\> failed" with your message underneath, so editors see guidance instead of a generic failure. Bulk runs evaluate each document separately, so a failure on one row is reported against that row without hiding the rest.
 
+## Show an action only when it applies
+
+Say an order is already baking. A **Start baking** button on it only invites a mistake. Add a `condition` so the action appears on the records it makes sense for:
+
+```ts
+
+
+export const startBakingAction = defineAction({
+  name: "startBaking",
+  label: "Start baking",
+  type: "row",
+  condition: "status == 'new'",
+  mutation: { status: "baking" },
+});
+```
+
+Now new orders show the button and the others don't.
+
+The condition is a JEXL expression, like the string form of a field's `admin.condition`. You can read the record's fields by name (also as `doc` or `data`) and the signed-in `user`.
+
+The server checks it again before running the action, so calling the API directly doesn't get around it:
+
+- **One record:** the request fails with status `409`.
+- **Several records:** matching records are updated, the rest are skipped, and the admin says how many of each.
+- **Header actions:** there is no record, so only `user` is available.
+
+An expression that can't be evaluated counts as false. If a button has vanished everywhere, check the condition for a typo.
+
 ## Configuration options
 
 | Option        | Type                              | Description                                                                                                                              |
@@ -39952,6 +40131,7 @@ The server answers with your status and message. The SDK surfaces that message o
 | `confirm`     | `string`                          | Prompt text that triggers a confirmation modal before execution.                                                                         |
 | `fields`      | `Field[]`                         | Input fields rendered in a modal before the action runs. For row actions, fields automatically prefill from the targeted document.       |
 | `mutation`    | `Record<string, unknown>`         | Declarative mutation object with expressions (`"now()"`, `"input.fieldName"`, `"doc.fieldName"`).                                        |
+| `condition`   | `string`                          | JEXL expression deciding which records the action applies to. Checked in the admin and on the server.                                    |
 | `access`      | `AccessConfig`                    | Permissions controlling who can see or run the action.                                                                                   |
 | `handler`     | `(ctx) => Promise<Partial<Doc>>`  | Custom async TypeScript handler for server-side workflows and third-party API integration.                                               |
 
@@ -41292,6 +41472,20 @@ export const checkInMetric = {
   ],
 };
 ```
+
+## Match the currency on the records
+
+A currency card formats only the card. Set the same currency on the number field, so the total above and the values in the table or on the cards read alike:
+
+```ts
+defineNumberField({
+  name: "total",
+  label: "Total",
+  admin: { format: { type: "currency", currency: "NGN" } },
+});
+```
+
+A number field with no `format` is shown with thousands separators (`9000` reads `9,000`). For a value that isn't a quantity, such as a year, use `format: "plain"`.
 
 ## Explaining a metric with `description`
 

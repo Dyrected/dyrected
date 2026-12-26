@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, fireEvent } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -108,7 +108,7 @@ describe("MediaPage component slots", () => {
       .filter((testId) => ["before-list", "before-table", "after-table", "after-list"].includes(testId || ""))
 
     expect(orderedTestIds).toEqual(["before-list", "before-table", "after-table", "after-list"])
-    expect(screen.getByText("photo.jpg")).toBeTruthy()
+    expect(screen.getByTitle("photo.jpg")).toBeTruthy()
     expect(screen.getByTestId("after-list").getAttribute("data-documents")).toBe("1")
     expect(screen.getByTestId("after-list").getAttribute("data-can-create")).toBe("true")
   })
@@ -132,8 +132,7 @@ describe("MediaPage component slots", () => {
       </MemoryRouter>
     )
 
-    const trashLink = screen.getByRole("link", { name: /trash/i })
-    expect(trashLink).toBeDefined()
-    expect(trashLink.getAttribute("href")).toBe("/collections/assets/trash")
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" })
+    expect(screen.getByRole("menuitem", { name: /trash/i })).toBeDefined()
   })
 })

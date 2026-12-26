@@ -282,6 +282,7 @@ export async function serializeActionsForApi(actions: any[] | undefined, seriali
       submitLabel: action.submitLabel,
       fields: action.fields?.map(serializeFieldForApi),
       mutation: action.mutation,
+      condition: action.condition,
       // Self-hosted handlers are intentionally omitted: they never leave the server.
       access: action.access ? await serializeAccessConfig(action.access) : undefined,
     })),
@@ -489,6 +490,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
                   to: t.to,
                   requiredCapabilities: t.requiredCapabilities,
                   requireComment: t.requireComment,
+                  requireAnotherUser: t.requireAnotherUser,
                   unpublish: t.unpublish,
                 })),
                 roles: col.workflow.roles,
@@ -1638,6 +1640,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
     if (collection.workflow) {
       app.post(`${path}/:id/transitions/:transition`, requireAuth(config), (c) => controller.transition(c));
       app.get(`${path}/:id/workflow-history`, requireAuth(config), (c) => controller.workflowHistory(c));
+      app.get(`${path}/:id/published`, requireAuth(config), (c) => controller.publishedVersion(c));
     }
   }
 
@@ -1955,6 +1958,30 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
 
     const controller = new CollectionController(collection);
     return controller.workflowHistory(c);
+  });
+
+  app.get("/api/collections/:slug/:id/published", requireAuth(config), async (c) => {
+    const slug = c.req.param("slug");
+    const { siteId, errorResponse } = getAuthorizedSiteIdSafe(c);
+    if (errorResponse) return errorResponse;
+    const config = c.get("config");
+
+    if (config.collections.some((col) => col.slug === slug)) {
+      return c.json({ message: "Not Found" }, 404);
+    }
+
+    if (!config.onSchemaFetch || !siteId) {
+      return c.json({ message: `Collection "${slug}" not found` }, 404);
+    }
+
+    const requestConfig = mergeDynamicConfig(config, await config.onSchemaFetch(siteId));
+    const collection = requestConfig.collections.find((col) => col.slug === slug);
+    if (!collection?.workflow) {
+      return c.json({ message: `Collection "${slug}" not found or has no workflow` }, 404);
+    }
+
+    const controller = new CollectionController(collection);
+    return controller.publishedVersion(c);
   });
 
   // Dynamic trash routes

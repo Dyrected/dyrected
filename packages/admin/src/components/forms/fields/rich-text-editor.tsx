@@ -139,7 +139,7 @@ const MenuBar = ({ editor, collection = "media", features, headingLevels }: Menu
   }
 
   return (
-    <div className="dy-border dy-border-input dy-rounded-t-md dy-p-1 dy-flex dy-flex-wrap dy-gap-1 dy-items-center dy-bg-muted/50">
+    <div className="dy-border dy-border-field dy-rounded-t-md dy-p-1 dy-flex dy-flex-wrap dy-gap-1 dy-items-center dy-bg-muted/50">
       {inlineGroup && (
         <>
           {has("bold") && (
@@ -426,7 +426,7 @@ export function RichTextEditor({ value, onChange, label, disabled, collection = 
     },
     editorProps: {
       attributes: {
-        class: "dy-prose dy-prose-sm dark:dy-prose-invert dy-max-w-none dy-min-h-[150px] dy-p-4 focus:dy-outline-none dy-border dy-border-t-0 dy-rounded-b-md dy-border-input dy-bg-transparent",
+        class: "dy-prose dy-prose-sm dark:dy-prose-invert dy-max-w-none dy-min-h-[150px] dy-p-4 focus:dy-outline-none dy-border dy-border-t-0 dy-rounded-b-md dy-border-field dy-bg-field-surface dy-bg-transparent",
       },
       handleClickOn(_view, _pos, node, nodePos) {
         if (node.type.name === "image") {
