@@ -29,6 +29,13 @@ useEffect(() => {
 - Do not put freshly-created objects, arrays, or callbacks in effect dependencies. Memoize them, move them inside the effect, or depend on primitive keys.
 - When a state update can be repeated by navigation, polling, preferences, subscriptions, or storage events, use a functional setter and return the previous value when nothing changed.
 
+Features and developer experience:
+
+- A feature is not finished until it has docs, a skill reference (in `packages/knowledge/src/skill`) and, where something can be misconfigured, a `doctor` check.
+- Test anything that runs on Cloud in the sandbox, not only in Node.
+- Make every error message name the setting or command that fixes it.
+- Check a new plugin page or nav entry on a Cloud-style per-request config, not only on a static one.
+
 Documentation voice:
 
 - For Dyrected docs, default to a friendly practical instructor voice: warm, direct, and task-oriented.

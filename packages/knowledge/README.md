@@ -22,19 +22,21 @@ The package is split into authored source material, generated TypeScript modules
 
 Authored Markdown templates that the generator expands into prompts and skills.
 
-- `skill.template.md` -> final Dyrected `SKILL.md`
-- `ai-rules.template.md` -> final AI rules document
+- `ai-rules.template.md` -> the short project rules `dyrected init` writes
 - `generate-cms.template.md` -> existing-site CMS migration prompt
 - `generate-site.template.md` -> greenfield site-generation prompt
 
 Files in this folder are author-edited sources. The `.template.md` suffix means they are not final outputs.
+
+### `src/skill/`
+
+The Dyrected skill: a short `SKILL.md` and the references it opens when needed. The generator adds one file per recipe.
 
 ### `src/shared-rules/`
 
 Reusable authored rule blocks injected into multiple templates.
 
 - `content-modeling.md` -> semantic modeling and content-structure rules
-- `cms-generation.md` -> migration execution, admin authoring, validation, and batching rules
 - `frontend-integration.md` -> frontend rendering and source-of-truth integration rules
 
 Edit these when a rule should affect multiple prompts or the final skill.

@@ -101,7 +101,9 @@ Start your dev server and open `http://localhost:3000/admin` (React and Vue: the
 
 ## What the CLI creates
 
-Every project gets the same three shared files: `.env` and `.env.example` (environment variable templates) and `.dyrected/ai-rules.md`, which teaches AI coding agents how to work with Dyrected. `init` also drops pointer files for common agents (`AGENTS.md`, `CLAUDE.md`, Copilot, and Cursor) — commit these so agents follow the right patterns.
+Every project gets the same three shared files: `.env` and `.env.example` (environment variable templates) and `.dyrected/ai-rules.md`, a short list of rules for AI coding agents. `init` also adds pointer files for common agents (`AGENTS.md`, `CLAUDE.md`, Copilot and Cursor). Commit these so agents follow the same rules.
+
+At the end, `init` offers to install the [Dyrected skill](/docs/guides/ai-and-coding-agents/add-dyrected-skill-to-your-agent), which gives your agent step-by-step guidance. With `--yes` it prints the command instead.
 
 The rest depends on your framework. `init` detects a `src/` directory and adjusts the paths automatically.
 

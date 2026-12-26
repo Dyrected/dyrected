@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: editable-nuxt
+expected_outcome: |
+  Same as editable-next, for Nuxt.
+context:
+  scaffold_script: place-files.sh

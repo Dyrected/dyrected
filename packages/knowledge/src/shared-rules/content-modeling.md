@@ -85,7 +85,7 @@ When modeling marketing websites or content-driven applications:
 
 - **Always default to a `Pages` collection with an ordered `blocks` field** rather than hardcoding section composition in `page.tsx` or `pages/[slug].vue`.
 - **Define a cohesive block registry** (`Hero`, `TwoColumnFeature`, `CardGrid`, `PricingTierGrid`, `Timeline`, `FinalCTA`, etc.) in `dyrected.config.ts`.
-- **Dynamic Route Fetching**: Routes should fetch via `getPageByPath(pathname, fallbackData)` or `client.collection('pages').findBySlug(slug)` and render through `<Blocks items={page.layout} path="layout" />` with `useDyPath` click-to-edit support.
+- **Dynamic Route Fetching**: Routes should fetch via `client.collection('pages').find({ where: { slug: { equals: slug } }, limit: 1 })` and render through `<Blocks items={page.layout} path="layout" />` with `useDyPath` click-to-edit support.
 - **Preserve Existing Layouts**: The block registry must 100% reflect the design, typography, spacing, and responsive behavior of the existing site.
 
 A page normally contains:

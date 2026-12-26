@@ -1,126 +1,61 @@
-# Dyrected AI Rules
+# Dyrected rules
 
-This file combines one shared integration contract, focused implementation
-rules, generated package facts, and behavior-tested recipes.
+Read these before changing anything that touches Dyrected. They are short on purpose: the Dyrected skill and the docs hold the detail.
 
-## Existing Project Integration Contract
+## Where to look
 
-<!-- GENERATED:INTEGRATION_CONTRACT:START -->
-<!-- GENERATED:INTEGRATION_CONTRACT:END -->
+1. The installed types of `@dyrected/core` and the other `@dyrected/*` packages. They are right when this file is out of date.
+2. The Dyrected skill, with steps for existing sites, content modelling, plugins, deploys and errors. Install it with `npx skills add dyrected/agent-skills@dyrected`.
+3. The documentation index for agents: https://docs.dyrected.com/llms.txt
 
-## Core Architecture & Modeling Invariants
+## Rules
 
-1. **Marketing Site Default: Page Builder Architecture**
-   - When modeling marketing websites or content-driven applications, **always default to a `Pages` collection with an ordered `blocks` field** (`defineBlocksField({ name: "layout", blocks: [...] })`) rather than hardcoding section layouts in `page.tsx` or `pages/[slug].vue`.
-   - Define a cohesive block registry (`Hero`, `TwoColumnFeature`, `CardGrid`, `PricingTierGrid`, `Timeline`, `FinalCTA`, etc.) in `dyrected.config.ts`.
-   - Routes must query `getPageByPath(pathname, fallbackData)` or `client.collection('pages').findBySlug(slug)` and render through `<Blocks items={page.layout} path="layout" />` with `useDyPath` click-to-edit support.
-   - 100% preserve existing design, typography, spacing, and responsive styling.
+- Read the installed types before using an API. If the types don't have it, it doesn't exist.
+- Pages the client may add or reorder are a collection with a blocks field. Globals hold settings for the whole site.
+- Choose a field by what the editor does with it: formatted text is rich text, a picture is an upload, a link is one URL field (it stores its own label).
+- Don't ask the editor to type the same words twice.
+- Open or embed the real admin. Never build a look-alike.
+- Add to a content model freely. Before renaming or removing a stored field or block, say what data is affected and get a yes.
+- Give every collection and global explicit `access`. Without it, anyone can read and write it through the API.
+- Check public input yourself. The API does not reliably enforce `required`, `maxLength` or the email format.
+- Keep the existing design and behaviour unless you were asked to change them.
+- Back up the content before changing it on a live project. Ask before deploying.
+- A build can deploy. If `build` runs `dyrected deploy --cmd` and a secret key is set, running it changes the live project.
+- Never print a secret or paste one into chat. Store Cloud secrets with `npx dyrected secrets`.
+- Done means an edit made in the admin appeared on the real page.
+- Say what you did not check.
 
-2. **Array Field Object Shape Contract (Crucial)**
-   - In Dyrected, `defineArrayField({ name: "checklist", fields: [defineTextField({ name: "item" })] })` **ALWAYS produces and expects an array of objects**, e.g.:
-     ```ts
-     checklist: [{ item: "First point" }, { item: "Second point" }]
-     ```
-   - **Never pass primitive arrays** (e.g. `checklist: ["First point", "Second point"]`) in fallback data, seed scripts, or SDK mutations, as CMS schema validation will drop them.
-   - In frontend components, always defensively normalize items: `const text = typeof item === 'string' ? item : item?.item || item?.text || '';`.
+## Code
 
-3. **Type Safety Workflow**
-   - Immediately after creating or updating `dyrected.config.ts`, always run:
-     ```bash
-     npx dyrected generate:types
-     ```
-   - Import generated interfaces into seed scripts, page components, and block definitions to catch schema mismatches at compile time.
+- Import from the published packages (`@dyrected/core`, `@dyrected/sdk` and the framework package), never from another package's source files.
+- Use the `define[Type]Field` helpers and give every field a `label`.
+- Query with `client.collection('slug')`. There is no `client.collections`.
+- An `auth: true` collection already has `email` and `password`. Don't define them.
+- An array field holds objects, even with one sub-field: `[{ item: 'First' }]`, never `['First']`.
+- In a config that syncs to Dyrected Cloud, write `access`, `admin.condition`, `admin.previewUrl` and `admin.hooks.onChange` as `when` conditions or Jexl strings, not JavaScript functions.
+- Enforce access and validation on the server. Hiding something in the admin does not protect it.
+- Keep server imports out of browser code, along with secret keys and database or storage credentials.
 
-## API and Security Invariants
+## Renaming a field
 
-- Import public APIs from `@dyrected/core`, `@dyrected/sdk`, and the documented
-  framework package. Never import another workspace package's source files.
-- Keep server and browser package entry points separate. Do not import a
-  framework package entry that exports server handlers inside Client
-  Components; use the browser-safe React/Vue live-preview helpers there.
-- Verify the installed package's public exports before writing configuration.
-- Every named field has an explicit human-readable `label`.
-- Use the dedicated installed `define[FieldName]Field` helper for each field.
-- Use `client.collection('slug')`, never `client.collections`.
-- Do not define `email` or `password` fields on an `auth: true` collection.
-- Do not wrap Dyrected Admin routes in unsupported custom authentication.
-- Use server hooks for correctness. Admin hooks may improve feedback but cannot
-  be the only enforcement layer.
-- Enforce access and validation on the server. Admin visibility is not
-  authorization.
-- Access is open by default: an operation with no `access` rule can be done by
-  anyone who can reach the API. Write an explicit `access` block on every
-  collection and global (for example `read: true` for public content and
-  `create` / `update` / `delete: 'user != null'`), and use `false` to turn an
-  operation off. Auth collections hold accounts and must never be left open.
-- Use the type-safe `when` condition builder (or serializable Jexl strings) for
-  `admin.condition`, `admin.previewUrl`, `access.*`, and `admin.hooks.onChange`
-  when configuration synchronizes with Dyrected Cloud. JavaScript/TypeScript
-  functions are supported in self-hosted runtimes only.
-- Keep API keys, database credentials, encryption keys, and storage credentials
-  out of browser code.
-- Use `relationship` for a stored owning reference and `join` for a virtual
-  reverse lookup.
-- Use `depth: 0` for lightweight lists and increase depth only when the view
-  needs populated relationships.
-- Use a documented publishing workflow when the requirement is draft, review,
-  and publication.
-
-## Rename a field safely
-
-The current `name` is the new key and `renameTo` is the previous stored key:
+`name` is the new key and `renameTo` is the key already stored:
 
 ```ts
-defineTextField({
-  name: "fullName",
-  label: "Full name",
-  renameTo: "name",
-  defaultValue: "",
-});
+defineTextField({ name: "fullName", label: "Full name", renameTo: "name" });
 ```
 
-Keep `renameTo` until stored documents have been migrated and verified. Test
-relational or promoted-field changes in a safe environment before production
-synchronization.
+Keep `renameTo` until stored documents have been migrated and checked. It does not reach fields inside blocks, so ask before renaming one of those.
 
-## Content Modeling
+## Commands
 
-<!-- GENERATED:MODELING_RULES:START -->
-<!-- GENERATED:MODELING_RULES:END -->
+| Command | What it does |
+| --- | --- |
+| `npx dyrected generate:types` | Refreshes TypeScript types. Run it after every config change. |
+| `npx dyrected doctor` | Reports configuration problems. It connects to the database. |
+| `npx dyrected deploy` | Sends the schema to Dyrected Cloud. Ask first. |
+| `npx dyrected secrets set NAME --stdin` | Stores a Cloud secret without showing it. |
+| `npx dyrected upgrade` | Upgrades the Dyrected packages and refreshes this file. |
 
-## CMS Configuration and Migration
+## Before you finish
 
-<!-- GENERATED:CMS_GENERATION_RULES:START -->
-<!-- GENERATED:CMS_GENERATION_RULES:END -->
-
-## Frontend Integration
-
-<!-- GENERATED:FRONTEND_RULES:START -->
-<!-- GENERATED:FRONTEND_RULES:END -->
-
-## Supported Field Types
-
-<!-- GENERATED:FIELD_TYPES:START -->
-<!-- GENERATED:FIELD_TYPES:END -->
-
-## Compiled Recipes
-
-<!-- GENERATED:RECIPES:START -->
-<!-- GENERATED:RECIPES:END -->
-
-## Intent-to-Pattern Index
-
-<!-- GENERATED:INTENTS:START -->
-<!-- GENERATED:INTENTS:END -->
-
-## Canonical References
-
-<!-- GENERATED:REFERENCES:START -->
-<!-- GENERATED:REFERENCES:END -->
-
-## Completion Check
-
-Run generation, schema validation, lint, type checking, focused tests, and the
-production build. Confirm generated artifacts are current, stored data remains
-compatible, access is server-enforced, and one real edit reaches the intended
-frontend route.
+Run type generation, the type check and the production build. Change one value in the admin and see it on the page. Report what changed, what you checked, what you did not, and what the person has to do next.

@@ -1236,10 +1236,6 @@ const modelingRules = fs
   .readFileSync(path.join(sharedRulesRoot, "content-modeling.md"), "utf8")
   .trim();
 
-const cmsGenerationRules = fs
-  .readFileSync(path.join(sharedRulesRoot, "cms-generation.md"), "utf8")
-  .trim();
-
 const frontendRules = fs
   .readFileSync(path.join(sharedRulesRoot, "frontend-integration.md"), "utf8")
   .trim();
@@ -1247,36 +1243,8 @@ const frontendRules = fs
 const generatedSections = {
   INTEGRATION_CONTRACT: integrationContract,
   MODELING_RULES: modelingRules,
-  CMS_GENERATION_RULES: cmsGenerationRules,
   FRONTEND_RULES: frontendRules,
   FIELD_TYPES: fieldTypes.map((type) => `\`${type}\``).join(", "),
-  RECIPES: recipes
-    .map(
-      (recipe) =>
-        `- [${recipe.title}](https://docs.dyrected.com${recipe.docsPath}) — Problem: ${recipe.problem} Summary: ${recipe.summary}`,
-    )
-    .join("\n"),
-  INTENTS: intentLines.join("\n"),
-  REFERENCES: [
-    "- [Installation](https://docs.dyrected.com/docs/start-here/installation)",
-    "- [CLI and schema synchronization](https://docs.dyrected.com/docs/reference/cli)",
-    "- [Configuration](https://docs.dyrected.com/docs/model-content/configuration/overview)",
-    "- [Collections](https://docs.dyrected.com/docs/model-content/configuration/collections)",
-    "- [Globals](https://docs.dyrected.com/docs/model-content/configuration/globals)",
-    "- [Fields](https://docs.dyrected.com/docs/model-content/fields/overview)",
-    "- [Rich text](https://docs.dyrected.com/docs/model-content/fields/rich-text)",
-    "- [Blocks](https://docs.dyrected.com/docs/model-content/fields/blocks)",
-    "- [Admin](https://docs.dyrected.com/docs/editor-experience/overview)",
-    "- [Preview](https://docs.dyrected.com/docs/editor-experience/preview)",
-    "- [Hooks](https://docs.dyrected.com/docs/deployment-and-operations/server-runtime/hooks/overview)",
-    "- [Database adapters](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/overview)",
-    "- [Storage adapters](https://docs.dyrected.com/docs/model-content/media/storage-adapters)",
-    "- [SDK](https://docs.dyrected.com/docs/deliver-content/sdk-api/overview)",
-    "- [Workflows](https://docs.dyrected.com/docs/editor-experience/publishing/overview)",
-    "- [REST and OpenAPI](https://docs.dyrected.com/docs/deliver-content/rest-api/overview)",
-    "- [Documentation index for agents](https://docs.dyrected.com/llms.txt)",
-    "- [Existing-site agent workflow](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt)",
-  ].join("\n"),
 };
 function renderHybridTemplate(templatePath) {
   let rendered = fs.readFileSync(templatePath, "utf8").trimEnd();
@@ -1297,9 +1265,47 @@ function renderHybridTemplate(templatePath) {
 const aiRules = renderHybridTemplate(
   path.join(promptTemplatesRoot, "ai-rules.template.md"),
 );
-const skill = renderHybridTemplate(
-  path.join(promptTemplatesRoot, "skill.template.md"),
-);
+// The skill is a folder: a short entry file, references read on demand and one file per recipe.
+const skillSourceRoot = path.join(packageRoot, "src/skill");
+const recipeIndex = [
+  "# Recipes",
+  "",
+  "Find the request, then read that file.",
+  "",
+  "| The user wants | Recipe |",
+  "| --- | --- |",
+  ...recipes.flatMap((recipe) =>
+    recipe.intents.map((intent) => `| ${intent} | [${recipe.title}](${recipe.id}.md) |`),
+  ),
+].join("\n");
+const skillFiles = Object.fromEntries([
+  ...walkFiles(skillSourceRoot, ".md").map((file) => [
+    path.relative(skillSourceRoot, file).replace(/\\/g, "/"),
+    renderHybridTemplate(file),
+  ]),
+  ["references/recipes/index.md", `${recipeIndex}\n`],
+  ...recipes.map((recipe) => [
+    `references/recipes/${recipe.id}.md`,
+    [
+      `# ${recipe.title}`,
+      "",
+      recipe.problem,
+      "",
+      recipe.summary,
+      "",
+      "```ts",
+      recipe.source.trim(),
+      "```",
+      "",
+      `Docs: https://docs.dyrected.com${recipe.docsPath}`,
+      "",
+    ].join("\n"),
+  ]),
+]);
+const skill = skillFiles["SKILL.md"];
+const coreVersion = JSON.parse(
+  fs.readFileSync(path.join(repositoryRoot, "packages/core/package.json"), "utf8"),
+).version;
 const generateCmsPromptCompiled = renderHybridTemplate(
   path.join(promptTemplatesRoot, "generate-cms.template.md"),
 );
@@ -1357,10 +1363,21 @@ outputFile(
   path.join(generatedRoot, "llms-index.json"),
   `${JSON.stringify(llmsIndex, null, 2)}\n`,
 );
-outputFile(path.join(repositoryRoot, "skills/dyrected/SKILL.md"), skill);
+const skillRoot = path.join(repositoryRoot, "skills/dyrected");
+const skillOutput = { ...skillFiles, VERSION: `${coreVersion}\n` };
+for (const [name, content] of Object.entries(skillOutput)) {
+  outputFile(path.join(skillRoot, name), content);
+}
+// A reference or recipe that was renamed or removed must not stay in the published folder.
+for (const file of walkFiles(skillRoot, "")) {
+  const name = path.relative(skillRoot, file).replace(/\\/g, "/");
+  if (Object.hasOwn(skillOutput, name)) continue;
+  if (checkOnly) fail(`Unexpected file in the generated skill: skills/dyrected/${name}`);
+  else fs.unlinkSync(file);
+}
 outputFile(
   generatedAiSource,
-  `/* Generated by scripts/generate.mjs. Do not edit manually. */\nexport const AI_RULES = ${JSON.stringify(aiRules)};\nexport const SKILL = ${JSON.stringify(skill)};\nexport function buildAiRules(): string { return AI_RULES; }\n`,
+  `/* Generated by scripts/generate.mjs. Do not edit manually. */\nexport const AI_RULES = ${JSON.stringify(aiRules)};\nexport const SKILL = ${JSON.stringify(skill)};\nexport const SKILL_FILES: Record<string, string> = ${JSON.stringify(skillFiles)};\nexport function buildAiRules(): string { return AI_RULES; }\n`,
 );
 
 const installRequirementsToken = "{{DYRECTED_INSTALL_REQUIREMENTS}}";

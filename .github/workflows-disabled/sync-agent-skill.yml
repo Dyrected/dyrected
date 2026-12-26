@@ -11,6 +11,8 @@ on:
     branches: [main]
     paths:
       - "packages/knowledge/**"
+      - "packages/core/package.json"
+      - "skills/dyrected/**"
       - ".github/workflows/sync-agent-skill.yml"
 
 permissions:
@@ -39,18 +41,18 @@ jobs:
           token: ${{ secrets.AGENT_SKILLS_REPO_TOKEN }}
           path: agent-skills
 
-      - name: Copy generated skill
+      # The folder is replaced, so a reference removed here is removed there too.
+      # generate:check above fails if it differs from what the generator writes.
+      - name: Copy the skill folder
         run: |
-          mkdir -p agent-skills/skills/dyrected
-          cp packages/knowledge/generated/SKILL.md agent-skills/skills/dyrected/SKILL.md
-
-      - name: Record originating package version
-        run: node -e "const p=require('./packages/knowledge/package.json'); require('fs').writeFileSync('agent-skills/skills/dyrected/VERSION', p.version+'\n')"
+          rm -rf agent-skills/skills/dyrected
+          mkdir -p agent-skills/skills
+          cp -R skills/dyrected agent-skills/skills/dyrected
 
       - name: Show dry-run diff
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         working-directory: agent-skills
-        run: git diff --check && git diff
+        run: git add -A && git diff --cached --check && git diff --cached
 
       - name: Open skill update pull request
         if: ${{ github.event_name != 'workflow_dispatch' || !inputs.dry_run }}
@@ -62,4 +64,4 @@ jobs:
           delete-branch: true
           commit-message: "chore: sync Dyrected knowledge skill"
           title: "chore: sync Dyrected knowledge skill"
-          body: "Generated from @dyrected/knowledge in dyrected/dyrected@${{ github.sha }}. The VERSION file records the originating package version."
+          body: "Generated from @dyrected/knowledge in dyrected/dyrected@${{ github.sha }}. The VERSION file records the @dyrected/core version the skill was written for."
