@@ -13,7 +13,6 @@ import type {
   RelationshipField,
   ImageField,
   ImageFieldAdmin,
-  ImagePlaceholderSource,
   JoinField,
   DateField,
   DateTimeField,

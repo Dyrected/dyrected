@@ -36862,15 +36862,12 @@ defineImageField({
   name: 'heroImage',
   relationTo: 'media',
   admin: {
-    placeholderFrom: [
-      { field: 'coverImage' },
-      { global: 'site_settings', field: 'defaultImage' },
-    ],
+    placeholder: ['{{ doc.coverImage }}', '{{ site_settings.defaultImage }}'],
   },
 })
 ```
 
-While `heroImage` is empty, the Admin shows the first image it finds in that order, faded and marked **Default shown**. `field` names a top-level field of the same document, and `global` names a global.
+While `heroImage` is empty, the Admin shows the first image it finds in that order, faded and marked **Default shown**. `{{ doc.coverImage }}` reads another top-level field of the same document, and `{{ site_settings.defaultImage }}` reads a field of the `site_settings` global. For a single fallback you can pass one string instead of a list. Each entry is one `{{ }}` expression; other text is ignored.
 
 This only changes what editors see. Nothing is saved, so your site still has to apply the same fallback when it renders. It works on single-image fields, not `hasMany` ones.
 
@@ -36886,7 +36883,8 @@ Requires `relationTo` to specify the target collection.
 Use `hasMany` for multiple relationships.
 
 ```ts
-export type ImageField = TypedField<"image", string | string[], ImageFieldAdmin> & {
+export type ImageField = Omit<TypedField<"image", string | string[]>, "admin"> & {
+  admin?: ImageFieldAdmin & NonNullable<FieldAdminHooks<string | string[]>["admin"]>;
   /** Target collection slug (required for image fields). */
   relationTo: string;
 };

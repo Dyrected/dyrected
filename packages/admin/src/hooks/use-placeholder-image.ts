@@ -1,6 +1,5 @@
 import * as React from "react"
 import { useQueries } from "@tanstack/react-query"
-import type { ImagePlaceholderSource } from "@dyrected/core"
 import { useDyrected } from "../providers/dyrected-context"
 import { getMediaUrl } from "../lib/utils"
 
@@ -9,6 +8,20 @@ interface SchemaField {
   type?: string
   relationTo?: string
   fields?: SchemaField[]
+}
+
+/** Another field of the same document, or a field of a global. */
+type Source = { field: string } | { global: string; field: string }
+
+/** `{{ doc.cover }}` or `{{ site_settings.defaultImage }}`, with `globals.` allowed in front as in stored text. */
+const EXPRESSION = /^\s*\{\{\s*(?:globals\.)?([A-Za-z_][\w-]*)\.([\w-]+)\s*\}\}\s*$/
+
+function parseSources(placeholder: string | string[] | undefined): Source[] {
+  return [placeholder ?? []].flat().flatMap((entry): Source[] => {
+    const [, root, field] = EXPRESSION.exec(entry) ?? []
+    if (!root || !field) return []
+    return [root === "doc" ? { field } : { global: root, field }]
+  })
 }
 
 /** A top-level field by name, looking inside rows, which group fields without nesting their values. */
@@ -42,22 +55,22 @@ function isDrawable(image: string | Record<string, unknown>): boolean {
  * The address of the image used while an image field is empty: the first source that has one.
  * Returns nothing while an earlier source is still loading, so a later one never flashes in its place.
  *
- * @param sources Leave undefined to do nothing, for a field that isn't empty.
- * @param data The whole document. Without it, a `{ field }` source can't be read and nothing is shown.
+ * @param placeholder The field's `admin.placeholder`. Leave undefined to do nothing, for a field that isn't empty.
+ * @param data The whole document. Without it, a `{{ doc.* }}` source can't be read and nothing is shown.
  * @param documentSlug The collection or global being edited, to find which media collection a field points at.
  */
 export function usePlaceholderImage(
-  sources: ImagePlaceholderSource[] | undefined,
+  placeholder: string | string[] | undefined,
   data: Record<string, unknown> | undefined,
   documentSlug: string | undefined,
   mediaCollection: string,
 ): string | undefined {
   const { client, schemas } = useDyrected()
   // Showing a later source while an earlier one can't be read would show the wrong image.
-  const list = React.useMemo(
-    () => (!data && sources?.some((source) => !("global" in source)) ? [] : (sources ?? [])),
-    [sources, data],
-  )
+  const list = React.useMemo(() => {
+    const sources = parseSources(placeholder)
+    return !data && sources.some((source) => !("global" in source)) ? [] : sources
+  }, [placeholder, data])
 
   const slugs = [...new Set(list.flatMap((source) => ("global" in source ? [source.global] : [])))]
   const globals = useQueries({

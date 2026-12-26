@@ -21,7 +21,6 @@ import { toast } from "sonner"
 import { resolveActiveMediaCollection } from "../../../lib/media-utils"
 import { useMediaUpload } from "../../../hooks/use-media-upload"
 import { usePlaceholderImage } from "../../../hooks/use-placeholder-image"
-import type { ImagePlaceholderSource } from "@dyrected/core"
 
 interface MediaPickerProps {
   collection: string
@@ -33,9 +32,9 @@ interface MediaPickerProps {
   multiple?: boolean
   placeholder?: string
   valueType?: "id" | "url"
-  /** Images used while the field is empty; see `ImageFieldAdmin.placeholderFrom`. */
-  placeholderFrom?: ImagePlaceholderSource[]
-  /** The whole document being edited, for `placeholderFrom` sources that name one of its fields. */
+  /** `{{ }}` expressions for the image used while the field is empty; see `ImageFieldAdmin.placeholder`. */
+  imagePlaceholder?: string | string[]
+  /** The whole document being edited, for `{{ doc.* }}` expressions. */
   data?: Record<string, unknown>
   /** Slug of the collection or global that `data` belongs to. */
   documentSlug?: string
@@ -58,7 +57,7 @@ export function MediaPicker({
   multiple,
   placeholder,
   valueType = "id",
-  placeholderFrom,
+  imagePlaceholder,
   data,
   documentSlug
 }: MediaPickerProps) {
@@ -72,7 +71,7 @@ export function MediaPicker({
   }, [schemas, collection])
 
   const isEmptyTile = !multiple && variant !== "icon" && (!value || (Array.isArray(value) && value.length === 0))
-  const fallbackImage = usePlaceholderImage(isEmptyTile ? placeholderFrom : undefined, data, documentSlug, activeMediaCollection)
+  const fallbackImage = usePlaceholderImage(isEmptyTile ? imagePlaceholder : undefined, data, documentSlug, activeMediaCollection)
   const [brokenImage, setBrokenImage] = React.useState<string>()
   const placeholderImage = fallbackImage === brokenImage ? undefined : fallbackImage
 

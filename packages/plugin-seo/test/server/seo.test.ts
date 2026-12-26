@@ -42,11 +42,11 @@ describe("seoPlugin", () => {
   it("tells the empty social image field to show what the page would use instead", () => {
     const placeholderFor = (extra: object) => {
       const { config } = testPlugin(() => seoPlugin({ siteUrl: "https://example.com", collections: ["pages"], ...extra }), { config: base as any });
-      return (config.collections.find((c) => c.slug === "pages")!.fields.find((f: any) => f.name === "seo") as any).fields[3].admin.placeholderFrom;
+      return (config.collections.find((c) => c.slug === "pages")!.fields.find((f: any) => f.name === "seo") as any).fields[3].admin.placeholder;
     };
-    const fromSettings = { global: "seo_settings", field: "defaultImage" };
+    const fromSettings = "{{ seo_settings.defaultImage }}";
     expect(placeholderFor({})).toEqual([fromSettings]);
-    expect(placeholderFor({ collections: { pages: { imageField: "cover" } } })).toEqual([{ field: "cover" }, fromSettings]);
+    expect(placeholderFor({ collections: { pages: { imageField: "cover" } } })).toEqual(["{{ doc.cover }}", fromSettings]);
     expect(placeholderFor({ settings: false })).toEqual([]);
   });
 

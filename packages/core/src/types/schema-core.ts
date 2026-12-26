@@ -813,25 +813,23 @@ export type RelationshipField = TypedField<"relationship", string | string[]> & 
  * Requires `relationTo` to specify the target collection.
  * Use `hasMany` for multiple relationships.
  */
-export type ImageField = TypedField<"image", string | string[], ImageFieldAdmin> & {
+export type ImageField = Omit<TypedField<"image", string | string[]>, "admin"> & {
+  admin?: ImageFieldAdmin & NonNullable<FieldAdminHooks<string | string[]>["admin"]>;
   /** Target collection slug (required for image fields). */
   relationTo: string;
 };
-/**
- * Where an empty image field finds the image that will be used instead: another top-level field of the same
- * document, or a field of a global.
- */
-export type ImagePlaceholderSource = { field: string } | { global: string; field: string };
-
 /** Admin options for an `image` field. */
-export interface ImageFieldAdmin {
+export interface ImageFieldAdmin extends Omit<BaseFieldAdmin, "placeholder"> {
   /**
-   * Images your site falls back to while this field is empty, in order. The Admin shows the first one it finds,
-   * faded, in the empty field. It is never saved as the field's value. Single-image fields only.
+   * The image your site falls back to while this field is empty. The Admin shows it faded in the empty field and
+   * never saves it. Single-image fields only.
    *
-   * @example [{ field: "cover" }, { global: "site-settings", field: "defaultImage" }]
+   * Write it as a `{{ }}` expression: `{{ doc.cover }}` for another field of the same document, or
+   * `{{ site_settings.defaultImage }}` for a field of a global. Give a list to try several in order.
+   *
+   * @example ["{{ doc.cover }}", "{{ site_settings.defaultImage }}"]
    */
-  placeholderFrom?: ImagePlaceholderSource[];
+  placeholder?: string | string[];
 }
 
 /** Formatted content authored in the admin editor, stored as an HTML string. */

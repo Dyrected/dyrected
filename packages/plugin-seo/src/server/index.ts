@@ -21,9 +21,9 @@ const optionsSchema: PluginOptionField[] = [
 function seoGroup(mediaCollection: string, preview: PreviewSettings, tab: string, hasSettings: boolean) {
   // The same order `resolveSeo` picks the share image in, so the empty field shows what the page will use.
   const { imageField } = preview.collection;
-  const placeholderFrom = [
-    ...(imageField ? [{ field: imageField }] : []),
-    ...(hasSettings ? [{ global: SETTINGS_SLUG, field: "defaultImage" }] : []),
+  const placeholder = [
+    ...(imageField ? [`{{ doc.${imageField} }}`] : []),
+    ...(hasSettings ? [`{{ ${SETTINGS_SLUG}.defaultImage }}`] : []),
   ];
   return {
     name: "seo",
@@ -34,7 +34,7 @@ function seoGroup(mediaCollection: string, preview: PreviewSettings, tab: string
       { name: "preview", type: "json" as const, label: "Preview", admin: { component: "seo.preview", hideLabel: true, seo: preview } as Record<string, unknown> },
       { name: "metaTitle", type: "text" as const, label: "SEO title", admin: { description: "Leave empty to use the page title. Around 60 characters or fewer reads best in search." } },
       { name: "metaDescription", type: "textarea" as const, label: "SEO description", admin: { description: "Around 155 characters or fewer reads best in search." } },
-      { name: "image", type: "image" as const, relationTo: mediaCollection, label: "Social image", admin: { description: "Shown when the page is shared. 1200 × 630 works well.", placeholderFrom } },
+      { name: "image", type: "image" as const, relationTo: mediaCollection, label: "Social image", admin: { description: "Shown when the page is shared. 1200 × 630 works well.", placeholder } },
       { name: "canonicalUrl", type: "text" as const, label: "Canonical address", admin: { description: "Only set this when another address is the main one for this content." } },
       { name: "noindex", type: "boolean" as const, label: "Hide from search engines" },
     ],

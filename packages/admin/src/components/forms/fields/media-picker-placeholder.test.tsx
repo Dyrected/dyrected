@@ -25,13 +25,13 @@ const context = {
 vi.mock("../../../providers/dyrected-context", () => ({ useDyrected: () => context }))
 
 const PLACEHOLDER = "Image used while this field is empty"
-const sources = [{ field: "cover" }, { global: "seo-settings", field: "defaultImage" }]
+const sources = ["{{ doc.cover }}", "{{ seo_settings.defaultImage }}"]
 
 function show(props: Partial<React.ComponentProps<typeof MediaPicker>>) {
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queries}>
-      <MediaPicker collection="media" onChange={vi.fn()} placeholderFrom={sources} {...props} />
+      <MediaPicker collection="media" onChange={vi.fn()} imagePlaceholder={sources} {...props} />
     </QueryClientProvider>,
   )
 }
@@ -83,6 +83,13 @@ describe("MediaPicker placeholder", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(screen.queryByAltText(PLACEHOLDER)).toBeNull()
+  })
+
+  it("reads a single expression, written as in stored text", async () => {
+    globalGet.mockResolvedValue({ defaultImage: { url: "/media/default.png" } })
+    show({ imagePlaceholder: "{{ globals.seo_settings.defaultImage }}" })
+
+    expect((await screen.findByAltText(PLACEHOLDER)).getAttribute("src")).toBe("/media/default.png")
   })
 
   it("asks for nothing while the field has a value", async () => {

@@ -211,7 +211,7 @@ export function FieldRenderer({ schema, field, id, collection, context, data }: 
             onChange={fieldWithId.onChange}
             disabled={disabled}
             multiple={relSchema.hasMany}
-            placeholderFrom={(schema as ImageField).admin?.placeholderFrom}
+            imagePlaceholder={(schema as ImageField).admin?.placeholder}
             data={data}
             documentSlug={collection}
           />
