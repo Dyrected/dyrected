@@ -15,7 +15,9 @@ Don't make a routed page a global, even if there is only one today. The first re
 
 | The editor wants to | Use | Common mistake |
 | --- | --- | --- |
-| Write with links, bold, lists | `defineRichTextField` (stores an HTML string) | textarea |
+| Write body copy on a page, even if it's plain today | `defineRichTextField` (stores an HTML string) | textarea, which can't take a link or a list later |
+| Write a short plain blurb: card text, search description | `defineTextareaField` | rich text where the design can't show formatting |
+| Write a single line: heading, name, button wording | `defineTextField` | textarea |
 | Change a picture | `defineImageField` with `relationTo` an upload collection | a URL string |
 | Change a button or link | `defineUrlField` | a second "label" field |
 | Pick one of a few layouts | `defineSelectField` or radio | free text |
