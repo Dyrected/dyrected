@@ -19,14 +19,14 @@ describe("PageComparison", () => {
   const draft = { previewUrl: "https://site.test/menu", data: { title: "Draft title" } }
 
   it("loads the published address on the live side", () => {
-    render(<PageComparison liveUrl="https://site.test/old-menu" draft={draft} />)
+    render(<PageComparison liveUrl="https://site.test/old-menu" draft={draft} viewport="desktop" onViewportChange={() => {}} />)
 
     expect(frame("Live now").getAttribute("src")).toBe("https://site.test/old-menu")
     expect(frame("Your draft").getAttribute("src")).toBe("https://site.test/menu")
   })
 
   it("sends the draft to its own frame and never to the live page", () => {
-    render(<PageComparison liveUrl="https://site.test/menu" draft={draft} />)
+    render(<PageComparison liveUrl="https://site.test/menu" draft={draft} viewport="desktop" onViewportChange={() => {}} />)
     const live = vi.spyOn(frame("Live now").contentWindow!, "postMessage")
     const own = vi.spyOn(frame("Your draft").contentWindow!, "postMessage")
 

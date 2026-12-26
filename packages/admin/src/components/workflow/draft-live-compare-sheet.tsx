@@ -6,8 +6,9 @@ import type { Field as FieldSchema } from "@dyrected/sdk"
 import { buildDraftLiveComparison, type CompareCard } from "../../lib/draft-live-compare"
 import { mergeWords } from "../../lib/word-diff"
 import { cn } from "../../lib/utils"
+import { useMediaQuery } from "../../hooks/use-media-query"
 import { useDyrected } from "../../providers/dyrected-context"
-import { PageComparison } from "../live-preview/page-comparison"
+import { PageComparison, ViewportToggle, type Viewport } from "../live-preview/page-comparison"
 import type { PreviewFrameOptions } from "../live-preview/use-preview-frame"
 import { AdminSectionSkeleton } from "../layout/admin-loading"
 import { Button } from "../ui/button"
@@ -39,6 +40,10 @@ type View = "changes" | "page"
 export function DraftLiveCompareSheet({ open, onOpenChange, actions, preview, ...content }: DraftLiveCompareSheetProps) {
   const [view, setView] = useState<View>("changes")
   const showsPages = !!preview && view === "page"
+  const isWide = useMediaQuery("(min-width: 1024px)", true)
+  const isPhone = useMediaQuery("(max-width: 767px)")
+  const [chosenViewport, setViewport] = useState<Viewport | null>(null)
+  const viewport = chosenViewport ?? (isPhone ? "phone" : "desktop")
 
   return (
     <Sheet
@@ -52,11 +57,12 @@ export function DraftLiveCompareSheet({ open, onOpenChange, actions, preview, ..
         side="right"
         className={cn("dy-flex dy-w-full dy-flex-col dy-gap-0 dy-p-0", showsPages ? "sm:dy-max-w-[100vw]" : "sm:dy-max-w-xl")}
       >
-        <SheetHeader className="dy-border-0 dy-border-b dy-border-solid dy-border-border dy-px-4 dy-py-4 dy-text-left">
+        {/* One row where it fits, so the pages get the height. The close button sits at its end. */}
+        <SheetHeader className="dy-border-0 dy-border-b dy-border-solid dy-border-border dy-px-4 dy-py-4 dy-text-left lg:dy-flex-row lg:dy-items-center lg:dy-gap-4 lg:dy-space-y-0 lg:dy-py-2 lg:dy-pr-14">
           <SheetTitle className="dy-text-base dy-font-bold">Compare to live</SheetTitle>
-          <SheetDescription>What visitors will see change when you publish.</SheetDescription>
+          <SheetDescription className="lg:dy-sr-only">What visitors will see change when you publish.</SheetDescription>
           {preview && (
-            <div role="group" aria-label="Compare by" className="dy-flex dy-gap-1 dy-pt-1">
+            <div role="group" aria-label="Compare by" className="dy-flex dy-gap-1 dy-pt-1 lg:dy-pt-0">
               {([["changes", "Changes"], ["page", "Page"]] as const).map(([name, title]) => (
                 <Button key={name} type="button" size="sm" variant={view === name ? "secondary" : "ghost"} aria-pressed={view === name} onClick={() => setView(name)}>
                   {title}
@@ -64,10 +70,15 @@ export function DraftLiveCompareSheet({ open, onOpenChange, actions, preview, ..
               ))}
             </div>
           )}
+          {showsPages && isWide && (
+            <div className="dy-ml-auto">
+              <ViewportToggle value={viewport} onChange={setViewport} />
+            </div>
+          )}
         </SheetHeader>
         <div className={cn("dy-min-h-0 dy-flex-1 dy-p-4", showsPages ? "dy-overflow-hidden" : "dy-overflow-y-auto")}>
           {/* Mounted only while open, so nothing is fetched until it is asked for. */}
-          {open && <Comparison {...content} preview={showsPages ? preview : undefined} />}
+          {open && <Comparison {...content} preview={showsPages ? preview : undefined} viewport={viewport} onViewportChange={setViewport} />}
         </div>
         {actions && (
           <div className="dy-border-0 dy-border-t dy-border-solid dy-border-border dy-px-4 dy-py-3">
@@ -86,7 +97,12 @@ function Comparison({
   fields,
   draft,
   preview,
-}: Omit<DraftLiveCompareSheetProps, "open" | "onOpenChange" | "actions">) {
+  viewport,
+  onViewportChange,
+}: Omit<DraftLiveCompareSheetProps, "open" | "onOpenChange" | "actions"> & {
+  viewport: Viewport
+  onViewportChange: (viewport: Viewport) => void
+}) {
   const { client } = useDyrected()
   const live = useQuery({
     queryKey: ["collections", collection, "published", documentId, publishedRevision],
@@ -114,7 +130,7 @@ function Comparison({
   if (!published) return <p className="dy-m-0 dy-text-sm">Nothing is published yet.</p>
   if (preview) {
     const { liveUrlFor, ...frame } = preview
-    return <PageComparison liveUrl={liveUrlFor(published)} draft={frame} />
+    return <PageComparison liveUrl={liveUrlFor(published)} draft={frame} viewport={viewport} onViewportChange={onViewportChange} />
   }
   if (cards.length === 0) return <p className="dy-m-0 dy-text-sm">Your draft matches what visitors see.</p>
 
