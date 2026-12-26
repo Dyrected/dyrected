@@ -1,6 +1,6 @@
 {
   "name": "@dyrected/vue",
-  "version": "2.36.1",
+  "version": "2.37.0",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

@@ -1,5 +1,19 @@
 # @dyrected/plugin-form-builder
 
+## 5.0.0
+
+### Patch Changes
+
+- Updated dependencies [74a355d]
+- Updated dependencies [4435c83]
+- Updated dependencies [57bbd05]
+- Updated dependencies [54883aa]
+- Updated dependencies [610d155]
+- Updated dependencies [0648ad9]
+- Updated dependencies [5440a07]
+  - @dyrected/core@2.37.0
+  - @dyrected/react@2.37.0
+
 ## 4.0.0
 
 ### Minor Changes
