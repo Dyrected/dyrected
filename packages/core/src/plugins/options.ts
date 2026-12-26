@@ -14,9 +14,10 @@ export function validatePluginOptions(
   schema: PluginOptionField[],
   options: Record<string, unknown>,
   path: string,
+  codeOptions: string[] = [],
 ): OptionIssue[] {
   const issues = validateFields(schema, options, path);
-  const known = new Set(flatten(schema).map((field) => field.name));
+  const known = new Set([...flatten(schema).map((field) => field.name), ...codeOptions]);
   for (const name of Object.keys(options)) {
     if (!known.has(name) && !RESERVED.has(name)) {
       issues.push({ severity: "warning", path: `${path}.${name}`, message: `Unknown option "${name}".` });

@@ -5360,6 +5360,23 @@ npx dyrected bundle --check
 
 This reports whether your config can run in Cloud, without writing or uploading anything. It is a good pull request check.
 
+## Check that Cloud is up to date
+
+If a change works on your machine but not on the live site, check whether it was ever deployed:
+
+```bash
+npx dyrected deploy --check
+```
+
+This builds your config the way `deploy` does, compares it with the live deployment and uploads nothing. When they differ, it exits with code 1:
+
+```text
+✖  Cloud is running version <live>, deployed <date>, which differs from your local config (<local>).
+   → npx dyrected deploy
+```
+
+Run it in CI after your deploy step, or on a schedule, so a missed deploy fails a job instead of surprising an editor. Give it the same variables as your deploy, because a value your config reads while it builds changes the version. If you deploy with `--components`, pass the same file here.
+
 ## When a deploy is refused
 
 A refused deploy changes nothing: your current deployment stays live.
@@ -7922,6 +7939,12 @@ optionsSchema: [
 Add `required: true` to a field the app must give, and the app fails to load with a message naming the missing option. Mark a field `secret: true` when it holds a key or token. Then read it with `await ctx.resolveSecret(options.apiKey)` inside a handler, never while building the config. A plain string comes back unchanged, and a `secretRef("NAME")` is looked up from the app's secrets provider, so your plugin works for both kinds of app without knowing which it is in.
 
 `optionsSchema` is for options an app might set in a form. If your plugin cannot be created without certain options, check for them inside `config` rather than when the plugin is created. A tool that creates your plugin with no options just to read its settings will then still work, and the app still gets your clear message when it loads.
+
+Options that can only be written in code, such as a function, have no form field. Name them in `codeOptions` so the app is not told they are unknown:
+
+```ts
+codeOptions: ["onSubmit"],
+```
 
 ## Add admin screens
 
@@ -42658,6 +42681,70 @@ npx dyrected upgrade
 
 The command reads your `package.json`, resolves the latest published version of each Dyrected dependency it finds, and updates them together — so your `@dyrected/*` packages stay on matching versions.
 
+## `doctor`
+
+Run this when something does not work, or before you release. It loads your config and tells you what is missing, with the command or setting that fixes each problem.
+
+```bash
+npx dyrected doctor
+```
+
+A problem looks like this:
+
+```text
+⚠️  [secrets] FORM_BUILDER_SECRET is not set on this machine, and the form-builder plugin needs it.
+   → Add FORM_BUILDER_SECRET=<value> to .env. For a random value: openssl rand -hex 32
+```
+
+It checks your config, plugins and endpoints, the secrets your plugins need, rules that send email with nothing to send it, menu entries, and how your content is modelled. It reads your database and can create Dyrected's system tables there, so take care when `.env` points at a live one.
+
+Two more checks run when they can:
+
+- **Cloud.** With `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` set, it lists secrets missing on Cloud and notes when the live deployment differs from your config. That note does not fail `--ci`, so you can run `doctor` before you deploy. To fail on it, use `deploy --check`.
+- **Your running server.** With `DYRECTED_URL` and `DYRECTED_TOKEN` (an admin's sign-in token) set, it compares the menu in your config with the one the server returns.
+
+The output ends with anything it could not check, and why.
+
+| Flag | Description |
+| --- | --- |
+| `-c, --config <path>` | Path to your `dyrected.config.ts`. |
+| `--env-path <path>` | Load a specific env file first. |
+| `--ci` | Exit with code 1 on any error or warning. Suggestions about your content model never fail it. |
+| `--json` | Print the results as JSON, for scripts and coding agents. |
+| `--components <path>` | The admin component entry you deploy with, so the deployment can be compared. |
+| `-u, --url <url>` | Server or Cloud API URL. Falls back to `$DYRECTED_URL`. |
+
+### Read the results from a script
+
+`--json` prints one object. `ok` is `false` when there is an error or a warning.
+
+```json
+{
+  "version": 1,
+  "ok": false,
+  "counts": { "error": 0, "warning": 1, "advice": 0, "info": 0, "pass": 0 },
+  "findings": [
+    {
+      "id": "secrets.local-missing",
+      "level": "warning",
+      "area": "secrets",
+      "message": "FORM_BUILDER_SECRET is not set on this machine, and the form-builder plugin needs it.",
+      "fix": "Add FORM_BUILDER_SECRET=<value> to .env. For a random value: openssl rand -hex 32"
+    }
+  ],
+  "skipped": []
+}
+```
+
+| Field | What it holds |
+| --- | --- |
+| `version` | The shape of this object. It changes only if a field is renamed or removed. |
+| `findings[].id` | A stable name for the check, safe to match on. |
+| `findings[].level` | `error`, `warning`, `advice`, `info` or `pass`. |
+| `findings[].area` | The part of the app, such as `secrets`, `email` or `model`. |
+| `findings[].fix` | What to run or change. Present on errors, warnings and suggestions. |
+| `skipped` | Checks that could not run, each with an `id` and a `reason`. |
+
 ## `bundle`
 
 Build a content-hashed bundle of your `dyrected.config.ts` and check that your functions will run in Dyrected Cloud before deploying. Database and storage adapters are excluded because Cloud supplies its own.
@@ -42697,6 +42784,7 @@ npx dyrected deploy
 | `--env-path <path>` | Load a specific env file before deploying. |
 | `--cmd <command>` | Run this build command first, then deploy. Without a secret key, and in Vercel or Netlify previews, it only builds. See [Deploy on every build](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments#deploy-on-every-build). |
 | `--skip-on-error` | Warn instead of failing when the deploy fails. Without `--cmd`, it also does nothing in Vercel or Netlify previews. |
+| `--check` | Upload nothing. Exit with code 1 unless Cloud is already running this config. See [Check that Cloud is up to date](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments#check-that-cloud-is-up-to-date). |
 
 ## `secrets`
 

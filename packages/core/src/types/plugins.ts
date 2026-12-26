@@ -225,6 +225,11 @@ export interface PluginDefinition {
   /** Describes the plugin's own options. Checked when the config loads. */
   optionsSchema?: PluginOptionField[];
   /**
+   * Options that can only be written in code, such as functions and lists of objects, so they have no
+   * entry in `optionsSchema`. Listing them stops them being reported as unknown.
+   */
+  codeOptions?: string[];
+  /**
    * Pure, synchronous config transform. The same input and options must give the same output,
    * with no I/O, clock or randomness. Use the `ctx` helpers to add things.
    */
