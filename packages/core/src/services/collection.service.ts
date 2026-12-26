@@ -117,6 +117,8 @@ export interface FindEvents {
   onIgnoredFilters?: (fields: string[]) => void;
   /** Called when the collection is empty and declares `initialData`. The documents are read again afterwards. */
   seedEmpty?: (rows: readonly Record<string, unknown>[]) => Promise<unknown>;
+  /** Do not create missing rows of a collection keyed with `initialDataKey`, to see only what is stored. */
+  skipKeyedSeeds?: boolean;
 }
 
 export interface UpdateEvents {
@@ -202,7 +204,7 @@ export class CollectionService {
 
     // Keyed rows are looked for on every read, filtered or not: a page asking for one of them by name must find it.
     // Tenant-scoped collections are left out, because a seeded row has no tenant to belong to.
-    if (this.collection.initialDataKey && !this.tenantPolicy(config)) {
+    if (this.collection.initialDataKey && !events.skipKeyedSeeds && !this.tenantPolicy(config)) {
       await ensureKeyedSeeds(this.collection, {
         db,
         create: (row) => this.seed([row], { ...scope, user: undefined }),
