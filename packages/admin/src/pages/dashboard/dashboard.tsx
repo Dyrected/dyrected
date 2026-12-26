@@ -4,6 +4,9 @@ import { Link } from "react-router-dom"
 import { useQueries, useQuery } from "@tanstack/react-query"
 import { useDyrected } from "../../providers/dyrected-context"
 import { useAdminFeatures } from "../../hooks/use-admin-features"
+import { humanize } from "../../components/document-meta"
+import { displayToneClass, getOptionBadge, optionLabel, type BadgeSpec } from "../../lib/format"
+import { cn } from "../../lib/utils"
 import { isStorageNotConfiguredError } from "../../lib/media-utils"
 import { Button } from "../../components/ui/button"
 
@@ -51,7 +54,7 @@ type RecentEdit = {
   collectionSlug: string
   collectionLabel: string
   updatedAt?: string
-  status?: string
+  status: ReturnType<typeof getStatus>
 }
 
 type AttentionItem = {
@@ -84,11 +87,12 @@ function getDocumentTitle(collection: SchemaCollection, doc: Record<string, unkn
   return value ? String(value) : "Untitled"
 }
 
+/** `null` when there is no date to show. */
 function formatRelativeDate(value?: string) {
-  if (!value) return "Recently"
+  if (!value) return null
 
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return "Recently"
+  if (Number.isNaN(date.getTime())) return null
 
   const diffMs = Date.now() - date.getTime()
   const diffMinutes = Math.max(0, Math.floor(diffMs / 60000))
@@ -105,9 +109,17 @@ function formatRelativeDate(value?: string) {
   return date.toLocaleDateString()
 }
 
-function getStatusLabel(doc: Record<string, unknown>) {
+/** The status as the editor knows it: the option's label and colour, never the stored value. */
+function getStatus(collection: SchemaCollection, doc: Record<string, unknown>): { label: string; tone?: BadgeSpec["tone"] } {
   const status = doc.status || doc._status
-  return typeof status === "string" && status.trim() ? status : "Updated"
+  if (typeof status !== "string" || !status.trim()) return { label: "Updated" }
+
+  const field = findField(collection, "status")
+  const badge = getOptionBadge(status, (field?.admin as { format?: Parameters<typeof getOptionBadge>[1] } | undefined)?.format, field?.options as Parameters<typeof optionLabel>[1])
+  if (badge) return badge
+  const label = optionLabel(status, field?.options as Parameters<typeof optionLabel>[1])
+  // No option to name it (a draft or published flag): read the value as words.
+  return { label: label === status ? humanize(status) : label }
 }
 
 function findField(collection: SchemaCollection, fieldName: string) {
@@ -175,7 +187,7 @@ export function Dashboard() {
 
   const { schemas: contextSchemas } = useDyrected()
   // The Setup page can be switched off; attention items then point at the dashboard itself.
-  const { setupPageVisible } = useAdminFeatures()
+  const { setupPageVisible, canFixSetup } = useAdminFeatures()
   const setupTarget = setupPageVisible ? "/setup" : "/"
   const schemas = contextSchemas
   const isLoadingSchemas = !schemas
@@ -248,7 +260,7 @@ export function Dashboard() {
         collectionSlug: collection.slug,
         collectionLabel: getCollectionLabel(collection),
         updatedAt: typeof doc.updatedAt === "string" ? doc.updatedAt : undefined,
-        status: getStatusLabel(doc),
+        status: getStatus(collection, doc),
       }))
     })
     .sort((a: RecentEdit, b: RecentEdit) => {
@@ -333,7 +345,8 @@ export function Dashboard() {
     0,
   )
 
-  const attentionItems: AttentionItem[] = [
+  // Problems with the project itself. An editor cannot act on these, so they are not shown them.
+  const setupItems: AttentionItem[] = [
     ...((schemas?.configDiagnostics || []).map((issue) => ({
       key: `config-${issue.source}-${issue.path}`,
       title: `Configuration ${issue.severity === "warning" ? "warning" : "error"} in ${issue.path}`,
@@ -397,30 +410,6 @@ export function Dashboard() {
           to: setupTarget,
         }]
       : []),
-    ...(pendingInvitesTotal > 0
-      ? [{
-          key: "pending-invites",
-          title: `${pendingInvitesTotal} invited user${pendingInvitesTotal === 1 ? "" : "s"} still need to accept`,
-          description: "Pending invites are already visible in the admin user list. Review who still needs access and resend or revoke old invitations if needed.",
-          to: authCollections[0] ? `/collections/${authCollections[0].slug}` : setupTarget,
-        }]
-      : []),
-    ...(workflowAttentionTotal > 0
-      ? [{
-          key: "workflow-backlog",
-          title: `${workflowAttentionTotal} item${workflowAttentionTotal === 1 ? "" : "s"} are waiting for review`,
-          description: "Some content is sitting in review-related workflow states and may be blocking publishing.",
-          to: workflowAttentionCollections[0] ? `/collections/${workflowAttentionCollections[0].slug}` : "/",
-        }]
-      : []),
-    ...(missingAltTotal > 0
-      ? [{
-          key: "media-missing-alt-content",
-          title: `${missingAltTotal} media item${missingAltTotal === 1 ? "" : "s"} are missing alt text`,
-          description: "Add alt text to uploaded media so images stay accessible and easier to manage later.",
-          to: uploadCollections[0] ? `/collections/${uploadCollections[0].slug}` : setupTarget,
-        }]
-      : []),
     ...authCollectionsMissingRoles.map((collection) => ({
       key: `roles-${collection.slug}`,
       title: `${getCollectionLabel(collection)} cannot assign invite roles cleanly`,
@@ -449,6 +438,34 @@ export function Dashboard() {
         description: "Globals are useful for site settings, navigation, and footer content.",
         to: setupTarget,
       }]
+      : []),
+  ]
+
+  const attentionItems: AttentionItem[] = [
+    ...(canFixSetup ? setupItems : []),
+    ...(pendingInvitesTotal > 0
+      ? [{
+          key: "pending-invites",
+          title: `${pendingInvitesTotal} invited user${pendingInvitesTotal === 1 ? "" : "s"} still need to accept`,
+          description: "Pending invites are already visible in the admin user list. Review who still needs access and resend or revoke old invitations if needed.",
+          to: authCollections[0] ? `/collections/${authCollections[0].slug}` : setupTarget,
+        }]
+      : []),
+    ...(workflowAttentionTotal > 0
+      ? [{
+          key: "workflow-backlog",
+          title: `${workflowAttentionTotal} item${workflowAttentionTotal === 1 ? "" : "s"} are waiting for review`,
+          description: "Some content is sitting in review-related workflow states and may be blocking publishing.",
+          to: workflowAttentionCollections[0] ? `/collections/${workflowAttentionCollections[0].slug}` : "/",
+        }]
+      : []),
+    ...(missingAltTotal > 0
+      ? [{
+          key: "media-missing-alt-content",
+          title: `${missingAltTotal} media item${missingAltTotal === 1 ? "" : "s"} are missing alt text`,
+          description: "Add alt text to uploaded media so images stay accessible and easier to manage later.",
+          to: uploadCollections[0] ? `/collections/${uploadCollections[0].slug}` : setupTarget,
+        }]
       : []),
   ]
 
@@ -590,8 +607,14 @@ export function Dashboard() {
                       </p>
                       <p className="dy-text-xs dy-text-muted-foreground">{edit.collectionLabel}</p>
                     </div>
-                    <Badge variant="outline" className="dy-w-fit dy-border-primary/20 dy-bg-primary/5 dy-text-[10px] dy-text-primary">
-                      {edit.status}
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "dy-w-fit dy-text-[10px]",
+                        edit.status.tone ? displayToneClass(edit.status.tone) : "dy-border-primary/20 dy-bg-primary/5 dy-text-primary",
+                      )}
+                    >
+                      {edit.status.label}
                     </Badge>
                     <span className="dy-text-xs dy-text-muted-foreground sm:dy-text-right">
                       {formatRelativeDate(edit.updatedAt)}
@@ -642,7 +665,7 @@ export function Dashboard() {
               <Globe className="dy-h-8 dy-w-8 dy-text-muted-foreground/40" />
               <div className="dy-space-y-1">
                 <p className="dy-text-sm dy-font-semibold">Nothing urgent</p>
-                <p className="dy-text-xs dy-text-muted-foreground">Your content model looks ready for editing.</p>
+                <p className="dy-text-xs dy-text-muted-foreground">Nothing needs your attention right now.</p>
               </div>
             </div>
           )}

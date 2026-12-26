@@ -241,7 +241,7 @@ export function resolveOptionFormat(format: OptionFormat | undefined): OptionFor
 /** Field `options` as they arrive at render time — bare strings or `{ label, value }`. */
 type FieldOption = string | { label?: string; value?: unknown }
 
-function optionLabel(value: unknown, options: FieldOption[] | undefined): string {
+export function optionLabel(value: unknown, options: FieldOption[] | undefined): string {
   if (Array.isArray(options)) {
     for (const option of options) {
       if (typeof option === "string") {

@@ -30,7 +30,7 @@ import { LivePreviewPane } from "../../components/live-preview/LivePreviewPane"
 import { NestedEditorProvider, useNestedEditor } from "../../components/forms/nested-editor-context"
 import { resolveContainerPath } from "../../components/forms/utils"
 import { useSidebarControl } from "../../components/layout/sidebar-control"
-import type { Field as FieldSchema, PaginatedResult } from "@dyrected/sdk"
+import type { Field as FieldSchema } from "@dyrected/sdk"
 import { WorkflowPanel } from "../../components/workflow/WorkflowPanel"
 import { WorkflowTransitionSplitButton } from "../../components/workflow/workflow-transition-controls"
 import { resolveDocumentTitle } from "../../lib/document-title"
@@ -62,9 +62,9 @@ import { applyTenantFieldPolicy, resolveTenantUi } from "../../lib/multi-tenant"
 import {
   AdminCommandListSkeleton,
   AdminEditorSkeleton,
-  AdminSectionSkeleton,
 } from "../../components/layout/admin-loading"
 import { AdminNotFound } from "../../components/layout/admin-not-found"
+import { AuditPanel } from "./audit-panel"
 import { useMediaQuery } from "../../hooks/use-media-query"
 
 const FormEngine = lazy(async () => {
@@ -1092,13 +1092,17 @@ export function EditEntryPage() {
       onSelect: () => setMobilePreview((v) => !v),
     })
   }
+  // Creating another record is not an action on this one, so it sits beside the title. There is no
+  // room for it there below `lg`, where it joins the menu instead.
+  const createLabel = `New ${schema?.labels?.singular || schema?.slug || "entry"}`
+  const createAnother = () => navigate(`/collections/${slug}/new`)
   if (isEdit && canCreate) {
     documentActions.push({
       key: "new",
       icon: Plus,
-      label: "New",
-      title: "Add new entry",
-      onSelect: () => navigate(`/collections/${slug}/new`),
+      label: createLabel,
+      placement: "menu",
+      onSelect: createAnother,
     })
   }
   documentActions.push({
@@ -1276,6 +1280,18 @@ export function EditEntryPage() {
                 )}
               </>
             )}
+            {isEdit && canCreate && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="dy-hidden dy-h-8 dy-shrink-0 dy-gap-1.5 dy-rounded-lg dy-text-xs lg:dy-inline-flex"
+                onClick={createAnother}
+              >
+                <Plus className="dy-h-3.5 dy-w-3.5" />
+                {createLabel}
+              </Button>
+            )}
           </div>
 
           <div className="dy-ml-auto dy-flex dy-items-center dy-gap-1">
@@ -1398,7 +1414,7 @@ export function EditEntryPage() {
           {/* Right Column: Header + Form */}
           <div className={cn(
             "dy-px-4 dy-py-6 md:dy-px-4 lg:dy-px-4 lg:dy-py-6 dy-transition-all dy-duration-500",
-            showLivePreview ? "dy-flex-none dy-w-full lg:dy-w-auto dy-min-w-0 dy-overflow-y-auto" : showWorkflowSidebar ? "dy-flex-1 dy-max-w-3xl xl:dy-max-w-4xl dy-mx-auto dy-w-full dy-overflow-y-auto" : "dy-flex-1 dy-max-w-4xl xl:dy-max-w-5xl dy-mx-auto dy-w-full",
+            showLivePreview ? "dy-flex-none dy-w-full lg:dy-w-auto dy-min-w-0 dy-overflow-y-auto" : showWorkflowSidebar ? "dy-flex-1 dy-max-w-3xl xl:dy-max-w-4xl dy-mx-auto dy-w-full dy-overflow-y-auto" : "dy-flex-1 dy-max-w-3xl dy-mx-auto dy-w-full",
             // Mobile single-pane: yield the screen to the preview when selected.
             mobilePreview && showLivePreview ? "dy-hidden lg:dy-block" : ""
           )}
@@ -1424,7 +1440,7 @@ export function EditEntryPage() {
 
               {activeTab === "audit" && (
                 <div className="dy-animate-in dy-fade-in dy-duration-200 dy-max-w-3xl dy-mx-auto dy-py-6">
-                  <AuditPanel
+                  <AuditPanel fields={fieldsList}
                     collection={slug!}
                     documentId={id!}
                   />
@@ -1722,137 +1738,5 @@ export function EditEntryPage() {
         )
       })()}
     </NestedEditorProvider>
-  )
-}
-
-interface AuditEntry {
-  id: string
-  operation: string
-  user: string | null
-  timestamp: string
-  changes: string
-}
-
-function AuditPanel({ collection, documentId }: { collection: string; documentId: string }) {
-  const { client } = useDyrected()
-
-  const { data: auditData, isLoading } = useQuery({
-    queryKey: ["audit-log", collection, documentId],
-    queryFn: async () => {
-      const result = await client!.collectionAudit(collection, {
-        where: { documentId }
-      })
-      return result as PaginatedResult<AuditEntry>
-    },
-  })
-
-  if (isLoading) {
-    return (
-      <AdminSectionSkeleton className="dy-py-2" rows={3} />
-    )
-  }
-
-  const logs = auditData?.docs || []
-
-  if (logs.length === 0) {
-    return (
-      <div className="dy-text-center dy-py-12 dy-text-muted-foreground dy-text-sm">
-        No audit logs found for this document.
-      </div>
-    )
-  }
-
-  return (
-    <div className="dy-space-y-6">
-      <div className="dy-flex dy-items-center dy-justify-between">
-        <h2 className="dy-text-lg dy-font-bold">Audit History</h2>
-      </div>
-      <div className="dy-space-y-4">
-        {logs.map((log) => {
-          let changeDetails = null
-          try {
-            const parsed = JSON.parse(log.changes)
-            const before = parsed.before || {}
-            const after = parsed.after || {}
-            const diffs: { field: string; from: unknown; to: unknown }[] = []
-
-            const allKeys = Array.from(new Set([...Object.keys(before), ...Object.keys(after)]))
-            for (const key of allKeys) {
-              if (["updatedAt", "updatedBy", "createdAt", "createdBy", "id"].includes(key)) continue
-              if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
-                diffs.push({ field: key, from: before[key], to: after[key] })
-              }
-            }
-
-            if (diffs.length > 0) {
-              changeDetails = (
-                <div className="dy-mt-3 dy-overflow-x-auto dy-rounded-lg dy-border dy-border-border/40">
-                  <table className="dy-w-full dy-text-left dy-text-xs">
-                    <thead>
-                      <tr className="dy-bg-muted/40 dy-border-b dy-border-border/40">
-                        <th className="dy-px-3 dy-py-2 dy-font-semibold dy-text-muted-foreground">Field</th>
-                        <th className="dy-px-3 dy-py-2 dy-font-semibold dy-text-muted-foreground">Before</th>
-                        <th className="dy-px-3 dy-py-2 dy-font-semibold dy-text-muted-foreground">After</th>
-                      </tr>
-                    </thead>
-                    <tbody className="dy-divide-y dy-divide-border/30">
-                      {diffs.map((diff) => (
-                        <tr key={diff.field}>
-                          <td className="dy-px-3 dy-py-2 dy-font-mono dy-font-semibold dy-text-foreground">{diff.field}</td>
-                          <td className="dy-px-3 dy-py-2 dy-text-muted-foreground dy-max-w-[200px] dy-truncate" title={JSON.stringify(diff.from)}>
-                            {diff.from === null || diff.from === undefined ? (
-                              <span className="dy-italic dy-text-muted-foreground/40">empty</span>
-                            ) : typeof diff.from === "object" ? (
-                              JSON.stringify(diff.from)
-                            ) : (
-                              String(diff.from)
-                            )}
-                          </td>
-                          <td className="dy-px-3 dy-py-2 dy-text-foreground dy-max-w-[200px] dy-truncate" title={JSON.stringify(diff.to)}>
-                            {diff.to === null || diff.to === undefined ? (
-                              <span className="dy-italic dy-text-muted-foreground/40">empty</span>
-                            ) : typeof diff.to === "object" ? (
-                              JSON.stringify(diff.to)
-                            ) : (
-                              String(diff.to)
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )
-            }
-          } catch {
-            // Ignore parse errors
-          }
-
-          return (
-            <div key={log.id} className="dy-p-5 dy-rounded-2xl dy-border dy-border-border/60 dy-bg-card dy-shadow-sm dy-space-y-2">
-              <div className="dy-flex dy-items-center dy-justify-between">
-                <div className="dy-flex dy-items-center dy-gap-2">
-                  <span className={cn(
-                    "dy-px-2 dy-py-0.5 dy-rounded-full dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-wider",
-                    log.operation === "create" ? "dy-bg-emerald-50 dy-text-emerald-700 dy-border dy-border-emerald-200" :
-                      log.operation === "delete" ? "dy-bg-red-50 dy-text-red-700 dy-border dy-border-red-200" :
-                        "dy-bg-blue-50 dy-text-blue-700 dy-border dy-border-blue-200"
-                  )}>
-                    {log.operation}
-                  </span>
-                  <span className="dy-text-xs dy-text-muted-foreground">
-                    by <span className="dy-font-mono dy-text-foreground">{log.user || "System"}</span>
-                  </span>
-                </div>
-                <span className="dy-text-xs dy-text-muted-foreground">
-                  {new Date(log.timestamp).toLocaleString()}
-                </span>
-              </div>
-              {changeDetails}
-            </div>
-          )
-        })}
-      </div>
-    </div>
   )
 }
