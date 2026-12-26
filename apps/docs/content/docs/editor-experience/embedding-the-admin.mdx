@@ -1,0 +1,82 @@
+---
+title: Size, styles and a live demo
+description: Give the embedded admin the space it needs, know what your site's CSS can reach, and put a throwaway demo of the editor on a public page.
+---
+
+The admin is a component inside your app, so your page decides how big it is. This page covers that, what happens to your styles, and how to show the editor to visitors without giving them your content.
+
+## Fill the screen
+
+The admin fills the height of its parent. Give the parent a height:
+
+```tsx
+// app/admin/[[...path]]/page.tsx
+import { DyrectedAdmin } from "@dyrected/next/admin";
+
+export default function AdminPage() {
+  return (
+    <div style={{ height: "100dvh" }}>
+      <DyrectedAdmin />
+    </div>
+  );
+}
+```
+
+Render the page without your site's header and footer, so editors get the whole window. In Next.js, that means keeping them in a layout the admin route does not use. In Nuxt, set `definePageMeta({ layout: false })`.
+
+To fit the admin inside your own dashboard, give the parent the height that is left over and pass `isEmbedded`.
+
+## Your styles and the admin's
+
+The admin's classes are prefixed with `dy-`, so they do not change your pages. In the other direction, plain element rules such as `a { color: blue }` or `h2 { font-size: 3rem }` do not restyle the admin's own screens.
+
+A rule in your CSS that uses a class or `!important` can still reach it. To change how the admin looks on purpose, use [branding](/docs/editor-experience/white-labeling) for the name, logo and colours, or [custom CSS](/docs/editor-experience/customizing-css).
+
+## A live demo of the editor
+
+A demo needs two things: nothing real to damage, and no sign-in. Run a second Dyrected server with its own config, an in-memory database and no accounts:
+
+```ts
+// demo.config.ts
+import { defineConfig } from "@dyrected/core";
+import { sqliteAdapter } from "@dyrected/db-sqlite";
+
+export default defineConfig({
+  db: sqliteAdapter({ filename: ":memory:" }),
+  // There are no accounts, so the admin has to be able to read the model signed out.
+  exposeSchemaPublicly: true,
+  collections: [],
+  globals: [
+    {
+      slug: "home",
+      label: "Home page",
+      access: { read: true, update: true },
+      fields: [{ name: "headline", type: "text", label: "Headline" }],
+      initialData: { headline: "Try changing me" },
+    },
+  ],
+});
+```
+
+Mount it beside your real server, then point an admin at it:
+
+```ts
+// app/demo-api/[...slug]/route.ts
+import { dyrectedNextHandler } from "@dyrected/next/server";
+import config from "../../../demo.config";
+
+export const { GET, POST, PATCH, PUT, DELETE, OPTIONS } = dyrectedNextHandler(config, { basePath: "/demo-api" });
+```
+
+```tsx
+<div style={{ height: "600px" }}>
+  <DyrectedAdmin baseUrl="/demo-api" />
+</div>
+```
+
+Visitors can edit and save, and everything is gone when the server restarts. Keep these limits:
+
+- Put only made-up content in the demo config. Never import your real config or point it at your database.
+- Everyone shares one copy, so visitors see each other's edits.
+- Leave out upload collections, email and plugins that call other services. Anyone on the internet can use what you configure.
+- The database lives in the memory of one process. Use a long-running Node server. On serverless hosting, each instance has its own copy and edits seem to vanish.

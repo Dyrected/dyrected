@@ -18,7 +18,8 @@ describe("buildGuideUrl", () => {
 
     expect(url.origin + url.pathname).toBe("https://www.dyrected.com/guide");
     expect(url.searchParams.get("source")).toBe("admin");
-    expect(url.searchParams.get("stack")).toBe("nextjs");
+    // The website guide does not read a framework, so none is sent.
+    expect(url.searchParams.has("stack")).toBe(false);
     expect(url.searchParams.get("projectId")).toBe("proj_123");
     expect(url.searchParams.get("endpoint")).toBe(
       "https://api.example.com/dyrected",
