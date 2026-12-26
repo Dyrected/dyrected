@@ -18,7 +18,7 @@ import type {
 } from "./types/index.js";
 import type { HookRequestContext } from "./types/request.js";
 import { getAdminAuthCollection } from "./utils/admin-auth.js";
-import { mergeDynamicConfig } from "./utils/block-references.js";
+import { mergeDynamicConfig, asRequestConfig } from "./utils/block-references.js";
 import { normalizeConfig } from "./utils/config.js";
 import { isSiteAuthorized, resolveProjectId } from "./utils/tenant.js";
 import { registerServerClientFactory } from "./plugins/server-client-registry.js";
@@ -335,7 +335,7 @@ export function createServerClient(rawConfig: ServerConfigInput, clientOptions: 
     await ensureSchema();
     const config =
       projectId && baseConfig.onSchemaFetch
-        ? mergeDynamicConfig(baseConfig, await baseConfig.onSchemaFetch(projectId))
+        ? asRequestConfig(mergeDynamicConfig(baseConfig, await baseConfig.onSchemaFetch(projectId)))
         : baseConfig;
 
     if (!overrideAccess && user && !isSiteAuthorized(user, undefined, projectId ?? "default", config.projectAssignment)) {
