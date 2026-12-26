@@ -39,6 +39,17 @@ describe("seoPlugin", () => {
     expect(tabFor("")).toBeUndefined();
   });
 
+  it("tells the empty social image field to show what the page would use instead", () => {
+    const placeholderFor = (extra: object) => {
+      const { config } = testPlugin(() => seoPlugin({ siteUrl: "https://example.com", collections: ["pages"], ...extra }), { config: base as any });
+      return (config.collections.find((c) => c.slug === "pages")!.fields.find((f: any) => f.name === "seo") as any).fields[3].admin.placeholder;
+    };
+    const fromSettings = "{{ seo_settings.defaultImage }}";
+    expect(placeholderFor({})).toEqual([fromSettings]);
+    expect(placeholderFor({ collections: { pages: { imageField: "cover" } } })).toEqual(["{{ doc.cover }}", fromSettings]);
+    expect(placeholderFor({ settings: false })).toEqual([]);
+  });
+
   it("uses a different media collection when asked", () => {
     const { config } = testPlugin(() => seoPlugin({ siteUrl: "https://example.com", collections: ["pages"], mediaCollection: "files" }), { config: { collections: [...base.collections, { slug: "files", fields: [] }] } as any });
     const group = config.collections.find((c) => c.slug === "pages")!.fields.find((f: any) => f.name === "seo") as any;

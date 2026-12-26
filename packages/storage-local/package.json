@@ -9,7 +9,8 @@
   ],
   "scripts": {
     "build": "tsc",
-    "dev": "tsc --watch"
+    "dev": "tsc --watch",
+    "test": "vitest run"
   },
   "dependencies": {
     "fs-extra": "^11.2.0",
@@ -17,7 +18,8 @@
   },
   "devDependencies": {
     "@types/fs-extra": "^11.0.4",
-    "typescript": "^5.4.5"
+    "typescript": "^5.4.5",
+    "vitest": "^1.0.0"
   },
   "license": "BUSL-1.1",
   "author": "Busola Okeowo <busolaokemoney@gmail.com>",
