@@ -55,7 +55,6 @@ import { CSS } from "@dnd-kit/utilities"
 import { useCallback, useMemo } from "react"
 import { PublishingStatusCard } from "./publishing-status-card"
 import { resolvePublishingStatus, resolveWorkflowState } from "../../lib/workflow-ui"
-import { buildDraftLiveComparison } from "../../lib/draft-live-compare"
 import type { WorkflowTransition } from "@dyrected/core"
 import { isUserAdmin } from "@dyrected/core"
 import { applyTenantFieldPolicy, resolveTenantUi } from "../../lib/multi-tenant"
@@ -755,20 +754,6 @@ export function EditEntryPage() {
   }
 
   const workflowAvailable = !!(workflowConfig && isEdit && workflowMeta)
-  const liveSnapshot = (entry?.__published && typeof entry.__published === "object"
-    ? entry.__published
-    : null) as Record<string, unknown> | null
-  const compareToLiveEnabled = workflowAvailable && !!liveSnapshot
-  const compareToLiveReason = !workflowAvailable
-    ? "Workflow is not enabled for this entry."
-    : liveSnapshot
-      ? null
-      : "No live snapshot exists yet. Publish this entry once to compare future draft changes."
-  const draftLiveComparison = useMemo(() => buildDraftLiveComparison({
-    fields: orderedFields as FieldSchema[],
-    draft: (previewData || entry || null) as Record<string, unknown> | null,
-    live: liveSnapshot,
-  }), [entry, liveSnapshot, orderedFields, previewData])
   const workflowAutosaveConfig = resolveWorkflowAutosaveSettings(schema)
   const workflowAutosaveEnabled = Boolean(
     isEdit
@@ -1201,8 +1186,6 @@ export function EditEntryPage() {
         config: workflowConfig,
         meta: workflowMeta,
         onCompareToLive: () => setCompareSheetOpen(true),
-        compareToLiveEnabled,
-        compareToLiveReason,
         userId: (user?.sub ?? user?.id) as string | undefined,
       } : undefined}
     />
@@ -1795,11 +1778,15 @@ export function EditEntryPage() {
           </div>
         )}
       </div>
-      {workflowAvailable && compareToLiveEnabled && (
+      {workflowAvailable && (
         <DraftLiveCompareSheet
           open={compareSheetOpen}
           onOpenChange={setCompareSheetOpen}
-          comparison={draftLiveComparison}
+          collection={slug!}
+          documentId={id!}
+          publishedRevision={workflowMeta.publishedRevision}
+          fields={fieldsList}
+          draft={(previewData || entry) as Record<string, unknown> | undefined}
         />
       )}
       {isDeleteDialogOpen && id && (() => {

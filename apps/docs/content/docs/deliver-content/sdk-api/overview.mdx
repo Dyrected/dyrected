@@ -261,6 +261,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 | <code>update</code> (required) |  |
 | <code>delete</code> (required) |  |
 | <code>transition</code> (required) | Perform a workflow transition on a document.  Sends &#96;POST /api/collections/:collection/:id/transitions/:transition&#96;. Requires the client to have a valid bearer token set via &#96;setToken()&#96;. |
+| <code>publishedVersion</code> (required) | Fetch what visitors see now for a workflow document, to compare it with the working copy.  Sends &#96;GET /api/collections/:collection/:id/published&#96;. Requires a signed-in user who may read the document. Field read access applies. |
 | <code>workflowHistory</code> (required) | Fetch the workflow history for a document.  Sends &#96;GET /api/collections/:collection/:id/workflow-history&#96;. |
 | <code>audit</code> (required) | Fetch audit entries across every audited collection the current caller can read.  Sends &#96;GET /api/audit&#96;. |
 | <code>collectionAudit</code> (required) | Fetch audit entries for a single collection.  Sends &#96;GET /api/collections/:collection/__audit&#96;. |

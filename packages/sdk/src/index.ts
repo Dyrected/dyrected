@@ -1730,6 +1730,21 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
   }
 
   /**
+   * Fetch what visitors see now for a workflow document, to compare it with the working copy.
+   *
+   * Sends `GET /api/collections/:collection/:id/published`. Requires a signed-in user who
+   * may read the document. Field read access applies.
+   *
+   * @returns `{ published: null }` when nothing is published.
+   */
+  async publishedVersion<T = Record<string, unknown>>(
+    collection: string,
+    id: string,
+  ): Promise<{ published: T | null }> {
+    return this.request(`/api/collections/${collection}/${id}/published`);
+  }
+
+  /**
    * Fetch the workflow history for a document.
    *
    * Sends `GET /api/collections/:collection/:id/workflow-history`.

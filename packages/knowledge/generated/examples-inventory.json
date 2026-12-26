@@ -4518,15 +4518,15 @@
     "id": "/editor-experience/publishing/overview#example-5",
     "page": "/editor-experience/publishing/overview",
     "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/editor-experience/publishing/overview#example-6",
     "page": "/editor-experience/publishing/overview",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/editor-experience/publishing/overview#example-7",
@@ -4740,6 +4740,13 @@
   },
   {
     "id": "/editor-experience/publishing/overview#example-37",
+    "page": "/editor-experience/publishing/overview",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/publishing/overview#example-38",
     "page": "/editor-experience/publishing/overview",
     "language": "ts",
     "classification": "syntax-checked",

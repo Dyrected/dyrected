@@ -49,8 +49,6 @@ function setup({ logs = [] as unknown[], history = [] as unknown[], withWorkflow
           config,
           meta: { state: "review", revision: 2, ...meta } as never,
           onCompareToLive: vi.fn(),
-          compareToLiveEnabled: false,
-          compareToLiveReason: "Publish once to compare.",
         } : undefined}
       />
     </QueryClientProvider>,
@@ -91,13 +89,15 @@ describe("ActivityPanel", () => {
     expect(screen.queryByText(/aren't live yet/)).toBeNull()
     expect(screen.getByText(/moved this from Draft to In review/)).toBeTruthy()
     expect(screen.queryByText(/changed the status/)).toBeNull()
-    expect(screen.getByText("Publish once to compare.")).toBeTruthy()
+    // Nothing is published, so there is nothing to compare with.
+    expect(screen.queryByRole("button", { name: "Compare to live" })).toBeNull()
   })
 
   it("warns that edits made after publishing are not live", () => {
     setup({ withWorkflow: true, meta: { publishedRevision: 1, revision: 2 } })
 
     expect(screen.getByText(/aren't live yet/)).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Compare to live" })).toBeTruthy()
   })
 
   it("says when activity could not be loaded instead of showing none", async () => {

@@ -1060,6 +1060,33 @@ export class CollectionService {
   }
 
   /** The recorded transitions of one document, newest first. Needs read access to the document. */
+  /**
+   * What visitors see now, or `null` when nothing is published. Read and field access apply
+   * as they do to the working copy.
+   */
+  async publishedVersion(args: { id: string }, scope: RequestScope): Promise<{ published: BaseDocument | null }> {
+    const { config, user } = scope;
+    const db = this.requireDb(config);
+    this.requireWorkflow();
+    const stored = await db.findOne({ collection: this.collection.slug, id: args.id });
+    const visible = stored ? this.materialize(stored, scope) : null;
+    if (!visible) throw new ServiceError(404, { message: "Document not found" });
+    if (!scope.overrideAccess) {
+      const access = await resolveCollectionAccess(config, this.collection.slug, "read", this.collection.access?.read, {
+        id: args.id,
+        user,
+        req: scope.req,
+        doc: visible,
+      });
+      if (!access.allowed) throw this.denied();
+    }
+    // With no user, the document materializes as the public sees it.
+    const live = materializeWorkflowDocument(stored as BaseDocument, this.collection.workflow!, undefined);
+    if (!live) return { published: null };
+    const presented = await this.presentStored(live, scope);
+    return { published: this.collection.auth && presented ? stripAuthSecrets(presented) : presented };
+  }
+
   async workflowHistory(args: { id: string; limit?: number }, scope: RequestScope): Promise<PaginatedResult> {
     const { config, user } = scope;
     const db = this.requireDb(config);

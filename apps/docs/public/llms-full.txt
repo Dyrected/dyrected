@@ -1885,6 +1885,7 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 | <code>update</code> (required) |  |
 | <code>delete</code> (required) |  |
 | <code>transition</code> (required) | Perform a workflow transition on a document.  Sends &#96;POST /api/collections/:collection/:id/transitions/:transition&#96;. Requires the client to have a valid bearer token set via &#96;setToken()&#96;. |
+| <code>publishedVersion</code> (required) | Fetch what visitors see now for a workflow document, to compare it with the working copy.  Sends &#96;GET /api/collections/:collection/:id/published&#96;. Requires a signed-in user who may read the document. Field read access applies. |
 | <code>workflowHistory</code> (required) | Fetch the workflow history for a document.  Sends &#96;GET /api/collections/:collection/:id/workflow-history&#96;. |
 | <code>audit</code> (required) | Fetch audit entries across every audited collection the current caller can read.  Sends &#96;GET /api/audit&#96;. |
 | <code>collectionAudit</code> (required) | Fetch audit entries for a single collection.  Sends &#96;GET /api/collections/:collection/__audit&#96;. |
@@ -20168,6 +20169,14 @@ When your states or transitions differ too — not just the role names — build
 Workflow-enabled editing is designed around one rule: **saving a draft and changing workflow state are different actions**.
 
 The **Activity** panel on the edit screen shows where an entry is, the note left on the last step, and who did what. It shows each person's name, or their email address if they have no name, to anyone who can open that history.
+
+When a published entry has newer changes, **Compare to live** in the same panel shows what visitors will see change, with the changed words highlighted.
+
+To build your own comparison, read what is live right now. `published` is `null` when nothing is published, and the usual read and field permissions apply:
+
+```ts
+const { published } = await client.publishedVersion("posts", postId);
+```
 
 - Saving updates the working revision only.
 - Publishing, unpublishing, submitting for review, rejecting, and every custom transition stay explicit.

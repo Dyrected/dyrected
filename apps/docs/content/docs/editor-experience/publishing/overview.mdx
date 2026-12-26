@@ -116,6 +116,14 @@ Workflow-enabled editing is designed around one rule: **saving a draft and chang
 
 The **Activity** panel on the edit screen shows where an entry is, the note left on the last step, and who did what. It shows each person's name, or their email address if they have no name, to anyone who can open that history.
 
+When a published entry has newer changes, **Compare to live** in the same panel shows what visitors will see change, with the changed words highlighted.
+
+To build your own comparison, read what is live right now. `published` is `null` when nothing is published, and the usual read and field permissions apply:
+
+```ts
+const { published } = await client.publishedVersion("posts", postId);
+```
+
 - Saving updates the working revision only.
 - Publishing, unpublishing, submitting for review, rejecting, and every custom transition stay explicit.
 - The public snapshot changes only when a transition moves the document into or out of a published state.

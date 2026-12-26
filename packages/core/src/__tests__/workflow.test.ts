@@ -19,6 +19,7 @@ import {
 import type { AuthenticatedUser, WorkflowMetadata } from "../types/index.js";
 import { EditorialPosts } from "./fixtures/editorial-workflow.js";
 import { resolveActorNames } from "../utils/actor-names.js";
+import { CollectionService } from "../services/collection.service.js";
 import { generateOpenApi } from "../utils/openapi.js";
 import { createDyrectedApp } from "../app.js";
 
@@ -888,5 +889,30 @@ describe("resolveActorNames", () => {
     const names = await resolveActorNames(defineConfig({ collections: [users], globals: [], db }), ["u1", "u2", "gone", null]);
 
     expect(Object.fromEntries(names)).toEqual({ u1: "Ada Owner", u2: "wale@test.com" });
+  });
+});
+
+describe("reading the published version", () => {
+  it("sends the live copy, not the working one, and nothing before the first publish", async () => {
+    const db = new InMemoryAdapter();
+    const config = makeConfig(db);
+    const service = new CollectionService(EditorialPosts);
+    const scope = { config, user: makeUser("publisher"), req: undefined, overrideAccess: false } as never;
+    await db.create({
+      collection: "posts",
+      data: { id: "new", title: "Draft", __workflow: { state: "draft", revision: 1 } },
+    });
+    await db.create({
+      collection: "posts",
+      data: {
+        id: "live",
+        title: "Edited",
+        __workflow: { state: "draft", revision: 3, publishedRevision: 2 },
+        __published: { title: "On the site" },
+      },
+    });
+
+    expect((await service.publishedVersion({ id: "new" }, scope)).published).toBeNull();
+    expect((await service.publishedVersion({ id: "live" }, scope)).published).toMatchObject({ title: "On the site" });
   });
 });

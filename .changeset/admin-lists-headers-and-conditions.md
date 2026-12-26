@@ -1,6 +1,7 @@
 ---
 "@dyrected/core": minor
 "@dyrected/admin": minor
+"@dyrected/sdk": minor
 ---
 
 Lists, headers, forms and media are easier to use.
@@ -26,3 +27,4 @@ Lists, headers, forms and media are easier to use.
 - **Workflows** can lock a state (`locked`) and require a different person for a step (`requireAnotherUser`). `definePublishingWorkflow` takes `lockDuringReview` and `requireAnotherApprover`. All are off by default.
 - Workflow history and the audit log include the person's name, or their email, as `actorName` and `userName`.
 - A note left on the last step shows above the form, with a dot on Activity.
+- **Compare to live** works again, shows each change as live and draft with the changed words highlighted, and appears only when there is something to compare. It reads from the new `GET /api/collections/:slug/:id/published` route, or `client.publishedVersion()`.

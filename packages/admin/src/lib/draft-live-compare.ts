@@ -109,6 +109,11 @@ function compareFields(args: {
   const liveRecord = args.live ?? {}
 
   for (const field of args.fields) {
+    // A row only lays fields out: its children are stored beside the others.
+    if (field?.type === "row") {
+      compareFields({ ...args, fields: (field.fields ?? []) as FieldSchema[] })
+      continue
+    }
     if (!field?.name || SYSTEM_KEYS.has(field.name) || field.admin?.hidden) continue
 
     const path = args.pathPrefix ? `${args.pathPrefix}.${field.name}` : field.name
@@ -139,7 +144,8 @@ function compareFields(args: {
       continue
     }
 
-    if (deepEqual(draftValue, liveValue)) continue
+    // Saving can turn a missing value into an empty one. Nobody changed anything.
+    if (deepEqual(draftValue, liveValue) || (isStructurallyEmpty(draftValue) && isStructurallyEmpty(liveValue))) continue
 
     args.cards.push(buildCard({
       field,
@@ -337,7 +343,8 @@ function extractTitle(value: Record<string, unknown> | null) {
 function extractTextContent(value: unknown): string {
   const parts: string[] = []
   collectText(value, parts)
-  return truncateText(parts.join(" ").replace(/\s+/g, " ").trim(), 220)
+  // In full: a cut-off summary can make the live and draft text look the same.
+  return parts.join(" ").replace(/\s+/g, " ").trim()
 }
 
 function collectText(value: unknown, parts: string[]) {
@@ -361,11 +368,6 @@ function collectText(value: unknown, parts: string[]) {
       collectText(nested, parts)
     }
   }
-}
-
-function truncateText(value: string, max: number) {
-  if (value.length <= max) return value
-  return `${value.slice(0, max - 1).trimEnd()}…`
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {

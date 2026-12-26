@@ -1,204 +1,142 @@
-import { Badge } from "../ui/badge"
-import { Button } from "../ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card"
-import { ScrollArea } from "../ui/scroll-area"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "../ui/sheet"
+import { useMemo } from "react"
+import { useQuery } from "@tanstack/react-query"
+import type { Field } from "@dyrected/core"
+import type { Field as FieldSchema } from "@dyrected/sdk"
+
+import { buildDraftLiveComparison, type CompareCard } from "../../lib/draft-live-compare"
+import { diffWords, type DiffPart } from "../../lib/word-diff"
 import { cn } from "../../lib/utils"
-import type { CompareCard, CompareMediaPreview, DraftLiveComparison } from "../../lib/draft-live-compare"
+import { useDyrected } from "../../providers/dyrected-context"
+import { AdminSectionSkeleton } from "../layout/admin-loading"
+import { Button } from "../ui/button"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet"
+import { ChangeValue } from "./change-value"
 
-function statusBadgeClass(status: CompareCard["status"]) {
-  if (status === "Added") return "dy-bg-emerald-50 dy-text-emerald-700 dy-border-emerald-200"
-  if (status === "Removed") return "dy-bg-rose-50 dy-text-rose-700 dy-border-rose-200"
-  return "dy-bg-amber-50 dy-text-amber-700 dy-border-amber-200"
-}
-
-export function DraftLiveCompareSheet({
-  open,
-  onOpenChange,
-  comparison,
-}: {
+interface DraftLiveCompareSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  comparison: DraftLiveComparison
-}) {
+  collection: string
+  documentId: string
+  /** A new publish makes a new live version to fetch. */
+  publishedRevision: number | undefined
+  fields: Field[]
+  /** The working copy, including edits that are not saved yet. */
+  draft: Record<string, unknown> | null | undefined
+}
+
+export function DraftLiveCompareSheet({ open, onOpenChange, ...content }: DraftLiveCompareSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="dy-w-[96vw] sm:dy-max-w-4xl lg:dy-max-w-6xl dy-border-l dy-border-border/60"
-      >
-        <SheetHeader className="dy-border-b dy-border-border/50 dy-bg-background/95 dy-px-6 dy-py-5 dy-backdrop-blur">
-          <div className="dy-flex dy-flex-wrap dy-items-start dy-justify-between dy-gap-4">
-            <div className="dy-space-y-1">
-              <SheetTitle className="dy-text-2xl dy-font-serif dy-font-bold dy-tracking-tight">
-                Compare draft to live
-              </SheetTitle>
-              <SheetDescription>
-                These changes are in your draft and are not live yet.
-              </SheetDescription>
-            </div>
-            <div className="dy-flex dy-flex-wrap dy-gap-2">
-              <SummaryChip label={`${comparison.fieldChangeCount} fields changed`} />
-              <SummaryChip label={`${comparison.sectionsAdded} sections added`} />
-              <SummaryChip label={`${comparison.sectionsRemoved} sections removed`} />
-            </div>
-          </div>
+      <SheetContent side="right" className="dy-flex dy-w-full dy-flex-col dy-gap-0 dy-p-0 sm:dy-max-w-xl">
+        <SheetHeader className="dy-border-0 dy-border-b dy-border-solid dy-border-border dy-px-4 dy-py-4 dy-text-left">
+          <SheetTitle className="dy-text-base dy-font-bold">Compare to live</SheetTitle>
+          <SheetDescription>What visitors will see change when you publish.</SheetDescription>
         </SheetHeader>
-
-        <ScrollArea className="dy-h-[calc(100vh-132px)]">
-          <div className="dy-space-y-8 dy-p-6">
-            {!comparison.hasChanges && (
-              <Card className="dy-rounded-2xl dy-border-border/60">
-                <CardContent className="dy-p-8 dy-text-center">
-                  <p className="dy-text-base dy-font-semibold dy-text-foreground">Draft matches the live site.</p>
-                  <p className="dy-mt-2 dy-text-sm dy-text-muted-foreground">
-                    There are no unpublished changes in this document right now.
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-
-            {comparison.groups.map((group) => (
-              <section key={group.title} className="dy-space-y-4">
-                <div className="dy-flex dy-items-center dy-justify-between">
-                  <div>
-                    <h3 className="dy-text-sm dy-font-bold dy-uppercase dy-tracking-[0.18em] dy-text-muted-foreground/70">
-                      {group.title}
-                    </h3>
-                    <p className="dy-mt-1 dy-text-sm dy-text-muted-foreground">
-                      {group.cards.length} {group.cards.length === 1 ? "change" : "changes"}
-                    </p>
-                  </div>
-                </div>
-                <div className="dy-space-y-4">
-                  {group.cards.map((card) => (
-                    <ChangeCard key={card.id} card={card} />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-        </ScrollArea>
+        {/* Mounted only while open, so nothing is fetched until it is asked for. */}
+        <div className="dy-min-h-0 dy-flex-1 dy-overflow-y-auto dy-p-4">
+          {open && <Changes {...content} />}
+        </div>
       </SheetContent>
     </Sheet>
   )
 }
 
-function SummaryChip({ label }: { label: string }) {
+function Changes({
+  collection,
+  documentId,
+  publishedRevision,
+  fields,
+  draft,
+}: Omit<DraftLiveCompareSheetProps, "open" | "onOpenChange">) {
+  const { client } = useDyrected()
+  const live = useQuery({
+    queryKey: ["collections", collection, "published", documentId, publishedRevision],
+    enabled: !!client,
+    queryFn: () => client!.publishedVersion(collection, documentId),
+  })
+
+  const published = live.data?.published
+  const cards = useMemo(() => (
+    published
+      ? buildDraftLiveComparison({ fields: fields as unknown as FieldSchema[], draft, live: published })
+          .groups.flatMap((group) => group.cards)
+      : []
+  ), [draft, fields, published])
+
+  if (live.isLoading) return <AdminSectionSkeleton rows={3} />
+  if (live.isError) {
+    return (
+      <div role="alert" className="dy-space-y-2 dy-text-sm">
+        <p className="dy-m-0">The live version couldn't be loaded.</p>
+        <Button type="button" variant="outline" size="sm" onClick={() => void live.refetch()}>Try again</Button>
+      </div>
+    )
+  }
+  if (!published) return <p className="dy-m-0 dy-text-sm">Nothing is published yet.</p>
+  if (cards.length === 0) return <p className="dy-m-0 dy-text-sm">Your draft matches what visitors see.</p>
+
   return (
-    <div className="dy-rounded-full dy-border dy-border-border/60 dy-bg-muted/40 dy-px-3 dy-py-1.5 dy-text-xs dy-font-semibold dy-text-foreground/80">
-      {label}
+    <div className="dy-space-y-2">
+      <p className="dy-m-0 dy-text-xs dy-font-semibold dy-text-muted-foreground">
+        {cards.length} {cards.length === 1 ? "change" : "changes"}
+      </p>
+      <ul className="dy-m-0 dy-list-none dy-space-y-2 dy-p-0">
+        {cards.map((card) => (
+          <Change key={card.id} card={card} field={fields.find((field) => field.name === card.path)} />
+        ))}
+      </ul>
     </div>
   )
 }
 
-function ChangeCard({ card }: { card: CompareCard }) {
-  return (
-    <Card className="dy-overflow-hidden dy-rounded-2xl dy-border-border/60">
-      <CardHeader className="dy-gap-3 dy-border-b dy-border-border/50 dy-bg-muted/20 dy-px-5 dy-py-4">
-        <div className="dy-flex dy-flex-wrap dy-items-center dy-justify-between dy-gap-3">
-          <div>
-            <CardTitle className="dy-text-base dy-font-semibold">{card.label}</CardTitle>
-            <p className="dy-mt-1 dy-text-xs dy-text-muted-foreground">{card.path}</p>
-          </div>
-          <Badge
-            variant="outline"
-            className={cn(
-              "dy-rounded-full dy-border dy-px-2.5 dy-py-1 dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-[0.18em]",
-              statusBadgeClass(card.status),
-            )}
-          >
-            {card.status}
-          </Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="dy-grid dy-gap-4 dy-p-5 lg:dy-grid-cols-2">
-        <CompareSide
-          title="Live"
-          text={card.liveText}
-          media={card.liveMedia}
-        />
-        <CompareSide
-          title="Draft"
-          text={card.draftText}
-          media={card.draftMedia}
-          emphasize
-        />
-      </CardContent>
-    </Card>
-  )
-}
+/** Values with words in them are highlighted word by word; the rest are shown as they read. */
+const isProse = (card: CompareCard) =>
+  card.kind === "array" || card.kind === "richText"
+  || (typeof card.draftValue === "string" && typeof card.liveValue === "string" && (card.kind === "text" || card.kind === "setting"))
 
-function CompareSide({
-  title,
-  text,
-  media,
-  emphasize = false,
-}: {
-  title: string
-  text: string
-  media?: CompareMediaPreview | null
-  emphasize?: boolean
-}) {
+function Change({ card, field }: { card: CompareCard; field: Field | undefined }) {
+  // A choice is stored as a code; show its label.
+  const prose = isProse(card) && field?.type !== "select" && field?.type !== "radio" && field?.type !== "relationship"
+  const diff = prose ? diffWords(card.liveText, card.draftText) : null
+  const onlyFormatting = prose && card.liveText === card.draftText
+
   return (
-    <div
-      className={cn(
-        "dy-space-y-3 dy-rounded-2xl dy-border dy-p-4",
-        emphasize
-          ? "dy-border-primary/20 dy-bg-primary/5"
-          : "dy-border-border/60 dy-bg-background",
+    <li className="dy-space-y-2 dy-rounded-xl dy-border dy-border-border/60 dy-bg-card dy-p-3 dy-text-sm">
+      <p className="dy-m-0 dy-flex dy-items-baseline dy-justify-between dy-gap-2 dy-font-semibold">
+        {card.label}
+        {card.status !== "Changed" && <span className="dy-text-xs dy-font-medium dy-text-muted-foreground">{card.status}</span>}
+      </p>
+      {onlyFormatting ? (
+        <p className="dy-m-0 dy-text-muted-foreground">The formatting or layout changed. The words are the same.</p>
+      ) : (
+        <dl className="dy-m-0 dy-space-y-2">
+          <Side title="Live now">
+            {diff ? <Words parts={diff.before} mark="dy-bg-rose-100 dy-line-through dark:dy-bg-rose-500/25" /> : <ChangeValue value={card.liveValue} field={field} />}
+          </Side>
+          <Side title="Your draft">
+            {diff ? <Words parts={diff.after} mark="dy-bg-emerald-100 dark:dy-bg-emerald-500/25" /> : <ChangeValue value={card.draftValue} field={field} />}
+          </Side>
+        </dl>
       )}
-    >
-      <div className="dy-flex dy-items-center dy-justify-between">
-        <p className="dy-text-[11px] dy-font-bold dy-uppercase dy-tracking-[0.18em] dy-text-muted-foreground/70">
-          {title}
-        </p>
-      </div>
-      {media && <MediaPreview media={media} />}
-      <div className="dy-rounded-xl dy-bg-muted/35 dy-p-3">
-        <p className="dy-whitespace-pre-wrap dy-break-words dy-text-sm dy-leading-6 dy-text-foreground/90">
-          {text}
-        </p>
-      </div>
+    </li>
+  )
+}
+
+function Side({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="dy-space-y-0.5">
+      <dt className="dy-text-xs dy-text-muted-foreground">{title}</dt>
+      <dd className="dy-m-0 dy-break-words dy-leading-6">{children}</dd>
     </div>
   )
 }
 
-function MediaPreview({ media }: { media: CompareMediaPreview }) {
+function Words({ parts, mark }: { parts: DiffPart[]; mark: string }) {
   return (
-    <div className="dy-flex dy-gap-3">
-      <div className="dy-flex dy-h-20 dy-w-20 dy-shrink-0 dy-items-center dy-justify-center dy-overflow-hidden dy-rounded-xl dy-border dy-border-border/60 dy-bg-muted/30">
-        {media.url ? (
-          <img
-            src={media.url}
-            alt={media.alt || media.filename || "Media preview"}
-            className="dy-h-full dy-w-full dy-object-cover"
-          />
-        ) : (
-          <div className="dy-text-[11px] dy-font-semibold dy-text-muted-foreground">No preview</div>
-        )}
-      </div>
-      <div className="dy-min-w-0 dy-space-y-1">
-        {media.filename && <p className="dy-text-sm dy-font-semibold dy-text-foreground dy-break-all">{media.filename}</p>}
-        {media.alt && <p className="dy-text-xs dy-text-muted-foreground">{media.alt}</p>}
-        {media.url && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="dy-h-auto dy-justify-start dy-p-0 dy-text-xs dy-text-primary hover:dy-bg-transparent hover:dy-text-primary/80"
-            onClick={() => window.open(media.url!, "_blank", "noopener,noreferrer")}
-          >
-            Open asset
-          </Button>
-        )}
-      </div>
-    </div>
+    <span className="dy-whitespace-pre-wrap">
+      {parts.map((part, index) => (
+        <span key={index} className={cn(part.changed && cn("dy-rounded-sm", mark))}>{part.text}</span>
+      ))}
+    </span>
   )
 }

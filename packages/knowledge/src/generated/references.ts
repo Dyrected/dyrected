@@ -4511,6 +4511,11 @@ export const references: readonly ReferenceEntry[] = [
         "description": "Perform a workflow transition on a document.\n\nSends `POST /api/collections/:collection/:id/transitions/:transition`.\nRequires the client to have a valid bearer token set via `setToken()`."
       },
       {
+        "name": "publishedVersion",
+        "signature": "publishedVersion<T = Record<string, unknown>>(collection: string, id: string): Promise<{ published: T | null }>",
+        "description": "Fetch what visitors see now for a workflow document, to compare it with the working copy.\n\nSends `GET /api/collections/:collection/:id/published`. Requires a signed-in user who\nmay read the document. Field read access applies."
+      },
+      {
         "name": "workflowHistory",
         "signature": "workflowHistory(collection: string, id: string, args: { limit?: number } = {}): Promise<PaginatedResult<WorkflowHistoryEntry>>",
         "description": "Fetch the workflow history for a document.\n\nSends `GET /api/collections/:collection/:id/workflow-history`."

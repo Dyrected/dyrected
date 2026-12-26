@@ -751,6 +751,14 @@ export class CollectionController {
     }
   }
 
+  async publishedVersion(c: Context<DyrectedContext>) {
+    const tenantCheck = this.checkTenantAccess(c);
+    if (!tenantCheck.ok) return tenantCheck.response;
+    const id = c.req.param("id");
+    if (!id) return c.json({ message: "Missing ID" }, 400);
+    return this.respond(c, () => this.service.publishedVersion({ id }, this.requestScope(c)));
+  }
+
   async workflowHistory(c: Context<DyrectedContext>) {
     const tenantCheck = this.checkTenantAccess(c);
     if (!tenantCheck.ok) return tenantCheck.response;

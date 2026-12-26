@@ -7,7 +7,7 @@ import { ChevronDown } from "lucide-react"
 import { AdminSectionSkeleton } from "../../components/layout/admin-loading"
 import { humanize } from "../../components/document-meta"
 import { Button } from "../../components/ui/button"
-import { RenderCell } from "../../components/ui/render-cell"
+import { ChangeValue } from "../../components/workflow/change-value"
 import { StateIcon } from "../../components/workflow/workflow-transition-controls"
 import { formatDate, formatDateTime } from "../../lib/format"
 import { cn } from "../../lib/utils"
@@ -54,8 +54,6 @@ interface ActivityPanelProps {
     config: WorkflowConfig
     meta: WorkflowMetadata
     onCompareToLive: () => void
-    compareToLiveEnabled: boolean
-    compareToLiveReason: string | null
     /** The signed-in user, to explain a step they are not allowed to take on their own work. */
     userId?: string
   }
@@ -138,30 +136,6 @@ const initials = (name: string) =>
 const isSameLengthList = ({ field, from, to }: Diff) =>
   (field?.type === "blocks" || field?.type === "array") && Array.isArray(from) && Array.isArray(to) && from.length === to.length
 
-function ActivityValue({ value, field }: { value: unknown; field: Field | undefined }) {
-  const { client, schemas } = useDyrected()
-
-  if (value === null || value === undefined || value === "") {
-    return <span className="dy-italic dy-text-muted-foreground">empty</span>
-  }
-  // Nested content has no one-line form. Say how much there is, not what it looks like inside.
-  if (field?.type === "blocks" || field?.type === "array") {
-    const count = Array.isArray(value) ? value.length : 0
-    return <span>{`${count} ${count === 1 ? "item" : "items"}`}</span>
-  }
-  if (field?.type === "richText" || field?.type === "json" || field?.type === "object") {
-    return <span>Edited</span>
-  }
-  // Table cells cut text short, which can make the old and new value look the same.
-  if ((field?.type === "text" || field?.type === "textarea") && typeof value === "string") {
-    return <span className="dy-whitespace-pre-wrap">{value}</span>
-  }
-  if (!field) {
-    return <span>{typeof value === "object" ? JSON.stringify(value) : String(value)}</span>
-  }
-  return <RenderCell value={value} field={field} client={client} schemas={schemas} />
-}
-
 function EventRow({ event, name }: { event: ActivityEvent; name: string }) {
   const [isOpen, setIsOpen] = useState(false)
   const sentence = (
@@ -204,10 +178,10 @@ function EventRow({ event, name }: { event: ActivityEvent; name: string }) {
                   <dd className="dy-m-0 dy-text-muted-foreground">Edited</dd>
                 ) : (
                   <dd className="dy-m-0 dy-flex dy-flex-wrap dy-items-center dy-gap-1.5 dy-break-words">
-                    <span className="dy-text-muted-foreground"><ActivityValue value={diff.from} field={diff.field} /></span>
+                    <span className="dy-text-muted-foreground"><ChangeValue value={diff.from} field={diff.field} /></span>
                     <span aria-hidden className="dy-text-muted-foreground">→</span>
                     <span className="dy-sr-only">changed to</span>
-                    <span><ActivityValue value={diff.to} field={diff.field} /></span>
+                    <span><ChangeValue value={diff.to} field={diff.field} /></span>
                   </dd>
                 )}
               </div>
@@ -247,7 +221,7 @@ export function useWorkflowNote(collection: string, documentId: string | undefin
 }
 
 function WorkflowStatus({ workflow, note }: { workflow: NonNullable<ActivityPanelProps["workflow"]>; note?: Note }) {
-  const { config, meta, onCompareToLive, compareToLiveEnabled, compareToLiveReason, userId } = workflow
+  const { config, meta, onCompareToLive, userId } = workflow
   const state = config.states.find((s) => s.name === meta.state)
   // Publishing records the revision that went live; every later save counts up from it.
   const hasUnpublishedChanges = meta.publishedRevision !== undefined && meta.revision > meta.publishedRevision
@@ -283,11 +257,10 @@ function WorkflowStatus({ workflow, note }: { workflow: NonNullable<ActivityPane
           <blockquote className="dy-m-0">{note.text}</blockquote>
         </figure>
       )}
-      <Button type="button" variant="outline" size="sm" className="dy-w-full" onClick={onCompareToLive} disabled={!compareToLiveEnabled}>
-        Compare to live
-      </Button>
-      {!compareToLiveEnabled && compareToLiveReason && (
-        <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">{compareToLiveReason}</p>
+      {hasUnpublishedChanges && (
+        <Button type="button" variant="outline" size="sm" className="dy-w-full" onClick={onCompareToLive}>
+          Compare to live
+        </Button>
       )}
     </div>
   )
