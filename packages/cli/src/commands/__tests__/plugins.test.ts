@@ -53,16 +53,16 @@ describe("CLI with plugins", () => {
   });
 
   it("has doctor list each plugin, its reach and its clashes", () => {
-    const report = describePlugins(applyPlugins({ collections: [orders], globals: [], plugins: [reviews()] })).join("\n");
+    const report = describePlugins(applyPlugins({ collections: [orders], globals: [], plugins: [reviews()] })).map((finding) => finding.message).join("\n");
     expect(report).toContain('reviews (precedence "app")');
     expect(report).toContain("api.example.com");
     expect(report).toContain("collections.orders.labels.singular");
   });
 
   it("has doctor describe data a removed plugin left behind", () => {
-    const [line] = describeOrphanedData([{ plugin: "reviews", collection: "reviews_entries", rows: 1204 }]);
-    expect(line).toContain('"reviews_entries" (1204 rows)');
-    expect(line).toContain('"reviews"');
+    const [finding] = describeOrphanedData([{ plugin: "reviews", collection: "reviews_entries", rows: 1204 }]);
+    expect(finding!.message).toContain('"reviews_entries" (1204 rows)');
+    expect(finding!.message).toContain('"reviews"');
     expect(describeOrphanedData([])).toEqual([]);
   });
 });

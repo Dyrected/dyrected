@@ -163,6 +163,12 @@ Add `required: true` to a field the app must give, and the app fails to load wit
 
 `optionsSchema` is for options an app might set in a form. If your plugin cannot be created without certain options, check for them inside `config` rather than when the plugin is created. A tool that creates your plugin with no options just to read its settings will then still work, and the app still gets your clear message when it loads.
 
+Options that can only be written in code, such as a function, have no form field. Name them in `codeOptions` so the app is not told they are unknown:
+
+```ts
+codeOptions: ["onSubmit"],
+```
+
 ## Add admin screens
 
 If your plugin needs its own pages, forms or fields, write them as React components and register them under keys that start with your plugin's name:

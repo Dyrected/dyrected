@@ -55,6 +55,7 @@ export const seoPlugin = definePlugin<SeoOptions>((options) => {
     pluginApi: 1,
     requires: { core: "^2.28.0" },
     optionsSchema,
+    codeOptions: ["collections", "robots", "indexable", "i18n"],
     adminEntry: "@dyrected/plugin-seo/admin",
     permissions: { egress: [] },
     config: (config, ctx) => {
