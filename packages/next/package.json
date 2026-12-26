@@ -63,7 +63,7 @@
     "next": "^14.2.3",
     "typescript": "^5.4.5"
   },
-  "license": "BSL-1.1",
+  "license": "BUSL-1.1",
   "author": "Busola Okeowo <busolaokemoney@gmail.com>",
   "homepage": "https://dyrected.com",
   "repository": {

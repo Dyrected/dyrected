@@ -38,7 +38,7 @@
     "typescript": "^6.0.3",
     "vitest": "^1.0.0"
   },
-  "license": "BSL-1.1",
+  "license": "BUSL-1.1",
   "author": "Busola Okeowo <busolaokemoney@gmail.com>",
   "homepage": "https://dyrected.com",
   "repository": {

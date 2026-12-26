@@ -100,11 +100,11 @@ To bootstrap profitably without giving away high-value visual features for free 
 │                                DYRECTED OPEN-CORE MODEL                                │
 │                                                                                        │
 │   ┌────────────────────────────────────────────────────────────────────────────────┐   │
-│   │ 🟢 FREE OPEN SOURCE (MIT License on GitHub)                                    │   │
+│   │ 🟢 FREE TO SELF-HOST (BSL 1.1, on GitHub)                                      │   │
 │   │   • Core Headless CMS Engine (`@dyrected/core`)                                │   │
 │   │   • Standard REST & GraphQL APIs (`/api/collections`, `/api/graphql`)          │   │
 │   │   • Standard Admin Dashboard with Side-by-Side Live Preview                    │   │
-│   │   • Open Source Community Plugins (Paystack, Resend, Basic Forms)              │   │
+│   │   • Community Plugins (Paystack, Resend, Basic Forms)                          │   │
 │   └────────────────────────────────────────────────────────────────────────────────┘   │
 │                                                                                        │
 │   ┌────────────────────────────────────────────────────────────────────────────────┐   │

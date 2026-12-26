@@ -10,8 +10,8 @@
 
 | Priority & Milestone | Core Capabilities | Monetization Tier | Complexity | Strategic Impact |
 | :--- | :--- | :--- | :---: | :---: |
-| 🥇 **Phase 1: Foundation & Core APIs** | Global Variable Tokens, In-Place Slideover Drawer, **GraphQL API Engine** | 🟢 **Open Source / Free** | **Low / Med** | **High (Core Adoption)** |
-| 🥈 **Phase 2: Plugins & Payments** | Paystack & Stripe Checkout, Notifications (Resend/WhatsApp), Form Builder Plugin | 🟢 **Open Source Plugins** | **Medium** | **High (Essential Ops)** |
+| 🥇 **Phase 1: Foundation & Core APIs** | Global Variable Tokens, In-Place Slideover Drawer, **GraphQL API Engine** | 🟢 **Free (BSL 1.1)** | **Low / Med** | **High (Core Adoption)** |
+| 🥈 **Phase 2: Plugins & Payments** | Paystack & Stripe Checkout, Notifications (Resend/WhatsApp), Form Builder Plugin | 🟢 **Free Plugins (BSL 1.1)** | **Medium** | **High (Essential Ops)** |
 | 🥉 **Phase 3: Templates & Hackathon** | AgencyOS, WeddingOS, Visual Flows (Auto-Tasks), CLI Seeder, Cloud Sandbox | 🟢 / 💎 **Freemium Templates** | **Med / High** | **Transformative (Growth)** |
 | 💎 **Phase 4: Commercial Pro Extensions** | True In-Line Visual Canvas Editing, White-Label Agency Branding, Dedicated Cloud | 💎 **Paid License ($299) / Cloud Pro ($29/mo)** | **High** | **Revenue Engine 💰** |
 
@@ -36,7 +36,7 @@ In traditional CMS workflows, GraphQL is an *alternative transport layer*—REST
 │                                DYRECTED REVENUE ENGINE                                 │
 │                                                                                        │
 │   ┌────────────────────────────────────────────────────────────────────────────────┐   │
-│   │ 🟢 FREE OPEN SOURCE (MIT on GitHub)                                            │   │
+│   │ 🟢 FREE TO SELF-HOST (BSL 1.1, on GitHub)                                      │   │
 │   │   • Core Engine, REST & GraphQL APIs, Admin GUI with Side-by-Side Preview      │   │
 │   │   • Global Variable Tokens, In-Place Drawer Editing                            │   │
 │   │   • Community Plugins: Paystack, Stripe, Form Builder, Resend, SEO             │   │
