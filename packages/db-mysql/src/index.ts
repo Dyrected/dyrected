@@ -386,12 +386,24 @@ FIX INSTRUCTIONS:
 
     try {
       const tableName = this.getTableName(slug);
+      // AI conversations are looked up by owner and by thread, which MySQL can only index as columns. They
+      // are part of the table from the start, so no rows ever need backfilling. Binary collation keeps ids
+      // case-sensitive.
+      const lookup = tableName.endsWith("_dyrected_ai_threads")
+        ? ["projectId", "userId"]
+        : tableName.endsWith("_dyrected_ai_messages")
+          ? ["threadId"]
+          : undefined;
+      const lookupColumns = (lookup ?? []).map((name) => `\n          \`${name}\` VARCHAR(191) COLLATE utf8mb4_bin,`).join("");
+      const lookupIndex = lookup
+        ? `,\n          INDEX \`${resolveIndexName("idx", tableName, ["lookup"])}\` (${lookup.map((name) => `\`${name}\``).join(", ")}${lookup.length === 1 ? ", created_at" : ""})`
+        : "";
       await this.query(`
         CREATE TABLE IF NOT EXISTS \`${tableName}\` (
-          id VARCHAR(191) PRIMARY KEY,
+          id VARCHAR(191) PRIMARY KEY,${lookupColumns}
           data JSON NOT NULL,
           created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
-          updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+          updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)${lookupIndex}
         )
       `);
 

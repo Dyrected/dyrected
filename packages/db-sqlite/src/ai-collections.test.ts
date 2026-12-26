@@ -25,6 +25,13 @@ describe("AI collections", () => {
     const history = await db.find({ collection: messages, where: { threadId: "t1" }, sort: "createdAt" });
     expect(history.docs).toMatchObject([{ id: "m1", content: "Hi", parts: [{ type: "text", text: "Hi" }] }]);
 
+    // Both lookups are indexed, so they stay quick as history grows.
+    const plan = (sql: string) => JSON.stringify((db as any).sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all());
+    expect(plan("SELECT * FROM collection__dyrected_ai_threads WHERE json_extract(data, '$.projectId') = 'a' AND json_extract(data, '$.userId') = 'b'"))
+      .toContain("idx_collection__dyrected_ai_threads_owner");
+    expect(plan("SELECT * FROM collection__dyrected_ai_messages WHERE json_extract(data, '$.threadId') = 'a' ORDER BY created_at DESC"))
+      .toContain("idx_collection__dyrected_ai_messages_thread");
+
     await db.delete({ collection: messages, id: "m1" });
     await db.delete({ collection: threads, id: "t1" });
     expect(await db.findOne({ collection: threads, id: "t1" })).toBeNull();

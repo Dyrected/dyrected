@@ -275,6 +275,23 @@ export class PostgresAdapter implements DatabaseAdapter {
           )
         `;
       }
+      // AI conversations are looked up by owner and by thread. Index the same expressions the queries use.
+      // Matched on the end of the name, because hosts qualify it with a schema and a project prefix.
+      const lookup = tableNameOnly.endsWith("_dyrected_ai_threads")
+        ? { suffix: "owner", columns: "(data->>'projectId'), (data->>'userId')" }
+        : tableNameOnly.endsWith("_dyrected_ai_messages")
+          ? { suffix: "thread", columns: "(data->>'threadId'), created_at" }
+          : undefined;
+      if (lookup) {
+        const name = resolveIndexName("idx", tableNameOnly, [lookup.suffix]);
+        try {
+          await this.sql.unsafe(`CREATE INDEX IF NOT EXISTS "${name}" ON ${targetTable} (${lookup.columns})`);
+        } catch (error) {
+          // A missing index only slows history down. A database user that may not change the schema, or two
+          // instances creating it at once, must not break the chat.
+          console.warn(`[dyrected/db-postgres] Could not create index ${name}:`, error instanceof Error ? error.message : error);
+        }
+      }
       knownTables.add(tableNameOnly);
     }
 

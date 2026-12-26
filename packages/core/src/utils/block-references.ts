@@ -1,3 +1,4 @@
+import { simplePublishingWorkflow } from "../workflows.js";
 import type {
   Block,
   CollectionConfig,
@@ -144,6 +145,11 @@ export function mergeDynamicConfig(
     blocks: [...(baseConfig.blocks ?? []), ...(dynamic.blocks ?? [])],
   });
 
+  // A project's schema may arrive as declared, without `normalizeConfig`. `drafts: true` must still hide drafts.
+  const collections = normalizedDynamic.collections?.map((collection) =>
+    collection.drafts && !collection.workflow ? { ...collection, workflow: simplePublishingWorkflow() } : collection,
+  );
+
   return {
     ...baseConfig,
     ...(normalizedDynamic.blocks ? { blocks: normalizedDynamic.blocks } : {}),
@@ -161,9 +167,7 @@ export function mergeDynamicConfig(
     ...(dynamic.adminAuth
       ? { adminAuth: { ...baseConfig.adminAuth, ...dynamic.adminAuth } }
       : {}),
-    collections: normalizedDynamic.collections
-      ? [...baseConfig.collections, ...normalizedDynamic.collections]
-      : baseConfig.collections,
+    collections: collections ? [...baseConfig.collections, ...collections] : baseConfig.collections,
     globals: normalizedDynamic.globals
       ? [...baseConfig.globals, ...normalizedDynamic.globals]
       : baseConfig.globals,
