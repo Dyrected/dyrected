@@ -15,6 +15,22 @@ export function runDatabaseAdapterContract(
 ) {
   const suite = options.skip ? describe.skip : describe;
   suite(`${name} DatabaseAdapter contract`, () => {
+    for (const promoted of [false, true]) {
+      it(`reads ${promoted ? "promoted" : "unpromoted"} boolean fields back as booleans after an update`, async () => {
+        const db = await createAdapter();
+        const collection = `booleans-${promoted}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        await db.sync?.([{ slug: collection, fields: [{ name: "flag", type: "boolean", promoted }] }], []);
+        const created = await db.create({ collection, data: { flag: true } });
+
+        for (const flag of [false, true]) {
+          const updated = await db.update({ collection, id: created.id, data: { flag } });
+          expect(updated.flag).toBe(flag);
+          expect((await db.findOne({ collection, id: created.id }))?.flag).toBe(flag);
+          expect((await db.find({ collection })).docs[0].flag).toBe(flag);
+        }
+      });
+    }
+
     it("returns consistent CRUD, pagination, and global shapes", async () => {
       const db = await createAdapter();
       const collection = `contract-${Date.now()}-${Math.random().toString(36).slice(2)}`;

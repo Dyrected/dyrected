@@ -1,3 +1,4 @@
+import { withoutDriverResult } from "./utils/driver-result.js";
 import type {
   AuthenticatedUser,
   BaseDocument,
@@ -391,7 +392,7 @@ export async function saveWorkflowDraft(args: {
       updateData.__published = publishedSnapshot;
     }
 
-    const updated = await tx.update({ collection: collection.slug, id, data: updateData });
+    const updated = withoutDriverResult(await tx.update({ collection: collection.slug, id, data: updateData }));
     await persistEvent(tx, event);
     await beforeCommit?.(tx, updated);
     return updated;
@@ -531,7 +532,7 @@ export async function transitionWorkflow(args: {
     const data: Record<string, unknown> = { __workflow: nextMeta };
     if (targetState.published) data.__published = working;
     if (transition.unpublish) data.__published = null;
-    const next = await tx.update({ collection: collection.slug, id, data });
+    const next = withoutDriverResult(await tx.update({ collection: collection.slug, id, data }));
     if (transition.onTransition) {
       await transition.onTransition({
         transition,

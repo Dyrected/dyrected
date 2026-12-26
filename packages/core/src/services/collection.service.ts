@@ -40,6 +40,7 @@ import {
   saveWorkflowDraft,
   transitionWorkflow,
 } from "../workflows.js";
+import { withoutDriverResult } from "../utils/driver-result.js";
 import { AuditService } from "./audit.service.js";
 import { DefaultsService } from "./defaults.service.js";
 import { PopulationService } from "./population.service.js";
@@ -1331,14 +1332,14 @@ export class CollectionService {
     beforeCommit: ((tx: DatabaseAdapter, doc: BaseDocument) => Promise<void>) | undefined,
     write: (writer: DatabaseAdapter) => Promise<BaseDocument>,
   ): Promise<BaseDocument> {
-    if (!beforeCommit) return write(db);
+    if (!beforeCommit) return withoutDriverResult(await write(db));
     if (!db.transaction) {
       throw new Error(
         `Collection "${this.collection.slug}" defines beforeCommit hooks but the configured database adapter does not support transactions.`,
       );
     }
     return db.transaction(async (tx) => {
-      const doc = await write(tx);
+      const doc = withoutDriverResult(await write(tx));
       await beforeCommit(tx, doc);
       return doc;
     });
