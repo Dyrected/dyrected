@@ -3,15 +3,21 @@
 A collection or global without `access` is open to anyone who can reach the API. Set all the rules.
 
 ```ts
-// Public content
-access: { read: true, create: "user != null", update: "user != null", delete: "user != null" }
+// "user != null" means any signed-in account, including members or customers.
+// Name the roles that should get in.
+const staff = "'admin' in user.roles || 'editor' in user.roles";
 
-// A public inbox: anyone can send, only staff can read
-access: { read: "user != null", create: true, update: "user != null", delete: "user != null" }
+// Public content: everyone reads, staff change it
+access: { read: true, create: staff, update: staff, delete: staff }
+
+// A public inbox: anyone can send, only staff read it
+access: { read: staff, create: true, update: staff, delete: staff }
 
 // Admin accounts
 access: { read: "'admin' in user.roles", /* and the same for create, update, delete */ }
 ```
+
+These rules need a `roles` field on the auth collection. Without roles, check which collection the account belongs to, or add them first.
 
 `false` turns an operation off. String rules also work on Cloud. Test as a signed-out visitor: reading a private collection should return 403.
 

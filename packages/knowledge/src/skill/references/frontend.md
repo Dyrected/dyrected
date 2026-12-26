@@ -8,7 +8,7 @@ Dyrected must be where the page gets its content. Remove the old constants once 
 import { createClient } from "@dyrected/sdk";
 
 const client = createClient({ baseUrl, projectId, apiKey }); // projectId and apiKey are for Cloud
-const home = await client.global("settings").get();
+const settings = await client.global("settings").get();
 const { docs } = await client.collection("pages").find({ where: { slug: { equals: slug } }, limit: 1 });
 ```
 

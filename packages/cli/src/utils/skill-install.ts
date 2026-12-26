@@ -10,10 +10,11 @@ export const SKILL_INSTALL_COMMAND = "npx skills add dyrected/agent-skills@dyrec
 /** Where the common coding agents keep their skills, in a project or in the home folder. */
 const SKILL_FOLDERS = [".claude/skills", ".agents/skills", ".cursor/skills"];
 
+/** An older copy is a lone `SKILL.md`, so only one with references counts. */
 export async function hasDyrectedSkill(cwd: string, home = os.homedir()): Promise<boolean> {
   for (const root of [cwd, home]) {
     for (const folder of SKILL_FOLDERS) {
-      if (await fs.pathExists(path.join(root, folder, "dyrected", "SKILL.md"))) return true;
+      if (await fs.pathExists(path.join(root, folder, "dyrected", "references"))) return true;
     }
   }
   return false;

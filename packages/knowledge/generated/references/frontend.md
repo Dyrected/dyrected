@@ -1,0 +1,53 @@
+# Connecting the frontend
+
+Dyrected must be where the page gets its content. Remove the old constants once the page reads from Dyrected, and keep fallbacks from hiding a broken connection.
+
+## Reading
+
+```ts
+import { createClient } from "@dyrected/sdk";
+
+const client = createClient({ baseUrl, projectId, apiKey }); // projectId and apiKey are for Cloud
+const settings = await client.global("settings").get();
+const { docs } = await client.collection("pages").find({ where: { slug: { equals: slug } }, limit: 1 });
+```
+
+There is no `findBySlug`. A missing page should return the framework's 404.
+
+Cloud variable names: `NEXT_PUBLIC_DYRECTED_URL`, `NEXT_PUBLIC_DYRECTED_PROJECT_ID`, `NEXT_PUBLIC_DYRECTED_API_KEY` in Next.js; `NUXT_PUBLIC_…` in Nuxt; `VITE_…` with Vite. The secret key never gets a public prefix.
+
+## Rendering
+
+| Field | React and Next.js (`@dyrected/react`) | Nuxt (auto-imported) | Vue (`@dyrected/vue`) |
+| --- | --- | --- | --- |
+| Rich text | `<DyrectedRichText content={body} />` | `<DyrectedRichText>` | `DyrectedRichText` |
+| Image | `<DyrectedImage>` or `image.url` | `<DyrectedImage>` | `DyrectedImage` |
+| Blocks | `<Blocks items={page.layout} path="layout" components={…} />` | `<DyrectedBlocks>` | `Blocks` |
+| URL | the `link` helper in `modeling.md` | same | same |
+
+Relationships and uploads are populated one level deep by default. `Blocks` skips a `blockType` it has no component for, so check every block you defined has one.
+
+## Preview and click-to-edit
+
+Give each routed collection `admin.previewUrl`. Write it as a string expression returning a relative path, which also works on Cloud:
+
+```ts
+admin: { previewUrl: "slug == 'home' ? '/' : '/' + slug" }
+```
+
+Render published content on the server, then pass it to a client component:
+
+```tsx
+"use client";
+import { useLivePreview, useDyPath } from "@dyrected/react";
+
+export function Hero({ page }) {
+  const { data } = useLivePreview({ initialData: page });
+  const dy = useDyPath();
+  return <h1 {...dy("heading")}>{data.heading}</h1>;
+}
+```
+
+Import these from `@dyrected/react` in Next.js client components, not from a server entry. `Blocks` sets the path for each block, so never write an index by hand. In Nuxt, `useLivePreview` and `useDyPath` are auto-imported.
+
+To test: open a page in the admin, type in a field, and check the preview changes; then click the text in the preview and check the field gets focus. While editing, an upload in the live data can be an ID instead of the file, so keep the server's image when it is.

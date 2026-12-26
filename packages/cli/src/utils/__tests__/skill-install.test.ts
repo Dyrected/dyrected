@@ -61,8 +61,14 @@ describe("offerSkillInstall", () => {
     expect(output).toContain("not installed");
   });
 
-  it("says nothing when the skill is already there", async () => {
+  it("still offers when only the old single-file skill is there", async () => {
     await fs.outputFile(path.join(dir, ".claude/skills/dyrected/SKILL.md"), "x");
+    await offer({ autoAccept: true });
+    expect(output).toContain(SKILL_INSTALL_COMMAND);
+  });
+
+  it("says nothing when the skill is already there", async () => {
+    await fs.outputFile(path.join(dir, ".claude/skills/dyrected/references/modeling.md"), "x");
     await offer();
     expect(output).toBe("");
     expect(prompts).not.toHaveBeenCalled();
