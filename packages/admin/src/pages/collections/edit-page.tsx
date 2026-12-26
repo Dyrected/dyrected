@@ -819,7 +819,6 @@ export function EditEntryPage() {
   const showManualSaveChrome = !workflowAutosaveEnabled
   const showLivePreview = formVisible && showPreview && !!previewUrl
   const showWorkflowSidebar = false
-  const formPaneWidth = 100 - previewPaneWidth
 
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -1466,11 +1465,10 @@ export function EditEntryPage() {
           {/* Right Column: Header + Form */}
           <div className={cn(
             "dy-px-4 dy-py-6 md:dy-px-4 lg:dy-px-4 lg:dy-py-6 [&:has([data-form-top-bar])]:dy-pt-0 dy-transition-all dy-duration-500",
-            dockedPanel ? "dy-flex-1 dy-min-w-0 dy-overflow-y-auto" : showLivePreview ? "dy-flex-none dy-w-full lg:dy-w-auto dy-min-w-0 dy-overflow-y-auto [--dy-topbar-height:0px]" : showWorkflowSidebar ? "dy-flex-1 dy-max-w-3xl xl:dy-max-w-4xl dy-mx-auto dy-w-full dy-overflow-y-auto" : cn("dy-flex-1 dy-mx-auto dy-w-full", hasSideColumn ? "dy-max-w-6xl" : "dy-max-w-3xl"),
+            dockedPanel ? "dy-flex-1 dy-min-w-0 dy-overflow-y-auto" : showLivePreview ? "dy-flex-1 dy-w-full dy-min-w-0 dy-overflow-y-auto [--dy-topbar-height:0px]" : showWorkflowSidebar ? "dy-flex-1 dy-max-w-3xl xl:dy-max-w-4xl dy-mx-auto dy-w-full dy-overflow-y-auto" : cn("dy-flex-1 dy-mx-auto dy-w-full", hasSideColumn ? "dy-max-w-6xl" : "dy-max-w-3xl"),
             // Mobile single-pane: yield the screen to the preview when selected.
             mobilePreview && showLivePreview ? "dy-hidden lg:dy-block" : ""
           )}
-          style={showLivePreview && isSideBySide && !dockedPanel ? { width: `calc(${formPaneWidth}% - 0.75rem)` } : undefined}
           >
             <div className="dy-space-y-4">
               {!dockedPanel && activityPanel && (

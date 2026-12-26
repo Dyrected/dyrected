@@ -124,7 +124,7 @@ export function CardGridItem({ slug, doc, schema, client, schemas, view, actions
         <CardTitle className="dy-text-lg">
           <Link
             to={`/collections/${slug}/${String(doc.id)}`}
-            className="hover:dy-text-primary hover:dy-underline dy-underline-offset-2"
+            className="[@media(pointer:coarse)]:dy-py-2 [@media(pointer:coarse)]:-dy-my-2 hover:dy-text-primary hover:dy-underline dy-underline-offset-2"
           >
             {docTitle}
           </Link>

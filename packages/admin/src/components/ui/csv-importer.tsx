@@ -30,6 +30,8 @@ interface CsvImporterProps {
   slug: string
   schema: CollectionConfig
   onClose: () => void
+  /** Told when rows are being written, so the surrounding dialog can stay open. */
+  onBusyChange?: (busy: boolean) => void
 }
 
 type Step = "upload" | "map" | "preview" | "importing" | "complete"
@@ -45,7 +47,7 @@ interface ValidationResult {
   isValid: boolean
 }
 
-export function CsvImporter({ slug, schema, onClose }: CsvImporterProps) {
+export function CsvImporter({ slug, schema, onClose, onBusyChange }: CsvImporterProps) {
   const { client } = useDyrected()
   const queryClient = useQueryClient()
 
@@ -277,6 +279,7 @@ export function CsvImporter({ slug, schema, onClose }: CsvImporterProps) {
   // Step 3: Trigger batch/sequential import
   const startImport = async (rows = validatedData) => {
     setStep("importing")
+    onBusyChange?.(true)
     setTotalRows(rows.length)
     setProcessedCount(0)
     setSuccessCount(0)
@@ -333,6 +336,7 @@ export function CsvImporter({ slug, schema, onClose }: CsvImporterProps) {
     setRetryableRows(apiFailures)
     queryClient.invalidateQueries({ queryKey: ["collection", slug] })
     setStep("complete")
+    onBusyChange?.(false)
   }
 
   const handleRetryFailed = () => {

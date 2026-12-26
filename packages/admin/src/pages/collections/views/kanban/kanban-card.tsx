@@ -84,7 +84,7 @@ export function KanbanCard({ slug, doc, schema, client, schemas, view, rowAction
                   {isTitle ? (
                     <Link
                       to={`/collections/${slug}/${String(doc.id)}`}
-                      className="dy-block hover:dy-text-primary hover:dy-underline dy-underline-offset-2"
+                      className="[@media(pointer:coarse)]:dy-py-2 [@media(pointer:coarse)]:-dy-my-2 dy-block hover:dy-text-primary hover:dy-underline dy-underline-offset-2"
                       onClick={(event) => event.stopPropagation()}
                       onPointerDown={(event) => event.stopPropagation()}
                     >

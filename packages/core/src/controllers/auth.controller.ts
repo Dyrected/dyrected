@@ -1,3 +1,4 @@
+import { describeInviteFields, inviteReservedKeys, INVITE_PROTECTED_KEYS } from "../utils/invite-fields.js";
 import type { Context } from "hono";
 import { stripAuthSecrets } from "../utils/auth-secrets.js";
 import {
@@ -47,22 +48,8 @@ import { createReadonlyDb } from "../utils/readonly-db.js";
 import { executeFieldBeforeChange } from "../utils/hooks.js";
 
 /** Keys an invite body may never set; they are managed by the server. */
-const INVITE_PROTECTED_KEYS = [
-  "id",
-  "email",
-  "password",
-  "salt",
-  "hash",
-  "invitedAt",
-  "resetPasswordToken",
-  "resetPasswordExpires",
-  "loginAttempts",
-  "lockUntil",
-  "lockedUntil",
-] as const;
-
-/** Keys that place an account in a project or workspace. Only whoever manages access may set them. */
-const MEMBERSHIP_KEYS = ["allowedSites", "siteIds", "siteAccess", "siteId", "workspaceId"];
+const isFilled = (value: unknown) =>
+  value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && value.length === 0);
 
 /**
  * Handles auth endpoints for collections with `auth: true`.
@@ -184,6 +171,43 @@ export class AuthController {
     return data;
   }
 
+  /** Which of these values the invitee may write, judged as they will be once signed in, without their secrets. */
+  private async writableByInvitee(
+    c: Context<DyrectedContext>,
+    data: Record<string, unknown>,
+    existingUser: Record<string, unknown>,
+  ) {
+    const invitee = {
+      ...this.sanitizeUser(existingUser),
+      sub: String(existingUser.id),
+      collection: this.collection.slug,
+      roles: resolveUserRoles(existingUser),
+    };
+    const allowed = await applyFieldWriteAccess(
+      {
+        config: c.get("config"),
+        fields: this.collection.fields,
+        user: invitee as any,
+        req: toHookRequestContext(c.req),
+        doc: existingUser,
+        data,
+        id: String(existingUser.id),
+        operation: "update",
+      },
+      data,
+    );
+    return { invitee, allowed };
+  }
+
+  /** The `auth.inviteFields` this invitee still has to fill in. */
+  private async openInviteFields(c: Context<DyrectedContext>, existingUser: Record<string, unknown>) {
+    const unfilled = describeInviteFields(this.collection, c.get("config").admin?.multiTenant).filter((field) => !isFilled(existingUser[field.name]));
+    if (!unfilled.length) return [];
+    const probe = Object.fromEntries(unfilled.map((field) => [field.name, ""]));
+    const { allowed } = await this.writableByInvitee(c, probe, existingUser);
+    return unfilled.filter((field) => field.name in allowed);
+  }
+
   /**
    * The details an invitee may add while accepting: fields the collection declares and the invite left empty. Whoever
    * sent the invite decided the account's access, so roles, status, membership and server-managed keys are left
@@ -195,43 +219,13 @@ export class AuthController {
     existingUser: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     const tenant = c.get("config").admin?.multiTenant;
-    const reserved = new Set<string>([
-      ...INVITE_PROTECTED_KEYS,
-      ...MEMBERSHIP_KEYS,
-      "role",
-      "roles",
-      "status",
-      ...(tenant ? [tenant.tenantField, tenant.userTenantField ?? tenant.tenantField] : []),
-    ]);
-    const isOpen = (value: unknown) =>
-      value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+    const reserved = inviteReservedKeys(tenant);
     const requested: Record<string, unknown> = {};
     for (const { name } of flattenNamedFields(this.collection.fields)) {
-      if (name in body && !reserved.has(name) && isOpen(existingUser[name])) requested[name] = body[name];
+      if (name in body && !reserved.has(name) && !isFilled(existingUser[name])) requested[name] = body[name];
     }
 
-    // Field rules see the invitee as they will be once signed in, without their secrets.
-    const roles = resolveUserRoles(existingUser);
-    const invitee = {
-      ...this.sanitizeUser(existingUser),
-      sub: String(existingUser.id),
-      collection: this.collection.slug,
-      roles,
-    };
-
-    const allowed = await applyFieldWriteAccess(
-      {
-        config: c.get("config"),
-        fields: this.collection.fields,
-        user: invitee as any,
-        req: toHookRequestContext(c.req),
-        doc: existingUser,
-        data: requested,
-        id: String(existingUser.id),
-        operation: "update",
-      },
-      requested,
-    );
+    const { invitee, allowed } = await this.writableByInvitee(c, requested, existingUser);
 
     // The same field processing as any other write, which is what sanitises rich text.
     const config = c.get("config");
@@ -1207,6 +1201,12 @@ export class AuthController {
     }
 
     const extraFields = await this.inviteeFields(c, body, existingUser);
+    const missing = (await this.openInviteFields(c, existingUser)).find(
+      (field) => field.required && !isFilled(extraFields[field.name]),
+    );
+    if (missing) {
+      return c.json({ error: true, code: "FIELD_REQUIRED", message: `${missing.label} is required.` }, 400);
+    }
     const hashedPassword = await hashPassword(body.password);
     const user = await db.update({
       collection: this.collection.slug,
@@ -1381,10 +1381,12 @@ export class AuthController {
         );
       }
 
+      const inviteFields = await this.openInviteFields(c, user);
       return c.json({
         valid: true,
         email: user.email,
         collection: this.collection.slug,
+        ...(inviteFields.length ? { inviteFields } : {}),
       });
     }
 

@@ -33,6 +33,7 @@ import {
 import { resolveActionMutation } from "../utils/action-mutation.js";
 import { matchesActionCondition } from "../utils/action-condition.js";
 import { generateDocumentId } from "../utils/id.js";
+import { withActorNames } from "../utils/actor-names.js";
 import { TRASH_COLLECTION, getTrashEntryId, resolveDocumentTitle, resolveTrashConfig } from "../trash.js";
 import {
   WORKFLOW_HISTORY_COLLECTION,
@@ -1157,7 +1158,7 @@ export class CollectionController {
     }
 
     return c.json({
-      docs,
+      docs: await withActorNames(config, docs, "deletedBy", "deletedByName"),
       total: result.total,
       limit,
       page,

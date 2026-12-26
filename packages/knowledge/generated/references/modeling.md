@@ -36,8 +36,11 @@ heading.split(/\[(.+?)\]/).map((part, i) => (i % 2 ? <em key={i}>{part}</em> : p
 A URL field's value is a string or an object:
 
 ```ts
-{ type: "custom" | "internal", url?: string, label?: string, relationTo?: string, value?: string }
+{ type: "custom" | "internal", url?: string, label?: string, relationTo?: string, value?: string,
+  newTab?: boolean, noFollow?: boolean }
 ```
+
+The editor ticks `newTab` and `noFollow`; your markup applies them (`target="_blank"`, and `rel="noopener"` or `rel="nofollow"`). Reading an internal link with `depth` 1 or more also rebuilds `url` and adds the target as `doc`, when the reader can see it.
 
 The admin edits the label and the address together. Handle both shapes where you render it:
 
@@ -47,6 +50,10 @@ const link = (v?: string | { url?: string; label?: string }) =>
 ```
 
 Seed it as an object: `{ type: "custom", url: "https://…", label: "Order now" }`.
+
+## Duplicating
+
+The admin's **Duplicate** asks for the title and any `unique` value. Set `admin.onDuplicate` on a field to `"auto"` (Dyrected writes one, e.g. `home-copy`), `"clear"`, `"keep"` or `"ask"`. Don't add a custom action or hook for this. Only text, textarea, email, URL and number fields can be asked for; `dyrected doctor` flags settings that can't work.
 
 ## Every field
 

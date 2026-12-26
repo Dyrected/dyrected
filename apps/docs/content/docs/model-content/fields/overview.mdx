@@ -87,6 +87,17 @@ export interface BaseFieldAdmin {
    * @example admin: { position: "sidebar" }
    */
   position?: "sidebar";
+  /**
+   * What **Duplicate** does with this field's value. Applies to top-level fields.
+   *
+   * - `"ask"`: the editor types a value for the copy. The default for the title field and unique fields.
+   * - `"auto"`: Dyrected writes one, such as `home-copy`, skipping values already taken. Text, email and URL fields only.
+   * - `"clear"`: the copy starts without a value.
+   * - `"keep"`: the value is copied. The default for every other field.
+   *
+   * @example admin: { onDuplicate: "auto" }
+   */
+  onDuplicate?: "ask" | "auto" | "clear" | "keep";
   /** Placeholder text shown when the input has no value. */
   placeholder?: string;
   /** For nested object-like fields, choose which child field should summarize the value in admin surfaces. */
@@ -120,6 +131,7 @@ export interface BaseFieldAdmin {
 | Option | Description |
 | --- | --- |
 | <code>position</code> (optional) | Set to &#96;"sidebar"&#96; to move a field into the narrow column beside the edit form, where settings such as status, dates or a slug stay in view. On narrow screens the column drops below the form.  Applies to top-level fields. |
+| <code>onDuplicate</code> (optional) | What **Duplicate** does with this field's value. Applies to top-level fields.  - &#96;"ask"&#96;: the editor types a value for the copy. The default for the title field and unique fields. - &#96;"auto"&#96;: Dyrected writes one, such as &#96;home-copy&#96;, skipping values already taken. Text, email and URL fields only. - &#96;"clear"&#96;: the copy starts without a value. - &#96;"keep"&#96;: the value is copied. The default for every other field. |
 | <code>placeholder</code> (optional) | Placeholder text shown when the input has no value. |
 | <code>useAsTitle</code> (optional) | For nested object-like fields, choose which child field should summarize the value in admin surfaces. |
 | <code>component</code> (optional) | Custom component key registered in the Admin UI. |

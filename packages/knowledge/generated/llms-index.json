@@ -2014,6 +2014,12 @@
       "sourcePackage": "@dyrected/sdk"
     },
     {
+      "id": "@dyrected/sdk:InviteField",
+      "name": "InviteField",
+      "category": "sdk",
+      "sourcePackage": "@dyrected/sdk"
+    },
+    {
       "id": "@dyrected/sdk:InviteOptions",
       "name": "InviteOptions",
       "category": "sdk",

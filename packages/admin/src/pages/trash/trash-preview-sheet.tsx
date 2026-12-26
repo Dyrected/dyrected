@@ -280,10 +280,10 @@ export function TrashPreviewSheet({
                 </span>
                 <div className="dy-flex dy-items-center dy-gap-2">
                   <span className="dy-inline-flex dy-items-center dy-justify-center dy-h-6 dy-w-6 dy-rounded-full dy-bg-primary/10 dy-text-[11px] dy-font-semibold dy-text-primary">
-                    {(entry.deletedBy || "U").slice(0, 1).toUpperCase()}
+                    {(entry.deletedByName || entry.deletedBy || "U").slice(0, 1).toUpperCase()}
                   </span>
                   <span className="dy-text-sm dy-font-medium dy-text-foreground">
-                    {entry.deletedBy ? `User (${entry.deletedBy})` : "System / Automated"}
+                    {entry.deletedByName ?? (entry.deletedBy ? `User (${entry.deletedBy})` : "System / Automated")}
                   </span>
                 </div>
               </div>

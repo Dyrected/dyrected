@@ -619,15 +619,15 @@
     "id": "/deliver-content/sdk-api/overview#example-20",
     "page": "/deliver-content/sdk-api/overview",
     "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deliver-content/sdk-api/overview#example-21",
     "page": "/deliver-content/sdk-api/overview",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/deliver-content/sdk-api/overview#example-22",
@@ -778,6 +778,13 @@
   },
   {
     "id": "/deliver-content/sdk-api/overview#example-43",
+    "page": "/deliver-content/sdk-api/overview",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deliver-content/sdk-api/overview#example-44",
     "page": "/deliver-content/sdk-api/overview",
     "language": "ts",
     "classification": "syntax-checked",
@@ -1248,9 +1255,9 @@
   {
     "id": "/deployment-and-operations/authentication/operations#example-23",
     "page": "/deployment-and-operations/authentication/operations",
-    "language": "json",
-    "classification": "parsed",
-    "validation": "Parsed as JSON"
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-24",
@@ -1268,6 +1275,13 @@
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-26",
+    "page": "/deployment-and-operations/authentication/operations",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deployment-and-operations/authentication/operations#example-27",
     "page": "/deployment-and-operations/authentication/operations",
     "language": "ts",
     "classification": "syntax-checked",
@@ -4247,6 +4261,13 @@
     "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/list-view#example-2",
+    "page": "/editor-experience/list-view",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/editor-experience/media-hooks#example-1",
@@ -7618,23 +7639,23 @@
   {
     "id": "/model-content/fields/url#example-2",
     "page": "/model-content/fields/url",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/model-content/fields/url#example-3",
     "page": "/model-content/fields/url",
-    "language": "tsx",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/model-content/fields/url#example-4",
     "page": "/model-content/fields/url",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/model-content/fields/url#example-5",
@@ -7646,12 +7667,33 @@
   {
     "id": "/model-content/fields/url#example-6",
     "page": "/model-content/fields/url",
-    "language": "ts",
+    "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/model-content/fields/url#example-7",
+    "page": "/model-content/fields/url",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/url#example-8",
+    "page": "/model-content/fields/url",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/url#example-9",
+    "page": "/model-content/fields/url",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/url#example-10",
     "page": "/model-content/fields/url",
     "language": "ts",
     "classification": "syntax-checked",
