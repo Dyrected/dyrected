@@ -2963,7 +2963,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "fields",
     "sourcePackage": "@dyrected/core",
     "description": "A reference to one or more documents in an upload-enabled collection, stored as an ID or array of IDs.\nRequires `relationTo` to specify the target collection.\nUse `hasMany` for multiple relationships.",
-    "signature": "export type ImageField = TypedField<\"image\", string | string[]> & {\n  /** Target collection slug (required for image fields). */\n  relationTo: string;\n};",
+    "signature": "export type ImageField = TypedField<\"image\", string | string[], ImageFieldAdmin> & {\n  /** Target collection slug (required for image fields). */\n  relationTo: string;\n};",
     "members": []
   },
   {

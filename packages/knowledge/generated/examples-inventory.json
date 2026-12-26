@@ -6888,6 +6888,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/model-content/fields/image#example-3",
+    "page": "/model-content/fields/image",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/model-content/fields/join#example-1",
     "page": "/model-content/fields/join",
     "language": "ts",

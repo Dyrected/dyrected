@@ -41,6 +41,7 @@ function FormValidationFieldShell({
   user,
   schemas,
   conditionData,
+  data,
   isBoolean,
   isSwitchBoolean,
   hideLabel,
@@ -52,6 +53,8 @@ function FormValidationFieldShell({
   user: Record<string, unknown> | null
   schemas: unknown
   conditionData: Record<string, unknown>
+  /** The whole document being edited, without sibling values merged over it. */
+  data: Record<string, unknown>
   isBoolean: boolean
   isSwitchBoolean: boolean
   hideLabel: boolean
@@ -100,6 +103,7 @@ function FormValidationFieldShell({
           schema={resolvedSchema}
           field={formField}
           collection={collection}
+          data={data}
           context={{
             user,
             schemas: schemas as never,
@@ -513,6 +517,7 @@ function FormFieldRendererInner({
           user={user}
           schemas={schemas}
           conditionData={conditionData as Record<string, unknown>}
+          data={formValues as Record<string, unknown>}
           isBoolean={isBoolean}
           isSwitchBoolean={isSwitchBoolean}
           hideLabel={hideLabel}

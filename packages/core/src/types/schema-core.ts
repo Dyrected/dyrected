@@ -813,10 +813,27 @@ export type RelationshipField = TypedField<"relationship", string | string[]> & 
  * Requires `relationTo` to specify the target collection.
  * Use `hasMany` for multiple relationships.
  */
-export type ImageField = TypedField<"image", string | string[]> & {
+export type ImageField = TypedField<"image", string | string[], ImageFieldAdmin> & {
   /** Target collection slug (required for image fields). */
   relationTo: string;
 };
+/**
+ * Where an empty image field finds the image that will be used instead: another top-level field of the same
+ * document, or a field of a global.
+ */
+export type ImagePlaceholderSource = { field: string } | { global: string; field: string };
+
+/** Admin options for an `image` field. */
+export interface ImageFieldAdmin {
+  /**
+   * Images your site falls back to while this field is empty, in order. The Admin shows the first one it finds,
+   * faded, in the empty field. It is never saved as the field's value. Single-image fields only.
+   *
+   * @example [{ field: "cover" }, { global: "site-settings", field: "defaultImage" }]
+   */
+  placeholderFrom?: ImagePlaceholderSource[];
+}
+
 /** Formatted content authored in the admin editor, stored as an HTML string. */
 export type RichTextField = TypedField<"richText", string> &
   RichTextFieldConfig;

@@ -12,6 +12,8 @@ import type {
   Prettify,
   RelationshipField,
   ImageField,
+  ImageFieldAdmin,
+  ImagePlaceholderSource,
   JoinField,
   DateField,
   DateTimeField,
