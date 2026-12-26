@@ -180,6 +180,8 @@ For complete guidance and configuration examples, see [AI Privacy & Data Redacti
 
 Frontend apps and custom scripts can interact directly with Dyrected's AI assistant through the typed `client.ai` module on `DyrectedClient`.
 
+Threads are private to the user you sign in as.
+
 ### 1. Creating threads and messaging
 
 ```ts
@@ -189,6 +191,13 @@ const client = new DyrectedClient({
   baseUrl: "http://localhost:3000",
   apiKey: process.env.DYRECTED_API_KEY,
 });
+
+// AI calls need a signed-in user. An API key on its own gets a 401.
+const { token } = await client.collection("users").login(
+  process.env.DYRECTED_EMAIL!,
+  process.env.DYRECTED_PASSWORD!,
+);
+client.setToken(token);
 
 // Create a thread
 const thread = await client.ai.createThread({ title: "Product Copy Generation" });

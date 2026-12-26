@@ -695,11 +695,11 @@ function InlineDiffViewer({
 function AIActionProposalCard({
   action,
   baseUrl,
-  authHeaders,
+  getAuthHeaders,
 }: {
   action: any;
   baseUrl: string;
-  authHeaders: Record<string, string>;
+  getAuthHeaders: () => Record<string, string>;
 }) {
   const queryClient = useQueryClient();
   const [actionStatus, setActionStatus] = useState<string>(action.status || 'pending');
@@ -712,7 +712,7 @@ function AIActionProposalCard({
     if (!action.actionId || !baseUrl) return;
     let cancelled = false;
     fetch(`${baseUrl}/api/ai/actions/${action.actionId}`, {
-      headers: authHeaders,
+      headers: getAuthHeaders(),
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -724,7 +724,7 @@ function AIActionProposalCard({
     return () => {
       cancelled = true;
     };
-  }, [action.actionId, baseUrl, authHeaders]);
+  }, [action.actionId, baseUrl, getAuthHeaders]);
 
   const executeMutation = useMutation({
     mutationFn: async () => {
@@ -733,7 +733,7 @@ function AIActionProposalCard({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...authHeaders,
+          ...getAuthHeaders(),
         },
       });
       if (!res.ok) {
@@ -758,7 +758,7 @@ function AIActionProposalCard({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...authHeaders,
+          ...getAuthHeaders(),
         },
       });
       if (!res.ok) {
@@ -1201,7 +1201,8 @@ export function DyrectedAIChatPanel({
   const [input, setInput] = useState('');
 
   const baseUrl = client?.getBaseUrl() || '';
-  const authHeaders = useMemo(() => client?.getAuthHeaders() || {}, [client]);
+  // Read at request time: a token refresh changes the client's headers without changing the client.
+  const getAuthHeaders = useCallback((): Record<string, string> => client?.getAuthHeaders() || {}, [client]);
 
   // Listen for programmatic prompt dispatch from Dashboard or custom actions
   useEffect(() => {
@@ -1223,7 +1224,7 @@ export function DyrectedAIChatPanel({
       const res = await fetch(`${baseUrl}/api/ai/threads`, {
         headers: {
           'Content-Type': 'application/json',
-          ...authHeaders,
+          ...getAuthHeaders(),
         },
       });
       if (!res.ok) return { threads: [] };
@@ -1240,14 +1241,20 @@ export function DyrectedAIChatPanel({
       const res = await fetch(`${baseUrl}/api/ai/threads/${threadId}`, {
         headers: {
           'Content-Type': 'application/json',
-          ...authHeaders,
+          ...getAuthHeaders(),
         },
       });
+      // The saved thread may be another user's, another project's or deleted.
+      if (res.status === 404) return { messages: [], missing: true };
       if (!res.ok) return { messages: [] };
       return res.json();
     },
     enabled: Boolean(threadId),
   });
+
+  useEffect(() => {
+    if (threadMessagesData?.missing) onSelectThread(null);
+  }, [threadMessagesData?.missing, onSelectThread]);
 
   // Delete a single thread
   const deleteThreadMutation = useMutation({
@@ -1256,7 +1263,7 @@ export function DyrectedAIChatPanel({
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          ...authHeaders,
+          ...getAuthHeaders(),
         },
       });
     },
@@ -1275,7 +1282,7 @@ export function DyrectedAIChatPanel({
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          ...authHeaders,
+          ...getAuthHeaders(),
         },
       });
     },
@@ -1288,10 +1295,10 @@ export function DyrectedAIChatPanel({
   const chatTransport = useMemo(() => {
     return new DefaultChatTransport({
       api: `${baseUrl}/api/ai/chat`,
-      headers: authHeaders,
+      headers: getAuthHeaders,
       body: threadId ? { threadId } : undefined,
     });
-  }, [baseUrl, authHeaders, threadId]);
+  }, [baseUrl, getAuthHeaders, threadId]);
 
   const formattedInitialMessages = useMemo(() => {
     return (threadMessagesData?.messages || []).map((m: any) => ({
@@ -1365,7 +1372,7 @@ export function DyrectedAIChatPanel({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            ...authHeaders,
+            ...getAuthHeaders(),
           },
           body: JSON.stringify({ title: text.slice(0, 50) }),
         });
@@ -1400,7 +1407,7 @@ export function DyrectedAIChatPanel({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...authHeaders,
+          ...getAuthHeaders(),
         },
         body: JSON.stringify({ force: true }),
       });
@@ -1755,7 +1762,7 @@ export function DyrectedAIChatPanel({
                                   key={action.actionId ? `act-${action.actionId}` : `act-${idx}-${aIdx}`}
                                   action={action}
                                   baseUrl={baseUrl}
-                                  authHeaders={authHeaders}
+                                  getAuthHeaders={getAuthHeaders}
                                 />
                               ))}
                             </div>

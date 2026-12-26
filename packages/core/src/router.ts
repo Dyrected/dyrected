@@ -1543,7 +1543,8 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
 
   // 2c. AI Routes
   const aiController = new AIController(config);
-  app.use("/api/ai/*", optionalAuth(config), aiRateLimit(config));
+  // Signed-in only: these routes read and delete conversations, run tools and spend model credits.
+  app.use("/api/ai/*", requireAuth(config), aiRateLimit(config));
 
   app.post("/api/ai/chat", (c) => aiController.chat(c));
   app.post("/api/ai/threads", (c) => aiController.createThread(c));

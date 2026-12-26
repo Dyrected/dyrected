@@ -93,6 +93,11 @@ async function resolveAuthenticatedRequest(
 ): Promise<{ user: AuthenticatedUser | null; payload: CollectionTokenPayload }> {
   const payload = await verifyCollectionToken(token);
 
+  // Other tokens are signed with the same secret, such as live preview ones. Only a token naming a user signs in.
+  if (!payload.sub || !payload.collection) {
+    throw new Error('Token does not identify a user.');
+  }
+
   if (payload.sid && config?.db) {
     const session = await getAuthSession(config, payload.sid);
     if (

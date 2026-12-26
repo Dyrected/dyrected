@@ -9,7 +9,7 @@ By the end of this page, you will know the request and response shapes for each 
 
 ## Authentication & Headers
 
-All AI endpoints use standard Dyrected authentication. Include your authorization header or session cookie:
+Every AI endpoint needs a signed-in user. Send the token you get from signing in to one of your auth collections. A request without one, including one that only carries an API key, gets `401`:
 
 ```http
 Authorization: Bearer <your-auth-token>
@@ -55,7 +55,9 @@ curl -N -X POST "http://localhost:3000/api/ai/chat" \
 ## 2. Conversation Threads
 
 ### `GET /api/ai/threads`
-Lists recent conversation threads for the current user and project.
+Lists your recent conversation threads in this project.
+
+A thread belongs to the person who started it. Reading, continuing or deleting someone else's thread gets `404`, as does a thread from another project.
 
 #### Query Parameters
 - `limit` (optional, default `20`): Number of threads to return.
@@ -145,7 +147,7 @@ Deletes a conversation thread and all of its associated messages.
 ---
 
 ### `DELETE /api/ai/threads`
-Deletes all conversation threads and message history for the active user/project.
+Deletes your own conversation threads and their messages in this project. Other people's threads are not touched.
 
 #### Response `200 OK`
 ```json
@@ -161,7 +163,7 @@ Deletes all conversation threads and message history for the active user/project
 
 When the AI generates a content mutation (e.g. creating an order or rewriting an article), it creates an `AIAction` with a unique `actionId`. Editors approve or reject this action through these REST endpoints.
 
-### `POST /api/ai/actions/:actionId/apply`
+### `POST /api/ai/actions/:actionId/execute`
 Approves and executes the proposed database change.
 
 #### Response `200 OK`
