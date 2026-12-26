@@ -12,12 +12,36 @@ export class LocalStorageAdapter implements StorageAdapter {
     fs.ensureDirSync(this.config.uploadDir);
   }
 
+  /**
+   * Turns a stored name into a path inside `uploadDir`. Names arrive from public
+   * URLs, so this returns `null` for anything that would reach outside it.
+   */
+  private pathInUploadDir(...segments: string[]): string | null {
+    const root = path.resolve(this.config.uploadDir);
+    const target = path.resolve(path.join(root, ...segments));
+    const fromRoot = path.relative(root, target);
+    const escapes = fromRoot === '..' || fromRoot.startsWith(`..${path.sep}`) || path.isAbsolute(fromRoot);
+    return fromRoot === '' || escapes ? null : target;
+  }
+
+  /** Folders are not files: a request or a record that names one is ignored. */
+  private async isFile(filePath: string): Promise<boolean> {
+    try {
+      return (await fs.stat(filePath)).isFile();
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' || code === 'ENOTDIR') return false;
+      throw error;
+    }
+  }
+
   async upload(args: { filename: string; buffer: Uint8Array; mimeType: string; prefix?: string }): Promise<FileData> {
     const relativeFolder = args.prefix || '';
-    const absoluteFolder = path.join(this.config.uploadDir, relativeFolder);
-    await fs.ensureDir(absoluteFolder);
-
-    const filePath = path.join(absoluteFolder, args.filename);
+    const filePath = this.pathInUploadDir(relativeFolder, args.filename);
+    if (!filePath) {
+      throw new Error(`Cannot upload "${args.filename}": the file would be written outside the upload folder.`);
+    }
+    await fs.ensureDir(path.dirname(filePath));
     await fs.writeFile(filePath, args.buffer);
 
     const relativePath = path.join(relativeFolder, args.filename);
@@ -31,8 +55,8 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 
   async delete(args: { filename: string }): Promise<void> {
-    const filePath = path.join(this.config.uploadDir, args.filename);
-    if (await fs.pathExists(filePath)) {
+    const filePath = this.pathInUploadDir(args.filename);
+    if (filePath && (await this.isFile(filePath))) {
       await fs.remove(filePath);
     }
   }
@@ -44,8 +68,8 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 
   async resolve(args: { filename: string }): Promise<{ buffer: Uint8Array; mimeType: string } | null> {
-    const filePath = path.join(this.config.uploadDir, args.filename);
-    if (!(await fs.pathExists(filePath))) return null;
+    const filePath = this.pathInUploadDir(args.filename);
+    if (!filePath || !(await this.isFile(filePath))) return null;
 
     const buffer = await fs.readFile(filePath);
     // Basic mime type detection based on extension
