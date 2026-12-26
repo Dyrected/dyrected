@@ -3,8 +3,6 @@ title: "Pattern 1: Row-Level Multi-Tenancy"
 description: Keep every tenant's records apart in one shared database, with admin.multiTenant stamping the owner on create and access rules scoping everything else.
 ---
 
-import { Callout } from 'fumadocs-ui/components/callout';
-
 In row-level multi-tenancy, every tenant shares the same collections and tables. Each record belongs to a tenant through a field such as `tenantId`. You tell Dyrected which field that is once, in `admin.multiTenant`, and it takes care of the part people usually get wrong: who owns a new record.
 
 By the end of this page, an editor at one organization will be able to create records that are always stamped with their own organization, and nobody can create or move a record into someone else's.

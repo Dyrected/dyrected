@@ -5,6 +5,11 @@ import { HomeLayout } from 'fumadocs-ui/layouts/home'
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <HomeLayout
+      links={[
+        { text: 'dyrected.com', url: 'https://www.dyrected.com', external: true },
+        { text: 'Pricing', url: 'https://www.dyrected.com/pricing', external: true },
+        { text: 'Log in', url: 'https://app.dyrected.com', external: true },
+      ]}
       nav={{
         title: (
           <span className="flex items-center">

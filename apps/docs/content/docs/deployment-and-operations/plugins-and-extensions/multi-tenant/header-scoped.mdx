@@ -3,8 +3,6 @@ title: "Pattern 2: Header-Scoped Sites (X-Site-Id)"
 description: Manage multiple client websites, regional portals, or sub-brands from a single Dyrected backend using the X-Site-Id header.
 ---
 
-import { Callout } from 'fumadocs-ui/components/callout';
-
 When you operate a single Dyrected deployment that powers multiple distinct client websites, regional portals, or sub-brands, you often need separate collections or globals per site alongside shared content.
 
 Dyrected enables this with the `projectId` property on collections and globals, paired with the `X-Project-Id` HTTP header and server-side anti-spoofing verification.

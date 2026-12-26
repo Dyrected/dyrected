@@ -1,9 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import Link from 'fumadocs-core/link'
-import { usePathname } from 'fumadocs-core/framework'
-import { useDocsLayout } from 'fumadocs-ui/layouts/docs'
+import { usePathname, useRouter } from 'fumadocs-core/framework'
 import type { SidebarProps } from 'fumadocs-ui/layouts/docs/slots/sidebar'
 import {
   SidebarCollapseTrigger,
@@ -14,267 +13,228 @@ import {
   SidebarViewport,
   useSidebar,
 } from 'fumadocs-ui/components/sidebar/base'
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-react'
+import { AreaTabs } from '@/components/docs-area-tabs'
+import { LOGIN_URL, REPOSITORY_URL, WEBSITE_URL } from '@/lib/docs-links'
 import { cn } from '@/lib/utils'
+import {
+  AREAS,
+  FRAMEWORKS,
+  areaForPath,
+  areaForSection,
+  buildSections,
+  frameworkForUrl,
+  isPageActive,
+  topicPages,
+  type FrameworkKey,
+  type NavPage,
+  type NavSection,
+  type NavSubgroup,
+  type NavTopic,
+  type NavTree,
+} from '@/lib/docs-nav'
 
-type TreePageNode = {
-  type: 'page'
-  name: ReactNode
-  url: string
-}
+const FRAMEWORK_STORAGE_KEY = 'dyrected-docs-framework'
+const FRAMEWORK_EVENT = 'dyrected-docs-framework-change'
 
-type TreeSeparatorNode = {
-  type: 'separator'
-  name?: ReactNode
-}
-
-type TreeFolderNode = {
-  type: 'folder'
-  name: ReactNode
-  children: TreeNode[]
-  index?: TreePageNode
-}
-
-type TreeRootNode = {
-  children: TreeNode[]
-}
-
-type TreeNode = TreeFolderNode | TreePageNode | TreeSeparatorNode
-
-type Topic = {
-  type: 'topic'
-  key: string
-  title: ReactNode
-  pages: TreePageNode[]
-}
-
-type PageItem = {
-  type: 'page'
-  key: string
-  page: TreePageNode
-}
-
-type SeparatorItem = {
-  type: 'separator'
-  key: string
-  title?: ReactNode
-}
-
-type GroupItem = Topic | PageItem | SeparatorItem
-
-type Group = {
-  key: string
-  title: ReactNode
-  items: GroupItem[]
-}
-
-function isFolderNode(node: TreeNode): node is TreeFolderNode {
-  return node.type === 'folder'
-}
-
-function isPageNode(node: TreeNode): node is TreePageNode {
-  return node.type === 'page'
-}
-
-function isSeparatorNode(node: TreeNode): node is TreeSeparatorNode {
-  return node.type === 'separator'
-}
-
-function buildGroups(tree: TreeRootNode): Group[] {
-  return tree.children.filter(isFolderNode).map((group, groupIndex) => {
-    const items: GroupItem[] = []
-
-    if (group.index) {
-      items.push({
-        type: 'page' as const,
-        key: `group-${groupIndex}-index`,
-        page: group.index,
-      })
-    }
-
-    let currentSeparatorTopic: Topic | null = null
-
-    for (let childIndex = 0; childIndex < group.children.length; childIndex++) {
-      const child = group.children[childIndex]
-
-      if (isSeparatorNode(child)) {
-        if (child.name) {
-          currentSeparatorTopic = {
-            type: 'topic',
-            key: `group-${groupIndex}-topic-sep-${childIndex}`,
-            title: child.name,
-            pages: [],
-          }
-          items.push(currentSeparatorTopic)
-        } else {
-          currentSeparatorTopic = null
-          items.push({
-            type: 'separator',
-            key: `group-${groupIndex}-separator-${childIndex}`,
-          })
-        }
-        continue
-      }
-
-      if (isPageNode(child)) {
-        if (currentSeparatorTopic) {
-          currentSeparatorTopic.pages.push(child)
-        } else {
-          items.push({
-            type: 'page',
-            key: `group-${groupIndex}-page-${childIndex}`,
-            page: child,
-          })
-        }
-        continue
-      }
-
-      if (isFolderNode(child)) {
-        currentSeparatorTopic = null
-        items.push({
-          type: 'topic',
-          key: `group-${groupIndex}-topic-${childIndex}`,
-          title: child.name,
-          pages: [
-            ...(child.index ? [child.index] : []),
-            ...child.children.filter(isPageNode),
-          ],
-        })
-      }
-    }
-
-    return {
-      key: `group-${groupIndex}`,
-      title: group.name,
-      items,
-    }
-  })
-}
-
-function isPageActive(pathname: string, url: string): boolean {
-  return pathname === url || pathname.startsWith(`${url}/`)
-}
-
-function getActiveTopicKeys(groups: Group[], pathname: string): Record<string, string | null> {
-  const out: Record<string, string | null> = {}
-
-  for (const group of groups) {
-    const activeTopic = group.items.find(
-      (item): item is Topic =>
-        item.type === 'topic' &&
-        item.pages.some((page) => isPageActive(pathname, page.url)),
-    )
-    out[group.key] = activeTopic?.key ?? null
+function subscribeToFramework(onChange: () => void) {
+  window.addEventListener('storage', onChange)
+  window.addEventListener(FRAMEWORK_EVENT, onChange)
+  return () => {
+    window.removeEventListener('storage', onChange)
+    window.removeEventListener(FRAMEWORK_EVENT, onChange)
   }
-
-  return out
 }
 
-function GroupsNav({
-  groups,
-  pathname,
-  openTopics,
-  onToggleTopic,
+function readFramework(): FrameworkKey {
+  try {
+    const stored = window.localStorage.getItem(FRAMEWORK_STORAGE_KEY)
+    return FRAMEWORKS.find((framework) => framework.key === stored)?.key ?? 'nextjs'
+  } catch {
+    return 'nextjs'
+  }
+}
+
+function saveFramework(framework: FrameworkKey) {
+  try {
+    window.localStorage.setItem(FRAMEWORK_STORAGE_KEY, framework)
+  } catch {
+    return
+  }
+  window.dispatchEvent(new Event(FRAMEWORK_EVENT))
+}
+
+/**
+ * Which row is open. The reader's own choice lasts until they move to another
+ * page; after that the row holding the current page opens again.
+ */
+function useOpenRow(pathname: string, activeKey: string | null) {
+  const [choice, setChoice] = useState<{ path: string; key: string | null } | null>(null)
+  const openKey = choice?.path === pathname ? choice.key : activeKey
+  const toggle = (key: string) => setChoice({ path: pathname, key: openKey === key ? null : key })
+  return [openKey, toggle] as const
+}
+
+/** A topic with more pages than this stays closed until the reader is in it. */
+const ALWAYS_OPEN_LIMIT = 4
+
+function PageLink({ page, pathname, nested }: { page: NavPage; pathname: string; nested?: boolean }) {
+  const active = isPageActive(pathname, page.url)
+
+  return (
+    <Link
+      href={page.url}
+      data-active={active}
+      aria-current={pathname === page.url ? 'page' : undefined}
+      className={cn(
+        'rounded-md px-2.5 py-1.5 text-sm transition-colors hover:bg-fd-accent/40 hover:text-fd-accent-foreground',
+        nested ? 'ms-3 text-fd-muted-foreground' : 'text-fd-foreground',
+        active && 'bg-fd-muted font-semibold text-fd-foreground',
+      )}
+    >
+      {page.name}
+    </Link>
+  )
+}
+
+/** A row that opens a group. The plus shows only while there is something to open. */
+function GroupButton({
+  title,
+  open,
+  heading,
+  onToggle,
 }: {
-  groups: Group[]
-  pathname: string
-  openTopics: Record<string, boolean>
-  onToggleTopic: (groupKey: string, topicKey: string) => void
+  title: ReactNode
+  open: boolean
+  heading?: boolean
+  onToggle: () => void
 }) {
   return (
-    <div className="flex flex-col gap-6">
-      {groups.map((group) => (
-        <section key={group.key} className="flex flex-col gap-3">
-          <h2 className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-fd-muted-foreground">
-            {group.title}
-          </h2>
-          <div className="flex flex-col gap-0.5">
-            {group.items.map((item) => {
-              if (item.type === 'separator') {
-                return (
-                  <div key={item.key} className="pt-3 pb-1 first:pt-0">
-                    {item.title ? (
-                      <span className="px-2 text-[11px] font-medium text-fd-muted-foreground/80">
-                        {item.title}
-                      </span>
-                    ) : (
-                      <div className="my-1 border-t border-fd-border/50" />
-                    )}
-                  </div>
-                )
-              }
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className={cn(
+        'flex w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-left text-sm text-fd-foreground transition-colors hover:bg-fd-accent/40',
+        heading && 'font-bold',
+      )}
+    >
+      <span className="flex-1">{title}</span>
+      {open ? null : <Plus aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-fd-muted-foreground" />}
+    </button>
+  )
+}
 
-              if (item.type === 'page') {
-                const active = isPageActive(pathname, item.page.url)
+function TopicGroup({ topic, pathname }: { topic: NavTopic; pathname: string }) {
+  const holdsPage = (pages: NavPage[]) => pages.some((page) => isPageActive(pathname, page.url))
+  const pages = topicPages(topic)
+  const collapsible = pages.length > ALWAYS_OPEN_LIMIT
+  const activeSubgroup = topic.entries.find(
+    (entry): entry is NavSubgroup => entry.type === 'subgroup' && holdsPage(entry.pages),
+  )
+  const [openTopic, toggleTopic] = useOpenRow(pathname, holdsPage(pages) ? topic.key : null)
+  const [openSubgroup, toggleSubgroup] = useOpenRow(pathname, activeSubgroup?.key ?? null)
+  const open = !collapsible || openTopic === topic.key
 
-                return (
-                  <Link
-                    key={item.key}
-                    href={item.page.url}
-                    data-active={active}
-                    className={cn(
-                      'rounded-lg px-2 py-2 text-sm text-fd-foreground transition-colors hover:bg-fd-accent/40 hover:text-fd-accent-foreground',
-                      active && 'font-medium text-fd-primary',
-                    )}
-                  >
-                    {item.page.name}
-                  </Link>
-                )
-              }
+  return (
+    <div className="mt-3 flex flex-col gap-0.5">
+      {collapsible ? (
+        <GroupButton title={topic.title} open={open} heading onToggle={() => toggleTopic(topic.key)} />
+      ) : (
+        <h3 className="px-2.5 py-1.5 text-sm font-bold text-fd-foreground">{topic.title}</h3>
+      )}
+      {open
+        ? topic.entries.map((entry) =>
+            entry.type === 'page' ? (
+              <PageLink key={entry.url} page={entry} pathname={pathname} />
+            ) : (
+              <div key={entry.key} className="flex flex-col gap-0.5">
+                <GroupButton
+                  title={entry.title}
+                  open={openSubgroup === entry.key}
+                  onToggle={() => toggleSubgroup(entry.key)}
+                />
+                {openSubgroup === entry.key
+                  ? entry.pages.map((page) => <PageLink key={page.url} page={page} pathname={pathname} nested />)
+                  : null}
+              </div>
+            ),
+          )
+        : null}
+    </div>
+  )
+}
 
-              const topic = item
-              const isOpen = openTopics[topic.key] ?? false
-              const hasActivePage = topic.pages.some((page) =>
-                isPageActive(pathname, page.url),
-              )
+/** Picks which framework's guide the Start area lists. */
+function FrameworkPicker({ sections, framework }: { sections: NavSection[]; framework: FrameworkKey }) {
+  const pathname = usePathname()
+  const router = useRouter()
 
-              return (
-                <div key={topic.key} className="flex flex-col gap-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onToggleTopic(group.key, topic.key)}
-                    className={cn(
-                      'flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm text-fd-foreground transition-colors hover:bg-fd-accent/40',
-                      hasActivePage && 'text-fd-primary',
-                    )}
-                  >
-                    <span className="flex-1">{topic.title}</span>
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'text-xs text-fd-muted-foreground transition-transform',
-                        isOpen ? 'rotate-0' : '-rotate-90',
-                      )}
-                    >
-                      ▾
-                    </span>
-                  </button>
+  function choose(next: FrameworkKey) {
+    saveFramework(next)
+    // On another framework's guide the address decides the list, so move too.
+    if (!frameworkForUrl(pathname)) return
+    const first = sections
+      .flatMap((section) => section.items)
+      .flatMap((item) => (item.type === 'page' ? [item] : topicPages(item)))
+      .find((page) => frameworkForUrl(page.url) === next)
+    if (first) router.push(first.url)
+  }
 
-                  {isOpen ? (
-                    <div className="flex flex-col gap-1 border-s border-fd-border ms-3 ps-3">
-                      {topic.pages.map((page) => {
-                        const active = isPageActive(pathname, page.url)
+  return (
+    <label className="flex items-center justify-between gap-3 rounded-lg border px-2.5 py-1.5 text-[13px] text-fd-muted-foreground">
+      Framework
+      <select
+        value={framework}
+        onChange={(event) => choose(event.target.value as FrameworkKey)}
+        className="bg-fd-background font-semibold text-fd-foreground"
+      >
+        {FRAMEWORKS.map((item) => (
+          <option key={item.key} value={item.key}>
+            {item.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
 
-                        return (
-                          <Link
-                            key={page.url}
-                            href={page.url}
-                            data-active={active}
-                            className={cn(
-                              'rounded-md px-2 py-1.5 text-sm text-fd-muted-foreground transition-colors hover:bg-fd-accent/40 hover:text-fd-accent-foreground',
-                              active && 'font-medium text-fd-primary',
-                            )}
-                          >
-                            {page.name}
-                          </Link>
-                        )
-                      })}
-                    </div>
-                  ) : null}
-                </div>
-              )
-            })}
-          </div>
+function AreaNav({ sections, pathname }: { sections: NavSection[]; pathname: string }) {
+  const area = areaForPath(pathname)
+  const visible = AREAS.find((item) => item.key === area)!
+  const shown = sections
+    .filter((section) => areaForSection(section.slug) === area)
+    .sort((a, b) => visible.sections.indexOf(a.slug as never) - visible.sections.indexOf(b.slug as never))
+
+  const storedFramework = useSyncExternalStore(subscribeToFramework, readFramework, () => 'nextjs' as const)
+  const framework = frameworkForUrl(pathname) ?? storedFramework
+  // Only the chosen framework's guide is listed; the picker swaps it.
+  const items = shown.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => {
+      if (item.type !== 'topic') return true
+      const guide = frameworkForUrl(topicPages(item)[0]?.url ?? '')
+      return !guide || guide === framework
+    }),
+  }))
+
+  return (
+    <div key={area} className="dx-area-enter flex flex-col gap-5">
+      {shown.some((section) => section.slug === 'guides') ? (
+        <FrameworkPicker sections={shown} framework={framework} />
+      ) : null}
+      {items.map((section) => (
+        <section key={section.slug} className="flex flex-col gap-0.5">
+          {items.length > 1 ? (
+            <h2 className="px-2.5 pb-1 text-xs font-semibold text-fd-muted-foreground">{section.title}</h2>
+          ) : null}
+          {section.items.map((item) =>
+            item.type === 'page' ? (
+              <PageLink key={item.url} page={item} pathname={pathname} />
+            ) : (
+              <TopicGroup key={item.key} topic={item} pathname={pathname} />
+            ),
+          )}
         </section>
       ))}
     </div>
@@ -282,90 +242,56 @@ function GroupsNav({
 }
 
 function SidebarInner({
-  groups,
+  sections,
   pathname,
   banner,
   footer,
 }: {
-  groups: Group[]
+  sections: NavSection[]
   pathname: string
   banner?: ReactNode
   footer?: ReactNode
 }) {
-  const { slots } = useDocsLayout()
-  const [openTopics, setOpenTopics] = useState<Record<string, boolean>>(() => {
-    const active = getActiveTopicKeys(groups, pathname)
-    const initial: Record<string, boolean> = {}
-
-    for (const group of groups) {
-      for (const topic of group.items.filter((item): item is Topic => item.type === 'topic')) {
-        initial[topic.key] = active[group.key] === topic.key
-      }
-    }
-
-    return initial
-  })
-
-  useEffect(() => {
-    const next = getActiveTopicKeys(groups, pathname)
-    setOpenTopics((prev) => {
-      const merged: Record<string, boolean> = { ...prev }
-
-      for (const group of groups) {
-        const activeKey = next[group.key]
-
-        if (activeKey) merged[activeKey] = true
-      }
-
-      return merged
-    })
-  }, [groups, pathname])
-
-  const handleToggleTopic = (_groupKey: string, topicKey: string) => {
-    setOpenTopics((prev) => ({
-      ...prev,
-      [topicKey]: !prev[topicKey],
-    }))
-  }
+  const { mode } = useSidebar()
 
   return (
     <>
-      <div className="flex flex-col gap-3 border-b p-4 pb-3">
-        <div className="flex items-center justify-between gap-3">
-          {slots.navTitle ? (
-            <slots.navTitle className="inline-flex items-center gap-2.5 text-[0.9375rem] font-medium" />
-          ) : null}
-          <div className="flex items-center gap-2">
-            <div className="md:hidden">
-              <SidebarTrigger className="rounded-lg border px-2 py-1 text-xs text-fd-muted-foreground" />
-            </div>
-            <div className="max-md:hidden">
-              <SidebarCollapseTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-lg border text-fd-muted-foreground transition-colors hover:bg-fd-accent/40">
-                <PanelLeftClose className="h-4 w-4" />
-              </SidebarCollapseTrigger>
-            </div>
-          </div>
+      {mode === 'drawer' ? (
+        <div className="flex justify-end border-b p-3">
+          <SidebarTrigger aria-label="Close the menu" className="rounded-lg border px-3 py-1.5 text-xs text-fd-muted-foreground">
+            Close
+          </SidebarTrigger>
         </div>
-        {slots.searchTrigger ? (
-          <slots.searchTrigger.full hideIfDisabled={true} />
-        ) : null}
-        {banner}
-      </div>
+      ) : null}
+      {mode === 'drawer' ? <AreaTabs className="h-10 flex-wrap border-b px-4" /> : null}
+      {banner}
 
       <SidebarViewport>
-        <GroupsNav
-          groups={groups}
-          pathname={pathname}
-          openTopics={openTopics}
-          onToggleTopic={handleToggleTopic}
-        />
+        <AreaNav sections={sections} pathname={pathname} />
       </SidebarViewport>
 
-      {slots.themeSwitch || footer ? (
-        <div className="flex items-center gap-3 border-t p-4">
-          {footer ? <div className="min-w-0 flex-1">{footer}</div> : <div className="flex-1" />}
-          {slots.themeSwitch ? (
-            <slots.themeSwitch className="shrink-0 rounded-lg border bg-fd-background p-1 text-fd-muted-foreground transition-colors hover:bg-fd-accent/40 hover:text-fd-foreground" />
+      <div className="flex items-center gap-3 p-3 xl:hidden">
+        <a href={REPOSITORY_URL} target="_blank" rel="noreferrer" className="text-xs text-fd-muted-foreground hover:text-fd-primary">
+          GitHub
+        </a>
+        <a href={WEBSITE_URL} className="text-xs text-fd-muted-foreground hover:text-fd-primary">
+          dyrected.com
+        </a>
+        <a href={LOGIN_URL} className="text-xs text-fd-muted-foreground hover:text-fd-primary sm:hidden">
+          Log in
+        </a>
+      </div>
+
+      {mode !== 'drawer' || footer ? (
+        <div className="flex items-center gap-3 p-3">
+          <div className="min-w-0 flex-1">{footer}</div>
+          {mode !== 'drawer' ? (
+            <SidebarCollapseTrigger
+              aria-label="Hide or show the sidebar"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-fd-muted-foreground transition-colors hover:bg-fd-accent/40"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </SidebarCollapseTrigger>
           ) : null}
         </div>
       ) : null}
@@ -380,12 +306,11 @@ export function DocsSidebar({
   className,
   ...rest
 }: SidebarProps & {
-  tree: TreeRootNode
+  tree: NavTree
 }) {
   const pathname = usePathname()
-  const groups = useMemo(() => buildGroups(tree), [tree])
+  const sections = useMemo(() => buildSections(tree), [tree])
   const { mode } = useSidebar()
-  const { slots } = useDocsLayout()
 
   return (
     <>
@@ -400,12 +325,6 @@ export function DocsSidebar({
                 <SidebarCollapseTrigger className="inline-flex h-9 w-9 items-center justify-center rounded-xl border bg-fd-background text-fd-muted-foreground shadow-sm transition-colors hover:bg-fd-accent/40 hover:text-fd-foreground">
                   <PanelLeftOpen className="h-4 w-4" />
                 </SidebarCollapseTrigger>
-                {slots.searchTrigger ? (
-                  <slots.searchTrigger.sm
-                    hideIfDisabled={true}
-                    className="h-9 w-9 rounded-xl border bg-fd-background text-fd-muted-foreground shadow-sm transition-colors hover:bg-fd-accent/40 hover:text-fd-foreground"
-                  />
-                ) : null}
               </div>
             ) : null}
             {collapsed ? (
@@ -423,7 +342,7 @@ export function DocsSidebar({
               onPointerEnter={onPointerEnter}
               onPointerLeave={onPointerLeave}
               className={cn(
-                'pointer-events-auto absolute inset-y-0 inset-s-0 flex h-full w-(--fd-sidebar-width) flex-col border-e bg-fd-card text-sm transition-[transform,box-shadow,border-radius,top,bottom] duration-200',
+                'pointer-events-auto absolute inset-y-0 inset-s-0 flex h-full w-(--fd-sidebar-width) flex-col bg-fd-background text-sm transition-[transform,box-shadow,border-radius,top,bottom] duration-200',
                 collapsed &&
                 'inset-y-2 -translate-x-(--fd-sidebar-width) rounded-xl border shadow-none',
                 collapsed && hovered && 'translate-x-2 shadow-lg rtl:-translate-x-2',
@@ -433,7 +352,7 @@ export function DocsSidebar({
             >
               {!collapsed || hovered ? (
                 <SidebarInner
-                  groups={groups}
+                  sections={sections}
                   pathname={pathname}
                   banner={banner}
                   footer={footer}
@@ -454,7 +373,7 @@ export function DocsSidebar({
             )}
           >
             <SidebarInner
-              groups={groups}
+              sections={sections}
               pathname={pathname}
               banner={banner}
               footer={footer}
