@@ -920,13 +920,14 @@ export function EditEntryPage() {
       await draftSavePromiseRef.current
     }
 
-    if (formEngineRef.current?.isDirty()) {
+    // A locked entry, or one this person cannot edit, has nothing to save first. Trying would block the step.
+    if (canUpdate && formEngineRef.current?.isDirty()) {
       const { context } = await saveCurrentDraftNow("transition")
       return context
     }
 
     return resolveTransitionContextFromDoc((entry ?? null) as Record<string, unknown> | null)
-  }, [entry, resolveTransitionContextFromDoc, saveCurrentDraftNow])
+  }, [canUpdate, entry, resolveTransitionContextFromDoc, saveCurrentDraftNow])
 
   // ── Custom create/edit form ────────────────────────────────────────────────
   const { components } = useDyrected()

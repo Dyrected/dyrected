@@ -37,7 +37,9 @@ import {
   initializeWorkflowDocument,
   materializeWorkflowDocument,
   publishedStateName,
+  publishedFileOf,
   saveWorkflowDraft,
+  withoutPublishingData,
   transitionWorkflow,
   workflowLockMessage,
 } from "../workflows.js";
@@ -286,7 +288,7 @@ export class CollectionService {
     const db = this.requireDb(config);
     const readonlyDb = createReadonlyDb(db);
 
-    let data = this.prepareNew(input, user);
+    let data = this.prepareNew(withoutPublishingData(input), user);
 
     // Stamp (or reject) the owning tenant before access rules run, so a rule
     // like `data.tenantId === user.tenantId` sees the final value.
@@ -402,14 +404,32 @@ export class CollectionService {
       // The document must describe the file just stored, whatever a hook returned: the old files are removed next.
       data = { ...data, ...stored.data };
       assertImmutableFieldsUnchanged(this.collection.fields, data, existing);
-      doc = await this.persistInTransaction(db, this.buildBeforeCommit("update", scope, existing), (writer) =>
-        writer.update({ collection: this.collection.slug, id: args.id, data }),
-      );
+      const beforeCommit = this.buildBeforeCommit("update", scope, existing);
+      // A new file is an edit like any other: it makes a draft and counts whoever chose it as an author.
+      doc = this.collection.workflow
+        ? (
+            await saveWorkflowDraft({
+              config,
+              collection: this.collection,
+              id: args.id,
+              originalDoc: existing,
+              data: withoutPublishingData(data),
+              user: scope.user,
+              enforceLock: !scope.overrideAccess,
+              beforeCommit,
+            })
+          ).doc
+        : await this.persistInTransaction(db, beforeCommit, (writer) =>
+            writer.update({ collection: this.collection.slug, id: args.id, data }),
+          );
     } catch (error) {
       await this.removeStored(stored.filenames, stored.mimeType, config);
       throw error;
     }
-    if (existing.filename && existing.filename !== stored.data.filename) await this.deleteFiles(existing, config);
+    const stillLive = (doc.__published as Record<string, unknown> | undefined)?.filename === existing.filename;
+    if (existing.filename && existing.filename !== stored.data.filename && !stillLive) {
+      await this.deleteFiles(existing, config);
+    }
 
     this.audit("update", args.id, existing, doc, scope);
     await this.afterChange({ doc, previousDoc: existing, operation: "update" }, scope);
@@ -586,7 +606,7 @@ export class CollectionService {
     const { id } = args;
 
     // Passwords are only changed through the change-password flow.
-    let data = { ...args.data };
+    let data = withoutPublishingData(args.data);
     if (this.collection.auth) {
       delete data.password;
       delete data.oldPassword;
@@ -635,6 +655,7 @@ export class CollectionService {
             originalDoc,
             data,
             user,
+            enforceLock: !scope.overrideAccess,
             beforeCommit,
           })
         ).doc
@@ -736,7 +757,7 @@ export class CollectionService {
       mode: "permanent",
     });
 
-    await this.deleteFiles(doc, config);
+    await this.deleteAllFiles(doc, config);
     await db.delete({ collection: this.collection.slug, id });
 
     this.audit("delete", id, doc, null, scope);
@@ -949,7 +970,7 @@ export class CollectionService {
     const { entry, snapshot } = await this.trashEntry(id, scope);
     await this.assertTrashAccess("delete", scope, entry, snapshot);
 
-    await this.deleteFiles(snapshot, config);
+    await this.deleteAllFiles(snapshot, config);
     await db.delete({ collection: TRASH_COLLECTION, id: entry.id });
     if (this.collection.audit) {
       AuditService.log(
@@ -994,7 +1015,7 @@ export class CollectionService {
           throw error;
         }
       }
-      await this.deleteFiles(snapshot, config);
+      await this.deleteAllFiles(snapshot, config);
       await runHooksWithConfig(
         config,
         hookSet("collection", this.collection, "afterDelete"),
@@ -1044,6 +1065,9 @@ export class CollectionService {
     const { config, user } = scope;
     this.requireDb(config);
     const workflow = this.requireWorkflow();
+    const before = this.collection.upload
+      ? await config.db!.findOne({ collection: this.collection.slug, id: args.id })
+      : null;
     const doc = await transitionWorkflow({
       config,
       collection: this.collection,
@@ -1055,11 +1079,15 @@ export class CollectionService {
       user,
       req: scope.req,
     });
+    // A file replaced while published stayed for the live copy. Remove it once nothing refers to it.
+    const replaced = before ? publishedFileOf(before) : undefined;
+    if (replaced && replaced.filename !== (doc.__published as Record<string, unknown> | undefined)?.filename) {
+      await this.deleteFiles(replaced, config);
+    }
     const visible = materializeWorkflowDocument(doc as any, workflow, user);
     return this.collection.auth && visible ? stripAuthSecrets(visible) : visible;
   }
 
-  /** The recorded transitions of one document, newest first. Needs read access to the document. */
   /**
    * What visitors see now, or `null` when nothing is published. Read and field access apply
    * as they do to the working copy.
@@ -1083,14 +1111,24 @@ export class CollectionService {
     // With no user, the document materializes as the public sees it.
     const live = materializeWorkflowDocument(stored as BaseDocument, this.collection.workflow!, undefined);
     if (!live) return { published: null };
-    const presented = await this.presentStored(live, scope);
+    let presented: any = await this.presentStored(live, scope);
+    // Related records come expanded, as they do on the working copy this is compared with.
+    if (presented) {
+      presented = await this.population(scope).populate({
+        data: presented,
+        fields: this.collection.fields,
+        currentDepth: 0,
+        maxDepth: 1,
+      });
+    }
     return { published: this.collection.auth && presented ? stripAuthSecrets(presented) : presented };
   }
 
+  /** The recorded transitions of one document, newest first. Needs read access to the document. */
   async workflowHistory(args: { id: string; limit?: number }, scope: RequestScope): Promise<PaginatedResult> {
     const { config, user } = scope;
     const db = this.requireDb(config);
-    this.requireWorkflow();
+    const workflow = this.requireWorkflow();
     const doc = await db.findOne({ collection: this.collection.slug, id: args.id });
     if (!doc) throw new ServiceError(404, { message: "Not Found" });
     if (!scope.overrideAccess) {
@@ -1108,6 +1146,8 @@ export class CollectionService {
       sort: "-createdAt",
       limit: Math.min(args.limit || 50, 100),
     });
+    // Staff names are for people who work on drafts, not for everyone who can read the entry.
+    if (!scope.overrideAccess && !canViewWorkflowDraft(workflow, user)) return history;
     return { ...history, docs: await withActorNames(config, history.docs, "actorId", "actorName") };
   }
 
@@ -1438,6 +1478,13 @@ export class CollectionService {
       documentId,
       projectId: projectId ?? "default",
     }).catch((err) => console.error(`[dyrected/rag] Auto-delete chunks failed:`, err?.message || err));
+  }
+
+  /** Removes the files of a deleted entry, including any only its live copy still used. */
+  private async deleteAllFiles(doc: any, config: DyrectedConfig) {
+    await this.deleteFiles(doc, config);
+    const live = publishedFileOf(doc);
+    if (live) await this.deleteFiles(live, config);
   }
 
   private async deleteFiles(doc: any, config: DyrectedConfig) {

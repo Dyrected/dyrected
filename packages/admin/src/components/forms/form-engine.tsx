@@ -486,6 +486,8 @@ function FormEngineInner({
 
   // Draft recovery
   useEffect(() => {
+    // Nothing restored into a locked form could be saved. Keep the draft until the form opens for editing.
+    if (readOnly) return
     const draftKey = `dyrected_draft:${collection}:${defaultValues?.id || "global"}`
     if (hasCheckedRef.current === draftKey) return
     hasCheckedRef.current = draftKey
@@ -520,7 +522,7 @@ function FormEngineInner({
         console.error("Failed to parse draft", e)
       }
     }
-  }, [collection, defaultValues, fields, form])
+  }, [collection, defaultValues, fields, form, readOnly])
 
   // Autosave on dirty
   useEffect(() => {

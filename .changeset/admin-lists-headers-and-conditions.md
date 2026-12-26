@@ -25,7 +25,10 @@ Lists, headers, forms and media are easier to use.
 - On tablets, the media library shows folders as it does on phones.
 - Times are shown on a 12-hour clock.
 - **Workflows** can lock a state (`locked`) and require a different person for a step (`requireAnotherUser`). `definePublishingWorkflow` takes `lockDuringReview` and `requireAnotherApprover`. All are off by default.
-- Workflow history and the audit log include the person's name, or their email, as `actorName` and `userName`.
+- Workflow history and the audit log include the person's name, or their email, as `actorName` and `userName`. In workflow history, only people who can see drafts get names.
+- **Security:** `__published` and `__workflow` sent by a client are now ignored. Before this, an ordinary save could publish content nobody had approved.
+- Replacing a file in a collection with a workflow now makes a draft. The published file stays live until the new one is published.
+- A save that arrives as an entry is submitted can no longer change locked content.
 - A note left on the last step shows above the form, with a dot on Activity.
 - **Compare to live** works again, names the field that changed inside a section, marks removed and added words in place, shows photos, and has the publish button. It appears only when there is something to compare. With a preview set up, a Page tab shows the published page beside the draft. It reads from the new `GET /api/collections/:slug/:id/published` route, or `client.publishedVersion()`.
 - The live preview only exchanges messages with its own frame.

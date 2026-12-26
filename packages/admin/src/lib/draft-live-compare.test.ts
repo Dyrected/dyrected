@@ -123,3 +123,59 @@ describe("defaults", () => {
     expect(comparison.cards).toEqual([])
   })
 })
+
+describe("content that only looks different", () => {
+  const schema = [
+    {
+      name: "layout",
+      label: "Sections",
+      type: "blocks",
+      blocks: [
+        {
+          slug: "hero",
+          labels: { singular: "Hero" },
+          fields: [
+            { name: "heading", type: "text" },
+            { name: "note", type: "text" },
+            { name: "wide", type: "boolean" },
+            { name: "author", type: "relationship", relationTo: "users" },
+          ],
+        },
+      ],
+    },
+    { name: "writer", type: "relationship", relationTo: "users" },
+    { name: "comments", type: "join", collection: "comments", on: "post" },
+  ] as any
+
+  it("ignores what the form adds or drops in an untouched section", () => {
+    const comparison = buildDraftLiveComparison({
+      fields: schema,
+      // As saved.
+      live: { layout: [{ id: "a1", blockType: "hero", heading: "Hi", author: "u1" }] },
+      // As the form holds it: empty keys filled in, no item id, another key order, the relation expanded.
+      draft: { layout: [{ heading: "Hi", note: "", wide: false, blockType: "hero", author: { id: "u1", name: "Ada" } }] },
+    })
+
+    expect(comparison.cards).toEqual([])
+  })
+
+  it("compares related records by id and leaves linked lists out", () => {
+    const comparison = buildDraftLiveComparison({
+      fields: schema,
+      live: { writer: "u1" },
+      draft: { writer: { id: "u1", name: "Ada" }, comments: [{ id: "c1" }] },
+    })
+
+    expect(comparison.cards).toEqual([])
+  })
+
+  it("names the related record when it did change", () => {
+    const comparison = buildDraftLiveComparison({
+      fields: schema,
+      live: { writer: { id: "u1", name: "Ada" } },
+      draft: { writer: { id: "u2", name: "Wale" } },
+    })
+
+    expect(comparison.cards).toMatchObject([{ liveText: "Ada", draftText: "Wale", status: "Changed" }])
+  })
+})

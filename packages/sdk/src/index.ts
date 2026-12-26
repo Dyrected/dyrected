@@ -275,7 +275,7 @@ export interface WorkflowHistoryEntry {
   revision: number;
   comment: string | null;
   actorId: string | null;
-  /** The person's name, or their email when they have no name. Absent when the account no longer exists. */
+  /** The person's name, or their email when they have no name. Absent when the account no longer exists, or when you can't see drafts. */
   actorName?: string;
   createdAt: string;
 }

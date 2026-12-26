@@ -116,7 +116,8 @@ function compareFields(args: Walk & {
       compareFields({ ...args, fields: (field.fields ?? []) as FieldSchema[] })
       continue
     }
-    if (!field?.name || SYSTEM_KEYS.has(field.name) || field.admin?.hidden) continue
+    // A join lists records that point here. It is not part of what gets published.
+    if (!field?.name || SYSTEM_KEYS.has(field.name) || field.admin?.hidden || field.type === "join") continue
 
     const path = args.pathPrefix ? `${args.pathPrefix}.${field.name}` : field.name
     const label = field.label || humanizeKey(field.name)
@@ -143,8 +144,7 @@ function compareFields(args: Walk & {
       continue
     }
 
-    // Saving can turn a missing value into an empty one. Nobody changed anything.
-    if (deepEqual(draftValue, liveValue) || (isStructurallyEmpty(draftValue) && isStructurallyEmpty(liveValue))) continue
+    if (sameContent(comparable(draftValue, field), comparable(liveValue, field))) continue
 
     args.cards.push(buildCard({ field, label: fullLabel, path, draftValue, liveValue }))
   }
@@ -162,7 +162,7 @@ function itemFields(field: FieldSchema, item: unknown): FieldSchema[] {
  * read as every section after it changing. Matched by id, then by identical content, then
  * by type in order.
  */
-function pairItems(draft: unknown[], live: unknown[]): Array<number | undefined> {
+function pairItems(field: FieldSchema, draft: unknown[], live: unknown[]): Array<number | undefined> {
   const pairs: Array<number | undefined> = draft.map(() => undefined)
   const taken = new Set<number>()
   const match = (same: (d: unknown, l: unknown) => boolean) => {
@@ -175,7 +175,7 @@ function pairItems(draft: unknown[], live: unknown[]): Array<number | undefined>
     })
   }
   match((d, l) => !!asRecord(d)?.id && asRecord(d)?.id === asRecord(l)?.id)
-  match(deepEqual)
+  match((d, l) => sameContent(comparableItem(field, d), comparableItem(field, l)))
   match((d, l) => asRecord(d)?.blockType === asRecord(l)?.blockType)
   return pairs
 }
@@ -189,7 +189,7 @@ function compareArrayField(args: Walk & {
 }) {
   const draftItems = Array.isArray(args.draftValue) ? args.draftValue : []
   const liveItems = Array.isArray(args.liveValue) ? args.liveValue : []
-  const pairs = pairItems(draftItems, liveItems)
+  const pairs = pairItems(args.field, draftItems, liveItems)
 
   const sectionCard = (id: string, label: string, status: CompareStatus, liveItem: unknown, draftItem: unknown): CompareCard => ({
     id,
@@ -214,7 +214,7 @@ function compareArrayField(args: Walk & {
       args.cards.push(sectionCard(id, name, "Added", undefined, draftItem))
       return
     }
-    if (deepEqual(draftItem, liveItem)) return
+    if (sameContent(comparableItem(args.field, draftItem), comparableItem(args.field, liveItem))) return
 
     const before = args.cards.length
     compareFields({
@@ -344,6 +344,12 @@ function formatValueForPreview(value: unknown, kind: CompareCard["kind"]): strin
     return text || "Rich text updated"
   }
 
+  if (kind !== "setting" && asRecord(value)) {
+    const record = asRecord(value)!
+    const name = extractTitle(record) || readString(record.email)
+    if (name && record.id !== undefined) return name
+  }
+
   if (Array.isArray(value)) {
     return value.map((item) => summarizeArrayItem(item)).filter(Boolean).slice(0, 3).join("\n") || `${value.length} items`
   }
@@ -428,7 +434,60 @@ function readString(value: unknown) {
   return typeof value === "string" && value.trim() ? value.trim() : null
 }
 
-function deepEqual(left: unknown, right: unknown) {
+/**
+ * A value reduced to what was actually written, so two copies of the same content compare equal. The form
+ * fills in empty keys, drops item ids, reorders keys and holds related records expanded.
+ */
+function comparable(value: unknown, field?: FieldSchema): unknown {
+  if (field?.type === "boolean") return value === true ? true : undefined
+  if (field?.type === "relationship" || field?.type === "image") {
+    const relatedId = (item: unknown) => asRecord(item)?.id ?? comparable(item)
+    return Array.isArray(value) ? comparable(value.map(relatedId)) : relatedId(value)
+  }
+  if (field?.type === "array" || field?.type === "blocks") {
+    return Array.isArray(value) && value.length ? value.map((item) => comparableItem(field, item)) : undefined
+  }
+  if (field?.type === "object" && Array.isArray(field.fields)) {
+    return comparableRecord(asRecord(value), field.fields as FieldSchema[])
+  }
+  if (typeof value === "string") return value.trim() ? value : undefined
+  if (Array.isArray(value)) return value.length ? value.map((item) => comparable(item)) : undefined
+  const record = asRecord(value)
+  if (record) return comparableRecord(record, [])
+  return value ?? undefined
+}
+
+/** One section. Its id is left out: the form drops it, and it says nothing about the content. */
+function comparableItem(field: FieldSchema, item: unknown): unknown {
+  const record = asRecord(item)
+  if (!record) return comparable(item)
+  const { id: _id, ...content } = record
+  return comparableRecord(content, itemFields(field, item))
+}
+
+function comparableRecord(record: Record<string, unknown> | null, fields: FieldSchema[]): unknown {
+  if (!record) return undefined
+  const known = new Map<string, FieldSchema>()
+  const collect = (list: FieldSchema[]) => {
+    for (const field of list) {
+      if (field.type === "row") collect((field.fields ?? []) as FieldSchema[])
+      else if (field.name) known.set(field.name, field)
+    }
+  }
+  collect(fields)
+
+  const entries = Array.from(new Set([...Object.keys(record), ...known.keys()]))
+    .sort()
+    .flatMap((key) => {
+      const field = known.get(key)
+      if (field?.type === "join") return []
+      const next = comparable(record[key] ?? (field as { defaultValue?: unknown } | undefined)?.defaultValue, field)
+      return next === undefined ? [] : [[key, next] as const]
+    })
+  return entries.length ? Object.fromEntries(entries) : undefined
+}
+
+function sameContent(left: unknown, right: unknown) {
   return JSON.stringify(left) === JSON.stringify(right)
 }
 

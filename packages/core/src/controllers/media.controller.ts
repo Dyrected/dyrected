@@ -10,6 +10,7 @@ import { CollectionService, type RequestScope } from "../services/collection.ser
 import { ServiceError } from "../services/errors.js";
 import { toHookRequestContext } from "../utils/access-control.js";
 import { readImageDimensions } from "../utils/image-dimensions.js";
+import { publishedFileOf } from "../workflows.js";
 import type { ResolvedCollection } from "../types/resolved-collection.js";
 
 export class MediaController {
@@ -212,6 +213,10 @@ export class MediaController {
         }
       }
     }
+
+    // The live copy of a workflow entry may still use an earlier file.
+    const live = storage ? publishedFileOf(doc) : undefined;
+    if (live) await storage!.delete({ filename: live.filename as string });
 
     await db.delete({ collection: this.collection, id });
     return c.json({ message: "Deleted" });

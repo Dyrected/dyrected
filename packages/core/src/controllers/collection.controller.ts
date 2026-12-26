@@ -664,7 +664,18 @@ export class CollectionController {
         results.push({ id, ok: false, status: 404, error: "Not Found" });
         continue;
       }
-      if (!matchesActionCondition(action.condition, targetDoc as Record<string, unknown>, user)) {
+      // The button was shown or hidden from the record as the admin lists it, so the condition reads the same shape.
+      let shown = targetDoc as Record<string, unknown>;
+      if (action.condition) {
+        try {
+          shown = await this.service.findOne({ id, depth: 1 }, this.requestScope(c));
+        } catch (error) {
+          if (!(error instanceof ServiceError)) throw error;
+          results.push({ id, ok: false, status: error.statusCode, error: "Not Found" });
+          continue;
+        }
+      }
+      if (!matchesActionCondition(action.condition, shown, user)) {
         results.push({ id, ok: false, status: 409, error: `"${action.label}" is not available for this record.` });
         continue;
       }

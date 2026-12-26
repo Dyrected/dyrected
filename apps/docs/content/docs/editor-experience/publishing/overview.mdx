@@ -89,6 +89,7 @@ To check it, sign in as a writer and submit a post. The form is now read-only. S
 What the server enforces:
 
 - Saving a locked entry, or replacing its file, answers `409`. To change it, send it back to draft first.
+- Replacing a file counts as writing the entry. It becomes a draft, and visitors keep the published file until the new one is published.
 - Publishing your own work answers `403`. Someone counts as having worked on an entry if they created it or saved a draft since it was last published, or if they ran the step that put it where it is now.
 - Server code that writes with `overrideAccess` can still change a locked entry.
 - The lock covers editing. It doesn't stop someone who is allowed to delete the entry.
@@ -114,7 +115,7 @@ When your states or transitions differ too — not just the role names — build
 
 Workflow-enabled editing is designed around one rule: **saving a draft and changing workflow state are different actions**.
 
-The **Activity** panel on the edit screen shows where an entry is, the note left on the last step, and who did what. It shows each person's name, or their email address if they have no name, to anyone who can open that history.
+The **Activity** panel on the edit screen shows where an entry is, the note left on the last step, and who did what. People who can see drafts also see each person's name, or their email address if they have no name. Other readers don't get names.
 
 When a published entry has newer changes, **Compare to live** in the same panel shows what visitors will see change. It names the field that changed inside each section, marks removed and added words, shows old and new photos, and has the publish button.
 

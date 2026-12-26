@@ -194,6 +194,21 @@ export function workflowLockMessage(doc: BaseDocument, workflow: WorkflowConfig)
   return state?.locked ? `This entry is locked while it is "${state.label}".` : undefined;
 }
 
+/**
+ * Drops the publishing data a client sent. The live copy and the workflow state are only ever set by the server,
+ * or a save could publish content nobody approved.
+ */
+export function withoutPublishingData(data: Record<string, unknown>): Record<string, unknown> {
+  const { __published: _published, __workflow: _workflow, _workflow: _presented, ...content } = data;
+  return content;
+}
+
+/** The files an entry's live copy still uses, when they are not the ones the working copy uses. */
+export function publishedFileOf(doc: Record<string, unknown>): Record<string, unknown> | undefined {
+  const live = doc.__published as Record<string, unknown> | null | undefined;
+  return live?.filename && live.filename !== doc.filename ? live : undefined;
+}
+
 export function initializeWorkflowDocument(data: Record<string, unknown>, workflow: WorkflowConfig) {
   return {
     ...data,
@@ -371,38 +386,39 @@ export async function saveWorkflowDraft(args: {
   originalDoc: BaseDocument;
   data: Record<string, unknown>;
   user?: AuthenticatedUser;
+  /** Refuses the save when the entry is in a locked state by the time it is written. */
+  enforceLock?: boolean;
   /** Runs inside the write transaction, after the draft is saved. */
   beforeCommit?: (tx: DatabaseAdapter, doc: BaseDocument) => Promise<void>;
 }): Promise<{ doc: BaseDocument; event: LifecycleEvent }> {
-  const { config, collection, id, originalDoc, data, user, beforeCommit } = args;
+  const { config, collection, id, data, user, enforceLock, beforeCommit } = args;
   const db = config.db!;
   const workflow = collection.workflow!;
   if (!db.transaction) throw new Error(`The configured database adapter does not support workflow transactions.`);
-  const previous = originalDoc.__workflow as WorkflowMetadata | undefined;
-  const isLegacyPublishedDoc = !previous;
-  const baselineRevision = previous?.revision ?? 1;
-  const event = createLifecycleEvent({
-    name: "revision.created",
-    collection: collection.slug,
-    documentId: id,
-    actorId: user?.sub,
-    payload: {
-      revision: baselineRevision + 1,
-      previousRevision: isLegacyPublishedDoc ? baselineRevision : (previous?.revision ?? null),
-    },
-  });
+  let event!: LifecycleEvent;
 
   await prepareWorkflowTables(db, collection.slug);
   const doc = await db.transaction(async (tx) => {
+    // Read again here: the entry may have been submitted or published since `originalDoc` was loaded.
+    const current = await tx.findOne({ collection: collection.slug, id });
+    if (!current) throw Object.assign(new Error("Not Found"), { statusCode: 404 });
+    const lockMessage = enforceLock ? workflowLockMessage(current, workflow) : undefined;
+    if (lockMessage) throw Object.assign(new Error(lockMessage), { statusCode: 409 });
+
+    const previous = current.__workflow as WorkflowMetadata | undefined;
+    const isLegacyPublishedDoc = !previous;
+    const baselineRevision = previous?.revision ?? 1;
+    const state =
+      isLegacyPublishedDoc || current.__published
+        ? (workflow.draftState ?? workflow.initialState)
+        : previous.state;
     const nextMeta: WorkflowMetadata = {
       ...(previous ?? {}),
-      state: isLegacyPublishedDoc
-        ? (workflow.draftState ?? workflow.initialState)
-        : originalDoc.__published
-          ? (workflow.draftState ?? workflow.initialState)
-          : previous.state,
+      state,
       revision: baselineRevision + 1,
       ...(isLegacyPublishedDoc ? { publishedRevision: baselineRevision } : {}),
+      // Whoever moved it to the old state had no hand in the new one.
+      ...(state !== previous?.state ? { movedBy: undefined } : {}),
       ...(user?.sub ? { contributors: Array.from(new Set([...(previous?.contributors ?? []), user.sub])) } : {}),
     };
     const updateData: Record<string, unknown> = {
@@ -411,10 +427,20 @@ export async function saveWorkflowDraft(args: {
     };
 
     if (isLegacyPublishedDoc) {
-      const { __workflow: _legacyWorkflow, __published: _legacyPublished, ...publishedSnapshot } = originalDoc;
+      const { __workflow: _legacyWorkflow, __published: _legacyPublished, ...publishedSnapshot } = current;
       updateData.__published = publishedSnapshot;
     }
 
+    event = createLifecycleEvent({
+      name: "revision.created",
+      collection: collection.slug,
+      documentId: id,
+      actorId: user?.sub,
+      payload: {
+        revision: baselineRevision + 1,
+        previousRevision: isLegacyPublishedDoc ? baselineRevision : (previous?.revision ?? null),
+      },
+    });
     const updated = withoutDriverResult(await tx.update({ collection: collection.slug, id, data: updateData }));
     await persistEvent(tx, event);
     await beforeCommit?.(tx, updated);
