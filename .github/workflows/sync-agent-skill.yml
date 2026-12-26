@@ -1,0 +1,64 @@
+name: Publish Dyrected agent skill
+
+# Copies skills/dyrected to dyrected/agent-skills, which is where
+# `npx skills add dyrected/agent-skills@dyrected` installs from.
+#
+# The release workflow calls this once packages are published, so the skill never
+# describes code people can't install yet. Run it by hand to see what would
+# change, or to publish a correction between releases.
+on:
+  workflow_call:
+    secrets:
+      AGENT_SKILLS_REPO_TOKEN:
+        required: true
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Show what would change without publishing it
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish skill
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: dyrected/agent-skills
+          token: ${{ secrets.AGENT_SKILLS_REPO_TOKEN }}
+          path: agent-skills
+
+      # The folder is replaced, so a reference removed here is removed there too.
+      # The docs workflow checks that it matches what the generator writes.
+      - name: Copy the skill folder
+        run: |
+          rm -rf agent-skills/skills/dyrected
+          mkdir -p agent-skills/skills
+          cp -R skills/dyrected agent-skills/skills/dyrected
+
+      - name: Publish if it changed
+        working-directory: agent-skills
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The published skill is already up to date."
+            exit 0
+          fi
+          git diff --cached --check
+          if [ "$DRY_RUN" = "true" ]; then
+            git diff --cached
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: publish the Dyrected skill for @dyrected/core $(cat skills/dyrected/VERSION)" \
+            -m "From ${GITHUB_REPOSITORY}@${GITHUB_SHA}."
+          git push

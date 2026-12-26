@@ -23,6 +23,8 @@ jobs:
     name: Official Release (main)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      has_changesets: ${{ steps.changesets.outputs.hasChangesets }}
     permissions:
       contents: write
       pull-requests: write
@@ -56,6 +58,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
+
+  # With no changesets left, the step above has published whatever was new, so
+  # the skill can follow. It does nothing when the skill hasn't changed.
+  publish-skill:
+    needs: release
+    if: needs.release.outputs.has_changesets == 'false'
+    uses: ./.github/workflows/sync-agent-skill.yml
+    secrets:
+      AGENT_SKILLS_REPO_TOKEN: ${{ secrets.AGENT_SKILLS_REPO_TOKEN }}
 
   # ==========================================
   # 2. Snapshot Release on Pull Requests
