@@ -4,6 +4,7 @@ import { Monitor, Smartphone } from "lucide-react"
 import { useMediaQuery } from "../../hooks/use-media-query"
 import { cn } from "../../lib/utils"
 import { Button } from "../ui/button"
+import { useCompareSync } from "./use-compare-sync"
 import { usePreviewFrame, type PreviewFrameOptions } from "./use-preview-frame"
 
 /** The page width each choice lays the site out at, before scaling it to fit. */
@@ -45,12 +46,20 @@ function ScaledFrame({ viewport, children }: { viewport: Viewport; children: (st
   )
 }
 
-function DraftFrame({ style, ...options }: PreviewFrameOptions & { style: React.CSSProperties }) {
-  const ref = useRef<HTMLIFrameElement>(null)
+function DraftFrame({
+  style,
+  frameRef: ref,
+  onLoad,
+  ...options
+}: PreviewFrameOptions & {
+  style: React.CSSProperties
+  frameRef: React.RefObject<HTMLIFrameElement>
+  onLoad: (frame: HTMLIFrameElement) => void
+}) {
   const { iframeSrc, tokenError } = usePreviewFrame(ref, options)
   return (
     <>
-      <iframe ref={ref} src={iframeSrc} title="Your draft" className="dy-border-none dy-bg-white" style={style} />
+      <iframe ref={ref} src={iframeSrc} onLoad={(event) => onLoad(event.currentTarget)} title="Your draft" className="dy-border-none dy-bg-white" style={style} />
       {tokenError && (
         <p role="alert" className="dy-absolute dy-inset-x-2 dy-top-2 dy-m-0 dy-rounded-lg dy-bg-card dy-p-2 dy-text-xs dy-text-destructive">
           The draft preview couldn't be loaded. {tokenError}
@@ -79,10 +88,15 @@ export interface PageComparisonProps {
   draft: PreviewFrameOptions
   viewport: Viewport
   onViewportChange: (viewport: Viewport) => void
+  /** Field paths that differ, outlined on both pages where the site annotates them. */
+  changedPaths?: string[]
 }
 
 /** The published page and the draft preview: side by side when there is room, else one at a time. */
-export function PageComparison({ liveUrl, draft, viewport, onViewportChange }: PageComparisonProps) {
+export function PageComparison({ liveUrl, draft, viewport, onViewportChange, changedPaths = [] }: PageComparisonProps) {
+  const liveRef = useRef<HTMLIFrameElement>(null)
+  const draftRef = useRef<HTMLIFrameElement>(null)
+  const sync = useCompareSync(liveRef, draftRef, changedPaths)
   const isWide = useMediaQuery("(min-width: 1024px)", true)
   const [side, setSide] = useState<Side>("draft")
 
@@ -117,12 +131,15 @@ export function PageComparison({ liveUrl, draft, viewport, onViewportChange }: P
           <ViewportToggle value={viewport} onChange={onViewportChange} />
         </div>
       )}
+      {sync.connected && changedPaths.length > 0 && (
+        <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">Changes are outlined, and the two pages scroll together.</p>
+      )}
 
       <div className={cn("dy-relative dy-min-h-0 dy-flex-1", isWide && "dy-flex dy-gap-2")}>
         {pane("live", "Live now", (style) => liveUrl
-          ? <iframe src={liveUrl} title="Live now" className="dy-border-none dy-bg-white" style={style} />
+          ? <iframe ref={liveRef} src={liveUrl} onLoad={(event) => sync.greet(event.currentTarget)} title="Live now" className="dy-border-none dy-bg-white" style={style} />
           : <p className="dy-m-0 dy-p-4 dy-text-sm">This entry has no address on the site yet.</p>)}
-        {pane("draft", "Your draft", (style) => <DraftFrame {...draft} style={style} />)}
+        {pane("draft", "Your draft", (style) => <DraftFrame {...draft} frameRef={draftRef} onLoad={sync.greet} style={style} />)}
       </div>
     </div>
   )

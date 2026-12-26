@@ -130,7 +130,14 @@ function Comparison({
   if (!published) return <p className="dy-m-0 dy-text-sm">Nothing is published yet.</p>
   if (preview) {
     const { liveUrlFor, ...frame } = preview
-    return <PageComparison liveUrl={liveUrlFor(published)} draft={frame} viewport={viewport} onViewportChange={onViewportChange} />
+    return <PageComparison
+      liveUrl={liveUrlFor(published)}
+      draft={frame}
+      viewport={viewport}
+      onViewportChange={onViewportChange}
+      // "Removed" and "Order" entries have no element of their own, so their list is marked.
+      changedPaths={cards.map((card) => card.path.replace(/\.(removed\.\d+|order)$/, ""))}
+    />
   }
   if (cards.length === 0) return <p className="dy-m-0 dy-text-sm">Your draft matches what visitors see.</p>
 

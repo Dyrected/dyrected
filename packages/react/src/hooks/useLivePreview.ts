@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { resolveLivePreviewOrigin } from '@dyrected/sdk';
+import { createPreviewCompare, resolveLivePreviewOrigin } from '@dyrected/sdk';
 
 export interface LivePreviewOptions<T> {
   /**
@@ -39,6 +39,7 @@ export function useLivePreview<T = any>(
       referrer: document.referrer,
     });
     let editModeActive = false;
+    const compare = createPreviewCompare((message) => window.parent.postMessage(message, allowedOrigin));
     let hoveredElement: HTMLElement | null = null;
 
     // Handle clicks on any element with data-dy-path (or its children)
@@ -81,6 +82,7 @@ export function useLivePreview<T = any>(
       if (parentOnly && event.source !== window.parent) return;
 
       const { type, data: payload } = event.data || {};
+      compare.handle(event.data);
 
       if (type === 'dyrected-live-preview') {
         setData(payload as T);
@@ -118,6 +120,7 @@ export function useLivePreview<T = any>(
 
     return () => {
       window.removeEventListener('message', handleMessage);
+      compare.dispose();
       document.removeEventListener('click', handleClick, true);
       document.removeEventListener('mousemove', handleMouseMove, true);
       if (hoveredElement) {

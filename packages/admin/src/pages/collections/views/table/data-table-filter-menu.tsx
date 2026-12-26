@@ -6,6 +6,7 @@ import { BadgeCheck, ListFilter, Loader2, X } from "lucide-react"
 
 import { Button } from "../../../../components/ui/button"
 import { Calendar } from "../../../../components/ui/calendar"
+import { TimeSelect } from "../../../../components/ui/time-select"
 import {
   Command,
   CommandEmpty,
@@ -411,10 +412,10 @@ function DateFilterInput({
   )
 
   const handleTimeChange = React.useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
+    (time: string) => {
       const d = dateValue ? new Date(dateValue) : new Date()
-      const [h, m] = e.target.value.split(":").map(Number)
-      d.setHours(h || 0, m || 0, 0, 0)
+      const [h, m] = time.split(":").map(Number)
+      d.setHours(h, m, 0, 0)
       onUpdate(d.toISOString())
       setDraftText(null)
     },
@@ -454,12 +455,7 @@ function DateFilterInput({
         {withTime && (
           <div className="dy-p-2 dy-border-t dy-flex dy-items-center dy-justify-between dy-gap-2">
             <span className="dy-text-xs dy-text-muted-foreground">Time:</span>
-            <Input
-              type="time"
-              value={timeStr}
-              onChange={handleTimeChange}
-              className="dy-h-7 dy-w-24 dy-text-xs"
-            />
+            <TimeSelect value={dateValue ? timeStr : ""} onChange={handleTimeChange} />
           </div>
         )}
       </PopoverContent>

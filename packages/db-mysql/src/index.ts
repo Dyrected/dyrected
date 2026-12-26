@@ -646,13 +646,13 @@ FIX INSTRUCTIONS:
           promotedOverlay[col] = this.promotedValue(r[col], dateCols.has(col), numberCols.has(col));
         }
       }
-      return {
+      return this.withBooleans(args.collection, {
         id: r.id,
         ...parsedData,
         ...promotedOverlay,
         createdAt: fromDatetimeColumn(r.created_at),
         updatedAt: fromDatetimeColumn(r.updated_at),
-      };
+      });
     });
 
     const totalPages = Math.ceil(total / limit);
@@ -690,13 +690,26 @@ FIX INSTRUCTIONS:
         promotedOverlay[col] = this.promotedValue(row[col], dateCols.has(col), numberCols.has(col));
       }
     }
-    return {
+    return this.withBooleans(params.collection, {
       id: row.id,
       ...parsedData,
       ...promotedOverlay,
       createdAt: fromDatetimeColumn(row.created_at),
       updatedAt: fromDatetimeColumn(row.updated_at),
-    };
+    });
+  }
+
+  /**
+   * MySQL has no boolean type: a promoted column, and the JSON copy made from it on update, hold 1 or 0. Give a
+   * boolean field back its own type.
+   */
+  private withBooleans<T extends Record<string, any>>(collection: string, doc: T): T {
+    for (const field of this.collectionConfigs.get(collection)?.fields ?? []) {
+      if (field.type !== "boolean" || !field.name) continue;
+      const value = doc[field.name];
+      if (value === 0 || value === 1) (doc as Record<string, any>)[field.name] = value === 1;
+    }
+    return doc;
   }
 
   async create(params: { collection: string; data: any }) {

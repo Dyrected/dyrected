@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useDyrected } from "../../providers/dyrected-context";
 import { Button } from "../../components/ui/button";
+import { PasswordInput } from "../../components/ui/password-input";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { toast } from "sonner";
@@ -273,9 +274,8 @@ export function LoginPage({
                   Forgot password?
                 </button>
               </div>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -393,9 +393,8 @@ export function LoginPage({
             )}
             <div className="dy-space-y-2">
               <Label htmlFor="new-password">New Password</Label>
-              <Input
+              <PasswordInput
                 id="new-password"
-                type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
@@ -404,9 +403,8 @@ export function LoginPage({
             </div>
             <div className="dy-space-y-2">
               <Label htmlFor="confirm-password">Confirm Password</Label>
-              <Input
+              <PasswordInput
                 id="confirm-password"
-                type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
@@ -463,9 +461,8 @@ export function LoginPage({
             />
             <div className="dy-space-y-2">
               <Label htmlFor="invite-password">Create Password</Label>
-              <Input
+              <PasswordInput
                 id="invite-password"
-                type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
@@ -474,9 +471,8 @@ export function LoginPage({
             </div>
             <div className="dy-space-y-2">
               <Label htmlFor="invite-confirm-password">Confirm Password</Label>
-              <Input
+              <PasswordInput
                 id="invite-confirm-password"
-                type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required

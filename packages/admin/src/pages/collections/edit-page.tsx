@@ -301,7 +301,7 @@ export function EditEntryPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [showPreview, setShowPreview] = useState(false)
-  const [activeTab, setActiveTab] = useState<'edit' | 'activity'>('edit')
+  const [activeTab, setActiveTab] = useState<'edit' | 'activity' | 'layout'>('edit')
   // Mobile only: the form and preview cannot sit side-by-side on a narrow
   // screen, so one pane is shown at a time. false = form, true = preview.
   const [mobilePreview, setMobilePreview] = useState(false)
@@ -321,7 +321,6 @@ export function EditEntryPage() {
   const splitPaneRef = useRef<HTMLDivElement | null>(null)
   const isEdit = !!id
 
-  const [isConfiguringView, setIsConfiguringView] = useState(false)
 
   // Use cached schemas from context
   const { schemas } = useDyrected()
@@ -813,6 +812,7 @@ export function EditEntryPage() {
   }, [handleWorkflowAutosave, workflowAutosaveConfig.delayMs, workflowAutosaveEnabled])
 
   // Wide screens dock history and workflow beside the form; narrower ones swap them in for it.
+  const isConfiguringView = activeTab === "layout"
   const formVisible = activeTab === "edit" || isSideBySide
   const dockedPanel = isSideBySide && activeTab !== "edit" ? activeTab : null
   const showWorkflowAutosaveStatus = workflowAutosaveEnabled && formVisible
@@ -1114,6 +1114,11 @@ export function EditEntryPage() {
       onSelect: createAnother,
     })
   }
+  // Leaving the layout panel by any route but saving puts the saved order back.
+  const openPanel = (next: "edit" | "activity" | "layout") => {
+    if (isConfiguringView && next !== "layout") setLayout(reconciledLayout)
+    setActiveTab(next)
+  }
   documentActions.push({
     key: "layout",
     icon: Settings2,
@@ -1121,7 +1126,7 @@ export function EditEntryPage() {
     shortLabel: "Layout",
     title: "Configure form layout",
     active: isConfiguringView,
-    onSelect: () => setIsConfiguringView(!isConfiguringView),
+    onSelect: () => openPanel(isConfiguringView ? "edit" : "layout"),
   })
   const showChanges = Boolean(schema?.audit && isEdit && canReadAudit)
   if (workflowAvailable || showChanges) {
@@ -1132,7 +1137,7 @@ export function EditEntryPage() {
       title: activeTab === "activity" ? "Hide activity" : "Show activity",
       active: activeTab === "activity",
       hasNotice: !!workflowNote,
-      onSelect: () => setActiveTab((tab) => (tab === "activity" ? "edit" : "activity")),
+      onSelect: () => openPanel(activeTab === "activity" ? "edit" : "activity"),
     })
   }
   // Wide screens show or hide the preview beside the form; the menu's own switch covers phones.
@@ -1147,7 +1152,7 @@ export function EditEntryPage() {
       // A docked panel covers the preview, so asking for the preview closes the panel.
       onSelect: () => {
         if (!dockedPanel) return setShowPreview((v) => !v)
-        setActiveTab("edit")
+        openPanel("edit")
         setShowPreview(true)
       },
     })
@@ -1191,6 +1196,57 @@ export function EditEntryPage() {
       } : undefined}
     />
   )
+  const finishLayout = async (change: () => Promise<unknown>, message: string) => {
+    await change()
+    setActiveTab("edit")
+    toast.success(message)
+  }
+  const layoutPanel = isConfiguringView && (
+    <div className="dy-space-y-3">
+      <p className="dy-m-0 dy-text-sm dy-text-muted-foreground">Drag fields to reorder the form.</p>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={layout.map(item => item.name)} strategy={verticalListSortingStrategy}>
+          <div className="dy-space-y-1.5">
+            {layout.map((item) => {
+              const field = fieldsList.find(f => f.name === item.name)
+              if (!field) return null
+              return (
+                <SortableFieldItem
+                  key={item.name}
+                  id={item.name}
+                  label={field.label || field.name}
+                  type={field.type}
+                  width={item.width || "100%"}
+                  onChangeWidth={(newWidth) => {
+                    setLayout((prev) => prev.map((x) => (x.name === item.name ? { ...x, width: newWidth } : x)))
+                  }}
+                />
+              )
+            })}
+          </div>
+        </SortableContext>
+      </DndContext>
+      <div className="dy-sticky dy-bottom-0 dy-z-10 dy-flex dy-flex-col dy-gap-2 dy-border-t dy-border-border/50 dy-bg-background dy-py-3">
+        <Button size="sm" onClick={() => void finishLayout(() => saveLayout("personal"), "Saved for you")}>
+          Save for me
+        </Button>
+        {isAdminUser && (
+          <Button size="sm" variant="outline" onClick={() => void finishLayout(() => saveLayout("global"), "Saved for everyone")}>
+            Save for everyone
+          </Button>
+        )}
+        <div className="dy-flex dy-gap-2">
+          <Button size="sm" variant="ghost" className="dy-flex-1" onClick={() => void finishLayout(() => resetLayout("personal"), "Your layout is back to the default")}>
+            Reset
+          </Button>
+          <Button size="sm" variant="ghost" className="dy-flex-1" onClick={() => openPanel("edit")}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+  const panel = isConfiguringView ? { title: "Form layout", content: layoutPanel } : { title: "Activity", content: activityPanel }
   const canSave = isEdit ? canUpdate : canCreate
   // The header button is the one place to move a document along, including for people who
   // may approve it but not edit it.
@@ -1471,15 +1527,15 @@ export function EditEntryPage() {
           )}
           >
             <div className="dy-space-y-4">
-              {!dockedPanel && activityPanel && (
+              {!dockedPanel && panel.content && (
                 <div className="dy-max-w-3xl dy-mx-auto dy-space-y-3 dy-py-4">
                   <div className="dy-flex dy-items-center dy-justify-between">
-                    <h2 className="dy-m-0 dy-text-base dy-font-bold">Activity</h2>
-                    <Button type="button" variant="ghost" size="icon" className="dy-h-9 dy-w-9" onClick={() => setActiveTab("edit")} aria-label="Close panel">
+                    <h2 className="dy-m-0 dy-text-base dy-font-bold">{panel.title}</h2>
+                    <Button type="button" variant="ghost" size="icon" className="dy-h-9 dy-w-9" onClick={() => openPanel("edit")} aria-label="Close panel">
                       <X className="dy-h-4 dy-w-4" />
                     </Button>
                   </div>
-                  {activityPanel}
+                  {panel.content}
                 </div>
               )}
 
@@ -1494,7 +1550,7 @@ export function EditEntryPage() {
                             <span className="dy-font-semibold">Note from {workflowNote.author}:</span> {workflowNote.text}
                           </p>
                           {activeTab !== "activity" && (
-                            <Button type="button" variant="ghost" size="sm" className="-dy-my-1 dy-h-7 dy-shrink-0" onClick={() => setActiveTab("activity")}>
+                            <Button type="button" variant="ghost" size="sm" className="-dy-my-1 dy-h-7 dy-shrink-0" onClick={() => openPanel("activity")}>
                               View activity
                             </Button>
                           )}
@@ -1559,102 +1615,7 @@ export function EditEntryPage() {
                       </div>
                     </div>
                   )}
-                  {isConfiguringView ? (
-                    <div className="dy-space-y-6 ">
-                      <div className="dy-p-4 dy-rounded-xl">
-                        <p className="mb-2 dy-text-sm dy-text-muted-foreground">Drag and drop fields to reorder the form layout. Changes will be saved as your personal preference or global default.</p>
-                        <div className="dy-space-y-2 dy-pr-1 dy-outline-none">
-                          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-                            <SortableContext items={layout.map(item => item.name)} strategy={verticalListSortingStrategy}>
-                              <div className="dy-space-y-1.5">
-                                {layout.map((item) => {
-                                  const field = fieldsList.find(f => f.name === item.name)
-                                  if (!field) return null
-                                  return (
-                                    <SortableFieldItem
-                                      key={item.name}
-                                      id={item.name}
-                                      label={field.label || field.name}
-                                      type={field.type}
-                                      width={item.width || "100%"}
-                                      onChangeWidth={(newWidth) => {
-                                        setLayout((prev) =>
-                                          prev.map((x) =>
-                                            x.name === item.name ? { ...x, width: newWidth } : x
-                                          )
-                                        )
-                                      }}
-                                    />
-                                  )
-                                })}
-                              </div>
-                            </SortableContext>
-                          </DndContext>
-                        </div>
-                      </div>
-
-                      {/* Sticky Save Preferences Bar */}
-                      <div className="dy-sticky dy-bottom-0 dy-left-0 dy-right-0 dy-z-20 dy-pointer-events-none">
-                        <div className="dy-pointer-events-auto dy-mx-auto dy-max-w-2xl dy-px-4 dy-pb-6">
-                          <div className="dy-flex dy-items-center dy-justify-between dy-gap-3 dy-rounded-2xl dy-border dy-border-border/50 dy-bg-background/80 dy-backdrop-blur-xl dy-px-4 dy-py-3 dy-shadow-xl dy-shadow-black/10 dy-animate-in dy-slide-in-from-bottom-2 dy-fade-in dy-duration-200">
-                            <p className="dy-text-sm dy-font-medium dy-text-muted-foreground">
-                              Form layout
-                            </p>
-                            <div className="dy-flex dy-items-center dy-gap-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="dy-rounded-xl"
-                                onClick={async () => {
-                                  await resetLayout("personal")
-                                  setIsConfiguringView(false)
-                                  toast.success("Personal layout reset to default")
-                                }}
-                              >
-                                Reset
-                              </Button>
-                              {isAdminUser && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="dy-rounded-xl"
-                                  onClick={async () => {
-                                    await saveLayout("global")
-                                    setIsConfiguringView(false)
-                                    toast.success("Saved for everyone successfully")
-                                  }}
-                                >
-                                  Save for Everyone
-                                </Button>
-                              )}
-                              <Button
-                                size="sm"
-                                className="dy-rounded-xl dy-bg-primary dy-text-primary-foreground"
-                                onClick={async () => {
-                                  await saveLayout("personal")
-                                  setIsConfiguringView(false)
-                                  toast.success("Saved for me successfully")
-                                }}
-                              >
-                                Save for Me
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="dy-rounded-xl"
-                                onClick={() => {
-                                  setLayout(reconciledLayout)
-                                  setIsConfiguringView(false)
-                                }}
-                              >
-                                Cancel
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (() => {
+                  {(() => {
                     // Merge query params as default values for new entries
                     const queryParamsDefaults: Record<string, unknown> = {}
                     if (!isEdit) {
@@ -1753,23 +1714,23 @@ export function EditEntryPage() {
 
           {dockedPanel && (
             <aside
-              aria-label="Activity"
+              aria-label={panel.title}
               className="dy-w-[22rem] dy-shrink-0 dy-overflow-y-auto dy-border-l dy-border-border/50 dy-bg-background dy-px-4 dy-pb-4"
             >
               <div className="dy-flex dy-items-center dy-justify-between dy-py-2">
-                <h2 className="dy-m-0 dy-text-base dy-font-bold">Activity</h2>
+                <h2 className="dy-m-0 dy-text-base dy-font-bold">{panel.title}</h2>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
                   className="dy-h-8 dy-w-8"
-                  onClick={() => setActiveTab("edit")}
+                  onClick={() => openPanel("edit")}
                   aria-label="Close panel"
                 >
                   <X className="dy-h-4 dy-w-4" />
                 </Button>
               </div>
-              {activityPanel}
+              {panel.content}
             </aside>
           )}
           {!hideChrome && <DocumentRail actions={documentActions} />}

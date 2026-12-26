@@ -64,6 +64,12 @@ export {
   type LivePreviewEnvironment,
   type LivePreviewTrust,
 } from "./live-preview-origin.js";
+export {
+  createPreviewCompare,
+  type PreviewCompare,
+  type PreviewCompareCommand,
+  type PreviewCompareReply,
+} from "./live-preview-compare.js";
 
 type UnknownRecord = Record<string, unknown>;
 

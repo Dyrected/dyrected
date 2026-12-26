@@ -15,6 +15,7 @@ import {
   Pencil,
   Loader2,
 } from "lucide-react"
+import { DatePicker } from "../forms/fields/date-picker"
 import { Badge } from "../ui/badge"
 import { resolveAdminIcon } from "../../lib/admin-icons"
 import {
@@ -319,24 +320,14 @@ export function DetailFieldRenderer({
       )
     }
 
-    if (fieldType === "date" || displayVariant === "date") {
+    const isDateTime = fieldType === "datetime" || displayVariant === "datetime"
+    if (isDateTime || fieldType === "date" || displayVariant === "date") {
       return (
-        <input
-          type="date"
-          value={typeof draftValue === "string" ? draftValue.slice(0, 10) : ""}
-          onChange={(e) => setDraftValue(e.target.value)}
-          className="dy-w-full dy-h-10 dy-rounded-xl dy-border dy-border-input dy-bg-background dy-px-3 dy-text-sm dy-text-foreground focus:dy-outline-none focus:dy-ring-2 focus:dy-ring-ring"
-        />
-      )
-    }
-
-    if (fieldType === "datetime" || displayVariant === "datetime") {
-      return (
-        <input
-          type="datetime-local"
-          value={typeof draftValue === "string" ? draftValue.slice(0, 16) : ""}
-          onChange={(e) => setDraftValue(e.target.value)}
-          className="dy-w-full dy-h-10 dy-rounded-xl dy-border dy-border-input dy-bg-background dy-px-3 dy-text-sm dy-text-foreground focus:dy-outline-none focus:dy-ring-2 focus:dy-ring-ring"
+        <DatePicker
+          value={typeof draftValue === "string" ? draftValue : undefined}
+          onChange={(next) => setDraftValue(next ?? "")}
+          fieldType={isDateTime ? "datetime" : "date"}
+          withTime={isDateTime}
         />
       )
     }
