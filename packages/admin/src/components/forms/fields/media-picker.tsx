@@ -20,6 +20,7 @@ import { useDropzone } from "react-dropzone"
 import { toast } from "sonner"
 import { resolveActiveMediaCollection } from "../../../lib/media-utils"
 import { useMediaUpload } from "../../../hooks/use-media-upload"
+import { usePlaceholderImage } from "../../../hooks/use-placeholder-image"
 
 interface MediaPickerProps {
   collection: string
@@ -31,6 +32,12 @@ interface MediaPickerProps {
   multiple?: boolean
   placeholder?: string
   valueType?: "id" | "url"
+  /** `{{ }}` expressions for the image used while the field is empty; see `ImageFieldAdmin.placeholder`. */
+  imagePlaceholder?: string | string[]
+  /** The whole document being edited, for `{{ doc.* }}` expressions. */
+  data?: Record<string, unknown>
+  /** Slug of the collection or global that `data` belongs to. */
+  documentSlug?: string
 }
 
 interface CachedMedia extends Media {
@@ -49,7 +56,10 @@ export function MediaPicker({
   disabled,
   multiple,
   placeholder,
-  valueType = "id"
+  valueType = "id",
+  imagePlaceholder,
+  data,
+  documentSlug
 }: MediaPickerProps) {
   const { client, schemas } = useDyrected()
   const [isOpen, setIsOpen] = React.useState(false)
@@ -59,6 +69,11 @@ export function MediaPicker({
   const activeMediaCollection = React.useMemo(() => {
     return resolveActiveMediaCollection(schemas, collection)
   }, [schemas, collection])
+
+  const isEmptyTile = !multiple && variant !== "icon" && (!value || (Array.isArray(value) && value.length === 0))
+  const fallbackImage = usePlaceholderImage(isEmptyTile ? imagePlaceholder : undefined, data, documentSlug, activeMediaCollection)
+  const [brokenImage, setBrokenImage] = React.useState<string>()
+  const placeholderImage = fallbackImage === brokenImage ? undefined : fallbackImage
 
   const selectedValues = React.useMemo(() => {
     if (!value) return []
@@ -551,13 +566,21 @@ export function MediaPicker({
                 disabled={disabled}
                 className="dy-group dy-relative dy-aspect-square dy-rounded-lg dy-border-2 dy-border-dashed dy-border-muted hover:dy-border-primary/40 hover:dy-bg-primary/5 disabled:dy-cursor-not-allowed disabled:dy-opacity-60 dy-transition-all dy-flex dy-flex-col dy-items-center dy-justify-center dy-gap-3 dy-overflow-hidden"
               >
+                {placeholderImage && (
+                  <img
+                    src={placeholderImage}
+                    alt="Image used while this field is empty"
+                    onError={() => setBrokenImage(placeholderImage)}
+                    className="dy-absolute dy-inset-0 dy-h-full dy-w-full dy-object-cover dy-opacity-40"
+                  />
+                )}
                 <div className="dy-absolute dy-inset-0 dy-bg-primary/5 dy-opacity-0 dy-group-hover:dy-opacity-100 dy-transition-opacity" />
-                <div className="dy-h-12 dy-w-12 dy-bg-muted dy-rounded-full dy-flex dy-items-center dy-justify-center dy-text-muted-foreground dy-group-hover:dy-bg-primary/10 dy-group-hover:dy-text-primary dy-transition-all dy-shadow-inner">
+                <div className="dy-relative dy-h-12 dy-w-12 dy-bg-muted dy-rounded-full dy-flex dy-items-center dy-justify-center dy-text-muted-foreground dy-group-hover:dy-bg-primary/10 dy-group-hover:dy-text-primary dy-transition-all dy-shadow-inner">
                   <Plus className="dy-h-6 dy-w-6" />
                 </div>
-                <div className="dy-text-center dy-px-4">
+                <div className={cn("dy-relative dy-text-center dy-px-4", placeholderImage && "dy-mx-2 dy-rounded-md dy-bg-background/85 dy-py-1")}>
                   <p className="dy-text-[11px] dy-font-bold dy-uppercase dy-tracking-widest dy-text-muted-foreground dy-group-hover:dy-text-primary dy-transition-colors">Add Media</p>
-                  <p className="dy-text-[10px] dy-text-muted-foreground/40 dy-mt-1 dy-font-medium dy-group-hover:dy-text-primary/60">{placeholder || "Select or upload"}</p>
+                  <p className={cn("dy-text-[10px] dy-mt-1 dy-font-medium dy-group-hover:dy-text-primary/60", placeholderImage ? "dy-text-muted-foreground" : "dy-text-muted-foreground/40")}>{placeholderImage ? "Default shown" : placeholder || "Select or upload"}</p>
                 </div>
               </button>
             ) : (

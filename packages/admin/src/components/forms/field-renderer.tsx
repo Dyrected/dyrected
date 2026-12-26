@@ -4,6 +4,7 @@ import type {
   DateTimeField,
   Field as FieldSchema,
   IconField,
+  ImageField,
   MoneyField as MoneyFieldSchema,
   NumberField,
   TextField as TextFieldSchema,
@@ -72,6 +73,8 @@ interface FieldRendererProps {
   id?: string
   collection: string
   context?: AdminFieldComponentContext
+  /** The whole document being edited. */
+  data?: Record<string, unknown>
 }
 
 /**
@@ -83,7 +86,7 @@ interface FieldRendererProps {
  * It receives standard props (field, schema, collection, context) and ensures 
  * they are passed down to the specialized field implementation.
  */
-export function FieldRenderer({ schema, field, id, collection, context }: FieldRendererProps) {
+export function FieldRenderer({ schema, field, id, collection, context, data }: FieldRendererProps) {
   void collection
 
   const fieldWithId = React.useMemo(() => {
@@ -208,6 +211,9 @@ export function FieldRenderer({ schema, field, id, collection, context }: FieldR
             onChange={fieldWithId.onChange}
             disabled={disabled}
             multiple={relSchema.hasMany}
+            imagePlaceholder={(schema as ImageField).admin?.placeholder}
+            data={data}
+            documentSlug={collection}
           />
         </React.Suspense>
       )

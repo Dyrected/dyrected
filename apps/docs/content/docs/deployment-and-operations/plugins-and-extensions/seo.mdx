@@ -306,6 +306,8 @@ The plugin adds a global called **SEO settings**. It is for the things you set o
 | Keep crawlers out of, Block AI crawlers | Added to the rules in `robots.txt`. |
 | Organisation | The name, logo and profile links used in the structured data. |
 
+While a page's **Social image** is empty, the editor shows the image your site will use instead, faded: the collection's `imageField` if it has one, otherwise the **Default social image**.
+
 Everyone can read the settings, because your site does. By default, only signed-in users can change them. Change that with `settingsAccess`, for example `settingsAccess: "user.roles != null && ('admin' in user.roles)"`. Set `settings: false` to keep every setting in code and not add the global.
 
 Your site reads them with `loadSeoSettings` and passes them to the `seo` helpers as `{ settings }`, as the page examples above do. The editor's preview reads them too, so what editors see matches the site. `siteUrl` is not a setting, on purpose: a wrong value would change every canonical address, and it differs between environments.

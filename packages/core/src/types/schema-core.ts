@@ -813,10 +813,25 @@ export type RelationshipField = TypedField<"relationship", string | string[]> & 
  * Requires `relationTo` to specify the target collection.
  * Use `hasMany` for multiple relationships.
  */
-export type ImageField = TypedField<"image", string | string[]> & {
+export type ImageField = Omit<TypedField<"image", string | string[]>, "admin"> & {
+  admin?: ImageFieldAdmin & NonNullable<FieldAdminHooks<string | string[]>["admin"]>;
   /** Target collection slug (required for image fields). */
   relationTo: string;
 };
+/** Admin options for an `image` field. */
+export interface ImageFieldAdmin extends Omit<BaseFieldAdmin, "placeholder"> {
+  /**
+   * The image your site falls back to while this field is empty. The Admin shows it faded in the empty field and
+   * never saves it. Single-image fields only.
+   *
+   * Write it as a `{{ }}` expression: `{{ doc.cover }}` for another field of the same document, or
+   * `{{ site_settings.defaultImage }}` for a field of a global. Give a list to try several in order.
+   *
+   * @example ["{{ doc.cover }}", "{{ site_settings.defaultImage }}"]
+   */
+  placeholder?: string | string[];
+}
+
 /** Formatted content authored in the admin editor, stored as an HTML string. */
 export type RichTextField = TypedField<"richText", string> &
   RichTextFieldConfig;

@@ -1,6 +1,7 @@
 import { definePlugin } from "@dyrected/core";
 import type { PluginOptionField } from "@dyrected/core";
 import { collectionSettings } from "../shared/resolve.js";
+import { SETTINGS_SLUG } from "../shared/load-settings.js";
 import { seoSettingsGlobal } from "./settings.js";
 import type { PreviewSettings, SeoOptions } from "../shared/types.js";
 
@@ -17,7 +18,13 @@ const optionsSchema: PluginOptionField[] = [
 ];
 
 /** The SEO fields added to each collection, as one group on its own tab. */
-function seoGroup(mediaCollection: string, preview: PreviewSettings, tab: string) {
+function seoGroup(mediaCollection: string, preview: PreviewSettings, tab: string, hasSettings: boolean) {
+  // The same order `resolveSeo` picks the share image in, so the empty field shows what the page will use.
+  const { imageField } = preview.collection;
+  const placeholder = [
+    ...(imageField ? [`{{ doc.${imageField} }}`] : []),
+    ...(hasSettings ? [`{{ ${SETTINGS_SLUG}.defaultImage }}`] : []),
+  ];
   return {
     name: "seo",
     type: "object" as const,
@@ -27,7 +34,7 @@ function seoGroup(mediaCollection: string, preview: PreviewSettings, tab: string
       { name: "preview", type: "json" as const, label: "Preview", admin: { component: "seo.preview", hideLabel: true, seo: preview } as Record<string, unknown> },
       { name: "metaTitle", type: "text" as const, label: "SEO title", admin: { description: "Leave empty to use the page title. Around 60 characters or fewer reads best in search." } },
       { name: "metaDescription", type: "textarea" as const, label: "SEO description", admin: { description: "Around 155 characters or fewer reads best in search." } },
-      { name: "image", type: "image" as const, relationTo: mediaCollection, label: "Social image", admin: { description: "Shown when the page is shared. 1200 × 630 works well." } },
+      { name: "image", type: "image" as const, relationTo: mediaCollection, label: "Social image", admin: { description: "Shown when the page is shared. 1200 × 630 works well.", placeholder } },
       { name: "canonicalUrl", type: "text" as const, label: "Canonical address", admin: { description: "Only set this when another address is the main one for this content." } },
       { name: "noindex", type: "boolean" as const, label: "Hide from search engines" },
     ],
@@ -88,6 +95,7 @@ export const seoPlugin = definePlugin<SeoOptions>((options) => {
                   collection: settings[slug]!,
                 },
                 options.tab ?? "SEO",
+                options.settings !== false,
               ),
             ],
           })));

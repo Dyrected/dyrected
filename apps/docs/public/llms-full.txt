@@ -10425,6 +10425,8 @@ The plugin adds a global called **SEO settings**. It is for the things you set o
 | Keep crawlers out of, Block AI crawlers | Added to the rules in `robots.txt`. |
 | Organisation | The name, logo and profile links used in the structured data. |
 
+While a page's **Social image** is empty, the editor shows the image your site will use instead, faded: the collection's `imageField` if it has one, otherwise the **Default social image**.
+
 Everyone can read the settings, because your site does. By default, only signed-in users can change them. Change that with `settingsAccess`, for example `settingsAccess: "user.roles != null && ('admin' in user.roles)"`. Set `settings: false` to keep every setting in code and not add the global.
 
 Your site reads them with `loadSeoSettings` and passes them to the `seo` helpers as `{ settings }`, as the page examples above do. The editor's preview reads them too, so what editors see matches the site. `siteUrl` is not a setting, on purpose: a wrong value would change every canonical address, and it differs between environments.
@@ -36851,6 +36853,24 @@ defineImageField({
 
 `relationTo` points at a collection configured with `upload: true`, which is what stores the file and its metadata. When you read the field, the referenced document exposes a resolved `url` alongside details like `filename`, `mimeType`, and image `width` and `height` — consume that `url` directly rather than reconstructing storage paths. On the frontend, the [`DyrectedImage` and `DyrectedMedia` components](https://docs.dyrected.com/docs/deliver-content/displaying-content/overview) render an upload value for you. See [Storage Adapters](https://docs.dyrected.com/docs/model-content/media/storage-adapters) for where the files actually live and how their URLs resolve.
 
+## Show editors your fallback image
+
+Your site may use a default image when an editor leaves a field empty. Without a hint, the empty field looks like the page will have no image at all. Tell the field where your fallback comes from:
+
+```ts
+defineImageField({
+  name: 'heroImage',
+  relationTo: 'media',
+  admin: {
+    placeholder: ['{{ doc.coverImage }}', '{{ site_settings.defaultImage }}'],
+  },
+})
+```
+
+While `heroImage` is empty, the Admin shows the first image it finds in that order, faded and marked **Default shown**. `{{ doc.coverImage }}` reads another top-level field of the same document, and `{{ site_settings.defaultImage }}` reads a field of the `site_settings` global. For a single fallback you can pass one string instead of a list. Each entry is one `{{ }}` expression; other text is ignored.
+
+This only changes what editors see. Nothing is saved, so your site still has to apply the same fallback when it renders. It works on single-image fields, not `hasMany` ones.
+
 ## Generated reference
 
 The contract below is generated from the public `@dyrected/core` exports by `@dyrected/knowledge`, so it stays in sync with the package. See [Fields](https://docs.dyrected.com/docs/model-content/fields/overview) for the shared field options every type accepts.
@@ -36863,7 +36883,8 @@ Requires `relationTo` to specify the target collection.
 Use `hasMany` for multiple relationships.
 
 ```ts
-export type ImageField = TypedField<"image", string | string[]> & {
+export type ImageField = Omit<TypedField<"image", string | string[]>, "admin"> & {
+  admin?: ImageFieldAdmin & NonNullable<FieldAdminHooks<string | string[]>["admin"]>;
   /** Target collection slug (required for image fields). */
   relationTo: string;
 };
