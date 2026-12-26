@@ -65,7 +65,7 @@ import {
   AdminSectionSkeleton,
 } from "../../components/layout/admin-loading"
 import { AdminNotFound } from "../../components/layout/admin-not-found"
-import { useIsMobile } from "../../hooks/use-mobile"
+import { useMediaQuery } from "../../hooks/use-media-query"
 
 const FormEngine = lazy(async () => {
   const module = await import("../../components/forms/form-engine")
@@ -194,6 +194,9 @@ function DraftSaveStatusBadge({
   )
 }
 
+// Tailwind's `lg`: from here the preview sits beside the form. Below it they take turns.
+const SIDE_BY_SIDE_QUERY = "(min-width: 1024px)"
+
 /**
  * Live preview pane wired to the nested editor. On a preview iframe click,
  * resolves the clicked value path to its drillable container trail, navigates
@@ -289,7 +292,7 @@ function PreviewPaneWithNav({
 }
 
 export function EditEntryPage() {
-  const isMobile = useIsMobile()
+  const isSideBySide = useMediaQuery(SIDE_BY_SIDE_QUERY)
   const { slug, id } = useParams()
   const [searchParams] = useSearchParams()
   const { client, user } = useDyrected()
@@ -1352,7 +1355,7 @@ export function EditEntryPage() {
               // is selected; otherwise fully hidden so the form gets the screen.
                 mobilePreview && showLivePreview ? "dy-flex-1 dy-w-full dy-opacity-100" : "dy-hidden"
               )}
-              style={showLivePreview && !isMobile ? { width: `${previewPaneWidth}%` } : undefined}
+              style={showLivePreview && isSideBySide ? { width: `${previewPaneWidth}%` } : undefined}
             >
               <div className="dy-h-full">
                 <PreviewPaneWithNav
@@ -1362,7 +1365,7 @@ export function EditEntryPage() {
                   collectionSlug={slug}
                   documentId={id && id !== "new" ? id : undefined}
                   fields={orderedFields}
-                  active={!!showLivePreview}
+                  active={showLivePreview && (isSideBySide || mobilePreview)}
                   onFieldNavigate={() => setMobilePreview(false)}
                 />
               </div>
@@ -1399,7 +1402,7 @@ export function EditEntryPage() {
             // Mobile single-pane: yield the screen to the preview when selected.
             mobilePreview && showLivePreview ? "dy-hidden lg:dy-block" : ""
           )}
-          style={showLivePreview && !isMobile ? { width: `calc(${formPaneWidth}% - 0.75rem)` } : undefined}
+          style={showLivePreview && isSideBySide ? { width: `calc(${formPaneWidth}% - 0.75rem)` } : undefined}
           >
             <div className="dy-space-y-4">
               {activeTab === "workflow" && workflowAvailable && (
