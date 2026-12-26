@@ -1,3 +1,4 @@
+import { resolveAdminAuthCollection } from "../utils/admin-auth.js";
 import { HTTPException } from "hono/http-exception";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
@@ -291,10 +292,21 @@ export class AIAgent {
     return this.contextCache;
   }
 
+  /**
+   * The owner values that count as this user's. Ids are only unique within a collection, so the collection is part of
+   * the owner. Threads saved before that carry the bare id, and stay with users of the admin collection.
+   */
+  private ownerIds(): string[] {
+    const collection = this.user?.collection;
+    if (!collection) return [this.userId];
+    const admin = resolveAdminAuthCollection(this.config.collections, this.config.adminAuth?.collectionSlug);
+    return [`${collection}:${this.userId}`, ...(admin?.slug === collection ? [this.userId] : [])];
+  }
+
   async getThread(threadId: string): Promise<AIThread | null> {
     const thread = (await this.db.findOne({ collection: "_dyrected_ai_threads", id: threadId })) as AIThread | null;
     // A conversation belongs to one person in one project. To anyone else it does not exist.
-    return thread && thread.projectId === this.projectId && thread.userId === this.userId ? thread : null;
+    return thread && thread.projectId === this.projectId && this.ownerIds().includes(thread.userId ?? "") ? thread : null;
   }
 
   async updateThreadTitle(threadId: string, title: string): Promise<void> {
@@ -309,7 +321,7 @@ export class AIAgent {
     const thread: AIThread = {
       id: id || generateId(),
       projectId: this.projectId,
-      userId: this.userId,
+      userId: this.ownerIds()[0],
       title: title || "New Conversation",
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -336,7 +348,7 @@ export class AIAgent {
   async listThreads(limit = 50): Promise<AIThread[]> {
     const result = await this.db.find({
       collection: "_dyrected_ai_threads",
-      where: { projectId: this.projectId, userId: this.userId },
+      where: { projectId: this.projectId, userId: { in: this.ownerIds() } },
       sort: "-updatedAt",
       limit,
     });
@@ -346,9 +358,11 @@ export class AIAgent {
 
   async deleteThread(threadId: string): Promise<boolean> {
     if (!(await this.getThread(threadId))) return false;
-    const messages = await this.getMessages(threadId);
-    for (const msg of messages) {
-      await this.db.delete({ collection: "_dyrected_ai_messages", id: msg.id });
+    // Messages are read a page at a time, so keep going until none are left.
+    for (let messages = await this.getMessages(threadId); messages.length > 0; messages = await this.getMessages(threadId)) {
+      for (const msg of messages) {
+        await this.db.delete({ collection: "_dyrected_ai_messages", id: msg.id });
+      }
     }
     await this.db.delete({ collection: "_dyrected_ai_threads", id: threadId });
     return true;

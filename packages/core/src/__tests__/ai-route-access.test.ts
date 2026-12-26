@@ -15,27 +15,28 @@ describe("who can reach the AI routes", () => {
       { id: "ada", email: "ada@example.com" },
       { id: "bo", email: "bo@example.com" },
     ]);
+    db.seed("customers", [{ id: "ada", email: "x@example.com" }]);
     db.seed("_dyrected_ai_threads", [
       { id: "ada-thread", projectId: "default", userId: "ada", title: "Ada's plans" },
       { id: "elsewhere", projectId: "other-project", userId: "ada", title: "Another project" },
     ]);
     const app = await createDyrectedApp(
-      defineConfig({ db, collections: [{ slug: "users", auth: true, fields: [] }], globals: [] }),
+      defineConfig({ db, collections: [{ slug: "users", auth: true, fields: [] }, { slug: "customers", auth: true, fields: [] }], globals: [], adminAuth: { collectionSlug: "users" } }),
     );
     const tokenFor = (id: string) => signCollectionToken({ sub: id, email: `${id}@example.com`, collection: "users" });
-    const request = async (method: string, path: string, as?: string, body?: unknown) =>
+    const request = async (method: string, path: string, as?: string, body?: unknown, token?: string) =>
       app.request(`http://localhost/api/ai/${path}`, {
         method,
         headers: {
           "Content-Type": "application/json",
-          ...(as ? { Authorization: `Bearer ${await tokenFor(as)}` } : {}),
+          ...(as || token ? { Authorization: `Bearer ${token ?? (await tokenFor(as!))}` } : {}),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     const titles = async (as: string) =>
       ((await (await request("GET", "threads", as)).json()) as { threads: { title: string }[] }).threads.map((t) => t.title);
     const exists = async (id: string) => Boolean(await db.findOne({ collection: "_dyrected_ai_threads", id }));
-    return { request, titles, exists };
+    return { db, request, titles, exists };
   }
 
   it.each([
@@ -78,6 +79,29 @@ describe("who can reach the AI routes", () => {
     expect((await request("POST", "chat", who, { content: "hi", threadId: id })).status).toBe(404);
     expect((await request("DELETE", `threads/${id}`, who)).status).toBe(404);
     expect(await exists(id)).toBe(true);
+  });
+
+  it("keeps threads apart for users of different collections with the same id", async () => {
+    const { request } = await createApp();
+    const token = await signCollectionToken({ sub: "ada", email: "x@example.com", collection: "customers" });
+
+    expect((await request("GET", "threads/ada-thread", undefined, undefined, token)).status).toBe(404);
+  });
+
+  it("does not sign in a token that names no user, such as a preview token", async () => {
+    const { request } = await createApp();
+    const token = await signCollectionToken({ slug: "posts" } as never);
+
+    expect((await request("GET", "threads", undefined, undefined, token)).status).toBe(401);
+  });
+
+  it("deletes every message of a long thread", async () => {
+    const { db, request } = await createApp();
+    db.seed("_dyrected_ai_messages", Array.from({ length: 150 }, (_, i) => ({ id: `m${i}`, threadId: "ada-thread" })));
+
+    await request("DELETE", "threads/ada-thread", "ada");
+
+    expect((await db.find({ collection: "_dyrected_ai_messages" })).total).toBe(0);
   });
 
   it("lets you read and delete your own thread, and clearing leaves other people's", async () => {
