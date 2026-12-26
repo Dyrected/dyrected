@@ -1,5 +1,26 @@
 # @dyrected/plugin-seo
 
+## 5.0.0
+
+### Minor Changes
+
+- 64b9786: An empty image field can show the image your site falls back to, with `admin.placeholder: "{{ site_settings.defaultImage }}"`. The SEO plugin uses it, so an empty "Social image" shows your default.
+
+### Patch Changes
+
+- Updated dependencies [5b5c5d2]
+- Updated dependencies [74a355d]
+- Updated dependencies [4435c83]
+- Updated dependencies [57bbd05]
+- Updated dependencies [54883aa]
+- Updated dependencies [610d155]
+- Updated dependencies [0648ad9]
+- Updated dependencies [64b9786]
+- Updated dependencies [5440a07]
+- Updated dependencies [1825920]
+  - @dyrected/core@2.37.0
+  - @dyrected/react@2.37.0
+
 ## 4.1.0
 
 ### Minor Changes

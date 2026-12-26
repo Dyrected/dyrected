@@ -16,6 +16,12 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v5.0.0
+
+- An empty image field can show the image your site falls back to, with `admin.placeholder: "{{ site_settings.defaultImage }}"`. The SEO plugin uses it, so an empty "Social image" shows your default. (`@dyrected/plugin-seo`)
+
+---
+
 ## v4.1.0
 
 - The SEO fields now sit on their own "SEO" tab in the editor. Put your own fields beside them with `admin: { tab: "SEO" }`, rename the tab with `seoPlugin({ tab: "Search" })`, or set `tab: ""` to keep the fields with the rest of the form. (`@dyrected/plugin-seo`)
@@ -25,6 +31,107 @@ All notable changes to the Dyrected platform are documented in this file.
 ## v4.0.0
 
 - Add a `forms` option that declares forms in your config. Each one is created once and then belongs to your editors. Needs `@dyrected/core` 2.36 or later; older versions create the forms only while there are none. (`@dyrected/plugin-form-builder`)
+
+---
+
+## v2.37.0
+
+- Lists, headers, forms and media are easier to use.
+
+  - **Actions** take a `condition`, so "Start baking" shows only on orders that are new. The server checks it too.
+  - **Fields** take `admin.position: "sidebar"` to sit beside the form. Collections with drafts or a workflow show the publishing status there.
+  - **Numbers** are shown with thousands separators. Use `format: "plain"` for years and reference numbers.
+  - A table row opens its record, and the other actions are in a menu at the end of the row.
+  - Page headers keep the main button last. Refresh, import, export and Trash are in the menu beside it.
+  - On phones, totals scroll in one row and search and filters are behind one button.
+  - Number steppers appear only when a field has both `min` and `max`.
+  - Cards name values such as numbers and dates, media show readable names and flag missing alt text, and the CSV file picker works from the keyboard.
+  - **Link fields** let editors tick "Open in a new tab" and "Don't let search engines follow it", saved as `newTab` and `noFollow`. Your site applies them.
+  - Tabs stay pinned under the edit header. Inside a block, a **Back** button, the full path and previous and next arrows take their place.
+  - On wide screens, Layout, Activity and Preview are in a rail on the right. Document info and Delete stay in the "More actions" menu, now a grid icon.
+  - **Activity** replaces the history and workflow panels. It shows the status, the reviewer's note, a warning when edits aren't live, and one timeline of changes and status steps.
+  - The publish button offers **With a note** on workflow steps, and shows for people who can approve but not edit. The status now updates after a step.
+  - Autosave works again while the live preview is open.
+  - On phones, the edit screen has one header, with the menu button in it, and a one-line path inside a block.
+  - On phones, the publishing button is in a bar at the bottom of the edit screen, so the title stays visible.
+  - On tablets, the media library shows folders as it does on phones.
+  - Times are shown on a 12-hour clock.
+  - **Workflows** can lock a state (`locked`) and require a different person for a step (`requireAnotherUser`). `definePublishingWorkflow` takes `lockDuringReview` and `requireAnotherApprover`. All are off by default.
+  - Workflow history and the audit log include the person's name, or their email, as `actorName` and `userName`. In workflow history, only people who can see drafts get names.
+  - **Security:** `__published` and `__workflow` sent by a client are now ignored. Before this, an ordinary save could publish content nobody had approved.
+  - Replacing a file in a collection with a workflow now makes a draft. The published file stays live until the new one is published.
+  - A save that arrives as an entry is submitted can no longer change locked content.
+  - A note left on the last step shows above the form, with a dot on Activity.
+  - **Compare to live** works again, names the field that changed inside a section, marks removed and added words in place, shows photos, and has the publish button. It appears only when there is something to compare. With a preview set up, a Page tab shows the published page beside the draft. It reads from the new `GET /api/collections/:slug/:id/published` route, or `client.publishedVersion()`.
+  - The live preview only exchanges messages with its own frame. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/sdk`)
+
+- An empty image field can show the image your site falls back to, with `admin.placeholder: "{{ site_settings.defaultImage }}"`. The SEO plugin uses it, so an empty "Social image" shows your default. (`@dyrected/admin`, `@dyrected/core`)
+
+- Make the admin work better on phones and touch screens.
+
+  - The arrow beside **Publish** is visible again, and is hidden when there are no other actions.
+  - Actions that only showed on hover now show on touch screens and on keyboard focus. Some of them never appeared with a mouse either; they do now.
+  - Phones get a top bar with the page title and menu button, so the button no longer covers the page.
+  - The CSV import dialog fits a phone screen. No dialog can be widened by its content.
+  - In Trash, phones show a card per item with a full-width **Restore** button. Wider screens keep **Restore** pinned to the right of the table.
+  - On the edit screen, **New** now names the collection and sits beside the title.
+  - On screens narrower than 1024px, the edit screen's actions move into one labelled menu, with **Move to trash** last. **Publish** stays on screen.
+  - Between 768px and 1023px, the edit form of a page with a live preview uses the full width again, not a third of it.
+  - Form controls are more compact and share one height: 36px with a mouse, 44px on touch screens, where input text stays at 16px so phones and tablets do not zoom in. Labels and the space between fields are tighter.
+  - Forms are easier to read: white fields with a soft border on a faintly tinted page, both taken from your theme's colours, a form no wider than about 720px, darker help text, and no placeholder that only repeats the label.
+  - History shows field labels, option labels, the person's name and relative times.
+  - The dashboard shows setup problems only to people who can fix them, and shows status labels, not stored values. (`@dyrected/admin`)
+
+- Security: every `/api/ai/*` route now needs a signed-in user, and a conversation thread can only be read, continued or deleted by the person who started it, in its own project. A user with no threads no longer sees other people's. A token that names no user, such as a live preview token, no longer counts as signed in. Deleting a thread removes all of its messages.
+
+  The admin AI panel uses the current token for each request, and starts a new chat if the saved one is not yours.
+
+  If a script calls `client.ai` with only an API key, sign it in first. (`@dyrected/admin`, `@dyrected/core`)
+
+- `dyrected deploy --cmd "next build"` runs your build and then deploys, so a production build keeps your Cloud project up to date. It only builds when no secret key is set, and in Vercel or Netlify previews.
+
+  `dyrected init` now wraps your `build` script this way instead of adding a `postbuild` hook, which pnpm 8 and earlier never ran. To move an existing project, set `build` to `dyrected deploy --cmd "<your build command>"` and delete the old `postbuild` step. (`dyrected`)
+
+- `.dyrected/ai-rules.md` is now about 60 lines instead of 1,100: the rules an agent must not break, the commands, and where the detail lives. Run `npx dyrected upgrade`, or `npx dyrected generate:ai-rules`, to replace the long file in an existing project. If you added your own notes to it, move them to `AGENTS.md` first.
+
+  `npx dyrected init` now offers to install the Dyrected skill. With `--yes`, or without a terminal, it prints the command and downloads nothing. (`dyrected`)
+
+- AI is now limited to admin users: `/api/ai/*` answers `403` to users of any auth collection other than the admin collection.
+
+  Fix AI chat history on SQL databases, where loading or creating a thread failed with "no such table". Threads and messages are now stored like other collections. (`@dyrected/core`, `@dyrected/db-mysql`, `@dyrected/db-postgres`, `@dyrected/db-sqlite`)
+
+- Index AI history on SQL databases, and hide drafts for per-project schemas that only say `drafts: true`. On MySQL, creating a document in such a collection now creates its workflow tables first. (`@dyrected/core`, `@dyrected/db-mysql`, `@dyrected/db-postgres`, `@dyrected/db-sqlite`)
+
+- - Invites, invite links and password changes now work for auth collections loaded per request, including Dyrected Cloud projects. First-user setup stays closed there.
+  - Security: someone accepting an invite can no longer set their own `roles`, `role` or `status`, or overwrite what the invite already filled in. Field write access applies to the rest.
+  - Security: an invite or reset link no longer counts as a signed-in user when sending invites or changing passwords.
+  - Replacing a file now runs the collection's `beforeChange` and `afterChange` hooks and writes an audit entry, like any other update.
+
+  Security: a role now only lets someone set passwords or receive reset and invite tokens for a collection when it was granted in that collection or in the admin collection. An invite password must be at least 8 characters. (`@dyrected/core`)
+
+- Fix navigation on hosts that load each project's schema per request (`onSchemaFetch`), such as Dyrected Cloud.
+
+  - Plugin pages and other `admin.navigation` items now appear in the admin sidebar. The navigation and badge endpoints read the same project schema as `/api/schemas`, with the same project authorization check.
+  - Saving a role menu policy or a shared menu layout no longer drops the project's items, and "view as role" and project-wide preferences recognise administrators of a project-declared collection.
+  - Named access policies declared by a project apply to its navigation.
+  - View and collection actions on a project's collections now run. Their routes previously returned 404.
+
+  Apps without `onSchemaFetch` are not affected. (`@dyrected/core`)
+
+- Fix images and relationships not being filled in on pages and globals of projects loaded per request, such as on Dyrected Cloud. A read with `depth=1` returned the bare id, so the SEO plugin ignored the default social image. (`@dyrected/core`)
+
+- Close two ways the navigation endpoints could show more than the caller is allowed to see.
+
+  - **Badge counts now follow collection access rules.** A user's saved or submitted navigation preferences could name any collection, with any filter, and `/api/admin/navigation/badges` counted it. Counts now cover only the documents the caller may read, filters on fields they may not read are handled as in the collection API, and a collection they cannot read gets no badge.
+  - **Signed-out callers no longer receive the menu or badges** unless `exposeSchemaPublicly` is `true`, the same rule `/api/schemas` applies. `/api/admin/navigation` returns an empty tree and the badge endpoint returns `{ "badges": {} }`.
+
+  If you have a public page that reads the navigation endpoints without signing in, set `exposeSchemaPublicly: true`. (`@dyrected/core`)
+
+- An update no longer adds `affectedRows` to the document it returns or to its history, and SQLite keeps `true` and `false` as booleans after an update. (`@dyrected/core`, `@dyrected/db-sqlite`)
+
+- Security: the local storage adapter now stays inside `uploadDir`. Before this release, anyone could read other files on the server, including `.env` and a SQLite database, by requesting a media URL containing an encoded `../`, with no sign-in.
+
+  If a public site has used `@dyrected/storage-local`, upgrade, then change `DYRECTED_JWT_SECRET` and every other key in files the server could read, and search your access logs, ignoring case, for media requests containing `%2F`, `%2E` or `%5C` (a backslash, which matters on Windows). (`@dyrected/storage-local`)
 
 ---
 
@@ -3185,6 +3292,14 @@ All notable changes to the Dyrected platform are documented in this file.
   The source is now split into `shared`, `server` and `admin` folders, with one file per channel and one folder per admin tab, and its tests check the folder rules with `testPluginLayout`. Nothing changes for apps.
 
   The Notifications page now loads in Nuxt: its admin code no longer imports the Node-only main entry of `@dyrected/core`. The "something changes" recipe opens on a collection that has a field to watch, and an email preview shows while the address is still empty. (`@dyrected/plugin-notifications`)
+
+---
+
+## v0.8.0
+
+- `.dyrected/ai-rules.md` is now about 60 lines instead of 1,100: the rules an agent must not break, the commands, and where the detail lives. Run `npx dyrected upgrade`, or `npx dyrected generate:ai-rules`, to replace the long file in an existing project. If you added your own notes to it, move them to `AGENTS.md` first.
+
+  `npx dyrected init` now offers to install the Dyrected skill. With `--yes`, or without a terminal, it prints the command and downloads nothing. (`@dyrected/knowledge`)
 
 ---
 

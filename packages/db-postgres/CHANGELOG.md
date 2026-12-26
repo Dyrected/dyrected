@@ -1,5 +1,26 @@
 # @dyrected/db-postgres
 
+## 2.37.0
+
+### Patch Changes
+
+- 74a355d: AI is now limited to admin users: `/api/ai/*` answers `403` to users of any auth collection other than the admin collection.
+
+  Fix AI chat history on SQL databases, where loading or creating a thread failed with "no such table". Threads and messages are now stored like other collections.
+
+- 4435c83: Index AI history on SQL databases, and hide drafts for per-project schemas that only say `drafts: true`. On MySQL, creating a document in such a collection now creates its workflow tables first.
+- Updated dependencies [5b5c5d2]
+- Updated dependencies [74a355d]
+- Updated dependencies [4435c83]
+- Updated dependencies [57bbd05]
+- Updated dependencies [54883aa]
+- Updated dependencies [610d155]
+- Updated dependencies [0648ad9]
+- Updated dependencies [64b9786]
+- Updated dependencies [5440a07]
+- Updated dependencies [1825920]
+  - @dyrected/core@2.37.0
+
 ## 2.36.1
 
 ### Patch Changes

@@ -1,5 +1,34 @@
 # dyrected
 
+## 2.37.0
+
+### Minor Changes
+
+- 303f4be: `dyrected deploy --cmd "next build"` runs your build and then deploys, so a production build keeps your Cloud project up to date. It only builds when no secret key is set, and in Vercel or Netlify previews.
+
+  `dyrected init` now wraps your `build` script this way instead of adding a `postbuild` hook, which pnpm 8 and earlier never ran. To move an existing project, set `build` to `dyrected deploy --cmd "<your build command>"` and delete the old `postbuild` step.
+
+- b5cf248: `.dyrected/ai-rules.md` is now about 60 lines instead of 1,100: the rules an agent must not break, the commands, and where the detail lives. Run `npx dyrected upgrade`, or `npx dyrected generate:ai-rules`, to replace the long file in an existing project. If you added your own notes to it, move them to `AGENTS.md` first.
+
+  `npx dyrected init` now offers to install the Dyrected skill. With `--yes`, or without a terminal, it prints the command and downloads nothing.
+
+### Patch Changes
+
+- Updated dependencies [5b5c5d2]
+- Updated dependencies [74a355d]
+- Updated dependencies [4435c83]
+- Updated dependencies [57bbd05]
+- Updated dependencies [54883aa]
+- Updated dependencies [610d155]
+- Updated dependencies [0648ad9]
+- Updated dependencies [64b9786]
+- Updated dependencies [5440a07]
+- Updated dependencies [1825920]
+- Updated dependencies [b5cf248]
+  - @dyrected/core@2.37.0
+  - @dyrected/sdk@2.37.0
+  - @dyrected/knowledge@0.8.0
+
 ## 2.36.1
 
 ### Patch Changes

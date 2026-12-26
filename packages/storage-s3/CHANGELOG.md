@@ -1,5 +1,21 @@
 # @dyrected/storage-s3
 
+## 2.37.0
+
+### Patch Changes
+
+- Updated dependencies [5b5c5d2]
+- Updated dependencies [74a355d]
+- Updated dependencies [4435c83]
+- Updated dependencies [57bbd05]
+- Updated dependencies [54883aa]
+- Updated dependencies [610d155]
+- Updated dependencies [0648ad9]
+- Updated dependencies [64b9786]
+- Updated dependencies [5440a07]
+- Updated dependencies [1825920]
+  - @dyrected/core@2.37.0
+
 ## 2.36.1
 
 ### Patch Changes

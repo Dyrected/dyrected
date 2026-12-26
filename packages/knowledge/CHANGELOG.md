@@ -1,5 +1,27 @@
 # @dyrected/knowledge
 
+## 0.8.0
+
+### Minor Changes
+
+- b5cf248: `.dyrected/ai-rules.md` is now about 60 lines instead of 1,100: the rules an agent must not break, the commands, and where the detail lives. Run `npx dyrected upgrade`, or `npx dyrected generate:ai-rules`, to replace the long file in an existing project. If you added your own notes to it, move them to `AGENTS.md` first.
+
+  `npx dyrected init` now offers to install the Dyrected skill. With `--yes`, or without a terminal, it prints the command and downloads nothing.
+
+### Patch Changes
+
+- Updated dependencies [5b5c5d2]
+- Updated dependencies [74a355d]
+- Updated dependencies [4435c83]
+- Updated dependencies [57bbd05]
+- Updated dependencies [54883aa]
+- Updated dependencies [610d155]
+- Updated dependencies [0648ad9]
+- Updated dependencies [64b9786]
+- Updated dependencies [5440a07]
+- Updated dependencies [1825920]
+  - @dyrected/core@2.37.0
+
 ## 0.7.0
 
 ### Minor Changes
