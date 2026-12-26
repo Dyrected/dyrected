@@ -37,6 +37,14 @@ describe('LocalStorageAdapter', () => {
     },
   );
 
+  it.each([
+    ['a null byte', 'a\0b'],
+    ['an over-long name', 'a'.repeat(300)],
+  ])('finds nothing for %s instead of failing', async (_case, filename) => {
+    expect(await storage.resolve({ filename })).toBeNull();
+    await expect(storage.delete({ filename })).resolves.toBeUndefined();
+  });
+
   it('neither reads nor deletes a folder', async () => {
     await storage.upload({ filename: 'a.png', buffer, mimeType: 'image/png', prefix: 'default' });
     expect(await storage.resolve({ filename: 'default' })).toBeNull();

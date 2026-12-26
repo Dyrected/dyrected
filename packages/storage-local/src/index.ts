@@ -30,7 +30,10 @@ export class LocalStorageAdapter implements StorageAdapter {
       return (await fs.stat(filePath)).isFile();
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
-      if (code === 'ENOENT' || code === 'ENOTDIR') return false;
+      // A null byte or an over-long name can't name a file either, and both can arrive in a public URL.
+      if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'ENAMETOOLONG' || code === 'ERR_INVALID_ARG_VALUE') {
+        return false;
+      }
       throw error;
     }
   }
