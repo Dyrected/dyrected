@@ -57,6 +57,20 @@ import { DyrectedRichText } from "@dyrected/react"; // or '@dyrected/next'
 
 Dyrected cleans the HTML when a document is saved, so scripts and event handlers never reach this component. See [Safe by default](/docs/model-content/fields/rich-text#safe-by-default).
 
+## Links
+
+A [URL](/docs/model-content/fields/url) field stores the address together with the editor's label and the "Open in new tab" and "nofollow" choices. `DyrectedLink` turns all of that into an anchor:
+
+```tsx
+import { DyrectedLink } from "@dyrected/react"; // or '@dyrected/next'
+
+<DyrectedLink value={page.cta} className="button" />;
+```
+
+The link text is the editor's label. Pass children to write your own. It renders nothing when there is no address, and it refuses `javascript:` and `data:` addresses. In Vue the same component takes `:value`, and Nuxt imports it for you.
+
+If your router's own link component should handle the click, use `linkAttributes(page.cta)` from `@dyrected/sdk` to get the `href`, `label`, `target` and `rel`.
+
 ## Blocks
 
 A [blocks](/docs/model-content/fields/blocks) field is an array of items, each tagged with a `blockType`. Rather than writing a `switch`, give the `Blocks` component a map from each `blockType` to the component that renders it:
@@ -69,7 +83,7 @@ import { Cta } from "./blocks/Cta";
 <Blocks items={page.body} components={{ hero: Hero, cta: Cta }} />;
 ```
 
-`Blocks` renders each item in order and scopes it for live-preview click-to-edit. The `path` prop defaults to `"body"`; set it to match the field's name if your blocks live under a different key.
+`Blocks` renders each item in order and scopes it for live-preview click-to-edit. A `blockType` with no component is left out, and you get a console warning about it while developing. The `path` prop defaults to `"body"`; set it to match the field's name if your blocks live under a different key.
 
 ## Using them in Server Components
 

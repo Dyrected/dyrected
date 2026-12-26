@@ -1,6 +1,25 @@
 import type { ComponentType } from 'react';
 import { DyPathProvider } from '../providers/DyPathProvider';
 
+declare const process: { env: { NODE_ENV?: string } };
+
+const reportedTypes = new Set<string>();
+
+/** Says once, while developing, that a block on the page is not being shown. */
+function reportMissing(blockType: string) {
+  try {
+    if (process.env.NODE_ENV === 'production') return;
+  } catch {
+    // No `process` to ask, as in an unbundled browser build: treat it as development.
+  }
+  if (reportedTypes.has(blockType)) return;
+  reportedTypes.add(blockType);
+  console.warn(
+    `[dyrected] No component for the block type "${blockType}", so it is not shown. ` +
+      `Add "${blockType}" to the \`components\` you pass to Blocks.`,
+  );
+}
+
 export interface BlocksItem {
   /** Discriminator selecting which component renders this item. */
   blockType: string;
@@ -36,7 +55,10 @@ export function Blocks({ items, components, path = 'body' }: BlocksProps) {
     <>
       {items.map((item, i) => {
         const Comp = components[item.blockType];
-        if (!Comp) return null;
+        if (!Comp) {
+          reportMissing(item.blockType);
+          return null;
+        }
         return (
           <DyPathProvider key={item.id ?? i} path={`${path}.${i}`}>
             <Comp {...item} />
