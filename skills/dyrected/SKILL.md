@@ -15,7 +15,7 @@ Before changing anything, look at:
 - `dyrected.config.ts`, if there is one, and the current content model.
 - Cloud or self-hosted: Cloud projects have `DYRECTED_PROJECT_ID` and a secret key and no `db` adapter.
 
-If Dyrected is installed, run `npx dyrected doctor` and read what it says. It connects to the database and can create its system tables there, so say so if that database is live. It may also call a plugin option unknown when the option works.
+If Dyrected is installed, run `npx dyrected doctor` and read what it says. It connects to the database and can create its system tables there, so say so if that database is live. Add `--json` to read the results as data: fix every `error` and `warning`, and treat `advice` as suggestions.
 
 The documentation index for agents is https://docs.dyrected.com/llms.txt.
 

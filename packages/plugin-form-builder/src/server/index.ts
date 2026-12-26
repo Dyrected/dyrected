@@ -117,6 +117,7 @@ export const formBuilderPlugin = definePlugin<FormBuilderOptions>((options) => {
     pluginApi: 1,
     requires: { core: "^2.33.0" },
     optionsSchema,
+    codeOptions: ["forms", "captcha", "rateLimit", "onSubmit", "uploads", "blocks"],
     adminEntry: "@dyrected/plugin-form-builder/admin",
     permissions: {
       egress: captcha?.egress ?? [],

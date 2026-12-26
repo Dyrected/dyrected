@@ -34,11 +34,9 @@ You do not need to model the schema yet. The prompt-guided flow handles that lat
 
 Go to [app.dyrected.com](https://app.dyrected.com) and create a new project.
 
-As soon as the project exists, keep the setup area open. That is where you can copy the guided prompt and confirm the connection details for this project.
+A new project opens on its dashboard, which says **No collections configured yet**. Choose **Open Setup Guide**. That screen holds the guided prompt, with your project's connection details already filled in.
 
-<Note>
-Screenshot placeholder: Dyrected Cloud setup screen showing the prompt entry point right after project creation.
-</Note>
+![The Set up your site screen, with four numbered steps above the setup prompt and its Copy prompt button](/previews/cloud-setup-prompt.png)
 
 ## Collect the three values the integration needs
 
@@ -46,19 +44,17 @@ Every Cloud-backed setup depends on the same three values:
 
 - `Project ID`
 - `Publishable key`
-- `Base URL`
-
-(In the Cloud dashboard, the Project ID may still be labeled `Site ID`.)
+- `API Base URL`
 
 These values identify the Cloud project and tell the app where to send content requests.
 
-Create and manage the project in `app.dyrected.com`. That hosted dashboard is the control surface. The `Base URL` is the backend URL your frontend or embedded admin uses when it sends requests to that Dyrected project.
+Create and manage the project in `app.dyrected.com`. That hosted dashboard is the control surface. The `API Base URL` is the backend URL your frontend or embedded admin uses when it sends requests to that Dyrected project.
 
 The easiest path is to copy the setup prompt from Dyrected and let it ask for these values at the right stage. If you are connecting things manually, keep them nearby before you continue.
 
-<Note>
-Screenshot placeholder: project settings area showing where `Project ID`, `Publishable key`, and `Base URL` are surfaced.
-</Note>
+You can also find all three in your project under **Settings**, then **API Keys**, each with its own copy button.
+
+![The API Keys page, showing the Project ID, API Base URL and Publishable key fields with their values blurred](/previews/cloud-api-keys.png)
 
 ## What gets written to environment variables
 
@@ -113,7 +109,7 @@ For AI-built websites, the recommended order is:
 2. Copy the Dyrected setup prompt.
 3. Paste it into the same AI builder that owns the website code.
 4. Review the editable-content checklist it sends back.
-5. Give it the `Project ID`, `Publishable key`, and `Base URL` when it asks.
+5. Give it the `Project ID`, `Publishable key`, and `API Base URL` when it asks.
 6. Test one real content change before inviting editors.
 
 That flow is explained in [Using the Dyrected prompt](/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).
@@ -124,7 +120,7 @@ You are ready to move on when:
 
 - the project exists in Dyrected Cloud
 - you know whether the admin will be hosted or embedded
-- you have the `Project ID`, `Publishable key`, and `Base URL`
+- you have the `Project ID`, `Publishable key`, and `API Base URL`
 - the website project is open in the tool that will make the integration changes
 
 If those four things are true, continue to [Using the Dyrected prompt](/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).

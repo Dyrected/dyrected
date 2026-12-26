@@ -92,6 +92,23 @@ npx dyrected bundle --check
 
 This reports whether your config can run in Cloud, without writing or uploading anything. It is a good pull request check.
 
+## Check that Cloud is up to date
+
+If a change works on your machine but not on the live site, check whether it was ever deployed:
+
+```bash
+npx dyrected deploy --check
+```
+
+This builds your config the way `deploy` does, compares it with the live deployment and uploads nothing. When they differ, it exits with code 1:
+
+```text
+✖  Cloud is running version <live>, deployed <date>, which differs from your local config (<local>).
+   → npx dyrected deploy
+```
+
+Run it in CI after your deploy step, or on a schedule, so a missed deploy fails a job instead of surprising an editor. Give it the same variables as your deploy, because a value your config reads while it builds changes the version. If you deploy with `--components`, pass the same file here.
+
 ## When a deploy is refused
 
 A refused deploy changes nothing: your current deployment stays live.

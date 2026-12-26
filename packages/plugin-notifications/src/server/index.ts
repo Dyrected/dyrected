@@ -237,6 +237,7 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
     pluginApi: 1,
     requires: { core: "^2.28.0" },
     optionsSchema,
+    codeOptions: ["notify"],
     adminEntry: "@dyrected/plugin-notifications/admin",
     permissions: permissionsFor(options),
     config: (config, ctx) => {

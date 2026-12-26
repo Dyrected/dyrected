@@ -1,0 +1,115 @@
+import { describe, expect, it, vi } from "vitest";
+import { applyPlugins } from "@dyrected/core";
+import { checkEmail, checkLocalSecrets, checkModel, checkNavigation } from "../../doctor/local-checks.js";
+import { checkCloud, checkServerNavigation } from "../../doctor/remote-checks.js";
+import { buildReport } from "../../doctor/report.js";
+
+const base = (extra: Record<string, unknown> = {}) =>
+  applyPlugins({ collections: [], globals: [], ...extra } as any);
+/** Stand-ins with the same names as the real plugins, which the CLI does not depend on. */
+const plugin = (name: string, pluginOptions: Record<string, unknown> = {}, secrets: string[] = []) => ({
+  name,
+  pluginApi: 1 as const,
+  pluginOptions,
+  permissions: { secrets },
+  config: (config: any) => config,
+});
+const formBuilderPlugin = () => plugin("form-builder", {}, ["FORM_BUILDER_SECRET"]);
+const notificationsPlugin = (options: Record<string, unknown>) => plugin("notifications", options);
+const ids = (findings: Array<{ id: string }>) => findings.map((finding) => finding.id);
+
+describe("secrets", () => {
+  const config = base({ plugins: [formBuilderPlugin()] });
+
+  it("names each missing secret and how to set it", async () => {
+    const [finding] = await checkLocalSecrets(config, {});
+    expect(finding).toMatchObject({ level: "warning", id: "secrets.local-missing" });
+    expect(finding!.message).toContain("FORM_BUILDER_SECRET");
+    expect(finding!.fix).toContain("FORM_BUILDER_SECRET=");
+  });
+
+  it("passes one that is set", async () => {
+    expect(ids(await checkLocalSecrets(config, { FORM_BUILDER_SECRET: "x" }))).toEqual(["secrets.local"]);
+  });
+});
+
+describe("email", () => {
+  const rule = { name: "New order", collection: "orders", on: "create" as const, channel: "email" as const, to: "a@example.com", subject: "s", body: "b" };
+  const orders = { slug: "orders", fields: [{ name: "total", type: "number" }] };
+
+  it("warns when a rule sends email and nothing can", async () => {
+    const config = base({ collections: [orders], plugins: [notificationsPlugin({ notify: [rule] })] });
+    const findings = await checkEmail(config);
+    expect(ids(findings)).toEqual(["email.not-connected"]);
+    expect(findings[0]!.message).toContain("New order");
+  });
+
+  it("accepts a channel set in code or saved in the admin", async () => {
+    const inCode = base({ collections: [orders], plugins: [notificationsPlugin({ notify: [rule], email: { from: "A <a@example.com>", apiKey: "k" } })] });
+    expect(await checkEmail(inCode)).toEqual([]);
+
+    const saved = base({ collections: [orders], plugins: [notificationsPlugin({ notify: [rule] })] });
+    saved.db = { find: async ({ collection }: any) => ({ docs: collection === "notifications_channels" ? [{ channel: "email" }] : [] }) } as any;
+    expect(await checkEmail(saved)).toEqual([]);
+  });
+});
+
+describe("navigation", () => {
+  it("warns about an entry for a collection that does not exist", () => {
+    const findings = checkNavigation(base({ admin: { navigation: [{ collection: "ordres" }] } }));
+    expect(findings[0]).toMatchObject({ id: "navigation.unknown-target", level: "warning" });
+  });
+
+  it("reports entries a server leaves out, and skips without a token", async () => {
+    const config = base({ collections: [{ slug: "orders", fields: [] }], admin: { navigation: [{ collection: "orders" }] } });
+    const options = { cwd: ".", configPath: "x" };
+    expect((await checkServerNavigation(config, { ...options, env: {} })).skipped).toHaveLength(1);
+
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ groups: [], ungrouped: [] })));
+    expect((await checkServerNavigation(config, { ...options, env: { DYRECTED_URL: "http://localhost:3000", DYRECTED_TOKEN: "stale" }, fetchImpl: fetchImpl as any })).skipped).toHaveLength(1);
+
+    const token = `x.${Buffer.from(JSON.stringify({ collection: "users" })).toString("base64url")}.y`;
+    const signedIn = await checkServerNavigation(config, {
+      ...options,
+      env: { DYRECTED_URL: "http://localhost:3000", DYRECTED_TOKEN: token },
+      fetchImpl: fetchImpl as any,
+    });
+    expect(signedIn.findings[0]).toMatchObject({ level: "info" });
+    expect(signedIn.findings[0]!.message).toContain("orders");
+  });
+});
+
+describe("content model", () => {
+  const model = (fields: unknown[], extra: Record<string, unknown> = {}) =>
+    ids(checkModel(base({ collections: [{ slug: "posts", access: { create: false, update: false, delete: false }, fields, ...extra }] })));
+
+  it("suggests better fields without ever warning", () => {
+    expect(model([{ name: "heroImage", type: "text" }])).toEqual(["model.image-as-url"]);
+    expect(model([{ name: "ctaLabel", type: "text" }, { name: "ctaUrl", type: "url" }])).toEqual(["model.separate-link-label"]);
+    expect(model([{ name: "links", type: "array", fields: [{ name: "label", type: "text" }, { name: "href", type: "url" }] }])).toEqual([
+      "model.separate-link-label",
+    ]);
+    const findings = checkModel(base({ globals: [{ slug: "about", fields: [] }] }));
+    expect(findings.map((finding) => finding.level)).toEqual(["advice", "advice"]);
+    expect(buildReport(findings).ok).toBe(true);
+  });
+
+  it("names the writes that have no rule, and checks shared blocks", () => {
+    const [access] = checkModel(base({ collections: [{ slug: "posts", access: { read: true, create: false }, fields: [] }] }));
+    expect(access!.message).toContain("update, delete");
+    expect(ids(checkModel(base({ blocks: [{ slug: "hero", fields: [{ name: "coverImage", type: "text" }] }] })))).toEqual([
+      "model.image-as-url",
+    ]);
+    expect(model([{ name: "text", type: "text" }, { name: "website", type: "url" }])).toEqual([]);
+  });
+
+  it("leaves a heading, a single URL and a link with its own wording alone", () => {
+    expect(model([{ name: "title", type: "text" }, { name: "website", type: "url" }, { name: "helpText", type: "text" }])).toEqual([]);
+  });
+});
+
+describe("Cloud", () => {
+  it("says nothing for a self-hosted app", async () => {
+    expect(await checkCloud(base(), { cwd: ".", configPath: "x", env: {} })).toEqual({ findings: [], skipped: [] });
+  });
+});

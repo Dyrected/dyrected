@@ -5,7 +5,7 @@ const signed = { type: "hmac", secret: "KEY", header: "x-sig", algorithm: "sha25
 
 describe("describeEndpoints", () => {
   it("says nothing for a config without endpoints", () => {
-    expect(describeEndpoints({})).toEqual({ lines: [], warnings: false });
+    expect(describeEndpoints({})).toEqual([]);
   });
 
   it("passes a signed endpoint that does not write, or that sets an idempotency key", () => {
@@ -15,8 +15,7 @@ describe("describeEndpoints", () => {
         { name: "writes", verify: signed, idempotencyKey: () => "k", handler: async ({ server }: any) => server.collection("a").create({}) },
       ],
     });
-    expect(report.warnings).toBe(false);
-    expect(report.lines[0]).toContain("2 endpoints checked");
+    expect(report).toEqual([expect.objectContaining({ level: "pass", message: "2 endpoints checked." })]);
   });
 
   it("warns about verify none, writes without an idempotency key, overrideAccess and duplicate names", () => {
@@ -28,8 +27,8 @@ describe("describeEndpoints", () => {
         { name: "open", verify: signed, handler: () => undefined },
       ],
     });
-    const text = report.lines.join("\n");
-    expect(report.warnings).toBe(true);
+    const text = report.map((finding) => finding.message).join("\n");
+    expect(report.every((finding) => finding.level === "warning" && finding.fix)).toBe(true);
     expect(text).toContain('/api/webhooks/open has verify: "none"');
     expect(text).toContain("/api/webhooks/writes writes content but sets no idempotencyKey");
     expect(text).toContain("/api/webhooks/elevated uses overrideAccess: true");

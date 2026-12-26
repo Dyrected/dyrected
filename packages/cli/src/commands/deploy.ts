@@ -7,6 +7,7 @@ import { buildBundle } from "../utils/bundle/build-bundle.js";
 import { hasBlockingFindings } from "../utils/bundle/compat-check.js";
 import { cloudRequest, CloudRequestError, resolveCloudTarget, type CloudTarget } from "../utils/cloud-client.js";
 import { loadCommandEnv } from "../utils/env.js";
+import { describeDeployStatus, getDeployStatus } from "../utils/deploy-status.js";
 import { resolveAppSrcDir } from "../utils/detect.js";
 
 function resolveConfigPath(cwd: string, srcDir: string): string {
@@ -96,6 +97,27 @@ export async function deployProject(options: DeployOptions, cwd = process.cwd())
   const { deployment } = await uploadBundle(target, directory!);
   console.log(chalk.green(`✔  Deployed ${deployment.version} (${deployment.functionCount} function(s)) to project ${target.siteId}`));
   return { ...deployment, configPath: configRelative };
+}
+
+/**
+ * `deploy --check`: says whether Cloud runs this config, without uploading. Returns the exit code, so CI
+ * can stop when the live schema is behind.
+ */
+export async function checkDeployment(options: DeployOptions, cwd = process.cwd()): Promise<number> {
+  await loadCommandEnv({ cwd, envPath: options.envPath });
+  const target = await resolveCloudTarget(options, cwd);
+  const configRelative = options.config || resolveConfigPath(cwd, resolveAppSrcDir(cwd));
+  const configPath = path.resolve(cwd, configRelative);
+  if (!fs.existsSync(configPath)) throw new Error(`Could not find a config at "${configRelative}". Pass one with --config.`);
+
+  const status = await getDeployStatus(target, { configPath, components: options.components });
+  if (status.state === "current") {
+    console.log(chalk.green(`✔  ${describeDeployStatus(status)}`));
+    return 0;
+  }
+  console.error(chalk.red(`✖  ${describeDeployStatus(status)}`));
+  if (status.state !== "unknown") console.error(chalk.gray("   → npx dyrected deploy"));
+  return 1;
 }
 
 /** Prints why a deploy failed, including what Cloud said was missing. */
@@ -188,6 +210,7 @@ export function registerDeploy(program: Command, buildArgs: string[] = []) {
     .option("--components <path>", "Entry file whose default export is your admin component registry")
     .option("-o, --out <dir>", "Directory to build the bundle into", ".dyrected/bundles")
     .option("--env-path <path>", "Path to an env file to load before deploying")
+    .option("--check", "Upload nothing; exit with a non-zero code unless Cloud is already running this config")
     .option("--cmd <command>", "Build your app with this command first, then deploy if a secret key is set. Put it last: later arguments go to the build")
     .option("--skip-on-error", "For build hooks: warn instead of failing, and do nothing in Vercel or Netlify preview builds")
     .addHelpText(
@@ -204,11 +227,29 @@ Examples:
   # Deploy using DYRECTED_SECRET_KEY and DYRECTED_PROJECT_ID (DYRECTED_SITE_ID also works)
   $ npx dyrected deploy
 
+  # Fail a CI job when the live project is behind this config
+  $ npx dyrected deploy --check
+
   # Deploy from CI
   $ DYRECTED_SECRET_KEY=... DYRECTED_PROJECT_ID=... npx dyrected deploy
 `,
     )
     .action(async (options) => {
+      if (options.check) {
+        const extra = options.cmd !== undefined ? "--cmd" : options.skipOnError ? "--skip-on-error" : null;
+        if (extra) {
+          console.error(chalk.red(`--check only compares, so it cannot be used with ${extra}. Remove ${extra} or --check.`));
+          process.exitCode = 1;
+          return;
+        }
+        try {
+          process.exitCode = await checkDeployment(options);
+        } catch (error: any) {
+          reportDeployError(error);
+          process.exitCode = 1;
+        }
+        return;
+      }
       if (options.cmd !== undefined) {
         // An empty command would otherwise deploy without building, past the preview and secret key checks.
         if (!options.cmd.trim()) {

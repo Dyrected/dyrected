@@ -107,7 +107,7 @@ function checkDeclarations(plugins: Plugin[], report: Report): void {
       report("error", name, `${path}.precedence`, `\`precedence\` must be "app" or "plugin".`);
     }
     if (plugin.optionsSchema) {
-      for (const issue of validatePluginOptions(plugin.optionsSchema, plugin.pluginOptions ?? {}, `${path}.options`)) {
+      for (const issue of validatePluginOptions(plugin.optionsSchema, plugin.pluginOptions ?? {}, `${path}.options`, plugin.codeOptions)) {
         report(issue.severity, name, issue.path, issue.message);
       }
     }
