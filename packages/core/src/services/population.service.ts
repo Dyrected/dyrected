@@ -1,5 +1,6 @@
 import type {
   AuthenticatedUser,
+  BaseDocument,
   CollectionConfig,
   DatabaseAdapter,
   DyrectedConfig,
@@ -10,6 +11,7 @@ import type {
 import { applyFieldReadAccess, resolveCollectionAccess } from "../utils/access-control.js";
 import { stripAuthSecrets } from "../utils/auth-secrets.js";
 import { interpolateUrlPattern } from "../utils/url-pattern.js";
+import { materializeWorkflowDocument } from "../workflows.js";
 import { DefaultsService } from "./defaults.service.js";
 import jexl from "jexl";
 
@@ -65,17 +67,21 @@ export class PopulationService {
     if (!access) return Promise.resolve(doc);
 
     const id = typeof doc.id === "string" || typeof doc.id === "number" ? String(doc.id) : undefined;
+    // A related record shows what a direct read would: not another person's unpublished draft.
+    const workflow = collection.workflow;
     const key = id ? `${collection.slug}:${id}` : undefined;
     const cached = key ? this.readable.get(key) : undefined;
     if (cached) return cached;
 
     const pending = (async () => {
+      const visible = workflow ? materializeWorkflowDocument(doc as BaseDocument, workflow, access.user) : doc;
+      if (!visible) return null;
       const decision = await resolveCollectionAccess(
         access.config,
         collection.slug,
         "read",
         collection.access?.read,
-        { user: access.user, req: access.req, doc, id },
+        { user: access.user, req: access.req, doc: visible, id },
       );
       // A constraint cannot be checked without an id to match it against.
       if (!decision.allowed || (decision.constraint && !id)) return null;
@@ -85,9 +91,9 @@ export class PopulationService {
           fields: collection.fields,
           user: access.user,
           req: access.req,
-          doc,
+          doc: visible,
         },
-        doc,
+        visible,
       );
     })();
 

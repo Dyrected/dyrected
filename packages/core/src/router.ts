@@ -28,7 +28,7 @@ import {
 } from "./utils/navigation-policy.js";
 import { NAVIGATION_POLICY_KEY } from "./types/navigation.js";
 import { resolveAppName } from "./utils/app-name.js";
-import { mergeDynamicConfig } from "./utils/block-references.js";
+import { mergeDynamicConfig, asRequestConfig, implicitMediaCollection } from "./utils/block-references.js";
 import type { ResolvedCollection } from "./types/resolved-collection.js";
 import { resolveAccess } from "./auth/access.js";
 import { resolveBooleanAccess, toHookRequestContext } from "./utils/access-control.js";
@@ -85,11 +85,10 @@ function hidesSchema(user: unknown, config: DyrectedConfig): boolean {
   return !user && config.exposeSchemaPublicly !== true;
 }
 
-/** A tenant's collection by slug. Every tenant has a `media` library, declared or not. */
 function findDynamicCollection(config: DyrectedConfig, slug: string): CollectionConfig | undefined {
   const declared = config.collections.find((col) => col.slug === slug);
   if (declared || slug !== "media") return declared;
-  return { slug: "media", labels: { singular: "Media", plural: "Media" }, upload: true, fields: [] };
+  return implicitMediaCollection();
 }
 
 /**
@@ -2081,6 +2080,10 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       const collection = findDynamicCollection(requestConfig, slug);
 
       if (collection) {
+        // Services read the config from the context. It has to hold the project's collections, or relationships and
+        // images cannot be filled in.
+        c.set("config", asRequestConfig(requestConfig));
+
         // Handle auth sub-routes for dynamic auth collections
         if (collection.auth && id) {
           const auth = () => authController({ config: requestConfig, collection, siteId }, c);
@@ -2130,6 +2133,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       const global = requestConfig.globals.find((glb) => glb.slug === slug);
 
       if (global) {
+        c.set("config", asRequestConfig(requestConfig));
         const controller = new GlobalController(global);
         const method = c.req.method;
         if (!id) {

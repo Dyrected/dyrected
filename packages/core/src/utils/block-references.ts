@@ -169,3 +169,17 @@ export function mergeDynamicConfig(
       : baseConfig.globals,
   };
 }
+
+/**
+ * A per-request config as services expect to find it: it already holds the project's schema, so it must not be
+ * fetched and merged again, and it has the `media` collection every project has, declared or not.
+ */
+export function asRequestConfig(config: DyrectedConfig): DyrectedConfig {
+  const media = config.collections.some((collection) => collection.slug === "media") ? [] : [implicitMediaCollection()];
+  return { ...config, onSchemaFetch: undefined, collections: [...config.collections, ...media] };
+}
+
+/** The upload collection a project has without declaring it. */
+export function implicitMediaCollection(): CollectionConfig {
+  return { slug: "media", labels: { singular: "Media", plural: "Media" }, upload: true, fields: [] };
+}
