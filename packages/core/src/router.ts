@@ -85,6 +85,12 @@ function hidesSchema(user: unknown, config: DyrectedConfig): boolean {
   return !user && config.exposeSchemaPublicly !== true;
 }
 
+/** The request's config with the `media` collection every project has, whether or not it declares one. */
+function withMediaCollection(config: DyrectedConfig): DyrectedConfig {
+  if (config.collections.some((col) => col.slug === "media")) return config;
+  return { ...config, collections: [...config.collections, findDynamicCollection(config, "media")!] };
+}
+
 /** A tenant's collection by slug. Every tenant has a `media` library, declared or not. */
 function findDynamicCollection(config: DyrectedConfig, slug: string): CollectionConfig | undefined {
   const declared = config.collections.find((col) => col.slug === slug);
@@ -2081,6 +2087,10 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       const collection = findDynamicCollection(requestConfig, slug);
 
       if (collection) {
+        // Services read the config from the context. It has to hold the project's collections, or relationships and
+        // images cannot be filled in.
+        c.set("config", withMediaCollection(requestConfig));
+
         // Handle auth sub-routes for dynamic auth collections
         if (collection.auth && id) {
           const auth = () => authController({ config: requestConfig, collection, siteId }, c);
@@ -2130,6 +2140,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       const global = requestConfig.globals.find((glb) => glb.slug === slug);
 
       if (global) {
+        c.set("config", withMediaCollection(requestConfig));
         const controller = new GlobalController(global);
         const method = c.req.method;
         if (!id) {
