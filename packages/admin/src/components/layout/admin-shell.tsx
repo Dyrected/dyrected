@@ -1483,7 +1483,7 @@ function MobileTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const title = usePageTitle()
 
   return (
-    <header className="dy-sticky dy-top-0 dy-z-20 dy-flex dy-h-14 dy-shrink-0 dy-items-center dy-justify-between dy-gap-2 dy-border-b dy-border-border dy-bg-background/95 dy-pl-4 dy-pr-2 dy-backdrop-blur-sm md:dy-hidden">
+    <header className="dy-sticky dy-top-0 dy-z-40 dy-flex dy-h-14 dy-shrink-0 dy-items-center dy-justify-between dy-gap-2 dy-border-b dy-border-border dy-bg-background/95 dy-pl-4 dy-pr-2 dy-backdrop-blur-sm md:dy-hidden">
       <p className="dy-m-0 dy-min-w-0 dy-truncate dy-text-sm dy-font-semibold dy-text-foreground">{title}</p>
       <Button variant="ghost" size="icon" className="dy-shrink-0" onClick={onOpenMenu} aria-label="Open menu">
         <Menu className="dy-h-5 dy-w-5" />

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Pencil,
   Trash2,
@@ -61,6 +61,7 @@ export function MediaCard({
   onMoveToFolder,
   onClick,
 }: MediaCardProps) {
+  const navigate = useNavigate();
   const [isLoaded, setIsLoaded] = React.useState(false);
   const [hasCopied, setHasCopied] = React.useState(false);
 
@@ -219,7 +220,9 @@ export function MediaCard({
               <DropdownMenuItem
                 onClick={(e) => {
                   e.stopPropagation();
+                  // Touch screens have no hover overlay, so this is their way to the edit page.
                   if (onClick) onClick();
+                  else navigate(editPath);
                 }}
               >
                 <Pencil className="dy-h-3.5 dy-w-3.5 dy-mr-2" />

@@ -1,7 +1,7 @@
 # Admin UI: flaws and improvements
 
 **Date:** 2026-12-26
-**Status:** Proposed. Nothing here is built.
+**Status:** Items 1 to 5 and 9 are built. The rest are proposed.
 **Scope:** `packages/admin`, plus two items that need `packages/core`.
 
 ## How this was found

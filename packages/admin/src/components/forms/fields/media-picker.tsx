@@ -449,13 +449,13 @@ export function MediaPicker({
                     />
                   )}
 
-                  <div className="dy-absolute dy-inset-0 dy-flex dy-items-start dy-justify-end dy-gap-1 dy-bg-black/25 dy-p-1.5 dy-opacity-100 dy-transition-all sm:dy-bg-black/40 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100 sm:dy-backdrop-blur-[2px]">
+                  <div className="dy-absolute dy-inset-0 dy-flex dy-items-start dy-justify-end dy-gap-1 dy-bg-black/25 dy-p-1.5 dy-opacity-100 dy-transition-all can-hover:dy-bg-black/40 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100 can-hover:dy-backdrop-blur-[2px]">
                     {checkIsCropable(valId, item) && (
                       <Button
                         type="button"
                         variant="outline"
                         size="icon"
-                        className="dy-h-9 dy-w-9 dy-rounded-lg dy-text-foreground dy-bg-background/90 dy-shadow-2xl sm:dy-h-8 sm:dy-w-8 sm:dy-scale-75 sm:dy-group-hover:dy-scale-100 sm:dy-transition-all"
+                        className="dy-h-9 dy-w-9 dy-rounded-lg dy-text-foreground dy-bg-background/90 dy-shadow-2xl sm:dy-h-8 sm:dy-w-8"
                         onClick={() => openCrop(valId, item)}
                         title="Crop image"
                       >
@@ -466,7 +466,7 @@ export function MediaPicker({
                       type="button"
                       variant="outline"
                       size="icon"
-                      className="dy-h-9 dy-w-9 dy-rounded-lg dy-text-destructive dy-bg-destructive-foreground dy-shadow-2xl sm:dy-h-8 sm:dy-w-8 sm:dy-scale-75 sm:dy-group-hover:dy-scale-100 sm:dy-transition-all"
+                      className="dy-h-9 dy-w-9 dy-rounded-lg dy-text-destructive dy-bg-destructive-foreground dy-shadow-2xl sm:dy-h-8 sm:dy-w-8"
                       onClick={() => toggleValue(valId, item)}
                     >
                       <Trash2 className="dy-w-5 dy-h-5" />
@@ -602,13 +602,13 @@ export function MediaPicker({
                     )}
 
                     {!disabled && (
-                      <div className="dy-pointer-events-none dy-absolute dy-inset-0 dy-flex dy-items-start dy-justify-end dy-gap-1 dy-bg-black/25 dy-p-1.5 dy-opacity-100 dy-transition-all sm:dy-bg-black/40 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100 sm:dy-backdrop-blur-[2px]">
+                      <div className="dy-pointer-events-none dy-absolute dy-inset-0 dy-flex dy-items-start dy-justify-end dy-gap-1 dy-bg-black/25 dy-p-1.5 dy-opacity-100 dy-transition-all can-hover:dy-bg-black/40 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100 can-hover:dy-backdrop-blur-[2px]">
                         {checkIsCropable(valId, item) && (
                           <Button
                             type="button"
                             variant="outline"
                             size="icon"
-                            className="dy-pointer-events-auto dy-h-9 dy-w-9 dy-rounded-lg dy-text-foreground dy-bg-background/90 dy-shadow-2xl sm:dy-h-8 sm:dy-w-8 sm:dy-scale-75 sm:dy-group-hover:dy-scale-100 sm:dy-transition-all"
+                            className="dy-pointer-events-auto dy-h-9 dy-w-9 dy-rounded-lg dy-text-foreground dy-bg-background/90 dy-shadow-2xl sm:dy-h-8 sm:dy-w-8"
                             onClick={() => openCrop(valId, item)}
                             title="Crop image"
                           >
@@ -619,7 +619,7 @@ export function MediaPicker({
                           type="button"
                           variant="outline"
                           size="icon"
-                          className="dy-pointer-events-auto dy-h-9 dy-w-9 dy-rounded-lg dy-text-destructive dy-bg-destructive-foreground dy-shadow-2xl sm:dy-h-8 sm:dy-w-8 sm:dy-scale-75 sm:dy-group-hover:dy-scale-100 sm:dy-transition-all"
+                          className="dy-pointer-events-auto dy-h-9 dy-w-9 dy-rounded-lg dy-text-destructive dy-bg-destructive-foreground dy-shadow-2xl sm:dy-h-8 sm:dy-w-8"
                           onClick={() => onChange("")}
                           title="Remove media"
                         >

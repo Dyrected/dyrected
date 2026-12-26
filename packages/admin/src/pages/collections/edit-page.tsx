@@ -1162,7 +1162,7 @@ export function EditEntryPage() {
 
   return (
     <NestedEditorProvider drillInEnabled={!!showLivePreview}>
-      <div key={id || "new"} className={cn("dy-flex dy-flex-col dy--mt-6 dy--mb-6 dy--mx-4 lg:dy--mt-10 lg:dy--mb-10 lg:dy--mx-6", showLivePreview ? "dy-h-[calc(100vh-var(--dy-topbar-height,0px))]" : "")}>
+      <div key={id || "new"} className={cn("dy-flex dy-flex-col dy--mt-6 dy--mb-6 dy--mx-4 lg:dy--mt-10 lg:dy--mb-10 lg:dy--mx-6", showLivePreview ? "dy-h-[calc(100dvh-var(--dy-topbar-height,0px))]" : "")}>
         {/* Top action bar — title/status on the left, actions on the right.
             Replaces the former far-right vertical rail. */}
         {!hideChrome && (
