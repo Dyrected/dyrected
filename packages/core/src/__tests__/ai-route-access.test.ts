@@ -122,3 +122,29 @@ describe("who can reach the AI routes", () => {
     expect(await exists("ada-thread")).toBe(false);
   });
 });
+
+describe("AI routes on a project that brings its own admin collection", () => {
+  it("lets its admins in and keeps the host's other users out", async () => {
+    process.env.DYRECTED_JWT_SECRET = "test-jwt-secret-for-ai-route-access";
+    const db = new InMemoryAdapter();
+    db.seed("admins", [{ id: "root", email: "root@example.com" }]);
+    db.seed("users", [{ id: "cus", email: "cus@example.com" }]);
+    const app = await createDyrectedApp(
+      defineConfig({
+        db,
+        collections: [{ slug: "users", auth: true, fields: [] }],
+        globals: [],
+        onSchemaFetch: async () => ({ collections: [{ slug: "admins", auth: true, fields: [] }], globals: [], adminAuth: { collectionSlug: "admins" } }),
+      }),
+    );
+    const list = async (sub: string, collection: string) =>
+      (
+        await app.request("http://localhost/api/ai/threads", {
+          headers: { "X-Site-Id": "site-1", Authorization: `Bearer ${await signCollectionToken({ sub, email: `${sub}@example.com`, collection })}` },
+        })
+      ).status;
+
+    expect(await list("root", "admins")).toBe(200);
+    expect(await list("cus", "users")).toBe(403);
+  });
+});

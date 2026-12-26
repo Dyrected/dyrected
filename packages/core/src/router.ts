@@ -86,8 +86,12 @@ function hidesSchema(user: unknown, config: DyrectedConfig): boolean {
 }
 
 /** Lets through users of the admin collection only: the people who sign in to the admin panel. */
-function requireAdminUser(config: DyrectedConfig) {
+function requireAdminUser(baseConfig: DyrectedConfig) {
   return async (c: Context<DyrectedContext>, next: Next) => {
+    // A project loaded per request may bring its own admin collection, so decide from the same config the AI uses.
+    const request = await resolveRequestConfig(c, baseConfig);
+    if (request.errorResponse) return request.errorResponse;
+    const { config } = request;
     const admin = resolveAdminAuthCollection(config.collections, config.adminAuth?.collectionSlug);
     if (!admin || c.get("user")?.collection !== admin.slug) {
       return c.json({ error: true, code: "ADMIN_REQUIRED", message: "Only admin users can use AI." }, 403);
