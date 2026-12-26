@@ -28,6 +28,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Never publish a folder that differs from what the generator writes.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @dyrected/core build
+      # Only the skill folder is compared. Other generated files, such as the
+      # docs exports, move with each release's changelog and don't matter here.
+      - run: pnpm --filter @dyrected/knowledge generate
+      - name: Check the skill folder is up to date
+        run: |
+          if [ -n "$(git status --porcelain -- skills/dyrected)" ]; then
+            git status --short -- skills/dyrected
+            echo "::error::skills/dyrected is out of date. Run 'pnpm --filter @dyrected/knowledge generate' and commit it."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
         with:
           repository: dyrected/agent-skills
@@ -35,7 +56,6 @@ jobs:
           path: agent-skills
 
       # The folder is replaced, so a reference removed here is removed there too.
-      # The docs workflow checks that it matches what the generator writes.
       - name: Copy the skill folder
         run: |
           rm -rf agent-skills/skills/dyrected
@@ -56,6 +76,10 @@ jobs:
           if [ "$DRY_RUN" = "true" ]; then
             git diff --cached
             exit 0
+          fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Only main can publish the skill. Run this on main, or keep the preview ticked."
+            exit 1
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
