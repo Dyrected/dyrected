@@ -331,6 +331,16 @@ export async function dispatchPendingLifecycleEvents(config: DyrectedConfig, lim
   return due.length;
 }
 
+/**
+ * Creates any missing tables before a workflow write opens its transaction. MySQL cannot create a table inside
+ * one, and a project's schema loaded per request was never synced at startup.
+ */
+async function prepareWorkflowTables(db: DatabaseAdapter, collection: string): Promise<void> {
+  for (const slug of [collection, LIFECYCLE_EVENTS_COLLECTION, WORKFLOW_HISTORY_COLLECTION]) {
+    await db.findOne({ collection: slug, id: "" });
+  }
+}
+
 export async function saveWorkflowDraft(args: {
   config: DyrectedConfig;
   collection: CollectionConfig;
@@ -359,6 +369,7 @@ export async function saveWorkflowDraft(args: {
     },
   });
 
+  await prepareWorkflowTables(db, collection.slug);
   const doc = await db.transaction(async (tx) => {
     const nextMeta: WorkflowMetadata = {
       ...(previous ?? {}),
@@ -402,6 +413,7 @@ export async function createWorkflowDocument(args: {
   const db = config.db!;
   if (!db.transaction) throw new Error(`The configured database adapter does not support workflow transactions.`);
   let event!: LifecycleEvent;
+  await prepareWorkflowTables(db, collection.slug);
   const doc = await db.transaction(async (tx) => {
     const created = await tx.create({ collection: collection.slug, data });
     event = createLifecycleEvent({
@@ -492,6 +504,7 @@ export async function transitionWorkflow(args: {
     );
   }
 
+  await prepareWorkflowTables(db, collection.slug);
   const updated = await db.transaction(async (tx) => {
     const locked = await tx.findOne({ collection: collection.slug, id });
     if (!locked) throw Object.assign(new Error("Not Found"), { statusCode: 404 });

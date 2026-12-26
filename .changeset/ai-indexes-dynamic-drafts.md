@@ -5,6 +5,4 @@
 "@dyrected/db-mysql": patch
 ---
 
-Index AI threads and messages on SQL databases, so chat history stays quick as it grows.
-
-Security: a project schema loaded per request with `drafts: true` and no `normalizeConfig` showed drafts to signed-out readers. Drafts are now hidden.
+Index AI history on SQL databases, and hide drafts for per-project schemas that only say `drafts: true`. On MySQL, creating a document in such a collection now creates its workflow tables first.

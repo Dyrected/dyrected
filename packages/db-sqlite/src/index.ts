@@ -87,10 +87,10 @@ export class SqliteAdapter implements DatabaseAdapter {
     `);
 
     // AI conversations are looked up by owner and by thread. Index the same expressions the queries use.
-    if (slug === '_dyrected_ai_threads') {
+    if (slug.endsWith('_dyrected_ai_threads')) {
       this.sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_${tableName}_owner ON ${tableName} (json_extract(data, '$.projectId'), json_extract(data, '$.userId'))`);
     }
-    if (slug === '_dyrected_ai_messages') {
+    if (slug.endsWith('_dyrected_ai_messages')) {
       this.sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_${tableName}_thread ON ${tableName} (json_extract(data, '$.threadId'), created_at)`);
     }
 
