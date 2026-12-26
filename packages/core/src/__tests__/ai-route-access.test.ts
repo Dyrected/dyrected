@@ -81,11 +81,19 @@ describe("who can reach the AI routes", () => {
     expect(await exists(id)).toBe(true);
   });
 
-  it("keeps threads apart for users of different collections with the same id", async () => {
+  it.each([
+    ["GET", "threads"],
+    ["GET", "threads/ada-thread"],
+    ["DELETE", "threads/ada-thread"],
+    ["POST", "chat"],
+    ["POST", "rag/reindex"],
+    ["POST", "actions/act_1/reject"],
+  ])("refuses %s /api/ai/%s to a signed-in user outside the admin collection", async (method, path) => {
     const { request } = await createApp();
     const token = await signCollectionToken({ sub: "ada", email: "x@example.com", collection: "customers" });
 
-    expect((await request("GET", "threads/ada-thread", undefined, undefined, token)).status).toBe(404);
+    const body = method === "POST" ? { content: "hi" } : undefined;
+    expect((await request(method, path, undefined, body, token)).status).toBe(403);
   });
 
   it("does not sign in a token that names no user, such as a preview token", async () => {

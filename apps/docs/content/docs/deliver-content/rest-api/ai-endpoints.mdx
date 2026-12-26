@@ -9,7 +9,7 @@ By the end of this page, you will know the request and response shapes for each 
 
 ## Authentication & Headers
 
-Every AI endpoint needs a signed-in user. Send the token you get from signing in to one of your auth collections. A request without one, including one that only carries an API key, gets `401`:
+Every AI endpoint is for admin users: the people who sign in to your admin panel. Send the token you get from signing in to your admin collection. A request without a token, including one that only carries an API key, gets `401`. A user from any other auth collection, such as your customers, gets `403` with `code: "ADMIN_REQUIRED"`:
 
 ```http
 Authorization: Bearer <your-auth-token>
