@@ -213,6 +213,7 @@ export function FieldRenderer({ schema, field, id, collection, context, data }: 
             multiple={relSchema.hasMany}
             placeholderFrom={(schema as ImageField).admin?.placeholderFrom}
             data={data}
+            documentSlug={collection}
           />
         </React.Suspense>
       )

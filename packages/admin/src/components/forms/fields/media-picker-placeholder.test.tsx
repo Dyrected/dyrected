@@ -12,7 +12,14 @@ const context = {
     listMedia,
     getBaseUrl: () => "https://cms.example.com",
   },
-  schemas: { collections: [{ slug: "media", upload: true, fields: [] }], globals: [] },
+  schemas: {
+    collections: [
+      { slug: "media", upload: true, fields: [] },
+      { slug: "covers", upload: true, fields: [] },
+      { slug: "pages", fields: [{ type: "row", fields: [{ name: "cover", type: "image", relationTo: "covers" }] }] },
+    ],
+    globals: [],
+  },
 }
 
 vi.mock("../../../providers/dyrected-context", () => ({ useDyrected: () => context }))
@@ -49,11 +56,41 @@ describe("MediaPicker placeholder", () => {
   it("prefers an earlier source, and looks up a bare id", async () => {
     globalGet.mockResolvedValue({ defaultImage: { url: "/media/default.png" } })
     listMedia.mockResolvedValue({ docs: [{ id: "med_2", url: "/media/cover.png" }] })
-    show({ data: { cover: "med_2" } })
+    show({ data: { cover: "med_2" }, documentSlug: "pages" })
 
     await waitFor(() =>
       expect(screen.getByAltText(PLACEHOLDER).getAttribute("src")).toBe("/media/cover.png"),
     )
+    // Looked up in the collection the cover field points at, not the one this field uploads to.
+    expect(listMedia).toHaveBeenCalledWith(expect.anything(), "covers")
+  })
+
+  it.each([
+    ["a deleted document", "med_gone"],
+    ["a list, which the site skips too", ["med_2"]],
+    ["a video", { url: "/media/clip.mp4", mimeType: "video/mp4" }],
+  ])("moves on to the next source when the first holds %s", async (_case, cover) => {
+    globalGet.mockResolvedValue({ defaultImage: { url: "/media/default.png" } })
+    listMedia.mockResolvedValue({ docs: [] })
+    show({ data: { cover }, documentSlug: "pages" })
+
+    expect((await screen.findByAltText(PLACEHOLDER)).getAttribute("src")).toBe("/media/default.png")
+  })
+
+  it("shows nothing when a field source cannot be read", async () => {
+    globalGet.mockResolvedValue({ defaultImage: { url: "/media/default.png" } })
+    show({})
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.queryByAltText(PLACEHOLDER)).toBeNull()
+  })
+
+  it("asks for nothing while the field has a value", async () => {
+    listMedia.mockResolvedValue({ docs: [] })
+    show({ value: "med_9", data: {} })
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(globalGet).not.toHaveBeenCalled()
   })
 
   it("shows the plain empty field when no source has an image", async () => {

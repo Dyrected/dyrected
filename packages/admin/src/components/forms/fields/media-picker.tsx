@@ -37,6 +37,8 @@ interface MediaPickerProps {
   placeholderFrom?: ImagePlaceholderSource[]
   /** The whole document being edited, for `placeholderFrom` sources that name one of its fields. */
   data?: Record<string, unknown>
+  /** Slug of the collection or global that `data` belongs to. */
+  documentSlug?: string
 }
 
 interface CachedMedia extends Media {
@@ -57,7 +59,8 @@ export function MediaPicker({
   placeholder,
   valueType = "id",
   placeholderFrom,
-  data
+  data,
+  documentSlug
 }: MediaPickerProps) {
   const { client, schemas } = useDyrected()
   const [isOpen, setIsOpen] = React.useState(false)
@@ -68,7 +71,10 @@ export function MediaPicker({
     return resolveActiveMediaCollection(schemas, collection)
   }, [schemas, collection])
 
-  const placeholderImage = usePlaceholderImage(placeholderFrom, data, activeMediaCollection)
+  const isEmptyTile = !multiple && variant !== "icon" && (!value || (Array.isArray(value) && value.length === 0))
+  const fallbackImage = usePlaceholderImage(isEmptyTile ? placeholderFrom : undefined, data, documentSlug, activeMediaCollection)
+  const [brokenImage, setBrokenImage] = React.useState<string>()
+  const placeholderImage = fallbackImage === brokenImage ? undefined : fallbackImage
 
   const selectedValues = React.useMemo(() => {
     if (!value) return []
@@ -565,6 +571,7 @@ export function MediaPicker({
                   <img
                     src={placeholderImage}
                     alt="Image used while this field is empty"
+                    onError={() => setBrokenImage(placeholderImage)}
                     className="dy-absolute dy-inset-0 dy-h-full dy-w-full dy-object-cover dy-opacity-40"
                   />
                 )}
