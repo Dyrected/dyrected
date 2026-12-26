@@ -11,6 +11,57 @@ For internal links, set the target collection's `admin.urlPattern` (for example 
 defineUrlField({ name: 'ctaLink', label: 'Call to action link' })
 ```
 
+## What your site receives
+
+The value is an object. A link the editor typed or pasted looks like this:
+
+```json
+{
+  "type": "custom",
+  "url": "https://example.com/menu",
+  "label": "See the menu",
+  "newTab": true,
+  "noFollow": true
+}
+```
+
+A link to a page in your project also says which document it points to:
+
+```json
+{
+  "type": "internal",
+  "url": "/blog/why-we-bake-at-4am",
+  "relationTo": "posts",
+  "value": "post_123",
+  "label": "Read the story"
+}
+```
+
+`label`, `newTab` and `noFollow` are only there when the editor filled them in or ticked them.
+
+### Internal links when you read with depth
+
+Read with `depth` of 1 or more and Dyrected rebuilds `url` from the target's current `admin.previewUrl` or `admin.urlPattern`, so a renamed slug doesn't leave a dead link. It also adds the linked document as `doc`:
+
+```json
+{
+  "type": "internal",
+  "url": "/blog/why-we-bake-at-4am",
+  "relationTo": "posts",
+  "value": "post_123",
+  "label": "Read the story",
+  "doc": { "id": "post_123", "title": "Why we bake at 4am", "slug": "why-we-bake-at-4am" }
+}
+```
+
+Lists use a depth of 1 unless you say otherwise. Fetching one document by ID uses 0, so pass `depth: 1` there if you need `doc`.
+
+You get no `doc` when the target was deleted or the reader isn't allowed to see it. You still get the saved `url`, so check for `doc` before you use it.
+
+### Older values can be plain strings
+
+A url field also accepts a bare string such as `"https://example.com"`, for example from an import or a script. Handle both shapes where you render the link.
+
 ## Making the link clickable
 
 Set `admin.format` to `'link'` and the url renders as a clickable link in the admin list, so you can open the destination straight from the table:
@@ -30,7 +81,12 @@ Dyrected stores the choice, and your site applies it. Build `target` and `rel` f
 ```tsx title="components/cta-link.tsx"
 import type { UrlLinkValue } from '@dyrected/core'
 
-export function CtaLink({ link }: { link: UrlLinkValue }) {
+export function CtaLink({ value }: { value?: string | UrlLinkValue }) {
+  if (!value) return null
+
+  const link: UrlLinkValue = typeof value === 'string' ? { type: 'custom', url: value } : value
+  if (!link.url) return null
+
   const rel = [link.newTab && 'noopener', link.noFollow && 'nofollow'].filter(Boolean).join(' ')
 
   return (
@@ -116,6 +172,12 @@ export interface UrlLinkValue {
    * or untrusted one. Add `nofollow` to the link's `rel`.
    */
   noFollow?: boolean;
+  /**
+   * The linked document, added by the API to an internal link when you read with
+   * a `depth` of 1 or more. It is never stored, and is missing when the target
+   * was deleted or the reader can't see it.
+   */
+  doc?: Record<string, unknown>;
 }
 ```
 
@@ -128,4 +190,5 @@ export interface UrlLinkValue {
 | <code>label</code> (optional) | Optional display label shown for the link. |
 | <code>newTab</code> (optional) | The editor asked for the link to open in a new tab. Render it with &#96;target="_blank"&#96; and &#96;rel="noopener"&#96;. |
 | <code>noFollow</code> (optional) | The editor asked search engines not to follow the link, for example a paid or untrusted one. Add &#96;nofollow&#96; to the link's &#96;rel&#96;. |
+| <code>doc</code> (optional) | The linked document, added by the API to an internal link when you read with a &#96;depth&#96; of 1 or more. It is never stored, and is missing when the target was deleted or the reader can't see it. |
 {/* GENERATED:REFERENCE-FIELD-URL:END */}

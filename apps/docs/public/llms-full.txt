@@ -2007,6 +2007,34 @@ export type InferSchema<
 ```
 
 
+## InviteField
+
+A field the invitation screen asks for. Set by the collection's `auth.inviteFields`.
+
+```ts
+export interface InviteField {
+  /** Field name, and the key to send back when accepting. */
+  name: string;
+  /** Text to show beside the input. */
+  label: string;
+  /** Which input to render. */
+  type: "text" | "textarea" | "email" | "url" | "number" | "boolean" | "date" | "select" | "radio";
+  /** Accepting is refused while this is empty. */
+  required: boolean;
+  /** Choices for `select` and `radio` fields. */
+  options?: { label: string; value: unknown }[];
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>name</code> (required) | Field name, and the key to send back when accepting. |
+| <code>label</code> (required) | Text to show beside the input. |
+| <code>type</code> (required) | Which input to render. |
+| <code>required</code> (required) | Accepting is refused while this is empty. |
+| <code>options</code> (optional) | Choices for &#96;select&#96; and &#96;radio&#96; fields. |
+
+
 ## InviteOptions
 
 Exported interface from @dyrected/sdk.
@@ -2544,6 +2572,8 @@ Exported interface from @dyrected/sdk.
 
 ```ts
 export interface TokenVerificationResult {
+  /** For an invite, the details still to be asked for when accepting. */
+  inviteFields?: InviteField[];
   valid: boolean;
   email?: string;
   collection?: string;
@@ -2554,6 +2584,7 @@ export interface TokenVerificationResult {
 
 | Option | Description |
 | --- | --- |
+| <code>inviteFields</code> (optional) | For an invite, the details still to be asked for when accepting. |
 | <code>valid</code> (required) |  |
 | <code>email</code> (optional) |  |
 | <code>collection</code> (optional) |  |
@@ -2626,6 +2657,8 @@ export interface TrashEntry {
   deletedAt: number;
   purgeAt: number | null;
   deletedBy?: string;
+  /** That person's name, or their email when they have none. */
+  deletedByName?: string;
   title?: string;
   snapshot: Record<string, unknown>;
   createdAt?: string;
@@ -2641,6 +2674,7 @@ export interface TrashEntry {
 | <code>deletedAt</code> (required) |  |
 | <code>purgeAt</code> (required) |  |
 | <code>deletedBy</code> (optional) |  |
+| <code>deletedByName</code> (optional) | That person's name, or their email when they have none. |
 | <code>title</code> (optional) |  |
 | <code>snapshot</code> (required) |  |
 | <code>createdAt</code> (optional) |  |
@@ -4414,6 +4448,31 @@ client.setToken(token);
 
 Those extra fields can only fill in what the invite left open. Whoever sent the invite decides the account's access, so `roles`, `role`, `status` and anything already set on the pending user are ignored, as is any field the invitee has no write access to. Set those in `data` when you send the invite.
 
+### Asking for more than a password
+
+To have people fill in their own details when they accept, list the fields in `auth.inviteFields`:
+
+```ts title="dyrected.config.ts"
+export const Users = defineCollection({
+  slug: 'users',
+  auth: {
+    inviteFields: ['name', 'title'],
+  },
+  fields: [
+    defineTextField({ name: 'name', label: 'Your name', required: true }),
+    defineTextField({ name: 'title', label: 'Job title' }),
+  ],
+})
+```
+
+The admin's invitation screen now shows **Your name** and **Job title (optional)** above the password. Accepting without a name returns `400` with `code: "FIELD_REQUIRED"`.
+
+A field isn't asked for when the invite already filled it in, or when the invitee has no write access to it. You can list text, textarea, email, url, number, boolean, date, select and radio fields. A name that doesn't exist, another field type, or `role`, `roles`, `status` or `password` stops the server at startup with a message naming the collection and field.
+
+Building your own page? The [token check](#validating-tokens-on-frontend-mount) returns the same list as `inviteFields`, so you can render your inputs from it and pass the values to `acceptInvite`.
+
+The admin's **Invite** button sends people to your page when `auth.urls.invite` is set, and to the admin otherwise.
+
 An invite token lasts 48 hours by default (configurable via `auth.inviteExpiration`), and the new password needs at least 8 characters. Accepting an already-used invite returns `409`, a superseded one returns `400`, and a withdrawn one (the pending user was deleted) returns `404`.
 
 ## Where emailed links may point
@@ -4458,6 +4517,8 @@ Use `verifyToken`:
 
 ```ts
 const verification = await client.collection("users").verifyToken(tokenFromUrl, "invite");
+// For an invite, verification.inviteFields lists what to ask for:
+// [{ name: "name", label: "Your name", type: "text", required: true }]
 
 if (!verification.valid) {
   if (verification.expired) {
@@ -18494,11 +18555,34 @@ Each row has actions for the record it represents. By default they appear in thi
 - **View** — opens the record's [Detail View](https://docs.dyrected.com/docs/editor-experience/detail-view), a read-first summary.
 - **Edit** — opens the record's edit form.
 - **Delete** — removes the record, with a confirmation step.
-- **Duplicate** — creates a copy of the record.
+- **Duplicate** — creates a copy of the record, asking first for anything the copy can't share with the original.
 
 Your project can add its own buttons between these, such as **Check In** or **Mark Paid**, and can hide or reorder the built-in ones. Those are set up per view with `actions`, `features`, and `actionOrder` — see [Actions](https://docs.dyrected.com/docs/model-content/operational-views/actions).
 
 Every action respects access control. Delete is disabled for a record the current editor can't delete, and — on an auth collection — editors can't delete their own account. If a whole action is missing for someone, that's their [access rules](https://docs.dyrected.com/docs/model-content/content-rules/access-control/overview) or the view's settings at work, not a bug.
+
+## Duplicating a record
+
+When a record has a title or a unique value, **Duplicate** asks for the copy's own before creating it. Each box starts with a suggestion, such as "Autumn menu (copy)" or `autumn-menu-copy`, so editors can usually press **Create copy** straight away. Records with neither are copied at once.
+
+You can change this per field with `admin.onDuplicate`:
+
+```ts
+defineTextField({ name: 'title', label: 'Title', required: true }),
+defineTextField({ name: 'slug', label: 'Web address', unique: true, admin: { onDuplicate: 'auto' } }),
+defineNumberField({ name: 'views', label: 'Views', admin: { onDuplicate: 'clear' } }),
+```
+
+Here the editor is asked for a title, the web address is written for them, and the copy starts with no view count.
+
+| Value | What happens to the field |
+| --- | --- |
+| `"ask"` | The editor types a value. This is the default for the title field and for unique fields. |
+| `"auto"` | Dyrected writes a value, skipping any that are taken. Works for text, textarea, email and URL fields; other types start empty. |
+| `"clear"` | The copy starts without a value. |
+| `"keep"` | The value is copied. This is the default for every other field. |
+
+The setting applies to top-level fields, including fields inside a `row`.
 
 ## Acting on many rows at once
 
@@ -37571,6 +37655,17 @@ export interface BaseFieldAdmin {
    * @example admin: { position: "sidebar" }
    */
   position?: "sidebar";
+  /**
+   * What **Duplicate** does with this field's value. Applies to top-level fields.
+   *
+   * - `"ask"`: the editor types a value for the copy. The default for the title field and unique fields.
+   * - `"auto"`: Dyrected writes one, such as `home-copy`, skipping values already taken. Text, email and URL fields only.
+   * - `"clear"`: the copy starts without a value.
+   * - `"keep"`: the value is copied. The default for every other field.
+   *
+   * @example admin: { onDuplicate: "auto" }
+   */
+  onDuplicate?: "ask" | "auto" | "clear" | "keep";
   /** Placeholder text shown when the input has no value. */
   placeholder?: string;
   /** For nested object-like fields, choose which child field should summarize the value in admin surfaces. */
@@ -37604,6 +37699,7 @@ export interface BaseFieldAdmin {
 | Option | Description |
 | --- | --- |
 | <code>position</code> (optional) | Set to &#96;"sidebar"&#96; to move a field into the narrow column beside the edit form, where settings such as status, dates or a slug stay in view. On narrow screens the column drops below the form.  Applies to top-level fields. |
+| <code>onDuplicate</code> (optional) | What **Duplicate** does with this field's value. Applies to top-level fields.  - &#96;"ask"&#96;: the editor types a value for the copy. The default for the title field and unique fields. - &#96;"auto"&#96;: Dyrected writes one, such as &#96;home-copy&#96;, skipping values already taken. Text, email and URL fields only. - &#96;"clear"&#96;: the copy starts without a value. - &#96;"keep"&#96;: the value is copied. The default for every other field. |
 | <code>placeholder</code> (optional) | Placeholder text shown when the input has no value. |
 | <code>useAsTitle</code> (optional) | For nested object-like fields, choose which child field should summarize the value in admin surfaces. |
 | <code>component</code> (optional) | Custom component key registered in the Admin UI. |
@@ -38992,6 +39088,57 @@ For internal links, set the target collection's `admin.urlPattern` (for example 
 defineUrlField({ name: 'ctaLink', label: 'Call to action link' })
 ```
 
+## What your site receives
+
+The value is an object. A link the editor typed or pasted looks like this:
+
+```json
+{
+  "type": "custom",
+  "url": "https://example.com/menu",
+  "label": "See the menu",
+  "newTab": true,
+  "noFollow": true
+}
+```
+
+A link to a page in your project also says which document it points to:
+
+```json
+{
+  "type": "internal",
+  "url": "/blog/why-we-bake-at-4am",
+  "relationTo": "posts",
+  "value": "post_123",
+  "label": "Read the story"
+}
+```
+
+`label`, `newTab` and `noFollow` are only there when the editor filled them in or ticked them.
+
+### Internal links when you read with depth
+
+Read with `depth` of 1 or more and Dyrected rebuilds `url` from the target's current `admin.previewUrl` or `admin.urlPattern`, so a renamed slug doesn't leave a dead link. It also adds the linked document as `doc`:
+
+```json
+{
+  "type": "internal",
+  "url": "/blog/why-we-bake-at-4am",
+  "relationTo": "posts",
+  "value": "post_123",
+  "label": "Read the story",
+  "doc": { "id": "post_123", "title": "Why we bake at 4am", "slug": "why-we-bake-at-4am" }
+}
+```
+
+Lists use a depth of 1 unless you say otherwise. Fetching one document by ID uses 0, so pass `depth: 1` there if you need `doc`.
+
+You get no `doc` when the target was deleted or the reader isn't allowed to see it. You still get the saved `url`, so check for `doc` before you use it.
+
+### Older values can be plain strings
+
+A url field also accepts a bare string such as `"https://example.com"`, for example from an import or a script. Handle both shapes where you render the link.
+
 ## Making the link clickable
 
 Set `admin.format` to `'link'` and the url renders as a clickable link in the admin list, so you can open the destination straight from the table:
@@ -39011,7 +39158,12 @@ Dyrected stores the choice, and your site applies it. Build `target` and `rel` f
 ```tsx title="components/cta-link.tsx"
 
 
-export function CtaLink({ link }: { link: UrlLinkValue }) {
+export function CtaLink({ value }: { value?: string | UrlLinkValue }) {
+  if (!value) return null
+
+  const link: UrlLinkValue = typeof value === 'string' ? { type: 'custom', url: value } : value
+  if (!link.url) return null
+
   const rel = [link.newTab && 'noopener', link.noFollow && 'nofollow'].filter(Boolean).join(' ')
 
   return (
@@ -39097,6 +39249,12 @@ export interface UrlLinkValue {
    * or untrusted one. Add `nofollow` to the link's `rel`.
    */
   noFollow?: boolean;
+  /**
+   * The linked document, added by the API to an internal link when you read with
+   * a `depth` of 1 or more. It is never stored, and is missing when the target
+   * was deleted or the reader can't see it.
+   */
+  doc?: Record<string, unknown>;
 }
 ```
 
@@ -39109,6 +39267,7 @@ export interface UrlLinkValue {
 | <code>label</code> (optional) | Optional display label shown for the link. |
 | <code>newTab</code> (optional) | The editor asked for the link to open in a new tab. Render it with &#96;target="_blank"&#96; and &#96;rel="noopener"&#96;. |
 | <code>noFollow</code> (optional) | The editor asked search engines not to follow the link, for example a paid or untrusted one. Add &#96;nofollow&#96; to the link's &#96;rel&#96;. |
+| <code>doc</code> (optional) | The linked document, added by the API to an internal link when you read with a &#96;depth&#96; of 1 or more. It is never stored, and is missing when the target was deleted or the reader can't see it. |
 
 ---
 

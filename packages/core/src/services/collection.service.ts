@@ -140,6 +140,8 @@ export interface TrashEntry {
   /** When it will be removed for good, in milliseconds since 1970, or `null` to keep it until someone removes it. */
   purgeAt: number | null;
   deletedBy: string | null;
+  /** That person's name, or their email when they have none. Missing when they can no longer be found. */
+  deletedByName?: string;
   /** The document as it was, filtered to the fields the caller may read. */
   snapshot: Record<string, unknown>;
   createdAt?: string;
@@ -837,14 +839,17 @@ export class CollectionService {
       }
       docs.push(await this.presentTrashed(entry, snapshot, scope));
     }
-    return { ...result, docs, limit, page } as PaginatedResult<TrashEntry>;
+    const named = await withActorNames(config, docs as unknown as Record<string, unknown>[], "deletedBy", "deletedByName");
+    return { ...result, docs: named, limit, page } as unknown as PaginatedResult<TrashEntry>;
   }
 
   /** One deleted document, by its id or its trash id. */
   async getTrashEntry(id: string, scope: RequestScope): Promise<TrashEntry> {
     const { entry, snapshot } = await this.trashEntry(id, scope);
     await this.assertTrashAccess("delete", scope, entry, snapshot);
-    return this.presentTrashed(entry, snapshot, scope);
+    const presented = await this.presentTrashed(entry, snapshot, scope);
+    const [named] = await withActorNames(scope.config, [presented as unknown as Record<string, unknown>], "deletedBy", "deletedByName");
+    return named as unknown as TrashEntry;
   }
 
   /**

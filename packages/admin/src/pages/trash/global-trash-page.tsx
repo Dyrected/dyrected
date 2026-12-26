@@ -51,7 +51,7 @@ export function GlobalTrashPage() {
   const collections = schemas?.collections || []
   const purgeOverdue = Boolean(schemas?.adminHealth?.trashPurgeOverdue && !warningDismissed)
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, error, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["global-trash", page, search, collectionFilter],
     queryFn: async () => {
       if (!client) return { docs: [], total: 0, totalPages: 1 }
@@ -384,6 +384,17 @@ export function GlobalTrashPage() {
         }}
         allowPermanentDelete={true}
         restoringId={restoringId}
+        loadError={error && !data ? error.message : undefined}
+        onRetry={() => void refetch()}
+        onClearFilters={
+          search.trim() || collectionFilter !== "all"
+            ? () => {
+                setSearch("")
+                setCollectionFilter("all")
+                setPage(1)
+              }
+            : undefined
+        }
       />
 
       {/* Pagination */}

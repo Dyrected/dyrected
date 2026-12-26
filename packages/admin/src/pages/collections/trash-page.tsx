@@ -48,7 +48,7 @@ export function CollectionTrashPage() {
   const allowPermanentDelete = schema?.trash?.allowPermanentDelete !== false
   const canDelete = schema?.access?.delete !== false
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, error, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["collection-trash", slug, page, search],
     queryFn: async () => {
       if (!client || !slug) return { docs: [], total: 0, totalPages: 1 }
@@ -360,6 +360,16 @@ export function CollectionTrashPage() {
         }}
         allowPermanentDelete={allowPermanentDelete}
         restoringId={restoringId}
+        loadError={error && !data ? error.message : undefined}
+        onRetry={() => void refetch()}
+        onClearFilters={
+          search.trim()
+            ? () => {
+                setSearch("")
+                setPage(1)
+              }
+            : undefined
+        }
       />
 
       {/* Pagination */}

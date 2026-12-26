@@ -115,7 +115,7 @@ export function FolderPillCarousel({
           type="button"
           onClick={() => onSelectFolder(null)}
           className={cn(
-            "dy-flex dy-items-center dy-gap-1.5 dy-px-3 dy-py-1.5 dy-rounded-full dy-text-xs dy-font-medium dy-shrink-0 dy-transition-all dy-border",
+            "[@media(pointer:coarse)]:dy-min-h-9 dy-flex dy-items-center dy-gap-1.5 dy-px-3 dy-py-1.5 dy-rounded-full dy-text-xs dy-font-medium dy-shrink-0 dy-transition-all dy-border",
             activeFolderId === null
               ? "dy-bg-primary dy-text-primary-foreground dy-border-primary dy-shadow-sm"
               : "dy-bg-background dy-text-muted-foreground dy-border-border hover:dy-bg-accent hover:dy-text-foreground"
@@ -147,7 +147,7 @@ export function FolderPillCarousel({
               type="button"
               onClick={() => onSelectFolder(folder.id)}
               className={cn(
-                "dy-flex dy-items-center dy-gap-1.5 dy-px-3 dy-py-1.5 dy-rounded-full dy-text-xs dy-font-medium dy-shrink-0 dy-transition-all dy-border",
+                "[@media(pointer:coarse)]:dy-min-h-9 dy-flex dy-items-center dy-gap-1.5 dy-px-3 dy-py-1.5 dy-rounded-full dy-text-xs dy-font-medium dy-shrink-0 dy-transition-all dy-border",
                 isActive
                   ? "dy-bg-primary dy-text-primary-foreground dy-border-primary dy-shadow-sm"
                   : "dy-bg-background dy-text-muted-foreground dy-border-border hover:dy-bg-accent hover:dy-text-foreground"
@@ -167,7 +167,7 @@ export function FolderPillCarousel({
         <button
           type="button"
           onClick={() => setIsCreateOpen(true)}
-          className="dy-flex dy-items-center dy-gap-1 dy-px-2.5 dy-py-1.5 dy-rounded-full dy-text-xs dy-font-medium dy-shrink-0 dy-border dy-border-dashed dy-border-border hover:dy-border-primary hover:dy-text-primary dy-text-muted-foreground dy-transition-colors"
+          className="[@media(pointer:coarse)]:dy-min-h-9 dy-flex dy-items-center dy-gap-1 dy-px-2.5 dy-py-1.5 dy-rounded-full dy-text-xs dy-font-medium dy-shrink-0 dy-border dy-border-dashed dy-border-border hover:dy-border-primary hover:dy-text-primary dy-text-muted-foreground dy-transition-colors"
         >
           <Plus className="dy-h-3 dy-w-3" />
           <span>Folder</span>

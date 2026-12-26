@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Clock,
   AlertTriangle,
+  Search,
 } from "lucide-react"
 
 import {
@@ -35,8 +36,8 @@ import { cn } from "../../lib/utils"
 import { useMediaQuery } from "../../hooks/use-media-query"
 import { TWELVE_HOUR } from "../../lib/format"
 
-// Below Tailwind's `md`, each entry is a card instead of a table row.
-const CARD_LAYOUT_QUERY = "(max-width: 767px)"
+// Below Tailwind's `lg`, each entry is a card: beside the sidebar, a table that narrow hides who deleted what, and when.
+const CARD_LAYOUT_QUERY = "(max-width: 1023px)"
 
 // Restore stays in reach while the other columns scroll under it.
 const PINNED_COLUMN = "dy-sticky dy-right-0 dy-z-10 dy-border-l dy-border-border/60 dy-bg-card"
@@ -54,6 +55,11 @@ export interface TrashViewTableProps {
   onPreview: (entry: TrashEntrySnapshot) => void
   allowPermanentDelete?: boolean
   restoringId?: string | null
+  /** Why the list could not be loaded. */
+  loadError?: string
+  onRetry?: () => void
+  /** Set while a search or filter narrows the list, so that no match doesn't read as an empty trash. */
+  onClearFilters?: () => void
 }
 
 function parseSafeTimestamp(val: unknown): number | null {
@@ -152,6 +158,35 @@ function RetentionBadge({ purgeAt }: { purgeAt: TrashEntrySnapshot["purgeAt"] })
   )
 }
 
+function ListState({
+  icon: Icon,
+  title,
+  message,
+  action,
+  role,
+}: {
+  icon: React.ComponentType<{ className?: string }>
+  title: string
+  message: string
+  action?: { label: string; onClick: () => void }
+  role?: "alert" | "status"
+}) {
+  return (
+    <div role={role} className="dy-flex dy-flex-col dy-items-center dy-justify-center dy-rounded-md dy-border dy-border-dashed dy-border-border/60 dy-p-12 dy-text-center">
+      <div className="dy-flex dy-h-12 dy-w-12 dy-items-center dy-justify-center dy-rounded-full dy-bg-muted/80 dy-text-muted-foreground dy-mb-4">
+        <Icon className="dy-h-6 dy-w-6" />
+      </div>
+      <h3 className="dy-text-sm dy-font-semibold dy-text-foreground">{title}</h3>
+      <p className="dy-mt-1 dy-text-xs dy-text-muted-foreground dy-max-w-sm">{message}</p>
+      {action && (
+        <Button variant="outline" size="sm" className="dy-mt-4" onClick={action.onClick}>
+          {action.label}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 /** The actions on an entry other than Restore. */
 function EntryMenu({
   entry,
@@ -219,6 +254,9 @@ export function TrashViewTable({
   onPreview,
   allowPermanentDelete = true,
   restoringId,
+  loadError,
+  onRetry,
+  onClearFilters,
 }: TrashViewTableProps) {
   const isCardLayout = useMediaQuery(CARD_LAYOUT_QUERY)
 
@@ -298,17 +336,33 @@ export function TrashViewTable({
     )
   }
 
-  if (entries.length === 0) {
+  if (loadError) {
     return (
-      <div className="dy-flex dy-flex-col dy-items-center dy-justify-center dy-rounded-md dy-border dy-border-dashed dy-border-border/60 dy-p-12 dy-text-center">
-        <div className="dy-flex dy-h-12 dy-w-12 dy-items-center dy-justify-center dy-rounded-full dy-bg-muted/80 dy-text-muted-foreground dy-mb-4">
-          <Trash2 className="dy-h-6 dy-w-6" />
-        </div>
-        <h3 className="dy-text-sm dy-font-semibold dy-text-foreground">Trash is empty</h3>
-        <p className="dy-mt-1 dy-text-xs dy-text-muted-foreground dy-max-w-sm">
-          No items have been moved to the trash yet. Soft-deleted documents will appear here.
-        </p>
-      </div>
+      <ListState
+        role="alert"
+        icon={AlertTriangle}
+        title="Couldn't load the trash"
+        message={loadError}
+        action={onRetry && { label: "Try again", onClick: onRetry }}
+      />
+    )
+  }
+
+  if (entries.length === 0) {
+    return onClearFilters ? (
+      <ListState
+        role="status"
+        icon={Search}
+        title="No matching items"
+        message="Nothing in the trash matches your search or filter."
+        action={{ label: "Clear search and filters", onClick: onClearFilters }}
+      />
+    ) : (
+      <ListState
+        icon={Trash2}
+        title="Trash is empty"
+        message="No items have been moved to the trash yet. Soft-deleted documents will appear here."
+      />
     )
   }
 
@@ -341,13 +395,13 @@ export function TrashViewTable({
                     <button
                       type="button"
                       onClick={() => onPreview(entry)}
-                      className="dy-block dy-max-w-full dy-border-0 dy-bg-transparent dy-p-0 dy-text-left dy-text-sm dy-font-medium dy-text-foreground dy-break-words hover:dy-underline"
+                      className="[@media(pointer:coarse)]:dy-min-h-9 dy-block dy-max-w-full dy-border-0 dy-bg-transparent dy-p-0 dy-text-left dy-text-sm dy-font-medium dy-text-foreground dy-break-words hover:dy-underline"
                     >
                       {displayTitle}
                     </button>
                     <p className="dy-m-0 dy-text-xs dy-text-muted-foreground dy-break-words">
                       Deleted {formatDateTime(entry.deletedAt)}
-                      {entry.deletedBy ? ` by ${entry.deletedBy}` : ""}
+                      {entry.deletedBy ? ` by ${entry.deletedByName ?? entry.deletedBy}` : ""}
                     </p>
                     <div className="dy-flex dy-flex-wrap dy-gap-1.5">
                       {isGlobal && (
@@ -428,7 +482,7 @@ export function TrashViewTable({
                     <button
                       type="button"
                       onClick={() => onPreview(entry)}
-                      className="dy-text-left dy-font-medium dy-text-foreground hover:dy-text-primary hover:dy-underline dy-truncate dy-max-w-[280px]"
+                      className="[@media(pointer:coarse)]:dy-min-h-9 dy-text-left dy-font-medium dy-text-foreground hover:dy-text-primary hover:dy-underline dy-truncate dy-max-w-[280px]"
                       title="Click to preview snapshot"
                     >
                       {displayTitle}
@@ -451,7 +505,7 @@ export function TrashViewTable({
                   </TableCell>
                 )}
                 <TableCell className="dy-text-xs dy-text-muted-foreground">
-                  {entry.deletedBy || "—"}
+                  {entry.deletedByName || entry.deletedBy || "—"}
                 </TableCell>
                 <TableCell className="dy-text-xs dy-text-muted-foreground">
                   {formatDateTime(entry.deletedAt)}

@@ -66,11 +66,34 @@ Each row has actions for the record it represents. By default they appear in thi
 - **View** — opens the record's [Detail View](/docs/editor-experience/detail-view), a read-first summary.
 - **Edit** — opens the record's edit form.
 - **Delete** — removes the record, with a confirmation step.
-- **Duplicate** — creates a copy of the record.
+- **Duplicate** — creates a copy of the record, asking first for anything the copy can't share with the original.
 
 Your project can add its own buttons between these, such as **Check In** or **Mark Paid**, and can hide or reorder the built-in ones. Those are set up per view with `actions`, `features`, and `actionOrder` — see [Actions](/docs/model-content/operational-views/actions).
 
 Every action respects access control. Delete is disabled for a record the current editor can't delete, and — on an auth collection — editors can't delete their own account. If a whole action is missing for someone, that's their [access rules](/docs/model-content/content-rules/access-control/overview) or the view's settings at work, not a bug.
+
+## Duplicating a record
+
+When a record has a title or a unique value, **Duplicate** asks for the copy's own before creating it. Each box starts with a suggestion, such as "Autumn menu (copy)" or `autumn-menu-copy`, so editors can usually press **Create copy** straight away. Records with neither are copied at once.
+
+You can change this per field with `admin.onDuplicate`:
+
+```ts
+defineTextField({ name: 'title', label: 'Title', required: true }),
+defineTextField({ name: 'slug', label: 'Web address', unique: true, admin: { onDuplicate: 'auto' } }),
+defineNumberField({ name: 'views', label: 'Views', admin: { onDuplicate: 'clear' } }),
+```
+
+Here the editor is asked for a title, the web address is written for them, and the copy starts with no view count.
+
+| Value | What happens to the field |
+| --- | --- |
+| `"ask"` | The editor types a value. This is the default for the title field and for unique fields. |
+| `"auto"` | Dyrected writes a value, skipping any that are taken. Works for text, textarea, email and URL fields; other types start empty. |
+| `"clear"` | The copy starts without a value. |
+| `"keep"` | The value is copied. This is the default for every other field. |
+
+The setting applies to top-level fields, including fields inside a `row`.
 
 ## Acting on many rows at once
 

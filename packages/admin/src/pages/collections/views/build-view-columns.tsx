@@ -132,7 +132,7 @@ function renderPrimaryCell(
       <div className="dy-flex dy-items-center dy-gap-1.5">
         <Link
           to={targetUrl}
-          className="dy-min-w-0 dy-truncate dy-font-medium dy-text-foreground hover:dy-text-primary hover:dy-underline dy-underline-offset-2 dy-transition-colors dy-duration-150"
+          className="[@media(pointer:coarse)]:dy-py-2 [@media(pointer:coarse)]:-dy-my-2 dy-min-w-0 dy-truncate dy-font-medium dy-text-foreground hover:dy-text-primary hover:dy-underline dy-underline-offset-2 dy-transition-colors dy-duration-150"
         >
           {rendered}
         </Link>
