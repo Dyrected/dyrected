@@ -140,6 +140,50 @@ describe("TrashViewTable", () => {
   })
 })
 
+describe("TrashViewTable on a phone", () => {
+  const entry: TrashEntrySnapshot = {
+    id: "trash_1",
+    collection: "articles",
+    docId: "doc_1",
+    title: "First Trashed Article",
+    snapshot: { id: "doc_1" },
+    deletedBy: "ada@example.com",
+    deletedAt: Date.now(),
+    purgeAt: Date.now() + 3 * 24 * 60 * 60 * 1000,
+  }
+
+  it("shows a card with who deleted it, the days left and a Restore button", () => {
+    const matchMedia = vi.mocked(window.matchMedia)
+    const original = matchMedia.getMockImplementation()!
+    matchMedia.mockImplementation(
+      (query) => ({ ...original(query), matches: query === "(max-width: 767px)" }),
+    )
+    const onRestore = vi.fn()
+
+    try {
+      render(
+        <TrashViewTable
+          entries={[entry]}
+          selectedIds={[]}
+          onSelectedIdsChange={vi.fn()}
+          onRestore={onRestore}
+          onKeep={vi.fn()}
+          onDeleteForever={vi.fn()}
+          onPreview={vi.fn()}
+        />
+      )
+
+      expect(screen.queryByRole("table")).toBeNull()
+      expect(screen.getByText(/by ada@example\.com/)).toBeTruthy()
+      expect(screen.getByText(/Purges in 3 days/)).toBeTruthy()
+      fireEvent.click(screen.getByRole("button", { name: "Restore" }))
+      expect(onRestore).toHaveBeenCalledWith(entry)
+    } finally {
+      matchMedia.mockImplementation(original)
+    }
+  })
+})
+
 describe("TrashPreviewSheet", () => {
   it("renders preview with formatted dates, boolean pills, and image preview without Invalid Date", () => {
     // Test with string numeric timestamps as returned by PostgreSQL

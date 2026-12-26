@@ -212,7 +212,7 @@ function MediaCover({ value, client }: { value: any; client: unknown }) {
             type="button"
             onClick={handlePrev}
             aria-label="Previous image"
-            className="dy-absolute dy-left-2 dy-top-1/2 -dy-translate-y-1/2 dy-flex dy-h-7 dy-w-7 dy-items-center dy-justify-center dy-rounded-full dy-bg-black/60 dy-text-white dy-opacity-0 dy-transition-opacity hover:dy-bg-black/80 group-hover/media:dy-opacity-100"
+            className="dy-absolute dy-left-2 dy-top-1/2 -dy-translate-y-1/2 dy-flex dy-h-7 dy-w-7 dy-items-center dy-justify-center dy-rounded-full dy-bg-black/60 dy-text-white can-hover:dy-opacity-0 dy-transition-opacity hover:dy-bg-black/80 can-hover:group-hover/media:dy-opacity-100 focus-visible:dy-opacity-100"
           >
             <ChevronLeft className="dy-h-4 dy-w-4" />
           </button>
@@ -220,7 +220,7 @@ function MediaCover({ value, client }: { value: any; client: unknown }) {
             type="button"
             onClick={handleNext}
             aria-label="Next image"
-            className="dy-absolute dy-right-2 dy-top-1/2 -dy-translate-y-1/2 dy-flex dy-h-7 dy-w-7 dy-items-center dy-justify-center dy-rounded-full dy-bg-black/60 dy-text-white dy-opacity-0 dy-transition-opacity hover:dy-bg-black/80 group-hover/media:dy-opacity-100"
+            className="dy-absolute dy-right-2 dy-top-1/2 -dy-translate-y-1/2 dy-flex dy-h-7 dy-w-7 dy-items-center dy-justify-center dy-rounded-full dy-bg-black/60 dy-text-white can-hover:dy-opacity-0 dy-transition-opacity hover:dy-bg-black/80 can-hover:group-hover/media:dy-opacity-100 focus-visible:dy-opacity-100"
           >
             <ChevronRight className="dy-h-4 dy-w-4" />
           </button>

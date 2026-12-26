@@ -32,6 +32,13 @@ import {
 import { Skeleton } from "../../components/ui/skeleton"
 import type { TrashEntrySnapshot } from "./trash-types"
 import { cn } from "../../lib/utils"
+import { useMediaQuery } from "../../hooks/use-media-query"
+
+// Below Tailwind's `md`, each entry is a card instead of a table row.
+const CARD_LAYOUT_QUERY = "(max-width: 767px)"
+
+// Restore stays in reach while the other columns scroll under it.
+const PINNED_COLUMN = "dy-sticky dy-right-0 dy-z-10 dy-border-l dy-border-border/60 dy-bg-card"
 
 export interface TrashViewTableProps {
   entries: TrashEntrySnapshot[]
@@ -106,6 +113,97 @@ function formatDateTime(timestamp: number | string | undefined | null): string {
   }
 }
 
+/** How long the entry has left before it is removed for good. */
+function RetentionBadge({ purgeAt }: { purgeAt: TrashEntrySnapshot["purgeAt"] }) {
+  if (purgeAt === null) {
+    return (
+      <Badge variant="secondary" className="dy-gap-1 dy-text-[11px] dy-font-normal">
+        <ShieldCheck className="dy-h-3 dy-w-3 text-primary" />
+        <span>Kept until emptied</span>
+      </Badge>
+    )
+  }
+
+  const countdown = formatCountdown(purgeAt)
+  if (countdown.variant === "destructive") {
+    return (
+      <Badge variant="destructive" className="dy-gap-1 dy-text-[11px]">
+        <AlertTriangle className="dy-h-3 dy-w-3" />
+        <span>{countdown.text}</span>
+      </Badge>
+    )
+  }
+
+  return (
+    <Badge
+      variant="outline"
+      className={cn(
+        "dy-gap-1 dy-text-[11px]",
+        countdown.variant === "warning"
+          ? "dy-border-amber-500/30 dy-text-amber-600 dark:dy-text-amber-400"
+          : "dy-text-muted-foreground",
+      )}
+    >
+      <Clock className="dy-h-3 dy-w-3" />
+      <span>{countdown.text}</span>
+    </Badge>
+  )
+}
+
+/** The actions on an entry other than Restore. */
+function EntryMenu({
+  entry,
+  onPreview,
+  onKeep,
+  onDeleteForever,
+  allowPermanentDelete,
+  className,
+}: Pick<TrashViewTableProps, "onPreview" | "onKeep" | "onDeleteForever" | "allowPermanentDelete"> & {
+  entry: TrashEntrySnapshot
+  className?: string
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className={cn("dy-h-7 dy-w-7 dy-p-0", className)} aria-label="More actions">
+          <MoreVertical className="dy-h-3.5 dy-w-3.5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="dy-w-48">
+        <DropdownMenuItem onClick={() => onPreview(entry)} className="dy-gap-2">
+          <Eye className="dy-h-4 dy-w-4" />
+          <span>Preview snapshot</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onKeep(entry, entry.purgeAt !== null)} className="dy-gap-2">
+          {entry.purgeAt === null ? (
+            <>
+              <PinOff className="dy-h-4 dy-w-4" />
+              <span>Resume countdown</span>
+            </>
+          ) : (
+            <>
+              <Pin className="dy-h-4 dy-w-4" />
+              <span>Keep (exempt)</span>
+            </>
+          )}
+        </DropdownMenuItem>
+        {allowPermanentDelete && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => onDeleteForever(entry)}
+              className="dy-gap-2 dy-text-destructive focus:dy-text-destructive"
+            >
+              <Trash2 className="dy-h-4 dy-w-4" />
+              <span>Delete forever</span>
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export function TrashViewTable({
   entries,
   isLoading = false,
@@ -120,6 +218,8 @@ export function TrashViewTable({
   allowPermanentDelete = true,
   restoringId,
 }: TrashViewTableProps) {
+  const isCardLayout = useMediaQuery(CARD_LAYOUT_QUERY)
+
   const collectionLabelMap = React.useMemo(() => {
     const map = new Map<string, string>()
     for (const c of collections) {
@@ -145,6 +245,20 @@ export function TrashViewTable({
     } else {
       onSelectedIdsChange([...selectedIds, id])
     }
+  }
+
+  if (isLoading && isCardLayout) {
+    return (
+      <div className="dy-space-y-3" role="status" aria-label="Loading trash">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="dy-space-y-3 dy-rounded-md dy-border dy-border-border/60 dy-bg-card dy-p-4">
+            <Skeleton className="dy-h-4 dy-w-2/3" />
+            <Skeleton className="dy-h-3 dy-w-1/2" />
+            <Skeleton className="dy-h-10 dy-w-full" />
+          </div>
+        ))}
+      </div>
+    )
   }
 
   if (isLoading) {
@@ -196,6 +310,78 @@ export function TrashViewTable({
     )
   }
 
+  if (isCardLayout) {
+    return (
+      <div className="dy-space-y-3">
+        <label className="dy-flex dy-items-center dy-gap-3 dy-px-4 dy-py-1 dy-text-xs dy-text-muted-foreground">
+          <Checkbox
+            checked={allSelected ? true : someSelected ? "indeterminate" : false}
+            onCheckedChange={handleToggleAll}
+            aria-label="Select all"
+          />
+          Select all
+        </label>
+        <ul className="dy-m-0 dy-list-none dy-space-y-3 dy-p-0">
+          {entries.map((entry) => {
+            const isRestoring = restoringId === entry.id
+            const displayTitle = entry.title || entry.docId
+
+            return (
+              <li key={entry.id} className="dy-space-y-3 dy-rounded-md dy-border dy-border-border/60 dy-bg-card dy-p-4">
+                <div className="dy-flex dy-items-start dy-gap-3">
+                  <Checkbox
+                    className="dy-mt-0.5"
+                    checked={selectedIds.includes(entry.id)}
+                    onCheckedChange={() => handleToggleRow(entry.id)}
+                    aria-label={`Select ${displayTitle}`}
+                  />
+                  <div className="dy-min-w-0 dy-flex-1 dy-space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => onPreview(entry)}
+                      className="dy-block dy-max-w-full dy-border-0 dy-bg-transparent dy-p-0 dy-text-left dy-text-sm dy-font-medium dy-text-foreground dy-break-words hover:dy-underline"
+                    >
+                      {displayTitle}
+                    </button>
+                    <p className="dy-m-0 dy-text-xs dy-text-muted-foreground dy-break-words">
+                      Deleted {formatDateTime(entry.deletedAt)}
+                      {entry.deletedBy ? ` by ${entry.deletedBy}` : ""}
+                    </p>
+                    <div className="dy-flex dy-flex-wrap dy-gap-1.5">
+                      {isGlobal && (
+                        <Badge variant="outline" className="dy-text-[11px] dy-font-normal">
+                          {collectionLabelMap.get(entry.collection) || entry.collection}
+                        </Badge>
+                      )}
+                      <RetentionBadge purgeAt={entry.purgeAt} />
+                    </div>
+                  </div>
+                  <EntryMenu
+                    entry={entry}
+                    onPreview={onPreview}
+                    onKeep={onKeep}
+                    onDeleteForever={onDeleteForever}
+                    allowPermanentDelete={allowPermanentDelete}
+                    className="dy-h-9 dy-w-9 dy-shrink-0"
+                  />
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={() => onRestore(entry)}
+                  disabled={isRestoring}
+                  className="dy-w-full dy-gap-2"
+                >
+                  <RotateCcw className={cn("dy-h-4 dy-w-4", isRestoring && "dy-animate-spin")} />
+                  <span>{isRestoring ? "Restoring…" : "Restore"}</span>
+                </Button>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    )
+  }
+
   return (
     <div className="dy-rounded-md dy-border dy-border-border/60 dy-bg-card dy-overflow-hidden">
       <Table>
@@ -213,13 +399,12 @@ export function TrashViewTable({
             <TableHead>Deleted by</TableHead>
             <TableHead>Deleted at</TableHead>
             <TableHead>Retention status</TableHead>
-            <TableHead className="dy-text-right">Actions</TableHead>
+            <TableHead className={cn("dy-text-right", PINNED_COLUMN)}>Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {entries.map((entry) => {
             const isSelected = selectedIds.includes(entry.id)
-            const countdown = formatCountdown(entry.purgeAt)
             const isRestoring = restoringId === entry.id
             const displayTitle = entry.title || entry.docId
 
@@ -271,30 +456,10 @@ export function TrashViewTable({
                 </TableCell>
                 <TableCell>
                   <div className="dy-flex dy-items-center dy-gap-1.5">
-                    {entry.purgeAt === null ? (
-                      <Badge variant="secondary" className="dy-gap-1 dy-text-[11px] dy-font-normal">
-                        <ShieldCheck className="dy-h-3 dy-w-3 text-primary" />
-                        <span>Kept until emptied</span>
-                      </Badge>
-                    ) : countdown.variant === "destructive" ? (
-                      <Badge variant="destructive" className="dy-gap-1 dy-text-[11px]">
-                        <AlertTriangle className="dy-h-3 dy-w-3" />
-                        <span>{countdown.text}</span>
-                      </Badge>
-                    ) : countdown.variant === "warning" ? (
-                      <Badge variant="outline" className="dy-gap-1 dy-text-[11px] dy-border-amber-500/30 dy-text-amber-600 dark:dy-text-amber-400">
-                        <Clock className="dy-h-3 dy-w-3" />
-                        <span>{countdown.text}</span>
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="dy-gap-1 dy-text-[11px] dy-text-muted-foreground">
-                        <Clock className="dy-h-3 dy-w-3" />
-                        <span>{countdown.text}</span>
-                      </Badge>
-                    )}
+                    <RetentionBadge purgeAt={entry.purgeAt} />
                   </div>
                 </TableCell>
-                <TableCell className="dy-text-right">
+                <TableCell className={cn("dy-text-right group-data-[state=selected]:dy-bg-muted", PINNED_COLUMN)}>
                   <div className="dy-flex dy-items-center dy-justify-end dy-gap-1">
                     <Button
                       size="sm"
@@ -308,52 +473,13 @@ export function TrashViewTable({
                       <span>{isRestoring ? "Restoring…" : "Restore"}</span>
                     </Button>
 
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="dy-h-7 dy-w-7 dy-p-0"
-                          aria-label="More actions"
-                        >
-                          <MoreVertical className="dy-h-3.5 dy-w-3.5" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="dy-w-48">
-                        <DropdownMenuItem onClick={() => onPreview(entry)} className="dy-gap-2">
-                          <Eye className="dy-h-4 dy-w-4" />
-                          <span>Preview snapshot</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => onKeep(entry, entry.purgeAt !== null)}
-                          className="dy-gap-2"
-                        >
-                          {entry.purgeAt === null ? (
-                            <>
-                              <PinOff className="dy-h-4 dy-w-4" />
-                              <span>Resume countdown</span>
-                            </>
-                          ) : (
-                            <>
-                              <Pin className="dy-h-4 dy-w-4" />
-                              <span>Keep (exempt)</span>
-                            </>
-                          )}
-                        </DropdownMenuItem>
-                        {allowPermanentDelete && (
-                          <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => onDeleteForever(entry)}
-                              className="dy-gap-2 dy-text-destructive focus:dy-text-destructive"
-                            >
-                              <Trash2 className="dy-h-4 dy-w-4" />
-                              <span>Delete forever</span>
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <EntryMenu
+                      entry={entry}
+                      onPreview={onPreview}
+                      onKeep={onKeep}
+                      onDeleteForever={onDeleteForever}
+                      allowPermanentDelete={allowPermanentDelete}
+                    />
                   </div>
                 </TableCell>
               </TableRow>

@@ -424,21 +424,21 @@ export function CsvImporter({ slug, schema, onClose }: CsvImporterProps) {
               {csvHeaders.map((header) => {
                 const mappedVal = mapping[header] ?? "__ignore__"
                 return (
-                  <div key={header} className="dy-flex dy-items-center dy-justify-between dy-p-3.5">
-                    <div className="dy-space-y-1 dy-flex-1 dy-pr-4">
-                      <p className="dy-text-sm dy-font-semibold dy-text-foreground">{header}</p>
+                  <div key={header} className="dy-flex dy-flex-col dy-gap-2 dy-p-3.5 sm:dy-flex-row sm:dy-items-center sm:dy-justify-between sm:dy-gap-4">
+                    <div className="dy-space-y-1 dy-min-w-0 sm:dy-flex-1">
+                      <p className="dy-text-sm dy-font-semibold dy-text-foreground dy-break-words">{header}</p>
                       {parsedRows[0] && (
                         <p className="dy-text-xs dy-text-muted-foreground dy-truncate">
                           Sample: {parsedRows[0][header]}
                         </p>
                       )}
                     </div>
-                    <div className="dy-w-[200px]">
+                    <div className="dy-w-full sm:dy-w-[200px] sm:dy-shrink-0">
                       <Select
                         value={mappedVal}
                         onValueChange={(val) => handleMapChange(header, val)}
                       >
-                        <SelectTrigger className="dy-w-full">
+                        <SelectTrigger className="dy-w-full" aria-label={`Field for column ${header}`}>
                           <SelectValue placeholder="Ignore field" />
                         </SelectTrigger>
                         <SelectContent>
@@ -629,7 +629,7 @@ export function CsvImporter({ slug, schema, onClose }: CsvImporterProps) {
 
           {failedRows.length > 0 && (
             <div className="dy-space-y-3">
-              <div className="dy-flex dy-items-center dy-justify-between">
+              <div className="dy-flex dy-flex-wrap dy-items-center dy-justify-between dy-gap-2">
                 <p className="dy-text-xs dy-font-bold dy-text-destructive uppercase tracking-wide">
                   Failure Logs ({failedRows.length} rows)
                 </p>

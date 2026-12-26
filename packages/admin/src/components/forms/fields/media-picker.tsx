@@ -449,7 +449,7 @@ export function MediaPicker({
                     />
                   )}
 
-                  <div className="dy-absolute dy-inset-0 dy-flex dy-items-start dy-justify-end dy-gap-1 dy-bg-black/25 dy-p-1.5 dy-opacity-100 dy-transition-all sm:dy-bg-black/40 sm:dy-opacity-0 sm:dy-group-hover:dy-opacity-100 sm:dy-backdrop-blur-[2px]">
+                  <div className="dy-absolute dy-inset-0 dy-flex dy-items-start dy-justify-end dy-gap-1 dy-bg-black/25 dy-p-1.5 dy-opacity-100 dy-transition-all sm:dy-bg-black/40 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100 sm:dy-backdrop-blur-[2px]">
                     {checkIsCropable(valId, item) && (
                       <Button
                         type="button"
@@ -474,7 +474,7 @@ export function MediaPicker({
                   </div>
 
                   {item && (
-                    <div className="dy-absolute dy-inset-x-0 dy-bottom-0 dy-p-2 dy-bg-gradient-to-t dy-from-black/60 dy-to-transparent dy-opacity-100 dy-transition-opacity sm:dy-opacity-0 sm:dy-group-hover:dy-opacity-100">
+                    <div className="dy-absolute dy-inset-x-0 dy-bottom-0 dy-p-2 dy-bg-gradient-to-t dy-from-black/60 dy-to-transparent dy-opacity-100 dy-transition-opacity can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100">
                       <p className="dy-text-[10px] dy-text-white dy-truncate dy-font-medium">{getDisplayFilename(item.filename)}</p>
                     </div>
                   )}
@@ -602,7 +602,7 @@ export function MediaPicker({
                     )}
 
                     {!disabled && (
-                      <div className="dy-pointer-events-none dy-absolute dy-inset-0 dy-flex dy-items-start dy-justify-end dy-gap-1 dy-bg-black/25 dy-p-1.5 dy-opacity-100 dy-transition-all sm:dy-bg-black/40 sm:dy-opacity-0 sm:dy-group-hover:dy-opacity-100 sm:dy-backdrop-blur-[2px]">
+                      <div className="dy-pointer-events-none dy-absolute dy-inset-0 dy-flex dy-items-start dy-justify-end dy-gap-1 dy-bg-black/25 dy-p-1.5 dy-opacity-100 dy-transition-all sm:dy-bg-black/40 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100 sm:dy-backdrop-blur-[2px]">
                         {checkIsCropable(valId, item) && (
                           <Button
                             type="button"
@@ -628,7 +628,7 @@ export function MediaPicker({
                       </div>
                     )}
 
-                    <div className="dy-absolute dy-inset-x-0 dy-bottom-0 dy-p-2 dy-bg-gradient-to-t dy-from-black/60 dy-to-transparent dy-opacity-100 dy-transition-opacity sm:dy-opacity-0 sm:dy-group-hover:dy-opacity-100">
+                    <div className="dy-absolute dy-inset-x-0 dy-bottom-0 dy-p-2 dy-bg-gradient-to-t dy-from-black/60 dy-to-transparent dy-opacity-100 dy-transition-opacity can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100">
                       <p className="dy-text-[10px] dy-text-white dy-truncate dy-font-medium">{getDisplayFilename(item?.filename) || displayValue || "Media"}</p>
                     </div>
                   </div>

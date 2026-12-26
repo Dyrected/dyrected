@@ -154,6 +154,8 @@ export function FolderTree({
           tabIndex={0}
           onClick={() => onSelectFolder(folder.id)}
           onKeyDown={(e) => {
+            // Keys pressed on the row's own buttons bubble up here and must not also select the folder.
+            if (e.target !== e.currentTarget) return;
             if (e.key === "Enter" || e.key === " ") {
               onSelectFolder(folder.id);
             }
@@ -197,12 +199,13 @@ export function FolderTree({
             <span className="dy-truncate">{folder.name}</span>
           </div>
 
-          <div className="dy-flex dy-items-center dy-opacity-0 group-hover/item:dy-opacity-100 dy-transition-opacity">
+          <div className="dy-flex dy-items-center can-hover:dy-opacity-0 can-hover:group-hover/item:dy-opacity-100 focus-within:dy-opacity-100 has-[[data-state=open]]:dy-opacity-100 dy-transition-opacity">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
                   onClick={(e) => e.stopPropagation()}
+                  aria-label={`Actions for ${folder.name}`}
                   className="dy-p-1 dy-rounded hover:dy-bg-muted dy-text-muted-foreground hover:dy-text-foreground"
                 >
                   <MoreVertical className="dy-h-3.5 dy-w-3.5" />

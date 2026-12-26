@@ -964,7 +964,7 @@ export function ImagesCell({
                           type="button"
                           title="Remove image"
                           onClick={(e) => handleRemove(id, e)}
-                          className="dy-absolute dy-top-1 dy-right-1 dy-flex dy-h-4 dy-w-4 dy-items-center dy-justify-center dy-rounded-full dy-bg-background/90 dy-text-destructive dy-opacity-0 group-hover/gitem:dy-opacity-100 dy-shadow-xs dy-transition-opacity"
+                          className="dy-absolute dy-top-1 dy-right-1 dy-flex dy-h-4 dy-w-4 dy-items-center dy-justify-center dy-rounded-full dy-bg-background/90 dy-text-destructive can-hover:dy-opacity-0 can-hover:group-hover/gitem:dy-opacity-100 focus-visible:dy-opacity-100 dy-shadow-xs dy-transition-opacity"
                         >
                           <X className="dy-h-3 dy-w-3" />
                         </button>

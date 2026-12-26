@@ -884,7 +884,7 @@ function MediaCard({ item, baseUrl, isTrash, onDelete, onMoveToFolder, onClick, 
           <Button
             size="icon"
             variant="secondary"
-            className="dy-h-7 dy-w-7 dy-rounded-md dy-bg-background/80 hover:dy-bg-background dy-backdrop-blur-sm dy-shadow-sm dy-text-foreground dy-opacity-90 sm:dy-opacity-0 sm:dy-group-hover:dy-opacity-100 dy-transition-opacity"
+            className="dy-h-7 dy-w-7 dy-rounded-md dy-bg-background/80 hover:dy-bg-background dy-backdrop-blur-sm dy-shadow-sm dy-text-foreground dy-opacity-90 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-visible:dy-opacity-100 data-[state=open]:dy-opacity-100 dy-transition-opacity"
             onClick={(e) => {
               e.stopPropagation()
               onMoveToFolder()
@@ -899,7 +899,7 @@ function MediaCard({ item, baseUrl, isTrash, onDelete, onMoveToFolder, onClick, 
             <Button
               size="icon"
               variant="secondary"
-              className="dy-h-7 dy-w-7 dy-rounded-md dy-bg-background/80 hover:dy-bg-background dy-backdrop-blur-sm dy-shadow-sm dy-text-foreground dy-opacity-90 sm:dy-opacity-0 sm:dy-group-hover:dy-opacity-100 dy-transition-opacity"
+              className="dy-h-7 dy-w-7 dy-rounded-md dy-bg-background/80 hover:dy-bg-background dy-backdrop-blur-sm dy-shadow-sm dy-text-foreground dy-opacity-90 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-visible:dy-opacity-100 data-[state=open]:dy-opacity-100 dy-transition-opacity"
             >
               <MoreVertical className="dy-h-3.5 dy-w-3.5" />
             </Button>

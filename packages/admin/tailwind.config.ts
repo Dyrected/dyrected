@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 import tailwindAnimate from "tailwindcss-animate";
 import typography from "@tailwindcss/typography";
+import plugin from "tailwindcss/plugin";
 
 const config: Config = {
   prefix: "dy-",
@@ -105,7 +106,16 @@ const config: Config = {
       },
     },
   },
-  plugins: [tailwindAnimate, typography],
+  plugins: [
+    tailwindAnimate,
+    typography,
+    // `can-hover:` applies only when the primary input is a mouse or trackpad (the same query as
+    // `useHoverCapable`). Controls that reveal on hover hide behind it, so a touch screen always
+    // shows them: `can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100`.
+    plugin(({ addVariant }) => {
+      addVariant("can-hover", "@media (hover: hover) and (pointer: fine)");
+    }),
+  ],
 };
 
 export default config;
