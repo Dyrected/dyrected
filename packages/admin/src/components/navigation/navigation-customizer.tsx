@@ -969,7 +969,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
                       )}
                     </div>
 
-                    <div className="dy-flex dy-items-center dy-gap-0.5 sm:dy-opacity-0 sm:group-hover/group:dy-opacity-100 sm:focus-within:dy-opacity-100 dy-transition-opacity">
+                    <div className="dy-flex dy-items-center dy-gap-0.5 can-hover:dy-opacity-0 can-hover:group-hover/group:dy-opacity-100 focus-within:dy-opacity-100 dy-transition-opacity">
                       {/* Move Up/Down Steppers */}
                       <Button
                         variant="ghost"
@@ -1059,7 +1059,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
 
                                 <div className="dy-flex dy-items-center dy-gap-0.5">
                                   {/* Move Item Stepper */}
-                                  <div className="dy-flex dy-items-center dy-gap-0.5 sm:dy-opacity-0 sm:group-hover/item:dy-opacity-100 sm:focus-within:dy-opacity-100 dy-transition-opacity">
+                                  <div className="dy-flex dy-items-center dy-gap-0.5 can-hover:dy-opacity-0 can-hover:group-hover/item:dy-opacity-100 focus-within:dy-opacity-100 dy-transition-opacity">
                                     <Button
                                       variant="ghost"
                                       size="icon"
@@ -1088,7 +1088,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
                                     size="icon"
                                     className={`dy-h-6 dy-w-6 ${itemPinned
                                       ? "dy-text-primary !dy-opacity-100"
-                                      : "dy-text-muted-foreground hover:dy-text-foreground sm:dy-opacity-0 sm:group-hover/item:dy-opacity-100 sm:focus-within:dy-opacity-100"
+                                      : "dy-text-muted-foreground hover:dy-text-foreground can-hover:dy-opacity-0 can-hover:group-hover/item:dy-opacity-100 focus-within:dy-opacity-100"
                                       } dy-transition-opacity`}
                                     onClick={() => togglePin(item)}
                                     title={itemPinned ? "Unpin Item" : "Pin Item"}
@@ -1102,7 +1102,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
                                     size="icon"
                                     className={`dy-h-6 dy-w-6 ${itemHidden
                                       ? "dy-text-destructive !dy-opacity-100"
-                                      : "dy-text-muted-foreground hover:dy-text-foreground sm:dy-opacity-0 sm:group-hover/item:dy-opacity-100 sm:focus-within:dy-opacity-100"
+                                      : "dy-text-muted-foreground hover:dy-text-foreground can-hover:dy-opacity-0 can-hover:group-hover/item:dy-opacity-100 focus-within:dy-opacity-100"
                                       } dy-transition-opacity`}
                                     onClick={() => toggleHide(item.id, item.slug)}
                                     title={itemHidden ? "Unhide Item" : "Hide Item"}
@@ -1115,7 +1115,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="dy-h-6 dy-w-6 dy-text-muted-foreground hover:dy-text-destructive sm:dy-opacity-0 sm:group-hover/item:dy-opacity-100 sm:focus-within:dy-opacity-100 dy-transition-opacity"
+                                      className="dy-h-6 dy-w-6 dy-text-muted-foreground hover:dy-text-destructive can-hover:dy-opacity-0 can-hover:group-hover/item:dy-opacity-100 focus-within:dy-opacity-100 dy-transition-opacity"
                                       onClick={() => deleteCustomItem(item.slug)}
                                       title="Remove from Sidebar"
                                     >
@@ -1328,7 +1328,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
                                           <Button
                                             variant="ghost"
                                             size="icon"
-                                            className="dy-h-5 dy-w-5 dy-text-muted-foreground hover:dy-text-foreground sm:dy-opacity-0 sm:group-hover/view:dy-opacity-100 sm:focus-within:dy-opacity-100 dy-transition-opacity"
+                                            className="dy-h-5 dy-w-5 dy-text-muted-foreground hover:dy-text-foreground can-hover:dy-opacity-0 can-hover:group-hover/view:dy-opacity-100 focus-within:dy-opacity-100 dy-transition-opacity"
                                             onClick={() => startEditView(item.slug, view)}
                                             title="Edit View"
                                           >
@@ -1341,7 +1341,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
                                               <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                className="dy-h-5 dy-w-5 dy-text-muted-foreground hover:dy-text-foreground sm:dy-opacity-0 sm:group-hover/view:dy-opacity-100 sm:focus-within:dy-opacity-100 dy-transition-opacity"
+                                                className="dy-h-5 dy-w-5 dy-text-muted-foreground hover:dy-text-foreground can-hover:dy-opacity-0 can-hover:group-hover/view:dy-opacity-100 focus-within:dy-opacity-100 dy-transition-opacity"
                                               >
                                                 <MoreVertical className="dy-h-3 dy-w-3" />
                                               </Button>
@@ -1383,7 +1383,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
                                             size="icon"
                                             className={`dy-h-5 dy-w-5 ${viewHidden
                                               ? "!dy-opacity-100 dy-text-destructive"
-                                              : "dy-text-muted-foreground hover:dy-text-foreground sm:dy-opacity-0 sm:group-hover/view:dy-opacity-100 sm:focus-within:dy-opacity-100"
+                                              : "dy-text-muted-foreground hover:dy-text-foreground can-hover:dy-opacity-0 can-hover:group-hover/view:dy-opacity-100 focus-within:dy-opacity-100"
                                               } dy-transition-opacity`}
                                             onClick={() => toggleHide(`${item.slug}_${view.slug}`, view.slug)}
                                             title={viewHidden ? "Unhide View" : "Hide View"}
@@ -1605,7 +1605,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
                           size="icon"
                           className={`dy-h-6 dy-w-6 ${itemPinned
                             ? "dy-text-primary !dy-opacity-100"
-                            : "dy-text-muted-foreground hover:dy-text-foreground sm:dy-opacity-0 sm:group-hover/item:dy-opacity-100"
+                            : "dy-text-muted-foreground hover:dy-text-foreground can-hover:dy-opacity-0 can-hover:group-hover/item:dy-opacity-100 focus-within:dy-opacity-100"
                             } dy-transition-opacity`}
                           onClick={() => togglePin(item)}
                           title={itemPinned ? "Unpin Item" : "Pin Item"}
@@ -1617,7 +1617,7 @@ export function NavigationCustomizer({ onClose, className }: NavigationCustomize
                           size="icon"
                           className={`dy-h-6 dy-w-6 ${itemHidden
                             ? "dy-text-destructive !dy-opacity-100"
-                            : "dy-text-muted-foreground hover:dy-text-foreground sm:dy-opacity-0 sm:group-hover/item:dy-opacity-100"
+                            : "dy-text-muted-foreground hover:dy-text-foreground can-hover:dy-opacity-0 can-hover:group-hover/item:dy-opacity-100 focus-within:dy-opacity-100"
                             } dy-transition-opacity`}
                           onClick={() => toggleHide(item.id, item.slug)}
                           title={itemHidden ? "Unhide Item" : "Hide Item"}

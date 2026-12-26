@@ -14,6 +14,7 @@ import {
   type SubmitOptions,
   type SubmitResult,
 } from "../../providers/document-context"
+import { DocumentActions, type DocumentAction } from "./document-actions"
 import { resolveFormComponent } from "./forms/resolve-form-component"
 import { collectSubmitErrors } from "./forms/submit-errors"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
@@ -23,8 +24,7 @@ import { Badge } from "../../components/ui/badge"
 import { cn, getMediaUrl, getDisplayFilename, getSiteUrl } from "../../lib/utils"
 import { getWorkflowBadgePresentation, /*WORKFLOW_BADGE_COLORS */ } from "../../lib/workflow-badge"
 import { resolvePreviewUrl } from "../../lib/preview-url"
-import { Archive, Save, Volume2, FileIcon, Mail, GripVertical, Settings2, Workflow, Info, Eye, EyeOff, Pencil, History, Loader2, AlertCircle, Trash2 } from "lucide-react"
-import type { LucideIcon } from "lucide-react"
+import { Archive, Save, Volume2, FileIcon, Mail, GripVertical, Settings2, Workflow, Eye, EyeOff, Pencil, History, Loader2, AlertCircle, Trash2 } from "lucide-react"
 import { Popover, PopoverTrigger, PopoverContent } from "../../components/ui/popover"
 import { LivePreviewPane } from "../../components/live-preview/LivePreviewPane"
 import { NestedEditorProvider, useNestedEditor } from "../../components/forms/nested-editor-context"
@@ -139,53 +139,6 @@ function SortableFieldItem({
  * an icon + label button on desktop so action meaning is visible without relying
  * on tooltips.
  */
-function HeaderAction({
-  icon: Icon,
-  label,
-  onClick,
-  active,
-  disabled,
-  busy,
-  title,
-  className,
-}: {
-  icon: LucideIcon
-  label: string
-  onClick: () => void
-  active?: boolean
-  disabled?: boolean
-  busy?: boolean
-  title?: string
-  className?: string
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title || label}
-      aria-label={title || label}
-      className={cn(
-        "dy-inline-flex dy-h-9 dy-w-9 lg:dy-w-auto dy-items-center dy-justify-center lg:dy-justify-start lg:dy-gap-2 dy-rounded-lg lg:dy-px-3 dy-transition-all",
-        active
-          ? "dy-bg-muted dy-text-primary"
-          : "dy-text-muted-foreground hover:dy-bg-muted/60 hover:dy-text-foreground",
-        disabled && "dy-opacity-50 dy-pointer-events-none",
-        className,
-      )}
-    >
-      {busy ? (
-        <span className="dy-h-4 dy-w-4 dy-animate-spin dy-rounded-full dy-border-2 dy-border-current dy-border-t-transparent" />
-      ) : (
-        <Icon className="dy-h-4 dy-w-4" />
-      )}
-      <span className="dy-hidden lg:dy-inline dy-text-xs dy-font-medium">
-        {label}
-      </span>
-    </button>
-  )
-}
-
 function DraftSaveStatusBadge({
   state,
 }: {
@@ -1120,9 +1073,96 @@ export function EditEntryPage() {
     ? (siblingEntries?.docs || [])
     : (siblingEntries?.docs?.filter((d) => String(d.id) !== id).slice(0, 4) || [])
 
+  const movesToTrash =
+    (schema?.trash as any)?.enabled !== false && schema?.trash !== false && !schema?.slug?.startsWith("__")
+  const entryName = schema?.labels?.singular || schema?.slug || "entry"
+  const documentActions: DocumentAction[] = []
+  if (showLivePreview) {
+    // Phones can't show the form and the preview side by side, so this swaps between them.
+    documentActions.push({
+      key: "preview-pane",
+      icon: mobilePreview ? Pencil : Eye,
+      label: mobilePreview ? "Edit" : "Preview",
+      title: mobilePreview ? "Back to the form" : "Show live preview",
+      active: mobilePreview,
+      placement: "menu",
+      onSelect: () => setMobilePreview((v) => !v),
+    })
+  }
+  if (isEdit && canCreate) {
+    documentActions.push({
+      key: "new",
+      icon: Plus,
+      label: "New",
+      title: "Add new entry",
+      onSelect: () => navigate(`/collections/${slug}/new`),
+    })
+  }
+  documentActions.push({
+    key: "layout",
+    icon: Settings2,
+    label: "View",
+    title: "Configure form layout",
+    active: isConfiguringView,
+    onSelect: () => setIsConfiguringView(!isConfiguringView),
+  })
+  if (workflowAvailable) {
+    documentActions.push({
+      key: "workflow",
+      icon: Workflow,
+      label: "Workflow details",
+      title: activeTab === "workflow" ? "Hide workflow details" : "Show workflow details",
+      active: activeTab === "workflow",
+      onSelect: () => setActiveTab((tab) => (tab === "workflow" ? "edit" : "workflow")),
+    })
+  }
+  if (schema?.audit && isEdit && canReadAudit) {
+    documentActions.push({
+      key: "audit",
+      icon: History,
+      label: "Audit Log",
+      title: activeTab === "audit" ? "Hide Audit Log" : "Show Audit Log",
+      active: activeTab === "audit",
+      onSelect: () => setActiveTab((tab) => (tab === "audit" ? "edit" : "audit")),
+    })
+  }
+  // Wide screens show or hide the preview beside the form; the menu's own switch covers phones.
+  if (previewUrl && activeTab === "edit") {
+    documentActions.push({
+      key: "preview",
+      icon: showPreview ? Eye : EyeOff,
+      label: "Preview",
+      title: showPreview ? "Hide preview" : "Show live preview",
+      active: showPreview,
+      placement: "header",
+      onSelect: () => setShowPreview((v) => !v),
+    })
+  }
+  if (schema?.auth && isEdit && isAdminUser && !isSelf && entry?.email) {
+    documentActions.push({
+      key: "reset-password",
+      icon: Mail,
+      label: "Reset password",
+      title: `Send password reset link to ${entry.email}`,
+      busy: sendingReset,
+      disabled: sendingReset,
+      onSelect: handleSendResetLink,
+    })
+  }
+  if (isEdit && canDelete) {
+    documentActions.push({
+      key: "delete",
+      icon: Trash2,
+      label: movesToTrash ? "Move to trash" : "Delete",
+      title: movesToTrash ? `Move this ${entryName} to trash` : `Delete this ${entryName}`,
+      destructive: true,
+      onSelect: () => setIsDeleteDialogOpen(true),
+    })
+  }
+
   return (
     <NestedEditorProvider drillInEnabled={!!showLivePreview}>
-      <div key={id || "new"} className={cn("dy-flex dy-flex-col dy--mt-6 dy--mb-6 dy--mx-4 lg:dy--mt-10 lg:dy--mb-10 lg:dy--mx-6", showLivePreview ? "dy-h-screen" : "")}>
+      <div key={id || "new"} className={cn("dy-flex dy-flex-col dy--mt-6 dy--mb-6 dy--mx-4 lg:dy--mt-10 lg:dy--mb-10 lg:dy--mx-6", showLivePreview ? "dy-h-[calc(100dvh-var(--dy-topbar-height,0px))]" : "")}>
         {/* Top action bar — title/status on the left, actions on the right.
             Replaces the former far-right vertical rail. */}
         {!hideChrome && (
@@ -1236,124 +1276,10 @@ export function EditEntryPage() {
           </div>
 
           <div className="dy-ml-auto dy-flex dy-items-center dy-gap-1">
-            {/* Mobile-only Edit/Preview switch — the two panes can't sit
-                side-by-side on a phone, so this swaps between them. */}
-            {showLivePreview && (
-              <HeaderAction
-                icon={mobilePreview ? Pencil : Eye}
-                label={mobilePreview ? "Edit" : "Preview"}
-                active={mobilePreview}
-                title={mobilePreview ? "Back to the form" : "Show live preview"}
-                onClick={() => setMobilePreview((v) => !v)}
-                className="lg:dy-hidden"
-              />
-            )}
-            {isEdit && canCreate && (
-              <HeaderAction
-                icon={Plus}
-                label="New"
-                title="Add new entry"
-                onClick={() => navigate(`/collections/${slug}/new`)}
-              />
-            )}
-            <HeaderAction
-              icon={Settings2}
-              label="View"
-              active={isConfiguringView}
-              title="Configure form layout"
-              onClick={() => setIsConfiguringView(!isConfiguringView)}
+            <DocumentActions
+              actions={documentActions}
+              info={isEdit ? { id, createdAt: entry?.createdAt, updatedAt: entry?.updatedAt } : {}}
             />
-            {workflowAvailable && (
-              <HeaderAction
-                icon={Workflow}
-                label="Workflow details"
-                active={activeTab === "workflow"}
-                title={activeTab === "workflow" ? "Hide workflow details" : "Show workflow details"}
-                onClick={() => setActiveTab((tab) => tab === "workflow" ? "edit" : "workflow")}
-              />
-            )}
-            {schema?.audit && isEdit && canReadAudit && (
-              <HeaderAction
-                icon={History}
-                label="Audit Log"
-                active={activeTab === "audit"}
-                title={activeTab === "audit" ? "Hide Audit Log" : "Show Audit Log"}
-                onClick={() => setActiveTab((tab) => tab === "audit" ? "edit" : "audit")}
-              />
-            )}
-            {/* Desktop preview show/hide. On mobile the Edit/Preview switch above
-                handles pane visibility, so this is hidden there. */}
-            {previewUrl && activeTab === "edit" && (
-              <HeaderAction
-                icon={showPreview ? Eye : EyeOff}
-                label="Preview"
-                active={showPreview}
-                title={showPreview ? "Hide preview" : "Show live preview"}
-                onClick={() => setShowPreview((v) => !v)}
-                className="dy-hidden lg:dy-flex"
-              />
-            )}
-            {schema?.auth && isEdit && isAdminUser && !isSelf && entry?.email && (
-              <HeaderAction
-                icon={Mail}
-                label="Reset password"
-                busy={sendingReset}
-                disabled={sendingReset}
-                title={`Send password reset link to ${entry.email}`}
-                onClick={handleSendResetLink}
-              />
-            )}
-            {isEdit && canDelete && (() => {
-              const isTrash = (schema?.trash as any)?.enabled !== false && schema?.trash !== false && !schema?.slug?.startsWith("__")
-              return (
-                <HeaderAction
-                  icon={Trash2}
-                  label={isTrash ? "Move to trash" : "Delete"}
-                  title={isTrash
-                    ? `Move this ${schema?.labels?.singular || schema?.slug || "entry"} to trash`
-                    : `Delete this ${schema?.labels?.singular || schema?.slug || "entry"}`}
-                  onClick={() => setIsDeleteDialogOpen(true)}
-                  className="hover:dy-text-destructive hover:dy-bg-destructive/10"
-                />
-              )
-            })()}
-            {/* Document metadata popover */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  title="Document info"
-                  aria-label="Document info"
-                  className="dy-flex dy-h-9 dy-w-9 dy-items-center dy-justify-center dy-rounded-lg dy-transition-all dy-text-muted-foreground hover:dy-bg-muted/60 hover:dy-text-foreground"
-                >
-                  <Info className="dy-h-4 dy-w-4" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent side="bottom" align="end" className="dy-w-64 dy-space-y-3">
-                <div className="dy-space-y-1">
-                  <p className="dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-wider dy-text-muted-foreground/50">Document ID</p>
-                  <code className="dy-text-xs dy-font-mono dy-text-muted-foreground/80 dy-select-all dy-break-all">
-                    {isEdit ? id : "Pending…"}
-                  </code>
-                </div>
-                {isEdit && (
-                  <>
-                    <div className="dy-space-y-1">
-                      <p className="dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-wider dy-text-muted-foreground/50">Created At</p>
-                      <p className="dy-text-xs dy-font-medium dy-text-muted-foreground/80">
-                        {entry?.createdAt ? new Date(entry.createdAt).toLocaleString() : 'N/A'}
-                      </p>
-                    </div>
-                    <div className="dy-space-y-1">
-                      <p className="dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-wider dy-text-muted-foreground/50">Last Updated</p>
-                      <p className="dy-text-xs dy-font-medium dy-text-muted-foreground/80">
-                        {entry?.updatedAt ? new Date(entry.updatedAt).toLocaleString() : 'N/A'}
-                      </p>
-                    </div>
-                  </>
-                )}
-              </PopoverContent>
-            </Popover>
 
             {(isEdit ? canUpdate : canCreate) && activeTab === "edit" && (
               /* Desktop save lives in the header. On mobile it moves to the
@@ -1758,7 +1684,7 @@ export function EditEntryPage() {
         />
       )}
       {isDeleteDialogOpen && id && (() => {
-        const isTrash = (schema?.trash as any)?.enabled !== false && schema?.trash !== false && !schema?.slug?.startsWith("__")
+        const isTrash = movesToTrash
         const retentionDays = (schema?.trash as any)?.retentionDays
         const desc = isTrash
           ? (retentionDays !== undefined && retentionDays !== null

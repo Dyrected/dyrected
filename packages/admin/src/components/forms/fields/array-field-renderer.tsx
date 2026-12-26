@@ -416,7 +416,7 @@ function SimpleArrayItem({
             type="button"
             variant="ghost"
             size="icon"
-            className="dy-h-9 dy-w-9 dy-flex-shrink-0 dy-rounded-lg dy-text-muted-foreground/50 dy-opacity-0 dy-transition-opacity group-hover:dy-opacity-100 focus:dy-opacity-100 data-[state=open]:dy-opacity-100 hover:dy-bg-muted hover:dy-text-foreground sm:dy-h-8 sm:dy-w-8"
+            className="dy-h-9 dy-w-9 dy-flex-shrink-0 dy-rounded-lg dy-text-muted-foreground/50 can-hover:dy-opacity-0 dy-transition-opacity can-hover:group-hover:dy-opacity-100 focus:dy-opacity-100 data-[state=open]:dy-opacity-100 hover:dy-bg-muted hover:dy-text-foreground sm:dy-h-8 sm:dy-w-8"
             title="Item actions"
           >
             <MoreHorizontal className="dy-w-4 dy-h-4" />

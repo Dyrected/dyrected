@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Pencil,
   Trash2,
@@ -61,6 +61,7 @@ export function MediaCard({
   onMoveToFolder,
   onClick,
 }: MediaCardProps) {
+  const navigate = useNavigate();
   const [isLoaded, setIsLoaded] = React.useState(false);
   const [hasCopied, setHasCopied] = React.useState(false);
 
@@ -176,7 +177,7 @@ export function MediaCard({
             }}
             className={cn(
               "dy-pointer-events-auto dy-p-1 dy-rounded-md dy-bg-background/80 dy-backdrop-blur-sm dy-transition-opacity",
-              isSelected ? "dy-opacity-100" : "dy-opacity-0 group-hover:dy-opacity-100"
+              isSelected ? "dy-opacity-100" : "can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100"
             )}
           >
             <Checkbox checked={isSelected} className="dy-h-4 dy-w-4" />
@@ -199,7 +200,7 @@ export function MediaCard({
               <Button
                 size="icon"
                 variant="secondary"
-                className="dy-h-6 dy-w-6 dy-rounded-md dy-bg-background/80 hover:dy-bg-background dy-backdrop-blur-sm dy-shadow-sm dy-text-foreground opacity-90 sm:dy-opacity-0 sm:group-hover:dy-opacity-100 dy-transition-opacity"
+                className="dy-h-6 dy-w-6 dy-rounded-md dy-bg-background/80 hover:dy-bg-background dy-backdrop-blur-sm dy-shadow-sm dy-text-foreground dy-opacity-90 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-visible:dy-opacity-100 data-[state=open]:dy-opacity-100 dy-transition-opacity"
               >
                 <MoreVertical className="dy-h-3.5 dy-w-3.5" />
               </Button>
@@ -219,7 +220,9 @@ export function MediaCard({
               <DropdownMenuItem
                 onClick={(e) => {
                   e.stopPropagation();
+                  // Touch screens have no hover overlay, so this is their way to the edit page.
                   if (onClick) onClick();
+                  else navigate(editPath);
                 }}
               >
                 <Pencil className="dy-h-3.5 dy-w-3.5 dy-mr-2" />
@@ -246,7 +249,7 @@ export function MediaCard({
       </div>
 
       {/* Hover Overlay Action Bar */}
-      <div className="dy-absolute dy-inset-0 dy-flex dy-items-center dy-justify-center dy-gap-2 dy-bg-black/40 dy-backdrop-blur-[2px] dy-opacity-0 group-hover:dy-opacity-100 dy-transition-all dy-duration-200">
+      <div className="dy-absolute dy-inset-0 dy-hidden can-hover:dy-flex dy-items-center dy-justify-center dy-gap-2 dy-bg-black/40 dy-backdrop-blur-[2px] can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-within:dy-opacity-100 dy-transition-all dy-duration-200">
         <Button
           size="icon"
           variant="secondary"

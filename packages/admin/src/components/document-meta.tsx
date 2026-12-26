@@ -193,6 +193,27 @@ export function pageLabel(
   return workspaceLabel;
 }
 
+function usePublishedTitle(): PublishedTitle | null {
+  return useSyncExternalStore(
+    subscribeToTitle,
+    () => publishedTitle,
+    () => null,
+  );
+}
+
+/**
+ * Label of the page on screen, the same one the browser tab shows without its suffix.
+ * `undefined` until the schemas have loaded. Must be used inside the router.
+ */
+export function usePageTitle(): string | undefined {
+  const { pathname } = useLocation();
+  const { schemas, navigation } = useDyrected();
+  const published = usePublishedTitle();
+  if (!schemas) return undefined;
+  if (published?.pathname === pathname) return published.title;
+  return pageLabel(pathname, schemas.collections ?? [], schemas.globals ?? [], navigation, schemas.admin);
+}
+
 /**
  * Keeps the browser tab in sync with the admin: sets `document.title` from the
  * current page plus the title suffix (`admin.meta.titleSuffix`, or `- <app name>`),
@@ -204,13 +225,8 @@ export function pageLabel(
  * inside `DyrectedProvider` (needs the loaded schemas).
  */
 export function DocumentMeta() {
-  const location = useLocation();
-  const { schemas, navigation, isAuthenticated, isResolvingStoredSession } = useDyrected();
-  const published = useSyncExternalStore(
-    subscribeToTitle,
-    () => publishedTitle,
-    () => null,
-  );
+  const { schemas, isAuthenticated, isResolvingStoredSession } = useDyrected();
+  const pageTitle = usePageTitle();
 
   const admin = schemas?.admin;
   const favicon = admin?.branding?.favicon;
@@ -234,16 +250,12 @@ export function DocumentMeta() {
     // Until the schemas arrive the app name is unknown, so leave the title alone
     // rather than flash a suffix that is about to change.
     if (typeof document === "undefined" || !schemas || isResolvingStoredSession) return;
-    const label = !isAuthenticated
-      ? "Sign in"
-      : published && published.pathname === location.pathname
-        ? published.title
-        : pageLabel(location.pathname, schemas.collections ?? [], schemas.globals ?? [], navigation, admin);
+    const label = isAuthenticated ? pageTitle : "Sign in";
     const next = [label, resolveTitleSuffix(admin)].filter(Boolean).join(" ");
     if (next && document.title !== next) {
       document.title = next;
     }
-  }, [location.pathname, schemas, navigation, admin, isAuthenticated, isResolvingStoredSession, published]);
+  }, [pageTitle, schemas, admin, isAuthenticated, isResolvingStoredSession]);
 
   useEffect(() => {
     if (typeof document === "undefined" || !favicon) return;

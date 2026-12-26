@@ -1575,7 +1575,7 @@ export function DyrectedAIChatPanel({
                       deleteThreadMutation.mutate(t.id);
                     }
                   }}
-                  className="dy-opacity-0 group-hover:dy-opacity-100 hover:dy-bg-destructive/10 hover:dy-text-destructive dy-p-1 dy-rounded dy-transition-all dy-shrink-0"
+                  className="can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-visible:dy-opacity-100 hover:dy-bg-destructive/10 hover:dy-text-destructive dy-p-1 dy-rounded dy-transition-all dy-shrink-0"
                 >
                   <Trash2 className="dy-w-3.5 dy-h-3.5" />
                 </button>

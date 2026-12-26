@@ -435,61 +435,62 @@ export function WorkflowTransitionSplitButton({
               primaryLabel
             )}
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="dy-h-9 dy-rounded-none dy-border-0 dy-px-2 dy-text-primary-foreground hover:dy-bg-primary/90 hover:dy-text-primary-foreground"
-                disabled={!hasMenuItems || isBusy}
-                aria-label="More workflow actions"
-              >
-                <ChevronDown className="dy-h-4 dy-w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="dy-min-w-56">
-              {onSaveDraft && !saveDraftIsPrimary && (
-                <DropdownMenuItem
-                  onClick={() => void onSaveDraft()}
+          {hasMenuItems && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  className="dy-h-9 dy-rounded-none dy-border-0 dy-border-l dy-border-solid dy-border-primary-foreground/25 dy-px-2"
                   disabled={isBusy}
-                  className="dy-flex dy-items-center dy-gap-2"
+                  aria-label="More workflow actions"
                 >
-                  {saveDraftPending ? (
-                    <Loader2 className="dy-h-3.5 dy-w-3.5 dy-animate-spin" />
-                  ) : (
-                    <Save className="dy-h-3.5 dy-w-3.5" />
-                  )}
-                  <span className="dy-flex-1">
-                    {saveDraftPending ? "Saving draft..." : "Save draft"}
-                  </span>
-                </DropdownMenuItem>
-              )}
-              {hasTransitions && (
-                <>
-                  {onSaveDraft && <DropdownMenuSeparator />}
-                  <WorkflowTransitionActionItems
-                    transitions={groupedTransitions.normal}
-                    workflowConfig={workflowConfig}
-                    onSelect={(transition) => {
-                      void requestTransition(transition)
-                    }}
+                  <ChevronDown className="dy-h-4 dy-w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="dy-min-w-56">
+                {onSaveDraft && !saveDraftIsPrimary && (
+                  <DropdownMenuItem
+                    onClick={() => void onSaveDraft()}
                     disabled={isBusy}
-                  />
-                  {groupedTransitions.unpublish.length > 0 && groupedTransitions.normal.length > 0 && (
-                    <DropdownMenuSeparator />
-                  )}
-                  <WorkflowTransitionActionItems
-                    transitions={groupedTransitions.unpublish}
-                    workflowConfig={workflowConfig}
-                    onSelect={(transition) => {
-                      void requestTransition(transition)
-                    }}
-                    disabled={isBusy}
-                  />
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                    className="dy-flex dy-items-center dy-gap-2"
+                  >
+                    {saveDraftPending ? (
+                      <Loader2 className="dy-h-3.5 dy-w-3.5 dy-animate-spin" />
+                    ) : (
+                      <Save className="dy-h-3.5 dy-w-3.5" />
+                    )}
+                    <span className="dy-flex-1">
+                      {saveDraftPending ? "Saving draft..." : "Save draft"}
+                    </span>
+                  </DropdownMenuItem>
+                )}
+                {hasTransitions && (
+                  <>
+                    {onSaveDraft && <DropdownMenuSeparator />}
+                    <WorkflowTransitionActionItems
+                      transitions={groupedTransitions.normal}
+                      workflowConfig={workflowConfig}
+                      onSelect={(transition) => {
+                        void requestTransition(transition)
+                      }}
+                      disabled={isBusy}
+                    />
+                    {groupedTransitions.unpublish.length > 0 && groupedTransitions.normal.length > 0 && (
+                      <DropdownMenuSeparator />
+                    )}
+                    <WorkflowTransitionActionItems
+                      transitions={groupedTransitions.unpublish}
+                      workflowConfig={workflowConfig}
+                      onSelect={(transition) => {
+                        void requestTransition(transition)
+                      }}
+                      disabled={isBusy}
+                    />
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
       <WorkflowCommentDialog
