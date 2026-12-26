@@ -34,7 +34,7 @@ export function TimePicker({ id, value, onChange, label, disabled }: TimePickerP
           value={value || ""}
           onChange={handleChange}
           disabled={disabled}
-          className="dy-h-11 dy-pl-9 dy-bg-background hover:dy-bg-muted/50 dy-border-border/60 dy-shadow-sm dy-transition-all hover:dy-shadow-md dy-text-sm"
+          className="dy-h-[var(--dy-control-height)] dy-pl-9 dy-bg-field-surface hover:dy-bg-muted/50 dy-border-field dy-shadow-sm dy-transition-all hover:dy-shadow-md dy-text-sm"
         />
       </div>
     </div>

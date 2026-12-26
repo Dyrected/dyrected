@@ -136,7 +136,7 @@ export function MultiSelect({
             role="combobox"
             aria-expanded={open}
             disabled={disabled || (isDynamic && isLoading)}
-            className="dy-min-h-12 dy-w-full dy-justify-between dy-rounded-lg dy-border-border/40 dy-bg-background/50 dy-px-4 dy-font-normal dy-shadow-sm dy-transition-all hover:dy-shadow-md"
+            className="dy-min-h-[var(--dy-control-height)] dy-h-auto dy-w-full dy-justify-between dy-rounded-lg dy-border-field dy-bg-field-surface dy-px-3 dy-font-normal dy-shadow-sm dy-transition-all hover:dy-shadow-md"
           >
             <div className="dy-flex dy-min-w-0 dy-flex-1 dy-flex-wrap dy-items-center dy-gap-1">
               {normalizedValue.length === 0 && (

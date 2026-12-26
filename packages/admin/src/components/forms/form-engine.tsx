@@ -885,7 +885,7 @@ function FormEngineInner({
     if (tabbed.length === 0) {
       return (
         <>
-          <div className="dy--mx-3 dy-flex dy-flex-wrap dy-gap-y-6">
+          <div className="dy--mx-3 dy-flex dy-flex-wrap dy-gap-y-5">
             {list.map(renderFieldColumn)}
           </div>
           {/* ── Change Password Section (edit mode + auth collections only) ── */}
@@ -907,7 +907,7 @@ function FormEngineInner({
     }
 
     return (
-      <div className="dy-space-y-6">
+      <div className="dy-space-y-5">
         <Tabs value={current} onValueChange={setActiveTab}>
           {/* Compact underline tab bar, pinned at the top and horizontally
               scrollable on narrow screens. Hidden (but kept mounted) while
@@ -942,7 +942,7 @@ function FormEngineInner({
           </div>
           {order.map((tab) => (
             <TabsContent key={tab} value={tab}>
-              <div className="dy--mx-3 dy-flex dy-flex-wrap dy-gap-y-6 dy-pt-2">
+              <div className="dy--mx-3 dy-flex dy-flex-wrap dy-gap-y-5 dy-pt-2">
                 {groups.get(tab)!.map(renderFieldColumn)}
               </div>
               {tab === defaultTab && passwordSection && (

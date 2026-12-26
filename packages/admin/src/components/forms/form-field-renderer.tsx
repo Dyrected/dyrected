@@ -71,12 +71,12 @@ function FormValidationFieldShell({
             ? "dy-flex dy-flex-row-reverse dy-items-start dy-justify-end dy-gap-3 dy-space-y-0"
             : hideLabel
               ? "dy-space-y-0"
-              : "dy-space-y-3"
+              : "dy-space-y-1.5"
       )}
     >
       {!hideLabel && (
-        <div className={cn(isBoolean ? "dy-space-y-1" : "dy-flex dy-items-center dy-flex-wrap dy-gap-2 dy-mb-1")}>
-          <FormLabel className="dy-text-sm dy-font-semibold dy-text-foreground/80 dy-cursor-pointer">
+        <div className={cn(isBoolean ? "dy-space-y-1" : "dy-flex dy-items-center dy-flex-wrap dy-gap-2")}>
+          <FormLabel className="dy-font-medium dy-text-foreground/80 dy-cursor-pointer">
             {resolvedSchema.label || resolvedSchema.name!.charAt(0).toUpperCase() + resolvedSchema.name!.slice(1)}
             {resolvedSchema.required && <span className="dy-text-destructive dy-ml-1">*</span>}
           </FormLabel>
@@ -108,7 +108,7 @@ function FormValidationFieldShell({
         />
       </FormControl>
       {!isBoolean && resolvedSchema.admin?.description && (
-        <p className="dy-text-[11px] dy-text-muted-foreground/70 dy-leading-relaxed dy-italic">{resolvedSchema.admin.description}</p>
+        <p className="dy-text-xs dy-text-muted-foreground dy-leading-relaxed">{resolvedSchema.admin.description}</p>
       )}
       <FormMessage className="dy-text-xs dy-font-medium" />
     </FormItem>
@@ -442,7 +442,7 @@ function FormFieldRendererInner({
 
   if ((schema.type as string) === "row") {
     return (
-      <div className="dy--mx-3 dy-flex dy-flex-wrap dy-gap-y-6 dy-items-start">
+      <div className="dy--mx-3 dy-flex dy-flex-wrap dy-gap-y-5 dy-items-start">
         {schema.fields?.map((subField, i) => (
           <div
             key={subField.name ?? i}

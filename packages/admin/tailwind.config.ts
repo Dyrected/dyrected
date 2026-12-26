@@ -29,6 +29,8 @@ const config: Config = {
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
+        field: { DEFAULT: "var(--field-border)", surface: "var(--field-bg)" },
+        page: "var(--page-tint)",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",

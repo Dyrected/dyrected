@@ -16,8 +16,7 @@ interface TextAreaFieldProps {
 import * as React from "react"
 
 export function TextAreaField({ schema, field, disabled }: TextAreaFieldProps) {
-  const label = schema.label || schema.name.charAt(0).toUpperCase() + schema.name.slice(1)
-  const placeholder = schema.admin?.placeholder || `Enter ${label.toLowerCase()}...`
+  const placeholder = schema.admin?.placeholder
 
   const maxLength = schema.maxLength ?? schema.admin?.maxLength
   const maxWords = schema.maxWords ?? schema.admin?.maxWords

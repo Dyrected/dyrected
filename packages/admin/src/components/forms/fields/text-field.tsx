@@ -21,8 +21,7 @@ interface TextFieldProps {
 }
 
 export function TextField({ schema, field, disabled }: TextFieldProps) {
-  const label = schema.label || schema.name.charAt(0).toUpperCase() + schema.name.slice(1)
-  const placeholder = schema.admin?.placeholder || `Enter ${label.toLowerCase()}...`
+  const placeholder = schema.admin?.placeholder
 
   const maxLength = getMaxLength(schema)
   const maxWords = getMaxWords(schema)
@@ -263,7 +262,7 @@ function StepperButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "dy-flex dy-h-12 dy-w-12 dy-items-center dy-justify-center dy-rounded-xl dy-border dy-border-border/50 dy-bg-background dy-text-foreground dy-shadow-sm dy-transition-all hover:dy-bg-muted",
+        "dy-flex dy-h-[var(--dy-control-height)] dy-w-[var(--dy-control-height)] dy-items-center dy-justify-center dy-rounded-xl dy-border dy-border-field dy-bg-field-surface dy-text-foreground dy-shadow-sm dy-transition-all hover:dy-bg-muted",
         "disabled:dy-cursor-not-allowed disabled:dy-opacity-50"
       )}
     >
@@ -293,7 +292,7 @@ function LinkAction({
       rel={spec.newTab ? "noreferrer" : undefined}
       aria-disabled={disabled ? true : undefined}
       className={cn(
-        "dy-inline-flex dy-h-12 dy-w-12 dy-items-center dy-justify-center dy-rounded-xl dy-border dy-border-border/50 dy-bg-background dy-text-muted-foreground dy-shadow-sm dy-transition-all hover:dy-bg-muted hover:dy-text-foreground",
+        "dy-inline-flex dy-h-[var(--dy-control-height)] dy-w-[var(--dy-control-height)] dy-items-center dy-justify-center dy-rounded-xl dy-border dy-border-field dy-bg-field-surface dy-text-muted-foreground dy-shadow-sm dy-transition-all hover:dy-bg-muted hover:dy-text-foreground",
         disabled && "dy-pointer-events-none dy-opacity-50"
       )}
       title={fieldType === "email" ? "Open email composer" : "Open link"}

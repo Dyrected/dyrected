@@ -125,7 +125,7 @@ export function DatePicker({
                 }
               }}
               className={cn(
-                "dy-w-full dy-h-11 dy-px-3.5 dy-bg-background dy-border-border/60 dy-shadow-sm dy-transition-all",
+                "dy-w-full dy-h-[var(--dy-control-height)] dy-px-3 dy-bg-field-surface dy-border-field dy-shadow-sm dy-transition-all",
                 date && "dy-pr-16",
                 !date && "dy-pr-9",
               )}
@@ -253,7 +253,7 @@ export function DateRangePicker({ id, value, onChange, label, disabled }: DateRa
                 if (!disabled) setOpen(true)
               }}
               className={cn(
-                "dy-w-full dy-h-11 dy-px-3.5 dy-bg-background dy-border-border/60 dy-shadow-sm dy-transition-all dy-cursor-pointer",
+                "dy-w-full dy-h-[var(--dy-control-height)] dy-px-3 dy-bg-field-surface dy-border-field dy-shadow-sm dy-transition-all dy-cursor-pointer",
                 range?.from && "dy-pr-16",
                 !range?.from && "dy-pr-9",
               )}

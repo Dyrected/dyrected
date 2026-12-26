@@ -174,7 +174,7 @@ export function GlobalEditorPage() {
     </DocumentContext.Provider>
   ) : undefined
 
-  if (isLoadingSchemas || !schemas) return <AdminEditorSkeleton className="dy-max-w-5xl dy-mx-auto" />
+  if (isLoadingSchemas || !schemas) return <AdminEditorSkeleton className="dy-max-w-3xl dy-mx-auto" />
   if (!schema) {
     return (
       <AdminNotFound
@@ -184,10 +184,10 @@ export function GlobalEditorPage() {
       />
     )
   }
-  if (isGlobalLoading) return <AdminEditorSkeleton className="dy-max-w-5xl dy-mx-auto" />
+  if (isGlobalLoading) return <AdminEditorSkeleton className="dy-max-w-3xl dy-mx-auto" />
 
   return (
-    <div className="dy-space-y-8 dy-max-w-5xl dy-mx-auto">
+    <div className="dy-space-y-8 dy-max-w-3xl dy-mx-auto">
       {formShell !== "none" && (
       <div className="dy-flex dy-items-center dy-justify-between dy-gap-4 dy-border-b dy-border-border/50 dy-pb-6">
         <div className="dy-flex dy-items-center dy-gap-4">

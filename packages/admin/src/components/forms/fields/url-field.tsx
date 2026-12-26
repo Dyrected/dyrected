@@ -252,7 +252,7 @@ export function UrlField({ schema, field, disabled }: UrlFieldProps) {
                   onFocus={() => setOpenPopover(true)}
                   placeholder="Type or paste a URL, or search pages..."
                   disabled={disabled}
-                  className="dy-bg-background dy-border-border/50 dy-h-11 dy-w-full"
+                  className="dy-bg-field-surface dy-border-field dy-h-[var(--dy-control-height)] dy-w-full"
                 />
               </div>
             </PopoverTrigger>
@@ -323,7 +323,7 @@ export function UrlField({ schema, field, disabled }: UrlFieldProps) {
               rel={linkSpec.newTab ? "noreferrer" : undefined}
               aria-disabled={disabled ? true : undefined}
               className={cn(
-                "dy-inline-flex dy-h-11 dy-w-11 dy-items-center dy-justify-center dy-rounded-xl dy-border dy-border-border/50 dy-bg-background dy-text-muted-foreground dy-shadow-sm dy-transition-all hover:dy-bg-muted hover:dy-text-foreground",
+                "dy-inline-flex dy-h-[var(--dy-control-height)] dy-w-[var(--dy-control-height)] dy-items-center dy-justify-center dy-rounded-xl dy-border dy-border-field dy-bg-field-surface dy-text-muted-foreground dy-shadow-sm dy-transition-all hover:dy-bg-muted hover:dy-text-foreground",
                 disabled && "dy-pointer-events-none dy-opacity-50"
               )}
               title="Open link"
@@ -350,7 +350,7 @@ export function UrlField({ schema, field, disabled }: UrlFieldProps) {
           onChange={(e) => handleLabelInputChange(e.target.value)}
           placeholder="e.g., Learn More"
           disabled={disabled}
-          className="dy-bg-background dy-border-border/50"
+          className="dy-bg-field-surface dy-border-field"
         />
       </div>
     </div>

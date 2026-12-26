@@ -1743,7 +1743,7 @@ export function AdminShell({
 
             <main
               className={cn(
-                "dy-relative dy-flex dy-min-h-0 dy-min-w-0 dy-flex-1 dy-flex-col dy-overflow-auto dy-bg-background/95",
+                "dy-relative dy-flex dy-min-h-0 dy-min-w-0 dy-flex-1 dy-flex-col dy-overflow-auto dy-bg-page",
                 // Height of the sticky phone bar, for pages that size themselves to the screen.
                 !isEmbedded && "[--dy-topbar-height:3.5rem] md:[--dy-topbar-height:0px]",
               )}
