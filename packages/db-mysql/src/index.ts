@@ -297,29 +297,6 @@ FIX INSTRUCTIONS:
               value JSON NOT NULL
             )
           `);
-          await pool.query(`
-            CREATE TABLE IF NOT EXISTS _dyrected_ai_threads (
-              id VARCHAR(191) PRIMARY KEY,
-              project_id VARCHAR(255) NOT NULL,
-              user_id VARCHAR(255) NOT NULL,
-              title TEXT,
-              created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
-              updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-              INDEX idx_ai_threads_user_project (user_id, project_id)
-            )
-          `);
-          await pool.query(`
-            CREATE TABLE IF NOT EXISTS _dyrected_ai_messages (
-              id VARCHAR(191) PRIMARY KEY,
-              thread_id VARCHAR(191) NOT NULL,
-              role VARCHAR(50) NOT NULL,
-              content LONGTEXT NOT NULL,
-              created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
-              metadata JSON,
-              INDEX idx_ai_messages_thread_id (thread_id),
-              CONSTRAINT fk_ai_messages_thread FOREIGN KEY (thread_id) REFERENCES _dyrected_ai_threads(id) ON DELETE CASCADE
-            )
-          `);
         }, 3, 1000);
       } catch (err: any) {
         this.handleConnectionError(err);
@@ -386,10 +363,6 @@ FIX INSTRUCTIONS:
   }
 
   private async ensureTable(slug: string, fields: any[] = [], indexes: any[] = []) {
-    if (slug === "_dyrected_ai_threads" || slug === "_dyrected_ai_messages") {
-      return;
-    }
-
     // If the table was already ensured in this lifecycle and no new fields are being passed, skip
     if (fields.length === 0 && this.ensuredTables.has(slug)) {
       return;

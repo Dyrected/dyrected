@@ -608,7 +608,7 @@ By the end of this page, you will know the request and response shapes for each 
 
 ## Authentication & Headers
 
-Every AI endpoint needs a signed-in user. Send the token you get from signing in to one of your auth collections. A request without one, including one that only carries an API key, gets `401`:
+Every AI endpoint is for admin users: the people who sign in to your admin panel. Send the token you get from signing in to your admin collection. A request without a token, including one that only carries an API key, gets `401`. A user from any other auth collection, such as your customers, gets `403` with `code: "ADMIN_REQUIRED"`:
 
 ```http
 Authorization: Bearer <your-auth-token>
@@ -31595,7 +31595,7 @@ For complete guidance and configuration examples, see [AI Privacy & Data Redacti
 
 Frontend apps and custom scripts can interact directly with Dyrected's AI assistant through the typed `client.ai` module on `DyrectedClient`.
 
-Threads are private to the user you sign in as.
+AI is for admin users only. Threads are private to the user you sign in as.
 
 ### 1. Creating threads and messaging
 
@@ -31607,7 +31607,8 @@ const client = new DyrectedClient({
   apiKey: process.env.DYRECTED_API_KEY,
 });
 
-// AI calls need a signed-in user. An API key on its own gets a 401.
+// AI calls need an admin user. An API key on its own gets a 401.
+// Replace "users" with your admin collection if it has another name.
 const { token } = await client.collection("users").login(
   process.env.DYRECTED_EMAIL!,
   process.env.DYRECTED_PASSWORD!,

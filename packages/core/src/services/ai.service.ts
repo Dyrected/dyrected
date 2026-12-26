@@ -376,14 +376,15 @@ export class AIAgent {
     return threads.length;
   }
 
+  /** The latest messages of a conversation, oldest first. */
   async getMessages(threadId: string): Promise<AIMessage[]> {
     const result = await this.db.find({
       collection: "_dyrected_ai_messages",
       where: { threadId },
-      sort: "createdAt",
+      sort: "-createdAt",
       limit: 100,
     });
-    return result.docs as AIMessage[];
+    return (result.docs as AIMessage[]).reverse();
   }
 
   async persistUserMessage(threadId: string, content: string): Promise<AIMessage> {

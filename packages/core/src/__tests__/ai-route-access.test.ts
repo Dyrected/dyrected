@@ -81,11 +81,19 @@ describe("who can reach the AI routes", () => {
     expect(await exists(id)).toBe(true);
   });
 
-  it("keeps threads apart for users of different collections with the same id", async () => {
+  it.each([
+    ["GET", "threads"],
+    ["GET", "threads/ada-thread"],
+    ["DELETE", "threads/ada-thread"],
+    ["POST", "chat"],
+    ["POST", "rag/reindex"],
+    ["POST", "actions/act_1/reject"],
+  ])("refuses %s /api/ai/%s to a signed-in user outside the admin collection", async (method, path) => {
     const { request } = await createApp();
     const token = await signCollectionToken({ sub: "ada", email: "x@example.com", collection: "customers" });
 
-    expect((await request("GET", "threads/ada-thread", undefined, undefined, token)).status).toBe(404);
+    const body = method === "POST" ? { content: "hi" } : undefined;
+    expect((await request(method, path, undefined, body, token)).status).toBe(403);
   });
 
   it("does not sign in a token that names no user, such as a preview token", async () => {
@@ -112,5 +120,31 @@ describe("who can reach the AI routes", () => {
     expect(await exists("ada-thread")).toBe(true);
     expect((await request("DELETE", "threads/ada-thread", "ada")).status).toBe(200);
     expect(await exists("ada-thread")).toBe(false);
+  });
+});
+
+describe("AI routes on a project that brings its own admin collection", () => {
+  it("lets its admins in and keeps the host's other users out", async () => {
+    process.env.DYRECTED_JWT_SECRET = "test-jwt-secret-for-ai-route-access";
+    const db = new InMemoryAdapter();
+    db.seed("admins", [{ id: "root", email: "root@example.com" }]);
+    db.seed("users", [{ id: "cus", email: "cus@example.com" }]);
+    const app = await createDyrectedApp(
+      defineConfig({
+        db,
+        collections: [{ slug: "users", auth: true, fields: [] }],
+        globals: [],
+        onSchemaFetch: async () => ({ collections: [{ slug: "admins", auth: true, fields: [] }], globals: [], adminAuth: { collectionSlug: "admins" } }),
+      }),
+    );
+    const list = async (sub: string, collection: string) =>
+      (
+        await app.request("http://localhost/api/ai/threads", {
+          headers: { "X-Site-Id": "site-1", Authorization: `Bearer ${await signCollectionToken({ sub, email: `${sub}@example.com`, collection })}` },
+        })
+      ).status;
+
+    expect(await list("root", "admins")).toBe(200);
+    expect(await list("cus", "users")).toBe(403);
   });
 });

@@ -85,6 +85,22 @@ function hidesSchema(user: unknown, config: DyrectedConfig): boolean {
   return !user && config.exposeSchemaPublicly !== true;
 }
 
+/** Lets through users of the admin collection only: the people who sign in to the admin panel. */
+function requireAdminUser(baseConfig: DyrectedConfig) {
+  return async (c: Context<DyrectedContext>, next: Next) => {
+    // A project loaded per request may bring its own admin collection, so decide from the same config the AI uses.
+    const request = await resolveRequestConfig(c, baseConfig);
+    if (request.errorResponse) return request.errorResponse;
+    const { config } = request;
+    const admin = resolveAdminAuthCollection(config.collections, config.adminAuth?.collectionSlug);
+    if (!admin || c.get("user")?.collection !== admin.slug) {
+      return c.json({ error: true, code: "ADMIN_REQUIRED", message: "Only admin users can use AI." }, 403);
+    }
+    await next();
+  };
+}
+
+/** A tenant's collection by slug. Every tenant has a `media` library, declared or not. */
 function findDynamicCollection(config: DyrectedConfig, slug: string): CollectionConfig | undefined {
   const declared = config.collections.find((col) => col.slug === slug);
   if (declared || slug !== "media") return declared;
@@ -1543,7 +1559,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
   // 2c. AI Routes
   const aiController = new AIController(config);
   // Signed-in only: these routes read and delete conversations, run tools and spend model credits.
-  app.use("/api/ai/*", requireAuth(config), aiRateLimit(config));
+  app.use("/api/ai/*", requireAuth(config), requireAdminUser(config), aiRateLimit(config));
 
   app.post("/api/ai/chat", (c) => aiController.chat(c));
   app.post("/api/ai/threads", (c) => aiController.createThread(c));
