@@ -1,11 +1,14 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import type { Field } from "@dyrected/core"
 import type { Field as FieldSchema } from "@dyrected/sdk"
 
 import { buildDraftLiveComparison, type CompareCard } from "../../lib/draft-live-compare"
 import { mergeWords } from "../../lib/word-diff"
+import { cn } from "../../lib/utils"
 import { useDyrected } from "../../providers/dyrected-context"
+import { PageComparison } from "../live-preview/page-comparison"
+import type { PreviewFrameOptions } from "../live-preview/use-preview-frame"
 import { AdminSectionSkeleton } from "../layout/admin-loading"
 import { Button } from "../ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet"
@@ -22,34 +25,67 @@ interface DraftLiveCompareSheetProps {
   fields: Field[]
   /** The working copy, including edits that are not saved yet. */
   draft: Record<string, unknown> | null | undefined
+  /** Present when the collection has a preview, so the two pages can be shown. */
+  preview?: PreviewFrameOptions & {
+    /** Where visitors see a published copy of the entry. */
+    liveUrlFor: (published: Record<string, unknown>) => string | null
+  }
   /** The publishing button, so the change can be acted on where it was checked. */
   actions?: React.ReactNode
 }
 
-export function DraftLiveCompareSheet({ open, onOpenChange, actions, ...content }: DraftLiveCompareSheetProps) {
+type View = "changes" | "page"
+
+export function DraftLiveCompareSheet({ open, onOpenChange, actions, preview, ...content }: DraftLiveCompareSheetProps) {
+  const [view, setView] = useState<View>("changes")
+  const showsPages = !!preview && view === "page"
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="dy-flex dy-w-full dy-flex-col dy-gap-0 dy-p-0 sm:dy-max-w-xl">
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setView("changes")
+        onOpenChange(next)
+      }}
+    >
+      <SheetContent
+        side="right"
+        className={cn("dy-flex dy-w-full dy-flex-col dy-gap-0 dy-p-0", showsPages ? "sm:dy-max-w-[100vw]" : "sm:dy-max-w-xl")}
+      >
         <SheetHeader className="dy-border-0 dy-border-b dy-border-solid dy-border-border dy-px-4 dy-py-4 dy-text-left">
           <SheetTitle className="dy-text-base dy-font-bold">Compare to live</SheetTitle>
           <SheetDescription>What visitors will see change when you publish.</SheetDescription>
+          {preview && (
+            <div role="group" aria-label="Compare by" className="dy-flex dy-gap-1 dy-pt-1">
+              {([["changes", "Changes"], ["page", "Page"]] as const).map(([name, title]) => (
+                <Button key={name} type="button" size="sm" variant={view === name ? "secondary" : "ghost"} aria-pressed={view === name} onClick={() => setView(name)}>
+                  {title}
+                </Button>
+              ))}
+            </div>
+          )}
         </SheetHeader>
-        {/* Mounted only while open, so nothing is fetched until it is asked for. */}
-        <div className="dy-min-h-0 dy-flex-1 dy-overflow-y-auto dy-p-4">
-          {open && <Changes {...content} />}
+        <div className={cn("dy-min-h-0 dy-flex-1 dy-p-4", showsPages ? "dy-overflow-hidden" : "dy-overflow-y-auto")}>
+          {/* Mounted only while open, so nothing is fetched until it is asked for. */}
+          {open && <Comparison {...content} preview={showsPages ? preview : undefined} />}
         </div>
-        {actions && <div className="dy-border-0 dy-border-t dy-border-solid dy-border-border dy-px-4 dy-py-3">{actions}</div>}
+        {actions && (
+          <div className="dy-border-0 dy-border-t dy-border-solid dy-border-border dy-px-4 dy-py-3">
+            <div className="sm:dy-ml-auto sm:dy-max-w-xs">{actions}</div>
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   )
 }
 
-function Changes({
+function Comparison({
   collection,
   documentId,
   publishedRevision,
   fields,
   draft,
+  preview,
 }: Omit<DraftLiveCompareSheetProps, "open" | "onOpenChange" | "actions">) {
   const { client } = useDyrected()
   const live = useQuery({
@@ -76,6 +112,10 @@ function Changes({
     )
   }
   if (!published) return <p className="dy-m-0 dy-text-sm">Nothing is published yet.</p>
+  if (preview) {
+    const { liveUrlFor, ...frame } = preview
+    return <PageComparison liveUrl={liveUrlFor(published)} draft={frame} />
+  }
   if (cards.length === 0) return <p className="dy-m-0 dy-text-sm">Your draft matches what visitors see.</p>
 
   return (

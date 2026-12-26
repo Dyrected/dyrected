@@ -1789,6 +1789,14 @@ export function EditEntryPage() {
           publishedRevision={workflowMeta.publishedRevision}
           fields={fieldsList}
           draft={(previewData || entry) as Record<string, unknown> | undefined}
+          preview={previewUrl ? {
+            previewUrl,
+            data: previewData || entry,
+            mode: schema?.admin?.previewMode,
+            collectionSlug: slug,
+            documentId: id,
+            liveUrlFor: (published) => resolvePreviewUrl(schema?.admin?.previewUrl, published, siteUrl),
+          } : undefined}
           actions={renderWorkflowButton(true, () => setCompareSheetOpen(false))}
         />
       )}

@@ -27,4 +27,5 @@ Lists, headers, forms and media are easier to use.
 - **Workflows** can lock a state (`locked`) and require a different person for a step (`requireAnotherUser`). `definePublishingWorkflow` takes `lockDuringReview` and `requireAnotherApprover`. All are off by default.
 - Workflow history and the audit log include the person's name, or their email, as `actorName` and `userName`.
 - A note left on the last step shows above the form, with a dot on Activity.
-- **Compare to live** works again, names the field that changed inside a section, marks removed and added words in place, shows photos, and has the publish button. It appears only when there is something to compare. It reads from the new `GET /api/collections/:slug/:id/published` route, or `client.publishedVersion()`.
+- **Compare to live** works again, names the field that changed inside a section, marks removed and added words in place, shows photos, and has the publish button. It appears only when there is something to compare. With a preview set up, a Page tab shows the published page beside the draft. It reads from the new `GET /api/collections/:slug/:id/published` route, or `client.publishedVersion()`.
+- The live preview only exchanges messages with its own frame.

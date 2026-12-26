@@ -118,6 +118,8 @@ The **Activity** panel on the edit screen shows where an entry is, the note left
 
 When a published entry has newer changes, **Compare to live** in the same panel shows what visitors will see change. It names the field that changed inside each section, marks removed and added words, shows old and new photos, and has the publish button.
 
+If the collection has a `previewUrl`, a **Page** tab also shows your published page beside the draft preview, at desktop or phone width. It needs no extra setup: the live side is the same address visitors load, and the draft side uses your existing [live preview](/docs/editor-experience/publishing/live-preview/overview). If your site keeps preview mode in a cookie of its own, check that the live side still shows published content.
+
 To build your own comparison, read what is live right now. `published` is `null` when nothing is published, and the usual read and field permissions apply:
 
 ```ts
