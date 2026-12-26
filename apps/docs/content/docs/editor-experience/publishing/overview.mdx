@@ -458,6 +458,8 @@ export async function saveWorkflowDraft(args: {
   originalDoc: BaseDocument;
   data: Record<string, unknown>;
   user?: AuthenticatedUser;
+  /** Refuses the save when the entry is in a locked state by the time it is written. */
+  enforceLock?: boolean;
   /** Runs inside the write transaction, after the draft is saved. */
   beforeCommit?: (tx: DatabaseAdapter, doc: BaseDocument) => Promise<void>;
 }): Promise<{ doc: BaseDocument; event: LifecycleEvent }>

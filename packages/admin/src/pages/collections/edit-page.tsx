@@ -666,6 +666,8 @@ export function EditEntryPage() {
   const lockedState = resolveWorkflowState(workflowConfig, workflowMeta)
   const isLocked = !!lockedState?.locked
   canUpdate = canUpdate && !isLocked
+  // A locked entry, or one this person cannot edit, has nothing to save before a workflow step.
+  const canSaveBeforeStep = !!canUpdate
 
   const deleteAccess = (schema?.access as Record<string, unknown> | undefined)?.delete
   let canDelete = true
@@ -920,14 +922,13 @@ export function EditEntryPage() {
       await draftSavePromiseRef.current
     }
 
-    // A locked entry, or one this person cannot edit, has nothing to save first. Trying would block the step.
-    if (canUpdate && formEngineRef.current?.isDirty()) {
+    if (canSaveBeforeStep && formEngineRef.current?.isDirty()) {
       const { context } = await saveCurrentDraftNow("transition")
       return context
     }
 
     return resolveTransitionContextFromDoc((entry ?? null) as Record<string, unknown> | null)
-  }, [canUpdate, entry, resolveTransitionContextFromDoc, saveCurrentDraftNow])
+  }, [canSaveBeforeStep, entry, resolveTransitionContextFromDoc, saveCurrentDraftNow])
 
   // ── Custom create/edit form ────────────────────────────────────────────────
   const { components } = useDyrected()

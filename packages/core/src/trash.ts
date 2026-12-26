@@ -5,7 +5,7 @@ import type {
   TaskConfig,
 } from "./types/index.js";
 import { runCollectionHooks } from "./utils/hooks.js";
-import { publishedFileOf } from "./workflows.js";
+import { publishedFileOf } from "./utils/publishing-data.js";
 
 export const TRASH_COLLECTION = "__trash";
 

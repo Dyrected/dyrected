@@ -2779,7 +2779,7 @@ export interface WorkflowHistoryEntry {
   revision: number;
   comment: string | null;
   actorId: string | null;
-  /** The person's name, or their email when they have no name. Absent when the account no longer exists. */
+  /** The person's name, or their email when they have no name. Absent when the account no longer exists, or when you can't see drafts. */
   actorName?: string;
   createdAt: string;
 }
@@ -2796,7 +2796,7 @@ export interface WorkflowHistoryEntry {
 | <code>revision</code> (required) |  |
 | <code>comment</code> (required) |  |
 | <code>actorId</code> (required) |  |
-| <code>actorName</code> (optional) | The person's name, or their email when they have no name. Absent when the account no longer exists. |
+| <code>actorName</code> (optional) | The person's name, or their email when they have no name. Absent when the account no longer exists, or when you can't see drafts. |
 | <code>createdAt</code> (required) |  |
 
 ---
@@ -20145,6 +20145,7 @@ To check it, sign in as a writer and submit a post. The form is now read-only. S
 What the server enforces:
 
 - Saving a locked entry, or replacing its file, answers `409`. To change it, send it back to draft first.
+- Replacing a file counts as writing the entry. It becomes a draft, and visitors keep the published file until the new one is published.
 - Publishing your own work answers `403`. Someone counts as having worked on an entry if they created it or saved a draft since it was last published, or if they ran the step that put it where it is now.
 - Server code that writes with `overrideAccess` can still change a locked entry.
 - The lock covers editing. It doesn't stop someone who is allowed to delete the entry.
@@ -20170,9 +20171,11 @@ When your states or transitions differ too — not just the role names — build
 
 Workflow-enabled editing is designed around one rule: **saving a draft and changing workflow state are different actions**.
 
-The **Activity** panel on the edit screen shows where an entry is, the note left on the last step, and who did what. It shows each person's name, or their email address if they have no name, to anyone who can open that history.
+The **Activity** panel on the edit screen shows where an entry is, the note left on the last step, and who did what. People who can see drafts also see each person's name, or their email address if they have no name. Other readers don't get names.
 
-When a published entry has newer changes, **Compare to live** in the same panel shows what visitors will see change, with the changed words highlighted.
+When a published entry has newer changes, **Compare to live** in the same panel shows what visitors will see change. It names the field that changed inside each section, marks removed and added words, shows old and new photos, and has the publish button.
+
+If the collection has a `previewUrl`, a **Page** tab also shows your published page beside the draft preview, at desktop or phone width. It needs no extra setup: the live side is the same address visitors load, and the draft side uses your existing [live preview](https://docs.dyrected.com/docs/editor-experience/publishing/live-preview/overview). If your site keeps preview mode in a cookie of its own, check that the live side still shows published content.
 
 To build your own comparison, read what is live right now. `published` is `null` when nothing is published, and the usual read and field permissions apply:
 
@@ -20511,6 +20514,8 @@ export async function saveWorkflowDraft(args: {
   originalDoc: BaseDocument;
   data: Record<string, unknown>;
   user?: AuthenticatedUser;
+  /** Refuses the save when the entry is in a locked state by the time it is written. */
+  enforceLock?: boolean;
   /** Runs inside the write transaction, after the draft is saved. */
   beforeCommit?: (tx: DatabaseAdapter, doc: BaseDocument) => Promise<void>;
 }): Promise<{ doc: BaseDocument; event: LifecycleEvent }>

@@ -3468,7 +3468,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "workflows",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export async function saveWorkflowDraft(args: {\n  config: DyrectedConfig;\n  collection: CollectionConfig;\n  id: string;\n  originalDoc: BaseDocument;\n  data: Record<string, unknown>;\n  user?: AuthenticatedUser;\n  /** Runs inside the write transaction, after the draft is saved. */\n  beforeCommit?: (tx: DatabaseAdapter, doc: BaseDocument) => Promise<void>;\n}): Promise<{ doc: BaseDocument; event: LifecycleEvent }>",
+    "signature": "export async function saveWorkflowDraft(args: {\n  config: DyrectedConfig;\n  collection: CollectionConfig;\n  id: string;\n  originalDoc: BaseDocument;\n  data: Record<string, unknown>;\n  user?: AuthenticatedUser;\n  /** Refuses the save when the entry is in a locked state by the time it is written. */\n  enforceLock?: boolean;\n  /** Runs inside the write transaction, after the draft is saved. */\n  beforeCommit?: (tx: DatabaseAdapter, doc: BaseDocument) => Promise<void>;\n}): Promise<{ doc: BaseDocument; event: LifecycleEvent }>",
     "members": []
   },
   {
@@ -5689,7 +5689,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "A single workflow history entry returned by `client.workflowHistory()`.",
-    "signature": "export interface WorkflowHistoryEntry {\n  id: string;\n  collection: string;\n  documentId: string;\n  transition: string;\n  from: string;\n  to: string;\n  revision: number;\n  comment: string | null;\n  actorId: string | null;\n  /** The person's name, or their email when they have no name. Absent when the account no longer exists. */\n  actorName?: string;\n  createdAt: string;\n}",
+    "signature": "export interface WorkflowHistoryEntry {\n  id: string;\n  collection: string;\n  documentId: string;\n  transition: string;\n  from: string;\n  to: string;\n  revision: number;\n  comment: string | null;\n  actorId: string | null;\n  /** The person's name, or their email when they have no name. Absent when the account no longer exists, or when you can't see drafts. */\n  actorName?: string;\n  createdAt: string;\n}",
     "members": [
       {
         "name": "id",
@@ -5739,7 +5739,7 @@ export const references: readonly ReferenceEntry[] = [
       {
         "name": "actorName",
         "signature": "actorName?: string",
-        "description": "The person's name, or their email when they have no name. Absent when the account no longer exists."
+        "description": "The person's name, or their email when they have no name. Absent when the account no longer exists, or when you can't see drafts."
       },
       {
         "name": "createdAt",

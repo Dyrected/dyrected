@@ -37,9 +37,7 @@ import {
   initializeWorkflowDocument,
   materializeWorkflowDocument,
   publishedStateName,
-  publishedFileOf,
   saveWorkflowDraft,
-  withoutPublishingData,
   transitionWorkflow,
   workflowLockMessage,
 } from "../workflows.js";
@@ -55,6 +53,7 @@ import { generateUniqueUploadFilename, validateUpload } from "../utils/upload-va
 import { resolveProjectId } from "../utils/tenant.js";
 import { readImageDimensions } from "../utils/image-dimensions.js";
 import { withActorNames } from "../utils/actor-names.js";
+import { publishedFileOf, withoutPublishingData } from "../utils/publishing-data.js";
 
 const MEDIA_FOLDERS = "_media_folders";
 const folderSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

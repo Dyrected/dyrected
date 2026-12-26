@@ -10,7 +10,7 @@ import { CollectionService, type RequestScope } from "../services/collection.ser
 import { ServiceError } from "../services/errors.js";
 import { toHookRequestContext } from "../utils/access-control.js";
 import { readImageDimensions } from "../utils/image-dimensions.js";
-import { publishedFileOf } from "../workflows.js";
+import { publishedFileOf } from "../utils/publishing-data.js";
 import type { ResolvedCollection } from "../types/resolved-collection.js";
 
 export class MediaController {
