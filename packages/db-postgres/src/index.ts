@@ -275,6 +275,16 @@ export class PostgresAdapter implements DatabaseAdapter {
           )
         `;
       }
+      // AI conversations are looked up by owner and by thread. Index the same expressions the queries use.
+      // Matched on the end of the name, because hosts qualify it with a schema and a project prefix.
+      if (tableNameOnly.endsWith("_dyrected_ai_threads")) {
+        const name = resolveIndexName("idx", tableNameOnly, ["owner"]);
+        await this.sql.unsafe(`CREATE INDEX IF NOT EXISTS "${name}" ON ${targetTable} ((data->>'projectId'), (data->>'userId'))`);
+      }
+      if (tableNameOnly.endsWith("_dyrected_ai_messages")) {
+        const name = resolveIndexName("idx", tableNameOnly, ["thread"]);
+        await this.sql.unsafe(`CREATE INDEX IF NOT EXISTS "${name}" ON ${targetTable} ((data->>'threadId'), created_at)`);
+      }
       knownTables.add(tableNameOnly);
     }
 

@@ -58,4 +58,18 @@ describe("images on dynamic collections and globals", () => {
 
     expect(response.status).toBe(200);
   });
+
+  it("hides drafts for a project whose schema only says `drafts: true`", async () => {
+    const db = new InMemoryAdapter();
+    db.seed("notes", [{ id: "n1", title: "SECRET DRAFT", __workflow: { state: "draft", revision: 1 } }]);
+    const notes: CollectionConfig = { slug: "notes", access: { read: true }, drafts: true, fields: [{ name: "title", type: "text" }] };
+    const app = await createDyrectedApp(
+      defineConfig({ db, collections: [], globals: [], onSchemaFetch: async () => ({ collections: [notes], globals: [] }) }),
+    );
+
+    for (const path of ["notes/n1", "notes"]) {
+      const response = await app.request(`http://localhost/api/collections/${path}`, { headers: { "X-Site-Id": "site-1" } });
+      expect(await response.text()).not.toContain("SECRET DRAFT");
+    }
+  });
 });

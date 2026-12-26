@@ -386,6 +386,16 @@ FIX INSTRUCTIONS:
 
     try {
       const tableName = this.getTableName(slug);
+      // AI conversations are looked up by owner and by thread. MySQL can only index these as columns.
+      const lookup = tableName.endsWith("_dyrected_ai_threads")
+        ? ["projectId", "userId"]
+        : tableName.endsWith("_dyrected_ai_messages")
+          ? ["threadId"]
+          : undefined;
+      if (lookup && fields.length === 0) {
+        fields = lookup.map((name) => ({ name, type: "text", promoted: true }));
+        indexes = [{ fields: lookup }];
+      }
       await this.query(`
         CREATE TABLE IF NOT EXISTS \`${tableName}\` (
           id VARCHAR(191) PRIMARY KEY,
