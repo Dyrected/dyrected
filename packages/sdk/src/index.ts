@@ -309,6 +309,8 @@ export interface TrashEntry {
   deletedAt: number;
   purgeAt: number | null;
   deletedBy?: string;
+  /** That person's name, or their email when they have none. */
+  deletedByName?: string;
   title?: string;
   snapshot: Record<string, unknown>;
   createdAt?: string;
@@ -397,7 +399,23 @@ export interface PasswordResetResult {
   resetUrl?: string;
 }
 
+/** A field the invitation screen asks for. Set by the collection's `auth.inviteFields`. */
+export interface InviteField {
+  /** Field name, and the key to send back when accepting. */
+  name: string;
+  /** Text to show beside the input. */
+  label: string;
+  /** Which input to render. */
+  type: "text" | "textarea" | "email" | "url" | "number" | "boolean" | "date" | "select" | "radio";
+  /** Accepting is refused while this is empty. */
+  required: boolean;
+  /** Choices for `select` and `radio` fields. */
+  options?: { label: string; value: unknown }[];
+}
+
 export interface TokenVerificationResult {
+  /** For an invite, the details still to be asked for when accepting. */
+  inviteFields?: InviteField[];
   valid: boolean;
   email?: string;
   collection?: string;

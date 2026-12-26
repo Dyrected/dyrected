@@ -6,6 +6,9 @@ import { Label } from "../../components/ui/label";
 import { toast } from "sonner";
 import { ArrowLeft, KeyRound, Mail, CheckCircle2, UserPlus } from "lucide-react";
 import { AuthBrandMark, AuthPoweredBy, useAuthBranding } from "../../components/auth/auth-branding";
+import { InviteFields } from "../../components/auth/invite-fields";
+import { inviteData, type InviteValues } from "../../lib/invite-data";
+import type { InviteField } from "@dyrected/sdk";
 
 type ViewMode = "signIn" | "forgotPassword" | "resetPassword" | "acceptInvite";
 
@@ -27,6 +30,8 @@ export function LoginPage({
   const [inviteToken, setInviteToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [inviteFields, setInviteFields] = useState<InviteField[]>([]);
+  const [inviteValues, setInviteValues] = useState<InviteValues>({});
   
   // Status states
   const [error, setError] = useState("");
@@ -73,6 +78,26 @@ export function LoginPage({
     const cleanUrl = window.location.origin + window.location.pathname + window.location.hash.split("?")[0];
     window.history.replaceState({}, document.title, cleanUrl);
   }, []);
+
+  // Ask the server which details this invitation still needs.
+  useEffect(() => {
+    if (!client || !inviteToken) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const result = await client.collection(collectionSlug).verifyToken(inviteToken, "invite");
+        if (cancelled) return;
+        setInviteFields(result.inviteFields ?? []);
+        if (!result.valid) setError(result.message ?? "This invitation link is no longer valid.");
+      } catch {
+        // Accepting reports what is wrong with the link, so the password form still works.
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [client, collectionSlug, inviteToken]);
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,7 +185,7 @@ export function LoginPage({
     setLoading(true);
 
     try {
-      const data = await client!.collection(collectionSlug).acceptInvite(inviteToken, newPassword);
+      const data = await client!.collection(collectionSlug).acceptInvite(inviteToken, newPassword, inviteData(inviteFields, inviteValues));
       toast.success("Account created. You're now signed in.");
       setInviteToken("");
       setInviteTokenFromUrl(false);
@@ -431,6 +456,11 @@ export function LoginPage({
                 />
               </div>
             )}
+            <InviteFields
+              fields={inviteFields}
+              values={inviteValues}
+              onChange={(name, value) => setInviteValues((current) => ({ ...current, [name]: value }))}
+            />
             <div className="dy-space-y-2">
               <Label htmlFor="invite-password">Create Password</Label>
               <Input

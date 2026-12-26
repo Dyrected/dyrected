@@ -344,6 +344,31 @@ client.setToken(token);
 
 Those extra fields can only fill in what the invite left open. Whoever sent the invite decides the account's access, so `roles`, `role`, `status` and anything already set on the pending user are ignored, as is any field the invitee has no write access to. Set those in `data` when you send the invite.
 
+### Asking for more than a password
+
+To have people fill in their own details when they accept, list the fields in `auth.inviteFields`:
+
+```ts title="dyrected.config.ts"
+export const Users = defineCollection({
+  slug: 'users',
+  auth: {
+    inviteFields: ['name', 'title'],
+  },
+  fields: [
+    defineTextField({ name: 'name', label: 'Your name', required: true }),
+    defineTextField({ name: 'title', label: 'Job title' }),
+  ],
+})
+```
+
+The admin's invitation screen now shows **Your name** and **Job title (optional)** above the password. Accepting without a name returns `400` with `code: "FIELD_REQUIRED"`.
+
+A field isn't asked for when the invite already filled it in, or when the invitee has no write access to it. You can list text, textarea, email, url, number, boolean, date, select and radio fields. A name that doesn't exist, another field type, or `role`, `roles`, `status` or `password` stops the server at startup with a message naming the collection and field.
+
+Building your own page? The [token check](#validating-tokens-on-frontend-mount) returns the same list as `inviteFields`, so you can render your inputs from it and pass the values to `acceptInvite`.
+
+The admin's **Invite** button sends people to your page when `auth.urls.invite` is set, and to the admin otherwise.
+
 An invite token lasts 48 hours by default (configurable via `auth.inviteExpiration`), and the new password needs at least 8 characters. Accepting an already-used invite returns `409`, a superseded one returns `400`, and a withdrawn one (the pending user was deleted) returns `404`.
 
 ## Where emailed links may point
@@ -388,6 +413,8 @@ Use `verifyToken`:
 
 ```ts
 const verification = await client.collection("users").verifyToken(tokenFromUrl, "invite");
+// For an invite, verification.inviteFields lists what to ask for:
+// [{ name: "name", label: "Your name", type: "text", required: true }]
 
 if (!verification.valid) {
   if (verification.expired) {

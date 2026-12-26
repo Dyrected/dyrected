@@ -76,7 +76,7 @@ describe("LoginPage invite flow", () => {
     await user.click(screen.getAllByRole("button", { name: "Accept Invitation" })[0])
 
     await waitFor(() => {
-      expect(acceptInviteMock).toHaveBeenCalledWith("invite-token-123", "StrongPass123!")
+      expect(acceptInviteMock).toHaveBeenCalledWith("invite-token-123", "StrongPass123!", {})
     })
     expect(onLogin).toHaveBeenCalledWith({ token: "session-token", user: { id: "user-1" } })
     expect(toastMock.success).toHaveBeenCalled()
@@ -186,5 +186,36 @@ describe("LoginPage white-label branding", () => {
     await renderLogin()
     await screen.findByRole("heading", { name: "Accept Invitation" })
     expect(screen.getByText("Create your password to activate your account")).toBeTruthy()
+  })
+})
+
+describe("LoginPage invite fields", () => {
+  afterEach(() => {
+    cleanup()
+    window.history.replaceState({}, "", "/")
+  })
+
+  it("asks for the collection's invite fields and sends them with the password", async () => {
+    const accept = vi.fn().mockResolvedValue({ token: "session" })
+    const collection = {
+      acceptInvite: accept,
+      verifyToken: vi.fn().mockResolvedValue({
+        valid: true,
+        inviteFields: [{ name: "name", label: "Your name", type: "text", required: true }],
+      }),
+    }
+    const client = { collection: () => collection }
+    useDyrectedMock.mockReturnValue({ client })
+    window.history.replaceState({}, "", "/?inviteToken=invite-token-123")
+    const user = userEvent.setup()
+
+    render(<LoginPage collectionSlug="users" onLogin={vi.fn()} />)
+
+    await user.type(await screen.findByLabelText("Your name"), "Ada")
+    await user.type(screen.getByLabelText("Create Password"), "long-enough-1")
+    await user.type(screen.getByLabelText("Confirm Password"), "long-enough-1")
+    await user.click(screen.getByRole("button", { name: /accept invitation/i }))
+
+    await waitFor(() => expect(accept).toHaveBeenCalledWith("invite-token-123", "long-enough-1", { name: "Ada" }))
   })
 })

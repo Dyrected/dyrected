@@ -9,6 +9,7 @@ import { ENDPOINT_DELIVERIES_COLLECTION, ENDPOINT_DELIVERIES_COLLECTION_CONFIG }
 import { TRASH_COLLECTION, TRASH_COLLECTION_CONFIG, assertValidTrashInConfig, resolveTrashConfig } from "../trash.js";
 import { LIFECYCLE_EVENTS_COLLECTION, WORKFLOW_HISTORY_COLLECTION, simplePublishingWorkflow } from "../workflows.js";
 import { getAdminAuthCollection, isUserAdmin } from "./admin-auth.js";
+import { findInviteFieldProblems } from "./invite-fields.js";
 import { withDefaultAdminAccess } from "./admin-collection-access.js";
 import { resolveAppName } from "./app-name.js";
 import { normalizeSchemaFragment } from "./block-references.js";
@@ -298,6 +299,8 @@ export function normalizeConfig(rawConfig: DyrectedConfig): DyrectedConfig {
   const needsTasks = (config.tasks?.length ?? 0) > 0;
   const needsAuthSessions = collections.some((col) => !!col.auth);
   for (const col of collections) assertValidKeyedSeed(col);
+  const inviteFieldProblems = findInviteFieldProblems(collections);
+  if (inviteFieldProblems.length) throw new Error(inviteFieldProblems.join("\n"));
   const needsSeedLedger = collections.some((col) => col.initialDataKey);
   const needsTrash =
     schemaAwareConfig.trash?.enabled === true ||

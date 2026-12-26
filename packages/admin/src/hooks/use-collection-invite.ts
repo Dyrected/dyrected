@@ -16,7 +16,7 @@ interface UseCollectionInviteOptions {
 }
 
 export function useCollectionInvite({ collectionSlug, inviteRoleField }: UseCollectionInviteOptions) {
-  const { client } = useDyrected()
+  const { client, schemas } = useDyrected()
 
   return useMutation({
     mutationFn: async ({
@@ -27,7 +27,9 @@ export function useCollectionInvite({ collectionSlug, inviteRoleField }: UseColl
       role?: string
     }): Promise<InviteResult> => {
       if (!client) throw new Error("Client not initialized")
-      const inviteBaseUrl = getAdminActionUrl()
+      // A collection with its own invitation page keeps it: naming the admin here would override `auth.urls.invite`.
+      const collection = schemas?.collections?.find((candidate) => candidate.slug === collectionSlug)
+      const inviteBaseUrl = (collection as { hasInviteUrl?: boolean } | undefined)?.hasInviteUrl ? undefined : getAdminActionUrl()
 
       const authCollectionClient = client.collection(collectionSlug) as {
         invite: (
