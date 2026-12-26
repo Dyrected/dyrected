@@ -54,6 +54,8 @@ npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p custom-admin
 
 `init` never clobbers your work silently — when a `dyrected.config.ts` or `.env` already exists, it asks before touching it unless you pass `--overwrite` (or `--yes`). It also creates AI-assistant pointers (`AGENTS.md`, `CLAUDE.md`, and Cursor/Copilot rule files) if they're missing, so your coding agent picks up Dyrected context automatically.
 
+When it finishes, `init` offers to install the [Dyrected skill](/docs/guides/ai-and-coding-agents/add-dyrected-skill-to-your-agent) if it isn't installed yet. With `--yes`, or without a terminal, it prints the install command and downloads nothing.
+
 ## `generate:types`
 
 Generate a TypeScript types file from your schema. With no flags it reads `./dyrected.config.ts` and writes the types into your app's source directory (`src/dyrected-types.ts`, or `app/dyrected-types.ts` in Nuxt) so your TypeScript program picks up the generated schema. Point it at a different config, a running site, or a different output path with the flags below.
@@ -86,7 +88,7 @@ Existing scripts keep working, with two differences from the old command: it upl
 
 ## `generate:ai-rules`
 
-Write the canonical Dyrected instructions for AI coding tools to `.dyrected/ai-rules.md`. `init` already creates this file, so reach for this command when you want to refresh it after upgrading Dyrected.
+Write Dyrected's rules for AI coding tools to `.dyrected/ai-rules.md`. `init` already creates this file and `upgrade` refreshes it, so you only need this command to restore it or write it somewhere else. It replaces the file, so keep your own notes in `AGENTS.md`.
 
 ```bash
 npx dyrected generate:ai-rules

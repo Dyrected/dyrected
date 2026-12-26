@@ -5194,13 +5194,6 @@
     "validation": "Output, prose, or non-executable illustration"
   },
   {
-    "id": "/guides/ai-and-coding-agents/add-dyrected-skill-to-your-agent#example-3",
-    "page": "/guides/ai-and-coding-agents/add-dyrected-skill-to-your-agent",
-    "language": "text",
-    "classification": "illustrative",
-    "validation": "Output, prose, or non-executable illustration"
-  },
-  {
     "id": "/guides/nextjs/adding-a-visual-editor-in-nextjs#example-1",
     "page": "/guides/nextjs/adding-a-visual-editor-in-nextjs",
     "language": "ts",

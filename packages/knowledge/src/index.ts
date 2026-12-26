@@ -4,7 +4,7 @@ import { findRecipesByIntent as searchRecipes } from "./search.js";
 
 export { recipes } from "./generated/recipes.js";
 export { endpoints, references } from "./generated/references.js";
-export { AI_RULES, SKILL, buildAiRules } from "./generated/ai.js";
+export { AI_RULES, SKILL, SKILL_FILES, buildAiRules } from "./generated/ai.js";
 export {
   CMS_PROMPT_CLOUD_CREDENTIAL_REQUEST,
   GENERATE_CMS_PROMPT,

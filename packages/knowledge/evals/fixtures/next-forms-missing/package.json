@@ -1,0 +1,28 @@
+{
+  "name": "kettle-and-crumb",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "dyrected:generate-types": "dyrected generate:types"
+  },
+  "dependencies": {
+    "@dyrected/core": "^2.36.1",
+    "@dyrected/db-sqlite": "^2.36.1",
+    "@dyrected/next": "^2.36.1",
+    "@dyrected/sdk": "^2.36.1",
+    "@dyrected/storage-local": "^2.36.1",
+    "next": "^15.5.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "@dyrected/plugin-form-builder": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "dyrected": "^2.36.1",
+    "typescript": "^5.6.0"
+  }
+}

@@ -1,0 +1,45 @@
+# Dyrected Cloud
+
+## Deploying
+
+Shipping the website does not ship the content model. `dyrected deploy` does. New fields that are missing from the admin after a release usually mean it didn't run.
+
+Before deploying:
+
+1. **Name the target.** Read `DYRECTED_PROJECT_ID` and the URL, and tell the person which project you are about to change.
+2. **Check without uploading:** `npx dyrected bundle --check`.
+3. **Back up.** Deploying changes the model and functions, not documents, and a rollback does not undo document changes. There is no CLI export yet: export each collection as CSV from its list page in the admin, and copy the values of globals.
+4. **Ask.** Wait for a yes.
+
+Then `npx dyrected deploy`, check the output says it deployed, and verify one edit on the real site.
+
+If `package.json` has `"build": "dyrected deploy --cmd \"…\""`, any build with a secret key in the environment deploys. That includes a build on your machine with the key in `.env`.
+
+For CI, set `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` as secrets and run `npx dyrected deploy` after tests. Run `npx dyrected generate:types` after model changes, because deploy doesn't.
+
+Rollback is in the dashboard under **Deployments**.
+
+## Secrets
+
+Secrets in your `.env` are not uploaded. Set each one your functions read:
+
+```bash
+npx dyrected secrets set RESEND_API_KEY --stdin < key.txt
+npx dyrected secrets list
+```
+
+Don't ask the person to paste a value into chat. Read it in code as `process.env.RESEND_API_KEY`, written out in full.
+
+## What runs on Cloud
+
+Functions run in an isolated JavaScript runtime, not Node. `fs`, `net`, `child_process`, native add-ons and `eval` are refused. Use `fetch` for other services. Your `db`, `storage`, `email`, `image`, `logger` and `cache` settings are replaced by Cloud's.
+
+Code that works locally can still fail on Cloud. Starting limits per call:
+
+| Function | CPU | Total time | Memory |
+| --- | --- | --- | --- |
+| Hooks and access rules | 100 ms | 2 s | 32 MB |
+| Actions and webhooks | 250 ms | 10 s | 64 MB |
+| Tasks | 2 s | 30 s | 64 MB |
+
+The plan raises CPU and memory and caps total time (5 s on Maker). Function logs are in the dashboard under **Functions**.

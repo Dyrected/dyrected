@@ -1,0 +1,19 @@
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,sans-serif;color:#1f241f;background:#f7f6f1}
+a{color:inherit}img{max-width:100%;height:auto}header,footer,section{max-width:1040px;margin:0 auto;padding:32px 24px}
+header{display:flex;justify-content:space-between;align-items:center}.logo{font-size:24px}.logo span{color:#4f7a52}
+nav{display:flex;gap:24px;align-items:center}.menu{position:relative}.menu button{font:inherit;background:none;border:0;padding:0;cursor:pointer}
+.menu ul{position:absolute;display:none;left:0;top:100%;margin:0;padding:8px 0;list-style:none;background:#fff;border-radius:8px;min-width:200px;box-shadow:0 8px 24px #0002}
+.menu:hover ul,.menu:focus-within ul{display:block}.menu li a{display:block;padding:6px 16px;text-decoration:none}
+.hero{text-align:center;padding-top:72px}.hero h1{font-size:60px;line-height:1.05;margin:8px 0 16px}.hero em{font-style:normal;color:#4f7a52}
+.eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:13px}
+.button{display:inline-block;padding:12px 22px;border-radius:8px;background:#2f4a33;color:#fff;text-decoration:none;margin-right:16px}.button.small{padding:8px 14px;margin:0}
+.logos{display:flex;justify-content:center;gap:48px;opacity:.6;border-block:1px solid #0001}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}.split.reverse>div{order:2}.split img{border-radius:12px}
+.gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}figure{margin:0}figure img{border-radius:8px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;align-items:start}.grid.two{grid-template-columns:1fr 1fr}
+.card{background:#fff;border-radius:12px;padding:24px}.card.featured{background:#2f4a33;color:#fff}.card.featured .button{background:#fff;color:#2f4a33}
+.price{font-size:32px;margin:0}.price small{font-size:14px;opacity:.7}
+blockquote{margin:0;background:#fff;border-radius:12px;padding:24px;font-size:20px}cite{display:block;font-size:14px;font-style:normal;opacity:.7;margin-top:12px}
+details{border-bottom:1px solid #0002;padding:12px 0}.cta{text-align:center;padding-block:72px}
+footer{display:grid;grid-template-columns:2fr 1fr 1fr;border-top:1px solid #0002}footer a{display:block}
+@media(max-width:760px){.split,.grid,.grid.two,footer{grid-template-columns:1fr}.split.reverse>div{order:0}.gallery{grid-template-columns:1fr 1fr}.hero h1{font-size:40px}header{flex-direction:column;gap:12px}}

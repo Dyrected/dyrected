@@ -19,7 +19,8 @@
     "./examples-inventory.json": "./generated/examples-inventory.json",
     "./llms-index.json": "./generated/llms-index.json",
     "./ai-rules.md": "./generated/ai-rules.md",
-    "./SKILL.md": "./generated/SKILL.md"
+    "./SKILL.md": "./generated/SKILL.md",
+    "./references/*": "./generated/references/*"
   },
   "files": [
     "dist",

@@ -10,11 +10,13 @@ import {
   GENERATE_CMS_PROMPT_SELF_HOSTED,
   GENERATE_SITE_PROMPT,
   SKILL,
+  SKILL_FILES,
   endpoints,
   recipes,
   references,
 } from "./index.js";
 
+const skillText = Object.values(SKILL_FILES).join("\n");
 const packageRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -87,31 +89,51 @@ describe("generated knowledge contracts", () => {
     }
   });
 
-  it("puts every recipe and supported field type into AI rules", () => {
-    for (const recipe of recipes) expect(AI_RULES).toContain(recipe.title);
-    for (const fieldType of ["text", "relationship", "blocks", "join"])
-      expect(AI_RULES).toContain(`\`${fieldType}\``);
-  });
-
-  it("preserves authored operational guidance in hybrid AI surfaces", () => {
-    for (const content of [AI_RULES, SKILL]) {
-      expect(content).toContain("@dyrected/core");
-      expect(content).toContain("dyrected.config.ts");
-      expect(content).toContain("installed");
-      expect(content).toContain("GENERATED:FIELD_TYPES:START");
-      expect(content).toContain("GENERATED:RECIPES:START");
-      expect(content).toContain("Rename a field safely");
-      expect(content).toContain('label: "Full name"');
-      expect(content).toContain("server");
+  it("keeps the project AI rules short and pointing at the detail", () => {
+    expect(AI_RULES.trimEnd().split("\n").length).toBeLessThanOrEqual(90);
+    for (const text of [
+      "@dyrected/core",
+      "npx skills add dyrected/agent-skills@dyrected",
+      "https://docs.dyrected.com/llms.txt",
+      "npx dyrected doctor",
+      "npx dyrected generate:types",
+      'label: "Full name", renameTo: "name"',
+      "`access`",
+    ]) {
+      expect(AI_RULES).toContain(text);
     }
-    expect(SKILL).toContain("npx dyrected init");
-    expect(SKILL).toContain("Troubleshooting");
-    expect(SKILL).toContain("Relationships and depth");
-    expect(SKILL).toContain("Auth and access");
-    expect(SKILL).toContain("allowedMimeTypes");
   });
 
-  it("compiles one integration contract into every existing-project AI surface", () => {
+  it("gives every recipe and supported field type to the skill", () => {
+    for (const recipe of recipes) expect(skillText).toContain(recipe.title);
+    for (const fieldType of ["text", "relationship", "blocks", "join"])
+      expect(skillText).toContain(`\`${fieldType}\``);
+  });
+
+  it("preserves authored operational guidance in the skill", () => {
+    for (const text of [
+      "@dyrected/core",
+      "dyrected.config.ts",
+      "installed",
+      "GENERATED:FIELD_TYPES:START",
+      "npx dyrected init",
+      "# Troubleshooting",
+      "Relationships and depth",
+      "renameTo",
+      "allowedMimeTypes",
+    ]) {
+      expect(skillText).toContain(text);
+    }
+  });
+
+  it("keeps the skill entry file short and every reference it names present", () => {
+    expect(SKILL.trimEnd().split("\n").length).toBeLessThanOrEqual(150);
+    const named = [...SKILL.matchAll(/`(references\/[^`]+\.md)`/g)].map((match) => match[1]);
+    expect(named.length).toBeGreaterThan(0);
+    for (const name of named) expect(Object.keys(SKILL_FILES)).toContain(name);
+  });
+
+  it("compiles one integration contract into the CMS prompt and the skill", () => {
     const contract = fs
       .readFileSync(
         path.join(packageRoot, "src/shared-rules/integration-contract.md"),
@@ -119,7 +141,7 @@ describe("generated knowledge contracts", () => {
       )
       .trim();
 
-    for (const content of [GENERATE_CMS_PROMPT, AI_RULES, SKILL]) {
+    for (const content of [GENERATE_CMS_PROMPT, skillText]) {
       expect(content).toContain(contract);
       expect(content).toContain("define[FieldName]Field");
       expect(content).toContain("admin.icon");
@@ -344,7 +366,7 @@ describe("generated knowledge contracts", () => {
       ).toBe(true);
     }
 
-    for (const content of [contract, GENERATE_CMS_PROMPT, AI_RULES, SKILL]) {
+    for (const content of [contract, GENERATE_CMS_PROMPT, AI_RULES, skillText]) {
       expect(content).not.toContain("/docs/admin/overview");
       expect(content).not.toContain("/docs/concepts/schema");
     }

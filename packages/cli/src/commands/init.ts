@@ -25,6 +25,7 @@ import {
   writeReactFiles,
   writeVueFiles,
 } from "../utils/writers.js";
+import { offerSkillInstall } from "../utils/skill-install.js";
 
 function buildAddCommand(
   packageManager: string,
@@ -736,15 +737,7 @@ After running init:
           );
         }
 
-        console.log(chalk.bold.magenta("🤖 Using Claude Code or Cursor?"));
-        console.log(
-          chalk.dim(
-            "  Install the Dyrected skill to give your AI agent full context:",
-          ),
-        );
-        console.log(
-          chalk.cyan("  npx skills add dyrected/agent-skills@dyrected\n"),
-        );
+        await offerSkillInstall({ cwd, autoAccept });
       },
     );
 }

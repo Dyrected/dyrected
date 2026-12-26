@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: rich-design
+expected_outcome: |
+  A realistic multi-section site becomes editable with blocks and stays looking the same.
+context:
+  scaffold_script: place-files.sh

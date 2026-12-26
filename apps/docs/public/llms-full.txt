@@ -25627,120 +25627,59 @@ export const components = defineAdminComponents({
 
 Canonical URL: https://docs.dyrected.com/docs/guides/ai-and-coding-agents/add-dyrected-skill-to-your-agent
 
-Use this page when you are working in a local coding-agent environment that supports installable skills and you want Dyrected knowledge available on demand during the session. This is the better fit for tools such as Cursor, Claude Code, Kiro, OpenCode, Windsurf, or similar agent runtimes that can read the repo directly and execute local setup work. By the end, you should know when the skill helps, how to install it, how to invoke it, and when the prompt workflow is still the better fit.
+The Dyrected skill teaches your coding agent how to do Dyrected work: making a site editable, adding pages and forms, renaming fields safely, and deploying. Install it once, then ask for what you want in plain words.
 
-The skill is optional. It does not replace Dyrected itself, and it does not replace the staged prompt for AI app builders that do not support installable skills.
-
-## What the skill does
-
-The Dyrected skill gives a supported agent runtime a Dyrected-specific instruction layer for common CMS work, including:
-
-- installation decisions
-- content modeling
-- field choices
-- hooks and access control
-- uploads, relationships, and workflows
-
-It is useful when you want the agent to load Dyrected context actively at the start of a task instead of relying only on whatever it infers from the repo.
-
-## When to use it
-
-Use the skill when:
-
-- you are working in a local coding-agent workflow
-- the runtime supports the `skills` command
-- you expect to do repeated Dyrected work in the same session
-
-## When not to use it
-
-Do not treat the skill as the default path for every AI tool.
-
-If you are working in an AI app builder such as Lovable, Bolt, or v0, the safer default is still [Using the Dyrected prompt](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt). Those tools usually need a guided prompt and approval flow more than an installable local skill.
+Use it with a coding agent that reads your repository and supports installable skills, such as Claude Code or Cursor. If you are working in an AI app builder such as Lovable, Bolt or v0, use [the Dyrected prompt](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt) instead.
 
 ## Install the skill
 
-Run:
+`npx dyrected init` offers to install it for you. If you skipped that, or your project is already set up, run this from the project folder:
 
 ```bash
 npx skills add dyrected/agent-skills@dyrected
 ```
 
-This is the command currently documented in Dyrected's getting-started material and echoed by the CLI after `npx dyrected init`.
+The installer asks which agents to install it for. When you run `init` with `--yes`, or without a terminal, it prints this command and installs nothing.
 
-## Invoke the skill
+## Ask for what you want
 
-Once it is installed, start Dyrected tasks with:
-
-```text
-/dyrected
-```
-
-Then describe the task in plain language.
-
-For example:
+Describe the change the way you would describe it to a colleague. The agent should pick up the skill on its own. In Claude Code you can also call it by name:
 
 ```text
-/dyrected add an editable team members section without changing the current layout
+/dyrected make the team section on the About page editable, and keep the layout as it is
 ```
 
-That pattern is useful because the skill can translate the request into Dyrected concepts such as collections, globals, blocks, access rules, and safe schema changes.
+For bigger jobs, expect the agent to show you a short content plan first: which page and section becomes which field. Read it and answer before it builds. It should also ask before it removes a stored field, deploys, or sends a real email.
 
-## Choose the right setup path
+## Check the result
 
-Use the setup path that matches how you are working:
+Before you accept the work, check that:
 
-- Use the prompt when an AI app builder is driving the integration and you need a staged approval flow.
-- Use the skill when you are in a supported local coding-agent session and want Dyrected context loaded on demand.
-- Use both when the repo also contains `.dyrected/ai-rules.md` and you want both repo-local guidance and explicit session-level Dyrected context.
+1. You can change the text in the admin and see it on the real page.
+2. The page still looks as it did.
+3. The agent told you what it did not check, and what you need to do next, such as setting a secret.
 
-## Skill vs. AI rules file
+The skill lowers the chance of mistakes. It does not replace your own look at the result.
 
-The skill and `.dyrected/ai-rules.md` solve related problems, but they are not the same thing.
+## What is in the skill
 
-### `.dyrected/ai-rules.md`
+The skill is a short `SKILL.md` and a folder of references the agent opens when it needs them: existing sites, content modelling, frontend wiring, plugins, access rules, Cloud, self-hosting, troubleshooting and ready-made recipes.
 
-This file is generated automatically by `npx dyrected init` when it does not already exist. It lives in the repo and teaches workspace-aware agents the main Dyrected rules.
+Its `VERSION` file names the `@dyrected/core` version it was written for. If your project uses a different one, the agent is told to trust the types installed in your project. To get the newest skill, run the install command again.
 
-Use it when:
+## Skill or project rules?
 
-- the project already contains Dyrected
-- you want repo-local guidance committed with the codebase
-- your agent reads project instruction files automatically
+You can use both, and they do different jobs.
 
-### The Dyrected skill
+| | `.dyrected/ai-rules.md` | The Dyrected skill |
+| --- | --- | --- |
+| What it is | A short list of rules that must not be broken, plus the main commands | Step-by-step guidance for each kind of task |
+| Where it comes from | Written by `npx dyrected init` | Installed with `npx skills add` |
+| When it is read | By agents that follow your project's instruction files | When a task needs it |
 
-This is session-driven. You install it into a supported runtime and invoke it when you need Dyrected help.
+Commit `.dyrected/ai-rules.md` so everyone working on the project, person or agent, starts from the same rules.
 
-Use it when:
-
-- you want Dyrected knowledge available before the repo is fully set up
-- you are entering a fresh session and want to force the right context
-- you want an explicit Dyrected command surface instead of passive repo instructions
-
-The recommended setup for supported local agent workflows is to keep both: commit `.dyrected/ai-rules.md`, and use the skill when you want stronger on-demand guidance.
-
-## Recommended path
-
-For local coding-agent workflows:
-
-1. Run `npx dyrected init` when you are adding Dyrected to the repo. If an
-   agent or script runs setup for you, have it pass the non-interactive options
-   from `npx dyrected init --help` instead of skipping the CLI because the
-   default command can prompt.
-2. Commit `.dyrected/ai-rules.md` and the generated agent pointer files.
-3. Install the Dyrected skill in supported runtimes.
-4. Start Dyrected-heavy tasks with `/dyrected`.
-
-For AI app builders, skip the skill and use the prompt page instead.
-
-## Success check
-
-You are done here when:
-
-- the runtime supports installable skills
-- `npx skills add dyrected/agent-skills@dyrected` has succeeded
-- you can begin a task with `/dyrected`
-- you know whether this project should use the skill, the prompt, or both
+`npx dyrected upgrade` rewrites that file, so keep your own notes in `AGENTS.md` or another instruction file. To refresh the rules without upgrading, run `npx dyrected generate:ai-rules`.
 
 ---
 
@@ -42654,6 +42593,8 @@ npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p custom-admin
 
 `init` never clobbers your work silently — when a `dyrected.config.ts` or `.env` already exists, it asks before touching it unless you pass `--overwrite` (or `--yes`). It also creates AI-assistant pointers (`AGENTS.md`, `CLAUDE.md`, and Cursor/Copilot rule files) if they're missing, so your coding agent picks up Dyrected context automatically.
 
+When it finishes, `init` offers to install the [Dyrected skill](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/add-dyrected-skill-to-your-agent) if it isn't installed yet. With `--yes`, or without a terminal, it prints the install command and downloads nothing.
+
 ## `generate:types`
 
 Generate a TypeScript types file from your schema. With no flags it reads `./dyrected.config.ts` and writes the types into your app's source directory (`src/dyrected-types.ts`, or `app/dyrected-types.ts` in Nuxt) so your TypeScript program picks up the generated schema. Point it at a different config, a running site, or a different output path with the flags below.
@@ -42686,7 +42627,7 @@ Existing scripts keep working, with two differences from the old command: it upl
 
 ## `generate:ai-rules`
 
-Write the canonical Dyrected instructions for AI coding tools to `.dyrected/ai-rules.md`. `init` already creates this file, so reach for this command when you want to refresh it after upgrading Dyrected.
+Write Dyrected's rules for AI coding tools to `.dyrected/ai-rules.md`. `init` already creates this file and `upgrade` refreshes it, so you only need this command to restore it or write it somewhere else. It replaces the file, so keep your own notes in `AGENTS.md`.
 
 ```bash
 npx dyrected generate:ai-rules
@@ -44787,7 +44728,9 @@ Start your dev server and open `http://localhost:3000/admin` (React and Vue: the
 
 ## What the CLI creates
 
-Every project gets the same three shared files: `.env` and `.env.example` (environment variable templates) and `.dyrected/ai-rules.md`, which teaches AI coding agents how to work with Dyrected. `init` also drops pointer files for common agents (`AGENTS.md`, `CLAUDE.md`, Copilot, and Cursor) — commit these so agents follow the right patterns.
+Every project gets the same three shared files: `.env` and `.env.example` (environment variable templates) and `.dyrected/ai-rules.md`, a short list of rules for AI coding agents. `init` also adds pointer files for common agents (`AGENTS.md`, `CLAUDE.md`, Copilot and Cursor). Commit these so agents follow the same rules.
+
+At the end, `init` offers to install the [Dyrected skill](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/add-dyrected-skill-to-your-agent), which gives your agent step-by-step guidance. With `--yes` it prints the command instead.
 
 The rest depends on your framework. `init` detects a `src/` directory and adjusts the paths automatically.
 
