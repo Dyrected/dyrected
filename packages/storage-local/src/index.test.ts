@@ -37,6 +37,13 @@ describe('LocalStorageAdapter', () => {
     },
   );
 
+  it('neither reads nor deletes a folder', async () => {
+    await storage.upload({ filename: 'a.png', buffer, mimeType: 'image/png', prefix: 'default' });
+    expect(await storage.resolve({ filename: 'default' })).toBeNull();
+    await storage.delete({ filename: 'default' });
+    expect(await storage.resolve({ filename: 'default/a.png' })).not.toBeNull();
+  });
+
   it('does not delete outside the upload folder', async () => {
     await storage.delete({ filename: '../.env' });
     await storage.delete({ filename: '..' });

@@ -24,6 +24,17 @@ export class LocalStorageAdapter implements StorageAdapter {
     return fromRoot === '' || escapes ? null : target;
   }
 
+  /** Folders are not files: a request or a record that names one is ignored. */
+  private async isFile(filePath: string): Promise<boolean> {
+    try {
+      return (await fs.stat(filePath)).isFile();
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' || code === 'ENOTDIR') return false;
+      throw error;
+    }
+  }
+
   async upload(args: { filename: string; buffer: Uint8Array; mimeType: string; prefix?: string }): Promise<FileData> {
     const relativeFolder = args.prefix || '';
     const filePath = this.pathInUploadDir(relativeFolder, args.filename);
@@ -45,7 +56,7 @@ export class LocalStorageAdapter implements StorageAdapter {
 
   async delete(args: { filename: string }): Promise<void> {
     const filePath = this.pathInUploadDir(args.filename);
-    if (filePath && (await fs.pathExists(filePath))) {
+    if (filePath && (await this.isFile(filePath))) {
       await fs.remove(filePath);
     }
   }
@@ -58,7 +69,7 @@ export class LocalStorageAdapter implements StorageAdapter {
 
   async resolve(args: { filename: string }): Promise<{ buffer: Uint8Array; mimeType: string } | null> {
     const filePath = this.pathInUploadDir(args.filename);
-    if (!filePath || !(await fs.pathExists(filePath))) return null;
+    if (!filePath || !(await this.isFile(filePath))) return null;
 
     const buffer = await fs.readFile(filePath);
     // Basic mime type detection based on extension
