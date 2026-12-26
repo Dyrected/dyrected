@@ -30,15 +30,11 @@ const routerSource = fs.readFileSync(
   "utf8",
 );
 const coreTypesSource = fs.readFileSync(
-  path.join(root, "packages/core/src/types/index.ts"),
-  "utf8",
-);
-const aiRulesSource = fs.readFileSync(
-  path.join(root, "packages/knowledge/generated/ai-rules.md"),
+  path.join(root, "packages/core/src/types/schema-core.ts"),
   "utf8",
 );
 const skillSource = fs.readFileSync(
-  path.join(root, "skills/dyrected/SKILL.md"),
+  path.join(root, "skills/dyrected/references/modeling.md"),
   "utf8",
 );
 const configTemplateSource = fs.readFileSync(
@@ -208,9 +204,9 @@ const fieldTypeBlock =
 const fieldTypes = [...fieldTypeBlock.matchAll(/"([A-Za-z]+)"/g)].map(
   (match) => match[1],
 );
+// An empty list would pass every check below, so treat it as a failure.
+if (!fieldTypes.length) failures.push("Could not read FieldType from core");
 for (const fieldType of fieldTypes) {
-  if (!aiRulesSource.includes(`\`${fieldType}\``))
-    failures.push(`AI rules omit FieldType: ${fieldType}`);
   if (!skillSource.includes(`\`${fieldType}\``))
     failures.push(`Dyrected skill omits FieldType: ${fieldType}`);
 }

@@ -10,7 +10,8 @@
     "version:packages": "changeset version && node scripts/sync-version.mjs && node scripts/sync-changelog.mjs",
     "sync:changelog": "node scripts/sync-changelog.mjs",
     "release": "pnpm build:packages && node scripts/publish-packages.mjs --tag latest",
-    "release:snapshot": "pnpm build:packages && node scripts/publish-packages.mjs"
+    "release:snapshot": "pnpm build:packages && node scripts/publish-packages.mjs",
+    "skill:eval": "node packages/knowledge/scripts/eval/run.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.0",

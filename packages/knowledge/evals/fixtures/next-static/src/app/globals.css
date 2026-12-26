@@ -1,0 +1,8 @@
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,sans-serif;color:#1d1b18;background:#faf7f2}
+a{color:inherit}header,footer,section{max-width:960px;margin:0 auto;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center}nav a{margin-left:20px}
+.hero h1{font-size:56px;line-height:1.05;margin:48px 0 16px}.hero em{font-style:normal;color:#b4532a}
+.button{display:inline-block;padding:12px 22px;border-radius:999px;background:#1d1b18;color:#fff;text-decoration:none}
+.shot{width:100%;height:auto;border-radius:12px;margin-top:32px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}.card{background:#fff;border-radius:12px;padding:20px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.hero h1{font-size:36px}}

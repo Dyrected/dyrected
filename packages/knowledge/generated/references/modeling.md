@@ -1,0 +1,87 @@
+# Modelling content
+
+## Page, collection or global
+
+| The content | Use |
+| --- | --- |
+| A page with an address, including the home page | An entry in a `pages` collection |
+| A section whose order or presence may change | A block in one blocks field on the page |
+| Things there are many of (posts, team, products) | A collection |
+| One shared value (navigation, footer, contact details) | A global |
+
+Don't make a routed page a global, even if there is only one today. The first request for a second page then means moving stored content.
+
+## Choose a field by what the editor does
+
+| The editor wants to | Use | Common mistake |
+| --- | --- | --- |
+| Write body copy on a page, even if it's plain today | `defineRichTextField` (stores an HTML string) | textarea, which can't take a link or a list later |
+| Write a short plain blurb: card text, search description | `defineTextareaField` | rich text where the design can't show formatting |
+| Write a single line: heading, name, button wording | `defineTextField` | textarea |
+| Change a picture | `defineImageField` with `relationTo` an upload collection | a URL string |
+| Change a button or link | `defineUrlField` | a second "label" field |
+| Pick one of a few layouts | `defineSelectField` or radio | free text |
+| Build or reorder a page | `defineBlocksField` | one field per section |
+| Change something site-wide | a global | the same field on each page |
+| Colour words in a heading | a marker such as `Baked [this morning]` | a second field repeating the words |
+
+For the marker, explain it in the field's `admin.description` and split on it when rendering:
+
+```tsx
+heading.split(/\[(.+?)\]/).map((part, i) => (i % 2 ? <em key={i}>{part}</em> : part))
+```
+
+## Links
+
+A URL field's value is a string or an object:
+
+```ts
+{ type: "custom" | "internal", url?: string, label?: string, relationTo?: string, value?: string }
+```
+
+The admin edits the label and the address together. Handle both shapes where you render it:
+
+```ts
+const link = (v?: string | { url?: string; label?: string }) =>
+  typeof v === "string" ? { url: v, label: "" } : { url: v?.url ?? "", label: v?.label ?? "" };
+```
+
+Seed it as an object: `{ type: "custom", url: "https://…", label: "Order now" }`.
+
+## Every field
+
+Give every field a `label`. Use the matching `define<Type>Field` helper. Set `admin.useAsTitle` to the field a person would recognise, and add a `description` only where the input isn't obvious.
+
+## Relationships and depth
+
+`defineRelationshipField` stores the reference. `defineJoinField` is a virtual reverse lookup and stores nothing. Reads populate one level by default; pass `depth` only when the page needs more, and use `depth: 0` for IDs.
+
+The field types in this version:
+
+<!-- GENERATED:FIELD_TYPES:START -->
+`text`, `textarea`, `richText`, `number`, `money`, `boolean`, `date`, `datetime`, `time`, `select`, `multiSelect`, `radio`, `relationship`, `array`, `object`, `json`, `blocks`, `image`, `email`, `url`, `icon`, `join`, `row`
+<!-- GENERATED:FIELD_TYPES:END -->
+
+## Seeding
+
+`initialData` seeds a collection (matched by `initialDataKey`, such as `slug`) or a global that has nothing stored. After that the stored content wins. Changing the value in code does not change the live site, so tell the owner that edits happen in the admin.
+
+Seed only text and images that are already on the site.
+
+## Renaming a field
+
+`renameTo` holds the **old** name, despite how it reads:
+
+```ts
+defineTextField({ name: "customerName", label: "Customer name", renameTo: "author" })
+```
+
+When `customerName` is empty, the value is read from `author`. Know the limits before you promise anything:
+
+- Stored records keep the old key until each one is saved again. Until then, filtering and sorting by the new name give wrong results.
+- It does not reach fields inside blocks. Don't rename a field inside a block without agreeing a migration first.
+- Records in the trash keep the old key too, so leave `renameTo` in place.
+
+Update `useAsTitle`, `defaultColumns`, the frontend and anything else that reads the old name. Back up before touching live data, and ask.
+
+Don't rename collection, global or block slugs that have content: the rows stay under the old slug.
