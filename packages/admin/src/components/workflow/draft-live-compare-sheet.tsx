@@ -4,12 +4,12 @@ import type { Field } from "@dyrected/core"
 import type { Field as FieldSchema } from "@dyrected/sdk"
 
 import { buildDraftLiveComparison, type CompareCard } from "../../lib/draft-live-compare"
-import { diffWords, type DiffPart } from "../../lib/word-diff"
-import { cn } from "../../lib/utils"
+import { mergeWords } from "../../lib/word-diff"
 import { useDyrected } from "../../providers/dyrected-context"
 import { AdminSectionSkeleton } from "../layout/admin-loading"
 import { Button } from "../ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet"
+import { ChangeMedia } from "./change-media"
 import { ChangeValue } from "./change-value"
 
 interface DraftLiveCompareSheetProps {
@@ -22,9 +22,11 @@ interface DraftLiveCompareSheetProps {
   fields: Field[]
   /** The working copy, including edits that are not saved yet. */
   draft: Record<string, unknown> | null | undefined
+  /** The publishing button, so the change can be acted on where it was checked. */
+  actions?: React.ReactNode
 }
 
-export function DraftLiveCompareSheet({ open, onOpenChange, ...content }: DraftLiveCompareSheetProps) {
+export function DraftLiveCompareSheet({ open, onOpenChange, actions, ...content }: DraftLiveCompareSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="dy-flex dy-w-full dy-flex-col dy-gap-0 dy-p-0 sm:dy-max-w-xl">
@@ -36,6 +38,7 @@ export function DraftLiveCompareSheet({ open, onOpenChange, ...content }: DraftL
         <div className="dy-min-h-0 dy-flex-1 dy-overflow-y-auto dy-p-4">
           {open && <Changes {...content} />}
         </div>
+        {actions && <div className="dy-border-0 dy-border-t dy-border-solid dy-border-border dy-px-4 dy-py-3">{actions}</div>}
       </SheetContent>
     </Sheet>
   )
@@ -47,7 +50,7 @@ function Changes({
   publishedRevision,
   fields,
   draft,
-}: Omit<DraftLiveCompareSheetProps, "open" | "onOpenChange">) {
+}: Omit<DraftLiveCompareSheetProps, "open" | "onOpenChange" | "actions">) {
   const { client } = useDyrected()
   const live = useQuery({
     queryKey: ["collections", collection, "published", documentId, publishedRevision],
@@ -59,7 +62,7 @@ function Changes({
   const cards = useMemo(() => (
     published
       ? buildDraftLiveComparison({ fields: fields as unknown as FieldSchema[], draft, live: published })
-          .groups.flatMap((group) => group.cards)
+          .cards
       : []
   ), [draft, fields, published])
 
@@ -81,24 +84,24 @@ function Changes({
         {cards.length} {cards.length === 1 ? "change" : "changes"}
       </p>
       <ul className="dy-m-0 dy-list-none dy-space-y-2 dy-p-0">
-        {cards.map((card) => (
-          <Change key={card.id} card={card} field={fields.find((field) => field.name === card.path)} />
-        ))}
+        {cards.map((card) => <Change key={card.id} card={card} />)}
       </ul>
     </div>
   )
 }
 
-/** Values with words in them are highlighted word by word; the rest are shown as they read. */
-const isProse = (card: CompareCard) =>
-  card.kind === "array" || card.kind === "richText"
-  || (typeof card.draftValue === "string" && typeof card.liveValue === "string" && (card.kind === "text" || card.kind === "setting"))
+const WORD_FIELDS = new Set(["text", "textarea", "email", "url"])
 
-function Change({ card, field }: { card: CompareCard; field: Field | undefined }) {
-  // A choice is stored as a code; show its label.
-  const prose = isProse(card) && field?.type !== "select" && field?.type !== "radio" && field?.type !== "relationship"
-  const diff = prose ? diffWords(card.liveText, card.draftText) : null
-  const onlyFormatting = prose && card.liveText === card.draftText
+function Change({ card }: { card: CompareCard }) {
+  const { schemas } = useDyrected()
+  const field = card.field as Field | undefined
+  const target = field as { relationTo?: string; collection?: string } | undefined
+  const isMedia = !!field && (field.type === "image" || (field.type === "relationship"
+    && !!schemas?.collections?.find((item) => item.slug === (target?.relationTo ?? target?.collection))?.upload))
+  // Sections and rich text come with their words pulled out. Other stored values, such as
+  // the code behind a choice, are shown as the form shows them.
+  const isProse = !isMedia && (!field || field.type === "richText"
+    || (WORD_FIELDS.has(field.type) && typeof card.liveValue === "string" && typeof card.draftValue === "string"))
 
   return (
     <li className="dy-space-y-2 dy-rounded-xl dy-border dy-border-border/60 dy-bg-card dy-p-3 dy-text-sm">
@@ -106,37 +109,44 @@ function Change({ card, field }: { card: CompareCard; field: Field | undefined }
         {card.label}
         {card.status !== "Changed" && <span className="dy-text-xs dy-font-medium dy-text-muted-foreground">{card.status}</span>}
       </p>
-      {onlyFormatting ? (
-        <p className="dy-m-0 dy-text-muted-foreground">The formatting or layout changed. The words are the same.</p>
+      {isProse ? (
+        <Prose card={card} />
       ) : (
-        <dl className="dy-m-0 dy-space-y-2">
-          <Side title="Live now">
-            {diff ? <Words parts={diff.before} mark="dy-bg-rose-100 dy-line-through dark:dy-bg-rose-500/25" /> : <ChangeValue value={card.liveValue} field={field} />}
-          </Side>
-          <Side title="Your draft">
-            {diff ? <Words parts={diff.after} mark="dy-bg-emerald-100 dark:dy-bg-emerald-500/25" /> : <ChangeValue value={card.draftValue} field={field} />}
-          </Side>
+        <dl className={isMedia ? "dy-m-0 dy-flex dy-flex-wrap dy-gap-4" : "dy-m-0 dy-space-y-2"}>
+          {([["Live now", card.liveValue], ["Your draft", card.draftValue]] as const).map(([title, value]) => (
+            <div key={title} className="dy-space-y-1">
+              <dt className="dy-text-xs dy-text-muted-foreground">{title}</dt>
+              <dd className="dy-m-0 dy-break-words">
+                {isMedia ? <ChangeMedia value={value} field={field!} /> : <ChangeValue value={value} field={field} />}
+              </dd>
+            </div>
+          ))}
         </dl>
       )}
     </li>
   )
 }
 
-function Side({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="dy-space-y-0.5">
-      <dt className="dy-text-xs dy-text-muted-foreground">{title}</dt>
-      <dd className="dy-m-0 dy-break-words dy-leading-6">{children}</dd>
-    </div>
-  )
-}
+/** One reading of the text, with removed words struck through and new ones highlighted in place. */
+function Prose({ card }: { card: CompareCard }) {
+  // A whole section added or removed has only one side.
+  const before = card.status === "Added" ? "" : card.liveText
+  const after = card.status === "Removed" ? "" : card.draftText
 
-function Words({ parts, mark }: { parts: DiffPart[]; mark: string }) {
+  if (before === after) {
+    return <p className="dy-m-0 dy-text-muted-foreground">The formatting or layout changed. The words are the same.</p>
+  }
   return (
-    <span className="dy-whitespace-pre-wrap">
-      {parts.map((part, index) => (
-        <span key={index} className={cn(part.changed && cn("dy-rounded-sm", mark))}>{part.text}</span>
-      ))}
-    </span>
+    <p className="dy-m-0 dy-whitespace-pre-wrap dy-break-words dy-leading-6">
+      {mergeWords(before, after).map((part, index) => {
+        if (part.type === "removed") {
+          return <del key={index} className="dy-mr-1 dy-rounded-sm dy-bg-rose-100 dark:dy-bg-rose-500/25">{part.text}</del>
+        }
+        if (part.type === "added") {
+          return <ins key={index} className="dy-rounded-sm dy-bg-emerald-100 dy-no-underline dark:dy-bg-emerald-500/25">{part.text}</ins>
+        }
+        return <span key={index}>{part.text}</span>
+      })}
+    </p>
   )
 }

@@ -1,22 +1,24 @@
 import { describe, expect, it } from "vitest"
-import { diffWords } from "./word-diff"
+import { mergeWords } from "./word-diff"
 
-const changed = (parts: ReturnType<typeof diffWords>["after"]) => parts.filter((part) => part.changed).map((part) => part.text)
+const of = (before: string, after: string, type: "removed" | "added") =>
+  mergeWords(before, after).filter((part) => part.type === type).map((part) => part.text)
 
-describe("diffWords", () => {
+describe("mergeWords", () => {
   it("marks only the words that differ", () => {
-    const diff = diffWords("The first loaves are ready.", "The first loaves are ready at 6:30.")
-    expect(changed(diff.before)).toEqual(["ready."])
-    expect(changed(diff.after)).toEqual(["ready at 6:30."])
+    expect(of("The first loaves are ready.", "The first loaves are ready at 6:30.", "removed")).toEqual(["ready."])
+    expect(of("The first loaves are ready.", "The first loaves are ready at 6:30.", "added")).toEqual(["ready at 6:30."])
   })
 
-  it("keeps the whole text on each side", () => {
-    const diff = diffWords("Fresh bread daily", "Warm bread every day")
-    expect(diff.before.map((part) => part.text).join("")).toBe("Fresh bread daily")
-    expect(diff.after.map((part) => part.text).join("")).toBe("Warm bread every day")
+  it("keeps a rewritten phrase together", () => {
+    expect(mergeWords("Why we bake at 4am", "Why we bake before dawn")).toEqual([
+      { text: "Why we bake ", type: "same" },
+      { text: "at 4am", type: "removed" },
+      { text: "before dawn", type: "added" },
+    ])
   })
 
   it("marks nothing when the text is the same", () => {
-    expect(changed(diffWords("Same words", "Same words").after)).toEqual([])
+    expect(mergeWords("Same words", "Same words")).toEqual([{ text: "Same words", type: "same" }])
   })
 })

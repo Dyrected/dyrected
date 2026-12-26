@@ -11,22 +11,17 @@ export type CompareStatus = "Changed" | "Added" | "Removed"
 export interface CompareCard {
   id: string
   group: CompareGroup
+  /** The field's name, prefixed by the section it sits in: "Hero → Heading". */
   label: string
   status: CompareStatus
   path: string
   kind: "text" | "richText" | "media" | "array" | "setting"
+  /** The field that changed. Absent when a whole section was added, removed or moved. */
+  field?: FieldSchema
   liveValue: unknown
   draftValue: unknown
   liveText: string
   draftText: string
-  liveMedia?: CompareMediaPreview | null
-  draftMedia?: CompareMediaPreview | null
-}
-
-export interface CompareMediaPreview {
-  url: string | null
-  filename: string | null
-  alt: string | null
 }
 
 export interface DraftLiveComparison {
@@ -35,6 +30,8 @@ export interface DraftLiveComparison {
   fieldChangeCount: number
   sectionsAdded: number
   sectionsRemoved: number
+  /** Every change, in the order of the fields on the form. */
+  cards: CompareCard[]
   groups: Array<{
     title: CompareGroup
     cards: CompareCard[]
@@ -93,17 +90,22 @@ export function buildDraftLiveComparison(args: {
     fieldChangeCount: cards.length,
     sectionsAdded: counters.sectionsAdded,
     sectionsRemoved: counters.sectionsRemoved,
+    cards,
     groups,
   }
 }
 
-function compareFields(args: {
+interface Walk {
+  cards: CompareCard[]
+  counters: { sectionsAdded: number; sectionsRemoved: number }
+}
+
+function compareFields(args: Walk & {
   fields: FieldSchema[]
   draft: Record<string, unknown> | null
   live: Record<string, unknown> | null
   pathPrefix: string
-  cards: CompareCard[]
-  counters: { sectionsAdded: number; sectionsRemoved: number }
+  labelPrefix?: string
 }) {
   const draftRecord = args.draft ?? {}
   const liveRecord = args.live ?? {}
@@ -117,80 +119,131 @@ function compareFields(args: {
     if (!field?.name || SYSTEM_KEYS.has(field.name) || field.admin?.hidden) continue
 
     const path = args.pathPrefix ? `${args.pathPrefix}.${field.name}` : field.name
-    const draftValue = draftRecord[field.name] as unknown
-    const liveValue = liveRecord[field.name] as unknown
+    const label = field.label || humanizeKey(field.name)
+    const fullLabel = args.labelPrefix ? `${args.labelPrefix} → ${label}` : label
+    // The form fills in a default that content saved earlier may not have stored.
+    const fallback = (field as { defaultValue?: unknown }).defaultValue
+    const draftValue = (draftRecord[field.name] ?? fallback) as unknown
+    const liveValue = (liveRecord[field.name] ?? fallback) as unknown
 
     if (field.type === "object" && Array.isArray(field.fields)) {
       compareFields({
+        ...args,
         fields: field.fields as FieldSchema[],
         draft: asRecord(draftValue),
         live: asRecord(liveValue),
         pathPrefix: path,
-        cards: args.cards,
-        counters: args.counters,
+        labelPrefix: args.labelPrefix,
       })
       continue
     }
 
     if (field.type === "array" || field.type === "blocks") {
-      compareArrayField({
-        field,
-        path,
-        draftValue,
-        liveValue,
-        cards: args.cards,
-        counters: args.counters,
-      })
+      compareArrayField({ ...args, field, path, label: fullLabel, draftValue, liveValue })
       continue
     }
 
     // Saving can turn a missing value into an empty one. Nobody changed anything.
     if (deepEqual(draftValue, liveValue) || (isStructurallyEmpty(draftValue) && isStructurallyEmpty(liveValue))) continue
 
-    args.cards.push(buildCard({
-      field,
-      label: field.label || humanizeKey(field.name),
-      path,
-      draftValue,
-      liveValue,
-    }))
+    args.cards.push(buildCard({ field, label: fullLabel, path, draftValue, liveValue }))
   }
 }
 
-function compareArrayField(args: {
+/** The fields of one section: a block's own fields, or the array's. */
+function itemFields(field: FieldSchema, item: unknown): FieldSchema[] {
+  if (field.type === "array") return (field.fields ?? []) as FieldSchema[]
+  const blocks = (field as { blocks?: Array<{ slug: string; fields?: FieldSchema[] }> }).blocks
+  return blocks?.find((block) => block.slug === asRecord(item)?.blockType)?.fields ?? []
+}
+
+/**
+ * Says which live section each draft section was, so that adding or moving one does not
+ * read as every section after it changing. Matched by id, then by identical content, then
+ * by type in order.
+ */
+function pairItems(draft: unknown[], live: unknown[]): Array<number | undefined> {
+  const pairs: Array<number | undefined> = draft.map(() => undefined)
+  const taken = new Set<number>()
+  const match = (same: (d: unknown, l: unknown) => boolean) => {
+    draft.forEach((draftItem, d) => {
+      if (pairs[d] !== undefined) return
+      const l = live.findIndex((liveItem, index) => !taken.has(index) && same(draftItem, liveItem))
+      if (l < 0) return
+      pairs[d] = l
+      taken.add(l)
+    })
+  }
+  match((d, l) => !!asRecord(d)?.id && asRecord(d)?.id === asRecord(l)?.id)
+  match(deepEqual)
+  match((d, l) => asRecord(d)?.blockType === asRecord(l)?.blockType)
+  return pairs
+}
+
+function compareArrayField(args: Walk & {
   field: FieldSchema
   path: string
+  label: string
   draftValue: unknown
   liveValue: unknown
-  cards: CompareCard[]
-  counters: { sectionsAdded: number; sectionsRemoved: number }
 }) {
   const draftItems = Array.isArray(args.draftValue) ? args.draftValue : []
   const liveItems = Array.isArray(args.liveValue) ? args.liveValue : []
-  const max = Math.max(draftItems.length, liveItems.length)
+  const pairs = pairItems(draftItems, liveItems)
 
-  for (let index = 0; index < max; index += 1) {
-    const draftItem = draftItems[index]
-    const liveItem = liveItems[index]
-    if (deepEqual(draftItem, liveItem)) continue
+  const sectionCard = (id: string, label: string, status: CompareStatus, liveItem: unknown, draftItem: unknown): CompareCard => ({
+    id,
+    group: "Layout / sections changed",
+    label,
+    status,
+    path: id,
+    kind: "array",
+    liveValue: liveItem,
+    draftValue: draftItem,
+    liveText: summarizeArrayItem(liveItem),
+    draftText: summarizeArrayItem(draftItem),
+  })
 
-    const label = describeArrayItem(args.field, draftItem, liveItem, index)
-    const status = resolveStatus(liveItem, draftItem)
+  draftItems.forEach((draftItem, index) => {
+    const liveIndex = pairs[index]
+    const liveItem = liveIndex === undefined ? undefined : liveItems[liveIndex]
+    const name = describeArrayItem(args.field, draftItem, liveItem, index)
+    const id = `${args.path}.${index}`
+    if (liveIndex === undefined) {
+      args.counters.sectionsAdded += 1
+      args.cards.push(sectionCard(id, name, "Added", undefined, draftItem))
+      return
+    }
+    if (deepEqual(draftItem, liveItem)) return
 
-    if (status === "Added") args.counters.sectionsAdded += 1
-    if (status === "Removed") args.counters.sectionsRemoved += 1
+    const before = args.cards.length
+    compareFields({
+      cards: args.cards,
+      counters: args.counters,
+      fields: itemFields(args.field, draftItem),
+      draft: asRecord(draftItem),
+      live: asRecord(liveItem),
+      pathPrefix: id,
+      labelPrefix: name,
+    })
+    // Something differs that no field describes: still say the section changed.
+    if (args.cards.length === before) args.cards.push(sectionCard(id, name, "Changed", liveItem, draftItem))
+  })
 
+  liveItems.forEach((liveItem, index) => {
+    if (pairs.includes(index)) return
+    args.counters.sectionsRemoved += 1
+    const name = describeArrayItem(args.field, undefined, liveItem, index)
+    args.cards.push(sectionCard(`${args.path}.removed.${index}`, name, "Removed", liveItem, undefined))
+  })
+
+  const kept = pairs.filter((index): index is number => index !== undefined)
+  if (kept.some((index, position) => position > 0 && index < kept[position - 1])) {
+    const names = (items: unknown[]) => items.map((item, index) => describeArrayItem(args.field, item, item, index)).join(", ")
     args.cards.push({
-      id: `${args.path}.${index}`,
-      group: "Layout / sections changed",
-      label,
-      status,
-      path: `${args.path}.${index}`,
-      kind: "array",
-      liveValue: liveItem,
-      draftValue: draftItem,
-      liveText: summarizeArrayItem(liveItem),
-      draftText: summarizeArrayItem(draftItem),
+      ...sectionCard(`${args.path}.order`, `${args.label} → Order`, "Changed", liveItems, draftItems),
+      liveText: names(liveItems),
+      draftText: names(draftItems),
     })
   }
 }
@@ -203,23 +256,18 @@ function buildCard(args: {
   liveValue: unknown
 }): CompareCard {
   const kind = resolveKind(args.field, args.draftValue, args.liveValue)
-  const status = resolveStatus(args.liveValue, args.draftValue)
-  const liveMedia = kind === "media" ? extractMediaPreview(args.liveValue) : null
-  const draftMedia = kind === "media" ? extractMediaPreview(args.draftValue) : null
-
   return {
     id: args.path,
     group: resolveGroup(args.field, kind),
     label: args.label,
-    status,
+    status: resolveStatus(args.liveValue, args.draftValue),
     path: args.path,
     kind,
+    field: args.field,
     liveValue: args.liveValue,
     draftValue: args.draftValue,
     liveText: formatValueForPreview(args.liveValue, kind),
     draftText: formatValueForPreview(args.draftValue, kind),
-    liveMedia,
-    draftMedia,
   }
 }
 
@@ -308,7 +356,7 @@ function formatValueForPreview(value: unknown, kind: CompareCard["kind"]): strin
   return String(value)
 }
 
-function extractMediaPreview(value: unknown): CompareMediaPreview | null {
+function extractMediaPreview(value: unknown) {
   const record = asRecord(value)
   if (!record) return null
   const filename = readString(record.filename) || readString(record.name)

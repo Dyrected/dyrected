@@ -1195,9 +1195,10 @@ export function EditEntryPage() {
   // may approve it but not edit it.
   const showWorkflowButton = workflowAvailable && (canSave || isLocked || (workflowMeta.availableTransitions?.length ?? 0) > 0)
   // In the header, except on a phone, where it would push the title off the row.
-  const workflowButton = showWorkflowButton && (
+  const renderWorkflowButton = (block: boolean, onComplete?: () => void) => showWorkflowButton && (
     <WorkflowTransitionSplitButton
-      block={isPhone}
+      block={block}
+      onComplete={onComplete}
       collection={slug!}
       documentId={id!}
       documentLabel={documentLabel}
@@ -1215,6 +1216,7 @@ export function EditEntryPage() {
       ]}
     />
   )
+  const workflowButton = renderWorkflowButton(isPhone)
 
   return (
     <NestedEditorProvider drillInEnabled={!!showLivePreview}>
@@ -1787,6 +1789,7 @@ export function EditEntryPage() {
           publishedRevision={workflowMeta.publishedRevision}
           fields={fieldsList}
           draft={(previewData || entry) as Record<string, unknown> | undefined}
+          actions={renderWorkflowButton(true, () => setCompareSheetOpen(false))}
         />
       )}
       {isDeleteDialogOpen && id && (() => {
