@@ -11,6 +11,8 @@ export {
   GENERATE_CMS_PROMPT_CLOUD,
   GENERATE_CMS_PROMPT_SELF_HOSTED,
   GENERATE_SITE_PROMPT,
+  SETUP_PROMPT_CLOUD,
+  SETUP_PROMPT_SELF_HOSTED,
 } from "./generated/prompts.js";
 export type {
   EndpointReference,

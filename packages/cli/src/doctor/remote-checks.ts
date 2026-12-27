@@ -2,6 +2,7 @@
 import type { DyrectedConfig } from "@dyrected/core";
 import { cloudRequest, resolveCloudTarget, type CloudTarget } from "../utils/cloud-client.js";
 import { describeDeployStatus, getDeployStatus } from "../utils/deploy-status.js";
+import { projectHeaders, serverUrl, tokenCollection } from "../utils/api-headers.js";
 import { declaredSecrets, navigationSlugs } from "./local-checks.js";
 import type { DoctorFinding, DoctorSkipped } from "./report.js";
 
@@ -77,29 +78,12 @@ export async function checkCloud(config: DyrectedConfig, options: RemoteOptions)
   return { findings, skipped };
 }
 
-/** The auth collection a sign-in token belongs to. */
-function tokenCollection(token: string): string | undefined {
-  try {
-    return (JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { collection?: string }).collection;
-  } catch {
-    return undefined;
-  }
-}
-
-/** What a Cloud project's API needs to know which project is asking. A self-hosted server gets none of it. */
-function projectHeaders(env: NodeJS.ProcessEnv): Record<string, string> {
-  const project = env.DYRECTED_PROJECT_ID || env.DYRECTED_SITE_ID;
-  if (!project) return {};
-  const key = env.DYRECTED_API_KEY || env.NEXT_PUBLIC_DYRECTED_API_KEY || env.NUXT_PUBLIC_DYRECTED_API_KEY || env.VITE_DYRECTED_API_KEY;
-  return { "x-project-id": project, "x-site-id": project, ...(key ? { "x-api-key": key } : {}) };
-}
-
 /** Compares the menu in the config with the one a server gives the signed-in account. */
 export async function checkServerNavigation(config: DyrectedConfig, options: RemoteOptions): Promise<CheckResult> {
   const env = options.env ?? process.env;
   const skip = (reason: string): CheckResult => ({ findings: [], skipped: [{ id: "navigation.server", reason }] });
   if (!config.admin?.navigation?.length) return { findings: [], skipped: [] };
-  const url = options.url || env.DYRECTED_URL || env.NEXT_PUBLIC_DYRECTED_URL || env.NUXT_PUBLIC_DYRECTED_URL || env.VITE_DYRECTED_URL;
+  const url = options.url || serverUrl(env);
   const token = env.DYRECTED_TOKEN;
   if (!url || !token) return skip("To compare the menu with a running server, set DYRECTED_URL and DYRECTED_TOKEN (an admin's sign-in token).");
 

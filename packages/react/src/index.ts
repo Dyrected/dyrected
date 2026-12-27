@@ -14,6 +14,7 @@ export * from './components/DyrectedMedia';
 export * from './components/DyrectedIcon';
 export * from './components/DyrectedRichText';
 export * from './components/Blocks';
+export * from './components/DyrectedLink';
 export {
   AdminThemeProvider,
   AdminThemedRoot,

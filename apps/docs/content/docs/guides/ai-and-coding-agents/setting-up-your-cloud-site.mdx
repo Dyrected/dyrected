@@ -34,9 +34,7 @@ You do not need to model the schema yet. The prompt-guided flow handles that lat
 
 Go to [app.dyrected.com](https://app.dyrected.com) and create a new project.
 
-A new project opens on its dashboard, which says **No collections configured yet**. Choose **Open Setup Guide**. That screen holds the guided prompt, with your project's connection details already filled in.
-
-![The Set up your site screen, with four numbered steps above the setup prompt and its Copy prompt button](/previews/cloud-setup-prompt.png)
+A new project opens on its dashboard, which says **No collections configured yet**. Choose **Open Setup Guide**. The setup page asks whether you write the code or use an AI app builder, then walks you through [four steps](/docs/guides/ai-and-coding-agents/set-up-in-four-steps), with the next one open.
 
 ## Collect the three values the integration needs
 
@@ -50,7 +48,7 @@ These values identify the Cloud project and tell the app where to send content r
 
 Create and manage the project in `app.dyrected.com`. That hosted dashboard is the control surface. The `API Base URL` is the backend URL your frontend or embedded admin uses when it sends requests to that Dyrected project.
 
-The easiest path is to copy the setup prompt from Dyrected and let it ask for these values at the right stage. If you are connecting things manually, keep them nearby before you continue.
+The **Copy .env** button on the API keys page gives you these values as `.env` lines. In an AI app builder, the setup prompt asks for them at the right stage. If you are connecting things manually, keep them nearby before you continue.
 
 You can also find all three in your project under **Settings**, then **API Keys**, each with its own copy button.
 

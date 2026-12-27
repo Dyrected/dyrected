@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  GENERATE_CMS_PROMPT,
-  GENERATE_CMS_PROMPT_SELF_HOSTED,
-} from "@dyrected/knowledge";
+import { SETUP_PROMPT_CLOUD, SETUP_PROMPT_SELF_HOSTED } from "@dyrected/knowledge";
 import { buildGuideUrl, buildPrompt } from "./utils";
 
 describe("buildGuideUrl", () => {
@@ -18,7 +15,8 @@ describe("buildGuideUrl", () => {
 
     expect(url.origin + url.pathname).toBe("https://www.dyrected.com/guide");
     expect(url.searchParams.get("source")).toBe("admin");
-    expect(url.searchParams.get("stack")).toBe("nextjs");
+    // The website guide does not read a framework, so none is sent.
+    expect(url.searchParams.has("stack")).toBe(false);
     expect(url.searchParams.get("projectId")).toBe("proj_123");
     expect(url.searchParams.get("endpoint")).toBe(
       "https://api.example.com/dyrected",
@@ -38,39 +36,31 @@ describe("buildGuideUrl", () => {
 });
 
 describe("buildPrompt", () => {
-  it("returns the canonical Cloud prompt without credentials", () => {
-    expect(buildPrompt({})).toBe(GENERATE_CMS_PROMPT);
+  const connected = { apiKey: "secret-api-key", baseUrl: "https://api.example.com", projectId: "proj_123" };
+
+  it("is a few lines that point at the full guide", () => {
+    for (const prompt of [buildPrompt({}), buildPrompt(connected), buildPrompt({ isSelfHosted: true })]) {
+      expect(prompt.split(/\s+/).length).toBeLessThan(150);
+      expect(prompt).toContain("https://docs.dyrected.com/setup-guide-");
+      expect(prompt).toContain("npx skills add dyrected/agent-skills@dyrected");
+    }
   });
 
-  it("injects Cloud credentials into the canonical prompt", () => {
-    const prompt = buildPrompt({
-      apiKey: "secret-api-key",
-      baseUrl: "https://api.example.com/projects/proj_123",
-      projectId: "proj_123",
-    });
-
+  it("adds Cloud credentials when it has all of them", () => {
+    expect(buildPrompt({})).toBe(SETUP_PROMPT_CLOUD);
+    const prompt = buildPrompt(connected);
     expect(prompt).toContain("- Project ID: proj_123");
     expect(prompt).toContain("- Project API key: secret-api-key");
-    expect(prompt).toContain(
-      "- Base URL: https://api.example.com/projects/proj_123",
-    );
-    expect(prompt).not.toContain("If credentials are not already configured");
+    expect(prompt).toContain("- Base URL: https://api.example.com");
   });
 
-  it("supports legacy siteId when injecting Cloud credentials", () => {
-    const prompt = buildPrompt({
-      apiKey: "secret-api-key",
-      baseUrl: "https://api.example.com/sites/site_123",
-      siteId: "site_123",
-    });
-
-    expect(prompt).toContain("- Project ID: site_123");
-    expect(prompt).toContain("- Project API key: secret-api-key");
+  it("supports legacy siteId when adding Cloud credentials", () => {
+    expect(buildPrompt({ ...connected, projectId: undefined, siteId: "site_1" })).toContain("- Project ID: site_1");
   });
 
-  it("returns the self-hosted variant when requested", () => {
-    expect(buildPrompt({ isSelfHosted: true })).toBe(
-      GENERATE_CMS_PROMPT_SELF_HOSTED,
-    );
+  it("never gives a self-hosted project Cloud credentials", () => {
+    const prompt = buildPrompt({ ...connected, isSelfHosted: true });
+    expect(prompt).toBe(SETUP_PROMPT_SELF_HOSTED);
+    expect(prompt).not.toContain("secret-api-key");
   });
 });

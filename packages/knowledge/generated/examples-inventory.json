@@ -107,6 +107,13 @@
   {
     "id": "/deliver-content/displaying-content/overview#example-8",
     "page": "/deliver-content/displaying-content/overview",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deliver-content/displaying-content/overview#example-9",
+    "page": "/deliver-content/displaying-content/overview",
     "language": "vue",
     "classification": "syntax-checked",
     "validation": "Inventoried vue example"
@@ -4235,6 +4242,34 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/editor-experience/embedding-the-admin#example-1",
+    "page": "/editor-experience/embedding-the-admin",
+    "language": "tsx",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/editor-experience/embedding-the-admin#example-2",
+    "page": "/editor-experience/embedding-the-admin",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/embedding-the-admin#example-3",
+    "page": "/editor-experience/embedding-the-admin",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/editor-experience/embedding-the-admin#example-4",
+    "page": "/editor-experience/embedding-the-admin",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/editor-experience/form-and-field-hooks#example-1",
     "page": "/editor-experience/form-and-field-hooks",
     "language": "tsx",
@@ -5234,6 +5269,34 @@
     "language": "text",
     "classification": "illustrative",
     "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/set-up-in-four-steps#example-1",
+    "page": "/guides/ai-and-coding-agents/set-up-in-four-steps",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/set-up-in-four-steps#example-2",
+    "page": "/guides/ai-and-coding-agents/set-up-in-four-steps",
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/set-up-in-four-steps#example-3",
+    "page": "/guides/ai-and-coding-agents/set-up-in-four-steps",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/set-up-in-four-steps#example-4",
+    "page": "/guides/ai-and-coding-agents/set-up-in-four-steps",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
   },
   {
     "id": "/guides/nextjs/adding-a-visual-editor-in-nextjs#example-1",
@@ -8409,9 +8472,9 @@
   {
     "id": "/reference/cli#example-13",
     "page": "/reference/cli",
-    "language": "bash",
-    "classification": "command",
-    "validation": "Command example; package and CLI names are inventoried"
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
   },
   {
     "id": "/reference/cli#example-14",
@@ -8422,6 +8485,27 @@
   },
   {
     "id": "/reference/cli#example-15",
+    "page": "/reference/cli",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/reference/cli#example-16",
+    "page": "/reference/cli",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/reference/cli#example-17",
+    "page": "/reference/cli",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/reference/cli#example-18",
     "page": "/reference/cli",
     "language": "json",
     "classification": "parsed",

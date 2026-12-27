@@ -1,6 +1,7 @@
 {
   "title": "AI and Coding Agents",
   "pages": [
+    "set-up-in-four-steps",
     "setting-up-your-cloud-site",
     "add-dyrected-skill-to-your-agent",
     "using-the-dyrected-prompt"

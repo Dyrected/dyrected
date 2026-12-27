@@ -87,7 +87,8 @@ export class GlobalController {
 
     return this.respond(c, () =>
       this.service.get({ depth, interpolate }, scope, {
-        seedEmpty: (initialData) => {
+        // `?seed=false` looks at what is stored without filling an empty global from `initialData`.
+        seedEmpty: c.req.query("seed") === "false" ? undefined : (initialData) => {
           getRequestLogger(c, "global").info({
             msg: "Auto-seeding global from config.initialData",
             global: this.global.slug,

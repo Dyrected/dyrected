@@ -14,5 +14,5 @@
  */
 export * from "./components/DyrectedMedia.js";
 export * from "./components/DyrectedImage.js";
-export { DyrectedIcon, DyrectedRichText, Blocks } from "@dyrected/react/render";
-export type { DyrectedIconProps, DyrectedRichTextProps, BlocksProps, BlocksItem } from "@dyrected/react/render";
+export { DyrectedIcon, DyrectedRichText, DyrectedLink, Blocks } from "@dyrected/react/render";
+export type { DyrectedIconProps, DyrectedRichTextProps, DyrectedLinkProps, BlocksProps, BlocksItem } from "@dyrected/react/render";
