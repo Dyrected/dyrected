@@ -2,7 +2,7 @@ import {
   DatabaseAdapter,
   PaginatedResult,
   parseSort,
-  parseSqlWhere,
+  parseSqlWhere, assertFieldName,
   DuplicateKeyError,
   resolveIndexName,
   coerceTypedWhere,
@@ -19,6 +19,11 @@ function handlePgError(err: any): never {
     throw new DuplicateKeyError(err.detail || err.message, { field, value });
   }
   throw err;
+}
+
+function positiveInteger(value: unknown, fallback: number): number {
+  const number = Math.floor(Number(value));
+  return Number.isSafeInteger(number) && number > 0 ? number : fallback;
 }
 
 function isNumericOp(val: any): val is { increment?: number; decrement?: number } {
@@ -438,8 +443,9 @@ export class PostgresAdapter implements DatabaseAdapter {
     const tableName = tableSlug.includes(".")
       ? tableSlug
       : `"${tableSlug.startsWith("collection_") ? tableSlug : `collection_${tableSlug}`}"`;
-    const limit = args.limit || 10;
-    const page = args.page || 1;
+    // Written into the SQL text, so they must be numbers.
+    const limit = positiveInteger(args.limit, 10);
+    const page = positiveInteger(args.page, 1);
     const offset = (page - 1) * limit;
 
     // Inspect columns for promoted fields
@@ -637,6 +643,8 @@ export class PostgresAdapter implements DatabaseAdapter {
       const isPromoted = existingCols.includes(key) && !["id", "data", "created_at", "updated_at"].includes(key);
 
       if (isNumericOp(val)) {
+        // The only keys written into the SQL: the others travel in the parameterised JSON patch.
+        assertFieldName(key);
         const delta = Number((val.increment ?? 0) - (val.decrement ?? 0));
         setParams.push(delta);
         const pIndex = setParams.length;
@@ -801,7 +809,7 @@ export class PostgresAdapter implements DatabaseAdapter {
       if (existingCols.includes(field) && !["id", "data"].includes(field)) {
         return `"${field}"`;
       }
-      return `data->>'${field.replace(/'/g, "''")}'`;
+      return `data->>'${assertFieldName(field).replace(/'/g, "''")}'`;
     };
 
     /**

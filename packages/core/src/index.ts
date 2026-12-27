@@ -1084,6 +1084,7 @@ export { CORE_VERSION } from "./version.js";
 export * from "./utils/admin-auth.js";
 export * from "./utils/errors.js";
 export * from "./utils/parse-where.js";
+export * from "./utils/field-name.js";
 export * from "./utils/parse-sort.js";
 export * from "./utils/declarative-hooks.js";
 export * from "./utils/component-keys.js";

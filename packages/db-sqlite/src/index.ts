@@ -1,4 +1,4 @@
-import { DatabaseAdapter, CollectionConfig, GlobalConfig, parseSort, parseSqlWhere, DuplicateKeyError, generateDocumentId, coerceTypedWhere, normalizeGroupKey } from '@dyrected/core';
+import { DatabaseAdapter, CollectionConfig, GlobalConfig, parseSort, parseSqlWhere, assertFieldName, DuplicateKeyError, generateDocumentId, coerceTypedWhere, normalizeGroupKey } from '@dyrected/core';
 import Database from 'better-sqlite3';
 
 function handleSqliteError(err: any): never {
@@ -369,6 +369,8 @@ export class SqliteAdapter implements DatabaseAdapter {
 
     for (const [key, val] of Object.entries(params.data)) {
       if (['id', 'createdAt', 'updatedAt'].includes(key)) continue;
+      // The key is written into the SQL as a JSON path.
+      assertFieldName(key);
 
       const isPromoted = columns.includes(key) && !['id', 'data', 'created_at', 'updated_at'].includes(key);
 
@@ -516,7 +518,7 @@ export class SqliteAdapter implements DatabaseAdapter {
       if (field === 'createdAt') return 'created_at';
       if (field === 'updatedAt') return 'updated_at';
       if (columns.includes(field) && !['id', 'data'].includes(field)) return field;
-      return `json_extract(data, '$.${field}')`;
+      return `json_extract(data, '$.${assertFieldName(field)}')`;
     };
 
     /**

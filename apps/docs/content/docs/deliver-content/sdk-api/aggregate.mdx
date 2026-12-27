@@ -162,6 +162,17 @@ Collection aggregations respect your collection's `access.read` rule:
 2. **Row-level constraint injection**: If `access.read` returns a filter object (such as `{ tenantId: { equals: user.tenantId } }`), Dyrected automatically injects that constraint into every aggregate operation's `where` clause using an `AND` intersection.
 3. **No document leakage**: Aggregations do not trigger `beforeRead` or `afterRead` document hooks because no individual document contents are retrieved or exposed.
 
+### Which fields you can aggregate
+
+Aggregations can return values, not only totals, so each field you name (including `groupBy`) has to be one the current user could read and filter on:
+
+- It is declared in the collection, or is `id`, `createdAt`, `updatedAt` or `createdBy`.
+- It is not a password or other sign-in field, and its type is not `richText`, `json`, `file`, `image` or `join`.
+- It does not set `admin.filterable: false`.
+- Its field-level `access.read` rule allows the current user.
+
+Anything else returns `400` with `INVALID_AGGREGATE` and the name of the field.
+
 ---
 
 ## KPI cards in the admin

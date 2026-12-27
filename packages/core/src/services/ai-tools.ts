@@ -14,6 +14,7 @@ import { RAGService } from './rag/rag.service.js';
 import { sanitizeDocForAI } from '../utils/ai-pii.js';
 import { TRASH_COLLECTION } from '../trash.js';
 import { resolveProjectId } from '../utils/tenant.js';
+import { findForbiddenAggregateFields } from '../utils/request-fields.js';
 
 function generateActionId(): string {
   return `act_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 9)}`;
@@ -528,6 +529,15 @@ export function createDyrectedAITools({
                   where: mergeWhereConstraint(op.where, accessResult as Record<string, unknown>),
                 };
               }
+            }
+
+            const forbidden = await findForbiddenAggregateFields({ config, collection: col, aggregates, groupBy, user, req: { user, siteId: projectId } });
+            if (forbidden.length > 0) {
+              return {
+                error: `Cannot aggregate on: ${forbidden.join(', ')}.`,
+                suggestion: 'Use fields the user can read and filter on. Check getCollectionSchema().',
+                recoverable: true,
+              };
             }
 
             try {
