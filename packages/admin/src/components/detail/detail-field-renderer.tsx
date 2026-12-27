@@ -17,7 +17,7 @@ import {
   Info,
 } from "lucide-react"
 import { DatePicker } from "../forms/fields/date-picker"
-import { readDate, UNREADABLE_DATE } from "../../lib/date-input"
+import { readDate, readDay, UNREADABLE_DATE } from "../../lib/date-input"
 import { Badge } from "../ui/badge"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import { resolveAdminIcon, isAdminIconName } from "../../lib/admin-icons"
@@ -303,7 +303,7 @@ export function DetailFieldRenderer({
       )
     }
 
-    if ((fieldType === "select" || fieldType === "radio" || Array.isArray(fieldDef?.options)) && fieldType !== "multiSelect" && !Array.isArray(val)) {
+    if ((fieldType === "select" || fieldType === "radio" || Array.isArray(fieldDef?.options)) && fieldType !== "multiSelect" && !Array.isArray(draftValue)) {
       const opts: any[] = fieldDef?.options || []
       return (
         <select
@@ -585,7 +585,8 @@ export function DetailFieldRenderer({
 
     if (displayVariant === "date" || displayVariant === "datetime" || displayVariant === "time" || displayVariant === "relative") {
       if (!val) return <span className="dy-text-muted-foreground/60">{placeholder}</span>
-      const dateVal = typeof val === "string" || typeof val === "number" ? new Date(val) : val
+      const stored = typeof val === "string" && displayVariant === "date" ? readDay(val) : undefined
+      const dateVal = stored ?? (typeof val === "string" || typeof val === "number" ? new Date(val) : val)
       const fieldCategory = displayVariant === "time" ? "time" : displayVariant === "datetime" ? "datetime" : "date"
       const fullTitle = formatDateTime(dateVal) || undefined
       return (
