@@ -297,6 +297,9 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
                 {audience === "builder" && step.id === "model" && (
                   <div className="dy-space-y-2">
                     <CopyButton text={promptText} label="Copy prompt" />
+                    <pre className="dy-max-h-64 dy-overflow-auto dy-whitespace-pre-wrap dy-rounded-lg dy-bg-muted/50 dy-p-3 dy-text-xs dy-leading-5 dy-text-foreground">
+                      <code>{promptText}</code>
+                    </pre>
                     <p className="dy-text-xs dy-text-muted-foreground">
                       {hasCredentials
                         ? `Your connection details for ${config.siteName || projectId} are already in the prompt.`
