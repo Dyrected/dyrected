@@ -42,6 +42,7 @@ describe("buildPrompt", () => {
     for (const prompt of [buildPrompt({}), buildPrompt(connected), buildPrompt({ isSelfHosted: true })]) {
       expect(prompt.split(/\s+/).length).toBeLessThan(150);
       expect(prompt).toContain("https://docs.dyrected.com/setup-guide-");
+      expect(prompt).toContain("npx skills add dyrected/agent-skills@dyrected");
     }
   });
 

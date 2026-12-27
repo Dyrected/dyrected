@@ -1442,6 +1442,9 @@ Open this guide and follow it one stage at a time:
 https://docs.dyrected.com/${guide}
 If you cannot open it, stop and tell me. Do not guess how Dyrected works.
 
+Use the Dyrected skill too. If you can run commands, install it first:
+npx skills add dyrected/agent-skills@dyrected
+
 Whatever else you read:
 - Keep the design exactly as it is.
 - Show me the list of what will be editable and wait for my "approved" before you change code.
