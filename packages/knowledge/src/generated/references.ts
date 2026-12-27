@@ -853,7 +853,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "type",
     "category": "fields",
     "sourcePackage": "@dyrected/core",
-    "description": "A calendar day, stored and returned as an ISO date string.",
+    "description": "A calendar day. The admin saves it at noon UTC, `2026-12-26T12:00:00.000Z`, so sites can format it as it is.",
     "signature": "export type DateField = TypedField<\"date\", string, DateFieldAdmin>;",
     "members": []
   },

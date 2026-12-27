@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react"
 
 import { RenderCell } from "../../../components/ui/render-cell"
 import type { ViewColumnMeta } from "./types"
+import { readDay } from "../../../lib/date-input"
 
 /** Configuration for the auto-linked primary (title) column. */
 export interface PrimaryColumnLink {
@@ -286,7 +287,8 @@ function compareNumbers(a: number, b: number, operator: string): boolean {
 function toTime(value: unknown): number | null {
   if (value instanceof Date) return value.getTime()
   if (typeof value === "string" || typeof value === "number") {
-    const time = new Date(value).getTime()
+    // A plain day is that day here, not midnight UTC.
+    const time = ((typeof value === "string" ? readDay(value) : undefined) ?? new Date(value)).getTime()
     return Number.isNaN(time) ? null : time
   }
   return null

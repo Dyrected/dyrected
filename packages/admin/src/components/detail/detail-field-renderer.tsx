@@ -1,4 +1,3 @@
-import { format } from "date-fns"
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as React from "react"
 import { useState } from "react"
@@ -332,11 +331,7 @@ export function DetailFieldRenderer({
       return (
         <DatePicker
           value={typeof draftValue === "string" ? draftValue : undefined}
-          // A date has no time of day: saving local midnight would read as the day before east of London.
-          onChange={(next) => {
-            const day = isDateTime ? undefined : readDate(next)
-            setDraftValue(day ? format(day, "yyyy-MM-dd") : next ?? "")
-          }}
+          onChange={(next) => setDraftValue(next ?? "")}
           fieldType={isDateTime ? "datetime" : "date"}
           withTime={isDateTime}
         />

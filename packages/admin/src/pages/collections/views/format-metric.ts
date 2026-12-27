@@ -1,3 +1,4 @@
+import { isStoredDay, readDay } from "../../../lib/date-input"
 import { TWELVE_HOUR } from "../../../lib/format"
 /**
  * Formats resolved metric values for display in stat cards.
@@ -12,6 +13,8 @@ export function formatMetricValue(
 
   if (typeof value === "string") {
     if (/^\d{4}-\d{2}-\d{2}/.test(value)) {
+      const day = isStoredDay(value) ? readDay(value) : undefined
+      if (day) return day.toLocaleDateString(undefined, { month: "short", day: "numeric" })
       const d = new Date(value)
       if (!isNaN(d.getTime())) {
         return d.toLocaleDateString(undefined, {

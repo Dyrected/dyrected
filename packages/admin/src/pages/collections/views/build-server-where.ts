@@ -1,4 +1,5 @@
 import type { OperatorFilterValue } from "./build-view-columns"
+import { dayBounds, readDate, readDay } from "../../../lib/date-input"
 
 export const TEXT_LIKE_FIELD_TYPES = new Set([
   "text",
@@ -84,14 +85,14 @@ function isDateField(columnId: string, schema?: any): boolean {
   return field?.type === "date" || field?.type === "datetime"
 }
 
-function getDateBounds(value: unknown): { start: string; end: string } | null {
+function getDateBounds(value: unknown, dayOnly: boolean): { start: string; end: string } | null {
   if (!value) return null
-  const d = new Date(value as string | number | Date)
+  // A plain day like "2026-12-26" is that day here, not midnight UTC.
+  const read = dayOnly ? readDay : readDate
+  const d = read(value as string | Date) ?? new Date(value as string | number | Date)
   if (Number.isNaN(d.getTime())) return null
 
-  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).toISOString()
-  const end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).toISOString()
-  return { start, end }
+  return dayBounds(d, dayOnly)
 }
 
 /**
@@ -119,6 +120,11 @@ export function translateColumnFilter(
 
     // Date / Datetime fields need full-day ranges rather than exact millisecond equality
     if (isDateField(columnId, schema)) {
+      // The system timestamps are moments, even where a schema also lists them as dates.
+      const dayOnly =
+        columnId !== "createdAt" &&
+        columnId !== "updatedAt" &&
+        (schema?.fields ?? []).some((f: any) => f.name === columnId && f.type === "date")
       if (operator === "isEmpty") {
         return {
           OR: [{ [columnId]: null }, { [columnId]: "" }, { [columnId]: { exists: false } }],
@@ -132,8 +138,8 @@ export function translateColumnFilter(
 
       if (operator === "isBetween" || operator === "between") {
         if (!value || !value2) return null
-        const b1 = getDateBounds(value)
-        const b2 = getDateBounds(value2)
+        const b1 = getDateBounds(value, dayOnly)
+        const b2 = getDateBounds(value2, dayOnly)
         if (!b1 || !b2) return null
         const t1 = new Date(b1.start).getTime()
         const t2 = new Date(b2.start).getTime()
@@ -142,7 +148,7 @@ export function translateColumnFilter(
         return { [columnId]: { gte: start, lte: end } }
       }
 
-      const bounds = getDateBounds(value)
+      const bounds = getDateBounds(value, dayOnly)
       if (!bounds) return null
 
       switch (operator) {

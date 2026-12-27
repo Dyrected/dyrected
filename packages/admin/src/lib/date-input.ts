@@ -20,6 +20,30 @@ export function readDate(value: string | Date | undefined): Date | undefined {
   return isValid(moment) ? moment : undefined
 }
 
+// A day alone, or the noon UTC it is saved as. Midnight UTC is how a database date column hands a plain day back.
+const PLAIN_DAY = /^(\d{4}-\d{2}-\d{2})(?:[T ](?:00|12):00(?::00(?:\.0+)?)?(?:Z|\+00(?::?00)?)?)?$/
+
+/** Whether a value is a saved day, with no time of day worth showing. */
+export const isStoredDay = (value: string): boolean => PLAIN_DAY.test(value)
+
+/**
+ * The value of a `date` field as a calendar day: the 26th stays the 26th in every time zone. Anything with another
+ * time of day, such as an older save at local midnight, is read as that moment. Not for `datetime` fields.
+ */
+export function readDay(value: string | Date | undefined): Date | undefined {
+  const day = typeof value === "string" ? PLAIN_DAY.exec(value)?.[1] : undefined
+  return readDate(day ?? value)
+}
+
+/** The day alone, as `2026-12-26`. */
+export const toDayValue = (date: Date): string => format(date, "yyyy-MM-dd")
+
+/**
+ * How a `date` field is saved. Noon UTC is the same calendar day from UTC-12 to UTC+11, so a site can format the
+ * value as it comes without the day moving.
+ */
+export const toStoredDay = (date: Date): string => `${toDayValue(date)}T12:00:00.000Z`
+
 export const UNREADABLE_DATE = "That isn't a date. Type it like 26 Dec 2026, or use the calendar."
 
 export function showDate(date: Date, withTime?: boolean): string {
@@ -43,4 +67,24 @@ export function parseDateInput(text: string, withTime?: boolean): Date | null {
   // ISO timestamps, as copied from an export.
   const iso = /^\d{4}-\d{2}-\d{2}T/.test(cleaned) ? new Date(cleaned) : null
   return iso && isValid(iso) ? iso : null
+}
+
+/**
+ * The range a picked day covers when filtering.
+ *
+ * A `datetime` is a moment, so the range is the local start and end of that day.
+ * A `date` is saved at noon UTC, but other entries hold the day alone, midnight
+ * UTC or the editor's local midnight, so the range reaches back to match those.
+ */
+export function dayBounds(day: Date, dayOnly: boolean): { start: string; end: string } {
+  const at = (h: number, m: number, s: number, ms: number) =>
+    new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m, s, ms).toISOString()
+  if (!dayOnly) return { start: at(0, 0, 0, 0), end: at(23, 59, 59, 999) }
+
+  const plain = toDayValue(day)
+  const localMidnight = at(0, 0, 0, 0)
+  const previous = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1)
+  // Older saves east of London sit on the evening before, but never as early as that day's own noon.
+  const reachesBack = localMidnight < plain && localMidnight > toStoredDay(previous)
+  return { start: reachesBack ? localMidnight : plain, end: toStoredDay(day) }
 }

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react"
 import { addMinutes, endOfMonth, parseISO, startOfMonth, subMonths, addMonths } from "date-fns"
+import { readDay, toStoredDay } from "../../../../lib/date-input"
 import { toast } from "sonner"
 
 import {
@@ -39,8 +40,9 @@ interface CalendarLayoutProps {
 
 export type { CalendarLayoutProps }
 
-function toDate(value: unknown): Date | null {
+function toDate(value: unknown, dayOnly = false): Date | null {
   if (!value) return null
+  if (dayOnly && typeof value === "string") return readDay(value) ?? null
   const date = typeof value === "string" ? parseISO(value) : new Date(value as string)
   return Number.isNaN(date.getTime()) ? null : date
 }
@@ -143,6 +145,11 @@ export function CalendarLayout({
     view.dateField ??
     (schema?.fields ?? []).find((field: any) => field.type === "date" || field.type === "datetime")?.name
 
+  const isDayField = (name: string | undefined) =>
+    (schema?.fields ?? []).some((field: any) => field.name === name && field.type === "date")
+  const startIsDay = isDayField(dateField)
+  const endIsDay = isDayField(view.endDateField)
+
   const titleField =
     (view.columns ?? [])[0] ??
     (schema?.admin as any)?.useAsTitle ??
@@ -235,8 +242,8 @@ export function CalendarLayout({
     return (docs ?? [])
       .filter((doc) => doc[dateField])
       .map((doc) => {
-        const start = toDate(doc[dateField]) ?? new Date()
-        const rawEnd = view.endDateField && doc[view.endDateField] ? toDate(doc[view.endDateField]) : null
+        const start = toDate(doc[dateField], startIsDay) ?? new Date()
+        const rawEnd = view.endDateField && doc[view.endDateField] ? toDate(doc[view.endDateField], endIsDay) : null
         const end = rawEnd ?? addMinutes(start, 60)
         const titleValue = titleField ? doc[titleField] : undefined
         const resourceId = resourceValueOf(doc, resourceField)
@@ -250,13 +257,15 @@ export function CalendarLayout({
           data: doc,
         }
       })
-  }, [docs, dateField, view.endDateField, titleField, resourceField, resources])
+  }, [docs, dateField, view.endDateField, titleField, resourceField, resources, startIsDay, endIsDay])
 
   const persistMove = async (update: EventCalendarProposedUpdate) => {
     const id = String(update.event.id)
     try {
-      const patch: Record<string, unknown> = { [dateField!]: update.start.toISOString() }
-      if (view.endDateField) patch[view.endDateField] = update.end.toISOString()
+      const patch: Record<string, unknown> = {
+        [dateField!]: startIsDay ? toStoredDay(update.start) : update.start.toISOString(),
+      }
+      if (view.endDateField) patch[view.endDateField] = endIsDay ? toStoredDay(update.end) : update.end.toISOString()
       if (resourceField && update.resourceId !== undefined) {
         const current = resourceValueOf(update.event.data as Record<string, any>, resourceField)
         if (current !== update.resourceId) {

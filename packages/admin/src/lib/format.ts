@@ -1,3 +1,4 @@
+import { readDay } from "./date-input"
 export type { DisplayTone } from "@dyrected/core"
 import type {
   BooleanFormat,
@@ -190,7 +191,10 @@ export function formatDate(
   // A bare `time` value like "14:30" is not a valid Date argument on its own.
   const raw = String(value)
   const date =
-    fieldType === "time" && /^\d{1,2}:\d{2}/.test(raw) ? new Date(`1970-01-01T${raw}`) : new Date(raw)
+    fieldType === "time" && /^\d{1,2}:\d{2}/.test(raw)
+      ? new Date(`1970-01-01T${raw}`)
+      : // `new Date("2026-12-26")` is midnight in London, which is the 25th further west.
+        ((fieldType === "date" ? readDay(raw) : undefined) ?? new Date(raw))
   if (Number.isNaN(date.getTime())) return raw
 
   const type = resolved?.type ?? fieldType

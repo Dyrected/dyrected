@@ -6862,9 +6862,9 @@
   {
     "id": "/model-content/fields/date#example-2",
     "page": "/model-content/fields/date",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/model-content/fields/date#example-3",
@@ -6889,6 +6889,34 @@
   },
   {
     "id": "/model-content/fields/date#example-6",
+    "page": "/model-content/fields/date",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/date#example-7",
+    "page": "/model-content/fields/date",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/date#example-8",
+    "page": "/model-content/fields/date",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/date#example-9",
+    "page": "/model-content/fields/date",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/date#example-10",
     "page": "/model-content/fields/date",
     "language": "ts",
     "classification": "syntax-checked",

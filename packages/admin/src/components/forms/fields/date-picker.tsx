@@ -4,7 +4,7 @@ import type { DateFormat } from "@dyrected/core"
 import { CalendarDays, Clock, X } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 
-import { parseDateInput, readDate, showDate } from "../../../lib/date-input"
+import { parseDateInput, readDate, readDay, showDate, toStoredDay } from "../../../lib/date-input"
 import { formatDate } from "../../../lib/format"
 import { useMediaQuery } from "../../../hooks/use-media-query"
 import { cn } from "../../../lib/utils"
@@ -41,7 +41,7 @@ export function DatePicker({
   const [open, setOpen] = React.useState(false)
   const [draftText, setDraftText] = React.useState<string | null>(null)
 
-  const date = React.useMemo(() => readDate(value), [value])
+  const date = React.useMemo(() => (withTime ? readDate(value) : readDay(value)), [value, withTime])
   // Text that couldn't be read is passed on as the value, so the form refuses to save it.
   const unreadable = !date && typeof value === "string" ? value : ""
   const textValue = draftText ?? (date ? showDate(date, withTime) : unreadable)
@@ -51,7 +51,7 @@ export function DatePicker({
   const change = (next: Date | undefined) => {
     setDraftText(null)
     setMonth(next)
-    onChange(next?.toISOString())
+    onChange(next && (withTime ? next.toISOString() : toStoredDay(next)))
   }
 
   const commitText = (raw: string) => {
@@ -79,7 +79,7 @@ export function DatePicker({
   }
 
   const thisYear = new Date().getFullYear()
-  const helperText = date && valueFormat ? formatDate(date.toISOString(), valueFormat, fieldType) : null
+  const helperText = date && valueFormat ? formatDate(withTime ? date.toISOString() : toStoredDay(date), valueFormat, fieldType) : null
 
   return (
     <div className="dy-flex dy-flex-col dy-gap-2 sm:dy-max-w-xs">
@@ -190,8 +190,8 @@ export function DateRangePicker({ id, value, onChange, label, disabled }: DateRa
   const range: DateRange | undefined = React.useMemo(() => {
     if (!value?.from && !value?.to) return undefined
     return {
-      from: readDate(value.from),
-      to: readDate(value.to),
+      from: readDay(value.from),
+      to: readDay(value.to),
     }
   }, [value])
 
@@ -201,8 +201,8 @@ export function DateRangePicker({ id, value, onChange, label, disabled }: DateRa
       return
     }
     onChange({
-      from: selected.from?.toISOString(),
-      to: selected.to?.toISOString(),
+      from: selected.from && toStoredDay(selected.from),
+      to: selected.to && toStoredDay(selected.to),
     })
     if (selected.from && selected.to) setOpen(false)
   }
