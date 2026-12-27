@@ -32,9 +32,9 @@ export function DetailFooterNavigation({
         <button
           type="button"
           onClick={() => navigate(`/collections/${slug}/${prevDoc.id}`)}
-          className="dy-group dy-flex dy-flex-col dy-items-start dy-gap-1 dy-p-4 dy-rounded-2xl dy-border dy-border-border/60 dy-bg-card hover:dy-bg-muted/30 hover:dy-border-border/90 dy-transition-all dy-text-left dy-shadow-xs"
+          className="dy-group dy-flex dy-flex-col dy-items-start dy-gap-1 dy-p-4 dy-rounded-2xl dy-border dy-border-border/60 dy-bg-card hover:dy-bg-muted/30 hover:dy-border-border/90 dy-transition-colors dy-text-left dy-shadow-xs"
         >
-          <div className="dy-flex dy-items-center dy-gap-1.5 dy-text-[11px] dy-font-semibold dy-uppercase dy-tracking-wider dy-text-muted-foreground group-hover:dy-text-primary dy-transition-colors">
+          <div className="dy-flex dy-items-center dy-gap-1.5 dy-text-xs dy-font-medium dy-text-muted-foreground group-hover:dy-text-primary dy-transition-colors">
             <ArrowLeft className="dy-h-3.5 dy-w-3.5 dy-transition-transform group-hover:dy--translate-x-1" />
             <span>Previous {singularLabel}</span>
           </div>
@@ -51,9 +51,9 @@ export function DetailFooterNavigation({
         <button
           type="button"
           onClick={() => navigate(`/collections/${slug}/${nextDoc.id}`)}
-          className="dy-group dy-flex dy-flex-col dy-items-end dy-gap-1 dy-p-4 dy-rounded-2xl dy-border dy-border-border/60 dy-bg-card hover:dy-bg-muted/30 hover:dy-border-border/90 dy-transition-all dy-text-right dy-shadow-xs sm:dy-ml-auto dy-w-full"
+          className="dy-group dy-flex dy-flex-col dy-items-end dy-gap-1 dy-p-4 dy-rounded-2xl dy-border dy-border-border/60 dy-bg-card hover:dy-bg-muted/30 hover:dy-border-border/90 dy-transition-colors dy-text-right dy-shadow-xs sm:dy-ml-auto dy-w-full"
         >
-          <div className="dy-flex dy-items-center dy-gap-1.5 dy-text-[11px] dy-font-semibold dy-uppercase dy-tracking-wider dy-text-muted-foreground group-hover:dy-text-primary dy-transition-colors">
+          <div className="dy-flex dy-items-center dy-gap-1.5 dy-text-xs dy-font-medium dy-text-muted-foreground group-hover:dy-text-primary dy-transition-colors">
             <span>Next {singularLabel}</span>
             <ArrowRight className="dy-h-3.5 dy-w-3.5 dy-transition-transform group-hover:dy-translate-x-1" />
           </div>

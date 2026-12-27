@@ -71,7 +71,7 @@ export function DetailTabsComponent({
               type="button"
               onClick={() => setActiveTab(tab.label)}
               className={cn(
-                "dy-flex dy-items-center dy-gap-2 dy-px-4 dy-py-2.5 dy-text-sm dy-font-semibold dy-border-b-2 dy-transition-all dy-whitespace-nowrap",
+                "dy-flex dy-items-center dy-gap-2 dy-px-4 dy-py-2.5 dy-text-sm dy-font-semibold dy-border-b-2 dy-transition-colors dy-whitespace-nowrap",
                 isActive
                   ? "dy-border-primary dy-text-primary"
                   : "dy-border-transparent dy-text-muted-foreground hover:dy-text-foreground hover:dy-border-border",

@@ -40,6 +40,8 @@ export interface DetailRepeatComponentProps {
   renderItemContent: (item: DetailItem, rowData: any) => React.ReactNode
   parentCollection?: string
   onParentUpdate?: () => Promise<void> | void
+  /** When true, omits the outer card border/radius so the table sits flush inside a parent DetailSection. */
+  embedded?: boolean
 }
 
 const cardSpanClasses: Record<number, string> = {
@@ -82,6 +84,7 @@ export function DetailRepeatComponent({
   renderItemContent,
   parentCollection,
   onParentUpdate,
+  embedded = false,
 }: DetailRepeatComponentProps) {
   const layout = options?.layout || "table"
   const emptyText = options?.emptyText || "No items recorded"
@@ -227,9 +230,9 @@ export function DetailRepeatComponent({
         side={isMobile ? "bottom" : "right"}
         className={cn(
           isMobile
-            ? "dy-h-[85vh] dy-rounded-t-2xl dy-max-h-[90vh]"
-            : "sm:dy-max-w-xl md:dy-max-w-2xl lg:dy-max-w-3xl dy-w-full",
-          "dy-overflow-y-auto dy-p-6 dy-flex dy-flex-col"
+            ? "dy-w-full dy-max-w-none dy-h-[90vh] dy-rounded-t-2xl dy-p-4"
+            : "sm:dy-max-w-xl md:dy-max-w-2xl lg:dy-max-w-3xl dy-w-full dy-p-6",
+          "dy-overflow-y-auto dy-flex dy-flex-col"
         )}
       >
         <SheetHeader className="dy-space-y-1.5 dy-border-b dy-border-border/40 dy-pb-4 dy-pr-8">
@@ -433,41 +436,54 @@ export function DetailRepeatComponent({
         {effectiveData.map((row, rowIdx) => {
           const rowTitle = resolveRowTitle(row, rowIdx)
 
+          const cardBody = (
+            <div>
+              {rowTitle && (
+                <div className="dy-flex dy-items-center dy-justify-between dy-border-b dy-border-border/40 dy-pb-2.5 dy-mb-3.5">
+                  <div className="dy-flex dy-items-center dy-gap-2 dy-min-w-0">
+                    {Icon && <Icon className="dy-h-4 dy-w-4 dy-text-primary dy-shrink-0" />}
+                    <span className="dy-font-semibold dy-text-sm dy-text-card-foreground dy-truncate">
+                      {rowTitle}
+                    </span>
+                  </div>
+                  <span className="dy-text-xs dy-text-muted-foreground/60 dy-font-mono dy-shrink-0 dy-ml-2">
+                    #{rowIdx + 1}
+                  </span>
+                </div>
+              )}
+              <div className="dy-grid dy-grid-cols-12 dy-gap-3">
+                {normalizedItems.map((item, itemIdx) => {
+                  const span = (item as any)?.options?.span ?? 12
+                  const spanClass = cardSpanClasses[span] || "dy-col-span-12"
+                  return (
+                    <div key={itemIdx} className={spanClass}>
+                      {renderItemContent(item, row)}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )
+
+          if (isJoinField) {
+            return (
+              <button
+                key={rowIdx}
+                type="button"
+                onClick={() => handleOpenEdit(row)}
+                className="dy-p-4 dy-bg-card dy-border dy-border-border/60 dy-rounded-xl dy-flex dy-flex-col dy-justify-between dy-transition-colors dy-text-left dy-w-full hover:dy-bg-muted/20"
+              >
+                {cardBody}
+              </button>
+            )
+          }
+
           return (
             <div
               key={rowIdx}
-              onClick={isJoinField ? () => handleOpenEdit(row) : undefined}
-              className={cn(
-                "dy-p-4 dy-bg-card dy-border dy-border-border/60 dy-rounded-xl dy-shadow-sm dy-flex dy-flex-col dy-justify-between dy-transition-colors",
-                isJoinField && "dy-cursor-pointer hover:dy-bg-muted/20"
-              )}
+              className="dy-p-4 dy-bg-card dy-border dy-border-border/60 dy-rounded-xl dy-flex dy-flex-col dy-justify-between"
             >
-              <div>
-                {rowTitle && (
-                  <div className="dy-flex dy-items-center dy-justify-between dy-border-b dy-border-border/40 dy-pb-2.5 dy-mb-3.5">
-                    <div className="dy-flex dy-items-center dy-gap-2 dy-min-w-0">
-                      {Icon && <Icon className="dy-h-4 dy-w-4 dy-text-primary dy-shrink-0" />}
-                      <span className="dy-font-semibold dy-text-sm dy-text-card-foreground dy-truncate">
-                        {rowTitle}
-                      </span>
-                    </div>
-                    <span className="dy-text-xs dy-text-muted-foreground/60 dy-font-mono dy-shrink-0 dy-ml-2">
-                      #{rowIdx + 1}
-                    </span>
-                  </div>
-                )}
-                <div className="dy-grid dy-grid-cols-12 dy-gap-3">
-                  {normalizedItems.map((item, itemIdx) => {
-                    const span = (item as any)?.options?.span ?? 12
-                    const spanClass = cardSpanClasses[span] || "dy-col-span-12"
-                    return (
-                      <div key={itemIdx} className={spanClass}>
-                        {renderItemContent(item, row)}
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
+              {cardBody}
             </div>
           )
         })}
@@ -484,15 +500,8 @@ export function DetailRepeatComponent({
         {effectiveData.map((row, rowIdx) => {
           const rowTitle = resolveRowTitle(row, rowIdx)
 
-          return (
-            <div
-              key={rowIdx}
-              onClick={isJoinField ? () => handleOpenEdit(row) : undefined}
-              className={cn(
-                "dy-p-4 hover:dy-bg-muted/20 dy-transition-colors dy-space-y-2.5",
-                isJoinField && "dy-cursor-pointer"
-              )}
-            >
+          const listBody = (
+            <>
               {rowTitle && (
                 <div className="dy-flex dy-items-center dy-justify-between dy-mb-1">
                   <div className="dy-flex dy-items-center dy-gap-2">
@@ -517,6 +526,25 @@ export function DetailRepeatComponent({
                   )
                 })}
               </div>
+            </>
+          )
+
+          if (isJoinField) {
+            return (
+              <button
+                key={rowIdx}
+                type="button"
+                onClick={() => handleOpenEdit(row)}
+                className="dy-p-4 hover:dy-bg-muted/20 dy-transition-colors dy-space-y-2.5 dy-w-full dy-text-left dy-block"
+              >
+                {listBody}
+              </button>
+            )
+          }
+
+          return (
+            <div key={rowIdx} className="dy-p-4 dy-space-y-2.5">
+              {listBody}
             </div>
           )
         })}
@@ -529,21 +557,38 @@ export function DetailRepeatComponent({
   // Default: Table layout
   return (
     <>
-    <div className="dy-w-full dy-border dy-border-border/60 dy-rounded-xl dy-overflow-x-auto dy-shadow-sm dy-bg-card">
+    <div
+      className={cn(
+        "dy-w-full dy-overflow-x-auto",
+        !embedded && "dy-border dy-border-border/60 dy-rounded-xl dy-shadow-sm dy-bg-card",
+      )}
+    >
       <table className="dy-w-full dy-text-sm dy-text-left">
         <thead className="dy-bg-muted/50 dy-text-xs dy-uppercase dy-text-muted-foreground dy-border-b dy-border-border/60">
           <tr>
             {normalizedItems.map((item, idx) => {
-              const label =
+              const explicitLabel =
                 typeof item === "object" && "options" in item && (item.options as any)?.label
                   ? (item.options as any).label
-                  : typeof item === "object" && "field" in item
-                    ? item.field
-                    : typeof item === "object" && "label" in item
-                      ? item.label
-                      : `Col ${idx + 1}`
+                  : undefined
+              const fieldKey = typeof item === "object" && "field" in item ? item.field : undefined
+              const matchedField = fieldKey
+                ? (targetSchema?.fields || fieldDef?.fields || []).find((f: any) => f.name === fieldKey)
+                : undefined
+              const label =
+                explicitLabel ??
+                matchedField?.label ??
+                (fieldKey
+                  ? fieldKey
+                      .replace(/([A-Z])/g, " $1")
+                      .replace(/[-_.]/g, " ")
+                      .trim()
+                      .replace(/^./, (s: string) => s.toUpperCase())
+                  : typeof item === "object" && "label" in item
+                    ? item.label
+                    : `Col ${idx + 1}`)
               return (
-                <th key={idx} className="dy-px-4 dy-py-3 dy-font-semibold dy-whitespace-nowrap">
+                <th key={idx} className="dy-px-3 sm:dy-px-4 dy-py-2.5 dy-font-semibold dy-whitespace-nowrap">
                   {label}
                 </th>
               )
@@ -554,14 +599,26 @@ export function DetailRepeatComponent({
           {effectiveData.map((row, rowIdx) => (
             <tr
               key={rowIdx}
+              tabIndex={isJoinField ? 0 : undefined}
+              role={isJoinField ? "button" : undefined}
               onClick={isJoinField ? () => handleOpenEdit(row) : undefined}
+              onKeyDown={
+                isJoinField
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        handleOpenEdit(row)
+                      }
+                    }
+                  : undefined
+              }
               className={cn(
                 "hover:dy-bg-muted/20 dy-transition-colors",
-                isJoinField && "dy-cursor-pointer"
+                isJoinField && "dy-cursor-pointer focus:dy-outline-none focus:dy-bg-muted/30"
               )}
             >
               {tableItems.map((item, colIdx) => (
-                <td key={colIdx} className="dy-px-4 dy-py-3 dy-align-top">
+                <td key={colIdx} className="dy-px-3 sm:dy-px-4 dy-py-2.5 sm:dy-py-3 dy-align-top">
                   {renderItemContent(item, row)}
                 </td>
               ))}
