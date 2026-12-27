@@ -12,6 +12,8 @@ import { ArrowLeft, RefreshCw } from "lucide-react"
 
 import { useAdjacentDocuments } from "../../hooks/use-adjacent-documents"
 import { DetailFooterNavigation } from "../../components/detail/detail-footer-navigation"
+import { useCollectionActions } from "./views/use-view-actions"
+import { ActionDialogs } from "./views/action-dialogs"
 
 export function DetailEntryPage() {
   const { slug, id } = useParams<{ slug: string; id: string }>()
@@ -62,13 +64,22 @@ export function DetailEntryPage() {
     enableKeyboardShortcuts: true,
   })
 
+  const { pending, isRunning, initiate, resolve, cancel, isActionRunning } = useCollectionActions({
+    slug: slug || "",
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["collection", slug] })
+      await queryClient.invalidateQueries({ queryKey: ["collections", slug] })
+      await refetch()
+    },
+  })
+
   if (collection && collection.detail === false) {
     return <Navigate to={`/collections/${slug}/${id}/edit`} replace />
   }
 
   if (isLoading) {
     return (
-      <div className="dy-p-6 sm:dy-p-8 dy-space-y-6 dy-max-w-7xl dy-mx-auto">
+      <div className="dy-px-3 dy-py-4 sm:dy-p-6 md:dy-p-8 dy-space-y-6 dy-max-w-7xl dy-mx-auto">
         <div className="dy-h-12 dy-w-1/3 dy-bg-muted/50 dy-rounded-xl dy-animate-pulse" />
         <AdminSectionSkeleton />
         <AdminSectionSkeleton />
@@ -78,7 +89,7 @@ export function DetailEntryPage() {
 
   if (isError || !doc || !collection) {
     return (
-      <div className="dy-p-6 sm:dy-p-8 dy-max-w-xl dy-mx-auto dy-text-center dy-space-y-4">
+      <div className="dy-px-3 dy-py-4 sm:dy-p-6 md:dy-p-8 dy-max-w-xl dy-mx-auto dy-text-center dy-space-y-4">
         <AdminNotFound
           title="Record Not Found"
           description={
@@ -120,6 +131,14 @@ export function DetailEntryPage() {
         nextDoc={nextDoc}
         prevTitle={prevTitle}
         nextTitle={nextTitle}
+        onRunAction={(action) => {
+          if (doc?.id != null) {
+            initiate(action, [String(doc.id)], { doc })
+          }
+        }}
+        isActionRunning={(actionName) =>
+          doc?.id != null ? isActionRunning(actionName, [String(doc.id)]) : false
+        }
       />
       <main className="dy-pt-2">
         <DetailRenderer
@@ -130,6 +149,7 @@ export function DetailEntryPage() {
           client={client}
           schemas={schemas}
           onUpdate={handleUpdate}
+          hideHeaderActions
         />
       </main>
       <DetailFooterNavigation
@@ -138,6 +158,14 @@ export function DetailEntryPage() {
         nextDoc={nextDoc}
         prevTitle={prevTitle}
         nextTitle={nextTitle}
+      />
+      <ActionDialogs
+        collection={slug || ""}
+        schemas={schemas}
+        pending={pending}
+        isRunning={isRunning}
+        onResolve={resolve}
+        onCancel={cancel}
       />
     </div>
   )

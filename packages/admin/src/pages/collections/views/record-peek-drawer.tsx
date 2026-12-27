@@ -81,8 +81,8 @@ export function RecordPeekDrawer({
 
   const detailItems = React.useMemo(() => {
     if (!schema) return []
-    if (schema.detail && Array.isArray(schema.detail.items)) {
-      return schema.detail.items
+    if (Array.isArray(schema.detail)) {
+      return schema.detail
     }
     return generateDefaultDetailSchema(schema)
   }, [schema])
@@ -102,7 +102,7 @@ export function RecordPeekDrawer({
     <Sheet open={isOpen} onOpenChange={(open) => { if (!open) onClose() }}>
       <SheetContent
         side="right"
-        className="dy-w-full sm:dy-max-w-xl md:dy-max-w-2xl lg:dy-max-w-3xl dy-p-0 dy-flex dy-flex-col dy-h-full dy-overflow-hidden dy-bg-background dy-border-l dy-border-border dy-shadow-2xl"
+        className="dy-w-full !dy-max-w-none sm:!dy-max-w-xl md:!dy-max-w-2xl lg:!dy-max-w-3xl dy-p-0 dy-flex dy-flex-col dy-h-full dy-overflow-hidden dy-bg-background dy-border-l dy-border-border dy-shadow-2xl"
       >
         {/* Header */}
         <SheetHeader className="dy-p-4 dy-border-b dy-border-border dy-bg-muted/30 dy-flex-shrink-0">

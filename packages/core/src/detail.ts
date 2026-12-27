@@ -367,6 +367,49 @@ const SENSITIVE_DETAIL_FIELDS = new Set([
   "secret",
 ]);
 
+const SIDEBAR_FIELD_TYPES = new Set([
+  "select",
+  "radio",
+  "boolean",
+  "date",
+  "datetime",
+  "time",
+  "relationship",
+]);
+
+/**
+ * Flattens layout-only `row` fields so nested named fields appear in the default detail view.
+ */
+function flattenDetailFields(fields: Field[]): Field[] {
+  const result: Field[] = [];
+  for (const field of fields) {
+    if (!field) continue;
+    if (field.type === "row" && Array.isArray((field as any).fields)) {
+      result.push(...flattenDetailFields((field as any).fields));
+      continue;
+    }
+    result.push(field);
+  }
+  return result;
+}
+
+const LONG_SECTION_FIELD_TYPES = new Set([
+  "textarea",
+  "richText",
+  "blocks",
+  "array",
+  "object",
+  "json",
+]);
+
+function humanizeDetailLabel(name: string): string {
+  return name
+    .replace(/([A-Z])/g, " $1")
+    .replace(/[-_.]/g, " ")
+    .trim()
+    .replace(/^./, (s) => s.toUpperCase());
+}
+
 /**
  * Generates an automatic default 12-column Detail View schema for a collection or global
  * when no explicit `detail` configuration is provided.
@@ -377,12 +420,10 @@ export function generateDefaultDetailSchema(schema: {
   label?: string;
   slug?: string;
 }): DetailSchema {
-  const fields = schema.fields || [];
-
-  // Group fields into main content fields vs sidebar metadata fields
-  const sidebarFieldTypes = new Set(["select", "radio", "boolean", "date", "datetime", "relationship"]);
+  const fields = flattenDetailFields(schema.fields || []);
 
   const mainFields: DetailItem[] = [];
+  const extraSections: DetailItem[] = [];
   const sidebarFields: DetailItem[] = [];
 
   for (const field of fields) {
@@ -391,6 +432,8 @@ export function generateDefaultDetailSchema(schema: {
     if ((field as any).hidden) continue;
     if (field.admin?.hidden) continue;
 
+    const fieldLabel = field.label || humanizeDetailLabel(field.name);
+
     if (field.type === "join") {
       const joinColumns = (field.admin as { columns?: string[] } | undefined)?.columns;
       const repeatItems: DetailItem[] =
@@ -398,57 +441,87 @@ export function generateDefaultDetailSchema(schema: {
           ? joinColumns.map((col) => displayField(col, { span: 12 }))
           : [displayComputed("Item", "doc.title || doc.name || doc.label || doc.slug || doc.id")];
 
-      mainFields.push(displayRepeat(field.name, repeatItems, { span: 12, layout: "table" }));
+      extraSections.push(
+        displaySection(
+          fieldLabel,
+          [displayRepeat(field.name, repeatItems, { span: 12, layout: "table" })],
+          { span: 8 },
+        ),
+      );
       continue;
     }
 
-    const isSidebar = sidebarFieldTypes.has(field.type) && field.type !== "relationship" && !field.hasMany;
+    const explicitSidebar = (field.admin as { position?: string } | undefined)?.position === "sidebar";
+    const isScalarSidebarType =
+      SIDEBAR_FIELD_TYPES.has(field.type) &&
+      !(field as any).hasMany;
 
-    if (isSidebar && sidebarFields.length < 5) {
+    if (explicitSidebar || isScalarSidebarType) {
       sidebarFields.push(
         displayField(field.name, {
           span: 12,
           display: field.type === "select" || field.type === "radio" ? "badge" : undefined,
         }),
       );
+    } else if (LONG_SECTION_FIELD_TYPES.has(field.type)) {
+      extraSections.push(
+        displaySection(
+          fieldLabel,
+          [displayField(field.name, { span: 12, hideLabel: true })],
+          { span: 8, layout: "vertical" },
+        ),
+      );
     } else {
-      const span =
-        field.type === "richText" ||
-        field.type === "blocks" ||
-        field.type === "textarea" ||
-        field.type === "array" ||
-        field.type === "json" ||
-        field.type === "object"
-          ? 12
-          : 6;
-
       mainFields.push(
         displayField(field.name, {
-          span,
+          span: 12,
         }),
       );
     }
   }
 
+  const hasRecordMetaExpr = "doc.id != null || doc.createdAt != null || doc.updatedAt != null";
+
+  const recordMetaItems: DetailItem[] = [
+    displayText("Record", { variant: "caption", visible: hasRecordMetaExpr }),
+    displayField("id", { label: "ID", display: "copyable", span: 12, hideIfEmpty: true }),
+    displayField("createdAt", { label: "Created", display: "relative", span: 12, hideIfEmpty: true }),
+    displayField("updatedAt", { label: "Updated", display: "relative", span: 12, hideIfEmpty: true }),
+  ];
+
+  const railItems: DetailItem[] =
+    sidebarFields.length > 0
+      ? [...sidebarFields, displayDivider({ spacing: "none", visible: hasRecordMetaExpr }), ...recordMetaItems]
+      : recordMetaItems;
+
   const sections: DetailItem[] = [];
-
   const mainTitle = schema.labels?.singular || schema.label || "Details";
+  const hasMainColumn = mainFields.length > 0 || extraSections.length > 0;
 
-  if (sidebarFields.length > 0) {
+  if (hasMainColumn) {
+    if (mainFields.length > 0) {
+      sections.push(
+        displaySection(mainTitle, mainFields, {
+          span: 8,
+          layout: "auto",
+        }),
+      );
+    }
     sections.push(
-      displaySection(mainTitle, mainFields, {
-        span: 8,
-      }),
-    );
-    sections.push(
-      displaySection("Overview", sidebarFields, {
+      displaySection("Details", railItems, {
         span: 4,
+        layout: "horizontal",
+        variant: "rail",
+        visible: sidebarFields.length > 0 ? true : hasRecordMetaExpr,
       }),
     );
+    sections.push(...extraSections);
   } else {
     sections.push(
-      displaySection(mainTitle, mainFields, {
+      displaySection("Details", railItems, {
         span: 12,
+        layout: "horizontal",
+        variant: "rail",
       }),
     );
   }

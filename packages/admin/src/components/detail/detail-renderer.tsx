@@ -15,7 +15,7 @@ import { ActionDialogs } from "../../pages/collections/views/action-dialogs"
 import { cn } from "../../lib/utils"
 import { useDyrected } from "../../providers/dyrected-context"
 import { isActionAvailable } from "../../pages/collections/views/system-actions"
-import type { DetailItem, DetailSpan } from "@dyrected/core"
+import type { DetailItem, DetailLayoutMode, DetailSpan } from "@dyrected/core"
 
 export interface DetailRendererProps {
   items: DetailItem[]
@@ -27,6 +27,8 @@ export interface DetailRendererProps {
   onUpdate?: (fieldName: string, newValue: any) => Promise<void> | void
   /** Called after a `collection.actions` run completes successfully, in addition to this renderer's own cache invalidation. */
   onActionSuccess?: () => void | Promise<void>
+  /** Suppresses the standalone header-actions bar when rendered inside a page that places them in DetailHeader. */
+  hideHeaderActions?: boolean
 }
 
 const topLevelSpanClasses: Record<number, string> = {
@@ -84,6 +86,7 @@ export function DetailRenderer({
   schemas,
   onUpdate,
   onActionSuccess,
+  hideHeaderActions = false,
 }: DetailRendererProps) {
   let components: any = {}
   try {
@@ -152,6 +155,19 @@ export function DetailRenderer({
     return curr
   }
 
+  function findFieldInList(fields: any[] | undefined, name: string): any {
+    if (!fields) return undefined
+    for (const f of fields) {
+      if (!f) continue
+      if (f.name === name) return f
+      if (f.type === "row" && Array.isArray(f.fields)) {
+        const nested = findFieldInList(f.fields, name)
+        if (nested) return nested
+      }
+    }
+    return undefined
+  }
+
   function findNestedFieldDef(fields: any[] | undefined, path: string): any {
     if (!fields || !path) return undefined
     const parts = path.split(".")
@@ -160,7 +176,7 @@ export function DetailRenderer({
 
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i]
-      found = currentFields?.find((f: any) => f.name === part)
+      found = findFieldInList(currentFields, part)
       if (!found) return undefined
       if (i < parts.length - 1) {
         currentFields = found.fields || found.blocks
@@ -173,6 +189,9 @@ export function DetailRenderer({
     rawItem: DetailItem,
     currentDoc: any = doc,
     scopedFields: any[] | undefined = collection?.fields,
+    sectionLayout?: DetailLayoutMode,
+    isRail?: boolean,
+    embeddedRepeat?: boolean,
   ): React.ReactNode => {
     if (!isDetailItemVisible(rawItem, currentDoc, user)) {
       return null
@@ -181,11 +200,16 @@ export function DetailRenderer({
 
     if (item.type === "section") {
       const visibleSubItems = item.items.filter((subItem) => isDetailItemVisible(subItem, currentDoc, user))
+      const nextSectionLayout = item.options?.layout
+      const nextIsRail = item.options?.variant === "rail"
+      const singleSub = visibleSubItems.length === 1 ? normalizeDetailItem(visibleSubItems[0]) : null
+      const isFlushTableSection =
+        Boolean(singleSub && singleSub.type === "repeat" && (singleSub.options?.layout || "table") === "table")
       return (
-        <DetailSectionComponent title={item.title} options={item.options}>
+        <DetailSectionComponent title={item.title} options={item.options} flush={isFlushTableSection}>
           {visibleSubItems.map((subItem, idx) => (
             <div key={idx} className={innerSpanClasses[getItemSpan(subItem)] || "dy-col-span-12"}>
-              {renderSingleItem(subItem, currentDoc, scopedFields)}
+              {renderSingleItem(subItem, currentDoc, scopedFields, nextSectionLayout, nextIsRail, isFlushTableSection)}
             </div>
           ))}
         </DetailSectionComponent>
@@ -207,7 +231,7 @@ export function DetailRenderer({
               .filter((subItem) => isDetailItemVisible(subItem, currentDoc, user))
               .map((subItem, idx) => (
                 <div key={idx} className={innerSpanClasses[getItemSpan(subItem)] || "dy-col-span-12"}>
-                  {renderSingleItem(subItem, currentDoc, scopedFields)}
+                  {renderSingleItem(subItem, currentDoc, scopedFields, sectionLayout, isRail)}
                 </div>
               ))
           }
@@ -220,7 +244,7 @@ export function DetailRenderer({
       return (
         <DetailGridComponent columns={item.columns}>
           {visibleSubItems.map((subItem, idx) => (
-            <div key={idx}>{renderSingleItem(subItem, currentDoc, scopedFields)}</div>
+            <div key={idx}>{renderSingleItem(subItem, currentDoc, scopedFields, sectionLayout, isRail)}</div>
           ))}
         </DetailGridComponent>
       )
@@ -245,6 +269,7 @@ export function DetailRenderer({
           data={repeatData}
           renderItemContent={(subItem, rowData) => renderSingleItem(subItem, rowData, childFields)}
           parentCollection={collectionSlug}
+          embedded={embeddedRepeat}
         />
       )
     }
@@ -299,7 +324,7 @@ export function DetailRenderer({
       }
       if (variant === "caption") {
         return (
-          <p className={cn("dy-text-xs dy-font-medium dy-text-muted-foreground dy-uppercase dy-tracking-wider", item.options?.className)}>
+          <p className={cn("dy-pt-3 dy-pb-1 dy-text-xs dy-font-semibold dy-text-muted-foreground", item.options?.className)}>
             {item.content}
           </p>
         )
@@ -369,6 +394,8 @@ export function DetailRenderer({
           client={client}
           schemas={schemas}
           onUpdate={onUpdate}
+          sectionLayout={sectionLayout}
+          rail={isRail}
         />
       )
     }
@@ -376,18 +403,45 @@ export function DetailRenderer({
     return null
   }
 
+  const visibleTopItems = items
+    .filter((rawItem) => isDetailItemVisible(rawItem, doc, user))
+    .map((rawItem) => normalizeDetailItem(rawItem))
+
+  const hasSplitRailLayout =
+    visibleTopItems.some((item) => getItemSpan(item) === 4) &&
+    visibleTopItems.every((item) => getItemSpan(item) === 8 || getItemSpan(item) === 4)
+
   return (
     <div className="dy-space-y-4">
-      {headerActions.length > 0 && (
+      {!hideHeaderActions && headerActions.length > 0 && (
         <div className="dy-flex dy-items-center dy-justify-end dy-gap-2 dy-flex-wrap">
           {headerActions.map((action) => renderActionButton(action, doc))}
         </div>
       )}
-      <div className="dy-grid dy-grid-cols-12 dy-gap-4">
-        {items
-          .filter((rawItem) => isDetailItemVisible(rawItem, doc, user))
-          .map((rawItem, idx) => {
-            const item = normalizeDetailItem(rawItem)
+      {hasSplitRailLayout ? (
+        <div className="dy-grid dy-grid-cols-12 dy-gap-4 dy-items-start">
+          <div className="dy-col-span-12 lg:dy-col-span-8 dy-space-y-4 dy-min-w-0">
+            {visibleTopItems
+              .filter((item) => getItemSpan(item) === 8)
+              .map((item, idx) => (
+                <div key={idx} className="dy-min-w-0">
+                  {renderSingleItem(item, doc)}
+                </div>
+              ))}
+          </div>
+          <div className="dy-col-span-12 lg:dy-col-span-4 dy-space-y-4 dy-min-w-0">
+            {visibleTopItems
+              .filter((item) => getItemSpan(item) === 4)
+              .map((item, idx) => (
+                <div key={idx} className="dy-min-w-0">
+                  {renderSingleItem(item, doc)}
+                </div>
+              ))}
+          </div>
+        </div>
+      ) : (
+        <div className="dy-grid dy-grid-cols-12 dy-gap-4 dy-items-start">
+          {visibleTopItems.map((item, idx) => {
             const span = getItemSpan(item)
             const spanClass = topLevelSpanClasses[span] || "dy-col-span-12"
 
@@ -397,7 +451,8 @@ export function DetailRenderer({
               </div>
             )
           })}
-      </div>
+        </div>
+      )}
       <ActionDialogs
         collection={collectionSlug}
         schemas={schemas}
