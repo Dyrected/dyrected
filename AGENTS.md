@@ -57,3 +57,13 @@ Testing and visual screenshots:
 - To take screenshots without adding Playwright to the repo, install `playwright-core` into a temporary/scratch directory with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` and launch the system Chrome via `chromium.launch({ channel: "chrome", headless: true })`.
 - When screenshotting admin components directly via a temporary Vite preview (rather than a running app), import `packages/admin/dist/admin.css` (built via `pnpm --filter @dyrected/admin build`), wrap the root container in `.dy-admin-ui`, and keep the preview files in the conversation scratch directory rather than committing them.
 - Always open and inspect every captured PNG with your file-reading tool before replying so clipping, overflow, missing styles, or truncated headers are caught and fixed first.
+
+
+Skills to use
+- ui-consistency: finding-patterns before changing any screen, then implementing, then
+  verifying. Follow how the admin already builds things.
+- ui-ux-behaves: ui-ux-dialog for import, ui-ux-table for Trash and row actions,
+  ui-ux-passive for status and notices, ui-ux-form for inputs.
+- unslop-anything: review the screens you changed, last. Show me the findings before
+  fixing anything extra.
+- humanizer: run it on any new or changed interface text.
