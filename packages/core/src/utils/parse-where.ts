@@ -11,6 +11,8 @@
  * in every adapter translator.
  */
 
+import { assertFieldName } from './field-name.js';
+
 // ─── DSL Types ──────────────────────────────────────────────────────────────
 
 export type WhereOperatorName =
@@ -128,7 +130,8 @@ export function parseSqlWhere(
   }
 
   function col(field: string): string {
-    return field === 'id' ? 'id' : getJsonField(field);
+    // Adapters write the field into the SQL, so it is checked here for all of them.
+    return field === 'id' ? 'id' : getJsonField(assertFieldName(field));
   }
 
   /**
@@ -379,6 +382,8 @@ export function parseSqlWhere(
  */
 export function parseMongoWhere(where: WhereClause): Record<string, any> {
   function buildOperator(field: string, value: WhereOperator | any): Record<string, any> {
+    // A name such as `$expr` would be read as a MongoDB operator.
+    assertFieldName(field);
     // Shorthand scalar
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       return { [field]: { $eq: value } };

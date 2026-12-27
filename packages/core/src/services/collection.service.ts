@@ -1,3 +1,4 @@
+import { findForbiddenAggregateFields, findPathKeys, pathKeyMessage } from "../utils/request-fields.js";
 import type {
   AuthenticatedUser,
   BaseDocument,
@@ -607,6 +608,9 @@ export class CollectionService {
     const db = this.requireDb(config);
     const readonlyDb = createReadonlyDb(db);
     const { id } = args;
+
+    const pathKeys = scope.overrideAccess ? [] : findPathKeys(args.data);
+    if (pathKeys.length > 0) throw new ServiceError(400, { error: true, message: pathKeyMessage(pathKeys) });
 
     // Passwords are only changed through the change-password flow.
     let data = withoutPublishingData(args.data);
@@ -1224,6 +1228,17 @@ export class CollectionService {
       let where = await this.checkFilters((operation as { where?: Record<string, any> }).where, config, events);
       if (constraint) where = where ? mergeWhereConstraint(where, constraint) : constraint;
       aggregates[name] = { ...operation, where };
+    }
+
+    if (!scope.overrideAccess) {
+      const forbidden = await findForbiddenAggregateFields({ config, collection: this.collection, aggregates, groupBy: args.groupBy, user, req: scope.req });
+      if (forbidden.length > 0) {
+        throw new ServiceError(400, {
+          error: true,
+          code: "INVALID_AGGREGATE",
+          message: `Cannot aggregate on ${forbidden.map((field) => `"${field}"`).join(", ")}. Use a field of ${this.collection.slug} that you can read and filter on.`,
+        });
+      }
     }
 
     return db.aggregate({

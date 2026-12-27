@@ -13,6 +13,7 @@ import { createReadonlyDb } from "../utils/readonly-db.js";
 import type { RequestScope, UpdateEvents } from "./collection.service.js";
 import { DefaultsService } from "./defaults.service.js";
 import { ServiceError } from "./errors.js";
+import { findPathKeys, pathKeyMessage } from "../utils/request-fields.js";
 import { InterpolationService } from "./interpolation.service.js";
 import { PopulationService } from "./population.service.js";
 import { resolveProjectId } from "../utils/tenant.js";
@@ -85,6 +86,9 @@ export class GlobalService {
     const { config, user } = scope;
     const db = this.requireDb(config);
     const originalDoc = (await db.getGlobal({ slug: this.global.slug })) || {};
+
+    const pathKeys = scope.overrideAccess ? [] : findPathKeys(args.data);
+    if (pathKeys.length > 0) throw new ServiceError(400, { error: true, message: pathKeyMessage(pathKeys) });
 
     await this.assertAccess("update", scope, { doc: originalDoc, data: args.data });
 

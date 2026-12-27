@@ -7,6 +7,7 @@ import {
   normalizeGroupKey,
   coerceTypedWhere,
   parseMongoWhere,
+  assertFieldName,
   parseSort,
 } from "@dyrected/core";
 import {
@@ -317,6 +318,12 @@ export class MongoAdapter implements DatabaseAdapter {
   }): Promise<Record<string, any>> {
     if (Object.keys(args.aggregates).length === 0) {
       return {};
+    }
+
+    // Each name becomes `$name` in the pipeline, where `$$ROOT` would return whole documents.
+    const fieldNames = Object.values(args.aggregates).flatMap((op: any) => [op.countDistinct, op.distinct, op.sum, op.avg, op.min, op.max]);
+    for (const field of [...fieldNames, args.groupBy]) {
+      if (typeof field === "string") assertFieldName(field);
     }
 
     await this.ensureInitialized();

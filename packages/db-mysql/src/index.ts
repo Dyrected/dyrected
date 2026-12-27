@@ -1,4 +1,4 @@
-import { DatabaseAdapter, PaginatedResult, parseSort, parseSqlWhere, DuplicateKeyError, generateDocumentId, resolveIndexName, coerceTypedWhere, normalizeGroupKey } from "@dyrected/core";
+import { DatabaseAdapter, PaginatedResult, parseSort, parseSqlWhere, assertFieldName, DuplicateKeyError, generateDocumentId, resolveIndexName, coerceTypedWhere, normalizeGroupKey } from "@dyrected/core";
 import mysql from "mysql2/promise";
 
 function parseMysqlDuplicateKey(message: string): { field?: string; value?: string } {
@@ -805,6 +805,8 @@ FIX INSTRUCTIONS:
     const dateColsForUpdate = this.dateColumns(params.collection);
     for (const [key, val] of Object.entries(params.data)) {
       if (["id", "createdAt", "updatedAt"].includes(key)) continue;
+      // The key is written into the SQL as a JSON path.
+      assertFieldName(key);
 
       const isPromoted = existingCols.includes(key) && !["id", "data", "created_at", "updated_at"].includes(key);
 
@@ -990,7 +992,7 @@ FIX INSTRUCTIONS:
       if (existingCols.includes(field) && !["id", "data"].includes(field)) {
         return `\`${field}\``;
       }
-      return jsonWhereExpr(field);
+      return jsonWhereExpr(assertFieldName(field));
     };
 
     /**
