@@ -1,5 +1,35 @@
 # @dyrected/react
 
+## 2.38.0
+
+### Minor Changes
+
+- d32bd0e: - Dates read as "26 Dec 2026", the calendar has month and year menus and a Today button, and times are picked on a 12-hour clock.
+  - **Form layout** opens beside the form, which reorders as you drag.
+  - **Compare to live** scrolls both pages together and outlines what changed, on sites using this version of `useLivePreview`.
+  - Password boxes on the sign-in screens have a show/hide button.
+  - Class overrides with a screen-size or state prefix now take effect. Among other things, the Compare to live page view uses the full width again.
+  - Larger sidebar rows, edit tabs and drag handles on touch, and named buttons for screen readers.
+- 9181dd5: `DyrectedLink` renders a `url` field, with the editor's label and the new tab and nofollow choices. `Blocks` now warns while you develop when a block type has no component.
+
+### Patch Changes
+
+- Updated dependencies [d32bd0e]
+- Updated dependencies [f477399]
+- Updated dependencies [4604eeb]
+- Updated dependencies [9181dd5]
+- Updated dependencies [586ad4b]
+- Updated dependencies [9515736]
+- Updated dependencies [e59406a]
+- Updated dependencies [791af26]
+- Updated dependencies [9181dd5]
+- Updated dependencies [f477399]
+- Updated dependencies [704213f]
+- Updated dependencies [4604eeb]
+  - @dyrected/admin@2.38.0
+  - @dyrected/sdk@2.38.0
+  - @dyrected/core@2.38.0
+
 ## 2.37.0
 
 ### Patch Changes

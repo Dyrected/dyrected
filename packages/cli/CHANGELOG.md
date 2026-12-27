@@ -1,5 +1,37 @@
 # dyrected
 
+## 2.38.0
+
+### Minor Changes
+
+- 586ad4b: New `dyrected content` commands. `content diff` shows where your site's stored content differs from `initialData` in your config, `content export` saves your globals and documents to a file, and `content import` writes such a file back after listing the changes. Import never deletes.
+
+  Reading through the content API now accepts `?seed=false`, which returns what is stored without filling an empty global or collection from `initialData`.
+
+- e59406a: `dyrected doctor` now reports missing plugin secrets (here and on Cloud), email rules that have nothing to send them, menu entries that are missing, a Cloud deployment that is behind your config, and suggestions about your content model. Each problem comes with the command or setting that fixes it. `doctor --json` prints the results for scripts and coding agents, and `dyrected deploy --check` exits with an error when Cloud is not running your config.
+
+  `doctor` no longer calls valid plugin options such as `forms` and `notify` unknown.
+
+### Patch Changes
+
+- 9181dd5: Two error messages now say what to do. A browser request that cannot reach your server names both addresses and the CORS setting to check, and a Cloud compatibility warning from inside a dependency says whether you can ignore it.
+- 791af26: - New `auth.inviteFields` on an auth collection lists details the invited person fills in with their password. The admin's invitation screen shows them, `verifyToken` returns them as `inviteFields`, and accepting is refused while a required one is empty. `dyrected doctor` reports a name that can't be asked for.
+  - Invitations sent from the admin's **Invite** button now go to `auth.urls.invite` when you set it.
+- Updated dependencies [d32bd0e]
+- Updated dependencies [4604eeb]
+- Updated dependencies [9181dd5]
+- Updated dependencies [586ad4b]
+- Updated dependencies [9515736]
+- Updated dependencies [e59406a]
+- Updated dependencies [791af26]
+- Updated dependencies [9181dd5]
+- Updated dependencies [f477399]
+- Updated dependencies [704213f]
+- Updated dependencies [4604eeb]
+  - @dyrected/sdk@2.38.0
+  - @dyrected/core@2.38.0
+  - @dyrected/knowledge@0.9.0
+
 ## 2.37.0
 
 ### Minor Changes

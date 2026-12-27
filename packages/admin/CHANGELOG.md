@@ -1,5 +1,45 @@
 # @dyrected/admin
 
+## 2.38.0
+
+### Minor Changes
+
+- d32bd0e: - Dates read as "26 Dec 2026", the calendar has month and year menus and a Today button, and times are picked on a 12-hour clock.
+  - **Form layout** opens beside the form, which reorders as you drag.
+  - **Compare to live** scrolls both pages together and outlines what changed, on sites using this version of `useLivePreview`.
+  - Password boxes on the sign-in screens have a show/hide button.
+  - Class overrides with a screen-size or state prefix now take effect. Among other things, the Compare to live page view uses the full width again.
+  - Larger sidebar rows, edit tabs and drag handles on touch, and named buttons for screen readers.
+- 4604eeb: - **Duplicate** asks for the title and any unique values before it creates the copy, suggesting `home-copy` or "Home (copy)". A new `admin.onDuplicate` field setting (`"ask"`, `"auto"`, `"clear"` or `"keep"`) changes that per field.
+  - The edit screen's tool rail no longer sits off the right edge of the window when the live preview is open.
+  - Trash reports a failed load with **Try again**, tells a search with no matches apart from an empty trash, names who deleted each entry, and uses cards on tablets as well as phones. The Trash API returns `deletedByName`.
+  - The CSV import dialog stays open on an outside click, and can't be closed while rows are importing.
+  - Buttons, checkboxes, list titles and media chips are easier to hit on touch screens.
+- 791af26: - New `auth.inviteFields` on an auth collection lists details the invited person fills in with their password. The admin's invitation screen shows them, `verifyToken` returns them as `inviteFields`, and accepting is refused while a required one is empty. `dyrected doctor` reports a name that can't be asked for.
+  - Invitations sent from the admin's **Invite** button now go to `auth.urls.invite` when you set it.
+- f477399: The setup page shows one path in four steps (install, model, check, hand over) and opens only the next one. Developers get a short command and task; the long prompt is for AI app builders. `setupSteps` is exported from `@dyrected/sdk` so other pages can show the same steps.
+
+  The prompt for AI app builders is now a few lines that send the builder to the full guide on docs.dyrected.com. `@dyrected/knowledge` exports it as `SETUP_PROMPT_CLOUD` and `SETUP_PROMPT_SELF_HOSTED`.
+
+### Patch Changes
+
+- f477399: Plain element styles on your site, such as `a { color: blue }` or `button { padding: 30px }`, no longer restyle the embedded admin.
+- 9515736: A `date` field now saves the day you pick at noon UTC, such as `2026-12-26T12:00:00.000Z`, instead of midnight in the editor's time zone. Your site shows the right day with ordinary date formatting, anywhere from UTC-12 to UTC+11. Before, a date picked east of London could read as the day before. Entries saved earlier keep their stored value until someone picks the date again. `datetime` fields are unchanged.
+- Updated dependencies [d32bd0e]
+- Updated dependencies [4604eeb]
+- Updated dependencies [9181dd5]
+- Updated dependencies [586ad4b]
+- Updated dependencies [9515736]
+- Updated dependencies [e59406a]
+- Updated dependencies [791af26]
+- Updated dependencies [9181dd5]
+- Updated dependencies [f477399]
+- Updated dependencies [704213f]
+- Updated dependencies [4604eeb]
+  - @dyrected/sdk@2.38.0
+  - @dyrected/core@2.38.0
+  - @dyrected/knowledge@0.9.0
+
 ## 2.37.0
 
 ### Minor Changes

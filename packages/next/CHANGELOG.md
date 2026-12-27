@@ -1,5 +1,28 @@
 # @dyrected/next
 
+## 2.38.0
+
+### Minor Changes
+
+- 9181dd5: `DyrectedLink` renders a `url` field, with the editor's label and the new tab and nofollow choices. `Blocks` now warns while you develop when a block type has no component.
+
+### Patch Changes
+
+- Updated dependencies [d32bd0e]
+- Updated dependencies [4604eeb]
+- Updated dependencies [9181dd5]
+- Updated dependencies [586ad4b]
+- Updated dependencies [9515736]
+- Updated dependencies [e59406a]
+- Updated dependencies [791af26]
+- Updated dependencies [9181dd5]
+- Updated dependencies [f477399]
+- Updated dependencies [704213f]
+- Updated dependencies [4604eeb]
+  - @dyrected/sdk@2.38.0
+  - @dyrected/react@2.38.0
+  - @dyrected/core@2.38.0
+
 ## 2.37.0
 
 ### Patch Changes

@@ -2,6 +2,14 @@
 
 All notable changes to the Dyrected platform are documented in this file.
 
+## v9.0.1
+
+- `dyrected doctor` now reports missing plugin secrets (here and on Cloud), email rules that have nothing to send them, menu entries that are missing, a Cloud deployment that is behind your config, and suggestions about your content model. Each problem comes with the command or setting that fixes it. `doctor --json` prints the results for scripts and coding agents, and `dyrected deploy --check` exits with an error when Cloud is not running your config.
+
+  `doctor` no longer calls valid plugin options such as `forms` and `notify` unknown. (`@dyrected/plugin-notifications`)
+
+---
+
 ## v6.0.1
 
 - Deliver queued notifications immediately after a rule matches in `afterChange` / `afterDelete`, and slow the `notifications:deliver` retry sweep cron from every minute (`* * * * *`) to every 15 minutes (`*/15 * * * *`) — cutting idle runs by 15× for both self-hosted and Cloud projects. (`@dyrected/plugin-notifications`)
@@ -13,6 +21,14 @@ All notable changes to the Dyrected platform are documented in this file.
 - Add AWS SES (v2 REST API signed with Web Crypto SigV4) and Seamailer transactional REST email providers, plus a `provider` dropdown in `optionsSchema` (`resend`, `seamailer`, `ses`, `smtp`). Both new providers use pure `fetch` with zero Node-only dependencies so they run inside Dyrected Cloud V8 isolates. (`@dyrected/plugin-notifications`)
 
 - Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults. (`@dyrected/plugin-notifications`)
+
+---
+
+## v5.0.1
+
+- `dyrected doctor` now reports missing plugin secrets (here and on Cloud), email rules that have nothing to send them, menu entries that are missing, a Cloud deployment that is behind your config, and suggestions about your content model. Each problem comes with the command or setting that fixes it. `doctor --json` prints the results for scripts and coding agents, and `dyrected deploy --check` exits with an error when Cloud is not running your config.
+
+  `doctor` no longer calls valid plugin options such as `forms` and `notify` unknown. (`@dyrected/plugin-form-builder`, `@dyrected/plugin-seo`)
 
 ---
 
@@ -31,6 +47,58 @@ All notable changes to the Dyrected platform are documented in this file.
 ## v4.0.0
 
 - Add a `forms` option that declares forms in your config. Each one is created once and then belongs to your editors. Needs `@dyrected/core` 2.36 or later; older versions create the forms only while there are none. (`@dyrected/plugin-form-builder`)
+
+---
+
+## v2.38.0
+
+- - Dates read as "26 Dec 2026", the calendar has month and year menus and a Today button, and times are picked on a 12-hour clock.
+  - **Form layout** opens beside the form, which reorders as you drag.
+  - **Compare to live** scrolls both pages together and outlines what changed, on sites using this version of `useLivePreview`.
+  - Password boxes on the sign-in screens have a show/hide button.
+  - Class overrides with a screen-size or state prefix now take effect. Among other things, the Compare to live page view uses the full width again.
+  - Larger sidebar rows, edit tabs and drag handles on touch, and named buttons for screen readers. (`@dyrected/admin`, `@dyrected/react`, `@dyrected/sdk`, `@dyrected/vue`)
+
+- - **Duplicate** asks for the title and any unique values before it creates the copy, suggesting `home-copy` or "Home (copy)". A new `admin.onDuplicate` field setting (`"ask"`, `"auto"`, `"clear"` or `"keep"`) changes that per field.
+  - The edit screen's tool rail no longer sits off the right edge of the window when the live preview is open.
+  - Trash reports a failed load with **Try again**, tells a search with no matches apart from an empty trash, names who deleted each entry, and uses cards on tablets as well as phones. The Trash API returns `deletedByName`.
+  - The CSV import dialog stays open on an outside click, and can't be closed while rows are importing.
+  - Buttons, checkboxes, list titles and media chips are easier to hit on touch screens. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/sdk`)
+
+- - New `auth.inviteFields` on an auth collection lists details the invited person fills in with their password. The admin's invitation screen shows them, `verifyToken` returns them as `inviteFields`, and accepting is refused while a required one is empty. `dyrected doctor` reports a name that can't be asked for.
+  - Invitations sent from the admin's **Invite** button now go to `auth.urls.invite` when you set it. (`@dyrected/admin`, `dyrected`, `@dyrected/core`, `@dyrected/sdk`)
+
+- The setup page shows one path in four steps (install, model, check, hand over) and opens only the next one. Developers get a short command and task; the long prompt is for AI app builders. `setupSteps` is exported from `@dyrected/sdk` so other pages can show the same steps.
+
+  The prompt for AI app builders is now a few lines that send the builder to the full guide on docs.dyrected.com. `@dyrected/knowledge` exports it as `SETUP_PROMPT_CLOUD` and `SETUP_PROMPT_SELF_HOSTED`. (`@dyrected/admin`, `@dyrected/sdk`)
+
+- Plain element styles on your site, such as `a { color: blue }` or `button { padding: 30px }`, no longer restyle the embedded admin. (`@dyrected/admin`)
+
+- A `date` field now saves the day you pick at noon UTC, such as `2026-12-26T12:00:00.000Z`, instead of midnight in the editor's time zone. Your site shows the right day with ordinary date formatting, anywhere from UTC-12 to UTC+11. Before, a date picked east of London could read as the day before. Entries saved earlier keep their stored value until someone picks the date again. `datetime` fields are unchanged. (`@dyrected/admin`, `@dyrected/core`)
+
+- New `dyrected content` commands. `content diff` shows where your site's stored content differs from `initialData` in your config, `content export` saves your globals and documents to a file, and `content import` writes such a file back after listing the changes. Import never deletes.
+
+  Reading through the content API now accepts `?seed=false`, which returns what is stored without filling an empty global or collection from `initialData`. (`dyrected`, `@dyrected/core`)
+
+- `dyrected doctor` now reports missing plugin secrets (here and on Cloud), email rules that have nothing to send them, menu entries that are missing, a Cloud deployment that is behind your config, and suggestions about your content model. Each problem comes with the command or setting that fixes it. `doctor --json` prints the results for scripts and coding agents, and `dyrected deploy --check` exits with an error when Cloud is not running your config.
+
+  `doctor` no longer calls valid plugin options such as `forms` and `notify` unknown. (`dyrected`, `@dyrected/core`)
+
+- Two error messages now say what to do. A browser request that cannot reach your server names both addresses and the CORS setting to check, and a Cloud compatibility warning from inside a dependency says whether you can ignore it. (`dyrected`, `@dyrected/sdk`)
+
+- Security fixes. Upgrade `@dyrected/core` and your database adapter together.
+
+  - **SQL injection (SQLite, MySQL, Postgres):** a user allowed to update a record could put SQL into a field name and read any table in the database. Field names containing quotes, backslashes, `?`, `,`, `{`, `}` or control characters, or starting with `$`, are now refused. Postgres also treats `limit` and `page` as numbers only.
+  - **Password hashes through aggregations:** anyone allowed to read an auth collection could ask for the distinct values of `password`. Aggregations now accept only fields the user can read and filter on.
+  - **Field write access:** an update key such as `profile.role` could change a field whose `access.update` denied it. Updates through the API must now send the whole field, such as `{ "profile": { ... } }`.
+
+  After upgrading, change your `DYRECTED_JWT_SECRET`, API keys and passwords if people you do not fully trust could read or update records.
+
+- `UrlLinkValue` now types `doc`, the linked document the API adds to an internal link when you read with a `depth` of 1 or more. (`@dyrected/core`)
+
+- A true/false field reads back as `true` or `false` after an update, not `1` or `0`. (`@dyrected/db-mysql`)
+
+- `DyrectedLink` renders a `url` field, with the editor's label and the new tab and nofollow choices. `Blocks` now warns while you develop when a block type has no component.
 
 ---
 
@@ -3292,6 +3360,16 @@ All notable changes to the Dyrected platform are documented in this file.
   The source is now split into `shared`, `server` and `admin` folders, with one file per channel and one folder per admin tab, and its tests check the folder rules with `testPluginLayout`. Nothing changes for apps.
 
   The Notifications page now loads in Nuxt: its admin code no longer imports the Node-only main entry of `@dyrected/core`. The "something changes" recipe opens on a collection that has a field to watch, and an email preview shows while the address is still empty. (`@dyrected/plugin-notifications`)
+
+---
+
+## v0.9.0
+
+- The setup page shows one path in four steps (install, model, check, hand over) and opens only the next one. Developers get a short command and task; the long prompt is for AI app builders. `setupSteps` is exported from `@dyrected/sdk` so other pages can show the same steps.
+
+  The prompt for AI app builders is now a few lines that send the builder to the full guide on docs.dyrected.com. `@dyrected/knowledge` exports it as `SETUP_PROMPT_CLOUD` and `SETUP_PROMPT_SELF_HOSTED`. (`@dyrected/knowledge`)
+
+- `UrlLinkValue` now types `doc`, the linked document the API adds to an internal link when you read with a `depth` of 1 or more. (`@dyrected/knowledge`)
 
 ---
 
