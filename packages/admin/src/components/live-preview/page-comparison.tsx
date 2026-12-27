@@ -90,13 +90,15 @@ export interface PageComparisonProps {
   onViewportChange: (viewport: Viewport) => void
   /** Field paths that differ, outlined on both pages where the site annotates them. */
   changedPaths?: string[]
+  /** The same changes as they are placed on the live page. */
+  livePaths?: string[]
 }
 
 /** The published page and the draft preview: side by side when there is room, else one at a time. */
-export function PageComparison({ liveUrl, draft, viewport, onViewportChange, changedPaths = [] }: PageComparisonProps) {
+export function PageComparison({ liveUrl, draft, viewport, onViewportChange, changedPaths = [], livePaths = changedPaths }: PageComparisonProps) {
   const liveRef = useRef<HTMLIFrameElement>(null)
   const draftRef = useRef<HTMLIFrameElement>(null)
-  const sync = useCompareSync(liveRef, draftRef, changedPaths)
+  const sync = useCompareSync(liveRef, draftRef, changedPaths, livePaths)
   const isWide = useMediaQuery("(min-width: 1024px)", true)
   const [side, setSide] = useState<Side>("draft")
 

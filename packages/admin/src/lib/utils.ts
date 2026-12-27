@@ -13,13 +13,30 @@ const PREFIX = "dy";
 
 const twMerge = extendTailwindMerge({ prefix: PREFIX });
 
+// The prefix goes before the variants in the colon syntax ("dy:sm:max-w-xl"), so `sm:dy-max-w-xl` has to be
+// rearranged, not just respelled; otherwise classes with a variant are never seen to conflict.
 function toColonSyntax(className: string): string {
-  // Token boundaries: string start, whitespace, or a variant separator ("hover:dy-flex").
-  return className.replace(/(^|\s|:)dy-/g, "$1dy:");
+  return className.replace(/(^|\s)((?:\S*:)?)(!?)dy-(?=\S)/g, "$1dy:$2$3");
+}
+
+/** Where the variants of a class end: after its last colon outside brackets. */
+function variantsEnd(token: string): number {
+  let depth = 0;
+  let end = 0;
+  for (let index = 0; index < token.length; index++) {
+    if (token[index] === "[" || token[index] === "(") depth++;
+    else if (token[index] === "]" || token[index] === ")") depth--;
+    else if (token[index] === ":" && depth === 0) end = index + 1;
+  }
+  return end;
 }
 
 function toDashSyntax(className: string): string {
-  return className.replace(/(^|\s|:)dy:/g, "$1dy-");
+  return className.replace(/(^|\s)dy:(\S+)/g, (_, space: string, token: string) => {
+    const end = variantsEnd(token);
+    const [, sign, utility] = token.slice(end).match(/^(!?)(.*)$/)!;
+    return `${space}${token.slice(0, end)}${sign}dy-${utility}`;
+  });
 }
 
 /**

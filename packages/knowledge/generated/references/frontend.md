@@ -48,7 +48,7 @@ export function Hero({ page }) {
 }
 ```
 
-Import these from `@dyrected/react` in Next.js client components, not from a server entry. `Blocks` sets the path for each block, so never write an index by hand. In Nuxt, `useLivePreview` and `useDyPath` are auto-imported.
+Import these from `@dyrected/react` in Next.js client components, not from a server entry. `Blocks` sets the path for each block, so never write an index by hand. The same annotations let the admin's **Compare to live** outline changes and scroll the live and draft pages together; `useLivePreview` handles it. In Nuxt, `useLivePreview` and `useDyPath` are auto-imported.
 
 To test: open a page in the admin, type in a field, and check the preview changes; then click the text in the preview and check the field gets focus. While editing, an upload in the live data can be an ID instead of the file, so keep the server's image when it is.
 

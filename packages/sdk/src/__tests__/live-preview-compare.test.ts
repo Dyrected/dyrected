@@ -24,7 +24,8 @@ describe("createPreviewCompare", () => {
   it("answers when the Admin starts, and reports only the person's own scrolling", () => {
     const reply = vi.fn();
     Object.defineProperty(document.documentElement, "scrollHeight", { value: 2000, configurable: true });
-    window.scrollTo = ((_: number, y: number) => Object.defineProperty(window, "scrollY", { value: y, configurable: true })) as any;
+    window.scrollTo = ((to: number | ScrollToOptions, y?: number) =>
+      Object.defineProperty(window, "scrollY", { value: typeof to === "object" ? to.top : y, configurable: true })) as any;
     const compare = createPreviewCompare(reply);
 
     compare.handle({ type: "dyrected-compare-start" });

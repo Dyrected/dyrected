@@ -1,3 +1,4 @@
+import { format } from "date-fns"
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as React from "react"
 import { useState } from "react"
@@ -16,6 +17,7 @@ import {
   Loader2,
 } from "lucide-react"
 import { DatePicker } from "../forms/fields/date-picker"
+import { readDate, UNREADABLE_DATE } from "../../lib/date-input"
 import { Badge } from "../ui/badge"
 import { resolveAdminIcon } from "../../lib/admin-icons"
 import {
@@ -236,6 +238,11 @@ export function DetailFieldRenderer({
   }
 
   const handleSave = async () => {
+    const isDate = ["date", "datetime"].includes(fieldType) || ["date", "datetime"].includes(displayVariant ?? "")
+    if (isDate && draftValue && !readDate(draftValue as string)) {
+      toast.error(UNREADABLE_DATE)
+      return
+    }
     try {
       setIsSaving(true)
       if (onUpdate && fieldName) {
@@ -325,7 +332,11 @@ export function DetailFieldRenderer({
       return (
         <DatePicker
           value={typeof draftValue === "string" ? draftValue : undefined}
-          onChange={(next) => setDraftValue(next ?? "")}
+          // A date has no time of day: saving local midnight would read as the day before east of London.
+          onChange={(next) => {
+            const day = isDateTime ? undefined : readDate(next)
+            setDraftValue(day ? format(day, "yyyy-MM-dd") : next ?? "")
+          }}
           fieldType={isDateTime ? "datetime" : "date"}
           withTime={isDateTime}
         />

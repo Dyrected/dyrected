@@ -233,7 +233,7 @@ function SortableBlockItem({
         <div
           {...attributes}
           {...listeners}
-          className="dy-cursor-grab active:dy-cursor-grabbing dy-text-muted-foreground/40 hover:dy-text-muted-foreground dy-shrink-0 dy-transition-colors"
+          className="dy-cursor-grab active:dy-cursor-grabbing dy-text-muted-foreground/40 hover:dy-text-muted-foreground dy-shrink-0 dy-transition-colors [@media(pointer:coarse)]:dy-p-2.5 [@media(pointer:coarse)]:-dy-m-2.5"
           onClick={(e) => e.stopPropagation()}
           title="Drag to reorder"
         >

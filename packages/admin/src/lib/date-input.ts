@@ -4,13 +4,23 @@ import { format, isValid, parse } from "date-fns"
 export const DATE_INPUT_FORMAT = "d MMM yyyy"
 export const DATE_TIME_INPUT_FORMAT = "d MMM yyyy, h:mm a"
 
-/** A stored value as a local date. A bare `2026-12-26` is that day here, not midnight in London. */
+/**
+ * A stored value as a local date. A bare `2026-12-26` is that day here, not midnight in London. Text that isn't a
+ * date, such as `31 Feb 2026`, is `undefined` even where `new Date` would roll it over into March.
+ */
 export function readDate(value: string | Date | undefined): Date | undefined {
   if (!value) return undefined
-  const date =
-    typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? parse(value, "yyyy-MM-dd", new Date()) : new Date(value)
-  return isValid(date) ? date : undefined
+  if (value instanceof Date) return isValid(value) ? value : undefined
+  const day = /^(\d{4}-\d{2}-\d{2})(?=$|[T ])/.exec(value)?.[1]
+  if (!day) return parseDateInput(value, true) ?? undefined
+  const local = parse(day, "yyyy-MM-dd", new Date())
+  if (!isValid(local)) return undefined
+  if (day === value) return local
+  const moment = new Date(value)
+  return isValid(moment) ? moment : undefined
 }
+
+export const UNREADABLE_DATE = "That isn't a date. Type it like 26 Dec 2026, or use the calendar."
 
 export function showDate(date: Date, withTime?: boolean): string {
   const text = format(date, withTime ? DATE_TIME_INPUT_FORMAT : DATE_INPUT_FORMAT)

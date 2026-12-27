@@ -9,10 +9,11 @@ export function useCompareSync(
   live: RefObject<HTMLIFrameElement>,
   draft: RefObject<HTMLIFrameElement>,
   changedPaths: string[],
+  livePaths: string[],
 ) {
   const [connected, setConnected] = useState(false)
   const readyRef = useRef(new Set<Window>())
-  const pathsRef = useRef(changedPaths)
+  const pathsRef = useRef({ draft: changedPaths, live: livePaths })
 
   // Only commands go to the frames, never content, so the live page learns nothing about the draft but field names.
   const send = (frame: Window | null | undefined, command: PreviewCompareCommand) => frame?.postMessage(command, "*")
@@ -22,11 +23,17 @@ export function useCompareSync(
     send(frame.contentWindow, { type: "dyrected-compare-start" })
   }, [])
 
-  const pathsKey = changedPaths.join("\n")
+  const highlight = useCallback((frame: Window) => {
+    const side = frame === live.current?.contentWindow ? "live" : "draft"
+    send(frame, { type: "dyrected-compare-highlight", paths: pathsRef.current[side] })
+  }, [live])
+
+  const pathsKey = JSON.stringify([changedPaths, livePaths])
   useEffect(() => {
-    pathsRef.current = pathsKey ? pathsKey.split("\n") : []
-    for (const frame of readyRef.current) send(frame, { type: "dyrected-compare-highlight", paths: pathsRef.current })
-  }, [pathsKey])
+    const [draftPaths, liveOnes] = JSON.parse(pathsKey) as [string[], string[]]
+    pathsRef.current = { draft: draftPaths, live: liveOnes }
+    for (const frame of readyRef.current) highlight(frame)
+  }, [pathsKey, highlight])
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -38,7 +45,7 @@ export function useCompareSync(
       if (event.data?.type === "dyrected-compare-ready") {
         readyRef.current.add(from)
         setConnected(true)
-        send(from, { type: "dyrected-compare-highlight", paths: pathsRef.current })
+        highlight(from)
       }
       if (event.data?.type === "dyrected-compare-scroll") {
         const other = frames.find((frame) => frame !== from)
@@ -47,7 +54,7 @@ export function useCompareSync(
     }
     window.addEventListener("message", handleMessage)
     return () => window.removeEventListener("message", handleMessage)
-  }, [live, draft])
+  }, [live, draft, highlight])
 
   return { connected, greet }
 }

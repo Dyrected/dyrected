@@ -106,6 +106,7 @@ function NavItem({
     <Link
       to={to}
       onClick={onClick}
+      aria-label={collapsed && typeof label === "string" ? label : undefined}
       className={cn(
         "dy-group dy-flex dy-items-center dy-gap-3 dy-rounded-md dy-px-3 dy-py-[calc(0.5rem*var(--dy-density,1))] dy-text-[13px] dy-font-medium dy-transition-all dy-duration-150",
         collapsed ? "dy-justify-center dy-px-2" : "",
@@ -227,7 +228,7 @@ function NavSubItem({
       to={to}
       onClick={onClick}
       className={cn(
-        "dy-group dy-relative dy-flex dy-items-center dy-gap-2.5 dy-rounded-md dy-px-2.5 dy-py-1.5 dy-text-xs dy-transition-all dy-duration-150",
+        "dy-group dy-relative dy-flex dy-items-center dy-gap-2.5 dy-rounded-md dy-px-2.5 dy-py-1.5 dy-text-xs dy-transition-all dy-duration-150 [@media(pointer:coarse)]:dy-min-h-10",
         active
           ? "dy-bg-primary dy-text-primary-foreground dy-font-semibold dy-shadow-xs"
           : "dy-text-muted-foreground hover:dy-bg-accent hover:dy-text-foreground"
@@ -287,7 +288,8 @@ function NavGroup({
     <div className="dy-space-y-1">
       <button
         onClick={() => setExpanded(!expanded)}
-        className="dy-flex dy-w-full dy-items-center dy-justify-between dy-px-3 dy-mt-4 dy-mb-1 dy-group"
+        aria-expanded={expanded}
+        className="dy-flex dy-w-full dy-items-center dy-justify-between dy-px-3 dy-mt-4 dy-mb-1 dy-group [@media(pointer:coarse)]:dy-min-h-9"
       >
         <div className="dy-flex dy-items-center dy-gap-1.5 dy-min-w-0">
           {GroupIcon && <GroupIcon className="dy-h-3 dy-w-3 dy-text-muted-foreground/40 dy-shrink-0" />}
@@ -489,6 +491,7 @@ function CollapsedNavMenu({
             ? "dy-bg-accent/60 dy-text-foreground dy-font-semibold"
             : "dy-text-muted-foreground hover:dy-bg-accent hover:dy-text-foreground"
       )}
+      aria-label={`Open ${label} views`}
     >
       <Icon
         className={cn(
