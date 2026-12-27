@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { setupSteps, type SetupModelPath, type SetupStep, type SetupStepId } from "@dyrected/sdk";
+import { useDyrected } from "../../providers/dyrected-context";
+import { cn } from "../../lib/utils";
 import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { buildGuideUrl, buildPrompt } from "./utils";
 import { isNewerVersion, useLatestRelease } from "../../hooks/use-latest-release";
@@ -19,34 +22,94 @@ export interface SetupPromptProps {
   config: SetupPromptConfig;
 }
 
-const steps = [
-  "Paste the prompt into your AI builder — the same one that owns the website code.",
-  'Review the content list the AI sends back. Correct anything missing or wrong, then say "approved".',
-  "Your credentials are already in the prompt. The AI will use them at Stage 4.",
-  "Test one real edit in the admin. If the change appears on the website, invite the client.",
+type Audience = "developer" | "builder";
+
+const AUDIENCE_KEY = "dyrected-setup-audience";
+const AI_BUILDERS = new Set(["lovable", "bolt", "other-ai"]);
+
+const BUILDER_STEPS: SetupStep[] = [
+  {
+    id: "model",
+    title: "Paste the prompt into your AI builder",
+    body: 'Use the builder that owns the website code. Check the content list it sends back, then say "approved".',
+  },
+  { id: "check", title: "Check that it worked", body: "This confirms your content model arrived and content can be read." },
+  { id: "handoff", title: "Hand over to your editor", body: "Change one thing here, check that your site shows it, then invite the person who will edit." },
 ];
 
-const stepsNoCredentials = [
-  "Paste the prompt into your AI builder — the same one that owns the website code.",
-  'Review the content list the AI sends back. Correct anything missing or wrong, then say "approved".',
-  "When the AI reaches Stage 4, it will ask for your Project ID, Project API key, and Base URL.",
-  "Test one real edit in the admin. If the change appears on the website, invite the client.",
-];
+const count = (total: number, noun: string) => `${total} ${noun}${total === 1 ? "" : "s"}`;
 
-const stepsSelfHosted = [
-  "Paste the prompt into your AI builder — the same one that owns the website code.",
-  'Review the content list the AI sends back. Correct anything missing or wrong, then say "approved".',
-  "When the AI reaches Stage 4, it will ask for the self-hosted connection and security details it still needs.",
-  "Test one real edit in the admin. If the change appears on the website, invite the client.",
-];
+/** The last answer to "developer or AI app builder?", or a guess from the project's tool. */
+function initialAudience(techStack?: string): Audience {
+  try {
+    const saved = window.localStorage.getItem(AUDIENCE_KEY);
+    if (saved === "developer" || saved === "builder") return saved;
+  } catch {
+    // Storage can be blocked. The guess below still works.
+  }
+  return techStack && AI_BUILDERS.has(techStack) ? "builder" : "developer";
+}
+
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      className="dy-inline-flex dy-items-center dy-gap-1.5 dy-rounded-lg dy-border dy-border-border dy-bg-background dy-px-3 dy-py-1.5 dy-text-xs dy-font-semibold dy-text-foreground dy-transition-colors hover:dy-bg-muted"
+    >
+      {copied ? <Check className="dy-h-3.5 dy-w-3.5 dy-text-primary" /> : <Copy className="dy-h-3.5 dy-w-3.5" />}
+      {copied ? "Copied" : label}
+    </button>
+  );
+}
+
+function Choice<T extends string>({ label, value, options, onChange }: {
+  label: string;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="dy-inline-flex dy-flex-wrap dy-gap-1 dy-rounded-lg dy-bg-muted dy-p-1">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            "dy-rounded-md dy-px-3 dy-py-1.5 dy-text-xs dy-font-semibold dy-transition-colors",
+            value === option.value ? "dy-bg-background dy-text-foreground dy-shadow-sm" : "dy-text-muted-foreground hover:dy-text-foreground",
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function SetupPromptUI({ config }: SetupPromptProps) {
   const { setupPrompt, systemInfo, docsUrl } = useAdminFeatures();
-  const [copied, setCopied] = useState(false);
+  const { schemas, client } = useDyrected();
+  const [audience, setAudience] = useState<Audience>(() => initialAudience(config.defaultTechStack));
+  const [path, setPath] = useState<SetupModelPath>("agent");
+  const [openStep, setOpenStep] = useState<SetupStepId | null>(null);
+  const [check, setCheck] = useState<{ state: "idle" | "running" | "passed" | "failed"; message?: string }>({ state: "idle" });
   const projectId = config.projectId ?? config.siteId;
+  // A Cloud project is always reached with its ID and key. Without them this admin belongs to a self-hosted app.
+  const selfHosted = config.isSelfHosted ?? !(projectId && config.apiKey);
   const guideUrl = buildGuideUrl(config);
   const hasCredentials = !!(
-    !config.isSelfHosted &&
+    !selfHosted &&
     projectId &&
     config.apiKey &&
     config.baseUrl
@@ -55,17 +118,54 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
   const apiDocsUrl = config.baseUrl
     ? `${config.baseUrl.replace(/\/$/, "")}/api/docs`
     : null;
-  const guideSteps = config.isSelfHosted
-    ? stepsSelfHosted
-    : hasCredentials
-      ? steps
-      : stepsNoCredentials;
-  const promptText = buildPrompt(config);
+  const promptText = buildPrompt({ ...config, isSelfHosted: selfHosted });
 
-  async function copyPrompt() {
-    await navigator.clipboard.writeText(promptText);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+  const collections = (schemas?.collections ?? []).filter((collection) => !collection.auth && !collection.slug.startsWith("__"));
+  const globals = schemas?.globals ?? [];
+  // A project with a content model is past installing and modelling.
+  const hasContent = collections.length > 0 || globals.length > 0;
+
+  const steps = audience === "builder"
+    ? BUILDER_STEPS
+    : setupSteps({
+        backend: selfHosted ? "self-hosted" : "cloud",
+        path,
+        framework: config.defaultTechStack,
+        projectId,
+        apiKey: config.apiKey,
+        apiUrl: config.baseUrl,
+      });
+  const current: SetupStepId = check.state === "passed" ? "handoff" : hasContent ? "check" : steps[0].id;
+  const open = openStep ?? current;
+  const done = (id: SetupStepId) => (hasContent && (id === "install" || id === "model")) || (check.state === "passed" && id === "check");
+
+  function chooseAudience(next: Audience) {
+    setAudience(next);
+    setOpenStep(null);
+    try {
+      window.localStorage.setItem(AUDIENCE_KEY, next);
+    } catch {
+      // Not remembered, which is all that is lost.
+    }
+  }
+
+  async function runCheck() {
+    setCheck({ state: "running" });
+    try {
+      if (!client) throw new Error("The admin is not connected to a server.");
+      const model = await client.getSchemas();
+      const readable = model.collections.filter((collection) => !collection.auth && !collection.slug.startsWith("__"));
+      if (readable.length === 0 && model.globals.length === 0) {
+        setCheck({ state: "failed", message: "The server has no content model yet. Finish the step before this one." });
+        return;
+      }
+      if (model.globals[0]) await client.global(model.globals[0].slug).get();
+      else await client.collection(readable[0].slug).find({ limit: 1 });
+      setCheck({ state: "passed", message: `Found ${count(readable.length, "collection")} and ${count(model.globals.length, "global")}, and content reads.` });
+      setOpenStep(null);
+    } catch (error) {
+      setCheck({ state: "failed", message: error instanceof Error ? error.message : "The check could not run." });
+    }
   }
 
   const currentVersion =
@@ -137,73 +237,103 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
       {setupPrompt && (
       <>
       {/* Header */}
-      <div className="dy-space-y-2">
+      <div className="dy-space-y-3">
         <h1 className="dy-text-2xl dy-font-semibold dy-tracking-tight dy-text-foreground">
           Set up your site
         </h1>
-        <p className="dy-text-sm dy-leading-6 dy-text-muted-foreground">
-          Copy the prompt below and paste it into your AI builder. It handles
-          the setup in stages.
-        </p>
+        <Choice
+          label="How are you building this site?"
+          value={audience}
+          onChange={chooseAudience}
+          options={[
+            { value: "developer", label: "I write the code" },
+            { value: "builder", label: "I use an AI app builder" },
+          ]}
+        />
       </div>
 
-      {/* Steps */}
+      {/* Steps: the next one is open, the others are one line each. */}
       <ol className="dy-space-y-3">
-        {guideSteps.map((step, index) => (
-          <li key={index} className="dy-flex dy-gap-3 dy-text-sm">
-            <span className="dy-flex dy-h-6 dy-w-6 dy-shrink-0 dy-items-center dy-justify-center dy-rounded-full dy-bg-muted dy-text-xs dy-font-semibold dy-tabular-nums dy-text-foreground">
-              {index + 1}
-            </span>
-            <span className="dy-leading-6 dy-text-muted-foreground">
-              {step}
-            </span>
+        {steps.map((step, index) => (
+          <li key={step.id} className="dy-rounded-xl dy-border dy-border-border dy-bg-card">
+            <button
+              type="button"
+              aria-expanded={open === step.id}
+              onClick={() => setOpenStep(step.id)}
+              className="dy-flex dy-w-full dy-items-center dy-gap-3 dy-px-4 dy-py-3 dy-text-left dy-text-sm"
+            >
+              <span className="dy-flex dy-h-6 dy-w-6 dy-shrink-0 dy-items-center dy-justify-center dy-rounded-full dy-bg-muted dy-text-xs dy-font-semibold dy-tabular-nums dy-text-foreground">
+                {done(step.id) ? <Check className="dy-h-3.5 dy-w-3.5" aria-label="Done" /> : index + 1}
+              </span>
+              <span className={cn("dy-font-semibold", open === step.id ? "dy-text-foreground" : "dy-text-muted-foreground")}>
+                {step.title}
+              </span>
+            </button>
+
+            {open === step.id && (
+              <div className="dy-space-y-3 dy-border-t dy-border-border dy-p-4">
+                {audience === "developer" && step.id === "model" && (
+                  <Choice<SetupModelPath>
+                    label="Who makes the change?"
+                    value={path}
+                    onChange={setPath}
+                    options={[
+                      { value: "agent", label: "Ask your agent" },
+                      { value: "manual", label: "Do it yourself" },
+                    ]}
+                  />
+                )}
+                <p className="dy-text-sm dy-leading-6 dy-text-muted-foreground">{step.body}</p>
+
+                {step.code && (
+                  <div className="dy-space-y-2">
+                    <pre className="dy-max-h-64 dy-overflow-auto dy-rounded-lg dy-bg-muted/50 dy-p-3 dy-text-xs dy-leading-5 dy-text-foreground">
+                      <code>{step.code}</code>
+                    </pre>
+                    <CopyButton text={step.code} label="Copy" />
+                  </div>
+                )}
+
+                {audience === "builder" && step.id === "model" && (
+                  <div className="dy-space-y-2">
+                    <CopyButton text={promptText} label="Copy prompt" />
+                    <pre className="dy-max-h-64 dy-overflow-auto dy-whitespace-pre-wrap dy-rounded-lg dy-bg-muted/50 dy-p-3 dy-text-xs dy-leading-5 dy-text-foreground">
+                      <code>{promptText}</code>
+                    </pre>
+                    <p className="dy-text-xs dy-text-muted-foreground">
+                      {hasCredentials
+                        ? `Your connection details for ${config.siteName || projectId} are already in the prompt.`
+                        : "The prompt asks for your connection details when it needs them."}
+                    </p>
+                  </div>
+                )}
+
+                {step.id === "check" && (
+                  <div className="dy-space-y-2">
+                    <button
+                      type="button"
+                      onClick={runCheck}
+                      disabled={check.state === "running"}
+                      className="dy-inline-flex dy-items-center dy-rounded-lg dy-bg-primary dy-px-3 dy-py-1.5 dy-text-xs dy-font-semibold dy-text-primary-foreground disabled:dy-opacity-60"
+                    >
+                      {check.state === "running" ? "Checking…" : "Check now"}
+                    </button>
+                    {check.message && (
+                      <p role="status" className={cn("dy-text-sm", check.state === "failed" ? "dy-text-destructive" : "dy-text-foreground")}>
+                        {check.message}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ol>
 
-      {/* Prompt card */}
-      <div className="dy-overflow-hidden dy-rounded-xl dy-border dy-border-border dy-bg-card">
-        {/* Bar */}
-        <div className="dy-flex dy-items-center dy-justify-between dy-gap-4 dy-border-b dy-border-border dy-px-4 dy-py-3">
-          <div>
-            <p className="dy-text-xs dy-font-semibold dy-uppercase dy-tracking-[0.12em] dy-text-muted-foreground">
-              Setup prompt
-            </p>
-            {hasCredentials && (
-              <p className="dy-mt-0.5 dy-text-xs dy-text-muted-foreground">
-                Credentials pre-filled for {config.siteName || projectId}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={copyPrompt}
-            className="dy-inline-flex dy-items-center dy-gap-1.5 dy-rounded-lg dy-border dy-border-border dy-bg-background dy-px-3 dy-py-1.5 dy-text-xs dy-font-semibold dy-text-foreground dy-transition-colors hover:dy-bg-muted"
-          >
-            {copied ? (
-              <Check className="dy-h-3.5 dy-w-3.5 dy-text-primary" />
-            ) : (
-              <Copy className="dy-h-3.5 dy-w-3.5" />
-            )}
-            {copied ? "Copied" : "Copy prompt"}
-          </button>
-        </div>
-
-        {/* Prompt text */}
-        <pre className="dy-max-h-64 dy-overflow-y-auto dy-p-4 dy-text-[11px] dy-leading-5 dy-text-muted-foreground">
-          <code>{promptText}</code>
-        </pre>
-
-        {/* Footer note */}
-        <div className="dy-border-t dy-border-border dy-px-4 dy-py-3">
-          <p className="dy-text-xs dy-text-muted-foreground">
-            Paste this into the AI builder or code agent that can edit the
-            website code.
-            {!hasCredentials &&
-              " The prompt will ask for your connection details at the right stage."}
-          </p>
-        </div>
-      </div>
+      {check.state === "passed" && open !== "check" && (
+        <p role="status" className="dy-text-sm dy-text-muted-foreground">{check.message}</p>
+      )}
 
       {/* Links */}
       <div className="dy-flex dy-flex-col dy-gap-2 sm:dy-flex-row">

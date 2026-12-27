@@ -11,6 +11,10 @@ If you also need the date, use [Datetime](/docs/model-content/fields/datetime); 
 defineTimeField({ name: 'opensAt', label: 'Opens at' })
 ```
 
+## What editors see
+
+Three lists: hour, minute, and am or pm. The saved value is still 24-hour `HH:mm`, so `8:05 pm` is stored as `20:05`.
+
 ## Formatting how the time displays
 
 By default a time renders in a short style in the admin list. Set `admin.format` with a `timeStyle` when you want more or less detail — for example, to include seconds:

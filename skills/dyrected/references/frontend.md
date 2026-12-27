@@ -23,9 +23,9 @@ Cloud variable names: `NEXT_PUBLIC_DYRECTED_URL`, `NEXT_PUBLIC_DYRECTED_PROJECT_
 | Rich text | `<DyrectedRichText content={body} />` | `<DyrectedRichText>` | `DyrectedRichText` |
 | Image | `<DyrectedImage>` or `image.url` | `<DyrectedImage>` | `DyrectedImage` |
 | Blocks | `<Blocks items={page.layout} path="layout" components={…} />` | `<DyrectedBlocks>` | `Blocks` |
-| URL | the `link` helper in `modeling.md` | same | same |
+| URL | `<DyrectedLink value={page.cta} />` | `<DyrectedLink>` | `DyrectedLink` |
 
-Relationships and uploads are populated one level deep by default. `Blocks` skips a `blockType` it has no component for, so check every block you defined has one.
+Relationships and uploads are populated one level deep by default. `Blocks` skips a `blockType` it has no component for and warns about it while developing, so check every block you defined has one.
 
 ## Preview and click-to-edit
 
@@ -48,6 +48,10 @@ export function Hero({ page }) {
 }
 ```
 
-Import these from `@dyrected/react` in Next.js client components, not from a server entry. `Blocks` sets the path for each block, so never write an index by hand. In Nuxt, `useLivePreview` and `useDyPath` are auto-imported.
+Import these from `@dyrected/react` in Next.js client components, not from a server entry. `Blocks` sets the path for each block, so never write an index by hand. The same annotations let the admin's **Compare to live** outline changes and scroll the live and draft pages together; `useLivePreview` handles it. In Nuxt, `useLivePreview` and `useDyPath` are auto-imported.
 
 To test: open a page in the admin, type in a field, and check the preview changes; then click the text in the preview and check the field gets focus. While editing, an upload in the live data can be an ID instead of the file, so keep the server's image when it is.
+
+## Embedding and demos
+
+The admin fills its parent, so wrap it in an element with a height (`100dvh` for a full page). For a public demo, never expose the real admin or content: make a second config with `sqliteAdapter({ filename: ":memory:" })`, no auth collection, `exposeSchemaPublicly: true`, open `access` on made-up content and no uploads or email, mount it under its own `basePath`, and pass that as the demo admin's `baseUrl`.

@@ -1,8 +1,64 @@
 # Admin UI: flaws and improvements
 
 **Date:** 2026-12-26
-**Status:** All items are built. Items 1 to 9 and 19 are in PR #88; 10 to 18 are awaiting review.
+**Status:** Items 1 to 19 are released in 2.37.0. Items 20 to 28 are on `main` or in the follow-up work, and waiting for a release. See [Progress](#progress).
 **Scope:** `packages/admin`, plus two items that need `packages/core`.
+
+## Progress
+
+Last updated 27 December 2026. The item descriptions below record what was seen before the work; they do not describe the admin as it is now.
+
+| Items | State | Notes |
+|---|---|---|
+| 1 to 9 | Released | Trash still has the gaps in items 20 to 22. |
+| 10 to 15 | Released | Export moved into the header's "More actions" menu. |
+| 16 | Released | Number steppers show only when a field has both `min` and `max`. |
+| 17, 18, 19 | Released | SQLite booleans were tested. The PostgreSQL and MySQL adapter tests pass too (MongoDB skipped). |
+
+### Also shipped in PR #88
+
+Added from review while the work was under way:
+
+- **Edit screen:** a rail on the right for Layout, Activity and Preview, tabs and a breadcrumb that stay pinned, one header and a bottom publishing bar on phones, and white fields on a tinted page.
+- **Publishing:** one Activity panel in place of history and workflow, optional review lock and second approver, and **Compare to live** with a side-by-side page view.
+- **Fields:** "Open in a new tab" and "Don't let search engines follow it" on links, `admin.position: "sidebar"`, and 12-hour times.
+- **Security:** a client can no longer send publishing data in a save, plus the other gaps found in code review.
+
+## Follow-up items
+
+Merged in PR #94, 26 December 2026. Not released.
+
+| Item | What was wrong | What changed |
+| --- | --- | --- |
+| 20 | A failed Trash load said "Trash is empty". | Shows the reason and **Try again**. |
+| 21 | A search with no matches read as an empty Trash. | Says nothing matches, with **Clear search and filters**. |
+| 22 | "Deleted by" showed a user ID. | The API returns `deletedByName`. |
+| 23 | An outside click closed the CSV import dialog. | It stays open, and can't be closed while importing. |
+| 24 | **Duplicate** copied unique values, so it failed. | Asks for the title and unique values; `admin.onDuplicate` changes that per field. |
+| 25 | With the live preview open, the edit screen's tool rail sat off the right edge (seen in production on 2.37.0). | The form column takes what the preview and rail leave. |
+| 26 | Small touch targets, and the Trash table hid columns on tablets. | Buttons, checkboxes, list titles and chips are larger on touch; Trash uses cards below 1024px. |
+| 28 | Accepting an invitation only asked for a password. | `auth.inviteFields` adds fields such as name and job title; the admin's invite button also respects `auth.urls.invite`. |
+
+## Finished after PR #95
+
+27 December 2026. Part of this is in commit `0e52fa77` on `main`; the rest is on `feat/admin-ui-finish`.
+
+| What | Change |
+| --- | --- |
+| 27 | **Form layout** opens beside the form like **Activity**, and the form reorders as you drag. Below 1024px it replaces the form. |
+| Dates | Type a date, or pick month and year from lists. Times use hour, minute and am/pm lists. |
+| Passwords | A show and hide button on the sign-in, setup and invitation screens. |
+| Compare to live, stage 2 | The two pages scroll together and changes are outlined. A site needs the new SDK release for this. |
+| Compare to live width | The **Page** view was stuck narrow in 2.37.0, because `cn()` did not merge classes with a screen-size prefix. |
+| MySQL | True and false fields read back as `1` and `0` after an update. |
+| Keyboard and touch | Named the unnamed buttons, and made tabs and sidebar rows larger on touch. |
+
+Screenshots are in [admin-ui-screenshots](admin-ui-screenshots/README.md).
+
+## Still to check
+
+- A real phone and a screen reader. These have not been tried.
+- **Compare to live** on a real site. Token preview mode passed on a demo site only.
 
 ## How this was found
 

@@ -107,6 +107,13 @@
   {
     "id": "/deliver-content/displaying-content/overview#example-8",
     "page": "/deliver-content/displaying-content/overview",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deliver-content/displaying-content/overview#example-9",
+    "page": "/deliver-content/displaying-content/overview",
     "language": "vue",
     "classification": "syntax-checked",
     "validation": "Inventoried vue example"
@@ -619,15 +626,15 @@
     "id": "/deliver-content/sdk-api/overview#example-20",
     "page": "/deliver-content/sdk-api/overview",
     "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deliver-content/sdk-api/overview#example-21",
     "page": "/deliver-content/sdk-api/overview",
     "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/deliver-content/sdk-api/overview#example-22",
@@ -778,6 +785,13 @@
   },
   {
     "id": "/deliver-content/sdk-api/overview#example-43",
+    "page": "/deliver-content/sdk-api/overview",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/deliver-content/sdk-api/overview#example-44",
     "page": "/deliver-content/sdk-api/overview",
     "language": "ts",
     "classification": "syntax-checked",
@@ -1248,9 +1262,9 @@
   {
     "id": "/deployment-and-operations/authentication/operations#example-23",
     "page": "/deployment-and-operations/authentication/operations",
-    "language": "json",
-    "classification": "parsed",
-    "validation": "Parsed as JSON"
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-24",
@@ -1268,6 +1282,13 @@
   },
   {
     "id": "/deployment-and-operations/authentication/operations#example-26",
+    "page": "/deployment-and-operations/authentication/operations",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/deployment-and-operations/authentication/operations#example-27",
     "page": "/deployment-and-operations/authentication/operations",
     "language": "ts",
     "classification": "syntax-checked",
@@ -4221,6 +4242,34 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/editor-experience/embedding-the-admin#example-1",
+    "page": "/editor-experience/embedding-the-admin",
+    "language": "tsx",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/editor-experience/embedding-the-admin#example-2",
+    "page": "/editor-experience/embedding-the-admin",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/embedding-the-admin#example-3",
+    "page": "/editor-experience/embedding-the-admin",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/editor-experience/embedding-the-admin#example-4",
+    "page": "/editor-experience/embedding-the-admin",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/editor-experience/form-and-field-hooks#example-1",
     "page": "/editor-experience/form-and-field-hooks",
     "language": "tsx",
@@ -4247,6 +4296,13 @@
     "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/list-view#example-2",
+    "page": "/editor-experience/list-view",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/editor-experience/media-hooks#example-1",
@@ -5213,6 +5269,34 @@
     "language": "text",
     "classification": "illustrative",
     "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/set-up-in-four-steps#example-1",
+    "page": "/guides/ai-and-coding-agents/set-up-in-four-steps",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/set-up-in-four-steps#example-2",
+    "page": "/guides/ai-and-coding-agents/set-up-in-four-steps",
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/set-up-in-four-steps#example-3",
+    "page": "/guides/ai-and-coding-agents/set-up-in-four-steps",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/set-up-in-four-steps#example-4",
+    "page": "/guides/ai-and-coding-agents/set-up-in-four-steps",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
   },
   {
     "id": "/guides/nextjs/adding-a-visual-editor-in-nextjs#example-1",
@@ -7618,23 +7702,23 @@
   {
     "id": "/model-content/fields/url#example-2",
     "page": "/model-content/fields/url",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/model-content/fields/url#example-3",
     "page": "/model-content/fields/url",
-    "language": "tsx",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/model-content/fields/url#example-4",
     "page": "/model-content/fields/url",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
   },
   {
     "id": "/model-content/fields/url#example-5",
@@ -7646,12 +7730,33 @@
   {
     "id": "/model-content/fields/url#example-6",
     "page": "/model-content/fields/url",
-    "language": "ts",
+    "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/model-content/fields/url#example-7",
+    "page": "/model-content/fields/url",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/url#example-8",
+    "page": "/model-content/fields/url",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/url#example-9",
+    "page": "/model-content/fields/url",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/url#example-10",
     "page": "/model-content/fields/url",
     "language": "ts",
     "classification": "syntax-checked",
@@ -8367,9 +8472,9 @@
   {
     "id": "/reference/cli#example-13",
     "page": "/reference/cli",
-    "language": "bash",
-    "classification": "command",
-    "validation": "Command example; package and CLI names are inventoried"
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
   },
   {
     "id": "/reference/cli#example-14",
@@ -8380,6 +8485,27 @@
   },
   {
     "id": "/reference/cli#example-15",
+    "page": "/reference/cli",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/reference/cli#example-16",
+    "page": "/reference/cli",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/reference/cli#example-17",
+    "page": "/reference/cli",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/reference/cli#example-18",
     "page": "/reference/cli",
     "language": "json",
     "classification": "parsed",

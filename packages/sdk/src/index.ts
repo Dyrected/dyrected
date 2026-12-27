@@ -64,6 +64,12 @@ export {
   type LivePreviewEnvironment,
   type LivePreviewTrust,
 } from "./live-preview-origin.js";
+export {
+  createPreviewCompare,
+  type PreviewCompare,
+  type PreviewCompareCommand,
+  type PreviewCompareReply,
+} from "./live-preview-compare.js";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -309,6 +315,8 @@ export interface TrashEntry {
   deletedAt: number;
   purgeAt: number | null;
   deletedBy?: string;
+  /** That person's name, or their email when they have none. */
+  deletedByName?: string;
   title?: string;
   snapshot: Record<string, unknown>;
   createdAt?: string;
@@ -397,7 +405,23 @@ export interface PasswordResetResult {
   resetUrl?: string;
 }
 
+/** A field the invitation screen asks for. Set by the collection's `auth.inviteFields`. */
+export interface InviteField {
+  /** Field name, and the key to send back when accepting. */
+  name: string;
+  /** Text to show beside the input. */
+  label: string;
+  /** Which input to render. */
+  type: "text" | "textarea" | "email" | "url" | "number" | "boolean" | "date" | "select" | "radio";
+  /** Accepting is refused while this is empty. */
+  required: boolean;
+  /** Choices for `select` and `radio` fields. */
+  options?: { label: string; value: unknown }[];
+}
+
 export interface TokenVerificationResult {
+  /** For an invite, the details still to be asked for when accepting. */
+  inviteFields?: InviteField[];
   valid: boolean;
   email?: string;
   collection?: string;
@@ -449,6 +473,27 @@ export type InferSchema<
   collections: { [K in keyof TCollections]: ExtractDoc<TCollections[K]> };
   globals: { [K in keyof TGlobals]: ExtractDoc<TGlobals[K]> };
 };
+
+/**
+ * A browser reports a blocked cross-origin request and an unreachable server the same way: "Failed to fetch".
+ * This says which address was tried and, across origins, which setting would block it.
+ */
+function explainUnreachable(error: unknown, url: string): unknown {
+  // Nuxt clients use `$fetch`, which wraps the failure in a FetchError that has no response.
+  const unanswered =
+    error instanceof TypeError || (error instanceof Error && error.name === "FetchError" && !(error as { response?: unknown }).response);
+  if (!unanswered || typeof window === "undefined" || !window.location) return error;
+  const target = new URL(url, window.location.href);
+  if (target.origin === window.location.origin) return error;
+  return Object.assign(
+    new TypeError(
+      `Could not reach ${target.origin} from ${window.location.origin} (${error.message}). Check the address and that ` +
+        `the server is running. If it is, add "${window.location.origin}" to cors.origins in dyrected.config.ts, ` +
+        `or to Allowed origins (CORS) on your Cloud project's API keys page.`,
+    ),
+    { cause: error },
+  );
+}
 
 /**
  * Structured error thrown by the SDK when the server returns a non-2xx response.
@@ -2125,10 +2170,15 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
 
     const allHeaders = mergeHeaders(this.headers, init?.headers);
 
-    const res = await this.fetch(url, {
-      ...init,
-      headers: allHeaders,
-    });
+    let res: Awaited<ReturnType<typeof fetch>>;
+    try {
+      res = await this.fetch(url, {
+        ...init,
+        headers: allHeaders,
+      });
+    } catch (error) {
+      throw explainUnreachable(error, url);
+    }
 
     // Support both standard fetch (Response object) and Nuxt $fetch (parsed data)
     if (res && typeof res.ok === "boolean") {
@@ -2283,3 +2333,5 @@ function normalizeQueryArgs<TDoc>(
   }
   return normalizedArgs;
 }
+export { linkAttributes, type DyrectedLinkValue, type LinkAttributes } from "./utils/link.js";
+export { setupSteps, setupEnv, type SetupStep, type SetupStepId, type SetupModelPath, type SetupStepsOptions } from "./utils/setup-steps.js";

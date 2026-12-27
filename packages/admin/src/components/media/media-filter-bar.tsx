@@ -136,7 +136,7 @@ export function MediaFilterBar({
               type="button"
               onClick={() => onViewModeChange("grid")}
               className={cn(
-                "dy-p-1.5 dy-rounded dy-transition-colors",
+                "dy-inline-flex dy-items-center dy-justify-center dy-p-1.5 dy-rounded dy-transition-colors [@media(pointer:coarse)]:dy-h-9 [@media(pointer:coarse)]:dy-w-9",
                 viewMode === "grid"
                   ? "dy-bg-background dy-text-foreground dy-shadow-sm"
                   : "dy-text-muted-foreground hover:dy-text-foreground"
@@ -149,7 +149,7 @@ export function MediaFilterBar({
               type="button"
               onClick={() => onViewModeChange("table")}
               className={cn(
-                "dy-p-1.5 dy-rounded dy-transition-colors",
+                "dy-inline-flex dy-items-center dy-justify-center dy-p-1.5 dy-rounded dy-transition-colors [@media(pointer:coarse)]:dy-h-9 [@media(pointer:coarse)]:dy-w-9",
                 viewMode === "table"
                   ? "dy-bg-background dy-text-foreground dy-shadow-sm"
                   : "dy-text-muted-foreground hover:dy-text-foreground"
@@ -173,7 +173,7 @@ export function MediaFilterBar({
               type="button"
               onClick={() => onMimeFilterChange(chip.type)}
               className={cn(
-                "dy-flex dy-items-center dy-gap-1.5 dy-px-3 dy-py-1 dy-rounded-md dy-text-xs dy-font-medium dy-shrink-0 dy-transition-all dy-border",
+                "[@media(pointer:coarse)]:dy-min-h-9 dy-flex dy-items-center dy-gap-1.5 dy-px-3 dy-py-1 dy-rounded-md dy-text-xs dy-font-medium dy-shrink-0 dy-transition-all dy-border",
                 isActive
                   ? "dy-bg-primary/10 dy-text-primary dy-border-primary/30"
                   : "dy-bg-background dy-text-muted-foreground dy-border-border/60 hover:dy-bg-muted/40 hover:dy-text-foreground"

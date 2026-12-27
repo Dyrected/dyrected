@@ -469,6 +469,8 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
           ),
           upload: !!col.upload,
           auth: !!col.auth,
+          // Lets the admin leave an invitation link to `auth.urls.invite` instead of sending its own.
+          hasInviteUrl: typeof col.auth === "object" && !!col.auth.urls?.invite,
           audit: !!col.audit,
           drafts: !!col.drafts,
           defaultView: col.defaultView ?? col.admin?.defaultView,

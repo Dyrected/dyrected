@@ -148,6 +148,13 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
       export: "Blocks",
     });
 
+    // <DyrectedLink> renders a `url` field value as an anchor.
+    addComponent({
+      name: "DyrectedLink",
+      filePath: "@dyrected/vue",
+      export: "DyrectedLink",
+    });
+
     // <DyrectedIcon> renders an `icon` field value (a Lucide icon name) as an
     // SVG icon, so CMS-managed icons render without hand-wiring an icon library.
     addComponent({

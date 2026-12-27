@@ -156,7 +156,7 @@ describe("TrashViewTable on a phone", () => {
     const matchMedia = vi.mocked(window.matchMedia)
     const original = matchMedia.getMockImplementation()!
     matchMedia.mockImplementation(
-      (query) => ({ ...original(query), matches: query === "(max-width: 767px)" }),
+      (query) => ({ ...original(query), matches: query === "(max-width: 1023px)" }),
     )
     const onRestore = vi.fn()
 
@@ -243,3 +243,52 @@ describe("TrashPreviewSheet", () => {
   })
 })
 
+
+describe("TrashViewTable states", () => {
+  const props = {
+    entries: [],
+    selectedIds: [],
+    onSelectedIdsChange: vi.fn(),
+    onRestore: vi.fn(),
+    onKeep: vi.fn(),
+    onDeleteForever: vi.fn(),
+    onPreview: vi.fn(),
+  }
+
+  it("reports a failed load instead of an empty trash, and retries", () => {
+    const onRetry = vi.fn()
+    render(<TrashViewTable {...props} loadError="Server unreachable" onRetry={onRetry} />)
+
+    expect(screen.queryByText("Trash is empty")).toBeNull()
+    expect(screen.getByRole("alert").textContent).toContain("Server unreachable")
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it("tells a search with no matches apart from an empty trash", () => {
+    const onClearFilters = vi.fn()
+    render(<TrashViewTable {...props} onClearFilters={onClearFilters} />)
+
+    expect(screen.queryByText("Trash is empty")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }))
+    expect(onClearFilters).toHaveBeenCalledTimes(1)
+  })
+
+  it("names who deleted an entry", () => {
+    const entry: TrashEntrySnapshot = {
+      id: "posts:1",
+      collection: "posts",
+      docId: "1",
+      title: "Old post",
+      deletedAt: Date.now(),
+      purgeAt: null,
+      deletedBy: "user-1",
+      deletedByName: "Ada Owner",
+      snapshot: {},
+    }
+    render(<TrashViewTable {...props} entries={[entry]} />)
+
+    expect(screen.getByText(/Ada Owner/)).toBeTruthy()
+    expect(screen.queryByText(/user-1/)).toBeNull()
+  })
+})

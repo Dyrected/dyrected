@@ -88,6 +88,13 @@ const SUGGESTIONS = {
   size: "Remove unused dependencies, or move heavy logic into a platform service.",
 } as const;
 
+/** A warning from inside a dependency is not the developer's code to fix, so say what it means for them. */
+const advise = (suggestion: string, path: string) =>
+  isDependency(path)
+    ? "This is inside a package you installed, so it does not stop the deploy. You can ignore it if the feature " +
+      "that uses the package works on Cloud: try it after deploying. If it fails, replace the package."
+    : suggestion;
+
 export function checkCloudCompatibility(input: BundleInput): CompatFinding[] {
   const findings: CompatFinding[] = [];
 
@@ -143,7 +150,7 @@ export function checkCloudCompatibility(input: BundleInput): CompatFinding[] {
             ? "Reads `process.env` as a whole; only `process.env.KEY` with a literal key is supported."
             : `Uses ${use}, which is not available in Cloud.`,
         file: originOf(path),
-        suggestion: SUGGESTIONS.process,
+        suggestion: advise(SUGGESTIONS.process, path),
       });
     }
 
@@ -153,7 +160,7 @@ export function checkCloudCompatibility(input: BundleInput): CompatFinding[] {
         code: "dynamic-code",
         message: "Evaluates code at runtime with `eval` or `new Function`.",
         file: originOf(path),
-        suggestion: SUGGESTIONS.dynamic,
+        suggestion: advise(SUGGESTIONS.dynamic, path),
       });
     }
 

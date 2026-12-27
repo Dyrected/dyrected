@@ -383,6 +383,34 @@ export type InferSchema<
 ```
 
 
+## InviteField
+
+A field the invitation screen asks for. Set by the collection's `auth.inviteFields`.
+
+```ts
+export interface InviteField {
+  /** Field name, and the key to send back when accepting. */
+  name: string;
+  /** Text to show beside the input. */
+  label: string;
+  /** Which input to render. */
+  type: "text" | "textarea" | "email" | "url" | "number" | "boolean" | "date" | "select" | "radio";
+  /** Accepting is refused while this is empty. */
+  required: boolean;
+  /** Choices for `select` and `radio` fields. */
+  options?: { label: string; value: unknown }[];
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>name</code> (required) | Field name, and the key to send back when accepting. |
+| <code>label</code> (required) | Text to show beside the input. |
+| <code>type</code> (required) | Which input to render. |
+| <code>required</code> (required) | Accepting is refused while this is empty. |
+| <code>options</code> (optional) | Choices for &#96;select&#96; and &#96;radio&#96; fields. |
+
+
 ## InviteOptions
 
 Exported interface from @dyrected/sdk.
@@ -920,6 +948,8 @@ Exported interface from @dyrected/sdk.
 
 ```ts
 export interface TokenVerificationResult {
+  /** For an invite, the details still to be asked for when accepting. */
+  inviteFields?: InviteField[];
   valid: boolean;
   email?: string;
   collection?: string;
@@ -930,6 +960,7 @@ export interface TokenVerificationResult {
 
 | Option | Description |
 | --- | --- |
+| <code>inviteFields</code> (optional) | For an invite, the details still to be asked for when accepting. |
 | <code>valid</code> (required) |  |
 | <code>email</code> (optional) |  |
 | <code>collection</code> (optional) |  |
@@ -1002,6 +1033,8 @@ export interface TrashEntry {
   deletedAt: number;
   purgeAt: number | null;
   deletedBy?: string;
+  /** That person's name, or their email when they have none. */
+  deletedByName?: string;
   title?: string;
   snapshot: Record<string, unknown>;
   createdAt?: string;
@@ -1017,6 +1050,7 @@ export interface TrashEntry {
 | <code>deletedAt</code> (required) |  |
 | <code>purgeAt</code> (required) |  |
 | <code>deletedBy</code> (optional) |  |
+| <code>deletedByName</code> (optional) | That person's name, or their email when they have none. |
 | <code>title</code> (optional) |  |
 | <code>snapshot</code> (required) |  |
 | <code>createdAt</code> (optional) |  |

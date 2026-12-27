@@ -437,6 +437,20 @@ A [rich text](https://docs.dyrected.com/docs/model-content/fields/rich-text) fie
 
 Dyrected cleans the HTML when a document is saved, so scripts and event handlers never reach this component. See [Safe by default](https://docs.dyrected.com/docs/model-content/fields/rich-text#safe-by-default).
 
+## Links
+
+A [URL](https://docs.dyrected.com/docs/model-content/fields/url) field stores the address together with the editor's label and the "Open in new tab" and "nofollow" choices. `DyrectedLink` turns all of that into an anchor:
+
+```tsx
+
+
+<DyrectedLink value={page.cta} className="button" />;
+```
+
+The link text is the editor's label. Pass children to write your own. It renders nothing when there is no address, and it refuses `javascript:` and `data:` addresses. In Vue the same component takes `:value`, and Nuxt imports it for you.
+
+If your router's own link component should handle the click, use `linkAttributes(page.cta)` from `@dyrected/sdk` to get the `href`, `label`, `target` and `rel`.
+
 ## Blocks
 
 A [blocks](https://docs.dyrected.com/docs/model-content/fields/blocks) field is an array of items, each tagged with a `blockType`. Rather than writing a `switch`, give the `Blocks` component a map from each `blockType` to the component that renders it:
@@ -449,7 +463,7 @@ A [blocks](https://docs.dyrected.com/docs/model-content/fields/blocks) field is 
 <Blocks items={page.body} components={{ hero: Hero, cta: Cta }} />;
 ```
 
-`Blocks` renders each item in order and scopes it for live-preview click-to-edit. The `path` prop defaults to `"body"`; set it to match the field's name if your blocks live under a different key.
+`Blocks` renders each item in order and scopes it for live-preview click-to-edit. A `blockType` with no component is left out, and you get a console warning about it while developing. The `path` prop defaults to `"body"`; set it to match the field's name if your blocks live under a different key.
 
 ## Using them in Server Components
 
@@ -887,7 +901,7 @@ An endpoint is public only when its access rule allows the operation.
 
 ## Listing and filtering
 
-Collection list routes accept `limit` (default `10`, maximum `100`), `page`, `sort`, `depth`, optional free-text `search`, and a JSON-encoded `where` object.
+Collection list routes accept `limit` (default `10`, maximum `100`), `page`, `sort`, `depth`, optional free-text `search`, and a JSON-encoded `where` object. Reading an empty collection or global fills it from `initialData`; add `seed=false` to see only what is stored.
 
 ```ts
 const query = new URLSearchParams({
@@ -2007,6 +2021,34 @@ export type InferSchema<
 ```
 
 
+## InviteField
+
+A field the invitation screen asks for. Set by the collection's `auth.inviteFields`.
+
+```ts
+export interface InviteField {
+  /** Field name, and the key to send back when accepting. */
+  name: string;
+  /** Text to show beside the input. */
+  label: string;
+  /** Which input to render. */
+  type: "text" | "textarea" | "email" | "url" | "number" | "boolean" | "date" | "select" | "radio";
+  /** Accepting is refused while this is empty. */
+  required: boolean;
+  /** Choices for `select` and `radio` fields. */
+  options?: { label: string; value: unknown }[];
+}
+```
+
+| Option | Description |
+| --- | --- |
+| <code>name</code> (required) | Field name, and the key to send back when accepting. |
+| <code>label</code> (required) | Text to show beside the input. |
+| <code>type</code> (required) | Which input to render. |
+| <code>required</code> (required) | Accepting is refused while this is empty. |
+| <code>options</code> (optional) | Choices for &#96;select&#96; and &#96;radio&#96; fields. |
+
+
 ## InviteOptions
 
 Exported interface from @dyrected/sdk.
@@ -2544,6 +2586,8 @@ Exported interface from @dyrected/sdk.
 
 ```ts
 export interface TokenVerificationResult {
+  /** For an invite, the details still to be asked for when accepting. */
+  inviteFields?: InviteField[];
   valid: boolean;
   email?: string;
   collection?: string;
@@ -2554,6 +2598,7 @@ export interface TokenVerificationResult {
 
 | Option | Description |
 | --- | --- |
+| <code>inviteFields</code> (optional) | For an invite, the details still to be asked for when accepting. |
 | <code>valid</code> (required) |  |
 | <code>email</code> (optional) |  |
 | <code>collection</code> (optional) |  |
@@ -2626,6 +2671,8 @@ export interface TrashEntry {
   deletedAt: number;
   purgeAt: number | null;
   deletedBy?: string;
+  /** That person's name, or their email when they have none. */
+  deletedByName?: string;
   title?: string;
   snapshot: Record<string, unknown>;
   createdAt?: string;
@@ -2641,6 +2688,7 @@ export interface TrashEntry {
 | <code>deletedAt</code> (required) |  |
 | <code>purgeAt</code> (required) |  |
 | <code>deletedBy</code> (optional) |  |
+| <code>deletedByName</code> (optional) | That person's name, or their email when they have none. |
 | <code>title</code> (optional) |  |
 | <code>snapshot</code> (required) |  |
 | <code>createdAt</code> (optional) |  |
@@ -4414,6 +4462,33 @@ client.setToken(token);
 
 Those extra fields can only fill in what the invite left open. Whoever sent the invite decides the account's access, so `roles`, `role`, `status` and anything already set on the pending user are ignored, as is any field the invitee has no write access to. Set those in `data` when you send the invite.
 
+### Asking for more than a password
+
+To have people fill in their own details when they accept, list the fields in `auth.inviteFields`:
+
+```ts title="dyrected.config.ts"
+export const Users = defineCollection({
+  slug: 'users',
+  auth: {
+    inviteFields: ['name', 'title'],
+  },
+  fields: [
+    defineTextField({ name: 'name', label: 'Your name', required: true }),
+    defineTextField({ name: 'title', label: 'Job title' }),
+  ],
+})
+```
+
+The admin's invitation screen now shows **Your name** and **Job title (optional)** above the password. Accepting without a name returns `400` with `code: "FIELD_REQUIRED"`.
+
+A field isn't asked for when the invite already filled it in, or when the invitee has no write access to it. You can list text, textarea, email, url, number, boolean, date, select and radio fields. `select` and `radio` fields need a fixed `options` array, and `hasMany` fields aren't supported. A required yes/no field accepts either answer.
+
+The server stops at startup, naming the collection and field, if a name doesn't exist, has another field type, or is one an invitee can't set: `role`, `roles`, `status`, `password`, or a project, workspace or tenant field.
+
+Building your own page? The [token check](#validating-tokens-on-frontend-mount) returns the same list as `inviteFields`, so you can render your inputs from it and pass the values to `acceptInvite`.
+
+The admin's **Invite** button sends people to your page when `auth.urls.invite` is set, and to the admin otherwise.
+
 An invite token lasts 48 hours by default (configurable via `auth.inviteExpiration`), and the new password needs at least 8 characters. Accepting an already-used invite returns `409`, a superseded one returns `400`, and a withdrawn one (the pending user was deleted) returns `404`.
 
 ## Where emailed links may point
@@ -4458,6 +4533,8 @@ Use `verifyToken`:
 
 ```ts
 const verification = await client.collection("users").verifyToken(tokenFromUrl, "invite");
+// For an invite, verification.inviteFields lists what to ask for:
+// [{ name: "name", label: "Your name", type: "text", required: true }]
 
 if (!verification.valid) {
   if (verification.expired) {
@@ -17955,6 +18032,90 @@ The project credential identifies your application to the Dyrected backend. It i
 
 ---
 
+## Size, styles and a live demo
+
+Canonical URL: https://docs.dyrected.com/docs/editor-experience/embedding-the-admin
+
+The admin is a component inside your app, so your page decides how big it is. This page covers that, what happens to your styles, and how to show the editor to visitors without giving them your content.
+
+## Fill the screen
+
+The admin fills the height of its parent. Give the parent a height:
+
+```tsx
+// app/admin/[[...path]]/page.tsx
+
+
+export default function AdminPage() {
+  return (
+    <div style={{ height: "100dvh" }}>
+      <DyrectedAdmin />
+    </div>
+  );
+}
+```
+
+Render the page without your site's header and footer, so editors get the whole window. In Next.js, that means keeping them in a layout the admin route does not use. In Nuxt, set `definePageMeta({ layout: false })`.
+
+To fit the admin inside your own dashboard, give the parent the height that is left over and pass `isEmbedded`.
+
+## Your styles and the admin's
+
+The admin's classes are prefixed with `dy-`, so they do not change your pages. In the other direction, plain element rules such as `a { color: blue }` or `h2 { font-size: 3rem }` do not restyle the admin's own screens.
+
+A rule in your CSS that uses a class or `!important` can still reach it. To change how the admin looks on purpose, use [branding](https://docs.dyrected.com/docs/editor-experience/white-labeling) for the name, logo and colours, or [custom CSS](https://docs.dyrected.com/docs/editor-experience/customizing-css).
+
+## A live demo of the editor
+
+A demo needs two things: nothing real to damage, and no sign-in. Run a second Dyrected server with its own config, an in-memory database and no accounts:
+
+```ts
+// demo.config.ts
+
+
+
+export default defineConfig({
+  db: sqliteAdapter({ filename: ":memory:" }),
+  // There are no accounts, so the admin has to be able to read the model signed out.
+  exposeSchemaPublicly: true,
+  collections: [],
+  globals: [
+    {
+      slug: "home",
+      label: "Home page",
+      access: { read: true, update: true },
+      fields: [{ name: "headline", type: "text", label: "Headline" }],
+      initialData: { headline: "Try changing me" },
+    },
+  ],
+});
+```
+
+Mount it beside your real server, then point an admin at it:
+
+```ts
+// app/demo-api/[...slug]/route.ts
+
+
+
+export const { GET, POST, PATCH, PUT, DELETE, OPTIONS } = dyrectedNextHandler(config, { basePath: "/demo-api" });
+```
+
+```tsx
+<div style={{ height: "600px" }}>
+  <DyrectedAdmin baseUrl="/demo-api" />
+</div>
+```
+
+Visitors can edit and save, and everything is gone when the server restarts. Keep these limits:
+
+- Put only made-up content in the demo config. Never import your real config or point it at your database.
+- Everyone shares one copy, so visitors see each other's edits.
+- Leave out upload collections, email and plugins that call other services. Anyone on the internet can use what you configure.
+- The database lives in the memory of one process. Use a long-running Node server. On serverless hosting, each instance has its own copy and edits seem to vanish.
+
+---
+
 ## Form & Field Hooks
 
 Canonical URL: https://docs.dyrected.com/docs/editor-experience/form-and-field-hooks
@@ -18517,11 +18678,36 @@ Each row has actions for the record it represents. By default they appear in thi
 - **View** — opens the record's [Detail View](https://docs.dyrected.com/docs/editor-experience/detail-view), a read-first summary.
 - **Edit** — opens the record's edit form.
 - **Delete** — removes the record, with a confirmation step.
-- **Duplicate** — creates a copy of the record.
+- **Duplicate** — creates a copy of the record, asking first for anything the copy can't share with the original.
 
 Your project can add its own buttons between these, such as **Check In** or **Mark Paid**, and can hide or reorder the built-in ones. Those are set up per view with `actions`, `features`, and `actionOrder` — see [Actions](https://docs.dyrected.com/docs/model-content/operational-views/actions).
 
 Every action respects access control. Delete is disabled for a record the current editor can't delete, and — on an auth collection — editors can't delete their own account. If a whole action is missing for someone, that's their [access rules](https://docs.dyrected.com/docs/model-content/content-rules/access-control/overview) or the view's settings at work, not a bug.
+
+## Duplicating a record
+
+When a record has a title or a unique value, **Duplicate** asks for the copy's own before creating it. Each box starts with a suggestion, such as "Autumn menu (copy)" or `autumn-menu-copy`, so editors can usually press **Create copy** straight away. Records with neither are copied at once.
+
+You can change this per field with `admin.onDuplicate`:
+
+```ts
+defineTextField({ name: 'title', label: 'Title', required: true }),
+defineTextField({ name: 'slug', label: 'Web address', unique: true, admin: { onDuplicate: 'auto' } }),
+defineNumberField({ name: 'views', label: 'Views', admin: { onDuplicate: 'clear' } }),
+```
+
+Here the editor is asked for a title, the web address is written for them, and the copy starts with no view count.
+
+| Value | What happens to the field |
+| --- | --- |
+| `"ask"` | The editor types a value. This is the default for the title field and for unique fields. Works for text, textarea, email, URL and number fields. |
+| `"auto"` | Dyrected writes a value, skipping any that are taken. Works for text, textarea, email and URL fields. A web address gets `-copy` on its path, so the editor is asked for one with no path. |
+| `"clear"` | The copy starts without a value. |
+| `"keep"` | The value is copied. This is the default for every other field. |
+
+A field of another type, such as a date or a relationship, is copied unless it is unique. A unique one starts empty.
+
+The setting applies to top-level fields, including fields inside a `row`. `npx dyrected doctor` warns you about a setting that can't work.
 
 ## Acting on many rows at once
 
@@ -19778,6 +19964,14 @@ defineProps<{ layout: any[] }>();
   The `path` prop defaults to `"body"`. Set it to match your field name (`"layout"`, `"sections"`, …) so the paths the
   admin receives line up with your schema.
 </Callout>
+
+## Comparing with the live page
+
+When a published entry has newer changes, **Compare to live** has a **Page** tab that shows the live page beside the draft. Pages that use `useLivePreview` also scroll together there, and changed values are outlined on both. There's nothing to add: annotate elements with [`useDyPath`](#click-to-edit-with-usedypath), which you do for click-to-edit anyway.
+
+A changed value is outlined on the element with its path, or the nearest one above it. A change to `sections.0.heading` marks the heading if it's annotated, and otherwise the section.
+
+Sites on an older `@dyrected/react` or `@dyrected/vue` still show both pages; each just scrolls on its own, without outlines.
 
 ## Securing the origin
 
@@ -25711,6 +25905,77 @@ Commit `.dyrected/ai-rules.md` so everyone working on the project, person or age
 
 ---
 
+## Set up in four steps
+
+Canonical URL: https://docs.dyrected.com/docs/guides/ai-and-coding-agents/set-up-in-four-steps
+
+This is the same path the setup page in your admin walks you through. You will finish with one thing on your site that an editor can change.
+
+## 1. Install Dyrected in your project
+
+Run this in your project's folder. Use `--backend self-hosted` to run Dyrected inside your own app, and name your framework with `--framework next`, `nuxt`, `react` or `vue`.
+
+```bash
+npx dyrected init --backend cloud --framework next
+```
+
+On Cloud, your project also needs its connection details in `.env` and in your host's variables. The **Copy .env** button on the project's API keys page gives you the lines.
+
+## 2. Make something editable
+
+Choose one.
+
+### Ask your agent to make the site editable
+
+Paste this task into the coding agent that can edit your project:
+
+```text
+Install the Dyrected skill: npx skills add dyrected/agent-skills@dyrected
+Then, using it, make the text and images on this site editable.
+Keep the design as it is.
+Show me the content list and wait for my approval before you build.
+```
+
+Read the content list before you approve it. It is much easier to change a list than finished code.
+
+### Make one thing editable yourself
+
+Add a field for something on your page:
+
+```ts
+// dyrected.config.ts
+globals: [
+  defineGlobal({
+    slug: "home",
+    label: "Home page",
+    access: { read: true },
+    fields: [defineTextField({ name: "headline", label: "Headline" })],
+    initialData: { headline: "The headline your page shows today" },
+  }),
+],
+```
+
+Then [read it in your page](https://docs.dyrected.com/docs/deliver-content/sdk-api/overview) where the headline was hard-coded. On Cloud, publish the change with `npx dyrected deploy`. Self-hosted, restart your dev server.
+
+## 3. Check that it worked
+
+```bash
+npx dyrected doctor
+npx dyrected deploy --check   # Cloud only
+```
+
+`doctor` lists anything missing and how to fix it. You can also choose **Check now** on the admin's setup page.
+
+## 4. Hand over to your editor
+
+Change one thing in the admin, check that your site shows it, then [invite the person who will edit](https://docs.dyrected.com/docs/editor-experience/hand-off-to-editors).
+
+## If you use an AI app builder
+
+Builders that cannot install a skill need the longer prompt instead. Choose **I use an AI app builder** on the setup page, or see [Using the Dyrected prompt](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).
+
+---
+
 ## Setting Up Your Cloud Project
 
 Canonical URL: https://docs.dyrected.com/docs/guides/ai-and-coding-agents/setting-up-your-cloud-site
@@ -25746,9 +26011,7 @@ You do not need to model the schema yet. The prompt-guided flow handles that lat
 
 Go to [app.dyrected.com](https://app.dyrected.com) and create a new project.
 
-A new project opens on its dashboard, which says **No collections configured yet**. Choose **Open Setup Guide**. That screen holds the guided prompt, with your project's connection details already filled in.
-
-![The Set up your site screen, with four numbered steps above the setup prompt and its Copy prompt button](/previews/cloud-setup-prompt.png)
+A new project opens on its dashboard, which says **No collections configured yet**. Choose **Open Setup Guide**. The setup page asks whether you write the code or use an AI app builder, then walks you through [four steps](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/set-up-in-four-steps), with the next one open.
 
 ## Collect the three values the integration needs
 
@@ -25762,7 +26025,7 @@ These values identify the Cloud project and tell the app where to send content r
 
 Create and manage the project in `app.dyrected.com`. That hosted dashboard is the control surface. The `API Base URL` is the backend URL your frontend or embedded admin uses when it sends requests to that Dyrected project.
 
-The easiest path is to copy the setup prompt from Dyrected and let it ask for these values at the right stage. If you are connecting things manually, keep them nearby before you continue.
+The **Copy .env** button on the API keys page gives you these values as `.env` lines. In an AI app builder, the setup prompt asks for them at the right stage. If you are connecting things manually, keep them nearby before you continue.
 
 You can also find all three in your project under **Settings**, then **API Keys**, each with its own copy button.
 
@@ -25861,6 +26124,8 @@ Use the Cloud prompt when the project connects to a Dyrected Cloud project:
 Use the self-hosted prompt when the project runs its own Dyrected backend:
 
 <CopyPromptButton mode="self-hosted" />
+
+The prompt is a few lines long. It asks your agent to install the [Dyrected skill](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/add-dyrected-skill-to-your-agent) and sends it to the full guide, which you can read too: [Cloud guide](https://docs.dyrected.com/setup-guide-cloud.md) or [self-hosted guide](https://docs.dyrected.com/setup-guide-self-hosted.md). If your builder cannot open links, paste the whole guide in instead.
 
 Paste the prompt into the coding agent that owns the project. Do not paste it
 into a tool that cannot inspect files, run commands, or verify the frontend.
@@ -36582,6 +36847,10 @@ defineDateField({ name: 'publishedAt', label: 'Published at' })
 
 Dates are often sorted and filtered on — a `publishedAt` you order posts by, for instance. If you query a date field often, mark it `promoted` so it becomes an indexed column. See [Database indexes](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/indexes).
 
+## What editors see
+
+The box shows the date with the month as a word, such as **26 Dec 2026**, so day and month can't be confused. Editors can type it (`26 Dec 2026`, `2026-12-26` and `26/12/2026` all work) or open the calendar, which has month and year menus and a **Today** button.
+
 ## Formatting how the date displays
 
 By default a date renders as a plain calendar date in the admin list. Set `admin.format` when you want a different style, or when a relative date like "3 days ago" reads better than an exact one:
@@ -36689,6 +36958,10 @@ Reach for [Date](https://docs.dyrected.com/docs/model-content/fields/date) when 
 ```ts
 defineDateTimeField({ name: 'publishAt', label: 'Publish at' })
 ```
+
+## What editors see
+
+The box reads like **26 Dec 2026, 8:05 pm**. Editors can type it or open the calendar, then pick the hour, minute, and am or pm from lists. There's no 24-hour clock to convert.
 
 ## Formatting how the instant displays
 
@@ -37590,6 +37863,17 @@ export interface BaseFieldAdmin {
    * @example admin: { position: "sidebar" }
    */
   position?: "sidebar";
+  /**
+   * What **Duplicate** does with this field's value. Applies to top-level fields.
+   *
+   * - `"ask"`: the editor types a value for the copy. The default for the title field and unique fields.
+   * - `"auto"`: Dyrected writes one, such as `home-copy`, skipping values already taken. Text, email and URL fields only.
+   * - `"clear"`: the copy starts without a value.
+   * - `"keep"`: the value is copied. The default for every other field.
+   *
+   * @example admin: { onDuplicate: "auto" }
+   */
+  onDuplicate?: "ask" | "auto" | "clear" | "keep";
   /** Placeholder text shown when the input has no value. */
   placeholder?: string;
   /** For nested object-like fields, choose which child field should summarize the value in admin surfaces. */
@@ -37623,6 +37907,7 @@ export interface BaseFieldAdmin {
 | Option | Description |
 | --- | --- |
 | <code>position</code> (optional) | Set to &#96;"sidebar"&#96; to move a field into the narrow column beside the edit form, where settings such as status, dates or a slug stay in view. On narrow screens the column drops below the form.  Applies to top-level fields. |
+| <code>onDuplicate</code> (optional) | What **Duplicate** does with this field's value. Applies to top-level fields.  - &#96;"ask"&#96;: the editor types a value for the copy. The default for the title field and unique fields. - &#96;"auto"&#96;: Dyrected writes one, such as &#96;home-copy&#96;, skipping values already taken. Text, email and URL fields only. - &#96;"clear"&#96;: the copy starts without a value. - &#96;"keep"&#96;: the value is copied. The default for every other field. |
 | <code>placeholder</code> (optional) | Placeholder text shown when the input has no value. |
 | <code>useAsTitle</code> (optional) | For nested object-like fields, choose which child field should summarize the value in admin surfaces. |
 | <code>component</code> (optional) | Custom component key registered in the Admin UI. |
@@ -38909,6 +39194,10 @@ If you also need the date, use [Datetime](https://docs.dyrected.com/docs/model-c
 defineTimeField({ name: 'opensAt', label: 'Opens at' })
 ```
 
+## What editors see
+
+Three lists: hour, minute, and am or pm. The saved value is still 24-hour `HH:mm`, so `8:05 pm` is stored as `20:05`.
+
 ## Formatting how the time displays
 
 By default a time renders in a short style in the admin list. Set `admin.format` with a `timeStyle` when you want more or less detail — for example, to include seconds:
@@ -39011,6 +39300,57 @@ For internal links, set the target collection's `admin.urlPattern` (for example 
 defineUrlField({ name: 'ctaLink', label: 'Call to action link' })
 ```
 
+## What your site receives
+
+The value is an object. A link the editor typed or pasted looks like this:
+
+```json
+{
+  "type": "custom",
+  "url": "https://example.com/menu",
+  "label": "See the menu",
+  "newTab": true,
+  "noFollow": true
+}
+```
+
+A link to a page in your project also says which document it points to:
+
+```json
+{
+  "type": "internal",
+  "url": "/blog/why-we-bake-at-4am",
+  "relationTo": "posts",
+  "value": "post_123",
+  "label": "Read the story"
+}
+```
+
+`label`, `newTab` and `noFollow` are only there when the editor filled them in or ticked them.
+
+### Internal links when you read with depth
+
+Read with `depth` of 1 or more and Dyrected rebuilds `url` from the target's current `admin.previewUrl` or `admin.urlPattern`, so a renamed slug doesn't leave a dead link. It also adds the linked document as `doc`:
+
+```json
+{
+  "type": "internal",
+  "url": "/blog/why-we-bake-at-4am",
+  "relationTo": "posts",
+  "value": "post_123",
+  "label": "Read the story",
+  "doc": { "id": "post_123", "title": "Why we bake at 4am", "slug": "why-we-bake-at-4am" }
+}
+```
+
+Lists use a depth of 1 unless you say otherwise. Fetching one document by ID uses 0, so pass `depth: 1` there if you need `doc`.
+
+You get no `doc` when the target was deleted or the reader isn't allowed to see it. You still get the saved `url`, so check for `doc` before you use it.
+
+### Older values can be plain strings
+
+A url field also accepts a bare string such as `"https://example.com"`, for example from an import or a script. Handle both shapes where you render the link.
+
 ## Making the link clickable
 
 Set `admin.format` to `'link'` and the url renders as a clickable link in the admin list, so you can open the destination straight from the table:
@@ -39030,7 +39370,12 @@ Dyrected stores the choice, and your site applies it. Build `target` and `rel` f
 ```tsx title="components/cta-link.tsx"
 
 
-export function CtaLink({ link }: { link: UrlLinkValue }) {
+export function CtaLink({ value }: { value?: string | UrlLinkValue }) {
+  if (!value) return null
+
+  const link: UrlLinkValue = typeof value === 'string' ? { type: 'custom', url: value } : value
+  if (!link.url) return null
+
   const rel = [link.newTab && 'noopener', link.noFollow && 'nofollow'].filter(Boolean).join(' ')
 
   return (
@@ -39116,6 +39461,12 @@ export interface UrlLinkValue {
    * or untrusted one. Add `nofollow` to the link's `rel`.
    */
   noFollow?: boolean;
+  /**
+   * The linked document, added by the API to an internal link when you read with
+   * a `depth` of 1 or more. It is never stored, and is missing when the target
+   * was deleted or the reader can't see it.
+   */
+  doc?: Record<string, unknown>;
 }
 ```
 
@@ -39128,6 +39479,7 @@ export interface UrlLinkValue {
 | <code>label</code> (optional) | Optional display label shown for the link. |
 | <code>newTab</code> (optional) | The editor asked for the link to open in a new tab. Render it with &#96;target="_blank"&#96; and &#96;rel="noopener"&#96;. |
 | <code>noFollow</code> (optional) | The editor asked search engines not to follow the link, for example a paid or untrusted one. Add &#96;nofollow&#96; to the link's &#96;rel&#96;. |
+| <code>doc</code> (optional) | The linked document, added by the API to an internal link when you read with a &#96;depth&#96; of 1 or more. It is never stored, and is missing when the target was deleted or the reader can't see it. |
 
 ---
 
@@ -42740,6 +43092,48 @@ The output ends with anything it could not check, and why.
 | `findings[].area` | The part of the app, such as `secrets`, `email` or `model`. |
 | `findings[].fix` | What to run or change. Present on errors, warnings and suggestions. |
 | `skipped` | Checks that could not run, each with an `id` and a `reason`. |
+
+## `content`
+
+Your site shows what is stored in the database. `initialData` in your config only fills a global or collection that is empty, once, so changing a headline in code does not change a live site. These commands let you see that difference, take a backup and apply new copy on purpose.
+
+See what differs:
+
+```bash
+npx dyrected content diff
+```
+
+```text
+homepage.headline
+   stored  "Bread baked each morning."
+   code    "Fresh bread before breakfast."
+```
+
+To use the values from your code, write them to a file, check the list of changes, then apply them:
+
+```bash
+npx dyrected content export --out backup.json
+npx dyrected content diff --out new-copy.json
+npx dyrected content import new-copy.json          # lists the changes
+npx dyrected content import new-copy.json --yes    # writes them
+```
+
+You can edit `new-copy.json` first to keep some stored values. To undo, import `backup.json`.
+
+`import` creates and updates documents and never deletes them. Where your code and the stored content differ inside a group or a block, the diff file keeps the stored values your code does not set. A list takes the rows your code has, so check the listed changes before adding `--yes`. It writes through Dyrected, so your hooks and validation run, and a collection with a publishing workflow receives the change as a draft. A backup holds your globals and documents. It does not hold accounts, items in the trash, or the files behind uploads, so back up your storage separately.
+
+A project with a database in its config is read from that database. A Cloud project is reached through its API, so set `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_TOKEN`, the sign-in token of an admin.
+
+| Flag | Applies to | Description |
+| --- | --- | --- |
+| `-c, --config <path>` | all | Path to your `dyrected.config.ts`. |
+| `--env-path <path>` | all | Load a specific env file first. |
+| `-u, --url <url>` | all | Work through a server or Cloud API instead of the database. |
+| `-o, --out <file>` | `export`, `diff` | The file to write. `export` defaults to `content-backup.json`. |
+| `--only <slugs...>` | `export` | Only these collections and globals. |
+| `--yes` | `import` | Write the changes. Without it, they are only listed. |
+
+A backup can hold personal data, such as form submissions, so keep it out of your repository.
 
 ## `bundle`
 

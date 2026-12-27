@@ -1,5 +1,5 @@
 import { ref, onMounted, onUnmounted, type Ref } from 'vue'
-import { resolveLivePreviewOrigin } from '@dyrected/sdk'
+import { createPreviewCompare, resolveLivePreviewOrigin, type PreviewCompare } from '@dyrected/sdk'
 
 export interface LivePreviewOptions<T> {
   /**
@@ -36,6 +36,7 @@ export function useLivePreview<T = any>(
   let origin = options.serverURL === '*' ? '*' : ''
   let parentOnly = false
   let editModeActive = false
+  let compare: PreviewCompare | null = null
   let hoveredElement: HTMLElement | null = null
 
   const handleClick = (e: MouseEvent) => {
@@ -76,6 +77,7 @@ export function useLivePreview<T = any>(
     if (parentOnly && event.source !== window.parent) return
 
     const { type, data: payload } = event.data || {}
+    compare?.handle(event.data)
 
     if (type === 'dyrected-live-preview') {
       data.value = payload as T
@@ -112,12 +114,14 @@ export function useLivePreview<T = any>(
     })
     origin = trust.origin
     parentOnly = trust.parentOnly
+    compare = createPreviewCompare((message) => window.parent.postMessage(message, origin))
     window.addEventListener('message', handleMessage)
     window.parent.postMessage({ type: 'dyrected-live-preview-ready' }, origin)
   })
 
   onUnmounted(() => {
     window.removeEventListener('message', handleMessage)
+    compare?.dispose()
     document.removeEventListener('click', handleClick, true)
     document.removeEventListener('mousemove', handleMouseMove, true)
     if (hoveredElement) {

@@ -18,10 +18,18 @@ function Calendar({
       showOutsideDays={showOutsideDays}
       className={cn("dy-p-3 dy-bg-background dy-rounded-xl dy-border dy-border-border/40 dy-shadow-sm", className)}
       classNames={{
+        // With month and year menus, the menus replace the plain heading.
+        ...(props.captionLayout?.startsWith("dropdown")
+          ? {
+              caption_dropdowns: "dy-flex dy-gap-1",
+              dropdown: "dy-h-8 dy-rounded-md dy-border dy-border-field dy-bg-field-surface dy-px-1 dy-text-sm",
+              vhidden: "dy-sr-only",
+            }
+          : {}),
         months: "dy-flex dy-flex-col sm:dy-flex-row dy-space-y-4 sm:dy-space-x-4 sm:dy-space-y-0",
         month: "dy-space-y-4",
         caption: "dy-flex dy-justify-center dy-pt-1 dy-relative dy-items-center",
-        caption_label: "dy-text-sm dy-font-semibold dy-tracking-tight",
+        caption_label: props.captionLayout?.startsWith("dropdown") ? "dy-hidden" : "dy-text-sm dy-font-semibold dy-tracking-tight",
         nav: "dy-space-x-1 dy-flex dy-items-center",
         nav_button: cn(
           buttonVariants({ variant: "outline" }),

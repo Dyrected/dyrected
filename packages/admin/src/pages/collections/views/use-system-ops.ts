@@ -6,6 +6,8 @@ import { useNavigate } from "react-router-dom"
 import { useDyrected } from "../../../providers/dyrected-context"
 import { resolveDocumentTitle } from "../../../lib/document-title"
 import { buildCsv, csvColumnsForSchema, downloadCsv } from "../../../lib/csv"
+import { planDuplicate, type DuplicatePrompt } from "../../../lib/duplicate"
+import type { DuplicateDialogState } from "./duplicate-dialog"
 import type { SystemOperation } from "./types"
 
 export interface DeleteDialogState {
@@ -28,9 +30,6 @@ const IDLE_DELETE_STATE: DeleteDialogState = {
   expectedValue: "",
   mode: "single",
 }
-
-/** Fields stripped when duplicating a document. */
-const DUPLICATE_OMIT_FIELDS = new Set(["id", "createdAt", "updatedAt", "_workflow"])
 
 interface UseSystemOpsOptions {
   slug: string
@@ -56,6 +55,7 @@ export function useSystemOps({ slug, schema, schemas, data }: UseSystemOpsOption
   const [confirmationValue, setConfirmationValue] = useState("")
   const [deletingIds, setDeletingIds] = useState<string[]>([])
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
+  const [duplicateDialog, setDuplicateDialog] = useState<DuplicateDialogState | null>(null)
 
   const invalidate = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: ["operational-view", slug] })
@@ -128,26 +128,80 @@ export function useSystemOps({ slug, schema, schemas, data }: UseSystemOpsOption
     },
   })
 
+  const isTaken = useCallback(
+    async (name: string, value: unknown) => {
+      const found = await client!.collection(slug).find({ where: { [name]: { equals: value } }, limit: 1 })
+      return (found?.docs?.length ?? 0) > 0
+    },
+    [client, slug],
+  )
+
   const duplicateMutation = useMutation({
-    mutationFn: async ({ sourceId }: { sourceId: string }) => {
+    mutationFn: async ({ copy, prompts }: { copy: Record<string, unknown>; prompts: DuplicatePrompt[] }) => {
       if (!client) throw new Error("Dyrected client unavailable")
-      const doc =
-        findDoc(sourceId) ??
-        (await client.findOne(slug, sourceId, { depth: 1 }))
-      const copy: Record<string, unknown> = {}
-      for (const [key, value] of Object.entries(doc ?? {})) {
-        if (!DUPLICATE_OMIT_FIELDS.has(key)) copy[key] = value
+      // Checked here so the reason names the field, where the database would name its own column.
+      for (const prompt of prompts) {
+        const value = copy[prompt.name]
+        if (prompt.unique && value !== undefined && (await isTaken(prompt.name, value))) {
+          throw new Error(`"${value}" is already used for ${prompt.label}. Choose another.`)
+        }
       }
       return client.collection(slug).create(copy)
     },
     onSuccess: async () => {
+      setDuplicateDialog(null)
       await invalidate()
       toast.success("Entry duplicated")
     },
-    onError: (error: Error) => {
-      toast.error("Failed to duplicate entry", { description: error.message })
-    },
   })
+  const { mutateAsync: createCopy, reset: resetDuplicate } = duplicateMutation
+
+  const reportDuplicateFailure = useCallback((error: unknown) => {
+    toast.error("Failed to duplicate entry", { description: error instanceof Error ? error.message : String(error) })
+  }, [])
+
+  /** Creates the copy straight away, unless there are values to ask for first. */
+  const startDuplicate = useCallback(
+    async (sourceId: string) => {
+      if (!client) return
+      setDuplicatingId(sourceId)
+      try {
+        // Depth 0 keeps relationships as the ids they are stored as.
+        const doc = await client.findOne(slug, sourceId, { depth: 0 })
+        const plan = await planDuplicate({
+          doc: doc as Record<string, unknown>,
+          fields: schema?.fields ?? [],
+          titleField: schema?.admin?.useAsTitle,
+          isTaken,
+        })
+        resetDuplicate()
+        if (plan.prompts.length) setDuplicateDialog(plan)
+        else await createCopy({ copy: plan.data, prompts: [] })
+      } catch (error) {
+        reportDuplicateFailure(error)
+      } finally {
+        setDuplicatingId(null)
+      }
+    },
+    [client, slug, schema, createCopy, resetDuplicate, reportDuplicateFailure, isTaken],
+  )
+
+  const changeDuplicateValue = useCallback((name: string, value: string) => {
+    setDuplicateDialog((current) =>
+      current && { ...current, prompts: current.prompts.map((prompt) => (prompt.name === name ? { ...prompt, value } : prompt)) },
+    )
+  }, [])
+
+  const confirmDuplicate = useCallback(() => {
+    if (!duplicateDialog) return
+    const answers = duplicateDialog.prompts
+      .filter((prompt) => prompt.value !== "")
+      .map((prompt) => [prompt.name, prompt.type === "number" ? Number(prompt.value) : prompt.value])
+    // A refused value stays in the dialog with the server's reason, ready to correct.
+    createCopy({ copy: { ...duplicateDialog.data, ...Object.fromEntries(answers) }, prompts: duplicateDialog.prompts }).catch(() => {})
+  }, [duplicateDialog, createCopy])
+
+  const closeDuplicateDialog = useCallback(() => setDuplicateDialog(null), [])
 
   const closeDeleteDialog = useCallback(() => {
     setDeleteDialog(IDLE_DELETE_STATE)
@@ -246,14 +300,9 @@ export function useSystemOps({ slug, schema, schemas, data }: UseSystemOpsOption
         case "edit":
           navigate(`/collections/${slug}/${ids[0]}/edit`)
           break
-        case "duplicate": {
-          const sourceId = ids[0]
-          setDuplicatingId(sourceId)
-          void duplicateMutation
-            .mutateAsync({ sourceId })
-            .finally(() => setDuplicatingId(null))
+        case "duplicate":
+          void startDuplicate(ids[0])
           break
-        }
         case "delete":
           openDeleteDialog(ids, ids.length > 1 ? "bulk" : "single")
           break
@@ -266,7 +315,7 @@ export function useSystemOps({ slug, schema, schemas, data }: UseSystemOpsOption
         }
       }
     },
-    [navigate, slug, duplicateMutation, openDeleteDialog, exportDocs, findDoc],
+    [navigate, slug, startDuplicate, openDeleteDialog, exportDocs, findDoc],
   )
 
   /** Exports a full document set (all records or the current filtered set). */
@@ -319,8 +368,14 @@ export function useSystemOps({ slug, schema, schemas, data }: UseSystemOpsOption
       isOperationRunning,
       deletingIds,
       duplicatingId,
+      duplicateDialog,
+      changeDuplicateValue,
+      confirmDuplicate,
+      closeDuplicateDialog,
+      isCreatingCopy: duplicateMutation.isPending,
+      duplicateError: duplicateMutation.error?.message,
     }),
-    [runSystemAction, exportAll, deleteDialog, confirmationValue, closeDeleteDialog, confirmDelete, isDeleting, isOperationRunning, deletingIds, duplicatingId],
+    [runSystemAction, exportAll, deleteDialog, confirmationValue, closeDeleteDialog, confirmDelete, isDeleting, isOperationRunning, deletingIds, duplicatingId, duplicateDialog, changeDuplicateValue, confirmDuplicate, closeDuplicateDialog, duplicateMutation.isPending, duplicateMutation.error],
   )
 }
 

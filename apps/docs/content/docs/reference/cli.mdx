@@ -178,6 +178,48 @@ The output ends with anything it could not check, and why.
 | `findings[].fix` | What to run or change. Present on errors, warnings and suggestions. |
 | `skipped` | Checks that could not run, each with an `id` and a `reason`. |
 
+## `content`
+
+Your site shows what is stored in the database. `initialData` in your config only fills a global or collection that is empty, once, so changing a headline in code does not change a live site. These commands let you see that difference, take a backup and apply new copy on purpose.
+
+See what differs:
+
+```bash
+npx dyrected content diff
+```
+
+```text
+homepage.headline
+   stored  "Bread baked each morning."
+   code    "Fresh bread before breakfast."
+```
+
+To use the values from your code, write them to a file, check the list of changes, then apply them:
+
+```bash
+npx dyrected content export --out backup.json
+npx dyrected content diff --out new-copy.json
+npx dyrected content import new-copy.json          # lists the changes
+npx dyrected content import new-copy.json --yes    # writes them
+```
+
+You can edit `new-copy.json` first to keep some stored values. To undo, import `backup.json`.
+
+`import` creates and updates documents and never deletes them. Where your code and the stored content differ inside a group or a block, the diff file keeps the stored values your code does not set. A list takes the rows your code has, so check the listed changes before adding `--yes`. It writes through Dyrected, so your hooks and validation run, and a collection with a publishing workflow receives the change as a draft. A backup holds your globals and documents. It does not hold accounts, items in the trash, or the files behind uploads, so back up your storage separately.
+
+A project with a database in its config is read from that database. A Cloud project is reached through its API, so set `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_TOKEN`, the sign-in token of an admin.
+
+| Flag | Applies to | Description |
+| --- | --- | --- |
+| `-c, --config <path>` | all | Path to your `dyrected.config.ts`. |
+| `--env-path <path>` | all | Load a specific env file first. |
+| `-u, --url <url>` | all | Work through a server or Cloud API instead of the database. |
+| `-o, --out <file>` | `export`, `diff` | The file to write. `export` defaults to `content-backup.json`. |
+| `--only <slugs...>` | `export` | Only these collections and globals. |
+| `--yes` | `import` | Write the changes. Without it, they are only listed. |
+
+A backup can hold personal data, such as form submissions, so keep it out of your repository.
+
 ## `bundle`
 
 Build a content-hashed bundle of your `dyrected.config.ts` and check that your functions will run in Dyrected Cloud before deploying. Database and storage adapters are excluded because Cloud supplies its own.

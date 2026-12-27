@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useDyrected } from "../../providers/dyrected-context";
 import { Button } from "../../components/ui/button";
+import { PasswordInput } from "../../components/ui/password-input";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { toast } from "sonner";
@@ -70,9 +71,8 @@ export function FirstUserPage({
           {setupTokenRequired && (
             <div className="dy-space-y-2">
               <Label htmlFor="setup-token">Setup token</Label>
-              <Input
+              <PasswordInput
                 id="setup-token"
-                type="password"
                 autoComplete="off"
                 value={setupToken}
                 onChange={(e) => setSetupToken(e.target.value)}
@@ -98,9 +98,8 @@ export function FirstUserPage({
           </div>
           <div className="dy-space-y-2">
             <Label htmlFor="password">Password</Label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -109,9 +108,8 @@ export function FirstUserPage({
           </div>
           <div className="dy-space-y-2">
             <Label htmlFor="confirm-password">Confirm Password</Label>
-            <Input
+            <PasswordInput
               id="confirm-password"
-              type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required

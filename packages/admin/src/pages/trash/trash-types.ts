@@ -11,6 +11,7 @@ export interface TrashEntrySnapshot {
   deletedAt: number | string
   purgeAt: number | string | null
   deletedBy?: string
+  deletedByName?: string
   title?: string
   snapshot: Record<string, unknown>
   createdAt?: string

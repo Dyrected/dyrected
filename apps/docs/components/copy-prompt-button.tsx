@@ -2,14 +2,14 @@
 
 import { useState } from 'react';
 import { Copy, Check } from 'lucide-react';
-import { GENERATE_CMS_PROMPT, GENERATE_CMS_PROMPT_SELF_HOSTED } from '@dyrected/knowledge';
+import { SETUP_PROMPT_CLOUD, SETUP_PROMPT_SELF_HOSTED } from '@dyrected/knowledge';
 import { Button } from '@/components/ui/button';
 
 export function CopyPromptButton({ mode }: { mode?: 'cloud' | 'self-hosted' }) {
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
-    const promptText = mode === 'self-hosted' ? GENERATE_CMS_PROMPT_SELF_HOSTED : GENERATE_CMS_PROMPT;
+    const promptText = mode === 'self-hosted' ? SETUP_PROMPT_SELF_HOSTED : SETUP_PROMPT_CLOUD;
     await navigator.clipboard.writeText(promptText);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);

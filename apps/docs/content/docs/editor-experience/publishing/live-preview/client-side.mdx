@@ -274,6 +274,14 @@ defineProps<{ layout: any[] }>();
   admin receives line up with your schema.
 </Callout>
 
+## Comparing with the live page
+
+When a published entry has newer changes, **Compare to live** has a **Page** tab that shows the live page beside the draft. Pages that use `useLivePreview` also scroll together there, and changed values are outlined on both. There's nothing to add: annotate elements with [`useDyPath`](#click-to-edit-with-usedypath), which you do for click-to-edit anyway.
+
+A changed value is outlined on the element with its path, or the nearest one above it. A change to `sections.0.heading` marks the heading if it's annotated, and otherwise the section.
+
+Sites on an older `@dyrected/react` or `@dyrected/vue` still show both pages; each just scrolls on its own, without outlines.
+
 ## Securing the origin
 
 By default the hook accepts messages from any origin (`"*"`), which is fine for local development. In production, pass your admin's URL as `serverURL` so the frontend ignores messages from anywhere else:

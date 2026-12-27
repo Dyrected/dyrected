@@ -15,6 +15,8 @@ export interface CompareCard {
   label: string
   status: CompareStatus
   path: string
+  /** Where the same thing is on the live page, when sections have moved. `null` if the live page hasn't got it. */
+  livePath?: string | null
   kind: "text" | "richText" | "media" | "array" | "setting"
   /** The field that changed. Absent when a whole section was added, removed or moved. */
   field?: FieldSchema
@@ -211,7 +213,7 @@ function compareArrayField(args: Walk & {
     const id = `${args.path}.${index}`
     if (liveIndex === undefined) {
       args.counters.sectionsAdded += 1
-      args.cards.push(sectionCard(id, name, "Added", undefined, draftItem))
+      args.cards.push({ ...sectionCard(id, name, "Added", undefined, draftItem), livePath: null })
       return
     }
     if (sameContent(comparableItem(args.field, draftItem), comparableItem(args.field, liveItem))) return
@@ -228,13 +230,21 @@ function compareArrayField(args: Walk & {
     })
     // Something differs that no field describes: still say the section changed.
     if (args.cards.length === before) args.cards.push(sectionCard(id, name, "Changed", liveItem, draftItem))
+    // The paths above count in the draft; on the live page this section may sit elsewhere.
+    for (const card of args.cards.slice(before)) {
+      if (card.livePath === null) continue
+      card.livePath = (card.livePath ?? card.path).replace(id, `${args.path}.${liveIndex}`)
+    }
   })
 
   liveItems.forEach((liveItem, index) => {
     if (pairs.includes(index)) return
     args.counters.sectionsRemoved += 1
     const name = describeArrayItem(args.field, undefined, liveItem, index)
-    args.cards.push(sectionCard(`${args.path}.removed.${index}`, name, "Removed", liveItem, undefined))
+    args.cards.push({
+      ...sectionCard(`${args.path}.removed.${index}`, name, "Removed", liveItem, undefined),
+      livePath: `${args.path}.${index}`,
+    })
   })
 
   const kept = pairs.filter((index): index is number => index !== undefined)

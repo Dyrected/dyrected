@@ -32,7 +32,7 @@ An endpoint is public only when its access rule allows the operation.
 
 ## Listing and filtering
 
-Collection list routes accept `limit` (default `10`, maximum `100`), `page`, `sort`, `depth`, optional free-text `search`, and a JSON-encoded `where` object.
+Collection list routes accept `limit` (default `10`, maximum `100`), `page`, `sort`, `depth`, optional free-text `search`, and a JSON-encoded `where` object. Reading an empty collection or global fills it from `initialData`; add `seed=false` to see only what is stored.
 
 ```ts
 const query = new URLSearchParams({

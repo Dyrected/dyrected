@@ -72,8 +72,9 @@ describe("EditEntryPage live preview layout", { timeout: 30_000 }, () => {
     expect(await formColumnWidth()).toBe("")
   })
 
-  it("splits the width with the preview from 1024px", async () => {
+  it("sizes only the preview from 1024px, so the form and the tool rail share what is left", async () => {
     setViewportWidth(1024)
-    expect(await formColumnWidth()).toBe("calc(38% - 0.75rem)")
+    expect(await formColumnWidth()).toBe("")
+    expect((screen.getByTestId("preview").closest("[style]") as HTMLElement).style.width).toBe("62%")
   })
 })

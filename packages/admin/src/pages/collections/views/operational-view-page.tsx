@@ -15,6 +15,7 @@ import { useViewActions } from "./use-view-actions"
 import { useSystemOps } from "./use-system-ops"
 import { useViewMode } from "./use-view-mode"
 import { DeleteEntriesDialog } from "./delete-entries-dialog"
+import { DuplicateDialog } from "./duplicate-dialog"
 import { evaluateAccess, isSystemAction } from "./system-actions"
 import { resolveViewActions } from "./resolve-view-actions"
 import { resolveViewFilter, resolveViewSort } from "./resolve-view-filter"
@@ -647,6 +648,15 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
           isPending={systemOps.isDeleting}
           onCancel={systemOps.closeDeleteDialog}
           onConfirm={systemOps.confirmDelete}
+        />
+
+        <DuplicateDialog
+          state={systemOps.duplicateDialog}
+          onChange={systemOps.changeDuplicateValue}
+          isPending={systemOps.isCreatingCopy}
+          error={systemOps.duplicateError}
+          onCancel={systemOps.closeDuplicateDialog}
+          onConfirm={systemOps.confirmDuplicate}
         />
 
         <ImportCsvDialog

@@ -3,7 +3,7 @@ import chalk from "chalk";
 import fs from "fs-extra";
 import path from "path";
 import { createJiti } from "jiti";
-import { applyPlugins, findOrphanedPluginData, type OrphanedPluginData, type PluginState } from "@dyrected/core";
+import { applyPlugins, findDuplicateSettingProblems, findInviteFieldProblems, findOrphanedPluginData, type OrphanedPluginData, type PluginState } from "@dyrected/core";
 import { resolveAppSrcDir } from "../utils/detect.js";
 import { loadCommandEnv } from "../utils/env.js";
 import { checkEmail, checkLocalSecrets, checkModel, checkNavigation, isCloudProject } from "../doctor/local-checks.js";
@@ -102,6 +102,19 @@ export function describeEndpoints(config: {
     findings.push({ id: "endpoints.checked", level: "pass", area: "endpoints", message: `${endpoints.length} ${noun} checked.` });
   }
   return findings;
+}
+
+/** Field settings that are wrong or won't do what they say. */
+export function describeFieldSettings(config: any): DoctorFinding[] {
+  const collections = config.collections ?? [];
+  return [
+    ...findInviteFieldProblems(collections, config.admin?.multiTenant).map(
+      (message): DoctorFinding => ({ id: "auth.invite-fields", level: "error", area: "auth", message }),
+    ),
+    ...findDuplicateSettingProblems(collections).map(
+      (message): DoctorFinding => ({ id: "fields.on-duplicate", level: "warning", area: "fields", message }),
+    ),
+  ];
 }
 
 async function checkTrash(config: any): Promise<DoctorFinding[]> {
@@ -204,7 +217,7 @@ export async function runDoctor(options: DoctorOptions, cwd = process.cwd()): Pr
 
   const findings: DoctorFinding[] = [{ id: "config.found", level: "pass", area: "config", message: `Found config at ${configRelative}` }];
   const skipped: DoctorSkipped[] = [];
-  findings.push(...describePlugins(config), ...describeEndpoints(config));
+  findings.push(...describePlugins(config), ...describeEndpoints(config), ...describeFieldSettings(config));
   if (config.db) {
     try {
       findings.push(...describeOrphanedData(await findOrphanedPluginData(config)));

@@ -1,3 +1,4 @@
+import { format } from "date-fns"
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as React from "react"
 import { useState } from "react"
@@ -16,6 +17,8 @@ import {
   Loader2,
   Info,
 } from "lucide-react"
+import { DatePicker } from "../forms/fields/date-picker"
+import { readDate, UNREADABLE_DATE } from "../../lib/date-input"
 import { Badge } from "../ui/badge"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import { resolveAdminIcon, isAdminIconName } from "../../lib/admin-icons"
@@ -261,6 +264,11 @@ export function DetailFieldRenderer({
   }
 
   const handleSave = async () => {
+    const isDate = ["date", "datetime"].includes(fieldType) || ["date", "datetime"].includes(displayVariant ?? "")
+    if (isDate && draftValue && !readDate(draftValue as string)) {
+      toast.error(UNREADABLE_DATE)
+      return
+    }
     try {
       setIsSaving(true)
       if (onUpdate && fieldName) {
@@ -348,26 +356,18 @@ export function DetailFieldRenderer({
       )
     }
 
-    if (fieldType === "date" || displayVariant === "date") {
+    const isDateTime = fieldType === "datetime" || displayVariant === "datetime"
+    if (isDateTime || fieldType === "date" || displayVariant === "date") {
       return (
-        <input
-          type="date"
-          value={typeof draftValue === "string" ? draftValue.slice(0, 10) : ""}
-          onChange={(e) => setDraftValue(e.target.value)}
-          aria-label={label || fieldName || "Date value"}
-          className="dy-w-full dy-h-10 dy-rounded-xl dy-border dy-border-input dy-bg-background dy-px-3 dy-text-sm dy-text-foreground focus:dy-outline-none focus:dy-ring-2 focus:dy-ring-ring"
-        />
-      )
-    }
-
-    if (fieldType === "datetime" || displayVariant === "datetime") {
-      return (
-        <input
-          type="datetime-local"
-          value={typeof draftValue === "string" ? draftValue.slice(0, 16) : ""}
-          onChange={(e) => setDraftValue(e.target.value)}
-          aria-label={label || fieldName || "Date and time value"}
-          className="dy-w-full dy-h-10 dy-rounded-xl dy-border dy-border-input dy-bg-background dy-px-3 dy-text-sm dy-text-foreground focus:dy-outline-none focus:dy-ring-2 focus:dy-ring-ring"
+        <DatePicker
+          value={typeof draftValue === "string" ? draftValue : undefined}
+          // A date has no time of day: saving local midnight would read as the day before east of London.
+          onChange={(next) => {
+            const day = isDateTime ? undefined : readDate(next)
+            setDraftValue(day ? format(day, "yyyy-MM-dd") : next ?? "")
+          }}
+          fieldType={isDateTime ? "datetime" : "date"}
+          withTime={isDateTime}
         />
       )
     }

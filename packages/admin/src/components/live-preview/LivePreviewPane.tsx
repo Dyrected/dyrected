@@ -51,6 +51,9 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collec
             size="icon"
             className={`dy-h-8 dy-w-8 ${viewMode === 'desktop' ? 'dy-bg-muted' : ''}`}
             onClick={() => setViewMode('desktop')}
+            aria-label="Desktop width"
+            aria-pressed={viewMode === 'desktop'}
+            title="Desktop width"
           >
             <Monitor className="dy-h-4 dy-w-4" />
           </Button>
@@ -59,6 +62,9 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collec
             size="icon"
             className={`dy-h-8 dy-w-8 ${viewMode === 'mobile' ? 'dy-bg-muted' : ''}`}
             onClick={() => setViewMode('mobile')}
+            aria-label="Phone width"
+            aria-pressed={viewMode === 'mobile'}
+            title="Phone width"
           >
             <Smartphone className="dy-h-4 dy-w-4" />
           </Button>
@@ -109,11 +115,11 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collec
               Preview token failed
             </span>
           )}
-          <Button variant="ghost" size="icon" className="dy-h-8 dy-w-8" onClick={reload}>
+          <Button variant="ghost" size="icon" className="dy-h-8 dy-w-8" onClick={reload} aria-label="Reload preview" title="Reload preview">
             <RotateCcw className="dy-h-3.5 dy-w-3.5" />
           </Button>
           <Button variant="ghost" size="icon" className="dy-h-8 dy-w-8" asChild>
-            <a href={previewUrl} target="_blank" rel="noreferrer">
+            <a href={previewUrl} target="_blank" rel="noreferrer" aria-label="Open preview in a new tab" title="Open preview in a new tab">
               <ExternalLink className="dy-h-3.5 dy-w-3.5" />
             </a>
           </Button>

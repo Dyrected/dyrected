@@ -80,9 +80,22 @@ export interface AuthConfig {
    * Accepts the same values as `jose`'s `setExpirationTime` (e.g. `'24h'`,
    * `'48h'`, `'7d'`, `'14d'`).
    *
-   * Defaults to `'7d'`.
+   * Defaults to `'48h'`.
    */
   inviteExpiration?: string;
+
+  /**
+   * Fields the invited person fills in while setting their password, in this order.
+   *
+   * The invitation screen shows each field's label, and accepting is refused while a `required` one is empty.
+   * A field the invite already filled in is not asked for, and neither is one the invitee may not write.
+   * Use text, textarea, email, url, number, boolean, date, select or radio fields. `role`, `roles`, `status`
+   * and `password` can't be listed.
+   *
+   * @example
+   * inviteFields: ['name', 'title']
+   */
+  inviteFields?: string[];
 
   /**
    * How long password reset tokens remain valid for this collection.
@@ -129,6 +142,20 @@ export interface AuthConfig {
    * Collection-specific email templates and sender overrides.
    */
   email?: CollectionEmailConfig;
+}
+
+/** A field the invitation screen asks for, as returned by the token check. */
+export interface InviteField {
+  /** Field name, and the key to send back when accepting. */
+  name: string;
+  /** Text to show beside the input. */
+  label: string;
+  /** Which input to render. */
+  type: "text" | "textarea" | "email" | "url" | "number" | "boolean" | "date" | "select" | "radio";
+  /** Accepting is refused while this is empty. */
+  required: boolean;
+  /** Choices for `select` and `radio` fields. */
+  options?: { label: string; value: unknown }[];
 }
 
 /**

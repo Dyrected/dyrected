@@ -86,8 +86,11 @@ interface ImportCsvDialogProps {
  */
 export function ImportCsvDialog({ slug, schema, open, onOpenChange }: ImportCsvDialogProps) {
   const queryClient = useQueryClient()
+  const [isImporting, setIsImporting] = React.useState(false)
 
   const handleOpenChange = (nextOpen: boolean) => {
+    // Closing now would hide which rows made it in.
+    if (!nextOpen && isImporting) return
     onOpenChange(nextOpen)
     if (!nextOpen) {
       void queryClient.invalidateQueries({ queryKey: ["operational-view", slug] })
@@ -97,14 +100,18 @@ export function ImportCsvDialog({ slug, schema, open, onOpenChange }: ImportCsvD
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="dy-max-h-[85vh] dy-overflow-y-auto sm:dy-max-w-3xl">
+      <DialogContent
+        className={cn("dy-max-h-[85vh] dy-overflow-y-auto sm:dy-max-w-3xl", isImporting && "[&>button]:dy-hidden")}
+        // A stray click would throw away the file and the column mapping.
+        onInteractOutside={(event) => event.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>Import CSV</DialogTitle>
           <DialogDescription>
             Upload a CSV file to bulk-create records in this collection.
           </DialogDescription>
         </DialogHeader>
-        {open ? <CsvImporter slug={slug} schema={schema} onClose={() => handleOpenChange(false)} /> : null}
+        {open ? <CsvImporter slug={slug} schema={schema} onClose={() => handleOpenChange(false)} onBusyChange={setIsImporting} /> : null}
       </DialogContent>
     </Dialog>
   )

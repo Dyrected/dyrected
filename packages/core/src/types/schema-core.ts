@@ -189,6 +189,17 @@ export interface BaseFieldAdmin {
    * @example admin: { position: "sidebar" }
    */
   position?: "sidebar";
+  /**
+   * What **Duplicate** does with this field's value. Applies to top-level fields.
+   *
+   * - `"ask"`: the editor types a value for the copy. The default for the title field and unique fields.
+   * - `"auto"`: Dyrected writes one, such as `home-copy`, skipping values already taken. Text, email and URL fields only.
+   * - `"clear"`: the copy starts without a value.
+   * - `"keep"`: the value is copied. The default for every other field.
+   *
+   * @example admin: { onDuplicate: "auto" }
+   */
+  onDuplicate?: "ask" | "auto" | "clear" | "keep";
   /** Placeholder text shown when the input has no value. */
   placeholder?: string;
   /** For nested object-like fields, choose which child field should summarize the value in admin surfaces. */
@@ -707,6 +718,12 @@ export interface UrlLinkValue {
    * or untrusted one. Add `nofollow` to the link's `rel`.
    */
   noFollow?: boolean;
+  /**
+   * The linked document, added by the API to an internal link when you read with
+   * a `depth` of 1 or more. It is never stored, and is missing when the target
+   * was deleted or the reader can't see it.
+   */
+  doc?: Record<string, unknown>;
 }
 
 /**

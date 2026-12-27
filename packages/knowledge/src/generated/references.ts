@@ -243,12 +243,17 @@ export const references: readonly ReferenceEntry[] = [
     "category": "fields",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export interface BaseFieldAdmin {\n  /**\n   * Set to `\"sidebar\"` to move a field into the narrow column beside the edit\n   * form, where settings such as status, dates or a slug stay in view. On\n   * narrow screens the column drops below the form.\n   *\n   * Applies to top-level fields.\n   *\n   * @example admin: { position: \"sidebar\" }\n   */\n  position?: \"sidebar\";\n  /** Placeholder text shown when the input has no value. */\n  placeholder?: string;\n  /** For nested object-like fields, choose which child field should summarize the value in admin surfaces. */\n  useAsTitle?: string;\n  /** Custom component key registered in the Admin UI. */\n  component?: string;\n  /** Help text rendered below the field. */\n  description?: string;\n  /** Hides the field from the Admin form without deleting stored data. */\n  hidden?: boolean;\n  /** Excludes the field from Admin list filtering. */\n  filterable?: boolean;\n  /** Renders the field as non-editable in the Admin UI. */\n  readOnly?: boolean;\n  /** Hides the field's label in the Admin form (e.g. single-field array rows where the label is redundant). */\n  hideLabel?: boolean;\n  /** Reactive condition controlling whether the field is visible in the Admin UI. */\n  condition?:\n    | ((\n        data: Record<string, unknown>,\n        siblingData: Record<string, unknown>,\n      ) => boolean)\n    | string;\n  /** Tab name used when the edit form is rendered as tabs. */\n  tab?: string;\n  /** CSS width hint used when the field appears inside a `row`. */\n  width?: string;\n}",
+    "signature": "export interface BaseFieldAdmin {\n  /**\n   * Set to `\"sidebar\"` to move a field into the narrow column beside the edit\n   * form, where settings such as status, dates or a slug stay in view. On\n   * narrow screens the column drops below the form.\n   *\n   * Applies to top-level fields.\n   *\n   * @example admin: { position: \"sidebar\" }\n   */\n  position?: \"sidebar\";\n  /**\n   * What **Duplicate** does with this field's value. Applies to top-level fields.\n   *\n   * - `\"ask\"`: the editor types a value for the copy. The default for the title field and unique fields.\n   * - `\"auto\"`: Dyrected writes one, such as `home-copy`, skipping values already taken. Text, email and URL fields only.\n   * - `\"clear\"`: the copy starts without a value.\n   * - `\"keep\"`: the value is copied. The default for every other field.\n   *\n   * @example admin: { onDuplicate: \"auto\" }\n   */\n  onDuplicate?: \"ask\" | \"auto\" | \"clear\" | \"keep\";\n  /** Placeholder text shown when the input has no value. */\n  placeholder?: string;\n  /** For nested object-like fields, choose which child field should summarize the value in admin surfaces. */\n  useAsTitle?: string;\n  /** Custom component key registered in the Admin UI. */\n  component?: string;\n  /** Help text rendered below the field. */\n  description?: string;\n  /** Hides the field from the Admin form without deleting stored data. */\n  hidden?: boolean;\n  /** Excludes the field from Admin list filtering. */\n  filterable?: boolean;\n  /** Renders the field as non-editable in the Admin UI. */\n  readOnly?: boolean;\n  /** Hides the field's label in the Admin form (e.g. single-field array rows where the label is redundant). */\n  hideLabel?: boolean;\n  /** Reactive condition controlling whether the field is visible in the Admin UI. */\n  condition?:\n    | ((\n        data: Record<string, unknown>,\n        siblingData: Record<string, unknown>,\n      ) => boolean)\n    | string;\n  /** Tab name used when the edit form is rendered as tabs. */\n  tab?: string;\n  /** CSS width hint used when the field appears inside a `row`. */\n  width?: string;\n}",
     "members": [
       {
         "name": "position",
         "signature": "position?: \"sidebar\"",
         "description": "Set to `\"sidebar\"` to move a field into the narrow column beside the edit\nform, where settings such as status, dates or a slug stay in view. On\nnarrow screens the column drops below the form.\n\nApplies to top-level fields."
+      },
+      {
+        "name": "onDuplicate",
+        "signature": "onDuplicate?: \"ask\" | \"auto\" | \"clear\" | \"keep\"",
+        "description": "What **Duplicate** does with this field's value. Applies to top-level fields.\n\n- `\"ask\"`: the editor types a value for the copy. The default for the title field and unique fields.\n- `\"auto\"`: Dyrected writes one, such as `home-copy`, skipping values already taken. Text, email and URL fields only.\n- `\"clear\"`: the copy starts without a value.\n- `\"keep\"`: the value is copied. The default for every other field."
       },
       {
         "name": "placeholder",
@@ -3659,7 +3664,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "fields",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export interface UrlLinkValue {\n  /** Whether the link is a custom URL or a reference to an internal document. */\n  type: \"custom\" | \"internal\";\n  /** The link URL. Absolute for custom links; may be a site-relative path for internal links. */\n  url?: string;\n  /** For internal links, the collection slug of the referenced document. */\n  relationTo?: string;\n  /** For internal links, the ID of the referenced document. */\n  value?: string;\n  /** Optional display label shown for the link. */\n  label?: string;\n  /**\n   * The editor asked for the link to open in a new tab. Render it with\n   * `target=\"_blank\"` and `rel=\"noopener\"`.\n   */\n  newTab?: boolean;\n  /**\n   * The editor asked search engines not to follow the link, for example a paid\n   * or untrusted one. Add `nofollow` to the link's `rel`.\n   */\n  noFollow?: boolean;\n}",
+    "signature": "export interface UrlLinkValue {\n  /** Whether the link is a custom URL or a reference to an internal document. */\n  type: \"custom\" | \"internal\";\n  /** The link URL. Absolute for custom links; may be a site-relative path for internal links. */\n  url?: string;\n  /** For internal links, the collection slug of the referenced document. */\n  relationTo?: string;\n  /** For internal links, the ID of the referenced document. */\n  value?: string;\n  /** Optional display label shown for the link. */\n  label?: string;\n  /**\n   * The editor asked for the link to open in a new tab. Render it with\n   * `target=\"_blank\"` and `rel=\"noopener\"`.\n   */\n  newTab?: boolean;\n  /**\n   * The editor asked search engines not to follow the link, for example a paid\n   * or untrusted one. Add `nofollow` to the link's `rel`.\n   */\n  noFollow?: boolean;\n  /**\n   * The linked document, added by the API to an internal link when you read with\n   * a `depth` of 1 or more. It is never stored, and is missing when the target\n   * was deleted or the reader can't see it.\n   */\n  doc?: Record<string, unknown>;\n}",
     "members": [
       {
         "name": "type",
@@ -3695,6 +3700,11 @@ export const references: readonly ReferenceEntry[] = [
         "name": "noFollow",
         "signature": "noFollow?: boolean",
         "description": "The editor asked search engines not to follow the link, for example a paid\nor untrusted one. Add `nofollow` to the link's `rel`."
+      },
+      {
+        "name": "doc",
+        "signature": "doc?: Record<string, unknown>",
+        "description": "The linked document, added by the API to an internal link when you read with\na `depth` of 1 or more. It is never stored, and is missing when the target\nwas deleted or the reader can't see it."
       }
     ]
   },
@@ -4695,6 +4705,42 @@ export const references: readonly ReferenceEntry[] = [
     "members": []
   },
   {
+    "id": "@dyrected/sdk:InviteField",
+    "name": "InviteField",
+    "kind": "interface",
+    "category": "sdk",
+    "sourcePackage": "@dyrected/sdk",
+    "description": "A field the invitation screen asks for. Set by the collection's `auth.inviteFields`.",
+    "signature": "export interface InviteField {\n  /** Field name, and the key to send back when accepting. */\n  name: string;\n  /** Text to show beside the input. */\n  label: string;\n  /** Which input to render. */\n  type: \"text\" | \"textarea\" | \"email\" | \"url\" | \"number\" | \"boolean\" | \"date\" | \"select\" | \"radio\";\n  /** Accepting is refused while this is empty. */\n  required: boolean;\n  /** Choices for `select` and `radio` fields. */\n  options?: { label: string; value: unknown }[];\n}",
+    "members": [
+      {
+        "name": "name",
+        "signature": "name: string",
+        "description": "Field name, and the key to send back when accepting."
+      },
+      {
+        "name": "label",
+        "signature": "label: string",
+        "description": "Text to show beside the input."
+      },
+      {
+        "name": "type",
+        "signature": "type: \"text\" | \"textarea\" | \"email\" | \"url\" | \"number\" | \"boolean\" | \"date\" | \"select\" | \"radio\"",
+        "description": "Which input to render."
+      },
+      {
+        "name": "required",
+        "signature": "required: boolean",
+        "description": "Accepting is refused while this is empty."
+      },
+      {
+        "name": "options",
+        "signature": "options?: { label: string; value: unknown }[]",
+        "description": "Choices for `select` and `radio` fields."
+      }
+    ]
+  },
+  {
     "id": "@dyrected/sdk:InviteOptions",
     "name": "InviteOptions",
     "kind": "interface",
@@ -5394,8 +5440,13 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "",
-    "signature": "export interface TokenVerificationResult {\n  valid: boolean;\n  email?: string;\n  collection?: string;\n  code?: string;\n  message?: string;\n}",
+    "signature": "export interface TokenVerificationResult {\n  /** For an invite, the details still to be asked for when accepting. */\n  inviteFields?: InviteField[];\n  valid: boolean;\n  email?: string;\n  collection?: string;\n  code?: string;\n  message?: string;\n}",
     "members": [
+      {
+        "name": "inviteFields",
+        "signature": "inviteFields?: InviteField[]",
+        "description": "For an invite, the details still to be asked for when accepting."
+      },
       {
         "name": "valid",
         "signature": "valid: boolean",
@@ -5482,7 +5533,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "sdk",
     "sourcePackage": "@dyrected/sdk",
     "description": "A single trash entry representing a soft-deleted document snapshot.",
-    "signature": "export interface TrashEntry {\n  id: string;\n  collection: string;\n  docId: string;\n  deletedAt: number;\n  purgeAt: number | null;\n  deletedBy?: string;\n  title?: string;\n  snapshot: Record<string, unknown>;\n  createdAt?: string;\n  updatedAt?: string;\n}",
+    "signature": "export interface TrashEntry {\n  id: string;\n  collection: string;\n  docId: string;\n  deletedAt: number;\n  purgeAt: number | null;\n  deletedBy?: string;\n  /** That person's name, or their email when they have none. */\n  deletedByName?: string;\n  title?: string;\n  snapshot: Record<string, unknown>;\n  createdAt?: string;\n  updatedAt?: string;\n}",
     "members": [
       {
         "name": "id",
@@ -5513,6 +5564,11 @@ export const references: readonly ReferenceEntry[] = [
         "name": "deletedBy",
         "signature": "deletedBy?: string",
         "description": ""
+      },
+      {
+        "name": "deletedByName",
+        "signature": "deletedByName?: string",
+        "description": "That person's name, or their email when they have none."
       },
       {
         "name": "title",

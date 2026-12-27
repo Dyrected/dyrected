@@ -117,6 +117,8 @@ export interface FindEvents {
   onIgnoredFilters?: (fields: string[]) => void;
   /** Called when the collection is empty and declares `initialData`. The documents are read again afterwards. */
   seedEmpty?: (rows: readonly Record<string, unknown>[]) => Promise<unknown>;
+  /** Do not create missing rows of a collection keyed with `initialDataKey`, to see only what is stored. */
+  skipKeyedSeeds?: boolean;
 }
 
 export interface UpdateEvents {
@@ -140,6 +142,8 @@ export interface TrashEntry {
   /** When it will be removed for good, in milliseconds since 1970, or `null` to keep it until someone removes it. */
   purgeAt: number | null;
   deletedBy: string | null;
+  /** That person's name, or their email when they have none. Missing when they can no longer be found. */
+  deletedByName?: string;
   /** The document as it was, filtered to the fields the caller may read. */
   snapshot: Record<string, unknown>;
   createdAt?: string;
@@ -200,7 +204,7 @@ export class CollectionService {
 
     // Keyed rows are looked for on every read, filtered or not: a page asking for one of them by name must find it.
     // Tenant-scoped collections are left out, because a seeded row has no tenant to belong to.
-    if (this.collection.initialDataKey && !this.tenantPolicy(config)) {
+    if (this.collection.initialDataKey && !events.skipKeyedSeeds && !this.tenantPolicy(config)) {
       await ensureKeyedSeeds(this.collection, {
         db,
         create: (row) => this.seed([row], { ...scope, user: undefined }),
@@ -837,14 +841,17 @@ export class CollectionService {
       }
       docs.push(await this.presentTrashed(entry, snapshot, scope));
     }
-    return { ...result, docs, limit, page } as PaginatedResult<TrashEntry>;
+    const named = await withActorNames(config, docs as unknown as Record<string, unknown>[], "deletedBy", "deletedByName");
+    return { ...result, docs: named, limit, page } as unknown as PaginatedResult<TrashEntry>;
   }
 
   /** One deleted document, by its id or its trash id. */
   async getTrashEntry(id: string, scope: RequestScope): Promise<TrashEntry> {
     const { entry, snapshot } = await this.trashEntry(id, scope);
     await this.assertTrashAccess("delete", scope, entry, snapshot);
-    return this.presentTrashed(entry, snapshot, scope);
+    const presented = await this.presentTrashed(entry, snapshot, scope);
+    const [named] = await withActorNames(scope.config, [presented as unknown as Record<string, unknown>], "deletedBy", "deletedByName");
+    return named as unknown as TrashEntry;
   }
 
   /**
