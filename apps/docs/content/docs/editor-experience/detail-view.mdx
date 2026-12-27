@@ -885,6 +885,8 @@ Configuration options for rendering an action button in a Detail View.
 export interface DetailActionOptions {
   /** Grid column span across the 12-column grid. */
   span?: DetailSpan;
+  /** Label-value orientation ('horizontal', 'vertical', or 'auto'). Defaults to section layout or 'auto'. */
+  layout?: DetailLayoutMode;
   /** Button visual style. Defaults to `'outline'`. */
   variant?: "default" | "outline" | "secondary" | "ghost" | "destructive";
   /** Button size. Defaults to `'sm'`. */
@@ -902,6 +904,7 @@ export interface DetailActionOptions {
 | Option | Description |
 | --- | --- |
 | <code>span</code> (optional) | Grid column span across the 12-column grid. |
+| <code>layout</code> (optional) | Label-value orientation ('horizontal', 'vertical', or 'auto'). Defaults to section layout or 'auto'. |
 | <code>variant</code> (optional) | Button visual style. Defaults to &#96;'outline'&#96;. |
 | <code>size</code> (optional) | Button size. Defaults to &#96;'sm'&#96;. |
 | <code>label</code> (optional) | Overrides the action's own &#96;label&#96; for this placement. |
@@ -1159,6 +1162,15 @@ export type DetailItem<TDoc = any> =
 ```
 
 
+## DetailLayoutMode
+
+Label-value orientation in Detail View sections and fields.
+
+```ts
+export type DetailLayoutMode = "horizontal" | "vertical" | "auto";
+```
+
+
 ## DetailRepeat
 
 Delegated repeated array field item in a Detail View.
@@ -1279,6 +1291,10 @@ export interface DetailSectionOptions {
   span?: DetailSpan;
   /** Internal grid column count for child items. */
   columns?: number;
+  /** Default label-value orientation for child fields ('horizontal', 'vertical', or 'auto'). */
+  layout?: DetailLayoutMode;
+  /** Visual density variant ('default' or 'rail' for compact metadata sidebars). */
+  variant?: "default" | "rail";
   /** When true, allows editors to collapse and expand the section. */
   collapsible?: boolean;
   /** Starts the section in collapsed state when collapsible is enabled. */
@@ -1301,6 +1317,8 @@ export interface DetailSectionOptions {
 | <code>description</code> (optional) | Subtitle description displayed beneath the section title. |
 | <code>span</code> (optional) | Grid width of the section on the main 12-column layout. |
 | <code>columns</code> (optional) | Internal grid column count for child items. |
+| <code>layout</code> (optional) | Default label-value orientation for child fields ('horizontal', 'vertical', or 'auto'). |
+| <code>variant</code> (optional) | Visual density variant ('default' or 'rail' for compact metadata sidebars). |
 | <code>collapsible</code> (optional) | When true, allows editors to collapse and expand the section. |
 | <code>collapsedByDefault</code> (optional) | Starts the section in collapsed state when collapsible is enabled. |
 | <code>visible</code> (optional) | Visibility condition for this section. Can be a boolean or a JEXL expression evaluated against &#96;&#123; doc, user &#125;&#96;. |
@@ -1542,6 +1560,8 @@ export interface DisplayFieldOptions {
   tooltip?: string;
   /** Grid column span across the 12-column grid. */
   span?: DetailSpan;
+  /** Label-value orientation ('horizontal', 'vertical', or 'auto'). Defaults to section layout or 'auto'. */
+  layout?: DetailLayoutMode;
   /** Specific visual representation variant (e.g. 'badge', 'currency', 'star', 'copyable'). */
   display?: DisplayVariant;
   /** Preset format for numbers, dates, and currencies ('currency', 'date', 'datetime', 'relative', 'number', 'percent'). */
@@ -1591,6 +1611,7 @@ export interface DisplayFieldOptions {
 | <code>hideLabel</code> (optional) | When true, hides the field label entirely and renders only the value. |
 | <code>tooltip</code> (optional) | Informational tooltip shown next to the label. |
 | <code>span</code> (optional) | Grid column span across the 12-column grid. |
+| <code>layout</code> (optional) | Label-value orientation ('horizontal', 'vertical', or 'auto'). Defaults to section layout or 'auto'. |
 | <code>display</code> (optional) | Specific visual representation variant (e.g. 'badge', 'currency', 'star', 'copyable'). |
 | <code>format</code> (optional) | Preset format for numbers, dates, and currencies ('currency', 'date', 'datetime', 'relative', 'number', 'percent'). |
 | <code>currency</code> (optional) | ISO currency code (e.g. 'USD', 'EUR') when display or format is 'currency'. |

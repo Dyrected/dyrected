@@ -36,6 +36,7 @@ import type { ViewColumnMeta } from "../types"
 import { DataTableFacetedFilter } from "./data-table-faceted-filter"
 import { DataTableRelationshipFilter } from "./data-table-relationship-filter"
 import { getDefaultFilterOperator, getFilterOperators, type FilterOperatorOption } from "./filter-operators"
+import { readDay, toDayValue } from "../../../../lib/date-input"
 
 /**
  * Command-based filter menu ported from tablecn's `data-table-filter-menu`:
@@ -363,10 +364,15 @@ function DateFilterInput({
   const [draftText, setDraftText] = React.useState<string | null>(null)
 
   const dateValue = React.useMemo(() => {
-    return typeof value === "string" && !Number.isNaN(new Date(value).getTime())
-      ? new Date(value)
-      : undefined
-  }, [value])
+    if (typeof value !== "string") return undefined
+    const parsed = (withTime ? undefined : readDay(value)) ?? new Date(value)
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed
+  }, [value, withTime])
+
+  const toFilterValue = React.useCallback(
+    (date: Date) => (withTime ? date.toISOString() : toDayValue(date)),
+    [withTime],
+  )
 
   const formattedValue = React.useMemo(() => {
     if (!dateValue) return ""
@@ -383,13 +389,13 @@ function DateFilterInput({
         setDraftText(null)
         return
       }
-      const parsed = new Date(trimmed)
+      const parsed = (withTime ? undefined : readDay(trimmed)) ?? new Date(trimmed)
       if (!Number.isNaN(parsed.getTime())) {
-        onUpdate(parsed.toISOString())
+        onUpdate(toFilterValue(parsed))
       }
       setDraftText(null)
     },
-    [onUpdate],
+    [onUpdate, toFilterValue, withTime],
   )
 
   const timeStr = dateValue ? format(dateValue, "HH:mm") : "00:00"
@@ -404,11 +410,11 @@ function DateFilterInput({
       if (withTime && dateValue) {
         d.setHours(dateValue.getHours(), dateValue.getMinutes(), 0, 0)
       }
-      onUpdate(d.toISOString())
+      onUpdate(toFilterValue(d))
       setDraftText(null)
       if (!withTime) setOpen(false)
     },
-    [onUpdate, withTime, dateValue],
+    [onUpdate, toFilterValue, withTime, dateValue],
   )
 
   const handleTimeChange = React.useCallback(
@@ -651,8 +657,9 @@ function FilterValueSelector<TData>({ column, value, onSelect }: FilterValueSele
     }
     case "datetime":
     case "date": {
-      const selectedDate =
-        value && !Number.isNaN(new Date(value).getTime()) ? new Date(value) : undefined
+      const dayOnly = meta.variant === "date"
+      const parsed = value ? (dayOnly ? readDay(value) : undefined) ?? new Date(value) : undefined
+      const selectedDate = parsed && !Number.isNaN(parsed.getTime()) ? parsed : undefined
       return (
         <div>
           {value.trim() && (
@@ -668,7 +675,7 @@ function FilterValueSelector<TData>({ column, value, onSelect }: FilterValueSele
               mode="single"
               selected={selectedDate}
               defaultMonth={selectedDate}
-              onSelect={(date) => onSelect(date ? date.toISOString() : "")}
+              onSelect={(date) => onSelect(date ? (dayOnly ? toDayValue(date) : date.toISOString()) : "")}
             />
           </div>
         </div>

@@ -4,6 +4,7 @@ import { useQueries } from "@tanstack/react-query"
 import { useDyrected } from "../../../providers/dyrected-context"
 import { resolveCollectionTitleFieldName } from "../../../lib/document-title"
 import type { SerializedViewMetric, SerializedViewMetricGroupBy } from "./types"
+import { dayBounds, toDayValue } from "../../../lib/date-input"
 
 export interface MetricGroupOption {
   value: any
@@ -44,7 +45,8 @@ export function normalizeGroupBy(config?: SerializedViewMetricGroupBy): Normaliz
  */
 export function generateTimeBuckets(
   cfg: NormalizedGroupBy,
-  referenceDate = new Date()
+  referenceDate = new Date(),
+  dayOnly = false
 ): { options: MetricGroupOption[]; allOptions: MetricGroupOption[] } {
   const bucketType = cfg.bucket || "month"
   const limit = cfg.limit || 12
@@ -58,16 +60,16 @@ export function generateTimeBuckets(
       d.setDate(d.getDate() - offset)
       const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0)
       const end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999)
-      const startIso = start.toISOString()
-      const endIso = end.toISOString()
-      const val = startIso.slice(0, 10)
+      const startIso = dayBounds(start, dayOnly).start
+      const endIso = dayBounds(end, dayOnly).end
+      const val = toDayValue(start)
       const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
 
       options.push({
         value: val,
         label,
         where: { [cfg.field]: { gte: startIso, lte: endIso } },
-        filterTarget: { columnId: cfg.field, operator: "isBetween", value: startIso, value2: endIso },
+        filterTarget: { columnId: cfg.field, operator: "isBetween", value: dayOnly ? toDayValue(start) : startIso, value2: dayOnly ? toDayValue(end) : endIso },
       })
     }
   } else if (bucketType === "week") {
@@ -85,16 +87,16 @@ export function generateTimeBuckets(
       weekEnd.setDate(weekEnd.getDate() + 6)
       weekEnd.setHours(23, 59, 59, 999)
 
-      const startIso = weekStart.toISOString()
-      const endIso = weekEnd.toISOString()
-      const val = `${startIso.slice(0, 10)}_W`
+      const startIso = dayBounds(weekStart, dayOnly).start
+      const endIso = dayBounds(weekEnd, dayOnly).end
+      const val = `${toDayValue(weekStart)}_W`
       const label = `${weekStart.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${weekEnd.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
 
       options.push({
         value: val,
         label,
         where: { [cfg.field]: { gte: startIso, lte: endIso } },
-        filterTarget: { columnId: cfg.field, operator: "isBetween", value: startIso, value2: endIso },
+        filterTarget: { columnId: cfg.field, operator: "isBetween", value: dayOnly ? toDayValue(weekStart) : startIso, value2: dayOnly ? toDayValue(weekEnd) : endIso },
       })
     }
   } else if (bucketType === "quarter") {
@@ -117,8 +119,8 @@ export function generateTimeBuckets(
       const qStartMonth = (targetQ - 1) * 3
       const start = new Date(targetY, qStartMonth, 1, 0, 0, 0, 0)
       const end = new Date(targetY, qStartMonth + 3, 0, 23, 59, 59, 999)
-      const startIso = start.toISOString()
-      const endIso = end.toISOString()
+      const startIso = dayBounds(start, dayOnly).start
+      const endIso = dayBounds(end, dayOnly).end
       const val = `${targetY}-Q${targetQ}`
       const label = `Q${targetQ} ${targetY}`
 
@@ -126,7 +128,7 @@ export function generateTimeBuckets(
         value: val,
         label,
         where: { [cfg.field]: { gte: startIso, lte: endIso } },
-        filterTarget: { columnId: cfg.field, operator: "isBetween", value: startIso, value2: endIso },
+        filterTarget: { columnId: cfg.field, operator: "isBetween", value: dayOnly ? toDayValue(start) : startIso, value2: dayOnly ? toDayValue(end) : endIso },
       })
     }
   } else if (bucketType === "year") {
@@ -136,8 +138,8 @@ export function generateTimeBuckets(
       const targetY = curYear - offset
       const start = new Date(targetY, 0, 1, 0, 0, 0, 0)
       const end = new Date(targetY, 11, 31, 23, 59, 59, 999)
-      const startIso = start.toISOString()
-      const endIso = end.toISOString()
+      const startIso = dayBounds(start, dayOnly).start
+      const endIso = dayBounds(end, dayOnly).end
       const val = String(targetY)
       const label = String(targetY)
 
@@ -145,7 +147,7 @@ export function generateTimeBuckets(
         value: val,
         label,
         where: { [cfg.field]: { gte: startIso, lte: endIso } },
-        filterTarget: { columnId: cfg.field, operator: "isBetween", value: startIso, value2: endIso },
+        filterTarget: { columnId: cfg.field, operator: "isBetween", value: dayOnly ? toDayValue(start) : startIso, value2: dayOnly ? toDayValue(end) : endIso },
       })
     }
   } else {
@@ -160,8 +162,8 @@ export function generateTimeBuckets(
       const targetMonth = d.getMonth()
       const start = new Date(targetYear, targetMonth, 1, 0, 0, 0, 0)
       const end = new Date(targetYear, targetMonth + 1, 0, 23, 59, 59, 999)
-      const startIso = start.toISOString()
-      const endIso = end.toISOString()
+      const startIso = dayBounds(start, dayOnly).start
+      const endIso = dayBounds(end, dayOnly).end
       const val = `${targetYear}-${String(targetMonth + 1).padStart(2, "0")}`
       const label = d.toLocaleDateString("en-US", { month: "short", year: "numeric" })
 
@@ -169,7 +171,7 @@ export function generateTimeBuckets(
         value: val,
         label,
         where: { [cfg.field]: { gte: startIso, lte: endIso } },
-        filterTarget: { columnId: cfg.field, operator: "isBetween", value: startIso, value2: endIso },
+        filterTarget: { columnId: cfg.field, operator: "isBetween", value: dayOnly ? toDayValue(start) : startIso, value2: dayOnly ? toDayValue(end) : endIso },
       })
     }
   }
@@ -241,7 +243,11 @@ export function useMetricGroups({ slug, metrics, schema }: UseMetricGroupsOption
         queryFn: async (): Promise<{ field: string; options: MetricGroupOption[]; allOptions: MetricGroupOption[] }> => {
           // 0. Time-bucket grouping on date/datetime fields
           if (isDateField) {
-            const timeBuckets = generateTimeBuckets(cfg)
+            const timeBuckets = generateTimeBuckets(
+              cfg,
+              new Date(),
+              fieldDef?.type === "date" && cfg.field !== "createdAt" && cfg.field !== "updatedAt"
+            )
             return { field: cfg.field, options: timeBuckets.options, allOptions: timeBuckets.allOptions }
           }
 

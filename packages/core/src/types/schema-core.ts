@@ -795,7 +795,7 @@ export type UrlField = TypedField<"url", string | UrlLinkValue, UrlFieldAdmin> &
   CharacterLimitFieldConfig;
 export type IconField = TypedField<"icon", string, IconFieldAdmin> &
   CharacterLimitFieldConfig;
-/** A calendar day, stored and returned as an ISO date string. */
+/** A calendar day. The admin saves it at noon UTC, `2026-12-26T12:00:00.000Z`, so sites can format it as it is. */
 export type DateField = TypedField<"date", string, DateFieldAdmin>;
 /** A specific instant, stored and returned as an ISO date-time string. */
 export type DateTimeField = TypedField<"datetime", string, DateFieldAdmin>;

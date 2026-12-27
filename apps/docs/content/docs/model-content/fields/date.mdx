@@ -1,15 +1,50 @@
 ---
 title: Date
-description: A field for dates and times, stored as an ISO string and shown with a picker.
+description: A field for a calendar day, shown to editors with a date picker.
 ---
 
-The date field stores a calendar day and shows editors a date picker. Dates cross the API as ISO strings, so parse them at your application boundary when you need to do date arithmetic. When you also need a time, reach for [Datetime](/docs/model-content/fields/datetime); for a time of day on its own, use [Time](/docs/model-content/fields/time).
+The date field stores a calendar day and shows editors a date picker. When you also need a time, reach for [Datetime](/docs/model-content/fields/datetime); for a time of day on its own, use [Time](/docs/model-content/fields/time).
 
 ```ts
 defineDateField({ name: 'publishedAt', label: 'Published at' })
 ```
 
 Dates are often sorted and filtered on — a `publishedAt` you order posts by, for instance. If you query a date field often, mark it `promoted` so it becomes an indexed column. See [Database indexes](/docs/deployment-and-operations/infrastructure/database/indexes).
+
+## What your site receives
+
+The admin saves the day the editor picked, at 12:00 UTC:
+
+```json
+{ "publishedAt": "2026-12-26T12:00:00.000Z" }
+```
+
+Format it the way you'd format any date. There's no time zone to set:
+
+```ts
+new Date(publishedAt).toLocaleDateString('en-GB', { dateStyle: 'long' })
+// "26 December 2026"
+```
+
+Noon is what keeps the day still. It's 26 December everywhere from UTC−12 to UTC+11. Further east, in New Zealand or Samoa for example, add `timeZone: 'UTC'` to that call.
+
+### Writing and querying dates from your own code
+
+Save a date the same way, so it reads like the ones editors pick:
+
+```ts
+await client.collection('posts').create({ publishedAt: '2026-12-26T12:00:00.000Z' })
+```
+
+To find one day, ask for a range that covers any time on it:
+
+```ts
+await client.collection('posts').find({
+  where: { publishedAt: { gte: '2026-12-26', lte: '2026-12-26T23:59:59.999Z' } },
+})
+```
+
+Entries saved with an earlier version may hold the editor's local midnight, such as `2026-12-25T23:00:00.000Z` for an editor in Lagos. That range misses it, so open the entry, pick the date again and save to update it.
 
 ## What editors see
 
@@ -35,7 +70,7 @@ defineDateField({
 
 `dateStyle` accepts `'short'`, `'medium'`, `'long'`, or `'full'`, matching how you'd choose a length when writing a date by hand. Add a `locale` (a BCP 47 tag like `'en-GB'`) to pin the formatting; leave it off to follow the viewer's browser locale.
 
-Formatting is display-only — the value is still stored and returned as an ISO string, so your frontend keeps full control over how the date appears on the site.
+Formatting is display-only. It doesn't change the stored value, so your site decides how the date appears.
 
 ## Generated reference
 
@@ -44,7 +79,7 @@ The contract below is generated from the public `@dyrected/core` exports by `@dy
 {/* GENERATED:REFERENCE-FIELD-DATE:START */}
 ## DateField
 
-A calendar day, stored and returned as an ISO date string.
+A calendar day. The admin saves it at noon UTC, `2026-12-26T12:00:00.000Z`, so sites can format it as it is.
 
 ```ts
 export type DateField = TypedField<"date", string, DateFieldAdmin>;

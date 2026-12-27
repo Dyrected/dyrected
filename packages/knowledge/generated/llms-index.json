@@ -1138,6 +1138,12 @@
       "sourcePackage": "@dyrected/core"
     },
     {
+      "id": "@dyrected/core:DetailLayoutMode",
+      "name": "DetailLayoutMode",
+      "category": "detail",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
       "id": "@dyrected/core:DetailRepeat",
       "name": "DetailRepeat",
       "category": "detail",

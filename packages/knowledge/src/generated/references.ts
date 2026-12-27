@@ -853,7 +853,7 @@ export const references: readonly ReferenceEntry[] = [
     "kind": "type",
     "category": "fields",
     "sourcePackage": "@dyrected/core",
-    "description": "A calendar day, stored and returned as an ISO date string.",
+    "description": "A calendar day. The admin saves it at noon UTC, `2026-12-26T12:00:00.000Z`, so sites can format it as it is.",
     "signature": "export type DateField = TypedField<\"date\", string, DateFieldAdmin>;",
     "members": []
   },
@@ -1101,12 +1101,17 @@ export const references: readonly ReferenceEntry[] = [
     "category": "detail",
     "sourcePackage": "@dyrected/core",
     "description": "Configuration options for rendering an action button in a Detail View.",
-    "signature": "export interface DetailActionOptions {\n  /** Grid column span across the 12-column grid. */\n  span?: DetailSpan;\n  /** Button visual style. Defaults to `'outline'`. */\n  variant?: \"default\" | \"outline\" | \"secondary\" | \"ghost\" | \"destructive\";\n  /** Button size. Defaults to `'sm'`. */\n  size?: \"sm\" | \"default\";\n  /** Overrides the action's own `label` for this placement. */\n  label?: string;\n  /**\n   * Visibility condition for this action item.\n   * Can be a boolean or a JEXL expression evaluated against `{ doc, user }`.\n   */\n  visible?: string | boolean;\n}",
+    "signature": "export interface DetailActionOptions {\n  /** Grid column span across the 12-column grid. */\n  span?: DetailSpan;\n  /** Label-value orientation ('horizontal', 'vertical', or 'auto'). Defaults to section layout or 'auto'. */\n  layout?: DetailLayoutMode;\n  /** Button visual style. Defaults to `'outline'`. */\n  variant?: \"default\" | \"outline\" | \"secondary\" | \"ghost\" | \"destructive\";\n  /** Button size. Defaults to `'sm'`. */\n  size?: \"sm\" | \"default\";\n  /** Overrides the action's own `label` for this placement. */\n  label?: string;\n  /**\n   * Visibility condition for this action item.\n   * Can be a boolean or a JEXL expression evaluated against `{ doc, user }`.\n   */\n  visible?: string | boolean;\n}",
     "members": [
       {
         "name": "span",
         "signature": "span?: DetailSpan",
         "description": "Grid column span across the 12-column grid."
+      },
+      {
+        "name": "layout",
+        "signature": "layout?: DetailLayoutMode",
+        "description": "Label-value orientation ('horizontal', 'vertical', or 'auto'). Defaults to section layout or 'auto'."
       },
       {
         "name": "variant",
@@ -1410,6 +1415,16 @@ export const references: readonly ReferenceEntry[] = [
     "members": []
   },
   {
+    "id": "@dyrected/core:DetailLayoutMode",
+    "name": "DetailLayoutMode",
+    "kind": "type",
+    "category": "detail",
+    "sourcePackage": "@dyrected/core",
+    "description": "Label-value orientation in Detail View sections and fields.",
+    "signature": "export type DetailLayoutMode = \"horizontal\" | \"vertical\" | \"auto\";",
+    "members": []
+  },
+  {
     "id": "@dyrected/core:DetailRepeat",
     "name": "DetailRepeat",
     "kind": "interface",
@@ -1544,7 +1559,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "detail",
     "sourcePackage": "@dyrected/core",
     "description": "Configuration options for a Detail View section container.",
-    "signature": "export interface DetailSectionOptions {\n  /** Lucide icon name displayed in the section header. */\n  icon?: string;\n  /** Status or counter badge displayed beside the section title. */\n  badge?: string;\n  /** Color palette name or hex code for the section badge. */\n  badgeColor?: string;\n  /** Subtitle description displayed beneath the section title. */\n  description?: string;\n  /** Grid width of the section on the main 12-column layout. */\n  span?: DetailSpan;\n  /** Internal grid column count for child items. */\n  columns?: number;\n  /** When true, allows editors to collapse and expand the section. */\n  collapsible?: boolean;\n  /** Starts the section in collapsed state when collapsible is enabled. */\n  collapsedByDefault?: boolean;\n  /**\n   * Visibility condition for this section.\n   * Can be a boolean or a JEXL expression evaluated against `{ doc, user }`.\n   *\n   * @example `visible: \"user.roles != null and 'admin' in user.roles\"`\n   */\n  visible?: string | boolean;\n}",
+    "signature": "export interface DetailSectionOptions {\n  /** Lucide icon name displayed in the section header. */\n  icon?: string;\n  /** Status or counter badge displayed beside the section title. */\n  badge?: string;\n  /** Color palette name or hex code for the section badge. */\n  badgeColor?: string;\n  /** Subtitle description displayed beneath the section title. */\n  description?: string;\n  /** Grid width of the section on the main 12-column layout. */\n  span?: DetailSpan;\n  /** Internal grid column count for child items. */\n  columns?: number;\n  /** Default label-value orientation for child fields ('horizontal', 'vertical', or 'auto'). */\n  layout?: DetailLayoutMode;\n  /** Visual density variant ('default' or 'rail' for compact metadata sidebars). */\n  variant?: \"default\" | \"rail\";\n  /** When true, allows editors to collapse and expand the section. */\n  collapsible?: boolean;\n  /** Starts the section in collapsed state when collapsible is enabled. */\n  collapsedByDefault?: boolean;\n  /**\n   * Visibility condition for this section.\n   * Can be a boolean or a JEXL expression evaluated against `{ doc, user }`.\n   *\n   * @example `visible: \"user.roles != null and 'admin' in user.roles\"`\n   */\n  visible?: string | boolean;\n}",
     "members": [
       {
         "name": "icon",
@@ -1575,6 +1590,16 @@ export const references: readonly ReferenceEntry[] = [
         "name": "columns",
         "signature": "columns?: number",
         "description": "Internal grid column count for child items."
+      },
+      {
+        "name": "layout",
+        "signature": "layout?: DetailLayoutMode",
+        "description": "Default label-value orientation for child fields ('horizontal', 'vertical', or 'auto')."
+      },
+      {
+        "name": "variant",
+        "signature": "variant?: \"default\" | \"rail\"",
+        "description": "Visual density variant ('default' or 'rail' for compact metadata sidebars)."
       },
       {
         "name": "collapsible",
@@ -1861,7 +1886,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "detail",
     "sourcePackage": "@dyrected/core",
     "description": "Configuration options for rendering a field in a Detail View.",
-    "signature": "export interface DisplayFieldOptions {\n  /** Custom label overriding the field's schema label. */\n  label?: string;\n  /** When true, hides the field label entirely and renders only the value. */\n  hideLabel?: boolean;\n  /** Informational tooltip shown next to the label. */\n  tooltip?: string;\n  /** Grid column span across the 12-column grid. */\n  span?: DetailSpan;\n  /** Specific visual representation variant (e.g. 'badge', 'currency', 'star', 'copyable'). */\n  display?: DisplayVariant;\n  /** Preset format for numbers, dates, and currencies ('currency', 'date', 'datetime', 'relative', 'number', 'percent'). */\n  format?: \"currency\" | \"date\" | \"datetime\" | \"relative\" | \"number\" | \"percent\" | string;\n  /** ISO currency code (e.g. 'USD', 'EUR') when display or format is 'currency'. */\n  currency?: string;\n  /** Color mapping for badge and tag values (named palette, hex color, Tailwind class, or wildcard). */\n  badgeColors?: Record<string, string>;\n  /** Column header for object keys when display is 'key-value'. */\n  keyLabel?: string;\n  /** Column header for object values when display is 'key-value'. */\n  valueLabel?: string;\n  /** Custom placeholder text when the field value is null, undefined, or empty. */\n  emptyText?: string;\n  /** When true, hides this entire field item if the value is null or empty. */\n  hideIfEmpty?: boolean;\n  /**\n   * When true, allows inline editing of this field in the Detail View\n   * via an interactive toggle.\n   */\n  editable?: boolean;\n  /**\n   * Visibility condition for this field item.\n   * Can be a boolean or a JEXL expression evaluated against `{ doc, user }`.\n   * When false or evaluating to falsy, this item is hidden in the Detail View.\n   *\n   * @example `visible: \"doc.status == 'published'\"`\n   * @example `visible: false`\n   */\n  visible?: string | boolean;\n  /** Specific aspect ratio constraint for media (e.g., \"16/9\", \"4/3\", \"1/1\", \"auto\"). */\n  aspectRatio?: string;\n  /** CSS object-fit behavior for media ('cover', 'contain', 'fill', 'scale-down'). */\n  objectFit?: \"cover\" | \"contain\" | \"fill\" | \"scale-down\";\n  /** Media alignment ('left', 'center', 'right'). */\n  align?: \"left\" | \"center\" | \"right\";\n  /** Fixed pixel width or CSS dimension for media preview. */\n  width?: string | number;\n  /** Fixed pixel height or CSS dimension for media preview. */\n  height?: string | number;\n}",
+    "signature": "export interface DisplayFieldOptions {\n  /** Custom label overriding the field's schema label. */\n  label?: string;\n  /** When true, hides the field label entirely and renders only the value. */\n  hideLabel?: boolean;\n  /** Informational tooltip shown next to the label. */\n  tooltip?: string;\n  /** Grid column span across the 12-column grid. */\n  span?: DetailSpan;\n  /** Label-value orientation ('horizontal', 'vertical', or 'auto'). Defaults to section layout or 'auto'. */\n  layout?: DetailLayoutMode;\n  /** Specific visual representation variant (e.g. 'badge', 'currency', 'star', 'copyable'). */\n  display?: DisplayVariant;\n  /** Preset format for numbers, dates, and currencies ('currency', 'date', 'datetime', 'relative', 'number', 'percent'). */\n  format?: \"currency\" | \"date\" | \"datetime\" | \"relative\" | \"number\" | \"percent\" | string;\n  /** ISO currency code (e.g. 'USD', 'EUR') when display or format is 'currency'. */\n  currency?: string;\n  /** Color mapping for badge and tag values (named palette, hex color, Tailwind class, or wildcard). */\n  badgeColors?: Record<string, string>;\n  /** Column header for object keys when display is 'key-value'. */\n  keyLabel?: string;\n  /** Column header for object values when display is 'key-value'. */\n  valueLabel?: string;\n  /** Custom placeholder text when the field value is null, undefined, or empty. */\n  emptyText?: string;\n  /** When true, hides this entire field item if the value is null or empty. */\n  hideIfEmpty?: boolean;\n  /**\n   * When true, allows inline editing of this field in the Detail View\n   * via an interactive toggle.\n   */\n  editable?: boolean;\n  /**\n   * Visibility condition for this field item.\n   * Can be a boolean or a JEXL expression evaluated against `{ doc, user }`.\n   * When false or evaluating to falsy, this item is hidden in the Detail View.\n   *\n   * @example `visible: \"doc.status == 'published'\"`\n   * @example `visible: false`\n   */\n  visible?: string | boolean;\n  /** Specific aspect ratio constraint for media (e.g., \"16/9\", \"4/3\", \"1/1\", \"auto\"). */\n  aspectRatio?: string;\n  /** CSS object-fit behavior for media ('cover', 'contain', 'fill', 'scale-down'). */\n  objectFit?: \"cover\" | \"contain\" | \"fill\" | \"scale-down\";\n  /** Media alignment ('left', 'center', 'right'). */\n  align?: \"left\" | \"center\" | \"right\";\n  /** Fixed pixel width or CSS dimension for media preview. */\n  width?: string | number;\n  /** Fixed pixel height or CSS dimension for media preview. */\n  height?: string | number;\n}",
     "members": [
       {
         "name": "label",
@@ -1882,6 +1907,11 @@ export const references: readonly ReferenceEntry[] = [
         "name": "span",
         "signature": "span?: DetailSpan",
         "description": "Grid column span across the 12-column grid."
+      },
+      {
+        "name": "layout",
+        "signature": "layout?: DetailLayoutMode",
+        "description": "Label-value orientation ('horizontal', 'vertical', or 'auto'). Defaults to section layout or 'auto'."
       },
       {
         "name": "display",

@@ -1,3 +1,4 @@
+import { readDay } from "../../../../lib/date-input"
 import { TWELVE_HOUR } from "../../../../lib/format"
 import { useMemo } from "react"
 import { ExternalLink, Clock } from "lucide-react"
@@ -62,15 +63,19 @@ export function EventDetailSheet({
 
   const formattedDateTime = useMemo(() => {
     if (!doc || !dateField || !doc[dateField]) return null
-    const start = new Date(doc[dateField])
+    const isDay = (schema?.fields ?? []).some((field: any) => field.name === dateField && field.type === "date")
+    const start = (isDay ? readDay(doc[dateField]) : undefined) ?? new Date(doc[dateField])
     if (isNaN(start.getTime())) return null
 
-    const dateStr = start.toLocaleDateString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    })
+    const longDay = (date: Date) =>
+      date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+    const dateStr = longDay(start)
+
+    if (isDay) {
+      const last = endDateField ? readDay(doc[endDateField]) : undefined
+      const lastStr = last && longDay(last)
+      return lastStr && lastStr !== dateStr ? `${dateStr} – ${lastStr}` : dateStr
+    }
 
     const startTimeStr = start.toLocaleTimeString(undefined, {
       hour: "numeric",
@@ -91,7 +96,7 @@ export function EventDetailSheet({
     }
 
     return `${dateStr} at ${startTimeStr}`
-  }, [doc, dateField, endDateField])
+  }, [doc, dateField, endDateField, schema])
 
   if (!doc) return null
 

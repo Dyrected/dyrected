@@ -92,3 +92,7 @@ When `customerName` is empty, the value is read from `author`. Know the limits b
 Update `useAsTitle`, `defaultColumns`, the frontend and anything else that reads the old name. Back up before touching live data, and ask.
 
 Don't rename collection, global or block slugs that have content: the rows stay under the old slug.
+
+## Date values
+
+A `date` field is saved at noon UTC on the picked day, `2026-12-26T12:00:00.000Z`, so a site formats it with no time zone option (New Zealand and further east need `timeZone: 'UTC'`). Write the same shape from code. To find one day, query a range: `{ gte: '2026-12-26', lte: '2026-12-26T23:59:59.999Z' }`. A `datetime` field is an exact moment.
