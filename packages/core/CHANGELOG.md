@@ -1,5 +1,38 @@
 # @dyrected/core
 
+## 2.38.0
+
+### Minor Changes
+
+- 4604eeb: - **Duplicate** asks for the title and any unique values before it creates the copy, suggesting `home-copy` or "Home (copy)". A new `admin.onDuplicate` field setting (`"ask"`, `"auto"`, `"clear"` or `"keep"`) changes that per field.
+  - The edit screen's tool rail no longer sits off the right edge of the window when the live preview is open.
+  - Trash reports a failed load with **Try again**, tells a search with no matches apart from an empty trash, names who deleted each entry, and uses cards on tablets as well as phones. The Trash API returns `deletedByName`.
+  - The CSV import dialog stays open on an outside click, and can't be closed while rows are importing.
+  - Buttons, checkboxes, list titles and media chips are easier to hit on touch screens.
+- 586ad4b: New `dyrected content` commands. `content diff` shows where your site's stored content differs from `initialData` in your config, `content export` saves your globals and documents to a file, and `content import` writes such a file back after listing the changes. Import never deletes.
+
+  Reading through the content API now accepts `?seed=false`, which returns what is stored without filling an empty global or collection from `initialData`.
+
+- 791af26: - New `auth.inviteFields` on an auth collection lists details the invited person fills in with their password. The admin's invitation screen shows them, `verifyToken` returns them as `inviteFields`, and accepting is refused while a required one is empty. `dyrected doctor` reports a name that can't be asked for.
+  - Invitations sent from the admin's **Invite** button now go to `auth.urls.invite` when you set it.
+
+### Patch Changes
+
+- 9515736: A `date` field now saves the day you pick at noon UTC, such as `2026-12-26T12:00:00.000Z`, instead of midnight in the editor's time zone. Your site shows the right day with ordinary date formatting, anywhere from UTC-12 to UTC+11. Before, a date picked east of London could read as the day before. Entries saved earlier keep their stored value until someone picks the date again. `datetime` fields are unchanged.
+- e59406a: `dyrected doctor` now reports missing plugin secrets (here and on Cloud), email rules that have nothing to send them, menu entries that are missing, a Cloud deployment that is behind your config, and suggestions about your content model. Each problem comes with the command or setting that fixes it. `doctor --json` prints the results for scripts and coding agents, and `dyrected deploy --check` exits with an error when Cloud is not running your config.
+
+  `doctor` no longer calls valid plugin options such as `forms` and `notify` unknown.
+
+- 704213f: Security fixes. Upgrade `@dyrected/core` and your database adapter together.
+
+  - **SQL injection (SQLite, MySQL, Postgres):** a user allowed to update a record could put SQL into a field name and read any table in the database. Field names containing quotes, backslashes, `?`, `,`, `{`, `}` or control characters, or starting with `$`, are now refused. Postgres also treats `limit` and `page` as numbers only.
+  - **Password hashes through aggregations:** anyone allowed to read an auth collection could ask for the distinct values of `password`. Aggregations now accept only fields the user can read and filter on.
+  - **Field write access:** an update key such as `profile.role` could change a field whose `access.update` denied it. Updates through the API must now send the whole field, such as `{ "profile": { ... } }`.
+
+  After upgrading, change your `DYRECTED_JWT_SECRET`, API keys and passwords if people you do not fully trust could read or update records.
+
+- 4604eeb: `UrlLinkValue` now types `doc`, the linked document the API adds to an internal link when you read with a `depth` of 1 or more.
+
 ## 2.37.0
 
 ### Minor Changes

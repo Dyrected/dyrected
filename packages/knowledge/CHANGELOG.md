@@ -1,5 +1,25 @@
 # @dyrected/knowledge
 
+## 0.9.0
+
+### Minor Changes
+
+- f477399: The setup page shows one path in four steps (install, model, check, hand over) and opens only the next one. Developers get a short command and task; the long prompt is for AI app builders. `setupSteps` is exported from `@dyrected/sdk` so other pages can show the same steps.
+
+  The prompt for AI app builders is now a few lines that send the builder to the full guide on docs.dyrected.com. `@dyrected/knowledge` exports it as `SETUP_PROMPT_CLOUD` and `SETUP_PROMPT_SELF_HOSTED`.
+
+### Patch Changes
+
+- 4604eeb: `UrlLinkValue` now types `doc`, the linked document the API adds to an internal link when you read with a `depth` of 1 or more.
+- Updated dependencies [4604eeb]
+- Updated dependencies [586ad4b]
+- Updated dependencies [9515736]
+- Updated dependencies [e59406a]
+- Updated dependencies [791af26]
+- Updated dependencies [704213f]
+- Updated dependencies [4604eeb]
+  - @dyrected/core@2.38.0
+
 ## 0.8.0
 
 ### Minor Changes

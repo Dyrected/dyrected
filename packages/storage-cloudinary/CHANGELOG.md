@@ -1,5 +1,18 @@
 # @dyrected/storage-cloudinary
 
+## 2.38.0
+
+### Patch Changes
+
+- Updated dependencies [4604eeb]
+- Updated dependencies [586ad4b]
+- Updated dependencies [9515736]
+- Updated dependencies [e59406a]
+- Updated dependencies [791af26]
+- Updated dependencies [704213f]
+- Updated dependencies [4604eeb]
+  - @dyrected/core@2.38.0
+
 ## 2.37.0
 
 ### Patch Changes
