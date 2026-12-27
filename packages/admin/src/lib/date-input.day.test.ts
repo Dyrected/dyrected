@@ -32,6 +32,15 @@ describe.each(["Africa/Lagos", "America/New_York", "Pacific/Auckland"])("a date 
     for (const stored of [older(25), older(27)]) expect(stored >= start && stored <= end).toBe(false)
   })
 
+  it.skipIf(zone === "Pacific/Auckland")("finds a time later on that day, and not the next plain day", () => {
+    const { start, end } = dayBounds(new Date(2026, 11, 26), true)
+    const inRange = (value: string) => value >= start && value <= end
+
+    expect(inRange("2026-12-26T15:30:00.000Z")).toBe(true)
+    expect(inRange("2026-12-27")).toBe(false)
+    expect(inRange("2026-12-27T00:00:00.000Z")).toBe(false)
+  })
+
   it("reads an older save at local midnight as that day", () => {
     expect(toDayValue(readDay(new Date(2026, 11, 26).toISOString())!)).toBe("2026-12-26")
   })

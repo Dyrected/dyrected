@@ -25,6 +25,7 @@ import {
 } from "./select"
 import { ScrollArea } from "./scroll-area"
 import { cn } from "../../lib/utils"
+import { readDay, toStoredDay } from "../../lib/date-input"
 
 interface CsvImporterProps {
   slug: string
@@ -185,7 +186,11 @@ export function CsvImporter({ slug, schema, onClose, onBusyChange }: CsvImporter
         if (lower === "false" || lower === "no" || lower === "0") return { value: false }
         return { value: null, error: "Must be a boolean (true/false, yes/no, 1/0)" }
       }
-      case "date":
+      case "date": {
+        const date = readDay(strVal) ?? new Date(strVal)
+        if (isNaN(date.getTime())) return { value: null, error: "Must be a valid date" }
+        return { value: toStoredDay(date) }
+      }
       case "datetime": {
         const date = new Date(strVal)
         if (isNaN(date.getTime())) return { value: null, error: "Must be a valid date" }

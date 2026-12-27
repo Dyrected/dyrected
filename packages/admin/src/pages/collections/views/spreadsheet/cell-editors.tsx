@@ -1,5 +1,5 @@
 import * as React from "react"
-import { format, parseISO } from "date-fns"
+import { format } from "date-fns"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 
 import { Badge } from "../../../../components/ui/badge"
@@ -22,6 +22,7 @@ import type { CellVariantMeta, DataGridTableMeta } from "./data-grid-types"
 
 type AnyTableMeta = DataGridTableMeta<any>
 import { DataGridCellWrapper } from "./data-grid-cell-wrapper"
+import { readDay, toStoredDay } from "../../../../lib/date-input"
 
 export interface CellEditorProps {
   value: unknown
@@ -462,7 +463,7 @@ export function DateCell({
   const parsedDate = React.useMemo(() => {
     if (!initialValue) return undefined
     try {
-      return typeof initialValue === "string" ? parseISO(initialValue) : new Date(String(initialValue))
+      return typeof initialValue === "string" ? readDay(initialValue) : new Date(String(initialValue))
     } catch {
       return undefined
     }
@@ -503,7 +504,7 @@ export function DateCell({
               selected={parsedDate}
               onSelect={(date) => {
                 if (date && !readOnly) {
-                  commit(tableMeta, { rowIndex, columnId, value: date.toISOString(), docId })
+                  commit(tableMeta, { rowIndex, columnId, value: toStoredDay(date), docId })
                 }
                 onStopEditing()
               }}

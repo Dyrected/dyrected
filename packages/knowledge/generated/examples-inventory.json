@@ -4193,6 +4193,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/editor-experience/detail-view#example-72",
+    "page": "/editor-experience/detail-view",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/editor-experience/editor-accounts#example-1",
     "page": "/editor-experience/editor-accounts",
     "language": "ts",

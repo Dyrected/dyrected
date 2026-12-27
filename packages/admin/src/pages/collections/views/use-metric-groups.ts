@@ -69,7 +69,7 @@ export function generateTimeBuckets(
         value: val,
         label,
         where: { [cfg.field]: { gte: startIso, lte: endIso } },
-        filterTarget: { columnId: cfg.field, operator: "isBetween", value: startIso, value2: endIso },
+        filterTarget: { columnId: cfg.field, operator: "isBetween", value: dayOnly ? toDayValue(start) : startIso, value2: dayOnly ? toDayValue(end) : endIso },
       })
     }
   } else if (bucketType === "week") {
@@ -96,7 +96,7 @@ export function generateTimeBuckets(
         value: val,
         label,
         where: { [cfg.field]: { gte: startIso, lte: endIso } },
-        filterTarget: { columnId: cfg.field, operator: "isBetween", value: startIso, value2: endIso },
+        filterTarget: { columnId: cfg.field, operator: "isBetween", value: dayOnly ? toDayValue(weekStart) : startIso, value2: dayOnly ? toDayValue(weekEnd) : endIso },
       })
     }
   } else if (bucketType === "quarter") {
@@ -128,7 +128,7 @@ export function generateTimeBuckets(
         value: val,
         label,
         where: { [cfg.field]: { gte: startIso, lte: endIso } },
-        filterTarget: { columnId: cfg.field, operator: "isBetween", value: startIso, value2: endIso },
+        filterTarget: { columnId: cfg.field, operator: "isBetween", value: dayOnly ? toDayValue(start) : startIso, value2: dayOnly ? toDayValue(end) : endIso },
       })
     }
   } else if (bucketType === "year") {
@@ -147,7 +147,7 @@ export function generateTimeBuckets(
         value: val,
         label,
         where: { [cfg.field]: { gte: startIso, lte: endIso } },
-        filterTarget: { columnId: cfg.field, operator: "isBetween", value: startIso, value2: endIso },
+        filterTarget: { columnId: cfg.field, operator: "isBetween", value: dayOnly ? toDayValue(start) : startIso, value2: dayOnly ? toDayValue(end) : endIso },
       })
     }
   } else {
@@ -171,7 +171,7 @@ export function generateTimeBuckets(
         value: val,
         label,
         where: { [cfg.field]: { gte: startIso, lte: endIso } },
-        filterTarget: { columnId: cfg.field, operator: "isBetween", value: startIso, value2: endIso },
+        filterTarget: { columnId: cfg.field, operator: "isBetween", value: dayOnly ? toDayValue(start) : startIso, value2: dayOnly ? toDayValue(end) : endIso },
       })
     }
   }

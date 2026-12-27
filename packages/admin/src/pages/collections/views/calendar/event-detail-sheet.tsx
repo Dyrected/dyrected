@@ -67,14 +67,15 @@ export function EventDetailSheet({
     const start = (isDay ? readDay(doc[dateField]) : undefined) ?? new Date(doc[dateField])
     if (isNaN(start.getTime())) return null
 
-    const dateStr = start.toLocaleDateString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    })
+    const longDay = (date: Date) =>
+      date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+    const dateStr = longDay(start)
 
-    if (isDay) return dateStr
+    if (isDay) {
+      const last = endDateField ? readDay(doc[endDateField]) : undefined
+      const lastStr = last && longDay(last)
+      return lastStr && lastStr !== dateStr ? `${dateStr} – ${lastStr}` : dateStr
+    }
 
     const startTimeStr = start.toLocaleTimeString(undefined, {
       hour: "numeric",

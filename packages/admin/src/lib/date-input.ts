@@ -73,8 +73,9 @@ export function parseDateInput(text: string, withTime?: boolean): Date | null {
  * The range a picked day covers when filtering.
  *
  * A `datetime` is a moment, so the range is the local start and end of that day.
- * A `date` is saved at noon UTC, but other entries hold the day alone, midnight
- * UTC or the editor's local midnight, so the range reaches back to match those.
+ * A `date` is saved at noon UTC, but other entries hold the day alone, a time on
+ * that day or the editor's local midnight, so the range stretches to match those
+ * without reaching the next plain day.
  */
 export function dayBounds(day: Date, dayOnly: boolean): { start: string; end: string } {
   const at = (h: number, m: number, s: number, ms: number) =>
@@ -86,5 +87,7 @@ export function dayBounds(day: Date, dayOnly: boolean): { start: string; end: st
   const previous = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1)
   // Older saves east of London sit on the evening before, but never as early as that day's own noon.
   const reachesBack = localMidnight < plain && localMidnight > toStoredDay(previous)
-  return { start: reachesBack ? localMidnight : plain, end: toStoredDay(day) }
+  const [noon, localEnd, lastMoment] = [toStoredDay(day), at(23, 59, 59, 999), `${plain}T23:59:59.999Z`]
+  const later = localEnd > noon ? localEnd : noon
+  return { start: reachesBack ? localMidnight : plain, end: later < lastMoment ? later : lastMoment }
 }

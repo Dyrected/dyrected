@@ -36,15 +36,15 @@ Save a date the same way, so it reads like the ones editors pick:
 await client.collection('posts').create({ publishedAt: '2026-12-26T12:00:00.000Z' })
 ```
 
-To find one day, ask for a range so you also match values saved in other shapes:
+To find one day, ask for a range that covers any time on it:
 
 ```ts
 await client.collection('posts').find({
-  where: { publishedAt: { gte: '2026-12-26', lte: '2026-12-26T12:00:00.000Z' } },
+  where: { publishedAt: { gte: '2026-12-26', lte: '2026-12-26T23:59:59.999Z' } },
 })
 ```
 
-Entries saved with an earlier version may hold the editor's local midnight, such as `2026-12-25T23:00:00.000Z` for an editor in Lagos. Open the entry, pick the date again and save to update it.
+Entries saved with an earlier version may hold the editor's local midnight, such as `2026-12-25T23:00:00.000Z` for an editor in Lagos. That range misses it, so open the entry, pick the date again and save to update it.
 
 ## What editors see
 
