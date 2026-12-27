@@ -79,7 +79,7 @@ export function DetailComputedComponent({
 
   return (
     <div className="dy-p-4 dy-bg-muted/30 dy-border dy-border-border/60 dy-rounded-xl dy-space-y-1">
-      <span className="dy-text-xs dy-font-semibold dy-uppercase dy-tracking-wider dy-text-muted-foreground">
+      <span className="dy-text-xs dy-font-medium dy-text-muted-foreground">
         {label}
       </span>
       <div>{renderFormattedValue()}</div>

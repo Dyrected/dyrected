@@ -14,21 +14,33 @@ import {
   Layers,
   Pencil,
   Loader2,
+  Info,
 } from "lucide-react"
 import { DatePicker } from "../forms/fields/date-picker"
 import { readDate, UNREADABLE_DATE } from "../../lib/date-input"
 import { Badge } from "../ui/badge"
-import { resolveAdminIcon } from "../../lib/admin-icons"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
+import { resolveAdminIcon, isAdminIconName } from "../../lib/admin-icons"
 import {
-  formatNumber,
+  displayToneClass,
   formatDate,
+  formatDateTime,
+  formatJson,
+  formatNumber,
+  formatText,
+  getBooleanBadge,
+  getLinkSpec,
+  getOptionBadge,
   getRatingSpec,
+  isCodeText,
+  type BadgeSpec,
 } from "../../lib/format"
+import { formatMoney } from "../../lib/money"
 import { resolveDocumentTitle, resolveDocumentAvatar } from "../../lib/document-title"
 import { cn } from "../../lib/utils"
 import { resolveBadgePresentation } from "../../lib/badge-colors"
 import { DyrectedMedia, isMediaValue } from "../media/dyrected-media"
-import type { DisplayFieldOptions, DisplayVariant } from "@dyrected/core"
+import type { DetailLayoutMode, DisplayFieldOptions, DisplayVariant } from "@dyrected/core"
 
 export interface DetailFieldRendererProps {
   fieldDef?: any
@@ -39,6 +51,17 @@ export interface DetailFieldRendererProps {
   client?: any
   schemas?: any
   onUpdate?: (fieldName: string, newValue: any) => Promise<void> | void
+  /** Default label-value layout inherited from the parent section. */
+  sectionLayout?: DetailLayoutMode
+  /** Compact label width for right-hand metadata rail sections. */
+  rail?: boolean
+}
+
+const PILL_BASE =
+  "dy-inline-flex dy-items-center dy-rounded-full dy-border dy-px-2.5 dy-py-0.5 dy-text-xs dy-font-medium"
+
+function TonePill({ spec }: { spec: BadgeSpec }) {
+  return <span className={cn(PILL_BASE, displayToneClass(spec.tone))}>{spec.label}</span>
 }
 
 function humanizeLabel(fieldName: string): string {
@@ -156,7 +179,7 @@ export function DetailRelationshipLink({
   return (
     <Link
       to={targetUrl}
-      className="dy-inline-flex dy-items-center dy-gap-2 dy-px-3 dy-py-1.5 dy-rounded-xl dy-bg-muted/40 hover:dy-bg-muted/70 dy-border dy-border-border/60 dy-text-xs dy-font-semibold dy-text-foreground dy-transition-all hover:dy-shadow-xs dy-group"
+      className="dy-inline-flex dy-items-center dy-gap-2 dy-px-3 dy-py-1.5 dy-rounded-xl dy-bg-muted/40 hover:dy-bg-muted/70 dy-border dy-border-border/60 dy-text-xs dy-font-semibold dy-text-foreground dy-transition-colors hover:dy-shadow-xs dy-group"
     >
       {avatarVal ? (
         <DyrectedMedia
@@ -210,17 +233,20 @@ export function DetailFieldRenderer({
   client,
   schemas,
   onUpdate,
+  sectionLayout,
+  rail = false,
 }: DetailFieldRendererProps) {
   const displayVariant: DisplayVariant | undefined = options?.display
 
   const [draftValue, setDraftValue] = useState(value)
   const [isEditing, setIsEditing] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   const hideLabel = options?.hideLabel === true || (options as any)?.label === false || (options as any)?.label === ""
   const label = hideLabel ? null : ((options as any)?.label ?? fieldDef?.label ?? (fieldDef?.name ? humanizeLabel(fieldDef.name) : ""))
   const description = (options as any)?.description ?? fieldDef?.description
-  const placeholder = (options as any)?.placeholder ?? "-"
+  const placeholder = options?.emptyText ?? (options as any)?.placeholder ?? "—"
 
   const fieldName = fieldDef?.name
   const fieldType = fieldDef?.type
@@ -270,18 +296,20 @@ export function DetailFieldRenderer({
           value={draftValue ?? ""}
           onChange={(e) => setDraftValue(e.target.value)}
           rows={3}
+          aria-label={label || fieldName || "Field value"}
           className="dy-w-full dy-rounded-xl dy-border dy-border-input dy-bg-background dy-p-3 dy-text-sm dy-text-foreground focus:dy-outline-none focus:dy-ring-2 focus:dy-ring-ring"
           placeholder={`Enter ${label || "value"}...`}
         />
       )
     }
 
-    if (fieldType === "select" || fieldType === "radio" || Array.isArray(fieldDef?.options)) {
+    if ((fieldType === "select" || fieldType === "radio" || Array.isArray(fieldDef?.options)) && fieldType !== "multiSelect" && !Array.isArray(val)) {
       const opts: any[] = fieldDef?.options || []
       return (
         <select
           value={draftValue ?? ""}
           onChange={(e) => setDraftValue(e.target.value)}
+          aria-label={label || fieldName || "Select option"}
           className="dy-w-full dy-h-10 dy-rounded-xl dy-border dy-border-input dy-bg-background dy-px-3 dy-text-sm dy-text-foreground focus:dy-outline-none focus:dy-ring-2 focus:dy-ring-ring"
         >
           <option value="">-- Select {label || "option"} --</option>
@@ -320,6 +348,7 @@ export function DetailFieldRenderer({
           type="number"
           value={draftValue ?? ""}
           onChange={(e) => setDraftValue(e.target.value === "" ? null : Number(e.target.value))}
+          aria-label={label || fieldName || "Number value"}
           className="dy-w-full dy-h-10 dy-rounded-xl dy-border dy-border-input dy-bg-background dy-px-3 dy-text-sm dy-text-foreground focus:dy-outline-none focus:dy-ring-2 focus:dy-ring-ring"
           placeholder={`Enter ${label || "number"}...`}
         />
@@ -345,12 +374,14 @@ export function DetailFieldRenderer({
             type="color"
             value={draftValue || "#000000"}
             onChange={(e) => setDraftValue(e.target.value)}
+            aria-label={`${label || fieldName || "Color"} picker`}
             className="dy-h-10 dy-w-14 dy-rounded-lg dy-border dy-border-input dy-cursor-pointer"
           />
           <input
             type="text"
             value={draftValue ?? ""}
             onChange={(e) => setDraftValue(e.target.value)}
+            aria-label={`${label || fieldName || "Color"} hex value`}
             className="dy-flex-1 dy-h-10 dy-rounded-xl dy-border dy-border-input dy-bg-background dy-px-3 dy-font-mono dy-text-sm dy-text-foreground focus:dy-outline-none focus:dy-ring-2 focus:dy-ring-ring"
             placeholder="#000000"
           />
@@ -364,6 +395,7 @@ export function DetailFieldRenderer({
         type="text"
         value={draftValue ?? ""}
         onChange={(e) => setDraftValue(e.target.value)}
+        aria-label={label || fieldName || "Field value"}
         className="dy-w-full dy-h-10 dy-rounded-xl dy-border dy-border-input dy-bg-background dy-px-3 dy-text-sm dy-text-foreground focus:dy-outline-none focus:dy-ring-2 focus:dy-ring-ring"
         placeholder={`Enter ${label || "value"}...`}
       />
@@ -392,16 +424,23 @@ export function DetailFieldRenderer({
     if (displayVariant === "copyable") {
       const text = val != null ? String(val) : ""
       return (
-        <div className="dy-flex dy-items-center dy-gap-2">
-          <span className="dy-font-mono dy-text-sm dy-text-foreground">{text || placeholder}</span>
+        <div className="dy-flex dy-items-center dy-gap-2 dy-min-w-0">
+          <code className="dy-font-mono dy-text-xs dy-bg-muted/50 dy-px-1.5 dy-py-0.5 dy-rounded dy-text-foreground dy-truncate">
+            {text || placeholder}
+          </code>
           {text && (
             <button
               type="button"
-              onClick={() => navigator.clipboard.writeText(text)}
-              className="dy-p-1 dy-rounded hover:dy-bg-muted/80 dy-text-muted-foreground hover:dy-text-foreground dy-transition-colors"
+              onClick={() => {
+                navigator.clipboard.writeText(text)
+                setCopied(true)
+                setTimeout(() => setCopied(false), 1500)
+              }}
+              className="dy-p-1 dy-rounded hover:dy-bg-muted/80 dy-text-muted-foreground hover:dy-text-foreground dy-shrink-0"
               title="Copy"
+              aria-label={`Copy ${label || "value"}`}
             >
-              <Copy className="dy-h-3.5 dy-w-3.5" />
+              {copied ? <Check className="dy-h-3.5 dy-w-3.5 dy-text-emerald-600" /> : <Copy className="dy-h-3.5 dy-w-3.5" />}
             </button>
           )}
         </div>
@@ -535,7 +574,7 @@ export function DetailFieldRenderer({
         <div className="dy-space-y-1.5 dy-w-full dy-max-w-xs">
           <div className="dy-h-2 dy-w-full dy-bg-muted/60 dy-rounded-full dy-overflow-hidden">
             <div
-              className="dy-h-full dy-bg-primary dy-rounded-full dy-transition-all"
+              className="dy-h-full dy-bg-primary dy-rounded-full"
               style={{ width: `${clamped}%` }}
             />
           </div>
@@ -548,19 +587,25 @@ export function DetailFieldRenderer({
       if (!val) return <span className="dy-text-muted-foreground/60">{placeholder}</span>
       const dateVal = typeof val === "string" || typeof val === "number" ? new Date(val) : val
       const fieldCategory = displayVariant === "time" ? "time" : displayVariant === "datetime" ? "datetime" : "date"
-      return <span className="dy-text-sm dy-text-foreground">{formatDate(dateVal, { type: displayVariant } as any, fieldCategory)}</span>
+      const fullTitle = formatDateTime(dateVal) || undefined
+      return (
+        <span className="dy-text-sm dy-text-foreground" title={fullTitle}>
+          {formatDate(dateVal, { type: displayVariant } as any, fieldCategory)}
+        </span>
+      )
     }
 
     if (displayVariant === "boolean") {
+      const badge = getBooleanBadge(val, fieldDef?.admin?.format)
+      if (badge) return <TonePill spec={badge} />
       const isTrue = Boolean(val)
       return (
         <div className="dy-flex dy-items-center dy-gap-1.5">
-          <span
-            className={cn(
-              "dy-inline-flex dy-h-2 dy-w-2 dy-rounded-full",
-              isTrue ? "dy-bg-emerald-500" : "dy-bg-rose-500",
-            )}
-          />
+          {isTrue ? (
+            <Check className="dy-h-4 dy-w-4 dy-text-emerald-600" />
+          ) : (
+            <span className="dy-text-muted-foreground/60">—</span>
+          )}
           <span className="dy-text-sm dy-font-medium dy-text-foreground">{isTrue ? "Yes" : "No"}</span>
         </div>
       )
@@ -711,13 +756,124 @@ export function DetailFieldRenderer({
 
     // 4. Default Rendering by Field Type
 
-    if (fieldType === "richText") {
-      const htmlContent = typeof val === "string" ? val : val?.html || JSON.stringify(val)
+    if (fieldType === "money") {
+      if (val == null || val === "") return <span className="dy-text-muted-foreground/60">{placeholder}</span>
       return (
-        <div
-          className="dy-prose dy-prose-sm dark:dy-prose-invert dy-max-w-none dy-text-foreground/90"
-          dangerouslySetInnerHTML={{ __html: htmlContent }}
-        />
+        <span className="dy-text-sm dy-font-semibold dy-tabular-nums dy-text-foreground">
+          {formatMoney(val, fieldDef, doc)}
+        </span>
+      )
+    }
+
+    if (fieldType === "number") {
+      if (val == null || val === "") return <span className="dy-text-muted-foreground/60">{placeholder}</span>
+      const rating = getRatingSpec(val, fieldDef?.admin?.format)
+      if (rating) {
+        return (
+          <div className="dy-flex dy-items-center dy-gap-1" title={`${rating.value} / ${rating.max}`}>
+            {Array.from({ length: rating.max }).map((_, i) => (
+              <Star
+                key={i}
+                className={cn(
+                  "dy-h-4 dy-w-4",
+                  i < Math.round(rating.value)
+                    ? "dy-fill-amber-400 dy-text-amber-400"
+                    : "dy-fill-muted/40 dy-text-muted-foreground/30",
+                )}
+              />
+            ))}
+            <span className="dy-ml-1.5 dy-text-xs dy-font-medium dy-text-muted-foreground dy-tabular-nums">
+              {rating.value}/{rating.max}
+            </span>
+          </div>
+        )
+      }
+      return (
+        <span className="dy-text-sm dy-font-medium dy-tabular-nums dy-text-foreground">
+          {formatNumber(val, fieldDef?.admin?.format)}
+        </span>
+      )
+    }
+
+    if (fieldType === "email") {
+      if (!val) return <span className="dy-text-muted-foreground/60">{placeholder}</span>
+      return (
+        <a
+          href={`mailto:${String(val)}`}
+          className="dy-inline-flex dy-items-center dy-gap-1.5 dy-text-sm dy-text-primary hover:dy-underline dy-break-all"
+        >
+          <Mail className="dy-h-3.5 dy-w-3.5 dy-shrink-0" />
+          <span>{String(val)}</span>
+        </a>
+      )
+    }
+
+    if (fieldType === "url") {
+      if (!val) return <span className="dy-text-muted-foreground/60">{placeholder}</span>
+      const link = getLinkSpec(val, fieldDef?.admin?.format, "url")
+      const rawUrl = String(val)
+      const href = link?.href ?? (rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl}`)
+      const labelText = link?.label ?? rawUrl.replace(/^https?:\/\//, "")
+      const openInNewTab = link ? link.newTab : true
+      return (
+        <a
+          href={href}
+          target={openInNewTab ? "_blank" : undefined}
+          rel={openInNewTab ? "noopener noreferrer" : undefined}
+          className="dy-inline-flex dy-items-center dy-gap-1.5 dy-text-sm dy-font-medium dy-text-primary hover:dy-underline dy-break-all"
+        >
+          <span>{labelText}</span>
+          <ExternalLink className="dy-h-3.5 dy-w-3.5 dy-shrink-0" />
+        </a>
+      )
+    }
+
+    if (fieldType === "icon") {
+      if (!val) return <span className="dy-text-muted-foreground/60">{placeholder}</span>
+      if (!isAdminIconName(val)) {
+        return <span className="dy-text-sm dy-font-medium dy-text-foreground">{String(val)}</span>
+      }
+      const IconComp = resolveAdminIcon(val, Star)
+      return (
+        <div className="dy-inline-flex dy-items-center dy-gap-2 dy-text-foreground">
+          <IconComp className="dy-h-4 dy-w-4 dy-shrink-0" aria-hidden="true" />
+          <span className="dy-text-sm dy-font-medium">{String(val)}</span>
+        </div>
+      )
+    }
+
+    if (fieldType === "date" || fieldType === "datetime" || fieldType === "time") {
+      if (!val) return <span className="dy-text-muted-foreground/60">{placeholder}</span>
+      const fullTitle = formatDateTime(val) || undefined
+      return (
+        <span className="dy-text-sm dy-text-foreground" title={fullTitle}>
+          {formatDate(val, fieldDef?.admin?.format, fieldType)}
+        </span>
+      )
+    }
+
+    if (fieldType === "richText") {
+      if (val == null || val === "") return <span className="dy-text-muted-foreground/60">{placeholder}</span>
+      if (typeof val === "string") {
+        return (
+          <div
+            className="dy-prose dy-prose-sm dark:dy-prose-invert dy-max-w-prose dy-text-foreground/90"
+            dangerouslySetInnerHTML={{ __html: val }}
+          />
+        )
+      }
+      if (typeof val === "object" && typeof val.html === "string") {
+        return (
+          <div
+            className="dy-prose dy-prose-sm dark:dy-prose-invert dy-max-w-prose dy-text-foreground/90"
+            dangerouslySetInnerHTML={{ __html: val.html }}
+          />
+        )
+      }
+      return (
+        <pre className="dy-bg-muted/40 dy-p-3 dy-rounded-lg dy-text-xs dy-font-mono dy-text-foreground dy-overflow-x-auto dy-max-h-60">
+          {JSON.stringify(val, null, 2)}
+        </pre>
       )
     }
 
@@ -764,13 +920,13 @@ export function DetailFieldRenderer({
       if (rawDocs.length === 0) {
         if (totalDocs > 0 && targetCol && onField && doc?.id) {
           return (
-            <a
-              href={`#/collections/${targetCol}?where[${onField}][equals]=${doc.id}`}
+            <Link
+              to={`/collections/${targetCol}?where[${onField}][equals]=${doc.id}`}
               className="dy-inline-flex dy-items-center dy-gap-1.5 dy-px-2.5 dy-py-1 dy-rounded-lg dy-bg-primary/10 hover:dy-bg-primary/20 dy-border dy-border-primary/20 dy-text-xs dy-font-semibold dy-text-primary dy-transition-colors"
             >
               <span>{totalDocs} {totalDocs === 1 ? "Record" : "Records"}</span>
               <ExternalLink className="dy-h-3 dy-w-3" />
-            </a>
+            </Link>
           )
         }
         return <span className="dy-text-muted-foreground/60">{placeholder}</span>
@@ -780,17 +936,17 @@ export function DetailFieldRenderer({
         <div className="dy-flex dy-flex-wrap dy-gap-1.5">
           {rawDocs.map((d: any, idx: number) => {
             const itemTitle = d?.title || d?.name || d?.label || d?.id || "Item"
-            const itemUrl = targetCol && d?.id ? `#/collections/${targetCol}/${d.id}` : undefined
+            const itemUrl = targetCol && d?.id ? `/collections/${targetCol}/${d.id}` : undefined
             if (itemUrl) {
               return (
-                <a
+                <Link
                   key={idx}
-                  href={itemUrl}
+                  to={itemUrl}
                   className="dy-inline-flex dy-items-center dy-gap-1.5 dy-px-2.5 dy-py-1 dy-rounded-lg dy-bg-muted/40 hover:dy-bg-muted/80 dy-border dy-border-border/60 dy-text-xs dy-font-medium dy-text-foreground dy-transition-colors"
                 >
                   <span>{itemTitle}</span>
                   <ExternalLink className="dy-h-3 dy-w-3 dy-text-muted-foreground" />
-                </a>
+                </Link>
               )
             }
             return (
@@ -805,15 +961,42 @@ export function DetailFieldRenderer({
 
     if (fieldType === "json") {
       if (val == null) return <span className="dy-text-muted-foreground/60">{placeholder}</span>
+      if (fieldDef?.admin?.format?.type === "summary") {
+        return (
+          <span className="dy-text-xs dy-text-muted-foreground dy-font-mono dy-bg-muted/30 dy-px-1.5 dy-py-0.5 dy-rounded">
+            {formatJson(val, fieldDef.admin.format)}
+          </span>
+        )
+      }
+      const jsonText = JSON.stringify(val, null, 2)
       return (
-        <pre className="dy-bg-muted/40 dy-p-3 dy-rounded-xl dy-text-xs dy-font-mono dy-text-foreground dy-overflow-x-auto dy-max-h-60">
-          {JSON.stringify(val, null, 2)}
-        </pre>
+        <div className="dy-relative dy-group/json">
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard.writeText(jsonText)
+              setCopied(true)
+              setTimeout(() => setCopied(false), 1500)
+            }}
+            className="dy-absolute dy-top-2 dy-right-2 dy-p-1.5 dy-rounded-md dy-bg-background/80 dy-border dy-border-border/60 dy-text-muted-foreground hover:dy-text-foreground"
+            title="Copy JSON"
+            aria-label="Copy JSON"
+          >
+            {copied ? <Check className="dy-h-3.5 dy-w-3.5 dy-text-emerald-600" /> : <Copy className="dy-h-3.5 dy-w-3.5" />}
+          </button>
+          <pre className="dy-bg-muted/40 dy-p-3 dy-pr-10 dy-rounded-lg dy-text-xs dy-font-mono dy-text-foreground dy-overflow-x-auto dy-max-h-72 dy-border dy-border-border/60">
+            {jsonText}
+          </pre>
+        </div>
       )
     }
 
-    if (fieldType === "select" || fieldType === "radio" || Array.isArray(fieldDef?.options)) {
+    if ((fieldType === "select" || fieldType === "radio" || Array.isArray(fieldDef?.options)) && fieldType !== "multiSelect" && !Array.isArray(val)) {
       if (val == null || val === "") return <span className="dy-text-muted-foreground/60">{placeholder}</span>
+      const toneBadge = getOptionBadge(val, fieldDef?.admin?.format, fieldDef?.options)
+      if (toneBadge && !options?.badgeColors) {
+        return <TonePill spec={toneBadge} />
+      }
       const selectLabel = resolveOptionLabel(val, fieldDef?.options)
 
       if (options?.badgeColors || fieldDef?.admin?.format?.type === "badge" || fieldDef?.format?.type === "badge") {
@@ -839,12 +1022,14 @@ export function DetailFieldRenderer({
     }
 
     if (fieldType === "boolean") {
+      const badge = getBooleanBadge(val, fieldDef?.admin?.format)
+      if (badge) return <TonePill spec={badge} />
       return (
         <div className="dy-flex dy-items-center dy-gap-1.5">
           {val ? (
             <Check className="dy-h-4 dy-w-4 dy-text-emerald-600" />
           ) : (
-            <span className="dy-text-muted-foreground/60">-</span>
+            <span className="dy-text-muted-foreground/60">—</span>
           )}
           <span className="dy-text-sm dy-font-medium dy-text-foreground">{val ? "Yes" : "No"}</span>
         </div>
@@ -896,34 +1081,23 @@ export function DetailFieldRenderer({
                 </div>
 
                 {entries.length > 0 && (
-                  <div className="dy-grid dy-grid-cols-1 sm:dy-grid-cols-2 md:dy-grid-cols-3 dy-gap-3 dy-pt-2 dy-border-t dy-border-border/40">
+                  <div className="dy-divide-y dy-divide-border/40 dy-pt-1 dy-border-t dy-border-border/40">
                     {entries.map(([key, itemVal]) => {
-                      const fieldSchema = blockDef?.fields?.find?.((f: any) => f.name === key)
-                      const fieldLabel = fieldSchema?.label || key
-
-                      let renderedVal = ""
-                      if (itemVal && typeof itemVal === "object") {
-                        if (Array.isArray(itemVal)) {
-                          renderedVal = `${itemVal.length} item${itemVal.length === 1 ? "" : "s"}`
-                        } else {
-                          renderedVal =
-                            Object.values(itemVal)
-                              .filter((v) => typeof v === "string" || typeof v === "number")
-                              .join(" - ") || JSON.stringify(itemVal)
-                        }
-                      } else if (itemVal == null) {
-                        renderedVal = "-"
-                      } else {
-                        renderedVal = String(itemVal)
+                      const fieldSchema = blockDef?.fields?.find?.((f: any) => f.name === key) || {
+                        name: key,
+                        label: humanizeLabel(key),
                       }
-
                       return (
-                        <div key={key} className="dy-space-y-0.5">
-                          <span className="dy-text-[11px] dy-font-medium dy-uppercase dy-tracking-wider dy-text-muted-foreground/80">
-                            {fieldLabel}
-                          </span>
-                          <p className="dy-text-xs dy-text-foreground dy-line-clamp-2">{renderedVal}</p>
-                        </div>
+                        <DetailFieldRenderer
+                          key={key}
+                          fieldDef={fieldSchema}
+                          value={itemVal}
+                          doc={block}
+                          collection={collection}
+                          client={client}
+                          schemas={schemas}
+                          options={{ layout: "auto" }}
+                        />
                       )
                     })}
                   </div>
@@ -939,6 +1113,15 @@ export function DetailFieldRenderer({
       return <span className="dy-text-muted-foreground/60">{placeholder}</span>
     }
 
+    if (fieldType === "textarea") {
+      const formatted = fieldDef?.admin?.format ? formatText(val, fieldDef.admin.format) : String(val)
+      return (
+        <p className="dy-text-sm dy-text-foreground dy-whitespace-pre-line dy-leading-relaxed">
+          {formatted}
+        </p>
+      )
+    }
+
     if (
       fieldType === "multiSelect" ||
       (fieldName?.toLowerCase().includes("tag") && (Array.isArray(val) || (typeof val === "string" && (val.includes(",") || val.trim().startsWith("["))))) ||
@@ -949,6 +1132,10 @@ export function DetailFieldRenderer({
       return (
         <div className="dy-flex dy-flex-wrap dy-gap-1.5">
           {parsedList.map((item, idx) => {
+            if (fieldDef?.admin?.format && !options?.badgeColors) {
+              const toneBadge = getOptionBadge(item, fieldDef.admin.format, fieldDef?.options)
+              if (toneBadge) return <TonePill key={idx} spec={toneBadge} />
+            }
             const itemLabel = resolveOptionLabel(item, fieldDef?.options)
             const itemText = itemLabel || String(item)
             const presentation = resolveBadgePresentation({
@@ -976,12 +1163,37 @@ export function DetailFieldRenderer({
 
     if (Array.isArray(val)) {
       if (val.length === 0) return <span className="dy-text-muted-foreground/60">{placeholder}</span>
+      if (Array.isArray(fieldDef?.fields) && fieldDef.fields.length > 0) {
+        return (
+          <div className="dy-space-y-2.5 dy-w-full">
+            {val.map((row: any, idx: number) => (
+              <div
+                key={row?.id || idx}
+                className="dy-border dy-border-border/60 dy-rounded-lg dy-bg-muted/10 dy-divide-y dy-divide-border/40 dy-px-3.5"
+              >
+                {fieldDef.fields.map((subField: any) => (
+                  <DetailFieldRenderer
+                    key={subField.name}
+                    fieldDef={subField}
+                    value={row?.[subField.name]}
+                    doc={row}
+                    collection={collection}
+                    client={client}
+                    schemas={schemas}
+                    options={{ layout: "auto" }}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        )
+      }
       return (
-        <ul className="dy-space-y-1.5 dy-text-sm dy-text-foreground">
+        <ul className="dy-list-disc dy-pl-4 dy-space-y-1.5 dy-text-sm dy-text-foreground">
           {val.map((item: any, idx: number) => {
             let itemText = ""
             if (item == null) {
-              itemText = "-"
+              itemText = "—"
             } else if (typeof item === "object") {
               itemText =
                 item.benefit ||
@@ -998,9 +1210,8 @@ export function DetailFieldRenderer({
               itemText = String(item)
             }
             return (
-              <li key={idx} className="dy-flex dy-items-start dy-gap-2">
-                <span className="dy-inline-block dy-h-1.5 dy-w-1.5 dy-rounded-full dy-bg-primary/60 dy-mt-2 dy-shrink-0" />
-                <span className="dy-flex-1 dy-leading-relaxed">{itemText}</span>
+              <li key={idx} className="dy-leading-relaxed">
+                {itemText}
               </li>
             )
           })}
@@ -1009,81 +1220,174 @@ export function DetailFieldRenderer({
     }
 
     if (typeof val === "object") {
+      if (Array.isArray(fieldDef?.fields) && fieldDef.fields.length > 0) {
+        return (
+          <div
+            className={cn(
+              "dy-divide-y dy-divide-border/40 dy-w-full",
+              !hideLabel && "dy-border dy-border-border/60 dy-rounded-lg dy-bg-muted/10 dy-px-3.5",
+            )}
+          >
+            {fieldDef.fields.map((subField: any) => (
+              <DetailFieldRenderer
+                key={subField.name}
+                fieldDef={subField}
+                value={val?.[subField.name]}
+                doc={val}
+                collection={collection}
+                client={client}
+                schemas={schemas}
+                options={{ layout: "auto" }}
+              />
+            ))}
+          </div>
+        )
+      }
       const entries = Object.entries(val).filter(
         ([k, v]) => k !== "_meta" && k !== "id" && v !== undefined && v !== null && v !== "",
       )
       if (entries.length === 0) return <span className="dy-text-muted-foreground/60">{placeholder}</span>
 
       return (
-        <div className="dy-space-y-1.5 dy-text-xs">
+        <div className="dy-border dy-border-border/60 dy-rounded-lg dy-bg-muted/10 dy-divide-y dy-divide-border/40 dy-px-3.5 dy-w-full">
           {entries.map(([k, v]) => (
-            <div key={k} className="dy-flex dy-items-baseline dy-gap-2">
-              <span className="dy-font-semibold dy-text-muted-foreground dy-capitalize">{k}:</span>
-              <span className="dy-text-foreground">{typeof v === "object" ? JSON.stringify(v) : String(v)}</span>
+            <div key={k} className="dy-flex dy-flex-col sm:dy-flex-row sm:dy-items-baseline sm:dy-gap-4 dy-py-2 dy-text-sm">
+              <span className="dy-text-xs dy-font-medium dy-text-muted-foreground sm:dy-w-36 dy-shrink-0">
+                {humanizeLabel(k)}
+              </span>
+              <span className="dy-text-foreground dy-min-w-0 dy-break-words">
+                {typeof v === "object" ? JSON.stringify(v) : String(v)}
+              </span>
             </div>
           ))}
         </div>
       )
     }
 
+    if (fieldDef?.admin?.format) {
+      const formatted = formatText(val, fieldDef.admin.format)
+      if (isCodeText(fieldDef.admin.format)) {
+        return (
+          <code className="dy-inline-block dy-px-2 dy-py-0.5 dy-rounded-md dy-bg-muted/60 dy-font-mono dy-text-xs dy-text-foreground dy-border dy-border-border/60">
+            {formatted}
+          </code>
+        )
+      }
+      return <span className="dy-text-sm dy-font-medium dy-text-foreground">{formatted}</span>
+    }
+
     return <span className="dy-text-sm dy-font-medium dy-text-foreground">{String(val)}</span>
   }
 
-  return (
-    <div className="dy-space-y-1.5 dy-group/field dy-relative">
-      {label && (
-        <div className="dy-flex dy-items-center dy-justify-between dy-gap-2">
-          <div className="dy-flex dy-items-center dy-gap-1.5">
-            <span className="dy-text-xs dy-font-medium dy-text-muted-foreground/80 dy-tracking-wide">
-              {label}
-            </span>
-            {options?.editable && !isEditing && (
+  const isLongField =
+    fieldType === "textarea" ||
+    fieldType === "richText" ||
+    fieldType === "blocks" ||
+    fieldType === "array" ||
+    fieldType === "json" ||
+    fieldType === "object" ||
+    fieldType === "join" ||
+    displayVariant === "code" ||
+    displayVariant === "key-value" ||
+    displayVariant === "table" ||
+    displayVariant === "json" ||
+    (isMediaValue(value, fieldDef, schemas) && displayVariant !== "avatar" && !rail)
+
+  const requestedLayout = options?.layout ?? sectionLayout ?? "auto"
+  const resolvedLayout: "horizontal" | "vertical" = isEditing
+    ? "vertical"
+    : requestedLayout === "horizontal" || requestedLayout === "vertical"
+      ? requestedLayout
+      : isLongField
+        ? "vertical"
+        : "horizontal"
+
+  const labelEl = label ? (
+    <div
+      className={cn(
+        "dy-flex dy-items-center dy-gap-1.5",
+        resolvedLayout === "horizontal" &&
+          (rail ? "sm:dy-w-24 dy-shrink-0" : "sm:dy-w-40 md:dy-w-44 dy-shrink-0"),
+      )}
+    >
+      <span className="dy-text-[13px] dy-font-medium dy-text-muted-foreground">
+        {label}
+      </span>
+      {options?.tooltip && (
+        <TooltipProvider delayDuration={150}>
+          <Tooltip>
+            <TooltipTrigger asChild>
               <button
                 type="button"
-                onClick={() => {
-                  setDraftValue(value)
-                  setIsEditing(true)
-                }}
-                className="dy-opacity-100 can-hover:dy-opacity-0 can-hover:group-hover/field:dy-opacity-100 focus:dy-opacity-100 dy-text-muted-foreground/70 hover:dy-text-foreground dy-p-0.5 dy-rounded dy-transition-all"
-                title={`Edit ${label}`}
-                aria-label={`Edit ${label}`}
+                className="dy-text-muted-foreground/70 hover:dy-text-foreground dy-p-0.5 dy-rounded"
+                aria-label={`${label} info`}
               >
-                <Pencil className="dy-h-3 dy-w-3" />
+                <Info className="dy-h-3.5 dy-w-3.5" />
               </button>
-            )}
-          </div>
-        </div>
+            </TooltipTrigger>
+            <TooltipContent>{options.tooltip}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
       )}
-      {description && <p className="dy-text-xs dy-text-muted-foreground/70">{description}</p>}
+      {options?.editable && !isEditing && (
+        <button
+          type="button"
+          onClick={() => {
+            setDraftValue(value)
+            setIsEditing(true)
+          }}
+          className="dy-opacity-100 can-hover:dy-opacity-0 can-hover:group-hover/field:dy-opacity-100 focus:dy-opacity-100 dy-text-muted-foreground/70 hover:dy-text-foreground dy-p-0.5 dy-rounded"
+          title={`Edit ${label}`}
+          aria-label={`Edit ${label}`}
+        >
+          <Pencil className="dy-h-3 dy-w-3" />
+        </button>
+      )}
+    </div>
+  ) : null
 
-      {isEditing ? (
-        <div className="dy-space-y-2 dy-p-3 dy-bg-muted/30 dy-border dy-border-border dy-rounded-xl dy-shadow-sm">
-          {renderEditorInput()}
-          <div className="dy-flex dy-items-center dy-justify-end dy-gap-1.5 dy-pt-1">
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={() => {
-                setIsEditing(false)
-              }}
-              className="dy-px-2.5 dy-py-1 dy-rounded-lg dy-text-xs dy-font-medium dy-text-muted-foreground hover:dy-bg-muted/80 dy-transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={handleSave}
-              className="dy-px-3 dy-py-1 dy-rounded-lg dy-text-xs dy-font-medium dy-bg-primary dy-text-primary-foreground hover:dy-bg-primary/90 dy-transition-colors dy-flex dy-items-center dy-gap-1.5"
-            >
-              {isSaving ? <Loader2 className="dy-h-3 dy-w-3 dy-animate-spin" /> : <Check className="dy-h-3 dy-w-3" />}
-              <span>Save</span>
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="dy-pt-0.5">{renderValue()}</div>
+  return (
+    <div
+      className={cn(
+        "dy-group/field dy-relative",
+        resolvedLayout === "horizontal" && label
+          ? "dy-flex dy-flex-col sm:dy-flex-row sm:dy-items-baseline dy-gap-1 sm:dy-gap-4 dy-py-2.5"
+          : "dy-space-y-1.5 dy-py-2.5",
       )}
+    >
+      {labelEl}
+      <div className="dy-flex-1 dy-min-w-0 dy-space-y-1.5">
+        {description && <p className="dy-text-xs dy-text-muted-foreground/70">{description}</p>}
+
+        {isEditing ? (
+          <div className="dy-space-y-2 dy-p-3 dy-bg-muted/30 dy-border dy-border-border dy-rounded-xl dy-shadow-sm">
+            {renderEditorInput()}
+            <div className="dy-flex dy-items-center dy-justify-end dy-gap-1.5 dy-pt-1">
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => {
+                  setIsEditing(false)
+                }}
+                className="dy-px-2.5 dy-py-1 dy-rounded-lg dy-text-xs dy-font-medium dy-text-muted-foreground hover:dy-bg-muted/80"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={handleSave}
+                className="dy-px-3 dy-py-1 dy-rounded-lg dy-text-xs dy-font-medium dy-bg-primary dy-text-primary-foreground hover:dy-bg-primary/90 dy-flex dy-items-center dy-gap-1.5"
+              >
+                {isSaving ? <Loader2 className="dy-h-3 dy-w-3 dy-animate-spin" /> : <Check className="dy-h-3 dy-w-3" />}
+                <span>Save</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>{renderValue()}</div>
+        )}
+      </div>
     </div>
   )
 }

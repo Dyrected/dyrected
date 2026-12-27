@@ -1,7 +1,7 @@
-import { render as rtlRender, screen, cleanup } from "@testing-library/react"
-import { describe, it, expect, afterEach } from "vitest"
+import { render as rtlRender, screen, cleanup, fireEvent, waitFor } from "@testing-library/react"
+import { describe, it, expect, afterEach, vi } from "vitest"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { DyrectedMedia, isMediaValue, resolveMediaKind } from "../dyrected-media"
+import { DyrectedMedia, isMediaValue, resolveMediaKind, getFileTypeInfo } from "../dyrected-media"
 
 function render(ui: React.ReactElement) {
   const queryClient = new QueryClient({
@@ -100,7 +100,7 @@ describe("DyrectedMedia & Media Resolution Engine", () => {
         />
       )
       expect(screen.getByText("cover.png")).toBeTruthy()
-      expect(screen.getByText("Open image")).toBeTruthy()
+      expect(screen.getByText("View fullscreen")).toBeTruthy()
       const img = screen.getByAltText("cover.png")
       expect(img.getAttribute("src")).toBe("https://example.com/cover.png")
     })
@@ -164,6 +164,50 @@ describe("DyrectedMedia & Media Resolution Engine", () => {
       expect(screen.getByText("UserManual.pdf")).toBeTruthy()
       const link = screen.getByRole("link")
       expect(link.getAttribute("href")).toBe("https://example.com/manual.pdf")
+    })
+
+    it("recognizes bare URL strings for icons, markdown, yaml, and presentations and classifies presentations", () => {
+      expect(isMediaValue("https://example.com/favicon.ico")).toBe(true)
+      expect(isMediaValue("https://example.com/photo.heic")).toBe(true)
+      expect(isMediaValue("https://example.com/README.md")).toBe(true)
+      expect(isMediaValue("https://example.com/config.yaml")).toBe(true)
+      expect(isMediaValue("https://example.com/deck.pptx")).toBe(true)
+
+      expect(getFileTypeInfo("deck.pptx").type).toBe("presentation")
+      expect(getFileTypeInfo("README.md").type).toBe("code")
+      expect(getFileTypeInfo("config.yaml").type).toBe("code")
+      expect(getFileTypeInfo("app.log").type).toBe("code")
+    })
+
+    it("shows View button for markdown/yaml/log and shows raw text with notice when CSV cannot be parsed", async () => {
+      const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+        ok: true,
+        text: async () => 'Order,Customer\n"unclosed quote,Kemi',
+      } as Response)
+
+      render(
+        <DyrectedMedia
+          media={{ url: "https://example.com/notes.md", filename: "notes.md" }}
+          unstyled={false}
+        />
+      )
+      expect(screen.getByTitle("View notes.md")).toBeTruthy()
+
+      cleanup()
+      render(
+        <DyrectedMedia
+          media={{ url: "https://example.com/broken.csv", filename: "broken.csv", mimeType: "text/csv" }}
+          unstyled={false}
+        />
+      )
+      fireEvent.click(screen.getByTitle("View broken.csv"))
+
+      await waitFor(() => {
+        expect(screen.getByText(/Could not parse this file as a table/i)).toBeTruthy()
+        expect(screen.getByText(/unclosed quote,Kemi/)).toBeTruthy()
+      })
+
+      fetchMock.mockRestore()
     })
   })
 })

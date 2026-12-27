@@ -139,12 +139,48 @@ describe("Detail View Helpers & Schemas", () => {
       ],
     });
 
-    expect(generated).toHaveLength(2);
+    expect(generated).toHaveLength(3);
     expect(generated[0].type).toBe("section");
     expect((generated[0] as any).title).toBe("Article");
     expect((generated[0] as any).options?.span).toBe(8);
-    expect((generated[1] as any).title).toBe("Overview");
+    expect((generated[1] as any).title).toBe("Details");
     expect((generated[1] as any).options?.span).toBe(4);
+    expect((generated[1] as any).options?.variant).toBe("rail");
+    expect((generated[2] as any).title).toBe("Content");
+    expect((generated[2] as any).options?.span).toBe(8);
+  });
+
+  it("flattens row fields, routes single relationships to the rail, and appends record metadata", () => {
+    const generated = generateDefaultDetailSchema({
+      slug: "orders",
+      labels: { singular: "Order", plural: "Orders" },
+      fields: [
+        {
+          type: "row",
+          fields: [
+            { name: "orderNumber", type: "text" },
+            { name: "total", type: "money", currency: "NGN" },
+          ],
+        } as any,
+        { name: "customer", type: "relationship", relationTo: "customers" },
+        { name: "items", type: "relationship", relationTo: "products", hasMany: true },
+        { name: "password", type: "text" },
+      ],
+    });
+
+    const mainSection = generated[0] as any;
+    const railSection = generated[1] as any;
+    const mainFields = mainSection.items.map((item: any) => item.field);
+    const railFields = railSection.items.map((item: any) => item.field).filter(Boolean);
+
+    expect(mainFields).toContain("orderNumber");
+    expect(mainFields).toContain("total");
+    expect(mainFields).toContain("items");
+    expect(mainFields).not.toContain("password");
+    expect(railFields).toContain("customer");
+    expect(railFields).toContain("id");
+    expect(railFields).toContain("createdAt");
+    expect(railFields).toContain("updatedAt");
   });
 
   it("routes join fields into a table-layout repeat instead of the field-level badge renderer", () => {
@@ -163,8 +199,8 @@ describe("Detail View Helpers & Schemas", () => {
       ],
     });
 
-    const mainSection = generated.find((item: any) => item.type === "section" && item.title === "Article") as any;
-    const commentsItem = mainSection.items.find((item: any) => item.field === "comments");
+    const commentsSection = generated.find((item: any) => item.type === "section" && item.title === "Comments") as any;
+    const commentsItem = commentsSection.items.find((item: any) => item.field === "comments");
 
     expect(commentsItem.type).toBe("repeat");
     expect(commentsItem.options?.layout).toBe("table");
@@ -183,8 +219,8 @@ describe("Detail View Helpers & Schemas", () => {
       ],
     });
 
-    const section = generated[0] as any;
-    const reactionsItem = section.items.find((item: any) => item.field === "reactions");
+    const reactionsSection = generated.find((item: any) => item.type === "section" && item.title === "Reactions") as any;
+    const reactionsItem = reactionsSection.items.find((item: any) => item.field === "reactions");
 
     expect(reactionsItem.type).toBe("repeat");
     expect(reactionsItem.options?.layout).toBe("table");
