@@ -146,6 +146,31 @@
 
   }
 
+  /*
+   * The defaults above are layered so a host's Tailwind v4 utilities can beat them. That also lets a host's
+   * bare-element CSS (`a { color: blue }`, `h2 { font-size: 3rem }`) beat them and restyle the admin.
+   * These rules are unlayered and hand each such property back to the layered default. Their specificity,
+   * (0,0,2), is above any element selector and below any single class, so the admin's own `dy-*` utilities
+   * still win. They only touch elements that carry a `dy-` class, which leaves custom components alone.
+   * A host rule written with a class or `!important` still applies.
+   */
+  :where(.dy-admin-ui) :where(a, h1, h2, h3, h4, h5, h6, p, ul, ol, li, button, input, textarea, select, label, table, th, td):where([class*="dy-"]):not(y):not(z) {
+    color: revert-layer;
+    font: revert-layer;
+    letter-spacing: revert-layer;
+    text-transform: revert-layer;
+    text-decoration: revert-layer;
+    text-shadow: revert-layer;
+    margin: revert-layer;
+    padding: revert-layer;
+    border: revert-layer;
+    border-radius: revert-layer;
+    background: revert-layer;
+    box-shadow: revert-layer;
+    max-width: revert-layer;
+    list-style: revert-layer;
+  }
+
   /* Dyrected defaults: Lime Paper, Signal Lime, and Violet. */
   .dy-admin-ui {
     /* Fonts */

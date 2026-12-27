@@ -70,7 +70,7 @@ The field types in this version:
 
 ## Seeding
 
-`initialData` seeds a collection (matched by `initialDataKey`, such as `slug`) or a global that has nothing stored. After that the stored content wins. Changing the value in code does not change the live site, so tell the owner that edits happen in the admin.
+`initialData` seeds a collection (matched by `initialDataKey`, such as `slug`) or a global that has nothing stored. After that the stored content wins. Changing the value in code does not change the live site, so tell the owner that edits happen in the admin. `npx dyrected content diff` lists where the two differ, and `content import` applies new copy on purpose. It overwrites what editors wrote, so show the list and ask first.
 
 Seed only text and images that are already on the site.
 

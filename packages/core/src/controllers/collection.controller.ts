@@ -338,7 +338,9 @@ export class CollectionController {
         {
           onIgnoredFilters: (fields) =>
             c.header("x-dyrected-ignored-filters", [...new Set(fields)].join(",")),
-          seedEmpty: async (rows) => {
+          // `?seed=false` looks at what is stored without filling an empty collection from `initialData`.
+          skipKeyedSeeds: c.req.query("seed") === "false",
+          seedEmpty: c.req.query("seed") === "false" ? undefined : async (rows) => {
             getRequestLogger(c, "collection").info({
               msg: "Auto-seeding collection from config.initialData",
               collection: this.collection.slug,

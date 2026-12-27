@@ -8,7 +8,7 @@ Before deploying:
 
 1. **Name the target.** Read `DYRECTED_PROJECT_ID` and the URL, and tell the person which project you are about to change.
 2. **Check without uploading:** `npx dyrected bundle --check`.
-3. **Back up.** Deploying changes the model and functions, not documents, and a rollback does not undo document changes. There is no CLI export yet: export each collection as CSV from its list page in the admin, and copy the values of globals.
+3. **Back up.** Deploying changes the model and functions, not documents, and a rollback does not undo document changes. Run `npx dyrected content export --out backup.json` (on Cloud it needs `DYRECTED_URL` and `DYRECTED_TOKEN`, an admin's sign-in token, so ask the person for it). It leaves out accounts and uploaded files, and can hold personal data, so never commit it.
 4. **Ask.** Wait for a yes.
 
 Then `npx dyrected deploy`, check the output says it deployed, and verify one edit on the real site.

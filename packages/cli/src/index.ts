@@ -11,6 +11,7 @@ import { registerBundle } from "./commands/bundle.js";
 import { registerDeploy, splitBuildArgs } from "./commands/deploy.js";
 import { registerSecrets } from "./commands/secrets.js";
 import { registerPlugin } from "./commands/plugin.js";
+import { registerContent } from "./commands/content.js";
 
 const program = new Command();
 program
@@ -50,5 +51,6 @@ const { argv, buildArgs } = splitBuildArgs(process.argv);
 registerDeploy(program, buildArgs);
 registerSecrets(program);
 registerPlugin(program);
+registerContent(program);
 
 program.parse(argv);

@@ -8,6 +8,16 @@ Follow this contract throughout the work:
 <!-- GENERATED:INTEGRATION_CONTRACT:START -->
 <!-- GENERATED:INTEGRATION_CONTRACT:END -->
 
+# Get the Dyrected skill first
+
+The Dyrected skill holds the exact steps and field choices for this work. If you can
+run commands, install it before Stage 1 and use it throughout:
+
+`npx skills add dyrected/agent-skills@dyrected`
+
+It adds instructions for you, not website code. If your tool already has the skill,
+use it. If you cannot install skills, carry on with this guide and tell me.
+
 # Staged Workflow
 
 ## STAGE 1 - INSPECT

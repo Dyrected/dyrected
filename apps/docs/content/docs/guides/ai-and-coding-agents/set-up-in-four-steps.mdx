@@ -1,0 +1,69 @@
+---
+title: Set up in four steps
+description: Install Dyrected, make one thing editable, check that it worked and hand over to your editor.
+---
+
+This is the same path the setup page in your admin walks you through. You will finish with one thing on your site that an editor can change.
+
+## 1. Install Dyrected in your project
+
+Run this in your project's folder. Use `--backend self-hosted` to run Dyrected inside your own app, and name your framework with `--framework next`, `nuxt`, `react` or `vue`.
+
+```bash
+npx dyrected init --backend cloud --framework next
+```
+
+On Cloud, your project also needs its connection details in `.env` and in your host's variables. The **Copy .env** button on the project's API keys page gives you the lines.
+
+## 2. Make something editable
+
+Choose one.
+
+### Ask your agent to make the site editable
+
+Paste this task into the coding agent that can edit your project:
+
+```text
+Install the Dyrected skill: npx skills add dyrected/agent-skills@dyrected
+Then, using it, make the text and images on this site editable.
+Keep the design as it is.
+Show me the content list and wait for my approval before you build.
+```
+
+Read the content list before you approve it. It is much easier to change a list than finished code.
+
+### Make one thing editable yourself
+
+Add a field for something on your page:
+
+```ts
+// dyrected.config.ts
+globals: [
+  defineGlobal({
+    slug: "home",
+    label: "Home page",
+    access: { read: true },
+    fields: [defineTextField({ name: "headline", label: "Headline" })],
+    initialData: { headline: "The headline your page shows today" },
+  }),
+],
+```
+
+Then [read it in your page](/docs/deliver-content/sdk-api/overview) where the headline was hard-coded. On Cloud, publish the change with `npx dyrected deploy`. Self-hosted, restart your dev server.
+
+## 3. Check that it worked
+
+```bash
+npx dyrected doctor
+npx dyrected deploy --check   # Cloud only
+```
+
+`doctor` lists anything missing and how to fix it. You can also choose **Check now** on the admin's setup page.
+
+## 4. Hand over to your editor
+
+Change one thing in the admin, check that your site shows it, then [invite the person who will edit](/docs/editor-experience/hand-off-to-editors).
+
+## If you use an AI app builder
+
+Builders that cannot install a skill need the longer prompt instead. Choose **I use an AI app builder** on the setup page, or see [Using the Dyrected prompt](/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).

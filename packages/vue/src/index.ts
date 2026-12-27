@@ -5,6 +5,7 @@ export { default as DyrectedMedia } from './components/DyrectedMedia.vue';
 export { default as DyrectedIcon } from './components/DyrectedIcon.vue';
 export { default as DyrectedRichText } from './components/DyrectedRichText.vue';
 export { Blocks, type BlocksItem } from './components/Blocks';
+export { DyrectedLink } from './components/DyrectedLink';
 export { DyPathScope } from './components/DyPathScope';
 
 // Composables

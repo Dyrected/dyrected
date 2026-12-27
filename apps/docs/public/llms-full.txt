@@ -437,6 +437,20 @@ A [rich text](https://docs.dyrected.com/docs/model-content/fields/rich-text) fie
 
 Dyrected cleans the HTML when a document is saved, so scripts and event handlers never reach this component. See [Safe by default](https://docs.dyrected.com/docs/model-content/fields/rich-text#safe-by-default).
 
+## Links
+
+A [URL](https://docs.dyrected.com/docs/model-content/fields/url) field stores the address together with the editor's label and the "Open in new tab" and "nofollow" choices. `DyrectedLink` turns all of that into an anchor:
+
+```tsx
+
+
+<DyrectedLink value={page.cta} className="button" />;
+```
+
+The link text is the editor's label. Pass children to write your own. It renders nothing when there is no address, and it refuses `javascript:` and `data:` addresses. In Vue the same component takes `:value`, and Nuxt imports it for you.
+
+If your router's own link component should handle the click, use `linkAttributes(page.cta)` from `@dyrected/sdk` to get the `href`, `label`, `target` and `rel`.
+
 ## Blocks
 
 A [blocks](https://docs.dyrected.com/docs/model-content/fields/blocks) field is an array of items, each tagged with a `blockType`. Rather than writing a `switch`, give the `Blocks` component a map from each `blockType` to the component that renders it:
@@ -449,7 +463,7 @@ A [blocks](https://docs.dyrected.com/docs/model-content/fields/blocks) field is 
 <Blocks items={page.body} components={{ hero: Hero, cta: Cta }} />;
 ```
 
-`Blocks` renders each item in order and scopes it for live-preview click-to-edit. The `path` prop defaults to `"body"`; set it to match the field's name if your blocks live under a different key.
+`Blocks` renders each item in order and scopes it for live-preview click-to-edit. A `blockType` with no component is left out, and you get a console warning about it while developing. The `path` prop defaults to `"body"`; set it to match the field's name if your blocks live under a different key.
 
 ## Using them in Server Components
 
@@ -887,7 +901,7 @@ An endpoint is public only when its access rule allows the operation.
 
 ## Listing and filtering
 
-Collection list routes accept `limit` (default `10`, maximum `100`), `page`, `sort`, `depth`, optional free-text `search`, and a JSON-encoded `where` object.
+Collection list routes accept `limit` (default `10`, maximum `100`), `page`, `sort`, `depth`, optional free-text `search`, and a JSON-encoded `where` object. Reading an empty collection or global fills it from `initialData`; add `seed=false` to see only what is stored.
 
 ```ts
 const query = new URLSearchParams({
@@ -18018,6 +18032,90 @@ The project credential identifies your application to the Dyrected backend. It i
 
 ---
 
+## Size, styles and a live demo
+
+Canonical URL: https://docs.dyrected.com/docs/editor-experience/embedding-the-admin
+
+The admin is a component inside your app, so your page decides how big it is. This page covers that, what happens to your styles, and how to show the editor to visitors without giving them your content.
+
+## Fill the screen
+
+The admin fills the height of its parent. Give the parent a height:
+
+```tsx
+// app/admin/[[...path]]/page.tsx
+
+
+export default function AdminPage() {
+  return (
+    <div style={{ height: "100dvh" }}>
+      <DyrectedAdmin />
+    </div>
+  );
+}
+```
+
+Render the page without your site's header and footer, so editors get the whole window. In Next.js, that means keeping them in a layout the admin route does not use. In Nuxt, set `definePageMeta({ layout: false })`.
+
+To fit the admin inside your own dashboard, give the parent the height that is left over and pass `isEmbedded`.
+
+## Your styles and the admin's
+
+The admin's classes are prefixed with `dy-`, so they do not change your pages. In the other direction, plain element rules such as `a { color: blue }` or `h2 { font-size: 3rem }` do not restyle the admin's own screens.
+
+A rule in your CSS that uses a class or `!important` can still reach it. To change how the admin looks on purpose, use [branding](https://docs.dyrected.com/docs/editor-experience/white-labeling) for the name, logo and colours, or [custom CSS](https://docs.dyrected.com/docs/editor-experience/customizing-css).
+
+## A live demo of the editor
+
+A demo needs two things: nothing real to damage, and no sign-in. Run a second Dyrected server with its own config, an in-memory database and no accounts:
+
+```ts
+// demo.config.ts
+
+
+
+export default defineConfig({
+  db: sqliteAdapter({ filename: ":memory:" }),
+  // There are no accounts, so the admin has to be able to read the model signed out.
+  exposeSchemaPublicly: true,
+  collections: [],
+  globals: [
+    {
+      slug: "home",
+      label: "Home page",
+      access: { read: true, update: true },
+      fields: [{ name: "headline", type: "text", label: "Headline" }],
+      initialData: { headline: "Try changing me" },
+    },
+  ],
+});
+```
+
+Mount it beside your real server, then point an admin at it:
+
+```ts
+// app/demo-api/[...slug]/route.ts
+
+
+
+export const { GET, POST, PATCH, PUT, DELETE, OPTIONS } = dyrectedNextHandler(config, { basePath: "/demo-api" });
+```
+
+```tsx
+<div style={{ height: "600px" }}>
+  <DyrectedAdmin baseUrl="/demo-api" />
+</div>
+```
+
+Visitors can edit and save, and everything is gone when the server restarts. Keep these limits:
+
+- Put only made-up content in the demo config. Never import your real config or point it at your database.
+- Everyone shares one copy, so visitors see each other's edits.
+- Leave out upload collections, email and plugins that call other services. Anyone on the internet can use what you configure.
+- The database lives in the memory of one process. Use a long-running Node server. On serverless hosting, each instance has its own copy and edits seem to vanish.
+
+---
+
 ## Form & Field Hooks
 
 Canonical URL: https://docs.dyrected.com/docs/editor-experience/form-and-field-hooks
@@ -25807,6 +25905,77 @@ Commit `.dyrected/ai-rules.md` so everyone working on the project, person or age
 
 ---
 
+## Set up in four steps
+
+Canonical URL: https://docs.dyrected.com/docs/guides/ai-and-coding-agents/set-up-in-four-steps
+
+This is the same path the setup page in your admin walks you through. You will finish with one thing on your site that an editor can change.
+
+## 1. Install Dyrected in your project
+
+Run this in your project's folder. Use `--backend self-hosted` to run Dyrected inside your own app, and name your framework with `--framework next`, `nuxt`, `react` or `vue`.
+
+```bash
+npx dyrected init --backend cloud --framework next
+```
+
+On Cloud, your project also needs its connection details in `.env` and in your host's variables. The **Copy .env** button on the project's API keys page gives you the lines.
+
+## 2. Make something editable
+
+Choose one.
+
+### Ask your agent to make the site editable
+
+Paste this task into the coding agent that can edit your project:
+
+```text
+Install the Dyrected skill: npx skills add dyrected/agent-skills@dyrected
+Then, using it, make the text and images on this site editable.
+Keep the design as it is.
+Show me the content list and wait for my approval before you build.
+```
+
+Read the content list before you approve it. It is much easier to change a list than finished code.
+
+### Make one thing editable yourself
+
+Add a field for something on your page:
+
+```ts
+// dyrected.config.ts
+globals: [
+  defineGlobal({
+    slug: "home",
+    label: "Home page",
+    access: { read: true },
+    fields: [defineTextField({ name: "headline", label: "Headline" })],
+    initialData: { headline: "The headline your page shows today" },
+  }),
+],
+```
+
+Then [read it in your page](https://docs.dyrected.com/docs/deliver-content/sdk-api/overview) where the headline was hard-coded. On Cloud, publish the change with `npx dyrected deploy`. Self-hosted, restart your dev server.
+
+## 3. Check that it worked
+
+```bash
+npx dyrected doctor
+npx dyrected deploy --check   # Cloud only
+```
+
+`doctor` lists anything missing and how to fix it. You can also choose **Check now** on the admin's setup page.
+
+## 4. Hand over to your editor
+
+Change one thing in the admin, check that your site shows it, then [invite the person who will edit](https://docs.dyrected.com/docs/editor-experience/hand-off-to-editors).
+
+## If you use an AI app builder
+
+Builders that cannot install a skill need the longer prompt instead. Choose **I use an AI app builder** on the setup page, or see [Using the Dyrected prompt](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).
+
+---
+
 ## Setting Up Your Cloud Project
 
 Canonical URL: https://docs.dyrected.com/docs/guides/ai-and-coding-agents/setting-up-your-cloud-site
@@ -25842,9 +26011,7 @@ You do not need to model the schema yet. The prompt-guided flow handles that lat
 
 Go to [app.dyrected.com](https://app.dyrected.com) and create a new project.
 
-A new project opens on its dashboard, which says **No collections configured yet**. Choose **Open Setup Guide**. That screen holds the guided prompt, with your project's connection details already filled in.
-
-![The Set up your site screen, with four numbered steps above the setup prompt and its Copy prompt button](/previews/cloud-setup-prompt.png)
+A new project opens on its dashboard, which says **No collections configured yet**. Choose **Open Setup Guide**. The setup page asks whether you write the code or use an AI app builder, then walks you through [four steps](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/set-up-in-four-steps), with the next one open.
 
 ## Collect the three values the integration needs
 
@@ -25858,7 +26025,7 @@ These values identify the Cloud project and tell the app where to send content r
 
 Create and manage the project in `app.dyrected.com`. That hosted dashboard is the control surface. The `API Base URL` is the backend URL your frontend or embedded admin uses when it sends requests to that Dyrected project.
 
-The easiest path is to copy the setup prompt from Dyrected and let it ask for these values at the right stage. If you are connecting things manually, keep them nearby before you continue.
+The **Copy .env** button on the API keys page gives you these values as `.env` lines. In an AI app builder, the setup prompt asks for them at the right stage. If you are connecting things manually, keep them nearby before you continue.
 
 You can also find all three in your project under **Settings**, then **API Keys**, each with its own copy button.
 
@@ -25957,6 +26124,8 @@ Use the Cloud prompt when the project connects to a Dyrected Cloud project:
 Use the self-hosted prompt when the project runs its own Dyrected backend:
 
 <CopyPromptButton mode="self-hosted" />
+
+The prompt is a few lines long. It asks your agent to install the [Dyrected skill](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/add-dyrected-skill-to-your-agent) and sends it to the full guide, which you can read too: [Cloud guide](https://docs.dyrected.com/setup-guide-cloud.md) or [self-hosted guide](https://docs.dyrected.com/setup-guide-self-hosted.md). If your builder cannot open links, paste the whole guide in instead.
 
 Paste the prompt into the coding agent that owns the project. Do not paste it
 into a tool that cannot inspect files, run commands, or verify the frontend.
@@ -42923,6 +43092,48 @@ The output ends with anything it could not check, and why.
 | `findings[].area` | The part of the app, such as `secrets`, `email` or `model`. |
 | `findings[].fix` | What to run or change. Present on errors, warnings and suggestions. |
 | `skipped` | Checks that could not run, each with an `id` and a `reason`. |
+
+## `content`
+
+Your site shows what is stored in the database. `initialData` in your config only fills a global or collection that is empty, once, so changing a headline in code does not change a live site. These commands let you see that difference, take a backup and apply new copy on purpose.
+
+See what differs:
+
+```bash
+npx dyrected content diff
+```
+
+```text
+homepage.headline
+   stored  "Bread baked each morning."
+   code    "Fresh bread before breakfast."
+```
+
+To use the values from your code, write them to a file, check the list of changes, then apply them:
+
+```bash
+npx dyrected content export --out backup.json
+npx dyrected content diff --out new-copy.json
+npx dyrected content import new-copy.json          # lists the changes
+npx dyrected content import new-copy.json --yes    # writes them
+```
+
+You can edit `new-copy.json` first to keep some stored values. To undo, import `backup.json`.
+
+`import` creates and updates documents and never deletes them. Where your code and the stored content differ inside a group or a block, the diff file keeps the stored values your code does not set. A list takes the rows your code has, so check the listed changes before adding `--yes`. It writes through Dyrected, so your hooks and validation run, and a collection with a publishing workflow receives the change as a draft. A backup holds your globals and documents. It does not hold accounts, items in the trash, or the files behind uploads, so back up your storage separately.
+
+A project with a database in its config is read from that database. A Cloud project is reached through its API, so set `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_TOKEN`, the sign-in token of an admin.
+
+| Flag | Applies to | Description |
+| --- | --- | --- |
+| `-c, --config <path>` | all | Path to your `dyrected.config.ts`. |
+| `--env-path <path>` | all | Load a specific env file first. |
+| `-u, --url <url>` | all | Work through a server or Cloud API instead of the database. |
+| `-o, --out <file>` | `export`, `diff` | The file to write. `export` defaults to `content-backup.json`. |
+| `--only <slugs...>` | `export` | Only these collections and globals. |
+| `--yes` | `import` | Write the changes. Without it, they are only listed. |
+
+A backup can hold personal data, such as form submissions, so keep it out of your repository.
 
 ## `bundle`
 
