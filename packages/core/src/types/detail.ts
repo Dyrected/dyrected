@@ -3,6 +3,9 @@ import type { Field } from "./schema-core.js";
 /** Column span in the 12-column Detail View layout grid (1 to 12). */
 export type DetailSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
+/** Label-value orientation in Detail View sections and fields. */
+export type DetailLayoutMode = "horizontal" | "vertical" | "auto";
+
 /**
  * Visual display variants supported by DetailFieldRenderer.
  */
@@ -49,6 +52,8 @@ export interface DisplayFieldOptions {
   tooltip?: string;
   /** Grid column span across the 12-column grid. */
   span?: DetailSpan;
+  /** Label-value orientation ('horizontal', 'vertical', or 'auto'). Defaults to section layout or 'auto'. */
+  layout?: DetailLayoutMode;
   /** Specific visual representation variant (e.g. 'badge', 'currency', 'star', 'copyable'). */
   display?: DisplayVariant;
   /** Preset format for numbers, dates, and currencies ('currency', 'date', 'datetime', 'relative', 'number', 'percent'). */
@@ -119,6 +124,10 @@ export interface DetailSectionOptions {
   span?: DetailSpan;
   /** Internal grid column count for child items. */
   columns?: number;
+  /** Default label-value orientation for child fields ('horizontal', 'vertical', or 'auto'). */
+  layout?: DetailLayoutMode;
+  /** Visual density variant ('default' or 'rail' for compact metadata sidebars). */
+  variant?: "default" | "rail";
   /** When true, allows editors to collapse and expand the section. */
   collapsible?: boolean;
   /** Starts the section in collapsed state when collapsible is enabled. */
@@ -407,6 +416,8 @@ export interface DetailCustom<TDoc = any> {
 export interface DetailActionOptions {
   /** Grid column span across the 12-column grid. */
   span?: DetailSpan;
+  /** Label-value orientation ('horizontal', 'vertical', or 'auto'). Defaults to section layout or 'auto'. */
+  layout?: DetailLayoutMode;
   /** Button visual style. Defaults to `'outline'`. */
   variant?: "default" | "outline" | "secondary" | "ghost" | "destructive";
   /** Button size. Defaults to `'sm'`. */

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useContext } from "react"
+import React, { useContext, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   ExternalLink,
@@ -8,12 +8,76 @@ import {
   FileSpreadsheet,
   FileArchive,
   FileCode,
+  Maximize2,
+  Eye,
+  Presentation,
 } from "lucide-react"
 import { cn, getMediaUrl } from "../../lib/utils"
 import { getMediaPreviewUrl, getVideoEmbedUrl } from "../../lib/external-media"
 import { DyrectedContext } from "../../providers/dyrected-context"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "../ui/dialog"
 
 export type MediaKind = "avatar" | "image" | "video" | "audio" | "file"
+
+function parseDelimitedText(text: string, delimiter: string): { rows: string[][]; ok: boolean } {
+  const rows: string[][] = []
+  let row: string[] = []
+  let cell = ""
+  let inQuotes = false
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    const next = text[i + 1]
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"'
+        i++
+      } else if (ch === '"') {
+        inQuotes = false
+      } else {
+        cell += ch
+      }
+    } else if (ch === '"') {
+      if (cell.length > 0) {
+        return { rows: [], ok: false }
+      }
+      inQuotes = true
+    } else if (ch === delimiter) {
+      row.push(cell)
+      cell = ""
+    } else if (ch === "\r" && next === "\n") {
+      row.push(cell)
+      rows.push(row)
+      row = []
+      cell = ""
+      i++
+    } else if (ch === "\n" || ch === "\r") {
+      row.push(cell)
+      rows.push(row)
+      row = []
+      cell = ""
+    } else {
+      cell += ch
+    }
+  }
+  if (inQuotes) {
+    return { rows: [], ok: false }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell)
+    rows.push(row)
+  }
+  const nonEmpty = rows.filter((r) => r.some((c) => c.trim() !== ""))
+  if (nonEmpty.length === 0) {
+    return { rows: [], ok: false }
+  }
+  return { rows: nonEmpty, ok: true }
+}
 
 export interface DyrectedMediaProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "children"> {
   media: any
@@ -90,7 +154,7 @@ export function isMediaValue(val: any, fieldDef?: any, schemas?: any): boolean {
   // Check file extension on string
   if (typeof val === "string") {
     const clean = val.split("?")[0].toLowerCase()
-    return /\.(jpg|jpeg|png|gif|webp|avif|svg|mp4|webm|mov|ogg|mp3|wav|pdf|docx?|xlsx?|csv|zip|tar|gz)$/.test(
+    return /\.(jpg|jpeg|png|gif|webp|avif|svg|ico|bmp|tiff?|heic|heif|mp4|webm|mov|ogv|m4v|ogg|mp3|wav|aac|m4a|flac|pdf|docx?|pptx?|key|odp|xlsx?|csv|tsv|ods|txt|rtf|odt|md|mdx|yaml|yml|log|json|xml|sql|zip|tar|gz|rar|7z)$/.test(
       clean
     )
   }
@@ -169,12 +233,36 @@ export function getFileTypeInfo(filenameOrUrl: string, mimeType?: string) {
   }
 
   if (
+    ext === "pptx" ||
+    ext === "ppt" ||
+    ext === "key" ||
+    ext === "odp" ||
+    mime.includes("presentationml") ||
+    mime.includes("ms-powerpoint")
+  ) {
+    return {
+      type: "presentation",
+      label: ext.toUpperCase() || "Presentation",
+      badgeClass: "dy-bg-orange-500/10 dy-text-orange-600 dark:dy-text-orange-400 dy-border-orange-500/20",
+      iconClass: "dy-text-orange-600 dark:dy-text-orange-400",
+      Icon: Presentation,
+    }
+  }
+
+  if (
     ext === "json" ||
     ext === "xml" ||
     ext === "sql" ||
     ext === "js" ||
     ext === "ts" ||
-    mime === "application/json"
+    ext === "md" ||
+    ext === "mdx" ||
+    ext === "yaml" ||
+    ext === "yml" ||
+    ext === "log" ||
+    mime === "application/json" ||
+    mime === "text/markdown" ||
+    mime.includes("yaml")
   ) {
     return {
       type: "code",
@@ -213,8 +301,8 @@ export function resolveMediaKind(
   const isDocumentOrFile =
     mimeType.startsWith("application/") ||
     (mimeType.startsWith("text/") && !mimeType.includes("html") && !mimeType.includes("xml")) ||
-    /\.(xlsx?|csv|tsv|ods|pdf|docx?|doc|pptx?|txt|rtf|zip|tar|gz|7z|rar|json|xml|sql)$/i.test(cleanUrl) ||
-    /\.(xlsx?|csv|tsv|ods|pdf|docx?|doc|pptx?|txt|rtf|zip|tar|gz|7z|rar|json|xml|sql)$/i.test(cleanFilename)
+    /\.(xlsx?|csv|tsv|ods|pdf|docx?|doc|pptx?|key|odp|txt|rtf|odt|md|mdx|yaml|yml|log|zip|tar|gz|7z|rar|json|xml|sql)$/i.test(cleanUrl) ||
+    /\.(xlsx?|csv|tsv|ods|pdf|docx?|doc|pptx?|key|odp|txt|rtf|odt|md|mdx|yaml|yml|log|zip|tar|gz|7z|rar|json|xml|sql)$/i.test(cleanFilename)
 
   const isSvg = mimeType.includes("svg") || cleanUrl.endsWith(".svg") || cleanFilename.endsWith(".svg")
 
@@ -320,6 +408,13 @@ export const DyrectedMedia = React.forwardRef<HTMLDivElement, DyrectedMediaProps
 }, ref) => {
   const dyContext = useContext(DyrectedContext)
   const effectiveBaseUrl = baseUrl || dyContext?.client?.getBaseUrl?.() || ""
+  const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [filePreviewOpen, setFilePreviewOpen] = useState(false)
+  const [textPreview, setTextPreview] = useState<{ loading: boolean; content: string | null; error: boolean }>({
+    loading: false,
+    content: null,
+    error: false,
+  })
 
   const isBareId =
     typeof media === "string" &&
@@ -420,8 +515,13 @@ export const DyrectedMedia = React.forwardRef<HTMLDivElement, DyrectedMediaProps
   // 2. Video display (Embed or HTML5 Video)
   if (kind === "video") {
     if (embedUrl) {
+      const sourceLabel = embedUrl.includes("youtube")
+        ? "Open on YouTube"
+        : embedUrl.includes("vimeo")
+          ? "Open on Vimeo"
+          : "Open video"
       return (
-        <div ref={ref} className={cn(unstyled ? "" : "dy-space-y-2 dy-w-full dy-max-w-md", align === "center" ? "dy-mx-auto dy-flex dy-flex-col dy-items-center" : align === "right" ? "dy-ml-auto dy-flex dy-flex-col dy-items-end" : "", className)} {...props}>
+        <div ref={ref} className={cn(unstyled ? "" : "dy-space-y-2 dy-w-full dy-max-w-lg", align === "center" ? "dy-mx-auto dy-flex dy-flex-col dy-items-center" : align === "right" ? "dy-ml-auto dy-flex dy-flex-col dy-items-end" : "", className)} {...props}>
           <div className={cn(unstyled ? "dy-relative dy-w-full dy-pt-[56.25%]" : "dy-relative dy-w-full dy-pt-[56.25%] dy-rounded-xl dy-overflow-hidden dy-border dy-border-border/60 dy-bg-black")}>
             <iframe
               src={embedUrl}
@@ -433,7 +533,24 @@ export const DyrectedMedia = React.forwardRef<HTMLDivElement, DyrectedMediaProps
               allowFullScreen
             />
           </div>
-          {showDetails && filename && <p className={cn(unstyled ? "" : "dy-text-xs dy-text-muted-foreground dy-truncate")}>{filename}</p>}
+          {showDetails && (
+            <div className={cn(unstyled ? "" : "dy-flex dy-items-center dy-justify-between dy-gap-3 dy-w-full")}>
+              <p className={cn(unstyled ? "" : "dy-text-xs dy-text-muted-foreground dy-truncate")}>
+                {filename || ""}
+              </p>
+              {previewUrl && !unstyled && (
+                <a
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="dy-inline-flex dy-items-center dy-gap-1 dy-text-xs dy-font-medium dy-text-primary hover:dy-underline dy-shrink-0"
+                >
+                  <span>{sourceLabel}</span>
+                  <ExternalLink className="dy-h-3 dy-w-3" />
+                </a>
+              )}
+            </div>
+          )}
         </div>
       )
     }
@@ -487,73 +604,127 @@ export const DyrectedMedia = React.forwardRef<HTMLDivElement, DyrectedMediaProps
       )
     }
 
+    const dims =
+      typeof currentMedia === "object" && currentMedia?.width && currentMedia?.height
+        ? `${currentMedia.width} × ${currentMedia.height}`
+        : null
+
     return (
-      <div
-        ref={ref}
-        className={cn(
-          unstyled
-            ? "dy-flex dy-flex-col dy-gap-2"
-            : "dy-flex dy-items-start dy-gap-3.5 dy-p-3 dy-bg-muted/20 dy-border dy-border-border/60 dy-rounded-xl dy-max-w-md dy-transition-all hover:dy-border-border hover:dy-bg-muted/30",
-          align === "center" ? "dy-mx-auto" : align === "right" ? "dy-ml-auto" : "",
-          className
-        )}
-        {...props}
-      >
-        <a
-          href={previewUrl || "#"}
-          target="_blank"
-          rel="noopener noreferrer"
+      <>
+        <div
+          ref={ref}
           className={cn(
             unstyled
-              ? ""
-              : "dy-relative dy-h-20 dy-w-20 dy-rounded-lg dy-overflow-hidden dy-border dy-border-border/60 dy-bg-muted/40 dy-shrink-0 dy-group/media"
+              ? "dy-flex dy-flex-col dy-gap-2"
+              : "dy-rounded-xl dy-overflow-hidden dy-border dy-border-border/60 dy-bg-card dy-max-w-lg dy-w-full",
+            align === "center" ? "dy-mx-auto" : align === "right" ? "dy-ml-auto" : "",
+            className
           )}
-          title="Click to view full image"
+          {...props}
         >
           {previewUrl ? (
-            <ImgOrCustom
-              src={previewUrl}
-              alt={displayAlt}
-              loading={loading}
-              style={mediaStyle}
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(true)}
               className={cn(
                 unstyled
-                  ? "dy-max-w-full dy-h-auto"
-                  : "dy-h-full dy-w-full dy-object-cover dy-transition-transform group-hover/media:dy-scale-105",
-                imgClassName
+                  ? "dy-text-left"
+                  : "dy-block dy-relative dy-w-full dy-bg-muted/30 dy-overflow-hidden dy-cursor-zoom-in"
               )}
-            />
+              title="View fullscreen"
+              aria-label={`View ${filename || "image"} fullscreen`}
+            >
+              <ImgOrCustom
+                src={previewUrl}
+                alt={displayAlt}
+                loading={loading}
+                style={mediaStyle}
+                className={cn(
+                  unstyled
+                    ? "dy-max-w-full dy-h-auto"
+                    : "dy-w-full dy-max-h-72 dy-object-cover dy-block",
+                  imgClassName
+                )}
+              />
+            </button>
           ) : (
-            <div className={cn(unstyled ? "" : "dy-flex dy-h-full dy-w-full dy-items-center dy-justify-center dy-text-muted-foreground")}>
+            <div className={cn(unstyled ? "" : "dy-flex dy-h-40 dy-w-full dy-items-center dy-justify-center dy-text-muted-foreground dy-bg-muted/30")}>
               <FileText className={cn(unstyled ? "" : "dy-h-6 dy-w-6")} />
             </div>
           )}
-        </a>
-        {showDetails && (
-          <div className={cn(unstyled ? "" : "dy-flex-1 dy-min-w-0 dy-space-y-1")}>
-            <p className={cn(unstyled ? "" : "dy-text-xs dy-font-semibold dy-text-foreground dy-truncate")}>{filename || "Image asset"}</p>
-            {mimeType && <p className={cn(unstyled ? "" : "dy-text-[11px] dy-text-muted-foreground")}>{mimeType}</p>}
-            {previewUrl && !unstyled && (
-              <div className="dy-flex dy-items-center dy-gap-2 dy-pt-1">
-                <a
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="dy-inline-flex dy-items-center dy-gap-1 dy-text-xs dy-font-medium dy-text-primary hover:dy-underline"
-                >
-                  <span>Open image</span>
-                  <ExternalLink className="dy-h-3 dy-w-3" />
-                </a>
+          {showDetails && (
+            <div className={cn(unstyled ? "" : "dy-flex dy-items-center dy-justify-between dy-gap-3 dy-px-3.5 dy-py-2.5 dy-border-t dy-border-border/40 dy-bg-muted/15")}>
+              <div className="dy-min-w-0">
+                <p className={cn(unstyled ? "" : "dy-text-xs dy-font-medium dy-text-foreground dy-truncate")}>
+                  {filename || "Image asset"}
+                </p>
+                {(dims || mimeType) && !unstyled && (
+                  <p className="dy-text-[11px] dy-text-muted-foreground dy-tabular-nums">{dims || mimeType}</p>
+                )}
               </div>
-            )}
-          </div>
+              {previewUrl && !unstyled && (
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  className="dy-inline-flex dy-items-center dy-gap-1.5 dy-text-xs dy-font-medium dy-text-primary hover:dy-underline dy-shrink-0"
+                >
+                  <Maximize2 className="dy-h-3 dy-w-3" />
+                  <span>View fullscreen</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {previewUrl && (
+          <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
+            <DialogContent
+              className="dy-w-screen !dy-max-w-none dy-h-[100dvh] dy-rounded-none sm:dy-w-[94vw] sm:!dy-max-w-[94vw] sm:dy-h-[90vh] sm:dy-rounded-lg dy-flex dy-flex-col dy-p-3 sm:dy-p-4 dy-gap-3"
+            >
+              <DialogHeader className="dy-flex-col sm:dy-flex-row sm:dy-items-center dy-justify-between dy-gap-1.5 sm:dy-gap-4 dy-space-y-0 dy-pr-8 dy-text-left dy-shrink-0">
+                <DialogTitle className="dy-text-sm dy-font-semibold dy-truncate">
+                  {filename || "Image preview"}
+                  {dims ? ` (${dims})` : ""}
+                </DialogTitle>
+                <div className="dy-flex dy-items-center dy-gap-3 dy-shrink-0">
+                  <a
+                    href={previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="dy-inline-flex dy-items-center dy-gap-1 dy-text-xs dy-font-medium dy-text-primary hover:dy-underline"
+                  >
+                    <span>Open in new tab</span>
+                    <ExternalLink className="dy-h-3 dy-w-3" />
+                  </a>
+                  <a
+                    href={previewUrl}
+                    download={filename || true}
+                    className="dy-inline-flex dy-items-center dy-gap-1 dy-text-xs dy-font-medium dy-text-foreground hover:dy-underline"
+                  >
+                    <Download className="dy-h-3 dy-w-3" />
+                    <span>Download</span>
+                  </a>
+                </div>
+              </DialogHeader>
+              <div className="dy-flex-1 dy-min-h-0 dy-flex dy-items-center dy-justify-center dy-bg-muted/20 dy-rounded-lg dy-overflow-hidden">
+                <img
+                  src={previewUrl}
+                  alt={displayAlt}
+                  className="dy-max-h-full dy-max-w-full dy-object-contain"
+                />
+              </div>
+            </DialogContent>
+          </Dialog>
         )}
-      </div>
+      </>
     )
   }
 
   // 5. Downloadable Document / Spreadsheet / File Card
-  const fileInfo = getFileTypeInfo(rawUrl || filename, mimeType)
+  const fileInfo = getFileTypeInfo(
+    rawUrl.startsWith("data:") ? filename : (rawUrl || filename),
+    mimeType,
+  )
   const FileIconComponent = fileInfo.Icon
   const formattedSize = typeof currentMedia === "object" && currentMedia?.filesize ? (
     typeof currentMedia.filesize === "number"
@@ -578,35 +749,182 @@ export const DyrectedMedia = React.forwardRef<HTMLDivElement, DyrectedMediaProps
     )
   }
 
+  const cleanExt = ((rawUrl || filename).split("?")[0].split(".").pop() || "").toLowerCase()
+  const isTextPreviewable =
+    fileInfo.type === "code" ||
+    cleanExt === "csv" ||
+    cleanExt === "tsv" ||
+    cleanExt === "txt" ||
+    mimeType.startsWith("text/")
+  const isBrowserPreviewable = Boolean(previewUrl) && (fileInfo.type === "pdf" || isTextPreviewable)
+
+  const handleOpenFilePreview = async () => {
+    setFilePreviewOpen(true)
+    if (isTextPreviewable && previewUrl && textPreview.content === null && !textPreview.loading) {
+      setTextPreview({ loading: true, content: null, error: false })
+      try {
+        const res = await fetch(previewUrl)
+        if (!res.ok) throw new Error("Failed to load")
+        const text = await res.text()
+        setTextPreview({ loading: false, content: text.slice(0, 100_000), error: false })
+      } catch {
+        setTextPreview({ loading: false, content: null, error: true })
+      }
+    }
+  }
+
   return (
-    <div ref={ref} className={cn("dy-inline-flex", align === "center" ? "dy-mx-auto" : align === "right" ? "dy-ml-auto" : "", className)} {...props}>
-      <a
-        href={previewUrl || "#"}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="dy-group dy-flex dy-items-center dy-gap-3.5 dy-p-3 dy-rounded-xl dy-bg-card hover:dy-bg-muted/40 dy-border dy-border-border/60 dy-shadow-xs dy-transition-all hover:dy-border-primary/40"
-      >
-        <div className={cn("dy-p-2.5 dy-rounded-lg dy-border", fileInfo.badgeClass)}>
-          <FileIconComponent className="dy-h-5 dy-w-5" />
-        </div>
-        <div className="dy-flex-1 dy-min-w-0 dy-pr-2">
-          <div className="dy-text-sm dy-font-semibold dy-text-foreground dy-truncate dy-max-w-[240px]">
-            {filename || "Download File"}
+    <>
+      <div ref={ref} className={cn("dy-inline-flex", align === "center" ? "dy-mx-auto" : align === "right" ? "dy-ml-auto" : "", className)} {...props}>
+        <div className="dy-flex dy-items-center dy-gap-3.5 dy-p-3 dy-rounded-xl dy-bg-card dy-border dy-border-border/60">
+          <div className={cn("dy-p-2.5 dy-rounded-lg dy-border", fileInfo.badgeClass)}>
+            <FileIconComponent className="dy-h-5 dy-w-5" />
           </div>
-          <div className="dy-flex dy-items-center dy-gap-2 dy-mt-0.5 dy-text-xs dy-text-muted-foreground">
-            <span className="dy-font-medium dy-uppercase">{fileInfo.label}</span>
-            {formattedSize && (
-              <>
-                <span>•</span>
-                <span>{formattedSize}</span>
-              </>
+          <div className="dy-flex-1 dy-min-w-0 dy-pr-2">
+            <div className="dy-text-sm dy-font-semibold dy-text-foreground dy-truncate dy-max-w-[240px]">
+              {filename || "Download File"}
+            </div>
+            <div className="dy-flex dy-items-center dy-gap-2 dy-mt-0.5 dy-text-xs dy-text-muted-foreground">
+              <span className="dy-font-medium dy-uppercase">{fileInfo.label}</span>
+              {formattedSize && (
+                <>
+                  <span>•</span>
+                  <span>{formattedSize}</span>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="dy-flex dy-items-center dy-gap-1.5 dy-shrink-0">
+            {isBrowserPreviewable && (
+              <button
+                type="button"
+                onClick={handleOpenFilePreview}
+                className="dy-inline-flex dy-items-center dy-gap-1.5 dy-px-2.5 dy-py-1.5 dy-rounded-lg dy-border dy-border-border/60 dy-bg-background hover:dy-bg-muted/50 dy-text-xs dy-font-medium dy-text-foreground"
+                title={`View ${filename || fileInfo.label}`}
+              >
+                <Eye className="dy-h-3.5 dy-w-3.5" />
+                <span>View</span>
+              </button>
             )}
+            <a
+              href={previewUrl || "#"}
+              target="_blank"
+              rel="noopener noreferrer"
+              download={filename || undefined}
+              className="dy-p-2 dy-rounded-lg dy-bg-muted/50 hover:dy-bg-primary/10 hover:dy-text-primary dy-text-muted-foreground dy-transition-colors"
+              title={`Download ${filename || "file"}`}
+              aria-label={`Download ${filename || "file"}`}
+            >
+              <Download className="dy-h-4 dy-w-4" />
+            </a>
           </div>
         </div>
-        <div className="dy-p-2 dy-rounded-lg dy-bg-muted/50 group-hover:dy-bg-primary/10 group-hover:dy-text-primary dy-text-muted-foreground dy-transition-colors">
-          <Download className="dy-h-4 dy-w-4" />
-        </div>
-      </a>
-    </div>
+      </div>
+
+      {isBrowserPreviewable && previewUrl && (
+        <Dialog open={filePreviewOpen} onOpenChange={setFilePreviewOpen}>
+          <DialogContent
+            className="dy-w-screen !dy-max-w-none dy-h-[100dvh] dy-rounded-none sm:dy-w-[94vw] sm:!dy-max-w-[94vw] sm:dy-h-[90vh] sm:dy-rounded-lg dy-flex dy-flex-col dy-p-3 sm:dy-p-4 dy-gap-3"
+          >
+            <DialogHeader className="dy-flex-col sm:dy-flex-row sm:dy-items-center dy-justify-between dy-gap-1.5 sm:dy-gap-4 dy-space-y-0 dy-pr-8 dy-text-left dy-shrink-0">
+              <DialogTitle className="dy-text-sm dy-font-semibold dy-truncate">
+                {filename || fileInfo.label}
+              </DialogTitle>
+              <div className="dy-flex dy-items-center dy-gap-3 dy-shrink-0">
+                <a
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="dy-inline-flex dy-items-center dy-gap-1 dy-text-xs dy-font-medium dy-text-primary hover:dy-underline"
+                >
+                  <span>Open in new tab</span>
+                  <ExternalLink className="dy-h-3 dy-w-3" />
+                </a>
+                <a
+                  href={previewUrl}
+                  download={filename || true}
+                  className="dy-inline-flex dy-items-center dy-gap-1 dy-text-xs dy-font-medium dy-text-foreground hover:dy-underline"
+                >
+                  <Download className="dy-h-3 dy-w-3" />
+                  <span>Download</span>
+                </a>
+              </div>
+            </DialogHeader>
+            {fileInfo.type === "pdf" ? (
+              <iframe
+                src={previewUrl}
+                title={filename || "PDF preview"}
+                className="dy-flex-1 dy-min-h-0 dy-w-full dy-rounded-lg dy-border dy-border-border/60 dy-bg-white"
+              />
+            ) : textPreview.loading ? (
+              <div className="dy-py-16 dy-text-center dy-text-sm dy-text-muted-foreground">
+                Loading preview...
+              </div>
+            ) : textPreview.error || textPreview.content === null ? (
+              <div className="dy-py-12 dy-text-center dy-space-y-2">
+                <p className="dy-text-sm dy-text-muted-foreground">
+                  Could not load an inline preview for this file.
+                </p>
+                <a
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="dy-inline-flex dy-items-center dy-gap-1 dy-text-xs dy-font-medium dy-text-primary hover:dy-underline"
+                >
+                  <span>Open in new tab</span>
+                  <ExternalLink className="dy-h-3 dy-w-3" />
+                </a>
+              </div>
+            ) : cleanExt === "csv" || cleanExt === "tsv" || mimeType === "text/csv" ? (() => {
+              const parsed = parseDelimitedText(textPreview.content, cleanExt === "tsv" ? "\t" : ",")
+              if (!parsed.ok) {
+                return (
+                  <div className="dy-flex-1 dy-min-h-0 dy-flex dy-flex-col dy-gap-3">
+                    <div className="dy-px-3.5 dy-py-2.5 dy-rounded-lg dy-bg-amber-500/10 dy-border dy-border-amber-500/20 dy-text-xs dy-text-amber-700 dark:dy-text-amber-400">
+                      Could not parse this file as a table. Showing the raw text instead.
+                    </div>
+                    <pre className="dy-flex-1 dy-min-h-0 dy-overflow-auto dy-p-4 dy-rounded-lg dy-bg-muted/40 dy-border dy-border-border/60 dy-text-xs dy-font-mono dy-text-foreground dy-whitespace-pre-wrap">
+                      {textPreview.content}
+                    </pre>
+                  </div>
+                )
+              }
+              const headers = parsed.rows[0] || []
+              const bodyRows = parsed.rows.slice(1)
+              return (
+                <div className="dy-flex-1 dy-min-h-0 dy-overflow-auto dy-border dy-border-border/60 dy-rounded-lg dy-bg-card">
+                  <table className="dy-w-full dy-text-sm dy-text-left">
+                    <thead className="dy-sticky dy-top-0 dy-bg-muted dy-text-xs dy-font-semibold dy-text-muted-foreground dy-border-b dy-border-border/60">
+                      <tr>
+                        {headers.map((h, i) => (
+                          <th key={i} className="dy-px-4 dy-py-2.5 dy-whitespace-nowrap">
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="dy-divide-y dy-divide-border/40">
+                      {bodyRows.map((r, rIdx) => (
+                        <tr key={rIdx} className="hover:dy-bg-muted/20">
+                          {headers.map((_, cIdx) => (
+                            <td key={cIdx} className="dy-px-4 dy-py-2 dy-text-foreground dy-whitespace-nowrap">
+                              {r[cIdx] ?? ""}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            })() : (
+              <pre className="dy-flex-1 dy-min-h-0 dy-overflow-auto dy-p-4 dy-rounded-lg dy-bg-muted/40 dy-border dy-border-border/60 dy-text-xs dy-font-mono dy-text-foreground dy-whitespace-pre-wrap">
+                {textPreview.content}
+              </pre>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
   )
 })

@@ -31,6 +31,7 @@ import {
   displayCustom,
   displayRepeat,
   displayAction,
+  generateDefaultDetailSchema,
 } from "@dyrected/core"
 
 const defaultDyrectedValue = {
@@ -60,25 +61,27 @@ describe("Admin Detail View Components", () => {
     useDyrectedMock.mockReturnValue(defaultDyrectedValue)
   })
 
-  it("renders DetailHeader with title, ID, copy action, and edit button", () => {
+  it("renders DetailHeader with title, breadcrumb, edit button, and header actions", () => {
     const doc = { id: "doc-123", title: "Wireless Headphones", status: "published" }
     const collection = {
       slug: "products",
       labels: { singular: "Product", plural: "Products" },
       admin: { useAsTitle: "title" },
       fields: [{ name: "title", type: "text" }],
+      actions: [{ name: "publish", label: "Publish now", type: "header" }],
     }
+    const onRunAction = vi.fn()
 
     render(
       <MemoryRouter>
-        <DetailHeader collection={collection} doc={doc} />
+        <DetailHeader collection={collection} doc={doc} onRunAction={onRunAction} />
       </MemoryRouter>,
     )
 
     expect(screen.getAllByText("Wireless Headphones").length).toBeGreaterThan(0)
-    expect(screen.getByText("doc-123")).toBeDefined()
     expect(screen.getByText("Edit")).toBeDefined()
     expect(screen.getByText("Products")).toBeDefined()
+    expect(screen.getAllByRole("button", { name: "Publish now" }).length).toBeGreaterThan(0)
   })
 
   it("renders DetailFieldRenderer with key-value table for object fields", () => {
@@ -448,7 +451,7 @@ describe("Admin Detail View Components", () => {
 
     expect(screen.getByText("ergonomic-chair.png")).toBeDefined()
     expect(screen.getByText("image/png")).toBeDefined()
-    expect(screen.getByText("Open image")).toBeDefined()
+    expect(screen.getByText("View fullscreen")).toBeDefined()
   })
 
   it("supports inline editable mode with toggle and update", async () => {
@@ -981,5 +984,295 @@ describe("Admin Detail View Components", () => {
 
     expect(screen.getByText(/action not found/i)).toBeDefined()
     expect(screen.getByText("doesNotExist")).toBeDefined()
+  })
+
+  it("renders money, formatted numbers, email, url, icon, dates, textarea, boolean, and emptyText consistently", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <DetailFieldRenderer
+          fieldDef={{ name: "total", type: "money", currency: "USD" }}
+          value={34800}
+          doc={{ total: 34800 }}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText("$348.00")).toBeDefined()
+
+    rerender(
+      <MemoryRouter>
+        <DetailFieldRenderer
+          fieldDef={{ name: "count", type: "number" }}
+          value={12500}
+          doc={{}}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText("12,500")).toBeDefined()
+
+    rerender(
+      <MemoryRouter>
+        <DetailFieldRenderer
+          fieldDef={{ name: "contact", type: "email" }}
+          value="kemi@example.com"
+          doc={{}}
+        />
+      </MemoryRouter>,
+    )
+    const mailLink = screen.getByRole("link", { name: "kemi@example.com" })
+    expect(mailLink.getAttribute("href")).toBe("mailto:kemi@example.com")
+
+    rerender(
+      <MemoryRouter>
+        <DetailFieldRenderer
+          fieldDef={{ name: "website", type: "url" }}
+          value="https://dyrected.dev"
+          doc={{}}
+        />
+      </MemoryRouter>,
+    )
+    const webLink = screen.getByRole("link", { name: "dyrected.dev" })
+    expect(webLink.getAttribute("href")).toBe("https://dyrected.dev")
+
+    rerender(
+      <MemoryRouter>
+        <DetailFieldRenderer
+          fieldDef={{ name: "badgeIcon", type: "icon" }}
+          value="Star"
+          doc={{}}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText("Star")).toBeDefined()
+
+    rerender(
+      <MemoryRouter>
+        <DetailFieldRenderer
+          fieldDef={{ name: "notes", type: "textarea", label: "Notes" }}
+          value={"Line one\nLine two"}
+          doc={{}}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText(/Line one/)).toBeDefined()
+
+    rerender(
+      <MemoryRouter>
+        <DetailFieldRenderer
+          fieldDef={{ name: "sku", type: "text", admin: { format: "code" } }}
+          value="ORD-1042"
+          doc={{}}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText("ORD-1042").tagName).toBe("CODE")
+
+    rerender(
+      <MemoryRouter>
+        <DetailFieldRenderer
+          fieldDef={{
+            name: "active",
+            type: "boolean",
+            admin: { format: { type: "boolean", true: { label: "Live", tone: "success" }, false: { label: "Paused", tone: "neutral" } } },
+          }}
+          value={true}
+          doc={{}}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText("Live")).toBeDefined()
+
+    rerender(
+      <MemoryRouter>
+        <DetailFieldRenderer
+          fieldDef={{ name: "subtitle", type: "text", label: "Subtitle" }}
+          value={null}
+          doc={{}}
+          options={{ emptyText: "Not set", tooltip: "Shown below the title" }}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText("Not set")).toBeDefined()
+    expect(screen.getByRole("button", { name: "Subtitle info" })).toBeDefined()
+  })
+
+  it("renders nested object sub-fields, formatted block fields, and Router Link for joins", () => {
+    const doc = {
+      id: "ord-1",
+      dimensions: { weight: 800, material: "Wheat" },
+      sections: [
+        { blockType: "pricing", amount: 5000, featured: true },
+      ],
+      items: [],
+    }
+    const collection = {
+      slug: "products",
+      fields: [
+        {
+          name: "dimensions",
+          type: "object",
+          label: "Specifications",
+          fields: [
+            { name: "weight", type: "number", label: "Weight (g)" },
+            { name: "material", type: "text", label: "Flour Type" },
+          ],
+        },
+        {
+          name: "sections",
+          type: "blocks",
+          label: "Content Blocks",
+          blocks: [
+            {
+              slug: "pricing",
+              labels: { singular: "Pricing" },
+              fields: [
+                { name: "amount", type: "money", currency: "USD", label: "Amount" },
+                { name: "featured", type: "boolean", label: "Featured" },
+              ],
+            },
+          ],
+        },
+        {
+          name: "items",
+          type: "join",
+          collection: "order-items",
+          on: "order",
+        },
+      ],
+    }
+
+    render(
+      <MemoryRouter>
+        <DetailRenderer
+          items={[
+            displayField("dimensions"),
+            displayField("sections"),
+          ]}
+          doc={doc}
+          collection={collection}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText("Weight (g)")).toBeDefined()
+    expect(screen.getByText("Flour Type")).toBeDefined()
+    expect(screen.getByText("Wheat")).toBeDefined()
+    expect(screen.getByText("$50.00")).toBeDefined()
+    expect(screen.getByText("Yes")).toBeDefined()
+  })
+
+  it("humanizes repeat table headers when no explicit label is set", () => {
+    render(
+      <MemoryRouter>
+        <DetailRepeatComponent
+          field="items"
+          items={[displayField("unitPrice"), displayField("customerName")]}
+          options={{ layout: "table" }}
+          data={[{ unitPrice: 100, customerName: "Kemi" }]}
+          renderItemContent={(item: any, row) => <span>{row[item.field]}</span>}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText("Unit Price")).toBeDefined()
+    expect(screen.getByText("Customer Name")).toBeDefined()
+  })
+
+  it("resolves field definitions nested inside row fields and renders multiSelect as chips", () => {
+    const doc = { id: "ord-1", total: 34800, tags: ["bread", "birthday"] }
+    const collection = {
+      slug: "orders",
+      fields: [
+        {
+          type: "row",
+          fields: [{ name: "total", type: "money", currency: "USD", label: "Total" }],
+        },
+        { name: "tags", type: "multiSelect", label: "Tags", options: ["bread", "birthday"] },
+      ],
+    }
+
+    render(
+      <MemoryRouter>
+        <DetailRenderer
+          items={[displayField("total"), displayField("tags")]}
+          doc={doc}
+          collection={collection}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText("$348.00")).toBeDefined()
+    expect(screen.getByText("bread")).toBeDefined()
+    expect(screen.getByText("birthday")).toBeDefined()
+  })
+
+  it("renders a global setting with generateDefaultDetailSchema without orphaned Record heading when id/timestamps are absent", () => {
+    const globalSchema = {
+      slug: "siteSettings",
+      label: "Site Settings",
+      fields: [
+        { name: "siteName", type: "text", label: "Site Name" },
+        { name: "supportEmail", type: "email", label: "Support Email" },
+        { name: "maintenanceMode", type: "boolean", label: "Maintenance Mode" },
+      ],
+    }
+    const globalDoc = {
+      siteName: "Dyrected Bakery",
+      supportEmail: "hello@bakery.test",
+      maintenanceMode: false,
+    }
+
+    const generated = generateDefaultDetailSchema(globalSchema as any)
+
+    render(
+      <MemoryRouter>
+        <DetailRenderer items={generated} doc={globalDoc} collection={globalSchema} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText("Site Settings")).toBeDefined()
+    expect(screen.getByText("Dyrected Bakery")).toBeDefined()
+    expect(screen.getByRole("link", { name: "hello@bakery.test" })).toBeDefined()
+    expect(screen.getByText("Maintenance Mode")).toBeDefined()
+    expect(screen.queryByText("Record")).toBeNull()
+  })
+
+  it("renders YouTube video, MP4 video, audio, PDF, spreadsheet, and archive media fields", () => {
+    const doc = {
+      id: "med-1",
+      youtube: { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", mimeType: "video/youtube", filename: "walkthrough.mp4" },
+      mp4: { url: "https://example.com/clip.mp4", mimeType: "video/mp4", filename: "clip.mp4" },
+      audio: { url: "https://example.com/track.mp3", mimeType: "audio/mpeg", filename: "track.mp3" },
+      pdf: { url: "https://example.com/menu.pdf", mimeType: "application/pdf", filename: "menu.pdf", filesize: 102400 },
+      sheet: { url: "https://example.com/costs.xlsx", filename: "costs.xlsx", filesize: 20480 },
+      zip: { url: "https://example.com/kit.zip", filename: "kit.zip", filesize: 512000 },
+    }
+    const collection = {
+      slug: "media-showcase",
+      fields: [
+        { name: "youtube", type: "upload", label: "YouTube" },
+        { name: "mp4", type: "upload", label: "MP4" },
+        { name: "audio", type: "upload", label: "Audio" },
+        { name: "pdf", type: "upload", label: "PDF" },
+        { name: "sheet", type: "upload", label: "Sheet" },
+        { name: "zip", type: "upload", label: "Zip" },
+      ],
+    }
+
+    const { container } = render(
+      <MemoryRouter>
+        <DetailRenderer
+          items={generateDefaultDetailSchema(collection as any)}
+          doc={doc}
+          collection={collection}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(container.querySelector("iframe")).not.toBeNull()
+    expect(container.querySelector("video")).not.toBeNull()
+    expect(container.querySelector("audio")).not.toBeNull()
+    expect(screen.getByText("menu.pdf")).toBeDefined()
+    expect(screen.getByText("costs.xlsx")).toBeDefined()
+    expect(screen.getByText("kit.zip")).toBeDefined()
   })
 })

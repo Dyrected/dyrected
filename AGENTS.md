@@ -49,3 +49,11 @@ Documentation voice:
 - Use the docs philosopy when writing JSON docs too. and all interfaces must be well document for the dev that will use it in consumer applications.
 
 Always use `/api-doc-hitl` skill when writing documentation in apps/docs
+
+Testing and visual screenshots:
+
+- Run unit tests non-interactively with `vitest run` (for example `pnpm --filter @dyrected/admin exec vitest run <path>`), and run `pnpm --filter @dyrected/admin exec tsc --noEmit`. Rebuild `@dyrected/core` (`pnpm --filter @dyrected/core build`) before testing admin changes that depend on core types or exports.
+- Never assume UI changes look right from unit tests alone—capture and inspect real screenshots at both desktop (`1280x900`) and mobile (`390x844`) widths, including any opened drawers or modals.
+- To take screenshots without adding Playwright to the repo, install `playwright-core` into a temporary/scratch directory with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` and launch the system Chrome via `chromium.launch({ channel: "chrome", headless: true })`.
+- When screenshotting admin components directly via a temporary Vite preview (rather than a running app), import `packages/admin/dist/admin.css` (built via `pnpm --filter @dyrected/admin build`), wrap the root container in `.dy-admin-ui`, and keep the preview files in the conversation scratch directory rather than committing them.
+- Always open and inspect every captured PNG with your file-reading tool before replying so clipping, overflow, missing styles, or truncated headers are caught and fixed first.
