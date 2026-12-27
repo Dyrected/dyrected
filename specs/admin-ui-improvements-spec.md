@@ -1,19 +1,19 @@
 # Admin UI: flaws and improvements
 
 **Date:** 2026-12-26
-**Status:** Items 1 to 19 are released in 2.37.0. Items 20 to 26 and 28 are merged and waiting for a release. Item 27 is proposed. See [Progress](#progress).
+**Status:** Items 1 to 19 are released in 2.37.0. Items 20 to 28 are on `main` or in the follow-up work, and waiting for a release. See [Progress](#progress).
 **Scope:** `packages/admin`, plus two items that need `packages/core`.
 
 ## Progress
 
-Last updated 26 December 2026. The item descriptions below record what was seen before the work; they do not describe the admin as it is now.
+Last updated 27 December 2026. The item descriptions below record what was seen before the work; they do not describe the admin as it is now.
 
 | Items | State | Notes |
 |---|---|---|
 | 1 to 9 | Released | Trash still has the gaps in items 20 to 22. |
 | 10 to 15 | Released | Export moved into the header's "More actions" menu. |
 | 16 | Released | Number steppers show only when a field has both `min` and `max`. |
-| 17, 18, 19 | Released | SQLite booleans were tested. PostgreSQL and MySQL adapter tests were not run. |
+| 17, 18, 19 | Released | SQLite booleans were tested. The PostgreSQL and MySQL adapter tests pass too (MongoDB skipped). |
 
 ### Also shipped in PR #88
 
@@ -26,7 +26,7 @@ Added from review while the work was under way:
 
 ## Follow-up items
 
-Built on `fix/admin-trash-import-touch`, 26 December 2026. Not committed or released.
+Merged in PR #94, 26 December 2026. Not released.
 
 | Item | What was wrong | What changed |
 | --- | --- | --- |
@@ -39,19 +39,26 @@ Built on `fix/admin-trash-import-touch`, 26 December 2026. Not committed or rele
 | 26 | Small touch targets, and the Trash table hid columns on tablets. | Buttons, checkboxes, list titles and chips are larger on touch; Trash uses cards below 1024px. |
 | 28 | Accepting an invitation only asked for a password. | `auth.inviteFields` adds fields such as name and job title; the admin's invite button also respects `auth.urls.invite`. |
 
-## Open items
+## Finished after PR #95
 
-27. **Form layout takes over the form.** Proposed: open it beside the form like **Activity**, reordering as you drag. Below 1024px it replaces the form.
+27 December 2026. Part of this is in commit `0e52fa77` on `main`; the rest is on `feat/admin-ui-finish`.
+
+| What | Change |
+| --- | --- |
+| 27 | **Form layout** opens beside the form like **Activity**, and the form reorders as you drag. Below 1024px it replaces the form. |
+| Dates | Type a date, or pick month and year from lists. Times use hour, minute and am/pm lists. |
+| Passwords | A show and hide button on the sign-in, setup and invitation screens. |
+| Compare to live, stage 2 | The two pages scroll together and changes are outlined. A site needs the new SDK release for this. |
+| Compare to live width | The **Page** view was stuck narrow in 2.37.0, because `cn()` did not merge classes with a screen-size prefix. |
+| MySQL | True and false fields read back as `1` and `0` after an update. |
+| Keyboard and touch | Named the unnamed buttons, and made tabs and sidebar rows larger on touch. |
+
+Screenshots are in [admin-ui-screenshots](admin-ui-screenshots/README.md).
 
 ## Still to check
 
-- A real phone and a screen reader. Dark mode beyond form fields.
-- The token preview mode, and the live side of **Compare to live**, on a real site.
-- A few controls on touch are 24–33px (sidebar rows, edit tabs): above the WCAG 2.2 AA minimum of 24px, below 36px.
-
-## Later
-
-- **Compare to live, stage 2:** scroll both pages together and outline what changed. Needs a release of the site packages and its own pull request.
+- A real phone and a screen reader. These have not been tried.
+- **Compare to live** on a real site. Token preview mode passed on a demo site only.
 
 ## How this was found
 

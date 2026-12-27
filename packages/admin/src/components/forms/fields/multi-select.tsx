@@ -167,10 +167,12 @@ export function MultiSelect({
                         role="button"
                         tabIndex={0}
                         className="dy-ring-offset-background dy-rounded-full dy-outline-none focus:dy-ring-2 focus:dy-ring-ring focus:dy-ring-offset-2"
+                        aria-label={`Remove ${option?.label || val}`}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            handleRemove(val)
-                          }
+                          if (e.key !== "Enter" && e.key !== " ") return
+                          e.preventDefault()
+                          e.stopPropagation()
+                          handleRemove(val)
                         }}
                         onMouseDown={(e) => {
                           e.preventDefault()
@@ -190,6 +192,13 @@ export function MultiSelect({
                 <span
                   role="button"
                   tabIndex={0}
+                  aria-label="Clear all"
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" && e.key !== " ") return
+                    e.preventDefault()
+                    e.stopPropagation()
+                    e.currentTarget.click()
+                  }}
                   className="dy-text-muted-foreground hover:dy-text-foreground dy-p-1 dy-rounded-md hover:dy-bg-muted dy-transition-colors"
                   onMouseDown={(e) => {
                     e.preventDefault()

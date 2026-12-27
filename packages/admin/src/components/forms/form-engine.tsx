@@ -930,7 +930,7 @@ function FormEngineInner({
                     type="button"
                     onClick={() => setActiveTab(tab)}
                     className={cn(
-                      "dy-relative dy-flex dy-items-center dy-gap-1.5 dy-whitespace-nowrap dy-border-b-2 dy--mb-px dy-px-0.5 dy-py-2.5 dy-text-[13px] dy-font-medium dy-transition-colors",
+                      "dy-relative dy-flex dy-items-center dy-gap-1.5 dy-whitespace-nowrap dy-border-b-2 dy--mb-px dy-px-0.5 dy-py-2.5 dy-text-[13px] dy-font-medium dy-transition-colors [@media(pointer:coarse)]:dy-min-h-11",
                       isActive
                         ? "dy-border-primary dy-text-foreground"
                         : "dy-border-transparent dy-text-muted-foreground hover:dy-text-foreground",

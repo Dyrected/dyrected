@@ -4,7 +4,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { toast } from "sonner"
 import { useDyrected } from "../../providers/dyrected-context"
 import { Button } from "../../components/ui/button"
-import { MediaName, isMissingAlt } from "../../components/media/media-name"
+import { getMediaName, MediaName, isMissingAlt } from "../../components/media/media-name"
 import { PageHeader } from "../../components/ui/page-header"
 import { HeaderMenu } from "../collections/views/view-io-actions"
 import { Input } from "../../components/ui/input"
@@ -896,6 +896,7 @@ function MediaCard({ item, baseUrl, isTrash, onDelete, onMoveToFolder, onClick, 
             <Button
               size="icon"
               variant="secondary"
+              aria-label={`Actions for ${getMediaName(item).base}`}
               className="dy-h-7 dy-w-7 dy-rounded-md dy-bg-background/80 hover:dy-bg-background dy-backdrop-blur-sm dy-shadow-sm dy-text-foreground dy-opacity-90 can-hover:dy-opacity-0 can-hover:group-hover:dy-opacity-100 focus-visible:dy-opacity-100 data-[state=open]:dy-opacity-100 dy-transition-opacity"
             >
               <MoreVertical className="dy-h-3.5 dy-w-3.5" />

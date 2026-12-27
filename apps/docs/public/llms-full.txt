@@ -19867,6 +19867,14 @@ defineProps<{ layout: any[] }>();
   admin receives line up with your schema.
 </Callout>
 
+## Comparing with the live page
+
+When a published entry has newer changes, **Compare to live** has a **Page** tab that shows the live page beside the draft. Pages that use `useLivePreview` also scroll together there, and changed values are outlined on both. There's nothing to add: annotate elements with [`useDyPath`](#click-to-edit-with-usedypath), which you do for click-to-edit anyway.
+
+A changed value is outlined on the element with its path, or the nearest one above it. A change to `sections.0.heading` marks the heading if it's annotated, and otherwise the section.
+
+Sites on an older `@dyrected/react` or `@dyrected/vue` still show both pages; each just scrolls on its own, without outlines.
+
 ## Securing the origin
 
 By default the hook accepts messages from any origin (`"*"`), which is fine for local development. In production, pass your admin's URL as `serverURL` so the frontend ignores messages from anywhere else:
@@ -36670,6 +36678,10 @@ defineDateField({ name: 'publishedAt', label: 'Published at' })
 
 Dates are often sorted and filtered on — a `publishedAt` you order posts by, for instance. If you query a date field often, mark it `promoted` so it becomes an indexed column. See [Database indexes](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/indexes).
 
+## What editors see
+
+The box shows the date with the month as a word, such as **26 Dec 2026**, so day and month can't be confused. Editors can type it (`26 Dec 2026`, `2026-12-26` and `26/12/2026` all work) or open the calendar, which has month and year menus and a **Today** button.
+
 ## Formatting how the date displays
 
 By default a date renders as a plain calendar date in the admin list. Set `admin.format` when you want a different style, or when a relative date like "3 days ago" reads better than an exact one:
@@ -36777,6 +36789,10 @@ Reach for [Date](https://docs.dyrected.com/docs/model-content/fields/date) when 
 ```ts
 defineDateTimeField({ name: 'publishAt', label: 'Publish at' })
 ```
+
+## What editors see
+
+The box reads like **26 Dec 2026, 8:05 pm**. Editors can type it or open the calendar, then pick the hour, minute, and am or pm from lists. There's no 24-hour clock to convert.
 
 ## Formatting how the instant displays
 
@@ -39008,6 +39024,10 @@ If you also need the date, use [Datetime](https://docs.dyrected.com/docs/model-c
 ```ts
 defineTimeField({ name: 'opensAt', label: 'Opens at' })
 ```
+
+## What editors see
+
+Three lists: hour, minute, and am or pm. The saved value is still 24-hour `HH:mm`, so `8:05 pm` is stored as `20:05`.
 
 ## Formatting how the time displays
 

@@ -141,6 +141,13 @@ export function SelectField({ schema, field, disabled, collection, siblingValues
               <span
                 role="button"
                 tabIndex={0}
+                aria-label="Clear selection"
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" && e.key !== " ") return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  e.currentTarget.click()
+                }}
                 className="dy-text-muted-foreground hover:dy-text-foreground dy-p-1 dy-rounded-md hover:dy-bg-muted dy-transition-colors"
                 onMouseDown={(e) => {
                   e.preventDefault()

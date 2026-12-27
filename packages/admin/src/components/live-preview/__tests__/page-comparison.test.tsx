@@ -30,11 +30,15 @@ describe("PageComparison", () => {
     const live = vi.spyOn(frame("Live now").contentWindow!, "postMessage")
     const own = vi.spyOn(frame("Your draft").contentWindow!, "postMessage")
 
+    const sentData = (spy: typeof live) => spy.mock.calls.filter(([message]) => (message as { type?: string }).type === "dyrected-live-preview")
+
     ready(frame("Live now").contentWindow!)
-    expect(own).not.toHaveBeenCalled()
+    expect(sentData(own)).toHaveLength(0)
 
     ready(frame("Your draft").contentWindow!)
     expect(own).toHaveBeenCalledWith({ type: "dyrected-live-preview", data: { title: "Draft title" } }, "*")
-    expect(live).not.toHaveBeenCalled()
+    // The live page is only ever told to scroll and what to outline.
+    expect(sentData(live)).toHaveLength(0)
+    expect(JSON.stringify(live.mock.calls)).not.toContain("Draft title")
   })
 })

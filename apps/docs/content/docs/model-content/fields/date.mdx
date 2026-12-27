@@ -11,6 +11,10 @@ defineDateField({ name: 'publishedAt', label: 'Published at' })
 
 Dates are often sorted and filtered on — a `publishedAt` you order posts by, for instance. If you query a date field often, mark it `promoted` so it becomes an indexed column. See [Database indexes](/docs/deployment-and-operations/infrastructure/database/indexes).
 
+## What editors see
+
+The box shows the date with the month as a word, such as **26 Dec 2026**, so day and month can't be confused. Editors can type it (`26 Dec 2026`, `2026-12-26` and `26/12/2026` all work) or open the calendar, which has month and year menus and a **Today** button.
+
 ## Formatting how the date displays
 
 By default a date renders as a plain calendar date in the admin list. Set `admin.format` when you want a different style, or when a relative date like "3 days ago" reads better than an exact one:

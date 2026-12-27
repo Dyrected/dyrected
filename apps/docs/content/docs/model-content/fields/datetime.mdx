@@ -11,6 +11,10 @@ Reach for [Date](/docs/model-content/fields/date) when only the calendar day mat
 defineDateTimeField({ name: 'publishAt', label: 'Publish at' })
 ```
 
+## What editors see
+
+The box reads like **26 Dec 2026, 8:05 pm**. Editors can type it or open the calendar, then pick the hour, minute, and am or pm from lists. There's no 24-hour clock to convert.
+
 ## Formatting how the instant displays
 
 By default a datetime shows both the date and the time in the admin list. Set `admin.format` to change the style, or to show a relative time like "in 2 hours" when that's more useful than an exact stamp:
