@@ -135,8 +135,9 @@ function Comparison({
       draft={frame}
       viewport={viewport}
       onViewportChange={onViewportChange}
-      // "Removed" and "Order" entries have no element of their own, so their list is marked.
-      changedPaths={cards.map((card) => card.path.replace(/\.(removed\.\d+|order)$/, ""))}
+      // "Removed" and "Order" entries have no element of their own in the draft, so their list is marked.
+      changedPaths={cards.map((card) => elementPath(card.path))}
+      livePaths={cards.flatMap((card) => (card.livePath === null ? [] : [elementPath(card.livePath ?? card.path)]))}
     />
   }
   if (cards.length === 0) return <p className="dy-m-0 dy-text-sm">Your draft matches what visitors see.</p>
@@ -152,6 +153,8 @@ function Comparison({
     </div>
   )
 }
+
+const elementPath = (path: string) => path.replace(/\.(removed\.\d+|order)$/, "")
 
 const WORD_FIELDS = new Set(["text", "textarea", "email", "url"])
 

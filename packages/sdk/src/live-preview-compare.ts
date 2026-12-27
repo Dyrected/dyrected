@@ -78,7 +78,8 @@ export function createPreviewCompare(reply: (message: PreviewCompareReply) => vo
         reply({ type: "dyrected-compare-ready" });
       } else if (command?.type === "dyrected-compare-scroll-to") {
         placed = Math.round(command.ratio * scrollable());
-        window.scrollTo(window.scrollX, placed);
+        // "instant" overrides a site's smooth scrolling, whose in-between positions would be sent back.
+        window.scrollTo({ top: placed, left: window.scrollX, behavior: "instant" });
       } else if (command?.type === "dyrected-compare-highlight") {
         paths = command.paths.filter((path) => typeof path === "string");
         mark();

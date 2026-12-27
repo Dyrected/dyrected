@@ -2,6 +2,7 @@ import * as z from "zod"
 import { evaluateJexlSync } from "@dyrected/core"
 import type { Field as FieldSchema } from "@dyrected/sdk"
 import type { PathSegment } from "./nested-editor-context"
+import { readDate, UNREADABLE_DATE } from "../../lib/date-input"
 
 /**
  * Normalises a field's `options` array to the canonical `{ label, value }` shape.
@@ -95,6 +96,9 @@ export function buildSchemaShape(fields: FieldSchema[], isEdit: boolean = false)
       }
     } else if (fieldType === "text" || fieldType === "textarea" || fieldType === "select" || fieldType === "radio" || fieldType === "richText" || fieldType === "date" || fieldType === "datetime" || fieldType === "time" || fieldType === "icon" || fieldType === "password") {
       validator = z.string()
+      if (fieldType === "date" || fieldType === "datetime") {
+        validator = validator.refine((val: string) => val === "" || readDate(val) !== undefined, { message: UNREADABLE_DATE })
+      }
       if (isPassword) {
         if (!isEdit) {
           validator = validator.min(8, "Password must be at least 8 characters")

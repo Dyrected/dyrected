@@ -42,21 +42,24 @@ export function DatePicker({
   const [draftText, setDraftText] = React.useState<string | null>(null)
 
   const date = React.useMemo(() => readDate(value), [value])
-  const textValue = draftText ?? (date ? showDate(date, withTime) : "")
-  const [invalid, setInvalid] = React.useState(false)
+  // Text that couldn't be read is passed on as the value, so the form refuses to save it.
+  const unreadable = !date && typeof value === "string" ? value : ""
+  const textValue = draftText ?? (date ? showDate(date, withTime) : unreadable)
+  const invalid = draftText === null && unreadable !== ""
+  const [month, setMonth] = React.useState<Date>()
 
   const change = (next: Date | undefined) => {
     setDraftText(null)
-    setInvalid(false)
+    setMonth(next)
     onChange(next?.toISOString())
   }
 
   const commitText = (raw: string) => {
     if (!raw.trim()) return change(undefined)
     const parsed = parseDateInput(raw, withTime)
-    // What was typed stays in the box, so it can be corrected.
-    if (!parsed) return setInvalid(true)
-    change(parsed)
+    if (parsed) return change(parsed)
+    setDraftText(null)
+    onChange(raw)
   }
 
   const handleDateSelect = (day: Date | undefined) => {
@@ -81,7 +84,13 @@ export function DatePicker({
   return (
     <div className="dy-flex dy-flex-col dy-gap-2 sm:dy-max-w-xs">
       {label && <span className="dy-text-sm dy-font-medium dy-leading-none">{label}</span>}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (!next) setMonth(undefined)
+        }}
+      >
         <PopoverAnchor asChild>
           <div className="dy-relative dy-flex dy-items-center">
             <Input
@@ -91,10 +100,7 @@ export function DatePicker({
               value={textValue}
               aria-invalid={invalid || undefined}
               placeholder={withTime ? "26 Dec 2026, 8:00 pm" : "26 Dec 2026"}
-              onChange={(e) => {
-                setDraftText(e.target.value)
-                setInvalid(false)
-              }}
+              onChange={(e) => setDraftText(e.target.value)}
               onBlur={() => {
                 if (draftText !== null) commitText(draftText)
               }}
@@ -132,7 +138,8 @@ export function DatePicker({
           <Calendar
             mode="single"
             selected={date}
-            defaultMonth={date}
+            month={month ?? date ?? new Date()}
+            onMonthChange={setMonth}
             onSelect={handleDateSelect}
             initialFocus
             captionLayout="dropdown-buttons"
