@@ -241,6 +241,9 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
         <h1 className="dy-text-2xl dy-font-semibold dy-tracking-tight dy-text-foreground">
           Set up your site
         </h1>
+        <p className="dy-text-sm dy-leading-6 dy-text-muted-foreground">
+          Your content model (schema) is simply the list of editable things on your website — like pages, blog posts, headlines, and images.
+        </p>
         <Choice
           label="How are you building this site?"
           value={audience}
