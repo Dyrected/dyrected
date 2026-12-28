@@ -146,47 +146,124 @@ export async function resolveComponentsEntry(args: {
   return null;
 }
 
-export async function buildComponents(entry: string, roots?: ProjectRoots): Promise<ComponentsBuild> {
-  if (!(await fs.pathExists(entry))) {
+/** Module paths of the admin components declared by plugins in a schema (`pluginState.plugins[*].adminEntry`), in plugin order. */
+export function pluginAdminEntries(schema: unknown): string[] {
+  const plugins = (schema as { pluginState?: { plugins?: Array<{ adminEntry?: string }> } } | undefined)?.pluginState?.plugins;
+  const entries = (plugins ?? [])
+    .map((plugin) => plugin.adminEntry)
+    .filter((entry): entry is string => typeof entry === "string" && entry.length > 0);
+  return [...new Set(entries)];
+}
+
+/**
+ * Generates an ESM entry that merges plugin registries in plugin order, with the app's own registry last so the
+ * app always wins on key collisions.
+ */
+function mergedEntrySource(pluginEntries: readonly string[], appEntry: string | null, wrapAppVue: boolean): string {
+  const imports = pluginEntries.map((specifier, index) => `import * as P${index} from ${JSON.stringify(specifier)};`);
+  const pluginList = pluginEntries.map((_specifier, index) => `P${index}`);
+
+  if (appEntry) {
+    imports.push(`import * as AppEntry from ${JSON.stringify(appEntry)};`);
+    if (wrapAppVue) imports.push(`import { wrapComponents } from "@dyrected/vue/bridge";`);
+  }
+
+  const registries = JSON.stringify([
+    "fields",
+    "dashboard",
+    "collectionList",
+    "collectionView",
+    "forms",
+    "viewLayouts",
+    "pages",
+    "customComponents",
+  ]);
+
+  const appArg = appEntry
+    ? wrapAppVue
+      ? `, wrapComponents(pick(AppEntry), null)`
+      : `, AppEntry`
+    : "";
+
+  return `${imports.join("\n")}
+const REGISTRIES = ${registries};
+function pick(mod) {
+  if (!mod || typeof mod !== "object") return mod;
+  if (mod.default && typeof mod.default === "object") return mod.default;
+  if (mod.components && typeof mod.components === "object") return mod.components;
+  return mod;
+}
+function merge(list) {
+  const out = {};
+  for (const mod of list) {
+    const reg = pick(mod);
+    if (!reg || typeof reg !== "object") continue;
+    for (const name of REGISTRIES) {
+      const entries = reg[name];
+      if (!entries || typeof entries !== "object") continue;
+      out[name] = Object.assign(out[name] || {}, entries);
+    }
+  }
+  return out;
+}
+export default merge([${pluginList.join(", ")}${appArg}]);
+`;
+}
+
+export interface BuildComponentsOptions {
+  /** Plugin `./admin` module specifiers from `pluginState.plugins[*].adminEntry`, merged before `entry`. */
+  pluginEntries?: readonly string[];
+}
+
+export async function buildComponents(
+  entry: string | null,
+  roots?: ProjectRoots,
+  options?: BuildComponentsOptions,
+): Promise<ComponentsBuild> {
+  const pluginEntries = [...new Set((options?.pluginEntries ?? []).filter(Boolean))];
+  if (!entry && pluginEntries.length === 0) {
+    throw new Error("No components entry or plugin admin entries were provided.");
+  }
+  if (entry && !(await fs.pathExists(entry))) {
     throw new Error(`Components entry not found: ${path.relative(process.cwd(), entry)}`);
   }
 
-  const entryDir = path.dirname(entry);
+  const entryDir = entry ? path.dirname(entry) : roots?.rootDir ?? process.cwd();
   const projectRoots = roots ?? { rootDir: entryDir, srcDir: entryDir };
   const nuxtOnly = new Set<string>();
 
-  const run = async (options: { vue: boolean }) => {
-    const common = {
-      bundle: true,
-      write: false,
-      format: "esm" as const,
-      platform: "browser" as const,
-      target: "es2020",
-      jsx: "automatic" as const,
-      minify: true,
-      sourcemap: "external" as const,
-      metafile: true,
-      outfile: "components.js",
-      logLevel: "silent" as const,
-      define: {
-        "process.env.NODE_ENV": '"production"',
-        // Vue's feature flags: keep the options API, drop devtools and hydration diagnostics.
-        __VUE_OPTIONS_API__: "true",
-        __VUE_PROD_DEVTOOLS__: "false",
-        __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: "false",
-      },
-      plugins: [sharedPlugin, nuxtOnlyPlugin(nuxtOnly), projectAliasPlugin(projectRoots), vueSfcPlugin, vueAutoImportPlugin(entryDir)],
-      inject: [VUE_AUTO_IMPORT_ID],
-    };
+  const common = {
+    bundle: true,
+    write: false,
+    format: "esm" as const,
+    platform: "browser" as const,
+    target: "es2020",
+    jsx: "automatic" as const,
+    minify: true,
+    sourcemap: "external" as const,
+    metafile: true,
+    outfile: "components.js",
+    logLevel: "silent" as const,
+    define: {
+      "process.env.NODE_ENV": '"production"',
+      // Vue's feature flags: keep the options API, drop devtools and hydration diagnostics.
+      __VUE_OPTIONS_API__: "true",
+      __VUE_PROD_DEVTOOLS__: "false",
+      __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: "false",
+    },
+    plugins: [sharedPlugin, nuxtOnlyPlugin(nuxtOnly), projectAliasPlugin(projectRoots), vueSfcPlugin, vueAutoImportPlugin(entryDir)],
+    inject: [VUE_AUTO_IMPORT_ID],
+  };
 
-    if (!options.vue) return build({ ...common, entryPoints: [entry], inject: [] });
+  const runEntry = async (entryPath: string, opts: { vue: boolean }) => {
+    if (!opts.vue) return build({ ...common, entryPoints: [entryPath], inject: [] });
 
     // A Vue registry holds Vue components, which the React admin cannot render directly. The bridge turns each one
     // into a React component that mounts it as an island; only its entry point is bundled, not the Nuxt-facing parts.
     return build({
       ...common,
       stdin: {
-        contents: `import registry from ${JSON.stringify(entry)};
+        contents: `import registry from ${JSON.stringify(entryPath)};
           import { wrapComponents } from "@dyrected/vue/bridge";
           export default wrapComponents(registry, null);`,
         resolveDir: entryDir,
@@ -196,6 +273,24 @@ export async function buildComponents(entry: string, roots?: ProjectRoots): Prom
     });
   };
 
+  const runMerged = async (opts: { wrapAppVue: boolean }) =>
+    build({
+      ...common,
+      inject: opts.wrapAppVue ? [VUE_AUTO_IMPORT_ID] : [],
+      stdin: {
+        contents: mergedEntrySource(pluginEntries, entry, opts.wrapAppVue),
+        resolveDir: projectRoots.rootDir,
+        sourcefile: "dyrected-merged-components.js",
+        loader: "js",
+      },
+    });
+
+  const label = entry
+    ? pluginEntries.length > 0
+      ? `${path.relative(process.cwd(), entry)} and plugin admin entries (${pluginEntries.join(", ")})`
+      : path.relative(process.cwd(), entry)
+    : `plugin admin entries (${pluginEntries.join(", ")})`;
+
   const fail = (error: any): never => {
     const lines = (error?.errors as Array<{ text: string; location?: { file: string; line: number } }> | undefined)
       ?.map((e) => `  ${e.location ? `${path.relative(process.cwd(), e.location.file)}:${e.location.line} ` : ""}${e.text}`)
@@ -203,41 +298,70 @@ export async function buildComponents(entry: string, roots?: ProjectRoots): Prom
     const hint = /@dyrected\/vue\/bridge/.test(lines ?? "")
       ? "\n  Update @dyrected/vue to a version that includes the ./bridge entry point."
       : "";
-    throw new Error(`Could not bundle components from ${path.relative(process.cwd(), entry)}:\n${lines ?? error?.message ?? error}${hint}`);
+    throw new Error(`Could not bundle components from ${label}:\n${lines ?? error?.message ?? error}${hint}`);
   };
 
-  type BuildOutput = Awaited<ReturnType<typeof run>>;
+  type BuildOutput = Awaited<ReturnType<typeof runEntry>>;
   const usesVue = (output: BuildOutput) =>
     Object.keys(output.metafile!.inputs).some(
       (input) =>
         /\.vue$/.test(input) || /(^|[\\/])node_modules[\\/](\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?@dyrected[\\/]vue[\\/]/.test(input),
     );
 
-  // The first pass decides the framework: any Vue component, or the Vue package, in the graph makes this a Vue registry.
   let output: BuildOutput;
   let framework: "react" | "vue" = "react";
-  let wrapped = false;
-  try {
-    output = await run({ vue: false });
-    if (usesVue(output)) framework = "vue";
-  } catch (firstError) {
-    // A Vue registry can fail the plain pass only because the Vue wrapper was not applied; confirm by trying as Vue.
-    try {
-      output = await run({ vue: true });
-      framework = "vue";
-      wrapped = true;
-    } catch {
-      return fail(firstError);
-    }
-  }
 
-  if (framework === "vue" && !wrapped) {
+  if (pluginEntries.length === 0) {
+    // App entry only: the first pass decides the framework.
+    let wrapped = false;
     try {
-      output = await run({ vue: true });
+      output = await runEntry(entry!, { vue: false });
+      if (usesVue(output)) framework = "vue";
+    } catch (firstError) {
+      // A Vue registry can fail the plain pass only because the Vue wrapper was not applied; confirm by trying as Vue.
+      try {
+        output = await runEntry(entry!, { vue: true });
+        framework = "vue";
+        wrapped = true;
+      } catch {
+        return fail(firstError);
+      }
+    }
+
+    if (framework === "vue" && !wrapped) {
+      try {
+        output = await runEntry(entry!, { vue: true });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  } else if (entry) {
+    // Detect whether the app's own entry uses Vue so React plugin registries are never double-wrapped.
+    try {
+      const probe = await runEntry(entry, { vue: false });
+      if (usesVue(probe)) framework = "vue";
+    } catch {
+      try {
+        await runEntry(entry, { vue: true });
+        framework = "vue";
+      } catch (firstError) {
+        return fail(firstError);
+      }
+    }
+    try {
+      output = await runMerged({ wrapAppVue: framework === "vue" });
+    } catch (error) {
+      return fail(error);
+    }
+  } else {
+    // Plugin entries only: published plugins already wrap Vue components with `@dyrected/vue/bridge`.
+    try {
+      output = await runMerged({ wrapAppVue: false });
     } catch (error) {
       return fail(error);
     }
   }
+
   return finish(output, framework);
 
   function finish(output: BuildOutput, framework: "react" | "vue"): ComponentsBuild {
