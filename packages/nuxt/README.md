@@ -1,43 +1,66 @@
 # @dyrected/nuxt
 
-This is the Nuxt module for the Dyrected ecosystem.
+`@dyrected/nuxt` is the Nuxt 3 and Nuxt 4 module for Dyrected CMS. It registers the Dyrected API route (when self-hosting), configures `@nuxt/image` for `<DyrectedImage>`, auto-imports components and composables, injects the admin stylesheet, and deduplicates React so the embedded admin dashboard runs cleanly inside Vite and Nitro.
 
-## Composables
+## Install
 
-### `useDyrectedCollection`
+```bash
+pnpm add @dyrected/nuxt
+```
 
-Fetch a collection of documents with auto-seeding support.
+`nuxt` (^3.0.0 || ^4.0.0) and `vue` (^3.0.0) are peer dependencies.
+
+## Configure `nuxt.config.ts`
+
+Add `@dyrected/nuxt` to `modules`. On Dyrected Cloud, set `apiBase` to your Cloud project URL (or provide `NUXT_PUBLIC_DYRECTED_URL` and `NUXT_PUBLIC_DYRECTED_API_KEY`). For self-hosting inside Nuxt, leave `apiBase` as `"/dyrected"` and keep your `dyrected.config.ts` at the project root:
+
+```ts
+export default defineNuxtConfig({
+  modules: ["@dyrected/nuxt"],
+  dyrected: {
+    apiBase: "/dyrected",
+    apiKey: process.env.NUXT_PUBLIC_DYRECTED_API_KEY,
+  },
+});
+```
+
+When `apiBase` starts with `/`, the module mounts a Nitro handler at `${apiBase}/**` and auto-detects `dyrected.config.ts` (or `.js` / `.mjs`). Set `configPath` if your config lives elsewhere, `runTasks: true` to run scheduled `tasks` on a long-lived Node server, or `silent: true` to hide the startup URLs in dev mode.
+
+## Auto-imported composables
+
+- `useDyrected()` / `useDyrectedClient()`
+- `useDyrectedCollection(slug, options)`
+- `useDyrectedDoc(slug, id, options)`
+- `useDyrectedGlobal(slug, options)`
+- `useDyrectedAuth()`
+- `useLivePreview`, `useDyPath`, `useDyPathHelper`, `provideDyPath`, `getPreviewToken`
+
+Example fetching a collection with SSR support:
 
 ```vue
-<script setup>
-const { data: posts } = await useDyrectedCollection('posts', {
-  initialData: [
-    { title: 'Welcome to Dyrected', content: '...' }
-  ]
-})
+<script setup lang="ts">
+const { data: posts } = await useDyrectedCollection("posts", {
+  initialData: [{ title: "Welcome to Dyrected" }],
+});
 </script>
 ```
 
-### `useDyrectedDoc`
+## Auto-registered components
 
-Fetch a single document.
+- `<DyrectedAdmin>` for mounting the admin dashboard (typically in a client-only page)
+- `<DyrectedImage>` backed by `@nuxt/image` (`<NuxtImg>`)
+- `<DyrectedMedia>` for upload and external media fields
+- `<DyrectedBlocks>` for rendering `blocks` arrays with live preview path scoping
+- `<DyrectedRichText>`, `<DyrectedIcon>`, and `<DyrectedLink>`
 
-```vue
-<script setup>
-const { data: post } = await useDyrectedDoc('posts', 'my-post-slug', {
-  initialData: { title: 'Default Post', content: '...' }
-})
-</script>
-```
+Custom admin components placed under `components/dyrected/<registry>/<key>.vue` are discovered and registered automatically, and admin components exported by plugins listed in your config are registered as well.
 
-### `useDyrectedGlobal`
+## Links
 
-Fetch global settings.
+- Documentation: https://docs.dyrected.com/docs/guides/nuxt/overview
+- Source: https://github.com/Dyrected/dyrected
+- Issues: https://github.com/Dyrected/dyrected/issues
 
-```vue
-<script setup>
-const { data: settings } = await useDyrectedGlobal('site-settings', {
-  initialData: { siteName: 'My Awesome Site' }
-})
-</script>
-```
+## License
+
+BUSL-1.1

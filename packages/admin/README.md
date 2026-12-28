@@ -1,73 +1,74 @@
-# React + TypeScript + Vite
+# @dyrected/admin
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+`@dyrected/admin` is the React admin dashboard for Dyrected CMS. Use it to embed the full editor UI inside a React app, mount it imperatively inside a non-React framework, or build custom fields, forms, view layouts, and admin pages with the same hooks and UI primitives the dashboard uses.
 
-Currently, two official plugins are available:
+## Install
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Install `@dyrected/admin` alongside its peer dependencies:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+pnpm add @dyrected/admin @tanstack/react-query react react-dom react-router-dom
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Embed the admin UI
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Import the stylesheet once at your app root, then render `<AdminUI />` pointed at your Dyrected API base URL. `<AdminUI />` uses a `HashRouter` internally so it does not conflict with your host app's router:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```tsx
+import "@dyrected/admin/styles";
+import { AdminUI } from "@dyrected/admin";
+
+export function AdminPage() {
+  return (
+    <div style={{ height: "100vh" }}>
+      <AdminUI
+        baseUrl="https://your-project.dyrected.cloud"
+        apiKey="your-api-key"
+        isEmbedded
+      />
+    </div>
+  );
+}
 ```
+
+Pass `onNavigate` if you want to mirror internal admin route changes to your host router. For standalone or iframe setups that should own their own memory history, use `<AdminStandalone />` instead.
+
+If you are mounting the admin inside a non-React app (for example Vue, Svelte, or vanilla JS), call `renderAdminUI` with a DOM container and keep the returned cleanup function:
+
+```ts
+import "@dyrected/admin/styles";
+import { renderAdminUI } from "@dyrected/admin";
+
+const unmount = renderAdminUI(document.getElementById("admin")!, {
+  baseUrl: "/dyrected",
+});
+```
+
+## Custom components and plugin UI
+
+When building custom fields, forms, view layouts, or admin pages, import from `@dyrected/admin/public` rather than the root entrypoint. That subpath exposes:
+
+- Component registration helpers: `defineAdminComponents` and `mergeAdminComponents`
+- Hooks: `useAdminClient`, `useAdminNavigate`, `useAdminNotify`, `useAccess`, `useAdminTheme`, `useDyrectedForm`, `useField`, `useDocumentForm`, `useCollectionView`, `useViewActions`, `useMediaLibrary`, `useMediaUpload`, `useTrash`, `usePageMeta`, and `usePageRoute`
+- Form helpers: `DyrectedField`, `DyrectedFields`, `DyrectedDefaultForm`
+- Config helpers re-exported from `@dyrected/core`: `definePage`, `defineCustomView`
+- Dashboard UI primitives: `Button`, `Input`, `Textarea`, `Label`, `Switch`, `Badge`, `Card`, `Tabs`, `Select`, `RadioGroup`, `RichTextEditor`, and `InfoHint`
+
+## Subpath exports
+
+| Subpath | Purpose |
+| --- | --- |
+| `@dyrected/admin` | `<AdminUI />`, `<AdminStandalone />`, `renderAdminUI`, controllers, and core hooks |
+| `@dyrected/admin/public` | Stable surface for custom admin components and plugins |
+| `@dyrected/admin/styles` | Compiled Tailwind CSS scoped under `.dy-admin-ui` |
+
+## Links
+
+- Documentation: https://docs.dyrected.com/docs/editor-experience/embedding-the-admin
+- Custom admin components: https://docs.dyrected.com/docs/editor-experience/custom-components/admin-components
+- Source: https://github.com/Dyrected/dyrected
+- Issues: https://github.com/Dyrected/dyrected/issues
+
+## License
+
+BUSL-1.1
