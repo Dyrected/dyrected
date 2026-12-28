@@ -1,9 +1,9 @@
 ---
 title: Setting Up Your Cloud Project
-description: Create a Dyrected Cloud project, collect the right credentials, and choose the right editor entry point before you connect an AI-built site.
+description: Create a Dyrected Cloud project, collect the browser-safe credentials and secret key, and choose the right editor entry point before you connect an AI-built site.
 ---
 
-Use this page when you want Dyrected Cloud to handle the backend for a site you already built with a coding agent or AI app builder. By the end, you should have one Dyrected Cloud project, the three values your integration needs, and a clear decision about whether editors will use the hosted admin or your own `/admin` route.
+Use this page when you want Dyrected Cloud to handle the backend for a site you already built with a coding agent or AI app builder. By the end, you will have one Dyrected Cloud project, the three browser-safe values your app reads, a secret key stored for deploying your content model, and a clear decision about whether editors will use the hosted admin or your own `/admin` route.
 
 Dyrected Cloud answers one setup question: where the CMS backend runs. It does not replace your existing frontend, and it does not force you to move the admin to a different domain unless you want to.
 
@@ -50,9 +50,24 @@ Create and manage the project in `app.dyrected.com`. That hosted dashboard is th
 
 The **Copy .env** button on the API keys page gives you these values as `.env` lines. In an AI app builder, the setup prompt asks for them at the right stage. If you are connecting things manually, keep them nearby before you continue.
 
-You can also find all three in your project under **Settings**, then **API Keys**, each with its own copy button.
+You can also find all three in your project under **Build**, then **API Keys**, each with its own copy button.
 
 ![The API Keys page, showing the Project ID, API Base URL and Publishable key fields with their values blurred](/previews/cloud-api-keys.png)
+
+## Create a secret key to deploy your content model
+
+The publishable key lets your app read and write content according to your access rules, so it is safe to put in browser code. It cannot deploy your content model (`dyrected.config.ts`) to Cloud. Running `npx dyrected deploy` (or `sync:schema`) needs a **secret key** instead.
+
+1. In your project dashboard, go to **Build → API Keys**.
+2. Select **Create secret key** and name it after the place that will use it, such as "Lovable" or "GitHub Actions".
+3. Copy the key right away. It is only shown once.
+4. Add it as `DYRECTED_SECRET_KEY` in your AI builder's or hosting provider's server-only secrets panel (or your local `.env` file, kept out of git).
+
+A secret key can deploy, roll back, and manage your project's secrets, so never paste it into an AI chat (where it could stay in conversation logs) and never give it a `NEXT_PUBLIC_`, `NUXT_PUBLIC_`, or `VITE_` prefix (which sends it to every visitor's browser). For rotation, leak recovery, and build settings, see [API keys](/docs/deployment-and-operations/cloud/api-keys).
+
+<Callout type="info">
+**If your AI app builder cannot run CLI commands:** Some browser-based builders cannot run `npx dyrected deploy` directly. Export or push your project to GitHub, then run `npx dyrected deploy` from your machine or in CI with `DYRECTED_URL`, `DYRECTED_PROJECT_ID`, and `DYRECTED_SECRET_KEY` set. See [Deployments and rollback](/docs/deployment-and-operations/cloud/deployments#deploy-from-ci).
+</Callout>
 
 ## What gets written to environment variables
 
@@ -107,8 +122,8 @@ For AI-built websites, the recommended order is:
 2. Copy the Dyrected setup prompt.
 3. Paste it into the same AI builder that owns the website code.
 4. Review the editable-content checklist it sends back.
-5. Give it the `Project ID`, `Publishable key`, and `API Base URL` when it asks.
-6. Test one real content change before inviting editors.
+5. Give it the `Project ID`, `Publishable key`, and `API Base URL` when it asks, and save a secret key as `DYRECTED_SECRET_KEY` in your builder's or host's server-only secrets panel.
+6. Run `npx dyrected deploy` (in the builder if it supports CLI commands, or locally/in CI via GitHub) and test one real content change before inviting editors.
 
 That flow is explained in [Using the Dyrected prompt](/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).
 
@@ -119,6 +134,7 @@ You are ready to move on when:
 - the project exists in Dyrected Cloud
 - you know whether the admin will be hosted or embedded
 - you have the `Project ID`, `Publishable key`, and `API Base URL`
+- you have created a secret key for `DYRECTED_SECRET_KEY` (stored outside browser code and chat) or know where you will run `npx dyrected deploy`
 - the website project is open in the tool that will make the integration changes
 
 If those four things are true, continue to [Using the Dyrected prompt](/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).

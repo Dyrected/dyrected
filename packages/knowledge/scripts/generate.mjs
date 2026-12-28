@@ -1390,12 +1390,30 @@ outputFile(
 );
 
 const installRequirementsToken = "{{DYRECTED_INSTALL_REQUIREMENTS}}";
-const cloudInstallRequirements = `If credentials are not already configured, ask me for the following in one
-message:
+const cloudInstallRequirements = `If credentials are not already configured, ask me for the three browser-safe
+values in one message:
 
-- Project ID
-- Project API key
-- Base URL
+- Project ID (\`DYRECTED_PROJECT_ID\`)
+- Publishable key (\`DYRECTED_API_KEY\`, starts with \`dy_pk_\` or legacy \`sk_live_\`)
+- API Base URL (\`DYRECTED_URL\`)
+
+Deploying the content model with \`npx dyrected deploy\` (or \`sync:schema\`) also
+requires a **secret key** (\`DYRECTED_SECRET_KEY\`, starts with \`dy_sk_\`). A secret
+key can deploy, roll back, and manage project secrets, so keeping it out of chat
+prevents it from leaking into conversation logs. Do not ask me to paste a secret
+key into chat, never print it, and never give it a \`NEXT_PUBLIC_\`,
+\`NUXT_PUBLIC_\`, or \`VITE_\` prefix. Instead, tell me to:
+
+1. Open the project in the Dyrected Cloud dashboard, go to **Build → API Keys**,
+   select **Create secret key**, and copy it right away (it is only shown once).
+2. Store it as \`DYRECTED_SECRET_KEY\` in this builder's or hosting provider's
+   server-only secrets / environment variables panel (or local \`.env\`, kept out
+   of git).
+3. If this tool cannot run CLI commands or deploy directly, push or export the
+   project to GitHub and walk me through running \`npx dyrected deploy\` locally
+   or in CI with \`DYRECTED_URL\`, \`DYRECTED_PROJECT_ID\`, and
+   \`DYRECTED_SECRET_KEY\` set. See
+   https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments
 
 Wait for my reply before using credentials.`;
 

@@ -13,6 +13,8 @@ Before deploying:
 
 Then `npx dyrected deploy`, check the output says it deployed, and verify one edit on the real site.
 
+Deploying requires a **secret key** (`DYRECTED_SECRET_KEY`, created once under **Build → API Keys → Create secret key** in the dashboard). Never ask the person to paste it into chat, never give it a `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_` prefix, and keep it in a server-only secrets panel or local `.env`. If the tool cannot run CLI commands (for example, some browser-based AI app builders), tell the person to export or push to GitHub and run `npx dyrected deploy` locally or in CI with `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY`.
+
 If `package.json` has `"build": "dyrected deploy --cmd \"…\""`, any build with a secret key in the environment deploys. That includes a build on your machine with the key in `.env`.
 
 For CI, set `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` as secrets and run `npx dyrected deploy` after tests. Run `npx dyrected generate:types` after model changes, because deploy doesn't.

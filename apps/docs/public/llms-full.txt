@@ -1397,6 +1397,17 @@ Collection aggregations respect your collection's `access.read` rule:
 2. **Row-level constraint injection**: If `access.read` returns a filter object (such as `{ tenantId: { equals: user.tenantId } }`), Dyrected automatically injects that constraint into every aggregate operation's `where` clause using an `AND` intersection.
 3. **No document leakage**: Aggregations do not trigger `beforeRead` or `afterRead` document hooks because no individual document contents are retrieved or exposed.
 
+### Which fields you can aggregate
+
+Aggregations can return values, not only totals, so each field you name (including `groupBy`) has to be one the current user could read and filter on:
+
+- It is declared in the collection, or is `id`, `createdAt`, `updatedAt` or `createdBy`.
+- It is not a password or other sign-in field, and its type is not `richText`, `json`, `file`, `image` or `join`.
+- It does not set `admin.filterable: false`.
+- Its field-level `access.read` rule allows the current user.
+
+Anything else returns `400` with `INVALID_AGGREGATE` and the name of the field.
+
 ---
 
 ## KPI cards in the admin
@@ -4912,7 +4923,7 @@ If your project's key starts with `sk_live_`, it is a publishable key, whatever 
 
 ## Create a secret key
 
-1. Open your project in the dashboard and go to **Settings → API Keys**.
+1. Open your project in the dashboard and go to **Build → API Keys**.
 2. Select **Create secret key** and name it after the place that will use it, such as "GitHub Actions".
 3. Copy the key right away. You cannot see it again.
 4. Store it as `DYRECTED_SECRET_KEY`.
@@ -4933,7 +4944,7 @@ Owners, admins and project developers can manage secret keys. Only owners and ad
 
 Rotating gives you a new key and lets the old one keep working for a while, so your site stays up while you switch.
 
-1. In **Settings → API Keys**, select **Rotate** next to the key.
+1. In **Build → API Keys**, select **Rotate** next to the key.
 2. Choose how long the old key keeps working: 1 hour, 24 hours or 7 days.
 3. Copy the new key into the places that use the old one, and redeploy your app if it is the publishable key.
 4. Check **Last used** on the old key. When it stops changing, select **Revoke**, or let the key expire.
@@ -26001,7 +26012,7 @@ Builders that cannot install a skill need the longer prompt instead. Choose **I 
 
 Canonical URL: https://docs.dyrected.com/docs/guides/ai-and-coding-agents/setting-up-your-cloud-site
 
-Use this page when you want Dyrected Cloud to handle the backend for a site you already built with a coding agent or AI app builder. By the end, you should have one Dyrected Cloud project, the three values your integration needs, and a clear decision about whether editors will use the hosted admin or your own `/admin` route.
+Use this page when you want Dyrected Cloud to handle the backend for a site you already built with a coding agent or AI app builder. By the end, you will have one Dyrected Cloud project, the three browser-safe values your app reads, a secret key stored for deploying your content model, and a clear decision about whether editors will use the hosted admin or your own `/admin` route.
 
 Dyrected Cloud answers one setup question: where the CMS backend runs. It does not replace your existing frontend, and it does not force you to move the admin to a different domain unless you want to.
 
@@ -26048,9 +26059,24 @@ Create and manage the project in `app.dyrected.com`. That hosted dashboard is th
 
 The **Copy .env** button on the API keys page gives you these values as `.env` lines. In an AI app builder, the setup prompt asks for them at the right stage. If you are connecting things manually, keep them nearby before you continue.
 
-You can also find all three in your project under **Settings**, then **API Keys**, each with its own copy button.
+You can also find all three in your project under **Build**, then **API Keys**, each with its own copy button.
 
 ![The API Keys page, showing the Project ID, API Base URL and Publishable key fields with their values blurred](/previews/cloud-api-keys.png)
+
+## Create a secret key to deploy your content model
+
+The publishable key lets your app read and write content according to your access rules, so it is safe to put in browser code. It cannot deploy your content model (`dyrected.config.ts`) to Cloud. Running `npx dyrected deploy` (or `sync:schema`) needs a **secret key** instead.
+
+1. In your project dashboard, go to **Build → API Keys**.
+2. Select **Create secret key** and name it after the place that will use it, such as "Lovable" or "GitHub Actions".
+3. Copy the key right away. It is only shown once.
+4. Add it as `DYRECTED_SECRET_KEY` in your AI builder's or hosting provider's server-only secrets panel (or your local `.env` file, kept out of git).
+
+A secret key can deploy, roll back, and manage your project's secrets, so never paste it into an AI chat (where it could stay in conversation logs) and never give it a `NEXT_PUBLIC_`, `NUXT_PUBLIC_`, or `VITE_` prefix (which sends it to every visitor's browser). For rotation, leak recovery, and build settings, see [API keys](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys).
+
+<Callout type="info">
+**If your AI app builder cannot run CLI commands:** Some browser-based builders cannot run `npx dyrected deploy` directly. Export or push your project to GitHub, then run `npx dyrected deploy` from your machine or in CI with `DYRECTED_URL`, `DYRECTED_PROJECT_ID`, and `DYRECTED_SECRET_KEY` set. See [Deployments and rollback](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments#deploy-from-ci).
+</Callout>
 
 ## What gets written to environment variables
 
@@ -26105,8 +26131,8 @@ For AI-built websites, the recommended order is:
 2. Copy the Dyrected setup prompt.
 3. Paste it into the same AI builder that owns the website code.
 4. Review the editable-content checklist it sends back.
-5. Give it the `Project ID`, `Publishable key`, and `API Base URL` when it asks.
-6. Test one real content change before inviting editors.
+5. Give it the `Project ID`, `Publishable key`, and `API Base URL` when it asks, and save a secret key as `DYRECTED_SECRET_KEY` in your builder's or host's server-only secrets panel.
+6. Run `npx dyrected deploy` (in the builder if it supports CLI commands, or locally/in CI via GitHub) and test one real content change before inviting editors.
 
 That flow is explained in [Using the Dyrected prompt](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).
 
@@ -26117,6 +26143,7 @@ You are ready to move on when:
 - the project exists in Dyrected Cloud
 - you know whether the admin will be hosted or embedded
 - you have the `Project ID`, `Publishable key`, and `API Base URL`
+- you have created a secret key for `DYRECTED_SECRET_KEY` (stored outside browser code and chat) or know where you will run `npx dyrected deploy`
 - the website project is open in the tool that will make the integration changes
 
 If those four things are true, continue to [Using the Dyrected prompt](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt).
@@ -26156,9 +26183,11 @@ If you are installing Dyrected manually instead, start with
 
 ## Before you begin
 
-For Dyrected Cloud, create the project and keep its Project ID, Publishable key, and Base
-URL ready. The prompt waits until the content plan is approved before asking
-for them.
+For Dyrected Cloud, create the project and keep its `Project ID`, `Publishable key`, and `API Base URL` ready. The prompt waits until the content plan is approved before asking for them.
+
+Deploying your content model with `npx dyrected deploy` also needs a **secret key** stored as `DYRECTED_SECRET_KEY`. Create one under **Build → API Keys → Create secret key** and add it to your builder's or host's server-only secrets panel. A secret key can deploy, roll back, and manage project secrets, so never paste it into chat (where it stays in conversation logs) and never give it a `NEXT_PUBLIC_`, `NUXT_PUBLIC_`, or `VITE_` prefix. See [API keys](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys).
+
+If your AI app builder cannot run CLI commands, export or push the project to GitHub and run `npx dyrected deploy` locally or in CI with `DYRECTED_URL`, `DYRECTED_PROJECT_ID`, and `DYRECTED_SECRET_KEY` set. See [Deployments and rollback](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments#deploy-from-ci).
 
 If the Cloud project is not ready, follow
 [Setting up your Cloud project](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/setting-up-your-cloud-site).
@@ -44186,6 +44215,14 @@ Canonical URL: https://docs.dyrected.com/docs/start-here/changelog
 
 Release notes and version history across all Dyrected packages.
 
+## v9.0.1
+
+- `dyrected doctor` now reports missing plugin secrets (here and on Cloud), email rules that have nothing to send them, menu entries that are missing, a Cloud deployment that is behind your config, and suggestions about your content model. Each problem comes with the command or setting that fixes it. `doctor --json` prints the results for scripts and coding agents, and `dyrected deploy --check` exits with an error when Cloud is not running your config.
+
+  `doctor` no longer calls valid plugin options such as `forms` and `notify` unknown. (`@dyrected/plugin-notifications`)
+
+---
+
 ## v6.0.1
 
 - Deliver queued notifications immediately after a rule matches in `afterChange` / `afterDelete`, and slow the `notifications:deliver` retry sweep cron from every minute (`* * * * *`) to every 15 minutes (`*/15 * * * *`) — cutting idle runs by 15× for both self-hosted and Cloud projects. (`@dyrected/plugin-notifications`)
@@ -44197,6 +44234,14 @@ Release notes and version history across all Dyrected packages.
 - Add AWS SES (v2 REST API signed with Web Crypto SigV4) and Seamailer transactional REST email providers, plus a `provider` dropdown in `optionsSchema` (`resend`, `seamailer`, `ses`, `smtp`). Both new providers use pure `fetch` with zero Node-only dependencies so they run inside Dyrected Cloud V8 isolates. (`@dyrected/plugin-notifications`)
 
 - Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults. (`@dyrected/plugin-notifications`)
+
+---
+
+## v5.0.1
+
+- `dyrected doctor` now reports missing plugin secrets (here and on Cloud), email rules that have nothing to send them, menu entries that are missing, a Cloud deployment that is behind your config, and suggestions about your content model. Each problem comes with the command or setting that fixes it. `doctor --json` prints the results for scripts and coding agents, and `dyrected deploy --check` exits with an error when Cloud is not running your config.
+
+  `doctor` no longer calls valid plugin options such as `forms` and `notify` unknown. (`@dyrected/plugin-form-builder`, `@dyrected/plugin-seo`)
 
 ---
 
@@ -44215,6 +44260,58 @@ Release notes and version history across all Dyrected packages.
 ## v4.0.0
 
 - Add a `forms` option that declares forms in your config. Each one is created once and then belongs to your editors. Needs `@dyrected/core` 2.36 or later; older versions create the forms only while there are none. (`@dyrected/plugin-form-builder`)
+
+---
+
+## v2.38.0
+
+- - Dates read as "26 Dec 2026", the calendar has month and year menus and a Today button, and times are picked on a 12-hour clock.
+  - **Form layout** opens beside the form, which reorders as you drag.
+  - **Compare to live** scrolls both pages together and outlines what changed, on sites using this version of `useLivePreview`.
+  - Password boxes on the sign-in screens have a show/hide button.
+  - Class overrides with a screen-size or state prefix now take effect. Among other things, the Compare to live page view uses the full width again.
+  - Larger sidebar rows, edit tabs and drag handles on touch, and named buttons for screen readers. (`@dyrected/admin`, `@dyrected/react`, `@dyrected/sdk`, `@dyrected/vue`)
+
+- - **Duplicate** asks for the title and any unique values before it creates the copy, suggesting `home-copy` or "Home (copy)". A new `admin.onDuplicate` field setting (`"ask"`, `"auto"`, `"clear"` or `"keep"`) changes that per field.
+  - The edit screen's tool rail no longer sits off the right edge of the window when the live preview is open.
+  - Trash reports a failed load with **Try again**, tells a search with no matches apart from an empty trash, names who deleted each entry, and uses cards on tablets as well as phones. The Trash API returns `deletedByName`.
+  - The CSV import dialog stays open on an outside click, and can't be closed while rows are importing.
+  - Buttons, checkboxes, list titles and media chips are easier to hit on touch screens. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/sdk`)
+
+- - New `auth.inviteFields` on an auth collection lists details the invited person fills in with their password. The admin's invitation screen shows them, `verifyToken` returns them as `inviteFields`, and accepting is refused while a required one is empty. `dyrected doctor` reports a name that can't be asked for.
+  - Invitations sent from the admin's **Invite** button now go to `auth.urls.invite` when you set it. (`@dyrected/admin`, `dyrected`, `@dyrected/core`, `@dyrected/sdk`)
+
+- The setup page shows one path in four steps (install, model, check, hand over) and opens only the next one. Developers get a short command and task; the long prompt is for AI app builders. `setupSteps` is exported from `@dyrected/sdk` so other pages can show the same steps.
+
+  The prompt for AI app builders is now a few lines that send the builder to the full guide on docs.dyrected.com. `@dyrected/knowledge` exports it as `SETUP_PROMPT_CLOUD` and `SETUP_PROMPT_SELF_HOSTED`. (`@dyrected/admin`, `@dyrected/sdk`)
+
+- Plain element styles on your site, such as `a { color: blue }` or `button { padding: 30px }`, no longer restyle the embedded admin. (`@dyrected/admin`)
+
+- A `date` field now saves the day you pick at noon UTC, such as `2026-12-26T12:00:00.000Z`, instead of midnight in the editor's time zone. Your site shows the right day with ordinary date formatting, anywhere from UTC-12 to UTC+11. Before, a date picked east of London could read as the day before. Entries saved earlier keep their stored value until someone picks the date again. `datetime` fields are unchanged. (`@dyrected/admin`, `@dyrected/core`)
+
+- New `dyrected content` commands. `content diff` shows where your site's stored content differs from `initialData` in your config, `content export` saves your globals and documents to a file, and `content import` writes such a file back after listing the changes. Import never deletes.
+
+  Reading through the content API now accepts `?seed=false`, which returns what is stored without filling an empty global or collection from `initialData`. (`dyrected`, `@dyrected/core`)
+
+- `dyrected doctor` now reports missing plugin secrets (here and on Cloud), email rules that have nothing to send them, menu entries that are missing, a Cloud deployment that is behind your config, and suggestions about your content model. Each problem comes with the command or setting that fixes it. `doctor --json` prints the results for scripts and coding agents, and `dyrected deploy --check` exits with an error when Cloud is not running your config.
+
+  `doctor` no longer calls valid plugin options such as `forms` and `notify` unknown. (`dyrected`, `@dyrected/core`)
+
+- Two error messages now say what to do. A browser request that cannot reach your server names both addresses and the CORS setting to check, and a Cloud compatibility warning from inside a dependency says whether you can ignore it. (`dyrected`, `@dyrected/sdk`)
+
+- Security fixes. Upgrade `@dyrected/core` and your database adapter together.
+
+  - **SQL injection (SQLite, MySQL, Postgres):** a user allowed to update a record could put SQL into a field name and read any table in the database. Field names containing quotes, backslashes, `?`, `,`, `{`, `}` or control characters, or starting with `$`, are now refused. Postgres also treats `limit` and `page` as numbers only.
+  - **Password hashes through aggregations:** anyone allowed to read an auth collection could ask for the distinct values of `password`. Aggregations now accept only fields the user can read and filter on.
+  - **Field write access:** an update key such as `profile.role` could change a field whose `access.update` denied it. Updates through the API must now send the whole field, such as `{ "profile": { ... } }`.
+
+  After upgrading, change your `DYRECTED_JWT_SECRET`, API keys and passwords if people you do not fully trust could read or update records.
+
+- `UrlLinkValue` now types `doc`, the linked document the API adds to an internal link when you read with a `depth` of 1 or more. (`@dyrected/core`)
+
+- A true/false field reads back as `true` or `false` after an update, not `1` or `0`. (`@dyrected/db-mysql`)
+
+- `DyrectedLink` renders a `url` field, with the editor's label and the new tab and nofollow choices. `Blocks` now warns while you develop when a block type has no component.
 
 ---
 
@@ -45134,60 +45231,6 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
-## v2.21.0
-
-- - **Metric Scoping Architecture (`metricsScope` & `scope`)**: Added comprehensive filter scoping to operational view metrics and sub-metrics with three evaluation modes:
-  - `"view"` (default): Evaluates against the view's persistent filter (`view.filter`), serving as a stable reference KPI unaffected by ephemeral table row filters.
-  - `"filtered"`: Dynamically live-syncs with active table toolbar filters, column filters, and search queries.
-  - `"collection"`: Evaluates across the entire collection, computing global lifetime totals regardless of view or table filters.
-  - Hierarchical inheritance allows views to set `metricsScope`, individual metric cards to specify `scope`, and sub-metric rows to optionally override.
-  - **Contextual Scope Icons on Metric Cards**: Added clean, subtle 12px status icons with tooltips (`Filter` for filtered, `Database` for collection, `Layers` for view) next to card headers and sub-metric rows, giving instant visual clarity on data boundaries.
-  - **Dynamic Grouped Metrics (`groupBy`)**: Introduced declarative `groupBy` support on `ViewMetric` and `ViewSubMetric`:
-    - **Dynamic Metric Cards**: Setting `groupBy: "field"` on a metric card dynamically expands into one metric card per distinct group (e.g. 10 communities $\rightarrow$ 10 cards) with templated labels (`{{group.label}}`, `{{group.value}}`) and group-scoped aggregations.
-    - **Dynamic Sub-Metrics**: Setting `groupBy: "field"` on a sub-metric dynamically expands into $N$ breakdown rows in the footer of a single metric card.
-    - **Automatic Group Discovery**: Automatically resolves group options for relationship fields (fetching related document titles and IDs), select/radio options, boolean fields, and scalar distinct values.
-    - **Single Batched Aggregation**: Fans all dynamically expanded operations across cards, sub-metrics, and groups into a single batched database aggregation query (`client.collection(slug).aggregate(input)`), completely eliminating N+1 queries.
-  - **Navigation Editor & Interactive KPI Builder**:
-    - Full support in the Navigation Customizer (`ViewMetricsBuilder`) for configuring default view `metricsScope` (`"view" | "filtered" | "collection"`), card `scope`, and `groupBy` (supporting relationship, select, radio, boolean, and scalar fields).
-    - Interactive click-to-edit on active KPI chips allowing live reconfiguration of metric labels, operations, target fields, format, colors, scope, and groupBy.
-    - Added "Revert View" action in the Navigation Customizer to seamlessly discard personal overrides and restore codebase view definitions.
-    - Enhanced `reconcileNavigation` in `@dyrected/core` to intelligently inherit new `metricsScope`, `scope`, `groupBy`, and `subMetrics` from codebase view definitions when sparse user preferences are present.
-  - **Native Search Parameter in Operational Views**: Operational views (Table, Cards, Spreadsheet, Kanban) now forward toolbar search directly to the backend pagination endpoint via the `search` query parameter, ensuring performant full-text searches. (`@dyrected/admin`, `@dyrected/core`)
-
----
-
-## v2.20.1
-
-- - **Where Operator `not` & Aliases (`ne`, `not_equal`, `notEquals`)**: Added support for `"not"` and related negation aliases in `parseSqlWhere` and `parseMongoWhere`, resolving unhandled operator errors. Supports scalar values (`!=`, `IS NOT NULL`), arrays (`NOT IN`), nested operator expressions (`NOT (...)`), and top-level `NOT`/`not` blocks (SQL `NOT (...)`, Mongo `$nor`).
-  - **Where Sanitizer `NOT` Clause Preservation**: Updated `sanitizeWhereClause` and `coerceBooleanWhere` to preserve and recursively walk `NOT`/`not` blocks for boolean coercion and schema field sanitization.
-  - **Admin Filter Builder & Formatter Support**: Added label and badge formatting support for `"not"` and `"ne"` in admin filter utilities. (`@dyrected/admin`, `@dyrected/core`)
-
-- - **Relationship Filtering in Operational Views**: Added multi-select relationship filtering support to table and operational views via `DataTableRelationshipFilter`. Includes infinite scroll pagination for browsing and searching target collection records and a dedicated hydration query ensuring selected items never disappear or appear blank.
-  - **Pinned "Selected" Section in Popover**: Pinned checked items into a dedicated "Selected" section at the top of the popover, keeping them accessible for unchecking even while searching or paging through other options.
-  - **Descriptive Trigger Badges on Table Toolbar**: Updated the filter pill trigger badge to display the actual document titles for 1 or 2 items (e.g. `Author: Acme Corp` or `Author: Acme Corp, Beta Corp`) and count badges for 3+ items.
-  - **Multi-Field Server Search for Relationships**: Broadened server-side search across candidate identifier fields (`displayField`, `name`, `title`, `email`, `slug`, `username`, `code`) matching with `OR` clauses.
-  - **Avatars & Thumbnails in Filter Lists**: Added thumbnail and avatar rendering for visual upload collections and documents with media fields.
-  - **Relationship Invert & Negation Operators**: Added support for `in` ("Is any of"), `not_in` ("Is not any of"), `isEmpty` ("Is empty"), and `isNotEmpty` ("Is not empty") operators in relationship filters.
-  - **Zero-Flicker Relationship Title Display**: Added synchronous document caching and TanStack Query cache seeding to eliminate brief raw ID flashes when selecting relationship filter items.
-  - **Multi-Select Filtering on `select`, `multiSelect`, and `relationship`**: Enabled multi-selection by default across all faceted filter types (`select`, `multiSelect`, `relationship`), allowing editors to filter by multiple choices simultaneously.
-  - **Relationship Picker Selected Value Hydration**: Updated `RelationshipPicker` in document edit forms to hydrate existing selected IDs with a targeted query, preventing selected values from appearing blank when the referenced document is outside the first page of results.
-  - **Date Filtering with Day Bounds & Dual Date Picker for "isBetween"**: Resolved issues where date filters previously failed to match records due to exact millisecond comparisons. Date filters now query against full-day boundaries (`gte: startOfDay, lte: endOfDay`), "isBetween" renders two dedicated date pickers (`Start date` and `End date`) and requires both values, and added "Is on or before" (`lte`) and "Is on or after" (`gte`) operators. (`@dyrected/admin`)
-
----
-
-## v2.20.0
-
-- feat(auth): polymorphic email transport, custom templates cascade, headless tokens, and admin template management
-
-  - **Polymorphic email delivery:** support both direct HTML and external template IDs with dynamic variables (Postmark, Seamailer, SendGrid) without serializing payloads into fake HTML.
-  - **Multi-tier template cascade:** DB overrides (`__email_templates`) -> Collection config (`collection.auth.email.templates`) -> Global config (`config.email.templates`) -> Core defaults.
-  - **Collection action URLs:** configure `auth.urls.invite` and `auth.urls.resetPassword` per collection to keep end-users from being routed to `/admin`.
-  - **Token lifecycle & safety:** hardened password safety checks for null/empty passwords returning 401 `PASSWORD_NOT_SET`, protected against double-acceptance, and added token superseding with `invitedAt`.
-  - **Headless tokens & token verification:** support `sendEmail: false`, `createInviteToken`, `createPasswordResetToken`, and `GET /api/collections/:slug/tokens/verify` (SDK `client.collection(slug).verifyToken(token, type)`).
-  - **Admin UI template editor:** live CodeMirror HTML editor, desktop/mobile iframe preview, variable chip insertion, external template ID mode, test email dispatch dialog, and revert-to-default capability. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/sdk`)
-
----
-
 &gt; For earlier release notes (v0.x), see the full [CHANGELOG.md](https://github.com/Dyrected/dyrected/blob/main/CHANGELOG.md) on GitHub.
 
 ---
@@ -45313,7 +45356,7 @@ DYRECTED_PROJECT_ID=your-project-id
 DYRECTED_SECRET_KEY=your-secret-key
 ```
 
-Your browser code needs the first three values under your framework's public prefix: `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_`. Never give `DYRECTED_SECRET_KEY` a public prefix. It is what lets `deploy` change your project, and you create it in the dashboard under **Settings → API Keys** ([API keys](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys)). The `*_SITE_ID` variable names are accepted as aliases.
+Your browser code needs the first three values under your framework's public prefix: `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_`. Never give `DYRECTED_SECRET_KEY` a public prefix. It is what lets `deploy` change your project, and you create it in the dashboard under **Build → API Keys** ([API keys](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys)). The `*_SITE_ID` variable names are accepted as aliases.
 
 </Step>
 <Step>
