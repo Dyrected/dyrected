@@ -32,9 +32,11 @@ If you are installing Dyrected manually instead, start with
 
 ## Before you begin
 
-For Dyrected Cloud, create the project and keep its Project ID, Publishable key, and Base
-URL ready. The prompt waits until the content plan is approved before asking
-for them.
+For Dyrected Cloud, create the project and keep its `Project ID`, `Publishable key`, and `API Base URL` ready. The prompt waits until the content plan is approved before asking for them.
+
+Deploying your content model with `npx dyrected deploy` also needs a **secret key** stored as `DYRECTED_SECRET_KEY`. Create one under **Build → API Keys → Create secret key** and add it to your builder's or host's server-only secrets panel. A secret key can deploy, roll back, and manage project secrets, so never paste it into chat (where it stays in conversation logs) and never give it a `NEXT_PUBLIC_`, `NUXT_PUBLIC_`, or `VITE_` prefix. See [API keys](/docs/deployment-and-operations/cloud/api-keys).
+
+If your AI app builder cannot run CLI commands, export or push the project to GitHub and run `npx dyrected deploy` locally or in CI with `DYRECTED_URL`, `DYRECTED_PROJECT_ID`, and `DYRECTED_SECRET_KEY` set. See [Deployments and rollback](/docs/deployment-and-operations/cloud/deployments#deploy-from-ci).
 
 If the Cloud project is not ready, follow
 [Setting up your Cloud project](/docs/guides/ai-and-coding-agents/setting-up-your-cloud-site).
