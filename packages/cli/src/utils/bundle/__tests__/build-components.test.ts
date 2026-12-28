@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildBundle } from "../build-bundle.js";
-import { buildComponents, componentFindings, resolveComponentsEntry, SHARED_MODULES_GLOBAL } from "../build-components.js";
+import { buildComponents, componentFindings, pluginAdminEntries, resolveComponentsEntry, SHARED_MODULES_GLOBAL } from "../build-components.js";
 
 let dir: string;
 beforeEach(async () => {
@@ -281,5 +281,147 @@ describe("Vue registries", () => {
     await put("dyrected.components.ts", `import S from "./Scanner.vue"; export default { fields: { s: S } };`);
     const { manifest } = await buildBundle({ configPath: path.join(vueDir, "dyrected.config.ts"), outDir: path.join(vueDir, "out"), checkOnly: true });
     expect(manifest.components).toMatchObject({ framework: "vue" });
+  });
+
+  it("merges React plugin admin entries with a Vue app entry without wrapping the plugin components", async () => {
+    await put(
+      "node_modules/fake-react-plugin/package.json",
+      JSON.stringify({ name: "fake-react-plugin", type: "module", exports: { "./admin": "./admin.js" } }),
+    );
+    await put(
+      "node_modules/fake-react-plugin/admin.js",
+      `export default { pages: { "fake.inbox": function Inbox() { return "from-react-plugin"; } } };`,
+    );
+    await put("Scanner.vue", scanner);
+    const entry = await put("dyrected.components.ts", `import S from "./Scanner.vue"; export default { fields: { s: S } };`);
+
+    const built = await buildComponents(entry, { rootDir: vueDir, srcDir: vueDir }, { pluginEntries: ["fake-react-plugin/admin"] });
+
+    expect(built.framework).toBe("vue");
+    expect(built.findings).toEqual([]);
+    const mod = await loadBuilt(built.js, shared);
+    expect(mod.default.fields.s.displayName).toMatch(/^VueWrapper/);
+    expect(mod.default.pages["fake.inbox"]()).toBe("from-react-plugin");
+    expect(mod.default.pages["fake.inbox"].displayName).toBeUndefined();
+  });
+});
+
+describe("pluginAdminEntries", () => {
+  it("extracts unique non-empty adminEntry values in plugin order", () => {
+    expect(pluginAdminEntries(undefined)).toEqual([]);
+    expect(
+      pluginAdminEntries({
+        pluginState: {
+          plugins: [
+            { name: "a", adminEntry: "@a/admin" },
+            { name: "no-ui" },
+            { name: "empty", adminEntry: "" },
+            { name: "b", adminEntry: "@b/admin" },
+            { name: "dup", adminEntry: "@a/admin" },
+          ],
+        },
+      }),
+    ).toEqual(["@a/admin", "@b/admin"]);
+  });
+});
+
+describe("buildBundle auto-bundling plugin adminEntry", () => {
+  let projDir: string;
+  beforeEach(async () => {
+    const root = path.resolve(import.meta.dirname, "../../../../test-tmp");
+    await fs.ensureDir(root);
+    projDir = await fs.mkdtemp(path.join(root, "plugins-"));
+  });
+  afterEach(() => fs.remove(projDir));
+
+  const put = async (name: string, contents: string) => {
+    const file = path.join(projDir, name);
+    await fs.outputFile(file, contents);
+    return file;
+  };
+
+  const writePlugin = async (name: string, body: string) => {
+    await put(`node_modules/${name}/package.json`, JSON.stringify({ name, type: "module", exports: { "./admin": "./admin.js" } }));
+    await put(`node_modules/${name}/admin.js`, body);
+  };
+
+  it("bundles plugin adminEntry modules with no dyrected.components file and merges in order", async () => {
+    await writePlugin(
+      "plugin-alpha",
+      `export default { pages: { "alpha.home": () => "alpha", "shared.slot": () => "from-alpha" } };`,
+    );
+    await writePlugin(
+      "plugin-beta",
+      `export const components = { pages: { "beta.home": () => "beta", "shared.slot": () => "from-beta" } };`,
+    );
+    const configPath = await put(
+      "dyrected.config.ts",
+      `
+      import { defineConfig, definePlugin } from "@dyrected/core";
+      const alpha = definePlugin(() => ({ name: "alpha", pluginApi: 1, adminEntry: "plugin-alpha/admin", config: (c) => c }));
+      const beta = definePlugin(() => ({ name: "beta", pluginApi: 1, adminEntry: "plugin-beta/admin", config: (c) => c }));
+      const headless = definePlugin(() => ({ name: "headless", pluginApi: 1, config: (c) => c }));
+      export default defineConfig({ collections: [], globals: [], plugins: [alpha({}), headless({}), beta({})] });
+      `,
+    );
+
+    const { manifest, directory } = await buildBundle({ configPath, outDir: path.join(projDir, "out") });
+
+    expect(manifest.compatibility.ok).toBe(true);
+    expect(manifest.components).toMatchObject({
+      file: "components.js",
+      framework: "react",
+      hasAppComponents: false,
+      pluginEntries: ["plugin-alpha/admin", "plugin-beta/admin"],
+    });
+    const js = await fs.readFile(path.join(directory!, "components.js"), "utf8");
+    const mod = await loadBuilt(js, {});
+    expect(mod.default.pages["alpha.home"]()).toBe("alpha");
+    expect(mod.default.pages["beta.home"]()).toBe("beta");
+    expect(mod.default.pages["shared.slot"]()).toBe("from-beta");
+  });
+
+  it("lets the app's own componentsEntry override plugin keys while keeping other plugin keys", async () => {
+    await writePlugin(
+      "plugin-alpha",
+      `export default { pages: { "alpha.home": () => "from-plugin", "alpha.other": () => "kept" } };`,
+    );
+    await put(
+      "dyrected.components.ts",
+      `export default { pages: { "alpha.home": () => "from-app", "app.only": () => "app" } };`,
+    );
+    const configPath = await put(
+      "dyrected.config.ts",
+      `
+      import { defineConfig, definePlugin } from "@dyrected/core";
+      const alpha = definePlugin(() => ({ name: "alpha", pluginApi: 1, adminEntry: "plugin-alpha/admin", config: (c) => c }));
+      export default defineConfig({ collections: [], globals: [], plugins: [alpha({})] });
+      `,
+    );
+
+    const { manifest, directory } = await buildBundle({ configPath, outDir: path.join(projDir, "out") });
+
+    expect(manifest.components?.hasAppComponents).toBe(true);
+    expect(manifest.components?.pluginEntries).toEqual(["plugin-alpha/admin"]);
+    const js = await fs.readFile(path.join(directory!, "components.js"), "utf8");
+    const mod = await loadBuilt(js, {});
+    expect(mod.default.pages["alpha.home"]()).toBe("from-app");
+    expect(mod.default.pages["alpha.other"]()).toBe("kept");
+    expect(mod.default.pages["app.only"]()).toBe("app");
+  });
+
+  it("fails clearly naming the unresolvable plugin adminEntry", async () => {
+    const configPath = await put(
+      "dyrected.config.ts",
+      `
+      import { defineConfig, definePlugin } from "@dyrected/core";
+      const broken = definePlugin(() => ({ name: "broken", pluginApi: 1, adminEntry: "does-not-exist-plugin/admin", config: (c) => c }));
+      export default defineConfig({ collections: [], globals: [], plugins: [broken({})] });
+      `,
+    );
+
+    await expect(buildBundle({ configPath, outDir: path.join(projDir, "out"), checkOnly: true })).rejects.toThrow(
+      /does-not-exist-plugin\/admin/,
+    );
   });
 });

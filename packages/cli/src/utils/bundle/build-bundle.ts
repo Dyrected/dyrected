@@ -7,7 +7,7 @@ import path from "node:path";
 import fs from "fs-extra";
 import { resolveAppSrcDir } from "../detect.js";
 import { build, type Plugin } from "esbuild";
-import { buildComponents, resolveComponentsEntry, type ComponentsBuild } from "./build-components.js";
+import { buildComponents, pluginAdminEntries, resolveComponentsEntry, type ComponentsBuild } from "./build-components.js";
 import { checkCloudCompatibility, type CompatFinding } from "./compat-check.js";
 
 const require = createRequire(import.meta.url);
@@ -70,8 +70,19 @@ export interface BundleManifest {
   coreVersion: string;
   schema: { file: string; sha256: string; bytes: number };
   server: { file: string; map: string; sha256: string; bytes: number };
-  /** The browser bundle of custom admin components, when the project has any. */
-  components?: { file: string; map: string; sha256: string; integrity: string; bytes: number; framework: "react" | "vue" };
+  /** The browser bundle of custom admin components, when the project or its plugins have any. */
+  components?: {
+    file: string;
+    map: string;
+    sha256: string;
+    integrity: string;
+    bytes: number;
+    framework: "react" | "vue";
+    /** True when the bundle includes the project's own components entry (`dyrected.components.*` / `admin.componentsEntry` / `--components`). */
+    hasAppComponents?: boolean;
+    /** Plugin `./admin` module specifiers auto-bundled from `pluginState.plugins[*].adminEntry`, in merge order. */
+    pluginEntries?: string[];
+  };
   /** Every function in the config, by the id used in `schema.json`. */
   functions: string[];
   /**
@@ -198,9 +209,15 @@ export async function buildBundle(options: BuildBundleOptions): Promise<BuildBun
     configDir: projectDir,
     cwd: process.cwd(),
   });
-  const components: ComponentsBuild | null = componentsEntry
-    ? await buildComponents(componentsEntry, { rootDir: projectDir, srcDir: path.resolve(projectDir, resolveAppSrcDir(projectDir)) })
-    : null;
+  const pluginEntries = pluginAdminEntries(schema);
+  const components: ComponentsBuild | null =
+    componentsEntry || pluginEntries.length > 0
+      ? await buildComponents(
+          componentsEntry,
+          { rootDir: projectDir, srcDir: path.resolve(projectDir, resolveAppSrcDir(projectDir)) },
+          { pluginEntries },
+        )
+      : null;
   if (components) findings.push(...components.findings);
 
   // The components hash is part of the version, so changing only a component still produces a new deployment.
@@ -225,6 +242,8 @@ export async function buildBundle(options: BuildBundleOptions): Promise<BuildBun
             integrity: components.integrity,
             bytes: components.bytes,
             framework: components.framework,
+            hasAppComponents: Boolean(componentsEntry),
+            ...(pluginEntries.length > 0 ? { pluginEntries } : {}),
           },
         }
       : {}),
