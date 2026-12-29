@@ -90,12 +90,12 @@ Editors can expand and collapse groups individually. Bulk actions apply to selec
 | **Filter Match Logic** | Toolbar toggle | When 2+ filters are active, switch between **`Match: All`** (AND logic) and **`Match: Any`** (OR logic). |
 | **Column Visibility & Order** | `columns` & `Fields` toolbar button | Sets initial visible fields; editors can show/hide and reorder columns per user. |
 | **Floating Bulk Bar** | `type: "bulk"` actions | Appears automatically when one or more rows are selected via checkbox. |
-| **Sorting** | `sort` | Initial sort field and direction; can be toggled by clicking column headers. |
+| **Sorting** | `sort` | Initial sort field and direction. Editors click a column heading to sort ascending, again for descending, and a third time to go back to this order. Each editor's choice is saved to their account and applies on their next visit. An admin can set it for everyone with **Fields → Save for Everyone**. |
 
 ## UX guardrails
 
 - **Columns 3–5**: Start with the title field plus 2–3 key status or operational fields. Editors can toggle additional fields using the View menu.
-- **Row actions 1–2**: Put the primary workflow verb first with `actionOrder`, keeping `view`/`edit` secondary.
+- **Row action order**: Each row shows the first three non-destructive actions as links under the title, so put the primary workflow verb first with `actionOrder`. Destructive actions always sit in the `⋯` menu.
 - **Metrics 2–3 above the fold**: Display summary KPIs at the top to provide quick context at a glance.
 
 ## Next steps

@@ -70,7 +70,9 @@ Each row has actions for the record it represents. By default they appear in thi
 
 Your project can add its own buttons between these, such as **Check In** or **Mark Paid**, and can hide or reorder the built-in ones. Those are set up per view with `actions`, `features`, and `actionOrder` — see [Actions](/docs/model-content/operational-views/actions).
 
-Every action respects access control. Delete is disabled for a record the current editor can't delete, and — on an auth collection — editors can't delete their own account. If a whole action is missing for someone, that's their [access rules](/docs/model-content/content-rules/access-control/overview) or the view's settings at work, not a bug.
+In the table, up to three of these appear as links under each row's title, taken from the start of that order. With a mouse, they show when you point at the row or tab into it. On touch screens they're always visible. The rest are in the `⋯` menu beside them. **Move to trash** (or **Delete**) is always in the menu, so it takes a deliberate second click.
+
+To choose which actions appear as links, put them first in `actionOrder`.
 
 ## Duplicating a record
 

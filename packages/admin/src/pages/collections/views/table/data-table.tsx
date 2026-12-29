@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import type { Table as TanstackTable } from "@tanstack/react-table"
 import { flexRender } from "@tanstack/react-table"
 
@@ -33,7 +34,7 @@ export function DataTable<TData>({ table, actionBar, onRowClick, isFetching }: D
       <div className="dy-relative dy-w-full">
         {isFetching && (
           <div className="dy-absolute dy-top-0 dy-left-0 dy-right-0 dy-h-[2px] dy-bg-primary/20 dy-overflow-hidden dy-z-40">
-            <div className="dy-h-full dy-w-full dy-bg-primary dy-animate-pulse" />
+            <div className="dy-h-full dy-w-full dy-bg-primary dy-animate-pulse motion-reduce:dy-animate-none" />
           </div>
         )}
         <Table
@@ -41,15 +42,17 @@ export function DataTable<TData>({ table, actionBar, onRowClick, isFetching }: D
           className="dy-table-fixed dy-w-full dy-border-collapse dy-caption-bottom dy-text-sm"
           style={{ width: `${table.getTotalSize()}px`, minWidth: "100%" }}
         >
-          <TableHeader className="dy-sticky dy-top-0 dy-z-20 dy-bg-muted/95 dy-backdrop-blur-sm">
+          <TableHeader className="dy-sticky dy-top-0 dy-z-20 dy-bg-muted">
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id} className="dy-border-b dy-border-border/60 hover:dy-bg-transparent">
                 {headerGroup.headers.map((header) => {
                   const isSelect = header.id === "select"
-                  const isActions = (header.column.columnDef.meta as any)?.__isActions
+                  const canSort = !header.isPlaceholder && header.column.getCanSort()
+                  const sorted = canSort ? header.column.getIsSorted() : false
 
                   return (
                     <TableHead
+                      aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
                       key={header.id}
                       colSpan={header.colSpan}
                       style={{
@@ -58,18 +61,41 @@ export function DataTable<TData>({ table, actionBar, onRowClick, isFetching }: D
                         maxWidth: isSelect ? "40px" : undefined,
                       }}
                       className={cn(
-                        "dy-group/th dy-sticky dy-top-0 dy-z-20 dy-bg-muted/95 dy-backdrop-blur-sm dy-text-[11px] dy-font-bold dy-uppercase dy-tracking-wider dy-text-muted-foreground dy-py-3 dy-border-b dy-border-border/60",
+                        "dy-group/th dy-sticky dy-top-0 dy-z-20 dy-bg-muted dy-text-[11px] dy-font-bold dy-uppercase dy-tracking-wider dy-text-muted-foreground dy-py-3 dy-border-b dy-border-border/60",
                         isSelect && "dy-sticky dy-left-0 dy-z-30 dy-bg-muted/95 dy-w-10 dy-min-w-[40px] dy-max-w-[40px] dy-px-3 dy-text-center",
-                        isActions && "dy-right-0 dy-z-30 dy-px-2 dy-text-center",
                       )}
                     >
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(header.column.columnDef.header, header.getContext())}
+                      {canSort ? (
+                        // Each click moves on: ascending, descending, then back to the view's own order.
+                        <button
+                          type="button"
+                          className="dy-flex dy-w-full dy-cursor-pointer dy-items-center dy-gap-1.5 dy-border-0 dy-bg-transparent dy-p-0 dy-text-left dy-font-bold dy-uppercase dy-tracking-wider hover:dy-text-foreground"
+                          onClick={() =>
+                            sorted === "desc" ? header.column.clearSorting() : header.column.toggleSorting(sorted === "asc")
+                          }
+                        >
+                          <span className="dy-truncate">
+                            {flexRender(header.column.columnDef.header, header.getContext())}
+                          </span>
+                          {sorted === "asc" ? (
+                            <ArrowUp aria-hidden className="dy-h-3 dy-w-3 dy-shrink-0" />
+                          ) : sorted === "desc" ? (
+                            <ArrowDown aria-hidden className="dy-h-3 dy-w-3 dy-shrink-0" />
+                          ) : (
+                            <ArrowUpDown
+                              aria-hidden
+                              className="dy-h-3 dy-w-3 dy-shrink-0 dy-opacity-40 can-hover:dy-opacity-0 can-hover:group-hover/th:dy-opacity-100"
+                            />
+                          )}
+                        </button>
+                      ) : header.isPlaceholder ? null : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
 
                       {/* Interactive column resize handle */}
                       {header.column.getCanResize() && (
                         <div
+                          aria-hidden
                           onMouseDown={(e) => {
                             e.stopPropagation()
                             header.getResizeHandler()(e)
@@ -102,7 +128,7 @@ export function DataTable<TData>({ table, actionBar, onRowClick, isFetching }: D
                   key={row.id}
                   data-state={row.getIsSelected() && "selected"}
                   className={cn(
-                    "hover:dy-bg-muted/30 dy-border-b dy-border-border/30 last:dy-border-b-0 dy-transition-colors dy-duration-200",
+                    "dy-group/row hover:dy-bg-muted/30 dy-border-b dy-border-border/30 last:dy-border-b-0 dy-transition-colors dy-duration-200",
                     onRowClick && "dy-cursor-pointer",
                   )}
                   onClick={
@@ -117,7 +143,6 @@ export function DataTable<TData>({ table, actionBar, onRowClick, isFetching }: D
                 >
                   {row.getVisibleCells().map((cell) => {
                     const isSelect = cell.column.id === "select"
-                    const isActions = (cell.column.columnDef.meta as any)?.__isActions
 
                     return (
                       <TableCell
@@ -130,10 +155,9 @@ export function DataTable<TData>({ table, actionBar, onRowClick, isFetching }: D
                         className={cn(
                           "dy-py-2.5 dy-px-4",
                           isSelect && "dy-sticky dy-left-0 dy-z-10 dy-bg-card/95 dy-backdrop-blur-sm dy-w-10 dy-min-w-[40px] dy-max-w-[40px] dy-px-3 dy-text-center",
-                          isActions && "dy-sticky dy-right-0 dy-z-10 dy-bg-card/95 dy-backdrop-blur-sm dy-px-2",
                         )}
                         onClick={
-                          isSelect || isActions
+                          isSelect
                             ? (event) => event.stopPropagation()
                             : undefined
                         }

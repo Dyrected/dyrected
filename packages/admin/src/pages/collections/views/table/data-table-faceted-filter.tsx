@@ -237,7 +237,7 @@ export function DataTableFacetedFilter<TData, TValue>({
             <button
               type="button"
               className={cn(
-                "dy-rounded dy-px-2 dy-py-0.5 dy-text-xs dy-font-medium dy-transition-all",
+                "dy-rounded dy-px-2 dy-py-0.5 dy-text-xs dy-font-medium dy-transition-colors",
                 currentOperator === "in"
                   ? "dy-bg-primary dy-text-primary-foreground dy-shadow-xs"
                   : "dy-text-muted-foreground hover:dy-text-foreground",
@@ -249,7 +249,7 @@ export function DataTableFacetedFilter<TData, TValue>({
             <button
               type="button"
               className={cn(
-                "dy-rounded dy-px-2 dy-py-0.5 dy-text-xs dy-font-medium dy-transition-all",
+                "dy-rounded dy-px-2 dy-py-0.5 dy-text-xs dy-font-medium dy-transition-colors",
                 currentOperator === "not_in"
                   ? "dy-bg-primary dy-text-primary-foreground dy-shadow-xs"
                   : "dy-text-muted-foreground hover:dy-text-foreground",

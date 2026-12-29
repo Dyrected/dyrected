@@ -228,7 +228,7 @@ function PreviewPaneWithNav({
    */
   onFieldNavigate?: () => void
 }) {
-  const { navigateToPath, getStableId } = useNestedEditor()
+  const { navigateToPath, getStableId, reveal } = useNestedEditor()
 
   // Auto-collapse the admin nav sidebar while the live preview is visible, and
   // restore the user's previous state when it's hidden or the page unmounts.
@@ -269,14 +269,15 @@ function PreviewPaneWithNav({
     if (trail && trail.length > 0) {
       navigateToPath(trail)
     }
-    // One-tick wait so the drilled-in sub-form mounts before we scroll/focus.
+    reveal(path)
+    // Wait for a closed or drilled-in sub-form to mount before we scroll/focus.
     setTimeout(() => {
       const el = document.querySelector(`[data-dy-field="${path}"]`)
       if (!el) return
       el.scrollIntoView({ behavior: 'smooth', block: 'center' })
       const input = el.querySelector<HTMLElement>('input, textarea, [contenteditable], button[role="combobox"]')
       input?.focus()
-    }, 0)
+    }, 50)
   }
 
   return (
@@ -1277,7 +1278,7 @@ export function EditEntryPage() {
 
   return (
     <NestedEditorProvider drillInEnabled={!!showLivePreview}>
-      <div key={id || "new"} className={cn("dy-flex dy-flex-col dy--mt-6 dy--mb-6 dy--mx-4 lg:dy--mt-10 lg:dy--mb-10 lg:dy--mx-6", showLivePreview ? "dy-h-[calc(100dvh-var(--dy-topbar-height,0px))]" : "", isPhone && showWorkflowButton && "dy-min-h-[calc(100dvh-var(--dy-topbar-height,0px))]")}>
+      <div key={id || "new"} className={cn("dy-flex dy-flex-col dy--mt-6 dy--mb-6 dy--mx-4 lg:dy--mt-10 lg:dy--mb-10 lg:dy--mx-6", showLivePreview ? "dy-h-[calc(100dvh-var(--dy-topbar-height,0px))]" : "dy-min-h-[calc(100dvh-var(--dy-topbar-height,0px))]")}>
         {/* Top action bar — title/status on the left, actions on the right.
             Replaces the former far-right vertical rail. */}
         {!hideChrome && (
