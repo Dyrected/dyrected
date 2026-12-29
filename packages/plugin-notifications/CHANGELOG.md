@@ -1,5 +1,11 @@
 # @dyrected/plugin-notifications
 
+## 9.1.1
+
+### Patch Changes
+
+- 8b2e3ea: Add an isolate-safe 8s timeout to outbound provider HTTP requests, guard `afterChange`/`afterDelete` hooks so transient notification errors do not fail document saves, skip rule processing when no rule matches a collection event, and avoid re-validating unchanged recipients during delivery status updates.
+
 ## 9.1.0
 
 ### Minor Changes

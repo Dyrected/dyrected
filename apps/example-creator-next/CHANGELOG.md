@@ -1,5 +1,12 @@
 # example-creator-next
 
+## 0.1.86
+
+### Patch Changes
+
+- Updated dependencies [8b2e3ea]
+  - @dyrected/plugin-notifications@9.1.1
+
 ## 0.1.85
 
 ### Patch Changes
