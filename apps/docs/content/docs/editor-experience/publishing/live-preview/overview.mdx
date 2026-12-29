@@ -57,6 +57,8 @@ You opt an element into this by spreading the result of `useDyPath('fieldName')`
 
 Because the draft travels by `postMessage` between the admin page and your frontend iframe, the two sides need to be able to talk. That works when your frontend is same-origin with the admin, or when it's configured to accept the admin's origin. In production, lock the exchange down by passing your admin URL to the hook as `serverURL`. Without it, the page trusts the window that framed it rather than accepting messages from any origin — [client-side](/docs/editor-experience/publishing/live-preview/client-side) shows where.
 
+On Dyrected Cloud, also add your frontend origin (and any redirect target, such as both apex and `www`) under **Build → API Keys → Allowed origins (CORS)** so the admin's `frame-src` policy lets the iframe load — see [Allowing the preview frame on Dyrected Cloud](/docs/editor-experience/preview#allowing-the-preview-frame-on-dyrected-cloud).
+
 ## Where to go next
 
 - [Connecting your frontend](/docs/editor-experience/publishing/live-preview/frontend) — the model behind live data, and the one route that serves both your public page and its preview.

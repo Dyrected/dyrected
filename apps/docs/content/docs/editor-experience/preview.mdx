@@ -57,7 +57,7 @@ export default defineConfig({
 Relative URLs are resolved against your configured site URL, so returning `/posts/hello` is enough when your frontend origin is already known.
 
 <Callout type="warn">
-  If you use Dyrected Cloud Sync, use the **Jexl string** form. Your schema is serialized to JSON before it is sent to
+  On Dyrected Cloud, use the **Jexl string** form. Your schema is serialized to JSON before it is deployed to
   the cloud, and JSON cannot carry a JavaScript function — a function passed to `previewUrl` is stringified and will
   break the preview. Keep functions for local-only, self-hosted setups.
 </Callout>
@@ -85,6 +85,18 @@ Setting `previewUrl` gives you the link and opens the pane, but the *live* part 
 - [Connecting your frontend](/docs/editor-experience/publishing/live-preview/frontend) — the overlay model behind live data.
 - [Client-side integration](/docs/editor-experience/publishing/live-preview/client-side) — wiring `useLivePreview`, `useDyPath`, and `<Blocks>` into your pages (`postMessage`).
 - [Server-side integration](/docs/editor-experience/publishing/live-preview/server-side) — the `token` flow for server-rendered and statically generated sites.
+
+## Allowing the preview frame on Dyrected Cloud
+
+On Dyrected Cloud, your project admin runs at `<slug>.dyrected.app/admin/`, and its Content Security Policy (`frame-src`) only lets the preview iframe load origins you explicitly allow. If you skip this step, the preview pane shows a blocked-content error instead of your site. Self-hosted apps skip this step.
+
+1. Open your **Dyrected dashboard** and go to your project.
+2. Open **Build → API Keys** and scroll to **Allowed origins (CORS)** (owners and admins only).
+3. Add your frontend's full origin (for example `https://www.example.com`) and click **Save origins**.
+4. If your domain redirects (for example `https://example.com` redirects to `https://www.example.com`), add **both** origins.
+5. Make sure your frontend does not send `X-Frame-Options: DENY` or a `Content-Security-Policy` `frame-ancestors` directive that blocks `https://<slug>.dyrected.app`.
+
+Reload the edit page in your project admin and the preview pane should load your site.
 
 ## Recommended path
 
