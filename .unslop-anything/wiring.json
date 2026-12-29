@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "targets": [
+    "/Users/busola/Work/dyrected-pro/apps/dashboard/src/shared/ui/UsageAlertBanner.tsx",
+    "/Users/busola/Work/dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx",
+    "/Users/busola/Work/dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "../dyrected-pro/apps/dashboard/src/shared/ui/UsageAlertBanner.tsx",
+      "file": "../dyrected-pro/apps/dashboard/src/shared/ui/UsageAlertBanner.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/settings/billing",
+      "line": 101,
+      "file": "../dyrected-pro/apps/dashboard/src/shared/ui/UsageAlertBanner.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleDismiss",
+      "line": 109,
+      "file": "../dyrected-pro/apps/dashboard/src/shared/ui/UsageAlertBanner.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx",
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/settings/account",
+      "line": 202,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/register",
+      "line": 94,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry loadSettings",
+      "line": 103,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setName",
+      "line": 139,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setBillingAddress",
+      "line": 148,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick toggleAlertRole",
+      "line": 170,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick save",
+      "line": 185,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setDeleteOpen",
+      "line": 225,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onConfirm deleteWorkspace",
+      "line": 239,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClose setDeleteOpen",
+      "line": 240,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setConfirmName",
+      "line": 245,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "workspace-name",
+      "line": 139,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "billing-address",
+      "line": 144,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "delete-workspace-name",
+      "line": 245,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/page.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx",
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "mailto:cloud@dyrected.com",
+      "line": 644,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry loadBilling",
+      "line": 289,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick startReauthorization",
+      "line": 328,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick startReauthorization",
+      "line": 396,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setCancellation",
+      "line": 399,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setCancelOpen",
+      "line": 401,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setCurrency",
+      "line": 572,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setBillingInterval",
+      "line": 600,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick startReauthorization",
+      "line": 648,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onConfirm setCancellation",
+      "line": 671,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClose setCancelOpen",
+      "line": 672,
+      "file": "../dyrected-pro/apps/dashboard/src/app/(dashboard)/settings/billing/page.tsx"
+    }
+  ]
+}

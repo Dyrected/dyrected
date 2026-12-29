@@ -2,7 +2,7 @@ import { htmlToText, sanitizeEmailHtml } from "../../shared/html.js";
 import { parseRecipients } from "../../shared/recipients.js";
 import { isHtmlFormat } from "../../shared/rules.js";
 import type { EmailChannel, SesSettings, SmtpSettings } from "../../shared/types.js";
-import { failure, type OutgoingMessage } from "./message.js";
+import { failure, fetchWithTimeout, type OutgoingMessage } from "./message.js";
 
 /** The body of an email: both the HTML and its plain-text copy for an HTML/rich message, and just the text otherwise. */
 export function emailBody(message: OutgoingMessage): { text: string; html?: string } {
@@ -21,7 +21,7 @@ export async function sendEmail(
     throw new Error(`Resend cannot send external provider template "${message.externalTemplateId}" directly. Switch the template to HTML in Email Templates, or send through Seamailer or config.email.send.`);
   }
   const recipients = parseRecipients(message.to);
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await fetchWithTimeout("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: options.from, to: recipients, subject: message.subject ?? "", ...emailBody(message) }),
@@ -54,7 +54,7 @@ export async function sendSeamailer(
           ...(body.html ? { htmlPart: body.html } : {}),
         };
       })();
-  const response = await fetch("https://api.seamailer.app/v1.0/connect/v1.0/email/send", {
+  const response = await fetchWithTimeout("https://api.seamailer.app/v1.0/connect/v1.0/email/send", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -137,7 +137,7 @@ export async function sendSes(
 
   const authorization = `AWS4-HMAC-SHA256 Credential=${ses.accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
 
-  const response = await fetch(`https://${host}${path}`, {
+  const response = await fetchWithTimeout(`https://${host}${path}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

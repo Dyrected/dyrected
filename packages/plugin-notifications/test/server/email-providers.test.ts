@@ -2,6 +2,7 @@ import { secretRef } from "@dyrected/core";
 import { testPlugin } from "@dyrected/core/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sendEmailChannel, sendSeamailer, sendSes } from "../../src/server/channels/email.js";
+import { fetchWithTimeout } from "../../src/server/channels/message.js";
 import { notificationsPlugin } from "../../src/server/index.js";
 
 const BASE_MESSAGE = {
@@ -104,5 +105,25 @@ describe("email provider permissions & validation", () => {
     expect(build({ from: "a@b.co", ses: { region: "us-east-1", accessKeyId: " ", secretAccessKey: "s" } })).toThrow(/ses\.accessKeyId/);
     expect(build({ from: "a@b.co", ses: { region: "us-east-1", accessKeyId: "k" } })).toThrow(/ses\.secretAccessKey/);
     expect(build({ from: "a@b.co", apiKey: "k", ses: { region: "us-east-1", accessKeyId: "k", secretAccessKey: "s" } })).toThrow(/more than one provider/);
+  });
+});
+
+describe("fetchWithTimeout", () => {
+  it("attaches an AbortSignal timeout when available", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("ok", { status: 200 }));
+    await fetchWithTimeout("https://api.resend.com/emails", { method: "POST" }, 5_000);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0]?.[1]?.signal).toBeDefined();
+  });
+
+  it("rejects with a clear error when a hung provider times out without AbortSignal.timeout", async () => {
+    const origTimeout = AbortSignal.timeout;
+    vi.stubGlobal("AbortSignal", { ...AbortSignal, timeout: undefined });
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(() => {}));
+    try {
+      await expect(fetchWithTimeout("https://api.resend.com/emails", { method: "POST" }, 20)).rejects.toThrow("timed out after 20ms");
+    } finally {
+      vi.stubGlobal("AbortSignal", { ...AbortSignal, timeout: origTimeout });
+    }
   });
 });

@@ -1,5 +1,5 @@
 import type { WebhookChannel } from "../../shared/types.js";
-import { failure, plainBody, type OutgoingMessage } from "./message.js";
+import { failure, fetchWithTimeout, plainBody, type OutgoingMessage } from "./message.js";
 
 /** HMAC-SHA256 as hex, with the Web Crypto API so it runs in a server, an edge runtime or an isolate. */
 export async function sign(secret: string, payload: string): Promise<string> {
@@ -17,6 +17,6 @@ export async function sendWebhook(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   // Receivers verify this to know the call came from this app.
   if (secret) headers["X-Dyrected-Signature"] = `sha256=${await sign(secret, body)}`;
-  const response = await fetch(options.url, { method: "POST", headers, body });
+  const response = await fetchWithTimeout(options.url, { method: "POST", headers, body });
   if (!response.ok) throw await failure("The webhook", response);
 }

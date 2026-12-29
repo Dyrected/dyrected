@@ -6,7 +6,7 @@ import { encryptSecret, isEncrypted } from "./crypto.js";
 import { deliverPending, MESSAGES } from "./deliver.js";
 import { fireRules, watchedCollections } from "./engine.js";
 import { lengthProblem, parseRecipients, recipientProblem } from "../shared/recipients.js";
-import { MESSAGE_FORMATS, RULE_EVENTS, ruleProblems, type NotificationRule } from "../shared/rules.js";
+import { applicableRules, MESSAGE_FORMATS, RULE_EVENTS, ruleProblems, type NotificationRule } from "../shared/rules.js";
 import { cachedLoader, CHANNELS, EMAIL_TEMPLATES, loadStoredChannel, loadStoredRules, RULES, SECRET_MASK, type StoredChannel } from "./store.js";
 import { textToHtml } from "../shared/html.js";
 import type { Channel, NotificationsOptions } from "../shared/types.js";
@@ -400,12 +400,24 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
 
       const fireFor = (collection: string) => [
         ctx.addHook(collection, "afterChange", async ({ doc, previousDoc, user, operation }) => {
-          const queued = await fireRules(await ctx.serverClient(), await currentRules(), { collection, event: operation, doc, previous: previousDoc, user });
-          if (queued > 0) await deliverNow();
+          try {
+            const rules = await currentRules();
+            if (applicableRules(rules, collection, operation).length === 0) return;
+            const queued = await fireRules(await ctx.serverClient(), rules, { collection, event: operation, doc, previous: previousDoc, user });
+            if (queued > 0) await deliverNow();
+          } catch (error) {
+            console.error(`[notifications] afterChange hook failed for "${collection}":`, error);
+          }
         }),
         ctx.addHook(collection, "afterDelete", async ({ doc, user }) => {
-          const queued = await fireRules(await ctx.serverClient(), await currentRules(), { collection, event: "delete", doc, user });
-          if (queued > 0) await deliverNow();
+          try {
+            const rules = await currentRules();
+            if (applicableRules(rules, collection, "delete").length === 0) return;
+            const queued = await fireRules(await ctx.serverClient(), rules, { collection, event: "delete", doc, user });
+            if (queued > 0) await deliverNow();
+          } catch (error) {
+            console.error(`[notifications] afterDelete hook failed for "${collection}":`, error);
+          }
         }),
       ];
 
@@ -427,8 +439,10 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
           hooks: {
             beforeChange: [
               ({ data, doc }) => {
-                // A rule that could not build a usable message records it as failed so it shows in the log.
-                if ((data.status ?? doc?.status) === "failed") return;
+                // Skip recipient validation on failure records and delivery state transitions.
+                const nextStatus = data.status ?? doc?.status;
+                if (nextStatus === "failed") return;
+                if (doc && data.to === undefined && data.channel === undefined && (nextStatus === "sending" || nextStatus === "sent")) return;
                 const channel = (data.channel ?? doc?.channel) as Channel | undefined;
                 if (channel && (data.to !== undefined || !doc)) {
                   const bodyValue = data.externalTemplateId ?? doc?.externalTemplateId ? "template" : (data.body ?? doc?.body);

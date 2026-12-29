@@ -20,6 +20,35 @@ export interface OutgoingMessage {
   meta?: unknown;
 }
 
+/** Default wall-clock cap for outbound HTTP calls so a slow provider never stalls a save hook. */
+export const PROVIDER_TIMEOUT_MS = 8_000;
+
+/**
+ * Calls `fetch` with a timeout that works in Node, edge runtimes, and bare V8 isolates.
+ * Uses `AbortSignal.timeout` when available and falls back to `Promise.race`.
+ */
+export async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number = PROVIDER_TIMEOUT_MS,
+): Promise<Response> {
+  const hasAbortTimeout = typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function";
+  if (hasAbortTimeout && !init.signal) {
+    return fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      fetch(url, init),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Notification provider timed out after ${timeoutMs}ms.`)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 /** The text of a failed response, trimmed, so a stored error is useful without being a data dump. */
 export async function failure(service: string, response: Response): Promise<Error> {
   const text = (await response.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 300);

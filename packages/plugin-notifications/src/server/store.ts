@@ -164,6 +164,9 @@ export function cachedLoader<T>(load: () => Promise<T>, ttlMs: number, now: () =
       value = { at: now(), data };
       return data;
     },
+    isFresh(): boolean {
+      return value !== undefined && now() - value.at < ttlMs;
+    },
     clear() {
       value = undefined;
     },
