@@ -33,6 +33,8 @@ import {
   resolveEmailTemplate,
   toOutboundEmail,
 } from "../services/email.service.js";
+import { readProjectIdHeader } from "../utils/tenant.js";
+import { mergeDynamicConfig } from "../utils/block-references.js";
 import { getRequestLogger } from "../observability.js";
 import {
   SETUP_TOKEN_HEADER,
@@ -40,8 +42,7 @@ import {
   matchesSetupToken,
   shouldWarnAboutOpenSetup,
 } from "../utils/setup-token.js";
-import { resolveAdminAuthCollection } from "../utils/admin-auth.js";
-import { canManageUsersOf, getAdminRoleForCollection } from "../utils/admin-auth.js";
+import { canManageUsersOf, getAdminRoleForCollection, resolveAdminAuthCollection } from "../utils/admin-auth.js";
 import { resolveUserRoles } from "../utils/user-roles.js";
 import { flattenNamedFields } from "../plugins/merge.js";
 import { getFunctionRuntime } from "../runtime/function-runtime.js";
@@ -302,7 +303,11 @@ export class AuthController {
   }
 
   /** Whether this collection holds the admins of an app that signs them in externally. */
-  private isExternallySignedInAdmins(config: DyrectedConfig): boolean {
+  private async isExternallySignedInAdmins(c: Context<DyrectedContext>): Promise<boolean> {
+    // A project loaded per request can declare external sign-in the static config knows nothing about.
+    let config: DyrectedConfig = c.get("config");
+    const siteId = readProjectIdHeader(c.req) || c.get("siteId");
+    if (siteId && config.onSchemaFetch) config = mergeDynamicConfig(config, await config.onSchemaFetch(siteId));
     return (
       config.adminAuth?.mode === "external" &&
       resolveAdminAuthCollection(config.collections, config.adminAuth.collectionSlug)?.slug === this.collection.slug
@@ -325,7 +330,7 @@ export class AuthController {
     const initialized = result.total > 0;
     const setupTokenRequired = !initialized && Boolean(getConfiguredSetupToken());
 
-    if (!initialized && !this.isExternallySignedInAdmins(c.get("config")) && shouldWarnAboutOpenSetup()) {
+    if (!initialized && !(await this.isExternallySignedInAdmins(c)) && shouldWarnAboutOpenSetup()) {
       getRequestLogger(c, "auth").warn({
         msg:
           "No admin account exists yet and DYRECTED_SETUP_TOKEN is not set: the first visitor to the admin can create the administrator. Create it now, or set DYRECTED_SETUP_TOKEN.",
@@ -368,7 +373,7 @@ export class AuthController {
     const expectedSetupToken = getConfiguredSetupToken();
     // With external sign-in, nobody creates an admin by being first: only whoever
     // holds the server's setup token may add the first record.
-    if (!expectedSetupToken && this.isExternallySignedInAdmins(config)) {
+    if (!expectedSetupToken && (await this.isExternallySignedInAdmins(c))) {
       return c.json(
         {
           error: true,

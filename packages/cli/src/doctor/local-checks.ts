@@ -100,7 +100,12 @@ export async function checkEmail(config: DyrectedConfig, env: NodeJS.ProcessEnv 
 /** With external sign-in and pre-provisioning, the first admin record can only be made with the setup token. */
 export function checkAdminAuth(config: DyrectedConfig, env: NodeJS.ProcessEnv = process.env): DoctorFinding[] {
   const { adminAuth } = config;
-  if (adminAuth?.mode !== "external" || adminAuth.provisioningMode !== "preprovisioned_only") return [];
+  if (adminAuth?.mode !== "external") return [];
+  const providers = adminAuth.providers ?? [];
+  const onlyExisting =
+    adminAuth.provisioningMode === "preprovisioned_only" ||
+    (providers.length > 0 && providers.every((provider) => provider.allowJitProvisioning === false));
+  if (!onlyExisting) return [];
   if (env.DYRECTED_SETUP_TOKEN?.trim()) return [];
   return [
     {

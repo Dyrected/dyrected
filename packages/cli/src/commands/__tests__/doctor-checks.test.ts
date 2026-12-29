@@ -121,6 +121,14 @@ describe("external admin auth", () => {
     expect(checkAdminAuth(external("preprovisioned_only"), {})[0]).toMatchObject({ id: "auth.external-first-admin", level: "advice" });
   });
 
+  it("says the same when every provider turns just-in-time sign-up off", () => {
+    const providers = (...flags: Array<boolean | undefined>) =>
+      base({ adminAuth: { mode: "external", providers: flags.map((allowJitProvisioning, i) => ({ id: `p${i}`, allowJitProvisioning })) } });
+
+    expect(checkAdminAuth(providers(false, false), {})).toHaveLength(1);
+    expect(checkAdminAuth(providers(false, undefined), {})).toEqual([]);
+  });
+
   it("stays quiet with a setup token, or when sign-in creates admins itself", () => {
     expect(checkAdminAuth(external("preprovisioned_only"), { DYRECTED_SETUP_TOKEN: "t" })).toEqual([]);
     expect(checkAdminAuth(external("jit_only"), {})).toEqual([]);

@@ -94,7 +94,7 @@ If you deploy to production without a setup token, Dyrected logs one warning the
 
 With [Admin SSO](/docs/deployment-and-operations/authentication/admin-sso) (`adminAuth.mode: "external"`), `first-user` is closed on your admin collection, so nobody can become an admin by getting there first. It answers `403` with `code: "FIRST_USER_DISABLED"`. Your other auth collections work as described above.
 
-You only need to open it in one case: `provisioningMode: "preprovisioned_only"` with no admin record yet. Set `DYRECTED_SETUP_TOKEN` on the server and send it as `setupToken`, just as in the previous section. Use the email address your provider will report, so the first SSO sign-in matches this record.
+You only need to open it in one case: sign-in only accepts admins who already exist (`provisioningMode: "preprovisioned_only"`, or `allowJitProvisioning: false` on every provider) and there is no admin record yet. Set `DYRECTED_SETUP_TOKEN` on the server and send it as `setupToken`, just as in the previous section. Use the email address your provider will report, so the first SSO sign-in matches this record.
 
 ## Logging in and out
 

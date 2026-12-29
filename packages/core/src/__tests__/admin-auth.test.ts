@@ -569,6 +569,31 @@ describe("first-user with external admin auth", () => {
     expect(await count("__admins")).toBe(1);
   });
 
+  it("refuses when only the project's own config says sign-in is external", async () => {
+    const db = new InMemoryAdapter();
+    const app = await createDyrectedApp(
+      defineConfig({
+        collections: [defineCollection({ slug: "__admins", auth: true, fields: [] })],
+        globals: [],
+        db,
+        onSchemaFetch: async () => ({
+          collections: [],
+          globals: [],
+          adminAuth: { mode: "external" as const, providers: [] },
+        }),
+      }),
+    );
+
+    const response = await app.request("/api/collections/__admins/first-user", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-project-id": "project_a" },
+      body: JSON.stringify(credentials),
+    });
+
+    expect(response.status).toBe(403);
+    expect((await db.find({ collection: "__admins" })).total).toBe(0);
+  });
+
   it("leaves other auth collections and local admin auth as they were", async () => {
     expect((await (await setup("external")).firstUser("members")).status).toBe(200);
     expect((await (await setup("local")).firstUser("__admins")).status).toBe(200);
