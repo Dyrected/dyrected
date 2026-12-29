@@ -50,6 +50,32 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.39.0
+
+- Fixes filtering, board pagination, block validation, and two failing admin tests:
+
+  - Add the `not_contains` query operator (case-insensitive, keeps null and missing rows) across `parseSqlWhere`, `parseMongoWhere`, `where-match.ts`, and the conformance memory adapter. The admin's **Does not contain** filter now maps to `not_contains`, and unknown operators warn and return no condition instead of falling back to `contains`.
+  - Fix `in` and `not_in` on list fields (`multiSelect` and `hasMany` relationships) in SQLite, PostgreSQL, MySQL, and the conformance memory adapter to compare individual items instead of the whole JSON array, without substring matching.
+  - Match `url` fields against their link value when stored as objects in SQL adapters and client-side table filtering.
+  - Fix kanban **Load more** to fetch and append the next page instead of refetching page 1, keeping loaded pages intact across query invalidations.
+  - Validate fields inside `blocks` (including `blockReferences`) on both the client and the server (`CollectionService.create`/`update` for non-workflow collections and `transitionWorkflow` when publishing), skipping fields hidden by `admin.condition` and allowing drafts/autosave to save with incomplete blocks. Show the block label and index in the admin error list. Existing documents with invalid blocks will now show validation errors when publishing or updating a blocks field.
+  - Size the filter popover to fit the calendar when a date field is selected, refocus the filter value input after choosing a field, keep the table **No results.** message centered in view with a **Clear filters** button when filters or search are active, allow filtering `url` fields, and use the searchable user picker for `createdBy` and `updatedBy` (hidden when the current user cannot read the users collection).
+  - Fix the `media-library-dialog` test mock and placeholder check so the full admin test suite terminates, and update the two failing `email-template-editor` tests.
+
+- Long arrays and blocks are easier to read: lists with more than three items open closed, with Collapse all and Expand all, an item count, and a thumbnail and warning mark on each row. Clicking an error or a field in the preview opens the item that holds it. Object fields now sit in a card you can see. (`@dyrected/admin`)
+
+- The sidebar footer is one row: your account and the theme button. Customize Navigation and Setup are in the account menu. The edit screen's side column now lines up with the form, and the tool rail reaches the bottom of the window. (`@dyrected/admin`)
+
+- Table rows show up to three action links under the title again instead of only a `⋯` menu. With a mouse they show on row hover or keyboard focus. Move to trash and other destructive actions stay in the menu.
+
+  Tables are now sorted by clicking a column heading. The separate Sort button is gone from the table view. Each editor's sort is saved to their account, and admins can set it for everyone from the Fields menu. (`@dyrected/admin`)
+
+- Security: with `adminAuth.mode: "external"`, `POST /api/collections/<admins>/first-user` no longer creates an admin for an anonymous caller. It now answers `403 FIRST_USER_DISABLED`, unless `DYRECTED_SETUP_TOKEN` is set on the server and sent as `setupToken`. Other auth collections and local admin sign-in are unchanged. `dyrected doctor` flags `preprovisioned_only` setups that have no setup token. (`dyrected`, `@dyrected/core`)
+
+- Fix saving preferences on SQLite, which failed with "Too few parameter values were provided". Objects and lists can now be stored in promoted columns, and clearing a promoted column no longer brings back its old value. (`@dyrected/db-sqlite`)
+
+---
+
 ## v2.38.0
 
 - - Dates read as "26 Dec 2026", the calendar has month and year menus and a Today button, and times are picked on a 12-hour clock.
