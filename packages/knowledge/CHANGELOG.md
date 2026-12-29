@@ -1,5 +1,21 @@
 # @dyrected/knowledge
 
+## 0.9.2
+
+### Patch Changes
+
+- 54dbec1: Add `admin.previewUrl` and scoped live preview / click-to-edit support for visual globals (headers, footers, navigation, banners, branding) with full backwards compatibility for existing sites:
+
+  - Extend `GlobalConfig.admin` with `previewUrl` and `previewMode?: "postMessage"`.
+  - Add optional `global` / `collection` scoping to `useLivePreview`, `useDyPath`, and `DyPathProvider` (React and Vue/Nuxt) so page previews and global previews coexist on the same route without overwriting state or cross-firing click-to-edit events.
+  - Mount `LivePreviewPane` and click-to-edit field focus (`NestedEditorProvider`) in `GlobalEditorPage` when `global.admin.previewUrl` is configured.
+  - Add CLI `doctor` checks warning when a global sets `previewMode: "token"` or advising against absolute `previewUrl` strings.
+  - Update live-preview docs and skill references. Existing sites require no changes.
+
+- 2ebeb99: Clarify when and how to set up live preview and click-to-edit in the Dyrected skill (`references/frontend.md` and `SKILL.md`), covering detail collections with top-level/nested fields, block captions, `searchParams` draft token forwarding, `previewMode`, and verification for every collection with `previewUrl`.
+- Updated dependencies [54dbec1]
+  - @dyrected/core@2.40.0
+
 ## 0.9.1
 
 ### Patch Changes
