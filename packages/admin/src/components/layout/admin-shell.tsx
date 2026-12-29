@@ -1094,6 +1094,9 @@ function SidebarInner({
     )
   }
 
+  const hasAccountMenu = !isEmbedded && !!user
+  const setupHasUpdate = setupPageVisible && !!updateInfo?.hasUpdate
+
   return (
     <div className={cn("dy-flex dy-h-full dy-min-h-0 dy-flex-col", className)}>
       {/* Logo and Collapse Toggle */}
@@ -1318,8 +1321,11 @@ function SidebarInner({
       </nav>
 
       {/* Footer */}
-      <div className="dy-border-t dy-border-border dy-px-2 dy-py-2.5 dy-shrink-0 dy-space-y-1.5">
-        {!isEmbedded && user && (
+      <div className={cn(
+        "dy-flex dy-shrink-0 dy-items-center dy-gap-1 dy-border-t dy-border-border dy-px-2 dy-py-2",
+        collapsed && "dy-flex-col dy-gap-1.5"
+      )}>
+        {hasAccountMenu && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               {(() => {
@@ -1328,12 +1334,17 @@ function SidebarInner({
                     type="button"
                     aria-label={`Open account menu for ${getUserLabel(user)}`}
                     className={cn(
-                      "dy-group dy-flex dy-w-full dy-items-center dy-gap-2.5 dy-rounded-md dy-px-2.5 dy-py-2 dy-text-left dy-transition-colors hover:dy-bg-accent/70 focus-visible:dy-outline-none focus-visible:dy-ring-2 focus-visible:dy-ring-ring",
-                      collapsed ? "dy-justify-center dy-px-2" : ""
+                      "dy-group dy-flex dy-min-w-0 dy-items-center dy-gap-2 dy-rounded-md dy-px-2 dy-py-1.5 dy-text-left dy-transition-colors hover:dy-bg-accent/70 focus-visible:dy-outline-none focus-visible:dy-ring-2 focus-visible:dy-ring-ring",
+                      collapsed ? "dy-w-full dy-justify-center" : "dy-flex-1"
                     )}
                   >
-                    <div className="dy-flex dy-h-7 dy-w-7 dy-items-center dy-justify-center dy-rounded-full dy-bg-primary/15 dy-text-primary dy-font-semibold dy-text-xs dy-shrink-0">
+                    <div className="dy-relative dy-flex dy-h-7 dy-w-7 dy-items-center dy-justify-center dy-rounded-full dy-bg-primary/15 dy-text-primary dy-font-semibold dy-text-xs dy-shrink-0">
                       {getUserInitial(user)}
+                      {setupHasUpdate && (
+                        <span className="dy-absolute dy--right-0.5 dy--top-0.5 dy-h-2 dy-w-2 dy-rounded-full dy-bg-primary">
+                          <span className="dy-sr-only">Update available</span>
+                        </span>
+                      )}
                     </div>
                     {!collapsed && (
                       <>
@@ -1390,6 +1401,15 @@ function SidebarInner({
                 <SlidersHorizontal className="dy-h-4 dy-w-4" />
                 Customize Navigation
               </DropdownMenuItem>
+              {setupPageVisible && (
+                <DropdownMenuItem asChild className="dy-cursor-pointer dy-py-2">
+                  <Link to="/setup" onClick={onNavigate}>
+                    <Settings className="dy-h-4 dy-w-4" />
+                    Setup
+                    {setupHasUpdate && <span className="dy-ml-auto dy-text-[11px] dy-text-primary">Update available</span>}
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={logout}
@@ -1402,47 +1422,44 @@ function SidebarInner({
           </DropdownMenu>
         )}
 
-        <div className={cn(
-          "dy-flex dy-items-center dy-w-full",
-          collapsed ? "dy-flex-col dy-gap-1.5 dy-items-center" : "dy-justify-between dy-gap-1"
-        )}>
-          <div className={collapsed ? "dy-w-full" : "dy-flex-1 dy-min-w-0"}>
-            {setupPageVisible && (
-            <NavItem
-              to="/setup"
-              icon={Settings}
-              label={
-                <div className="dy-flex dy-items-center dy-justify-between dy-w-full dy-min-w-0">
-                  <span className="dy-truncate">Setup</span>
-                  {updateInfo?.hasUpdate && (
-                    <span className="dy-h-1.5 dy-w-1.5 dy-rounded-full dy-bg-primary dy-shrink-0 dy-ml-1.5" />
-                  )}
-                </div>
-              }
-              tooltipLabel="Setup"
-              active={location.pathname === "/setup"}
-              collapsed={collapsed}
-              onClick={onNavigate}
-            />
-            )}
-          </div>
-
-          <div className="dy-flex dy-items-center dy-gap-1">
+        {/* Without an account menu, these are the only way to setup and customizing. */}
+        {!hasAccountMenu && (
+          <>
+            <div className={collapsed ? "dy-w-full" : "dy-min-w-0 dy-flex-1"}>
+              {setupPageVisible && (
+                <NavItem
+                  to="/setup"
+                  icon={Settings}
+                  label={
+                    <div className="dy-flex dy-items-center dy-justify-between dy-w-full dy-min-w-0">
+                      <span className="dy-truncate">Setup</span>
+                      {setupHasUpdate && (
+                        <span className="dy-h-1.5 dy-w-1.5 dy-rounded-full dy-bg-primary dy-shrink-0 dy-ml-1.5" />
+                      )}
+                    </div>
+                  }
+                  tooltipLabel="Setup"
+                  active={location.pathname === "/setup"}
+                  collapsed={collapsed}
+                  onClick={onNavigate}
+                />
+              )}
+            </div>
             <button
               type="button"
               onClick={() => {
                 if (collapsed && onToggleCollapse) onToggleCollapse()
                 setIsCustomizing(true)
               }}
-              className="dy-flex dy-h-7 dy-w-7 dy-items-center dy-justify-center dy-rounded-md dy-text-muted-foreground hover:dy-bg-accent hover:dy-text-foreground dy-transition-colors"
+              className="dy-flex dy-h-7 dy-w-7 dy-shrink-0 dy-items-center dy-justify-center dy-rounded-md dy-text-muted-foreground hover:dy-bg-accent hover:dy-text-foreground dy-transition-colors"
               title="Customize Navigation"
               aria-label="Customize Navigation"
             >
               <SlidersHorizontal className="dy-h-3.5 dy-w-3.5" />
             </button>
-            <ThemeSelector collapsed={collapsed} iconOnly={!collapsed} />
-          </div>
-        </div>
+          </>
+        )}
+        <ThemeSelector collapsed={collapsed} iconOnly={!collapsed} />
       </div>
     </div>
   )
