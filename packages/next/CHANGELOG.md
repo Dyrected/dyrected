@@ -1,5 +1,14 @@
 # @dyrected/next
 
+## 2.41.0
+
+### Patch Changes
+
+- Updated dependencies [e960bc8]
+  - @dyrected/core@2.41.0
+  - @dyrected/sdk@2.41.0
+  - @dyrected/react@2.41.0
+
 ## 2.40.1
 
 ### Patch Changes
