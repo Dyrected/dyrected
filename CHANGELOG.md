@@ -2,6 +2,12 @@
 
 All notable changes to the Dyrected platform are documented in this file.
 
+## v9.1.1
+
+- Add an isolate-safe 8s timeout to outbound provider HTTP requests, guard `afterChange`/`afterDelete` hooks so transient notification errors do not fail document saves, skip rule processing when no rule matches a collection event, and avoid re-validating unchanged recipients during delivery status updates. (`@dyrected/plugin-notifications`)
+
+---
+
 ## v9.1.0
 
 - Upgrade `@dyrected/plugin-notifications` to support branded email HTML, dynamic object formatting, multiple recipients, and `__email_templates` integration:
