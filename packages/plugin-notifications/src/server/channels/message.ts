@@ -1,5 +1,6 @@
 /** What every channel sends, and the helpers they share. */
 import { htmlToText } from "../../shared/html.js";
+import { isHtmlFormat, type MessageFormat } from "../../shared/rules.js";
 import type { Channel } from "../../shared/types.js";
 
 export interface OutgoingMessage {
@@ -10,8 +11,12 @@ export interface OutgoingMessage {
   to: string;
   subject?: string;
   body: string;
-  /** `"html"` when the body is basic HTML. Email sends both the HTML and a plain-text copy. */
-  format?: "text" | "html";
+  /** `"text"` (default), `"rich"` (basic HTML), `"html"` (branded email HTML), or `"template"` (external template). */
+  format?: MessageFormat;
+  /** External provider template ID when `format` is `"template"`. */
+  externalTemplateId?: string;
+  /** Interpolated variables sent with an external template. */
+  templateVariables?: Record<string, unknown>;
   meta?: unknown;
 }
 
@@ -23,7 +28,7 @@ export async function failure(service: string, response: Response): Promise<Erro
 
 /** The body for a channel that cannot show formatting. A message that is HTML is turned into its words. */
 export function plainBody(message: OutgoingMessage): string {
-  return message.format === "html" ? htmlToText(message.body) : message.body;
+  return isHtmlFormat(message.format) ? htmlToText(message.body) : message.body;
 }
 
 /** The message as one block of text: the subject on its own line first, when there is one. */

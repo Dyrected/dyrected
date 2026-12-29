@@ -43,7 +43,9 @@ const CSS = `
 .ntf-mail-head{padding:10px 14px;background:${theme.muted};border-bottom:1px solid ${theme.border};font-size:13px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
 .ntf-mail-head dt{color:${theme.mutedText}}
 .ntf-mail-head dd{margin:0;overflow-wrap:anywhere}
-.ntf-mail-body{padding:14px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.ntf-mail-body{padding:14px;font-size:14px;line-height:1.55;overflow-x:auto}
+.ntf-mail-body table{max-width:100%}
+.ntf-mail-body img{max-width:100%;height:auto}
 .ntf-mail-body>:first-child{margin-top:0}
 .ntf-mail-body>:last-child{margin-bottom:0}
 .ntf-mail-body :is(p,ul,ol,blockquote){margin:0 0 10px}
@@ -99,7 +101,7 @@ export const CHANNELS_ORDER = Object.keys(CHANNEL_LABELS) as Channel[];
 
 /** What to type in "To", per channel. Slack and webhook messages go to the URL you configured, so it is a label. */
 export const RECIPIENT_HINTS: Record<Channel, { placeholder: string; help: string }> = {
-  email: { placeholder: "ada@example.com", help: "An email address." },
+  email: { placeholder: "ada@example.com, team@example.com", help: "One or more email addresses, separated by commas." },
   whatsapp: { placeholder: "+2348012345678", help: "A phone number with its country code." },
   telegram: { placeholder: "123456789 or @mychannel", help: "A chat ID, or the name of a public channel." },
   slack: { placeholder: "#alerts", help: "A label for you. The message goes to the Slack channel your webhook belongs to." },

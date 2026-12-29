@@ -197,7 +197,7 @@ describe("the delivery log", () => {
     fireEvent.click(await screen.findByText("Send a test message"));
     const options = within(screen.getByRole("radiogroup", { name: "Channel" })).getAllByRole("radio").map((option) => (option as HTMLInputElement).value);
     expect(options).toEqual(["email:Email", "slack:Slack"]);
-    expect(screen.getByPlaceholderText("ada@example.com")).toBeTruthy();
+    expect(screen.getByPlaceholderText("ada@example.com, team@example.com")).toBeTruthy();
     // Slack messages go to the channel's own URL, so there is nobody to type.
     pick(/^Slack/);
     expect(screen.queryByLabelText("To")).toBeNull();
@@ -778,7 +778,7 @@ describe("what an everyday admin sees", () => {
     await waitFor(() =>
       expect(client.create).toHaveBeenCalledWith(
         "notifications_rules",
-        expect.objectContaining({ on: "update", to: "{{ doc.email }}", format: "html", when: "doc.status == 'paid' && previous.status != 'paid'", name: "Email when status becomes paid" }),
+        expect.objectContaining({ on: "update", to: "{{ doc.email }}", format: "rich", when: "doc.status == 'paid' && previous.status != 'paid'", name: "Email when status becomes paid" }),
       ),
     );
   });
@@ -800,7 +800,7 @@ describe("what an everyday admin sees", () => {
     await waitFor(() => expect(mail.textContent).toContain("Good news"));
     expect(mail.querySelector("u")?.textContent).toBe("ada@example.com");
     fireEvent.click(screen.getByRole("button", { name: "Turn it on" }));
-    await waitFor(() => expect(client.create).toHaveBeenCalledWith("notifications_rules", expect.objectContaining({ subject: "Good news", body: "<p>Thanks, <u>{{ doc.email }}</u></p>", format: "html" })));
+    await waitFor(() => expect(client.create).toHaveBeenCalledWith("notifications_rules", expect.objectContaining({ subject: "Good news", body: "<p>Thanks, <u>{{ doc.email }}</u></p>", format: "rich" })));
   });
 
   it("does not let a value from a record add markup to the preview", async () => {

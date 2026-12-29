@@ -6,7 +6,7 @@ import { InMemoryAdapter } from "@dyrected/core/conformance";
 import { notificationsPlugin, type NotificationRule } from "../../src/server/index.js";
 import { MESSAGES } from "../../src/server/deliver.js";
 import { renderTemplate, templatePaths, invalidPlaceholders } from "../../src/shared/template.js";
-import { runRule, ruleProblems } from "../../src/shared/rules.js";
+import { runRule, runRuleAll, ruleProblems } from "../../src/shared/rules.js";
 
 const trusted = { overrideAccess: true };
 
@@ -127,5 +127,84 @@ describe("rules in a running app", () => {
 
   it("refuses to start with a rule that cannot work", async () => {
     await expect(app([{ ...paid, collection: "oders" }])).rejects.toThrow(/"oders" does not exist/);
+  });
+
+  it("fans out to multiple deduplicated email recipients", async () => {
+    const server = await app([
+      { name: "Team alert", collection: "orders", on: "create", channel: "email", to: "a@example.com, B@example.com, a@example.com", subject: "New", body: "Order for {{ doc.name }}" },
+    ]);
+    const orders = server.collection("orders") as unknown as Orders;
+    await orders.create({ name: "Ada", email: "ada@example.com" }, trusted);
+    const queued = await sent(server);
+    expect(queued.map((msg) => msg.to)).toEqual(["a@example.com", "B@example.com"]);
+  });
+
+  it("validates multiple recipients and returns one outcome per unique address", () => {
+    const outcomes = runRuleAll(
+      { name: "Alert", collection: "orders", on: "create", channel: "email", to: ["a@example.com", "b@example.com", "A@example.com"], body: "Hi {{ doc.name }}" },
+      { collection: "orders", event: "create", doc: { name: "Ada" } },
+    );
+    expect(outcomes).toHaveLength(2);
+    expect(outcomes[0]).toMatchObject({ status: "message", to: "a@example.com" });
+    expect(outcomes[1]).toMatchObject({ status: "message", to: "b@example.com" });
+  });
+
+  it("renders a saved __email_templates HTML template and supports config.email.send fallback", async () => {
+    const coreSend = async (mail: Record<string, unknown>) => {
+      dispatched.push(mail);
+    };
+    const dispatched: Array<Record<string, unknown>> = [];
+    const config = defineConfig({
+      db: new InMemoryAdapter(),
+      email: { from: "App <noreply@example.com>", adminEditable: true, send: coreSend as never },
+      collections: [{ slug: "orders", fields: [{ name: "name", type: "text" }, { name: "email", type: "text" }, { name: "data", type: "json" }] }],
+      globals: [],
+      plugins: [
+        notificationsPlugin({
+          manageInAdmin: false,
+          notify: [
+            {
+              name: "Submission alert",
+              collection: "orders",
+              on: "create",
+              channel: "email",
+              to: "team@example.com",
+              format: "template",
+              template: "submission_alert",
+            },
+          ],
+        }),
+      ],
+    });
+    await createDyrectedApp(config as never);
+    const server = createServerClient(config as never, { allowOverrideAccess: true }) as unknown as ServerClient;
+    await (server.collection("__email_templates") as unknown as Orders).create(
+      {
+        collectionSlug: "*",
+        purpose: "submission_alert",
+        format: "html",
+        subject: "New from {{ doc.name }}",
+        rawHtml: '<table role="presentation" style="width:100%"><tr><td>{{ doc.data | table }}</td></tr></table>',
+        active: true,
+      },
+      trusted,
+    );
+    await (server.collection("orders") as unknown as Orders).create(
+      { name: "Ada", email: "ada@example.com", data: { company: "Analytical Engines", note: "<script>x</script>" } },
+      trusted,
+    );
+    const task = (config.tasks ?? []).find((t: { name: string }) => t.name === "notifications:deliver") as { run(ctx: { signal: AbortSignal }): Promise<void> };
+    await task.run({ signal: new AbortController().signal });
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0]).toMatchObject({ to: "team@example.com", subject: "New from Ada" });
+    expect(String(dispatched[0]?.html)).toContain("Analytical Engines");
+    expect(String(dispatched[0]?.html)).toContain("&lt;script&gt;x&lt;/script&gt;");
+    expect(String(dispatched[0]?.html)).not.toContain("<script>");
+  });
+
+  it("deduplicates egress hosts in plugin permissions", () => {
+    const plugin = notificationsPlugin({ email: { from: "Acme <a@example.com>", provider: "resend", apiKey: "k" } });
+    const egress = plugin.permissions?.egress ?? [];
+    expect(egress.length).toBe(new Set(egress).size);
   });
 });

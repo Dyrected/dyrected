@@ -1,5 +1,5 @@
 import type { PluginBaseOptions, SecretRef } from "@dyrected/core";
-import type { NotificationRule } from "./rules.js";
+import type { MessageFormat, NotificationRule } from "./rules.js";
 
 /** How a message is delivered. */
 export type Channel = "email" | "whatsapp" | "slack" | "telegram" | "webhook";
@@ -208,6 +208,18 @@ export interface NotificationsOptions extends PluginBaseOptions {
 
 export type MessageStatus = "pending" | "sending" | "sent" | "failed";
 
+/** Summary of an entry in Dyrected's `__email_templates` collection, shared with the admin UI. */
+export interface EmailTemplateSummary {
+  id: string;
+  purpose: string;
+  collectionSlug: string;
+  format: "html" | "external_template";
+  subject?: string;
+  rawHtml?: string;
+  externalTemplateId?: string;
+  active?: boolean;
+}
+
 /** A row of the `notifications_messages` collection. */
 export interface NotificationMessage {
   id: string;
@@ -215,8 +227,12 @@ export interface NotificationMessage {
   to: string;
   subject?: string;
   body: string;
-  /** `"html"` when the body is basic HTML. Only email sends it that way. */
-  format?: "text" | "html";
+  /** `"text"` (default), `"rich"` (basic HTML), `"html"` (branded email HTML), or `"template"` (external template ID). */
+  format?: MessageFormat;
+  /** External provider template ID when `format` is `"template"`. */
+  externalTemplateId?: string;
+  /** Interpolated variables sent with an external template. */
+  templateVariables?: Record<string, unknown>;
   status: MessageStatus;
   /** The rule that made this message, when one did. */
   rule?: string;

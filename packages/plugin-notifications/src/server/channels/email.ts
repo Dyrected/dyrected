@@ -1,10 +1,11 @@
 import { htmlToText, sanitizeEmailHtml } from "../../shared/html.js";
+import { isHtmlFormat } from "../../shared/rules.js";
 import type { EmailChannel, SesSettings, SmtpSettings } from "../../shared/types.js";
 import { failure, type OutgoingMessage } from "./message.js";
 
-/** The body of an email: both the HTML and its plain-text copy for an HTML message, and just the text otherwise. */
-function emailBody(message: OutgoingMessage): { text: string; html?: string } {
-  if (message.format !== "html") return { text: message.body };
+/** The body of an email: both the HTML and its plain-text copy for an HTML/rich message, and just the text otherwise. */
+export function emailBody(message: OutgoingMessage): { text: string; html?: string } {
+  if (!isHtmlFormat(message.format)) return { text: message.body };
   const html = sanitizeEmailHtml(message.body);
   return { text: htmlToText(html), html };
 }
@@ -15,6 +16,9 @@ export async function sendEmail(
   options: { from: string },
   apiKey: string,
 ): Promise<void> {
+  if (message.externalTemplateId) {
+    throw new Error(`Resend cannot send external provider template "${message.externalTemplateId}" directly. Switch the template to HTML in Email Templates, or send through Seamailer or config.email.send.`);
+  }
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -29,17 +33,28 @@ export async function sendSeamailer(
   options: { from: string },
   apiKey: string,
 ): Promise<void> {
-  const body = emailBody(message);
+  const payload = message.externalTemplateId
+    ? {
+        from: options.from,
+        to: [{ email: message.to }],
+        ...(message.subject ? { subject: message.subject } : {}),
+        templateId: /^\d+$/.test(message.externalTemplateId) ? Number(message.externalTemplateId) : message.externalTemplateId,
+        ...(message.templateVariables ? { variables: message.templateVariables } : {}),
+      }
+    : (() => {
+        const body = emailBody(message);
+        return {
+          from: options.from,
+          to: [{ email: message.to }],
+          subject: message.subject ?? "",
+          textPart: body.text,
+          ...(body.html ? { htmlPart: body.html } : {}),
+        };
+      })();
   const response = await fetch("https://api.seamailer.app/v1.0/connect/v1.0/email/send", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: options.from,
-      to: [{ email: message.to }],
-      subject: message.subject ?? "",
-      textPart: body.text,
-      ...(body.html ? { htmlPart: body.html } : {}),
-    }),
+    body: JSON.stringify(payload),
   });
   if (!response.ok) throw await failure("Seamailer", response);
 }

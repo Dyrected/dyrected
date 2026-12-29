@@ -9,7 +9,7 @@ import { compileCondition, type ConditionDraft } from "./condition.js";
 import { previewOf } from "./preview.js";
 import { RecipeForm, RecipePicker } from "./recipe-screens.js";
 import { emailFieldsOf, fieldLabel, type RecipeId } from "./recipes.js";
-import { blank, fromDoc, recipientOf, subjectOf, throughChannel, valuesOf, type Draft } from "./draft.js";
+import { blank, fromDoc, recipientOf, subjectOf, throughChannel, valuesOf, withFormat, type Draft } from "./draft.js";
 import { MailPreview, MessageEditor } from "../../components/message-editor.js";
 import { RULES, destinationKey, isReady, messageOf, usableChannels, type Destination, type Doc, type Setup } from "../../lib/data.js";
 import { Badge, Button, CHANNEL_LABELS, CHANNELS_ORDER, Choice, EmptyState, Field, Input, Notice, RECIPIENT_HINTS, Switch, TAKES_RECIPIENT, TAKES_SUBJECT, Textarea, card, showsAsRadios, fieldProps, heading, helpText, theme } from "../../components/kit.js";
@@ -50,7 +50,7 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
     };
   }, [client, draft.collection]);
 
-  const preview = useMemo(() => previewOf(draft, expression, sample), [draft, expression, sample]);
+  const preview = useMemo(() => previewOf(draft, expression, sample, setup.templates), [draft, expression, sample, setup.templates]);
   const unknown = [...new Set([...templatePaths(recipientOf(draft)), ...templatePaths(subjectOf(draft)), ...templatePaths(draft.body)])].filter(
     (path) => path.startsWith("doc.") && fields.length > 0 && !fields.some((field) => field.name === (path.slice(4).split(/[.[]/)[0] ?? "")),
   );
@@ -180,8 +180,8 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
                   <Choice id="ntf-rule-to-field" layout="row" value={addressField} options={addressFields.map((field) => ({ value: field.name, label: fieldLabel(field) }))} onChange={(name) => set("to", `{{ doc.${name} }}`)} />
                 </Field>
               ) : (
-                <Field id="ntf-rule-to" label={draft.channel === "email" ? "Address" : "To"} help={draft.channel === "email" ? undefined : `${hint.help} Use {{ doc.field }} to take it from the record.`}>
-                  <Input {...fieldProps("ntf-rule-to", { help: draft.channel !== "email" })} value={draft.to} placeholder={hint.placeholder} onChange={(event) => set("to", event.target.value)} required />
+                <Field id="ntf-rule-to" label={draft.channel === "email" ? "Address" : "To"} help={draft.channel === "email" ? hint.help : `${hint.help} Use {{ doc.field }} to take it from the record.`}>
+                  <Input {...fieldProps("ntf-rule-to", { help: true })} value={draft.to} placeholder={hint.placeholder} onChange={(event) => set("to", event.target.value)} required />
                 </Field>
               )}
             </>
@@ -195,12 +195,32 @@ function RuleForm({ setup, channelsReady, initial, onClose, onGoToChannels }: { 
         <fieldset className="ntf-step">
           <legend style={heading}>3. What should it say?</legend>
           {TAKES_SUBJECT[draft.channel] && (
-            <Field id="ntf-rule-subject" label={draft.channel === "email" ? "Subject" : "Subject (optional)"} help={draft.channel === "email" ? undefined : "Shown in bold above the message."}>
-              <Input {...fieldProps("ntf-rule-subject", { help: draft.channel !== "email" })} value={draft.subject} onChange={(event) => set("subject", event.target.value)} />
+            <Field
+              id="ntf-rule-subject"
+              label={draft.format === "template" ? "Subject (optional override)" : draft.channel === "email" ? "Subject" : "Subject (optional)"}
+              help={draft.format === "template" ? "Leave empty to use the template's own subject." : draft.channel === "email" ? undefined : "Shown in bold above the message."}
+            >
+              <Input {...fieldProps("ntf-rule-subject", { help: draft.channel !== "email" || draft.format === "template" })} value={draft.subject} onChange={(event) => set("subject", event.target.value)} />
             </Field>
           )}
-          <MessageEditor key={draft.format} id="ntf-rule-body" channel={draft.channel} value={draft.body} onChange={(body) => set("body", body)} fields={fields} collectionLabel={setup.collections.find((collection) => collection.slug === draft.collection)?.label ?? draft.collection} />
-          {unknown.length > 0 && (
+          <MessageEditor
+            key={draft.format}
+            id="ntf-rule-body"
+            channel={draft.channel}
+            format={draft.format}
+            onFormatChange={(next) => setDraft((current) => withFormat(current, next))}
+            value={draft.body}
+            onChange={(body) => set("body", body)}
+            template={draft.template}
+            onTemplateChange={(template) => set("template", template)}
+            templateCollection={draft.templateCollection}
+            onTemplateCollectionChange={(scope) => set("templateCollection", scope)}
+            templates={setup.templates}
+            hasEmailTemplates={setup.hasEmailTemplates}
+            fields={fields}
+            collectionLabel={setup.collections.find((collection) => collection.slug === draft.collection)?.label ?? draft.collection}
+          />
+          {draft.format !== "template" && unknown.length > 0 && (
             <Notice tone="warn">
               {unknown.join(", ")} {unknown.length === 1 ? "is not a field" : "are not fields"} of {draft.collection}, so {unknown.length === 1 ? "it" : "they"} would come out empty.
             </Notice>
@@ -380,6 +400,9 @@ export function RulesTab({ setup, channelsReady, canConnect, onGoToChannels }: {
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                   <strong>{rule.name}</strong>
                   {rule.enabled === false && <Badge tone="neutral">Off</Badge>}
+                  {rule.channel === "email" && rule.format === "template" && rule.template && <Badge tone="info">Template: {rule.template}</Badge>}
+                  {rule.channel === "email" && rule.format === "html" && <Badge tone="neutral">HTML</Badge>}
+                  {rule.channel === "email" && rule.format === "text" && <Badge tone="neutral">Plain text</Badge>}
                   {!isReady(channelsReady, rule.channel, rule.destination) && <Badge tone="warn">{rule.destination || CHANNEL_LABELS[rule.channel as Channel]} not set up</Badge>}
                 </div>
                 <div style={helpText}>

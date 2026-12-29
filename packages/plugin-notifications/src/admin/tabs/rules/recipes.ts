@@ -49,20 +49,28 @@ function messageFields(fields: FieldInfo[]): FieldInfo[] {
   return fields.filter((field) => !NOT_TEXT.has(field.type ?? "text") && !field.name.startsWith("_"));
 }
 
-/** A few "Label: {{ doc.field }}" lines, so a message says what arrived and not only that something did. */
+/** A few "Label: {{ doc.field }}" lines (or `| entries` for JSON fields like form submissions), so a message says what arrived. */
 export function summaryOf(fields: FieldInfo[], limit = 6): string {
-  return messageFields(fields)
+  const lines = messageFields(fields)
     .slice(0, limit)
-    .map((field) => `${fieldLabel(field)}: {{ doc.${field.name} }}`)
-    .join("\n");
+    .map((field) => `${fieldLabel(field)}: {{ doc.${field.name} }}`);
+  if (lines.length === 0) {
+    const jsonField = fields.find((field) => field.type === "json");
+    if (jsonField) return `{{ doc.${jsonField.name} | entries }}`;
+  }
+  return lines.join("\n");
 }
 
 /** The same lines as `summaryOf`, as paragraphs with the label in bold, for an email written in HTML. */
 export function summaryHtmlOf(fields: FieldInfo[], limit = 6): string {
-  return messageFields(fields)
+  const lines = messageFields(fields)
     .slice(0, limit)
-    .map((field) => `<p><strong>${escapeHtml(fieldLabel(field))}:</strong> {{ doc.${field.name} }}</p>`)
-    .join("");
+    .map((field) => `<p><strong>${escapeHtml(fieldLabel(field))}:</strong> {{ doc.${field.name} }}</p>`);
+  if (lines.length === 0) {
+    const jsonField = fields.find((field) => field.type === "json");
+    if (jsonField) return `{{ doc.${jsonField.name} | entries }}`;
+  }
+  return lines.join("");
 }
 
 /** Fields that probably hold an email address, best guess first. */

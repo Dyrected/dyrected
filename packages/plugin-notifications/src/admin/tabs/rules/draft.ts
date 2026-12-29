@@ -1,5 +1,5 @@
 import { htmlToText, textToHtml } from "../../../shared/html.js";
-import type { MessageFormat, RuleEvent } from "../../../shared/rules.js";
+import { isHtmlFormat, type MessageFormat, type RuleEvent } from "../../../shared/rules.js";
 import type { Channel } from "../../../shared/types.js";
 import { compileCondition, parseCondition, type ConditionDraft } from "./condition.js";
 import { usableChannels, type Destination, type Doc, type Setup } from "../../lib/data.js";
@@ -14,17 +14,24 @@ export interface Draft {
   on: RuleEvent;
   condition: ConditionDraft;
   channel: Channel;
-  /** Name of the saved channel to send through. Empty means the one set in code. */
+  /** Name of the saved channel to send through. Empty means the one set in code or `config.email`. */
   destination: string;
   to: string;
   subject: string;
   body: string;
-  /** Email is written in basic HTML (bold, links, lists). Every other channel is plain text. */
+  /**
+   * Email supports `"text"`, `"rich"` (basic rich text editor), `"html"` (branded email-safe HTML),
+   * and `"template"` (an entry from `__email_templates`). Every other channel uses `"text"`.
+   */
   format: MessageFormat;
+  /** Selected `__email_templates` purpose key when `format === "template"`. */
+  template: string;
+  /** Optional `collectionSlug` scope for the selected template. */
+  templateCollection: string;
 }
 
-/** The format a channel's messages are written in. */
-export const formatFor = (channel: Channel): MessageFormat => (channel === "email" ? "html" : "text");
+/** The default format for a channel when creating a new rule. */
+export const formatFor = (channel: Channel): MessageFormat => (channel === "email" ? "rich" : "text");
 
 export const blank = (collection: string, through: Destination | undefined): Draft => ({
   name: "",
@@ -38,15 +45,33 @@ export const blank = (collection: string, through: Destination | undefined): Dra
   subject: "",
   body: "",
   format: formatFor(through?.channel ?? "email"),
+  template: "",
+  templateCollection: "",
 });
 
 /**
- * The draft sent through another channel. A message written for email is HTML and one for chat is plain text,
- * so the words are carried over in the new format and nothing typed is lost.
+ * Switches a draft's message format while preserving what the user already typed.
+ * Moving between `"rich"` and `"html"` keeps the markup intact.
+ */
+export function withFormat(draft: Draft, format: MessageFormat): Draft {
+  if (format === draft.format) return draft;
+  if (format === "template") return { ...draft, format };
+  const fromHtml = isHtmlFormat(draft.format);
+  const toHtml = isHtmlFormat(format);
+  const body = fromHtml === toHtml ? draft.body : toHtml ? textToHtml(draft.body) : htmlToText(draft.body);
+  return { ...draft, format, body };
+}
+
+/**
+ * The draft sent through another channel. Moving away from email drops email-only formats to `"text"`.
  */
 export function throughChannel(draft: Draft, channel: Channel, destination: string): Draft {
-  const format = formatFor(channel);
-  const body = format === draft.format ? draft.body : format === "html" ? textToHtml(draft.body) : htmlToText(draft.body);
+  if (channel !== "email") {
+    const body = isHtmlFormat(draft.format) ? htmlToText(draft.body) : draft.body;
+    return { ...draft, channel, destination, format: "text", body, template: "", templateCollection: "" };
+  }
+  const format = draft.channel === "email" ? draft.format : formatFor("email");
+  const body = draft.channel === "email" ? draft.body : format === "text" ? draft.body : textToHtml(draft.body);
   return { ...draft, channel, destination, format, body };
 }
 
@@ -55,6 +80,15 @@ export function fromDoc(doc: Doc, setup: Setup): Draft {
   const options = usableChannels(setup);
   const fallback = doc.destination ? undefined : options.find((entry) => entry.channel === doc.channel);
   const fields = setup.collections.find((collection) => collection.slug === doc.collection)?.fields ?? [];
+  const rawFormat = doc.format as MessageFormat | undefined;
+  const format: MessageFormat =
+    doc.channel !== "email"
+      ? "text"
+      : rawFormat === "text" || rawFormat === "rich" || rawFormat === "html" || rawFormat === "template"
+        ? rawFormat
+        : doc.template
+          ? "template"
+          : "text";
   return {
     id: doc.id,
     name: doc.name,
@@ -64,11 +98,12 @@ export function fromDoc(doc: Doc, setup: Setup): Draft {
     condition: parseCondition(doc.when ?? "", doc.on, fields),
     channel: doc.channel,
     destination: doc.destination ?? fallback?.destination ?? "",
-    to: doc.to,
+    to: Array.isArray(doc.to) ? doc.to.join(", ") : (doc.to ?? ""),
     subject: doc.subject ?? "",
-    // A message saved as plain text opens in the editor as paragraphs, and is saved as HTML from then on.
-    format: formatFor(doc.channel),
-    body: doc.channel === "email" && doc.format !== "html" ? textToHtml(doc.body) : doc.body,
+    format,
+    body: doc.body ?? "",
+    template: typeof doc.template === "string" ? doc.template : "",
+    templateCollection: typeof doc.templateCollection === "string" ? doc.templateCollection : "",
   };
 }
 
@@ -79,9 +114,15 @@ export function recipientOf(draft: Draft): string {
 
 export const subjectOf = (draft: Draft): string => (TAKES_SUBJECT[draft.channel] ? draft.subject : "");
 
-
-/** What the rules collection stores for a draft. Fields the channel does not use are left empty, so switching channels leaves nothing stale. */
+/** What the rules collection stores for a draft. Fields the channel or format does not use are cleared. */
 export function valuesOf(draft: Draft, fields: Array<{ name: string; type?: string }>) {
   const { id: _id, condition, ...rest } = draft;
-  return { ...rest, to: recipientOf(draft), subject: subjectOf(draft), when: compileCondition(condition, draft.on, fields) };
+  return {
+    ...rest,
+    to: recipientOf(draft),
+    subject: subjectOf(draft),
+    template: draft.format === "template" ? draft.template.trim() : "",
+    templateCollection: draft.format === "template" ? draft.templateCollection.trim() : "",
+    when: compileCondition(condition, draft.on, fields),
+  };
 }

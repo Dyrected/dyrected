@@ -1,10 +1,11 @@
-import type { Channel } from "../../shared/types.js";
+import type { Channel, EmailTemplateSummary } from "../../shared/types.js";
 import { CHANNELS_ORDER, CHANNEL_LABELS } from "../components/kit.js";
 import type { FieldInfo } from "../tabs/rules/condition.js";
 
 export const MESSAGES = "notifications_messages";
 export const CHANNELS = "notifications_channels";
 export const RULES = "notifications_rules";
+export const EMAIL_TEMPLATES = "__email_templates";
 /** Shown in place of a stored secret. Must match the server's mask. */
 export const SECRET_MASK = "••••••••";
 
@@ -47,6 +48,12 @@ export interface Setup {
   collections: CollectionInfo[];
   /** Channels an admin saved. */
   stored: Doc[];
+  /** Whether `config.email.send` is configured as a fallback email transport. */
+  hasCoreEmail: boolean;
+  /** Whether `__email_templates` exists in this app. */
+  hasEmailTemplates: boolean;
+  /** Active email templates from `__email_templates`. */
+  templates: EmailTemplateSummary[];
 }
 
 /** Reads a collection's labels and fields from its schema. */
@@ -71,14 +78,34 @@ export async function loadSetup(client: any): Promise<Setup> {
   const schemas = await client.getSchemas();
   const all: any[] = schemas?.collections ?? [];
   const channels = all.find((collection) => collection.slug === CHANNELS);
-  if (!channels) return { managed: false, codeChannels: [], canStoreSecrets: false, guide: false, collections: [], stored: [] };
+  if (!channels) return { managed: false, codeChannels: [], canStoreSecrets: false, guide: false, collections: [], stored: [], hasCoreEmail: false, hasEmailTemplates: false, templates: [] };
   const capabilities = (channels.fields?.find((field: any) => field.name === "capabilities")?.defaultValue ?? {}) as {
     codeChannels?: CodeChannelInfo[];
     canStoreSecrets?: boolean;
     guide?: boolean;
     collections?: string[];
+    hasCoreEmail?: boolean;
+    hasEmailTemplates?: boolean;
   };
   const stored = (await client.find(CHANNELS, { limit: 100, sort: "createdAt", depth: 0 })).docs as Doc[];
+  let templates: EmailTemplateSummary[] = [];
+  if (capabilities.hasEmailTemplates || all.some((collection) => collection.slug === EMAIL_TEMPLATES)) {
+    try {
+      const result = await client.find(EMAIL_TEMPLATES, { where: { active: { equals: true } }, limit: 200, depth: 0 });
+      templates = ((result?.docs ?? []) as Doc[]).map((doc) => ({
+        id: String(doc.id ?? ""),
+        purpose: String(doc.purpose ?? ""),
+        collectionSlug: String(doc.collectionSlug ?? "*"),
+        format: doc.format === "external_template" ? "external_template" : "html",
+        ...(typeof doc.subject === "string" ? { subject: doc.subject } : {}),
+        ...(typeof doc.rawHtml === "string" ? { rawHtml: doc.rawHtml } : {}),
+        ...(doc.externalTemplateId !== undefined && doc.externalTemplateId !== null ? { externalTemplateId: String(doc.externalTemplateId) } : {}),
+        active: doc.active !== false,
+      }));
+    } catch {
+      templates = [];
+    }
+  }
   return {
     managed: true,
     codeChannels: capabilities.codeChannels ?? [],
@@ -86,6 +113,9 @@ export async function loadSetup(client: any): Promise<Setup> {
     guide: capabilities.guide !== false,
     collections: (capabilities.collections ?? []).map((slug) => collectionInfo(slug, all.find((collection) => collection.slug === slug))),
     stored,
+    hasCoreEmail: !!capabilities.hasCoreEmail,
+    hasEmailTemplates: !!capabilities.hasEmailTemplates || all.some((collection) => collection.slug === EMAIL_TEMPLATES),
+    templates,
   };
 }
 
@@ -113,6 +143,9 @@ export function usableChannels(setup: Setup): Destination[] {
       if (doc.channel !== channel || doc.enabled === false) continue;
       const name: string | undefined = doc.name || undefined;
       list.push({ key: destinationKey(channel, name), channel, destination: name, label: name && name !== CHANNEL_LABELS[channel] ? `${name} · ${CHANNEL_LABELS[channel]}` : CHANNEL_LABELS[channel] });
+    }
+    if (channel === "email" && setup.hasCoreEmail && !setup.codeChannels.some((entry) => entry.channel === "email")) {
+      list.push({ key: destinationKey("email", undefined), channel: "email", destination: undefined, label: "Email (config.email)" });
     }
   }
   return list;
