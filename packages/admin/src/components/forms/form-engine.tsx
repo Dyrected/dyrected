@@ -84,6 +84,8 @@ interface FormEngineProps {
 export interface SubmitCurrentDraftOptions {
   /** Values merged over the form's values for this call. Validated like any other value. */
   overrides?: Record<string, unknown>
+  /** Skip validating fields inside `blocks` (used for manual draft saves). */
+  skipBlockValidation?: boolean
 }
 
 export interface FormEngineHandle {
@@ -152,7 +154,7 @@ function FormEngineInner({
   body,
   sidebar,
 }: FormEngineProps, ref: React.ForwardedRef<FormEngineHandle>) {
-  const { user } = useDyrected()
+  const { user, schemas } = useDyrected()
   const { activePath, navigateToPath, getStableId, reveal } = useNestedEditor()
   const [searchParams, setSearchParams] = useSearchParams()
   const isDrilledIn = activePath.length > 0
@@ -174,51 +176,66 @@ function FormEngineInner({
     })
   }, [fields, dynamicOptions])
 
-  const schemaShape = buildSchemaShape(fields, isEdit)
-
   const hasPassword = fields.some(
     (f) => f.name === "password" || (f.type as string) === "password",
   )
 
-  // Password-change fields are tracked in the form state but submitted via the
-  // dedicated /change-password endpoint (handled in edit-page). They are NOT
-  // mixed into the normal PATCH payload.
-  if (hasPassword && passwordChangeMode !== null) {
-    schemaShape.oldPassword = z.string().nullable().optional().or(z.literal(""))
-    schemaShape.newPassword = z.string().nullable().optional().or(z.literal(""))
-    schemaShape.confirmPassword = z.string().nullable().optional().or(z.literal(""))
-  }
+  const buildDynamicFormSchema = useCallback(
+    (docValues?: Record<string, any>, options?: { skipBlockValidation?: boolean }) => {
+      const shape = buildSchemaShape(fields, isEdit, {
+        blocks: schemas?.blocks,
+        user,
+        doc: docValues,
+        skipBlockValidation: options?.skipBlockValidation,
+      })
 
-  let formSchema: z.ZodTypeAny = z.object(schemaShape)
+      // Password-change fields are tracked in the form state but submitted via the
+      // dedicated /change-password endpoint (handled in edit-page). They are NOT
+      // mixed into the normal PATCH payload.
+      if (hasPassword && passwordChangeMode !== null) {
+        shape.oldPassword = z.string().nullable().optional().or(z.literal(""))
+        shape.newPassword = z.string().nullable().optional().or(z.literal(""))
+        shape.confirmPassword = z.string().nullable().optional().or(z.literal(""))
+      }
 
-  if (hasPassword && passwordChangeMode !== null) {
-    formSchema = formSchema
-      .refine(
-        (data: Record<string, string | undefined>) => {
-          if (data.newPassword && data.newPassword !== data.confirmPassword) return false
-          return true
-        },
-        { message: "Passwords do not match", path: ["confirmPassword"] },
-      )
-      .refine(
-        (data: Record<string, string | undefined>) => {
-          // oldPassword only required when self (not admin bypass)
-          if (passwordChangeMode === 'self' && data.newPassword && !data.oldPassword) return false
-          return true
-        },
-        { message: "Current password is required to change password", path: ["oldPassword"] },
-      )
-      .refine(
-        (data: Record<string, string | undefined>) => {
-          if (data.newPassword && data.newPassword.length < 8) return false
-          return true
-        },
-        { message: "Password must be at least 8 characters", path: ["newPassword"] },
-      )
-  }
+      let schemaObj: z.ZodTypeAny = z.object(shape)
 
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+      if (hasPassword && passwordChangeMode !== null) {
+        schemaObj = schemaObj
+          .refine(
+            (data: Record<string, string | undefined>) => {
+              if (data.newPassword && data.newPassword !== data.confirmPassword) return false
+              return true
+            },
+            { message: "Passwords do not match", path: ["confirmPassword"] },
+          )
+          .refine(
+            (data: Record<string, string | undefined>) => {
+              // oldPassword only required when self (not admin bypass)
+              if (passwordChangeMode === 'self' && data.newPassword && !data.oldPassword) return false
+              return true
+            },
+            { message: "Current password is required to change password", path: ["oldPassword"] },
+          )
+          .refine(
+            (data: Record<string, string | undefined>) => {
+              if (data.newPassword && data.newPassword.length < 8) return false
+              return true
+            },
+            { message: "Password must be at least 8 characters", path: ["newPassword"] },
+          )
+      }
+
+      return schemaObj
+    },
+    [fields, isEdit, schemas?.blocks, user, hasPassword, passwordChangeMode],
+  )
+
+  const form = useForm<Record<string, any>>({
+    resolver: (values, context, options) => {
+      const liveSchema = buildDynamicFormSchema(values as Record<string, any>)
+      return zodResolver(liveSchema)(values, context, options)
+    },
     defaultValues: buildDefaultValues(fields, defaultValues, {
       user,
       doc: defaultValues,
@@ -296,7 +313,7 @@ function FormEngineInner({
     try {
       localStorage.removeItem(draftKey)
       const result = await persist(data)
-      form.reset(data as z.infer<typeof formSchema>)
+      form.reset(data)
       if (options?.reportAutosaveStatus) {
         emitAutosaveState("saved")
       }
@@ -351,6 +368,31 @@ function FormEngineInner({
       }
     }
 
+    if (options?.skipBlockValidation) {
+      return new Promise<unknown>((resolve, reject) => {
+        const values = form.getValues() as Record<string, unknown>
+        const draftSchema = buildDynamicFormSchema(values, { skipBlockValidation: true })
+        const parsed = draftSchema.safeParse(values)
+        if (!parsed.success) {
+          if (autosaveEnabledRef.current) {
+            emitAutosaveStateRef.current("dirty")
+          }
+          const fieldErrors: Record<string, string> = {}
+          for (const issue of parsed.error.issues) {
+            const path = issue.path.join(".")
+            if (path && !(path in fieldErrors)) fieldErrors[path] = issue.message
+          }
+          restore()
+          reject(new FormValidationError(fieldErrors))
+          return
+        }
+        handleFormSubmitRef.current(parsed.data as Record<string, unknown>).then(resolve, (error) => {
+          restore()
+          reject(error)
+        })
+      })
+    }
+
     return new Promise<unknown>((resolve, reject) => {
       void form.handleSubmit(
         async (data) => {
@@ -377,7 +419,7 @@ function FormEngineInner({
         },
       )()
     })
-  }, [form])
+  }, [buildDynamicFormSchema, form])
 
   React.useImperativeHandle(ref, () => ({
     submitCurrentDraft,
@@ -398,7 +440,7 @@ function FormEngineInner({
   }, [form])
 
   const resetFormValues = useCallback((values?: Record<string, unknown>) => {
-    form.reset(values as z.infer<typeof formSchema> | undefined)
+    form.reset(values)
   }, [form])
 
   const validateFormPaths = useCallback(async (paths?: string | string[]) => {
@@ -538,22 +580,24 @@ function FormEngineInner({
     if (!autosaveEnabled || !isDirty || isLoading) return
 
     const handler = setTimeout(() => {
-      form.handleSubmit(
-        async (data) => {
-          await persistFormData(
-            data as Record<string, unknown>,
-            autosave!.onSave,
-            { reportAutosaveStatus: true },
-          ).catch(() => {
-            // Autosave failures are surfaced via status + local draft retention.
-          })
-        },
-        () => emitAutosaveState("dirty"),
-      )()
+      const values = form.getValues() as Record<string, unknown>
+      const draftSchema = buildDynamicFormSchema(values, { skipBlockValidation: true })
+      const parsed = draftSchema.safeParse(values)
+      if (!parsed.success) {
+        emitAutosaveState("dirty")
+        return
+      }
+      void persistFormData(
+        parsed.data as Record<string, unknown>,
+        autosave!.onSave,
+        { reportAutosaveStatus: true },
+      ).catch(() => {
+        // Autosave failures are surfaced via status + local draft retention.
+      })
     }, autosave?.delayMs ?? 1500)
 
     return () => clearTimeout(handler)
-  }, [autosave, autosaveEnabled, emitAutosaveState, form, isDirty, isLoading, persistFormData, watchedValues])
+  }, [autosave, autosaveEnabled, buildDynamicFormSchema, emitAutosaveState, form, isDirty, isLoading, persistFormData, watchedValues])
 
   useEffect(() => {
     if (onDataChange) {
@@ -1067,7 +1111,7 @@ function FormEngineInner({
                       }, 50)
                     }}
                   >
-                    <span className="dy-font-medium">{formatPath(err.path)}:</span> {err.message}
+                    <span className="dy-font-medium">{formatPath(err.path, resolvedFields, watchedValues as Record<string, any>, schemas?.blocks)}:</span> {err.message}
                   </li>
                 ))}
               </ul>

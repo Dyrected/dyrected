@@ -1,4 +1,4 @@
-import { DatabaseAdapter, PaginatedResult, parseSort, parseSqlWhere, assertFieldName, DuplicateKeyError, generateDocumentId, resolveIndexName, coerceTypedWhere, normalizeGroupKey } from "@dyrected/core";
+import { DatabaseAdapter, PaginatedResult, parseSort, parseSqlWhere, getListFields, assertFieldName, DuplicateKeyError, generateDocumentId, resolveIndexName, coerceTypedWhere, normalizeGroupKey } from "@dyrected/core";
 import mysql from "mysql2/promise";
 
 function parseMysqlDuplicateKey(message: string): { field?: string; value?: string } {
@@ -24,6 +24,11 @@ function parseMysqlDuplicateKey(message: string): { field?: string; value?: stri
  */
 function jsonWhereExpr(field: string, type?: string): string {
   if (type === "number" || type === "money") return mysqlJsonFieldExpr(field, type);
+  if (type === "url") {
+    const urlPath = `JSON_EXTRACT(data, '$.${field}.url')`;
+    const rawPath = `JSON_EXTRACT(data, '$.${field}')`;
+    return `IF(JSON_TYPE(${rawPath}) = 'OBJECT', IF(JSON_TYPE(${urlPath}) = 'NULL', NULL, JSON_UNQUOTE(${urlPath})), IF(JSON_TYPE(${rawPath}) = 'NULL', NULL, JSON_UNQUOTE(${rawPath})))`;
+  }
   const path = `JSON_EXTRACT(data, '$.${field}')`;
   return `IF(JSON_TYPE(${path}) = 'NULL', NULL, IF(JSON_TYPE(${path}) = 'BOOLEAN', IF(${path} = TRUE, 1, 0), JSON_UNQUOTE(${path})))`;
 }
@@ -611,6 +616,8 @@ FIX INSTRUCTIONS:
           return jsonWhereExpr(field, this.fieldType(args.collection, field));
         },
         "?",
+        "LIKE",
+        this.sqlWhereOptions(args.collection),
       );
       whereSql = `WHERE ${result.sql}`;
       whereParams = result.params;
@@ -773,6 +780,8 @@ FIX INSTRUCTIONS:
             return jsonWhereExpr(field, this.fieldType(params.collection, field));
           },
           "?",
+          "LIKE",
+          this.sqlWhereOptions(params.collection),
         );
         whereSql += ` AND (${parsed.sql})`;
         whereParams.push(...parsed.params);
@@ -790,6 +799,8 @@ FIX INSTRUCTIONS:
           return jsonWhereExpr(field, this.fieldType(params.collection, field));
         },
         "?",
+        "LIKE",
+        this.sqlWhereOptions(params.collection),
       );
       whereSql = `WHERE ${parsed.sql}`;
       whereParams = parsed.params;
@@ -914,6 +925,14 @@ FIX INSTRUCTIONS:
     return coerceTypedWhere(where, this.collectionConfigs.get(collection)?.fields);
   }
 
+  private sqlWhereOptions(collection: string) {
+    return {
+      dialect: "mysql" as const,
+      listFields: getListFields(this.collectionConfigs.get(collection)?.fields),
+      getJsonRawField: (field: string) => `JSON_EXTRACT(data, '$.${field}')`,
+    };
+  }
+
   async sync(collections: any[]) {
     for (const col of collections) {
       this.collectionConfigs.set(col.slug, col);
@@ -1027,7 +1046,7 @@ FIX INSTRUCTIONS:
     for (const [name, op] of Object.entries(args.aggregates)) {
       let whereSql: string | null = null;
       if (op.where && Object.keys(op.where).length > 0) {
-        const parsed = parseSqlWhere(this.coerceWhereValues(args.collection, op.where), toFieldExpr, "?");
+        const parsed = parseSqlWhere(this.coerceWhereValues(args.collection, op.where), toFieldExpr, "?", "LIKE", this.sqlWhereOptions(args.collection));
         whereSql = parsed.sql;
         allParams.push(...parsed.params);
       }

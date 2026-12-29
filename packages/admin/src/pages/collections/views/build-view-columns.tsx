@@ -16,6 +16,8 @@ import { RenderCell } from "../../../components/ui/render-cell"
 import type { SerializedAction, ViewColumnMeta } from "./types"
 import { isActionAvailable } from "./system-actions"
 import { useDyrected } from "../../../providers/dyrected-context"
+import { getAdminCollectionSlug } from "../../../providers/admin-auth"
+import type { AdminSchemas } from "../../../types/admin-components"
 import { cn } from "../../../lib/utils"
 import { readDay } from "../../../lib/date-input"
 
@@ -90,9 +92,11 @@ export function buildViewColumns({
   const requestedFields = [...specified, ...remaining]
   const primaryFieldName = primaryLink ? resolvePrimaryField(specified.length ? specified : requestedFields, schema) : undefined
 
+  const userCollection = getAdminCollectionSlug((schemas as AdminSchemas | null) ?? null)
+
   const fieldColumns = requestedFields.map((name) => {
     const field = fieldsByName.get(name)
-    const meta = buildColumnMeta(field)
+    const meta = buildColumnMeta(field, userCollection)
     const isPrimary = name === primaryFieldName
     const isBoolean = field?.type === "boolean"
     const size = isBoolean ? 70 : isPrimary ? (primaryLink?.actions?.length ? 280 : 240) : field?.type === "date" || field?.type === "datetime" || field?.type === "number" ? 140 : 170
@@ -450,15 +454,21 @@ export function operatorTextFilter(
   columnId: string,
   filterValue: OperatorFilterValue | unknown,
 ): boolean {
+  const cell = row.getValue(columnId)
+  const text =
+    cell === null || cell === undefined
+      ? ""
+      : typeof cell === "object" && "url" in (cell as Record<string, unknown>)
+        ? String((cell as Record<string, unknown>).url ?? "")
+        : String(cell)
+  const haystack = text.toLowerCase()
+
   if (typeof filterValue !== "object" || filterValue === null) {
     const needle = String(filterValue ?? "").toLowerCase()
-    return needle ? String(row.getValue(columnId) ?? "").toLowerCase().includes(needle) : true
+    return needle ? haystack.includes(needle) : true
   }
 
   const { operator, value } = filterValue as OperatorFilterValue
-  const cell = row.getValue(columnId)
-  const text = cell === null || cell === undefined ? "" : String(cell)
-  const haystack = text.toLowerCase()
   const needle = typeof value === "string" ? value.toLowerCase() : ""
 
   switch (operator) {
@@ -594,12 +604,20 @@ function defaultColumnOrder(schema: any): string[] {
     .map((field: any) => field.name)
 }
 
-function buildColumnMeta(field: any): ViewColumnMeta {
+function buildColumnMeta(field: any, userCollection?: string | null): ViewColumnMeta {
   const base: ViewColumnMeta = {
     fieldName: field.name,
     label: field.label || field.name,
   }
 
+  if ((field.name === "createdBy" || field.name === "updatedBy") && userCollection) {
+    return {
+      ...base,
+      variant: "relationship",
+      relationTo: userCollection,
+      hasMany: false,
+    }
+  }
   if (
     field.type === "select" ||
     field.type === "multiSelect" ||
@@ -625,7 +643,7 @@ function buildColumnMeta(field: any): ViewColumnMeta {
   if (field.type === "date") {
     return { ...base, variant: "date" }
   }
-  if (field.type === "text" || field.type === "email" || field.type === "textarea") {
+  if (field.type === "text" || field.type === "email" || field.type === "textarea" || field.type === "url") {
     return { ...base, variant: "text" }
   }
   if (field.type === "relationship" && field.relationTo) {

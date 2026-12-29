@@ -907,7 +907,9 @@ export function EditEntryPage() {
       throw new Error("The editor is not ready yet.")
     }
 
-    const result = await formEngineRef.current.submitCurrentDraft()
+    const result = await formEngineRef.current.submitCurrentDraft({
+      skipBlockValidation: mode === "manual",
+    })
     const savedDoc = ((result as { doc?: Record<string, unknown> } | undefined)?.doc ?? null) as Record<string, unknown> | null
 
     return {

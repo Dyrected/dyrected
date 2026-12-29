@@ -1,4 +1,4 @@
-import { DatabaseAdapter, CollectionConfig, GlobalConfig, parseSort, parseSqlWhere, assertFieldName, DuplicateKeyError, generateDocumentId, coerceTypedWhere, normalizeGroupKey } from '@dyrected/core';
+import { DatabaseAdapter, CollectionConfig, GlobalConfig, parseSort, parseSqlWhere, getListFields, assertFieldName, DuplicateKeyError, generateDocumentId, coerceTypedWhere, normalizeGroupKey } from '@dyrected/core';
 import Database from 'better-sqlite3';
 
 function handleSqliteError(err: any): never {
@@ -207,9 +207,14 @@ export class SqliteAdapter implements DatabaseAdapter {
           if (columns.includes(field) && !['id', 'data'].includes(field)) {
             return escapeSqliteIdentifier(field);
           }
+          if (this.fieldType(args.collection, field) === 'url') {
+            return `COALESCE(json_extract(data, '$.${field}.url'), json_extract(data, '$.${field}'))`;
+          }
           return `json_extract(data, '$.${field}')`;
         },
         '?',
+        'LIKE',
+        this.sqlWhereOptions(args.collection),
       );
       whereSql = `WHERE ${result.sql}`;
       whereParams = result.params;
@@ -343,6 +348,8 @@ export class SqliteAdapter implements DatabaseAdapter {
             return `json_extract(data, '$.${field}')`;
           },
           '?',
+          'LIKE',
+          this.sqlWhereOptions(params.collection),
         );
         whereSql += ` AND (${parsed.sql})`;
         whereParams.push(...parsed.params);
@@ -360,6 +367,8 @@ export class SqliteAdapter implements DatabaseAdapter {
           return `json_extract(data, '$.${field}')`;
         },
         '?',
+        'LIKE',
+        this.sqlWhereOptions(params.collection),
       );
       whereSql = `WHERE ${parsed.sql}`;
       whereParams = parsed.params;
@@ -462,8 +471,20 @@ export class SqliteAdapter implements DatabaseAdapter {
     return doc;
   }
 
+  private fieldType(collection: string, field: string): string | undefined {
+    return (this.collectionConfigs.get(collection)?.fields ?? []).find((f: any) => f.name === field)?.type;
+  }
+
   private coerceWhereValues(collection: string, where: any): any {
     return coerceTypedWhere(where, this.collectionConfigs.get(collection)?.fields);
+  }
+
+  private sqlWhereOptions(collection: string) {
+    return {
+      dialect: 'sqlite' as const,
+      listFields: getListFields(this.collectionConfigs.get(collection)?.fields),
+      getJsonRawField: (field: string) => `json_extract(data, '$.${field}')`,
+    };
   }
 
   async sync(collections: any[]) {
@@ -550,7 +571,7 @@ export class SqliteAdapter implements DatabaseAdapter {
     for (const [name, op] of Object.entries(args.aggregates)) {
       let filterClause = '';
       if (op.where && Object.keys(op.where).length > 0) {
-        const parsed = parseSqlWhere(this.coerceWhereValues(args.collection, op.where), toFieldExpr, '?');
+        const parsed = parseSqlWhere(this.coerceWhereValues(args.collection, op.where), toFieldExpr, '?', 'LIKE', this.sqlWhereOptions(args.collection));
         filterClause = `FILTER (WHERE ${parsed.sql})`;
         allParams.push(...parsed.params);
       }

@@ -14,6 +14,8 @@ const { docs } = await client.collection("pages").find({ where: { slug: { equals
 
 There is no `findBySlug`. A missing page should return the framework's 404.
 
+Common filter operators: `equals`, `not_equals`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, `contains`, `not_contains` (case-insensitive, keeps empty or null fields), `starts_with`, and `exists`. On `multiSelect` and `hasMany` relationship fields, `in` and `not_in` check whole items in the list (so `new` will not match `renewal`). On `url` fields stored as objects, text filters match the link URL.
+
 Cloud variable names: `NEXT_PUBLIC_DYRECTED_URL`, `NEXT_PUBLIC_DYRECTED_PROJECT_ID`, `NEXT_PUBLIC_DYRECTED_API_KEY` in Next.js; `NUXT_PUBLIC_…` in Nuxt; `VITE_…` with Vite. The secret key never gets a public prefix.
 
 ## Rendering

@@ -18,6 +18,7 @@ describe("EmailTemplateEditor Component", () => {
   })
 
   afterEach(() => {
+    vi.unstubAllGlobals()
     cleanup()
   })
 
@@ -76,7 +77,7 @@ describe("EmailTemplateEditor Component", () => {
 
     expect(onChange).toHaveBeenCalled()
     const callArg = onChange.mock.calls[0][0]
-    expect(callArg).toContain("You're invited to join {{siteName}}")
+    expect(callArg).toContain("You&#39;ve been invited")
     expect(callArg).toContain("{{url}}")
   })
 
@@ -102,6 +103,12 @@ describe("EmailTemplateEditor Component", () => {
   })
 
   it("opens test email dialog and submits test dispatch", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true }),
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
     const onChange = vi.fn()
     render(
       <EmailTemplateEditor
@@ -121,5 +128,9 @@ describe("EmailTemplateEditor Component", () => {
     await waitFor(() => {
       expect(screen.queryByText(/dispatch a test email using this raw html template/i)).not.toBeInTheDocument()
     })
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/__email_templates/test",
+      expect.objectContaining({ method: "POST" }),
+    )
   })
 })

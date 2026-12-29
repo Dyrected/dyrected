@@ -1,5 +1,5 @@
 import * as React from "react"
-import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
+import { queryOptions, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { useDyrected } from "../../../../providers/dyrected-context"
 import { resolveViewFilter, resolveViewSort } from "../resolve-view-filter"
@@ -98,11 +98,24 @@ interface FindResult {
   page?: number
 }
 
+/** Merges incoming docs into an existing list without duplicating ids. */
+function appendUniqueDocs(existing: Record<string, any>[], incoming: Record<string, any>[]): Record<string, any>[] {
+  const seen = new Set(existing.map((doc) => String(doc?.id ?? "")))
+  const merged = [...existing]
+  for (const doc of incoming) {
+    const id = String(doc?.id ?? "")
+    if (id && seen.has(id)) continue
+    if (id) seen.add(id)
+    merged.push(doc)
+  }
+  return merged
+}
+
 /**
  * Fetches kanban columns independently: one paginated request per declared
  * group option plus an "Unassigned" bucket, run in parallel through TanStack
- * `useQueries` + `infiniteQueryOptions` so each column caches, retries, and
- * pages on its own.
+ * `useQueries` so each column caches, retries, and appends additional pages on
+ * its own.
  *
  * Beyond MAX_GROUPS options the hook degrades to a single flat fetch (the
  * pre-grouped behavior) rather than firing unbounded parallel requests.
@@ -123,6 +136,7 @@ export function useKanbanGroups({
   search?: string
 }) {
   const { client } = useDyrected()
+  const queryClient = useQueryClient()
   const filterHash = React.useMemo(() => stableStringify(filter ?? view.filter ?? null), [filter, view.filter])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const base = React.useMemo(() => resolveViewFilter(filter ?? view.filter), [filterHash])
@@ -135,6 +149,18 @@ export function useKanbanGroups({
   )
 
   const enabled = Boolean(client && groups.length > 0 && groups.length <= MAX_GROUPS)
+  const scopeKey = `${slug}|${view.slug}|${filterHash}|${searchTrimmed ?? ""}|${sortString ?? ""}`
+  const scopeKeyRef = React.useRef(scopeKey)
+  React.useEffect(() => {
+    scopeKeyRef.current = scopeKey
+  }, [scopeKey])
+  const [fetchingMore, setFetchingMore] = React.useState<Record<string, boolean>>({})
+
+  const queryKeyFor = React.useCallback(
+    (value: string) =>
+      ["operational-view", slug, view.slug, "group", value, filterHash, searchTrimmed ?? null, sortString ?? null] as const,
+    [slug, view.slug, filterHash, searchTrimmed, sortString],
+  )
 
   const fetchGroup = React.useCallback(
     async (value: string, page: number): Promise<FindResult> => {
@@ -161,17 +187,77 @@ export function useKanbanGroups({
     [client, slug, groupField, fieldDef?.type, schema, base, searchTrimmed, sortString],
   )
 
+  const fetchLoadedPages = React.useCallback(
+    async (value: string): Promise<FindResult> => {
+      const key = queryKeyFor(value)
+      const pageCount = Math.max(1, queryClient.getQueryData<FindResult>(key)?.page ?? 1)
+      if (pageCount === 1) return fetchGroup(value, 1)
+
+      const first = await fetchGroup(value, 1)
+      let docs = first.docs ?? []
+      let total = first.total ?? docs.length
+      let hasNextPage = Boolean(first.hasNextPage)
+      let lastPage = first.page ?? 1
+
+      for (let page = 2; page <= pageCount && hasNextPage; page++) {
+        const next = await fetchGroup(value, page)
+        docs = appendUniqueDocs(docs, next.docs ?? [])
+        total = next.total ?? total
+        hasNextPage = Boolean(next.hasNextPage)
+        lastPage = next.page ?? page
+      }
+
+      return { docs, total, hasNextPage, page: lastPage }
+    },
+    [fetchGroup, queryClient, queryKeyFor],
+  )
+
+  const loadMoreFor = React.useCallback(
+    async (value: string, current: FindResult | undefined) => {
+      if (!client || !current?.hasNextPage) return
+      const columnKey = `${scopeKey}|${value}`
+      if (fetchingMore[columnKey]) return
+
+      const nextPage = (current.page ?? 1) + 1
+      const activeScope = scopeKey
+      const key = queryKeyFor(value)
+      setFetchingMore((prev) => (prev[columnKey] ? prev : { ...prev, [columnKey]: true }))
+
+      try {
+        const pageResult = await fetchGroup(value, nextPage)
+        if (scopeKeyRef.current !== activeScope) return
+
+        queryClient.setQueryData<FindResult>(key, (prev) => {
+          const baseDocs = prev?.docs ?? current.docs ?? []
+          return {
+            docs: appendUniqueDocs(baseDocs, pageResult.docs ?? []),
+            total: pageResult.total ?? prev?.total ?? current.total ?? baseDocs.length,
+            hasNextPage: Boolean(pageResult.hasNextPage),
+            page: pageResult.page ?? nextPage,
+          }
+        })
+      } finally {
+        setFetchingMore((prev) => {
+          if (!prev[columnKey]) return prev
+          const { [columnKey]: _done, ...rest } = prev
+          return rest
+        })
+      }
+    },
+    [client, scopeKey, fetchingMore, queryKeyFor, fetchGroup, queryClient],
+  )
+
   const queries = React.useMemo(() => {
     const groupValues = [...groups.map((group) => group.value), UNASSIGNED]
     return groupValues.map((value) =>
       queryOptions({
-        queryKey: ["operational-view", slug, view.slug, "group", value, filterHash, searchTrimmed ?? null, sortString ?? null] as const,
-        queryFn: () => fetchGroup(value, 1),
+        queryKey: queryKeyFor(value),
+        queryFn: () => fetchLoadedPages(value),
         enabled,
         staleTime: 15_000,
       }),
     )
-  }, [groups, slug, view.slug, filterHash, searchTrimmed, sortString, fetchGroup, enabled])
+  }, [groups, queryKeyFor, fetchLoadedPages, enabled])
 
   const grouped = useQueries({
     queries: queries as any,
@@ -181,6 +267,7 @@ export function useKanbanGroups({
     (value: string, label: string, index: number): GroupColumnState => {
       const query = grouped[index] as any
       const data = query?.data as FindResult | undefined
+      const columnKey = `${scopeKey}|${value}`
       return {
         value,
         label,
@@ -189,12 +276,12 @@ export function useKanbanGroups({
         hasNextPage: Boolean(data?.hasNextPage),
         isPending: Boolean(query?.isPending),
         isError: Boolean(query?.isError),
-        isFetchingMore: Boolean(query?.isFetching),
+        isFetchingMore: Boolean(fetchingMore[columnKey]),
         retry: () => void query?.refetch?.(),
-        loadMore: () => void query?.refetch?.(),
+        loadMore: () => void loadMoreFor(value, data),
       }
     },
-    [grouped],
+    [grouped, scopeKey, fetchingMore, loadMoreFor],
   )
 
   const columns: GroupColumnState[] = React.useMemo(() => {

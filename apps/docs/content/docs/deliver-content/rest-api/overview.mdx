@@ -48,7 +48,7 @@ const response = await fetch(`/api/collections/posts?${query}`)
 
 `search` runs on the backend against the collection's configured searchable fields, then combines with `where` using `AND`. That keeps free-text search aligned with access control, pagination, and any structured filters you already apply.
 
-Operators include `equals`, `not_equals`, `contains`, `starts_with`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, and `exists`.
+Operators include `equals`, `not_equals`, `contains`, `not_contains`, `starts_with`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, and `exists`. `not_contains` is case-insensitive and keeps rows where the field is empty or null. On `multiSelect` and `hasMany` relationship fields, `in` matches when any item is in the list and `not_in` matches when none is.
 
 ### Writing `where` in the URL
 

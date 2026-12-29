@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { buildServerWhere, translateColumnFilter } from "../build-server-where"
 
 describe("buildServerWhere", () => {
@@ -27,6 +27,22 @@ describe("buildServerWhere", () => {
     it("translates text contains / iLike operator", () => {
       const result = translateColumnFilter("name", { operator: "iLike", value: "Ade" }, schema)
       expect(result).toEqual({ name: { contains: "Ade" } })
+    })
+
+    it("translates text notILike / not_contains operator", () => {
+      expect(translateColumnFilter("name", { operator: "notILike", value: "pie" }, schema)).toEqual({
+        name: { not_contains: "pie" },
+      })
+      expect(translateColumnFilter("name", { operator: "not_contains", value: "pie" }, schema)).toEqual({
+        name: { not_contains: "pie" },
+      })
+    })
+
+    it("returns null and warns for unknown filter operators instead of falling back to contains", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+      expect(translateColumnFilter("name", { operator: "bogusOp", value: "pie" }, schema)).toBeNull()
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("bogusOp"))
+      warn.mockRestore()
     })
 
     it("translates equality operators", () => {

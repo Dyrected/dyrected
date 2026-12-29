@@ -38,6 +38,25 @@ describe("matchesWhere", () => {
     expect(matchesWhere(doc, { tenantId: { in: "acme" as never } })).toBe(false);
   });
 
+  it("matches list fields item-by-item for in, not_in, and not_equals arrays", () => {
+    const tagged = { id: "d2", tags: ["new", "popular"], extras: ["b1", "b2"] };
+    const renewal = { id: "d3", tags: ["renewal"], extras: [] as string[] };
+    const empty = { id: "d4", tags: null };
+
+    expect(matchesWhere(tagged, { tags: { in: ["new"] } })).toBe(true);
+    expect(matchesWhere(renewal, { tags: { in: ["new"] } })).toBe(false);
+    expect(matchesWhere(empty, { tags: { in: ["new"] } })).toBe(false);
+
+    expect(matchesWhere(tagged, { tags: { not_in: ["new"] } })).toBe(false);
+    expect(matchesWhere(renewal, { tags: { not_in: ["new"] } })).toBe(true);
+    expect(matchesWhere(empty, { tags: { not_in: ["new"] } })).toBe(true);
+
+    expect(matchesWhere(tagged, { extras: { not_equals: ["b2"] } })).toBe(false);
+    expect(matchesWhere(renewal, { extras: { not_equals: ["b2"] } })).toBe(true);
+    expect(matchesWhere(tagged, { extras: { in: ["b2"] } })).toBe(true);
+    expect(matchesWhere(renewal, { extras: { in: ["b2"] } })).toBe(false);
+  });
+
   it("orders numbers and strings, but not mixed types", () => {
     expect(matchesWhere(doc, { budget: { gt: 200 } })).toBe(true);
     expect(matchesWhere(doc, { budget: { gte: 300 } })).toBe(true);
@@ -71,6 +90,7 @@ describe("matchesWhere", () => {
 
   it("refuses what it cannot decide exactly instead of guessing", () => {
     expect(matchesWhere(doc, { tenantId: { contains: "ac" } })).toBe(false);
+    expect(matchesWhere(doc, { tenantId: { not_contains: "zz" } })).toBe(false);
     expect(matchesWhere(doc, { tenantId: { like: "ac%" } })).toBe(false);
     expect(matchesWhere(doc, { tenantId: { starts_with: "ac" } })).toBe(false);
     expect(matchesWhere(doc, { tenantId: { somethingElse: "acme" } } as never)).toBe(false);

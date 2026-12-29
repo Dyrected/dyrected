@@ -65,9 +65,12 @@ export class InMemoryAdapter implements DatabaseAdapter {
               switch (innerOp) {
                 case 'equals': return docVal === innerOperand;
                 case 'not_equals': case 'not': return docVal !== innerOperand;
-                case 'in': return Array.isArray(innerOperand) && innerOperand.includes(docVal);
-                case 'not_in': return Array.isArray(innerOperand) && !innerOperand.includes(docVal);
-                case 'contains': case 'like': return typeof docVal === 'string' && docVal.includes(innerOperand as string);
+                case 'in':
+                  return Array.isArray(innerOperand) && (Array.isArray(docVal) ? docVal.some((v) => innerOperand.includes(v)) : innerOperand.includes(docVal));
+                case 'not_in':
+                  return Array.isArray(innerOperand) && (Array.isArray(docVal) ? !docVal.some((v) => innerOperand.includes(v)) : !innerOperand.includes(docVal));
+                case 'contains': case 'like': return typeof docVal === 'string' && docVal.toLowerCase().includes(String(innerOperand).toLowerCase());
+                case 'not_contains': return typeof docVal !== 'string' || !docVal.toLowerCase().includes(String(innerOperand).toLowerCase());
                 case 'starts_with': return typeof docVal === 'string' && docVal.startsWith(innerOperand as string);
                 case 'gt': case 'greater_than': return docVal > (innerOperand as any);
                 case 'gte': case 'greater_than_equal': return docVal >= (innerOperand as any);
@@ -82,8 +85,23 @@ export class InMemoryAdapter implements DatabaseAdapter {
             if (docVal === operand) return false;
           }
           break;
-        case 'in':          if (!Array.isArray(operand) || !operand.includes(docVal)) return false; break;
-        case 'not_in':      if (Array.isArray(operand) && operand.includes(docVal)) return false; break;
+        case 'in':
+          if (!Array.isArray(operand)) return false;
+          if (Array.isArray(docVal)) {
+            if (!docVal.some((v) => operand.includes(v))) return false;
+          } else if (!operand.includes(docVal)) {
+            return false;
+          }
+          break;
+        case 'not_in':
+          if (Array.isArray(operand)) {
+            if (Array.isArray(docVal)) {
+              if (docVal.some((v) => operand.includes(v))) return false;
+            } else if (operand.includes(docVal)) {
+              return false;
+            }
+          }
+          break;
         case 'gt': case 'greater_than': if (!(docVal > operand)) return false; break;
         case 'gte': case 'greater_than_equal': case 'greater_than_or_equal': if (!(docVal >= operand)) return false; break;
         case 'lt': case 'less_than': if (!(docVal < operand)) return false; break;
@@ -91,10 +109,18 @@ export class InMemoryAdapter implements DatabaseAdapter {
         case 'contains':
           if (Array.isArray(docVal)) {
             const needle = typeof operand === "string" ? operand.replaceAll('"', '') : operand;
-            if (!docVal.some((value) => String(value).includes(String(needle)))) return false;
+            if (!docVal.some((value) => String(value).toLowerCase().includes(String(needle).toLowerCase()))) return false;
             break;
           }
-          if (typeof docVal !== 'string' || !docVal.includes(operand)) return false;
+          if (typeof docVal !== 'string' || !docVal.toLowerCase().includes(String(operand).toLowerCase())) return false;
+          break;
+        case 'not_contains':
+          if (Array.isArray(docVal)) {
+            const needle = String(operand).toLowerCase();
+            if (docVal.some((value) => String(value).toLowerCase().includes(needle))) return false;
+            break;
+          }
+          if (typeof docVal === 'string' && docVal.toLowerCase().includes(String(operand).toLowerCase())) return false;
           break;
         case 'starts_with': if (typeof docVal !== 'string' || !docVal.startsWith(operand)) return false; break;
         case 'exists':      if (operand ? docVal == null : docVal != null) return false; break;

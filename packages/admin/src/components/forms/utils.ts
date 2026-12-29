@@ -13,20 +13,128 @@ export function normalizeOptions(options: string[] | { label: string; value: str
   return options.map(opt => typeof opt === "string" ? { label: opt, value: opt } : opt)
 }
 
+export interface BuildSchemaShapeContext {
+  /** Shared block registry from `schemas.blocks` for resolving `blockReferences`. */
+  blocks?: ReadonlyArray<any>
+  /** Current user passed to `admin.condition` expressions and callbacks. */
+  user?: unknown
+  /** Full document values passed to `admin.condition` evaluation. */
+  doc?: Record<string, any>
+  /** Skip validating fields inside `blocks` (used for autosave and manual drafts). */
+  skipBlockValidation?: boolean
+}
+
+function resolveFieldBlocks(field: FieldSchema, blockRegistry?: ReadonlyArray<any>): any[] {
+  const bySlug = new Map<string, any>()
+  for (const b of field.blocks ?? []) {
+    if (b?.slug) bySlug.set(b.slug, b)
+  }
+  const refs = (field as { blockReferences?: string[] }).blockReferences
+  if (Array.isArray(refs) && Array.isArray(blockRegistry)) {
+    for (const slug of refs) {
+      if (!bySlug.has(slug)) {
+        const found = blockRegistry.find((b) => b?.slug === slug)
+        if (found) bySlug.set(slug, found)
+      }
+    }
+  }
+  return Array.from(bySlug.values())
+}
+
+function isFieldConditionVisible(
+  field: FieldSchema,
+  doc: Record<string, any>,
+  siblingData: Record<string, any>,
+  context?: BuildSchemaShapeContext,
+  extra?: Record<string, any>,
+): boolean {
+  const condition = field.admin?.condition
+  if (!condition) return true
+
+  const evalContext: Record<string, any> = {
+    ...doc,
+    ...siblingData,
+    siblingData,
+    data: doc,
+    doc,
+    document: doc,
+    user: context?.user,
+    ...extra,
+  }
+
+  if (typeof condition === "function") {
+    try {
+      return Boolean(condition(evalContext, siblingData))
+    } catch {
+      return true
+    }
+  }
+
+  if (typeof condition === "string") {
+    try {
+      const sanitized = condition.replace(/===/g, "==").replace(/!==/g, "!=")
+      return Boolean(evaluateJexlSync(sanitized, evalContext))
+    } catch {
+      return true
+    }
+  }
+
+  return true
+}
+
+function buildBlockItemShape(
+  fields: FieldSchema[],
+  isEdit: boolean,
+  doc: Record<string, any>,
+  siblingData: Record<string, any>,
+  context?: BuildSchemaShapeContext,
+  extra?: Record<string, any>,
+): Record<string, z.ZodTypeAny> {
+  const shape: Record<string, z.ZodTypeAny> = {}
+  for (const field of fields) {
+    if ((field.type as string) === "join") continue
+    if (!isFieldConditionVisible(field, doc, siblingData, context, extra)) continue
+    if ((field.type as string) === "row" && field.fields) {
+      Object.assign(shape, buildBlockItemShape(field.fields, isEdit, doc, siblingData, context, extra))
+      continue
+    }
+    const name = field.name!
+    if (field.type === "object" && field.fields) {
+      const childSibling =
+        siblingData?.[name] && typeof siblingData[name] === "object"
+          ? (siblingData[name] as Record<string, any>)
+          : {}
+      let validator: z.ZodTypeAny = z.object(
+        buildBlockItemShape(field.fields, isEdit, doc, childSibling, context, extra),
+      ).passthrough()
+      if (!field.required) validator = validator.nullable().optional()
+      shape[name] = validator
+      continue
+    }
+    Object.assign(shape, buildSchemaShape([field], isEdit, context))
+  }
+  return shape
+}
+
 /**
  * Builds a Zod schema shape from a collection's field definitions.
  * Used by the form engine to validate the edit form before submission.
  *
  * @param fields - Field definitions from the collection schema.
  * @param isEdit - When `true`, password fields accept an empty string (no change).
+ * @param context - Optional block registry and condition context (`user`, `doc`).
  * @returns A record of Zod validators keyed by field name, suitable for `z.object(shape)`.
  */
-export function buildSchemaShape(fields: FieldSchema[], isEdit: boolean = false) {
+export function buildSchemaShape(
+  fields: FieldSchema[],
+  isEdit: boolean = false,
+  context?: BuildSchemaShapeContext,
+) {
   const shape: Record<string, z.ZodTypeAny> = {}
   fields.forEach((field) => {
     if ((field.type as string) === "join") return
     if ((field.type as string) === "row" && field.fields) {
-      Object.assign(shape, buildSchemaShape(field.fields, isEdit))
+      Object.assign(shape, buildSchemaShape(field.fields, isEdit, context))
       return
     }
 
@@ -36,21 +144,65 @@ export function buildSchemaShape(fields: FieldSchema[], isEdit: boolean = false)
     const isPassword = name === "password" || (field.type as string) === "password"
 
     if (field.type === "object" && field.fields) {
-      validator = z.object(buildSchemaShape(field.fields, isEdit))
+      validator = z.object(buildSchemaShape(field.fields, isEdit, context))
       if (!field.required) validator = validator.nullable().optional()
       shape[name] = validator
       return
     }
 
     if (field.type === "blocks") {
-      validator = z.array(z.any())
+      if (context?.skipBlockValidation) {
+        validator = z.array(z.any())
+        if (!field.required) validator = validator.nullable().optional()
+        shape[name] = validator
+        return
+      }
+      const resolvedBlocks = resolveFieldBlocks(field, context?.blocks)
+      const blockBySlug = new Map<string, any>(resolvedBlocks.map((b) => [b.slug, b]))
+      validator = z.array(z.any()).superRefine((items, ctx) => {
+        if (!Array.isArray(items)) return
+        items.forEach((item, index) => {
+          if (!item || typeof item !== "object") {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: "Invalid block item",
+              path: [index],
+            })
+            return
+          }
+          const blockDef = blockBySlug.get(item.blockType)
+          if (!blockDef?.fields) return
+          const variant = item.variant ?? blockDef.variants?.[0]?.slug
+          const doc = context?.doc ?? {}
+          const blockShape = buildBlockItemShape(
+            blockDef.fields,
+            isEdit,
+            doc,
+            item as Record<string, any>,
+            context,
+            {
+              ...(variant !== undefined ? { variant } : {}),
+              block: { type: blockDef.slug, variant },
+            },
+          )
+          const parsed = z.object(blockShape).passthrough().safeParse(item)
+          if (!parsed.success) {
+            for (const issue of parsed.error.issues) {
+              ctx.addIssue({
+                ...issue,
+                path: [index, ...issue.path],
+              })
+            }
+          }
+        })
+      })
       if (!field.required) validator = validator.nullable().optional()
       shape[name] = validator
       return
     }
 
     if (field.type === "array" && field.fields) {
-      let rows = z.array(z.object(buildSchemaShape(field.fields, isEdit)))
+      let rows = z.array(z.object(buildSchemaShape(field.fields, isEdit, context)))
       if (typeof field.minRows === "number" && field.minRows > 0) {
         rows = rows.min(
           field.minRows,
@@ -382,22 +534,87 @@ export function getFlatErrors(
 
 /**
  * Formats a dot-notation field path into a human-readable label.
- * Array indices are converted to 1-based "Item N" labels.
+ * Array indices are converted to 1-based "Item N" labels, and blocks indices
+ * include the block's label when `fields` and `values` are provided.
  *
  * @example
  * formatPath("address.street")      // → "Address > Street"
  * formatPath("items.0.name")        // → "Items > Item 1 > Name"
+ * formatPath("body.0.heading", fields, { body: [{ blockType: "hero" }] }) // → "Body > Hero (#1) > Heading"
  */
-export function formatPath(path: string): string {
-  return path
-    .split(".")
-    .map((part) => {
-      if (/^\d+$/.test(part)) {
-        return `Item ${parseInt(part, 10) + 1}`
+export function formatPath(
+  path: string,
+  fields?: FieldSchema[],
+  values?: Record<string, any>,
+  blockRegistry?: ReadonlyArray<any>,
+): string {
+  const parts = path.split(".")
+  if (!fields?.length) {
+    return parts
+      .map((part) => {
+        if (/^\d+$/.test(part)) {
+          return `Item ${parseInt(part, 10) + 1}`
+        }
+        return part.charAt(0).toUpperCase() + part.slice(1).replace(/([A-Z])/g, " $1")
+      })
+      .join(" > ")
+  }
+
+  const out: string[] = []
+  let currentFields: FieldSchema[] = fields
+  let currentVal: any = values
+  let activeBlocksField: FieldSchema | null = null
+
+  for (const part of parts) {
+    if (/^\d+$/.test(part)) {
+      const idx = parseInt(part, 10)
+      const itemVal = Array.isArray(currentVal) ? currentVal[idx] : undefined
+      if (activeBlocksField) {
+        const blocks = resolveFieldBlocks(activeBlocksField, blockRegistry)
+        const blockDef = itemVal?.blockType ? blocks.find((b) => b.slug === itemVal.blockType) : undefined
+        const blockLabel = blockDef?.labels?.singular || blockDef?.slug || itemVal?.blockType
+        out.push(blockLabel ? `${blockLabel} (#${idx + 1})` : `Item ${idx + 1}`)
+        currentFields = blockDef?.fields ?? []
+        activeBlocksField = null
+      } else {
+        out.push(`Item ${idx + 1}`)
       }
-      return part.charAt(0).toUpperCase() + part.slice(1).replace(/([A-Z])/g, " $1")
-    })
-    .join(" > ")
+      currentVal = itemVal
+      continue
+    }
+
+    const flatMatch = findFieldIncludingRows(currentFields, part)
+    if (flatMatch) {
+      out.push(flatMatch.label || (part.charAt(0).toUpperCase() + part.slice(1).replace(/([A-Z])/g, " $1")))
+      if (flatMatch.type === "blocks") {
+        activeBlocksField = flatMatch
+        currentFields = []
+      } else if (flatMatch.fields) {
+        activeBlocksField = null
+        currentFields = flatMatch.fields
+      } else {
+        activeBlocksField = null
+      }
+    } else {
+      activeBlocksField = null
+      out.push(part.charAt(0).toUpperCase() + part.slice(1).replace(/([A-Z])/g, " $1"))
+    }
+    currentVal = currentVal && typeof currentVal === "object" ? currentVal[part] : undefined
+  }
+
+  return out.join(" > ")
+}
+
+function findFieldIncludingRows(fields: FieldSchema[], name: string): FieldSchema | undefined {
+  for (const f of fields) {
+    if ((f.type as string) === "row" && f.fields) {
+      const nested = findFieldIncludingRows(f.fields, name)
+      if (nested) return nested
+    } else if (f.name === name) {
+      return f
+    }
+  }
+  return undefined
 }
 
 /**

@@ -6,6 +6,7 @@ import {
   generateDocumentId,
   normalizeGroupKey,
   coerceTypedWhere,
+  getUrlFields,
   parseMongoWhere,
   assertFieldName,
   parseSort,
@@ -292,9 +293,10 @@ export class MongoAdapter implements DatabaseAdapter {
 
   /** Translate a where clause to a Mongo filter, mapping the public `id` field to `_id`. */
   private buildFilter(collection: string, where: Record<string, unknown>): Record<string, any> {
-    const filter = parseMongoWhere(
-      coerceTypedWhere(where, this.collectionConfigs.get(collection)?.fields),
-    );
+    const fields = this.collectionConfigs.get(collection)?.fields;
+    const filter = parseMongoWhere(coerceTypedWhere(where, fields), {
+      urlFields: getUrlFields(fields),
+    });
     const mapId = (node: any): any => {
       if (Array.isArray(node)) return node.map(mapId);
       if (!node || typeof node !== "object") return node;
