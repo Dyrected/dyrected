@@ -26,6 +26,12 @@ defineBlocksField({
 
 Each row stores the chosen block's `slug` as `blockType`, so your frontend can map each `blockType` to a component and render the list in order — the [`Blocks` component](/docs/deliver-content/displaying-content/overview) does that mapping for you. Keep block `slug` values stable once content exists — renaming a slug orphans the rows already saved under the old name — and have your renderer fall back gracefully when it meets a `blockType` it does not recognize.
 
+## Working with many blocks
+
+When there are more than three blocks, they open closed so editors can see the shape of the page. Each closed block shows its number, its type, a short line of its content, and its first picture. **Expand all** and **Collapse all** sit beside the field name. A new block opens straight away.
+
+While the live preview is open, blocks open one at a time instead, so there is nothing to expand.
+
 ## Reuse blocks across fields
 
 This is the right home for block references because they change how a `blocks` field is authored, not what blocks are at a product level.

@@ -172,7 +172,7 @@ function renderPrimaryCell(
       <div className="dy-flex dy-items-center dy-gap-1.5">
         <Link
           to={targetUrl}
-          className="[@media(pointer:coarse)]:dy-py-1.5 dy-min-w-0 dy-truncate dy-font-medium dy-text-foreground hover:dy-text-primary hover:dy-underline dy-underline-offset-2 dy-transition-colors dy-duration-150"
+          className="[@media(pointer:coarse)]:dy-py-1 dy-min-w-0 dy-truncate dy-font-medium dy-text-foreground hover:dy-text-primary hover:dy-underline dy-underline-offset-2 dy-transition-colors dy-duration-150"
         >
           {rendered}
         </Link>
@@ -198,7 +198,7 @@ function renderPrimaryCell(
 const VISIBLE_ROW_ACTIONS = 3
 
 const ROW_ACTION_LINK =
-  "[@media(pointer:coarse)]:dy-py-1.5 dy-cursor-pointer dy-border-0 dy-bg-transparent dy-p-0 dy-text-xs dy-text-muted-foreground dy-underline-offset-2 hover:dy-text-foreground hover:dy-underline dy-transition-colors dy-duration-150"
+  "[@media(pointer:coarse)]:dy-py-1.5 dy-cursor-pointer dy-border-0 dy-bg-transparent dy-p-0 dy-text-xs dy-text-primary dy-underline-offset-2 hover:dy-underline dy-transition-colors dy-duration-150"
 
 const ROW_ACTION_DIVIDER = <span aria-hidden className="dy-text-xs dy-text-muted-foreground/40">|</span>
 
@@ -245,7 +245,7 @@ function RowActionLinks({
         <Button
           variant="ghost"
           size="icon"
-          className="dy-h-9 dy-w-9 can-hover:dy-h-6 can-hover:dy-w-6 dy-text-muted-foreground hover:dy-text-foreground"
+          className="dy-h-7 dy-w-9 can-hover:dy-h-6 can-hover:dy-w-6 dy-text-muted-foreground hover:dy-text-foreground"
           aria-label="More actions"
         >
           {isMenuBusy ? (

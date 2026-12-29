@@ -228,7 +228,7 @@ function PreviewPaneWithNav({
    */
   onFieldNavigate?: () => void
 }) {
-  const { navigateToPath, getStableId } = useNestedEditor()
+  const { navigateToPath, getStableId, reveal } = useNestedEditor()
 
   // Auto-collapse the admin nav sidebar while the live preview is visible, and
   // restore the user's previous state when it's hidden or the page unmounts.
@@ -269,14 +269,15 @@ function PreviewPaneWithNav({
     if (trail && trail.length > 0) {
       navigateToPath(trail)
     }
-    // One-tick wait so the drilled-in sub-form mounts before we scroll/focus.
+    reveal(path)
+    // Wait for a closed or drilled-in sub-form to mount before we scroll/focus.
     setTimeout(() => {
       const el = document.querySelector(`[data-dy-field="${path}"]`)
       if (!el) return
       el.scrollIntoView({ behavior: 'smooth', block: 'center' })
       const input = el.querySelector<HTMLElement>('input, textarea, [contenteditable], button[role="combobox"]')
       input?.focus()
-    }, 0)
+    }, 50)
   }
 
   return (

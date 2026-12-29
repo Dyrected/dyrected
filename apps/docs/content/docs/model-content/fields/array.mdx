@@ -38,6 +38,15 @@ defineArrayField({
 
 If you leave `admin.useAsTitle` off, Dyrected falls back to common child field names such as `title`, `name`, and `label`, then to the first usable child field. The field name is type-checked while you author config, so TypeScript can flag a wrong child field name immediately.
 
+## Working with a long list
+
+Editors can scan a long list without scrolling through every field:
+
+- A list with more than three rows opens with its rows closed. A row the editor adds opens straight away.
+- **Expand all** and **Collapse all** sit beside the list name, next to the row count.
+- A closed row shows its number, its title, and its first picture. The title comes from `admin.useAsTitle`, then from the usual names above, then from the first text field with something in it.
+- A closed row that holds an error shows a warning mark. Clicking the error at the top of the form opens that row.
+
 ## Limiting how many rows
 
 Some lists only make sense at a certain size: a hero needs at least one slide, a footer has room for six links. Set `minRows` and `maxRows` and the admin enforces them for you.

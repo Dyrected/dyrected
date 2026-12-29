@@ -77,7 +77,7 @@ export function ObjectFieldRenderer({
     const summary = getObjectSummary()
     return (
       <div
-        className="dy-border dy-border-muted/30 dy-bg-muted/5 dy-rounded-2xl dy-p-4 dy-cursor-pointer hover:dy-border-primary/30 hover:dy-bg-primary/[0.02] dy-transition-all"
+        className="dy-border dy-border-border dy-bg-card dy-shadow-sm dy-rounded-2xl dy-p-4 dy-cursor-pointer hover:dy-border-primary/30 hover:dy-bg-primary/[0.02] dy-transition-all"
         onClick={() => {
           drillInto({
             fieldName: schema.name!,
@@ -107,8 +107,8 @@ export function ObjectFieldRenderer({
 
   // Default inline mode (unchanged behaviour)
   return (
-    <div className="dy-border dy-border-muted/30 dy-bg-muted/5 dy-rounded-2xl dy-p-4 dy-transition-all">
-      <div className="dy-flex dy-items-center dy-justify-between dy-pb-3 dy-border-b dy-border-muted/20 dy-mb-4">
+    <div className="dy-border dy-border-border dy-bg-card dy-shadow-sm dy-rounded-2xl dy-p-4 dy-transition-all">
+      <div className="dy-flex dy-items-center dy-justify-between dy-pb-3 dy-border-b dy-border-border/60 dy-mb-4">
         <div className="dy-flex dy-flex-col dy-min-w-0">
           <div className="dy-flex dy-items-center dy-gap-2">
             <h4 className="dy-font-bold dy-text-sm dy-text-foreground/80 dy-tracking-tight">

@@ -52,6 +52,8 @@ import {
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu"
 import { MediaLibraryDialog } from "../../media/media-library-dialog"
+import { useItemDisclosure } from "./use-item-disclosure"
+import { CollapseAllButton, ItemCount, ItemErrorMark, ItemThumbnail } from "./item-summary"
 import { useNestedEditor } from "../nested-editor-context"
 
 interface ArrayFieldRendererProps {
@@ -99,7 +101,8 @@ function ArrayItemHeader({
   const getPreviewText = () => {
     if (typeof itemValues === "string") return itemValues
     if (itemValues && typeof itemValues === "object") {
-      const candidates = ["title", "label", "name", "heading", "filename", "header", "slug", "text"]
+      const chosen = (schema.admin as { useAsTitle?: string } | undefined)?.useAsTitle
+      const candidates = [...(chosen ? [chosen] : []), "title", "label", "name", "heading", "filename", "header", "slug", "text"]
       for (const key of candidates) {
         if (itemValues[key] && typeof itemValues[key] === "string" && itemValues[key].trim()) {
           return itemValues[key].trim()
@@ -108,6 +111,13 @@ function ArrayItemHeader({
       for (const key of Object.keys(itemValues)) {
         if (Array.isArray(itemValues[key]) && itemValues[key].length > 0) {
           return `${itemValues[key].length} ${key}`
+        }
+      }
+      // No title-like field and no nested list: the first text that was typed names the row.
+      for (const field of schema.fields ?? []) {
+        const value = field.name ? (itemValues as Record<string, unknown>)[field.name] : undefined
+        if ((field.type === "text" || field.type === "textarea") && typeof value === "string" && value.trim()) {
+          return value.trim()
         }
       }
     }
@@ -119,6 +129,8 @@ function ArrayItemHeader({
 
   return (
     <div onClick={onClick} className="dy-flex dy-min-w-0 dy-flex-1 dy-items-center dy-gap-2">
+      <ItemErrorMark control={control} path={`${basePath}.${index}`} />
+      <ItemThumbnail fields={schema.fields} values={(itemValues ?? {}) as Record<string, unknown>} />
       <div className="dy-inline-flex dy-flex-shrink-0 dy-items-center dy-gap-1.5 dy-rounded-lg dy-border dy-border-muted/20 dy-bg-background/60 dy-px-2 dy-py-1">
         <span className="dy-hidden dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-wider dy-text-muted-foreground sm:dy-inline">
           {label}
@@ -479,9 +491,6 @@ export function ArrayFieldRenderer({ schema, basePath, control, renderField }: A
   const { schemas } = useDyrected()
   const { drillInEnabled, drillInto, reconcileAfterMutation, activePath, registerFieldArray, unregisterFieldArray } = useNestedEditor()
   const [isBulkOpen, setIsBulkOpen] = React.useState(false)
-  const [expandedIds, setExpandedIds] = React.useState<Record<string, boolean>>(() =>
-    Object.fromEntries(fields.map((field) => [field.id, true])),
-  )
   const watchedItems = useWatch({ control, name: basePath as never }) || []
 
   // Drill-in opt-in: only when admin.drillIn === true AND drill-in is enabled
@@ -569,46 +578,7 @@ export function ArrayFieldRenderer({ schema, basePath, control, renderField }: A
     insert(index + 1, copy)
   }
 
-  const toggleExpanded = (id: string) => {
-    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }))
-  }
-
-  const prevFieldIdsRef = React.useRef<string[]>(fields.map((field) => field.id))
-  React.useEffect(() => {
-    const previousIds = new Set(prevFieldIdsRef.current)
-    const nextIds = fields.map((field) => field.id)
-    const newIds = nextIds.filter((id) => !previousIds.has(id))
-
-    setExpandedIds((prev) => {
-      let changed = false
-      const next = { ...prev }
-
-      newIds.forEach((id) => {
-        if (!next[id]) {
-          next[id] = true
-          changed = true
-        }
-      })
-
-      nextIds.forEach((id) => {
-        if (next[id] === undefined) {
-          next[id] = true
-          changed = true
-        }
-      })
-
-      Object.keys(next).forEach((id) => {
-        if (!nextIds.includes(id)) {
-          delete next[id]
-          changed = true
-        }
-      })
-
-      return changed ? next : prev
-    })
-
-    prevFieldIdsRef.current = nextIds
-  }, [fields])
+  const disclosure = useItemDisclosure(basePath, fields.map((field) => field.id))
 
   const itemLabel = React.useMemo(() => {
     const base = schema.label || (schema.name ? (schema.name.charAt(0).toUpperCase() + schema.name.slice(1)) : "Item")
@@ -656,12 +626,16 @@ export function ArrayFieldRenderer({ schema, basePath, control, renderField }: A
           <div className="dy-flex dy-items-center dy-gap-2">
             <Layers className="dy-h-4 dy-w-4 dy-text-primary" />
             <h4 className="dy-font-serif dy-font-bold dy-text-base dy-text-foreground dy-tracking-tight">{schema.label || schema.name.charAt(0).toUpperCase() + schema.name.slice(1)}</h4>
+            <ItemCount count={fields.length} />
           </div>
           {schema.admin?.description && (
             <p className="dy-text-[11px] dy-text-muted-foreground/60 dy-italic dy-leading-relaxed">{schema.admin.description}</p>
           )}
         </div>
         <div className="dy-flex dy-items-center dy-gap-2">
+          {!isSimpleList && !handleDrillInto && fields.length > 1 && (
+            <CollapseAllButton anyOpen={disclosure.anyOpen} onChange={disclosure.setAll} />
+          )}
           {imageField && (
             <Button
               type="button"
@@ -679,12 +653,13 @@ export function ArrayFieldRenderer({ schema, basePath, control, renderField }: A
             variant="outline"
             size="sm"
             className="dy-h-9 dy-text-[11px] dy-font-bold dy-rounded-lg dy-border-primary/20 hover:dy-bg-primary/5 hover:dy-text-primary dy-transition-all dy-shadow-sm"
+            aria-label={`Add ${itemLabel}`}
             onClick={addItem}
             disabled={isFull}
             title={isFull ? `This list allows at most ${maxRows} ${maxRows === 1 ? "row" : "rows"}` : undefined}
           >
             <Plus className="dy-w-3.5 dy-h-3.5 dy-mr-1.5" />
-            Add {itemLabel}
+            Add
           </Button>
         </div>
       </div>
@@ -719,8 +694,8 @@ export function ArrayFieldRenderer({ schema, basePath, control, renderField }: A
                     move={move}
                     onDuplicate={duplicateItem}
                     totalCount={fields.length}
-                    isExpanded={!!expandedIds[item.id]}
-                    onToggleExpand={() => toggleExpanded(item.id)}
+                    isExpanded={disclosure.isOpen(item.id)}
+                    onToggleExpand={() => disclosure.toggle(item.id)}
                     onDrillInto={handleDrillInto}
                     renderField={renderField}
                   />

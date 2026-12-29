@@ -34,7 +34,7 @@ export function DataTable<TData>({ table, actionBar, onRowClick, isFetching }: D
       <div className="dy-relative dy-w-full">
         {isFetching && (
           <div className="dy-absolute dy-top-0 dy-left-0 dy-right-0 dy-h-[2px] dy-bg-primary/20 dy-overflow-hidden dy-z-40">
-            <div className="dy-h-full dy-w-full dy-bg-primary dy-animate-pulse" />
+            <div className="dy-h-full dy-w-full dy-bg-primary dy-animate-pulse motion-reduce:dy-animate-none" />
           </div>
         )}
         <Table
@@ -42,7 +42,7 @@ export function DataTable<TData>({ table, actionBar, onRowClick, isFetching }: D
           className="dy-table-fixed dy-w-full dy-border-collapse dy-caption-bottom dy-text-sm"
           style={{ width: `${table.getTotalSize()}px`, minWidth: "100%" }}
         >
-          <TableHeader className="dy-sticky dy-top-0 dy-z-20 dy-bg-muted/95 dy-backdrop-blur-sm">
+          <TableHeader className="dy-sticky dy-top-0 dy-z-20 dy-bg-muted">
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id} className="dy-border-b dy-border-border/60 hover:dy-bg-transparent">
                 {headerGroup.headers.map((header) => {
@@ -61,7 +61,7 @@ export function DataTable<TData>({ table, actionBar, onRowClick, isFetching }: D
                         maxWidth: isSelect ? "40px" : undefined,
                       }}
                       className={cn(
-                        "dy-group/th dy-sticky dy-top-0 dy-z-20 dy-bg-muted/95 dy-backdrop-blur-sm dy-text-[11px] dy-font-bold dy-uppercase dy-tracking-wider dy-text-muted-foreground dy-py-3 dy-border-b dy-border-border/60",
+                        "dy-group/th dy-sticky dy-top-0 dy-z-20 dy-bg-muted dy-text-[11px] dy-font-bold dy-uppercase dy-tracking-wider dy-text-muted-foreground dy-py-3 dy-border-b dy-border-border/60",
                         isSelect && "dy-sticky dy-left-0 dy-z-30 dy-bg-muted/95 dy-w-10 dy-min-w-[40px] dy-max-w-[40px] dy-px-3 dy-text-center",
                       )}
                     >
@@ -95,6 +95,7 @@ export function DataTable<TData>({ table, actionBar, onRowClick, isFetching }: D
                       {/* Interactive column resize handle */}
                       {header.column.getCanResize() && (
                         <div
+                          aria-hidden
                           onMouseDown={(e) => {
                             e.stopPropagation()
                             header.getResizeHandler()(e)

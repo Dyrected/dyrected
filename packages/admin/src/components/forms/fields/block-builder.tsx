@@ -11,6 +11,8 @@ import { Input } from "../../ui/input"
 import { X, GripVertical, Layers, Plus, Copy, Search, ChevronRight, ChevronDown } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { resolveAdminIcon } from "../../../lib/admin-icons"
+import { useItemDisclosure } from "./use-item-disclosure"
+import { CollapseAllButton, ItemCount, ItemErrorMark, ItemThumbnail } from "./item-summary"
 import { useNestedEditor, isActiveOrChild } from "../nested-editor-context"
 import type { PathSegment } from "../nested-editor-context"
 import {
@@ -120,6 +122,8 @@ function SortableBlockItem({
   onDuplicate,
   onDrillInto,
   inline = false,
+  expanded,
+  onToggleExpand,
   active = false,
   collection,
   documentId,
@@ -135,6 +139,8 @@ function SortableBlockItem({
   onDrillInto: (segment: PathSegment) => void;
   /** When true, render the block's fields inline (flat form) instead of drilling in. */
   inline?: boolean;
+  expanded: boolean;
+  onToggleExpand: () => void;
   /** Highlighted state — the block is currently selected/active in the preview. */
   active?: boolean;
   collection: string;
@@ -158,7 +164,6 @@ function SortableBlockItem({
   }
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
-  const [expanded, setExpanded] = useState(true)
 
   const blockConfig = schema.blocks?.find(b => b.slug === item.blockType)
 
@@ -217,7 +222,7 @@ function SortableBlockItem({
         className="dy-flex dy-items-center dy-gap-3 dy-px-3 dy-py-3 dy-cursor-pointer dy-select-none"
         onClick={() => {
           if (inline) {
-            setExpanded((v) => !v)
+            onToggleExpand()
             return
           }
           const itemPath = joinFieldPath(basePath, index)
@@ -252,6 +257,7 @@ function SortableBlockItem({
             "dy-text-sm dy-font-semibold dy-truncate",
             active ? "dy-text-primary" : "dy-text-foreground"
           )}>
+            <span className="dy-mr-1.5 dy-text-muted-foreground">#{index + 1}</span>
             {blockConfig?.labels?.singular || blockConfig?.slug}
           </div>
           {subtitle && (
@@ -260,6 +266,9 @@ function SortableBlockItem({
             </div>
           )}
         </div>
+
+        <ItemErrorMark control={control} path={`${basePath}.${index}`} />
+        <ItemThumbnail fields={blockConfig.fields} values={itemValues as Record<string, unknown>} />
 
         <div className="dy-flex dy-items-center dy-gap-0.5 dy-shrink-0">
           <Button
@@ -370,6 +379,8 @@ export function BlockBuilder({ schema, basePath, control, collection, documentId
     return () => unregisterFieldArray(basePath)
   }, [basePath, unregisterFieldArray])
 
+  const disclosure = useItemDisclosure(basePath, fields.map((field) => field.id))
+
   const duplicate = (index: number) => {
     const blockToCopy = watchedBlocks[index]
     if (!blockToCopy) return
@@ -452,7 +463,9 @@ export function BlockBuilder({ schema, basePath, control, collection, documentId
     <div className="dy-space-y-4">
       <div className="dy-flex dy-justify-between dy-items-center dy-pb-2">
         <div>
-          <h4 className="dy-font-bold dy-text-sm dy-text-foreground dy-tracking-tight">{schema.label}</h4>
+          <h4 className="dy-font-bold dy-text-sm dy-text-foreground dy-tracking-tight">
+            {schema.label} <ItemCount count={fields.length} />
+          </h4>
           {schema.admin?.description && (
             <p className="dy-text-[11px] dy-text-muted-foreground/60 dy-italic">{schema.admin.description}</p>
           )}
@@ -460,15 +473,18 @@ export function BlockBuilder({ schema, basePath, control, collection, documentId
 
         {!isChildDrilled && (
           <div className="dy-flex dy-items-center dy-gap-2">
+            {!drillInEnabled && fields.length > 1 && (
+              <CollapseAllButton anyOpen={disclosure.anyOpen} onChange={disclosure.setAll} />
+            )}
             {schema.blocks && schema.blocks.length > 0 && (
               <Dialog open={isModalOpen} onOpenChange={(open) => {
                 setIsModalOpen(open)
                 if (!open) setSearchQuery("")
               }}>
                 <DialogTrigger asChild>
-                  <Button type="button" variant="outline" size="sm" className="dy-h-7 dy-text-[11px] dy-rounded-md dy-border-primary/20 hover:dy-bg-primary/5 hover:dy-text-primary">
-                    Add Block
-                    <Plus className="dy-w-3 dy-h-3 dy-ml-1.5" />
+                  <Button type="button" variant="outline" size="sm" aria-label="Add block" className="dy-h-7 dy-text-[11px] dy-rounded-md dy-border-primary/20 hover:dy-bg-primary/5 hover:dy-text-primary">
+                    <Plus className="dy-w-3 dy-h-3" />
+                    Add
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="dy-max-w-md md:dy-max-w-4xl dy-p-6 dy-rounded-lg dy-border-border/40 dy-shadow-2xl !dy-flex dy-flex-col dy-max-h-[85vh] dy-overflow-hidden">
@@ -538,7 +554,7 @@ export function BlockBuilder({ schema, basePath, control, collection, documentId
               className="dy-text-[11px] dy-rounded-md dy-border-primary/20 hover:dy-bg-primary/5 hover:dy-text-primary"
               onClick={() => setIsModalOpen(true)}
             >
-              <Plus className="dy-w-3 dy-h-3 dy-mr-1.5" />
+              <Plus className="dy-w-3 dy-h-3" />
               Add First Block
             </Button>
           )}
@@ -573,6 +589,8 @@ export function BlockBuilder({ schema, basePath, control, collection, documentId
                       onDuplicate={() => duplicate(index)}
                       onDrillInto={drillInto}
                       inline={!drillInEnabled}
+                      expanded={disclosure.isOpen(item.id)}
+                      onToggleExpand={() => disclosure.toggle(item.id)}
                       active={isItemActive}
                       collection={collection}
                       documentId={documentId}
@@ -592,7 +610,7 @@ export function BlockBuilder({ schema, basePath, control, collection, documentId
                 className="dy-w-full sm:dy-w-auto dy-text-[11px] dy-rounded-md dy-border-dashed dy-border-primary/20 hover:dy-bg-primary/5 hover:dy-text-primary dy-py-4 dy-px-6"
                 onClick={() => setIsModalOpen(true)}
               >
-                <Plus className="dy-w-3 dy-h-3 dy-mr-1.5" />
+                <Plus className="dy-w-3 dy-h-3" />
                 Add Block
               </Button>
             </div>

@@ -153,7 +153,7 @@ function FormEngineInner({
   sidebar,
 }: FormEngineProps, ref: React.ForwardedRef<FormEngineHandle>) {
   const { user } = useDyrected()
-  const { activePath, navigateToPath, getStableId } = useNestedEditor()
+  const { activePath, navigateToPath, getStableId, reveal } = useNestedEditor()
   const [searchParams, setSearchParams] = useSearchParams()
   const isDrilledIn = activePath.length > 0
   const rootDrilledFieldName = isDrilledIn
@@ -1048,7 +1048,8 @@ function FormEngineInner({
                       if (trail && trail.length > 0) {
                         navigateToPath(trail)
                       }
-                      // One-tick wait so the drilled-in sub-form mounts before scroll
+                      reveal(err.path)
+                      // Wait for a closed or drilled-in sub-form to mount before scrolling
                       setTimeout(() => {
                         const el = (
                           document.querySelector(`[data-dy-field="${err.path}"]`) ||
@@ -1062,7 +1063,7 @@ function FormEngineInner({
                             ) || el
                           input?.focus()
                         }
-                      }, 0)
+                      }, 50)
                     }}
                   >
                     <span className="dy-font-medium">{formatPath(err.path)}:</span> {err.message}
