@@ -976,7 +976,8 @@ function FormEngineInner({
   const hasSideColumn = !isDrilledIn && (sideFields.length > 0 || !!sidebar)
   const fieldsContent = hasSideColumn ? (
     // Wraps below the form whenever the two no longer fit, including beside the live preview.
-    <div className="dy-flex dy-flex-wrap dy-items-start dy-gap-6">
+    // A tab bar takes the page's top padding away, so the side column brings its own.
+    <div className="dy-flex dy-flex-wrap dy-items-start dy-gap-6 [&:has([data-form-top-bar])>aside]:dy-pt-4">
       <div className="dy-min-w-0 dy-max-w-3xl dy-flex-[999_1_34rem]">{renderFieldsContent(mainFields, true)}</div>
       <aside className="dy-min-w-0 dy-flex-[1_1_16rem] dy-space-y-5">
         {sidebar}
