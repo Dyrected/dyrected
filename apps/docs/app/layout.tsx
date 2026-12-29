@@ -1,20 +1,24 @@
 import type { ReactNode } from 'react'
-import { DM_Sans, Fraunces } from 'next/font/google'
+import localFont from 'next/font/local'
 import { RootProvider } from 'fumadocs-ui/provider/next'
 import type { Metadata } from 'next'
 import { StaticSearchDialog } from '@/components/search-dialog'
 import './globals.css'
 
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+// Self-hosted variable woff2 fonts avoid intermittent Next.js 16.2 Turbopack
+// crashes in `next/font/google` ("queries have exactly one entry").
+const dmSans = localFont({
+  src: './fonts/dm-sans-latin.woff2',
+  weight: '400 700',
+  style: 'normal',
   variable: '--font-dm-sans',
   display: 'swap',
 })
 
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const fraunces = localFont({
+  src: './fonts/fraunces-latin.woff2',
+  weight: '400 600',
+  style: 'normal',
   variable: '--font-fraunces',
   display: 'swap',
 })
