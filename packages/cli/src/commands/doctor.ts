@@ -6,7 +6,7 @@ import { createJiti } from "jiti";
 import { applyPlugins, findDuplicateSettingProblems, findInviteFieldProblems, findOrphanedPluginData, type OrphanedPluginData, type PluginState } from "@dyrected/core";
 import { resolveAppSrcDir } from "../utils/detect.js";
 import { loadCommandEnv } from "../utils/env.js";
-import { checkEmail, checkLocalSecrets, checkModel, checkNavigation, isCloudProject } from "../doctor/local-checks.js";
+import { checkAdminAuth, checkEmail, checkLocalSecrets, checkModel, checkNavigation, isCloudProject } from "../doctor/local-checks.js";
 import { checkCloud, checkServerNavigation } from "../doctor/remote-checks.js";
 import { buildReport, type DoctorFinding, type DoctorReport, type DoctorSkipped } from "../doctor/report.js";
 
@@ -240,6 +240,7 @@ export async function runDoctor(options: DoctorOptions, cwd = process.cwd()): Pr
   await run("secrets", () => checkLocalSecrets(config));
   await run("email", () => checkEmail(config));
   await run("navigation", () => checkNavigation(config));
+  await run("auth", () => checkAdminAuth(config));
   await run("model", () => checkModel(config));
 
   const remote = { cwd, configPath, components: options.components, url: options.url, envPath: options.envPath };

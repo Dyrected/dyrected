@@ -45,6 +45,8 @@ Then send an empty request and a wrong one, and confirm both are refused. A publ
 
 The first account created becomes the admin. On a deployed self-hosted site set `DYRECTED_SETUP_TOKEN`, or whoever reaches the admin first can claim it, and set `DYRECTED_JWT_SECRET` to a long random value.
 
+With `adminAuth.mode: "external"`, `first-user` is closed on the admin collection (`403 FIRST_USER_DISABLED`). Only when sign-in accepts existing admins alone (`preprovisioned_only`, or `allowJitProvisioning: false` on every provider) and there is no admin record yet: set `DYRECTED_SETUP_TOKEN` and send it as `setupToken`.
+
 For upload collections, limit the types with `allowedMimeTypes`.
 
 To have an invited person fill in their own details, list the fields in `auth.inviteFields: ['name', 'title']`. The admin's invitation screen asks for them, `required` ones are enforced, and `verifyToken` returns them for a custom page. Set `auth.urls.invite` to send invitations to your own page. Roles stay with whoever sends the invite.

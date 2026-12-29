@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { applyPlugins } from "@dyrected/core";
-import { checkEmail, checkLocalSecrets, checkModel, checkNavigation } from "../../doctor/local-checks.js";
+import { checkAdminAuth, checkEmail, checkLocalSecrets, checkModel, checkNavigation } from "../../doctor/local-checks.js";
 import { checkCloud, checkServerNavigation } from "../../doctor/remote-checks.js";
 import { buildReport } from "../../doctor/report.js";
 
@@ -111,5 +111,27 @@ describe("content model", () => {
 describe("Cloud", () => {
   it("says nothing for a self-hosted app", async () => {
     expect(await checkCloud(base(), { cwd: ".", configPath: "x", env: {} })).toEqual({ findings: [], skipped: [] });
+  });
+});
+
+describe("external admin auth", () => {
+  const external = (provisioningMode: string) => base({ adminAuth: { mode: "external", provisioningMode, providers: [] } });
+
+  it("says how to make the first admin when only existing admins can sign in", () => {
+    expect(checkAdminAuth(external("preprovisioned_only"), {})[0]).toMatchObject({ id: "auth.external-first-admin", level: "advice" });
+  });
+
+  it("says the same when every provider turns just-in-time sign-up off", () => {
+    const providers = (...flags: Array<boolean | undefined>) =>
+      base({ adminAuth: { mode: "external", providers: flags.map((allowJitProvisioning, i) => ({ id: `p${i}`, allowJitProvisioning })) } });
+
+    expect(checkAdminAuth(providers(false, false), {})).toHaveLength(1);
+    expect(checkAdminAuth(providers(false, undefined), {})).toEqual([]);
+  });
+
+  it("stays quiet with a setup token, or when sign-in creates admins itself", () => {
+    expect(checkAdminAuth(external("preprovisioned_only"), { DYRECTED_SETUP_TOKEN: "t" })).toEqual([]);
+    expect(checkAdminAuth(external("jit_only"), {})).toEqual([]);
+    expect(checkAdminAuth(base(), {})).toEqual([]);
   });
 });
