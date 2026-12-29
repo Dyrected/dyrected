@@ -39,6 +39,8 @@ interface DataTableToolbarProps<TData> extends React.ComponentProps<"div"> {
    * (`admin.multiTenant`). Omit when it does not apply.
    */
   tenantScope?: TenantScope | null
+  /** Hides the Sort controls where the column headings sort the table. */
+  sortInHeaders?: boolean
 }
 
 /**
@@ -58,6 +60,7 @@ export function DataTableToolbar<TData>({
   joinOperator = "and",
   onJoinOperatorChange,
   tenantScope,
+  sortInHeaders = false,
   children,
   className,
   ...props
@@ -199,7 +202,7 @@ export function DataTableToolbar<TData>({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        <DataTableSort table={table} />
+        {!sortInHeaders && <DataTableSort table={table} />}
         {isFiltered && (
           <Button
             aria-label="Reset filters"
@@ -214,7 +217,7 @@ export function DataTableToolbar<TData>({
             Reset
           </Button>
         )}
-        {table.getState().sorting.length > 0 && !isFiltered && (
+        {!sortInHeaders && table.getState().sorting.length > 0 && !isFiltered && (
           <Button
             variant="ghost"
             size="sm"
@@ -243,7 +246,7 @@ export function DataTableToolbar<TData>({
         )}
         {children && <div className="dy-flex dy-items-center dy-gap-2 dy-shrink-0 sm:dy-ml-auto">{children}</div>}
         {isFetching && (
-          <div className="dy-flex dy-items-center dy-gap-1.5 dy-px-2 dy-py-1 dy-text-xs dy-text-muted-foreground dy-animate-fade-in">
+          <div className="dy-flex dy-items-center dy-gap-1.5 dy-px-2 dy-py-1 dy-text-xs dy-text-muted-foreground dy-animate-fade-in motion-reduce:dy-animate-none">
             <Loader2 className="dy-h-3.5 dy-w-3.5 dy-animate-spin dy-text-primary" />
             <span className="dy-hidden sm:dy-inline">Updating…</span>
           </div>
@@ -289,6 +292,7 @@ function DebouncedToolbarSearchInput({
     <Input
       size="sm"
       type="search"
+      aria-label={placeholder}
       placeholder={placeholder}
       value={value}
       onChange={(event) => setValue(event.target.value)}

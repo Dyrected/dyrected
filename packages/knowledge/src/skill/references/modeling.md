@@ -51,6 +51,16 @@ const link = (v?: string | { url?: string; label?: string }) =>
 
 Seed it as an object: `{ type: "custom", url: "https://…", label: "Order now" }`.
 
+## Table rows and sorting
+
+Table views show up to three row actions as links under each title; delete and other `destructive` actions stay in the `⋯` menu. `actionOrder` decides which three. Don't build a custom column for this.
+
+Editors sort by clicking a column heading, and the choice is saved to their account. `sort` on the view is the starting order. An admin sets the order for everyone with **Fields → Save for Everyone**.
+
+## Long lists in the editor
+
+Arrays and blocks with more than three rows open closed, with **Expand all** / **Collapse all** beside the name. A closed array row is titled by `admin.useAsTitle`, then `title`/`label`/`name`, then its first filled text field. There is no setting to change this.
+
 ## Duplicating
 
 The admin's **Duplicate** asks for the title and any `unique` value. Set `admin.onDuplicate` on a field to `"auto"` (Dyrected writes one, e.g. `home-copy`), `"clear"`, `"keep"` or `"ask"`. Don't add a custom action or hook for this. Only text, textarea, email, URL and number fields can be asked for; `dyrected doctor` flags settings that can't work.

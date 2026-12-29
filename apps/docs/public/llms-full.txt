@@ -18723,7 +18723,9 @@ Each row has actions for the record it represents. By default they appear in thi
 
 Your project can add its own buttons between these, such as **Check In** or **Mark Paid**, and can hide or reorder the built-in ones. Those are set up per view with `actions`, `features`, and `actionOrder` — see [Actions](https://docs.dyrected.com/docs/model-content/operational-views/actions).
 
-Every action respects access control. Delete is disabled for a record the current editor can't delete, and — on an auth collection — editors can't delete their own account. If a whole action is missing for someone, that's their [access rules](https://docs.dyrected.com/docs/model-content/content-rules/access-control/overview) or the view's settings at work, not a bug.
+In the table, up to three of these appear as links under each row's title, taken from the start of that order. With a mouse, they show when you point at the row or tab into it. On touch screens they're always visible. The rest are in the `⋯` menu beside them. **Move to trash** (or **Delete**) is always in the menu, so it takes a deliberate second click.
+
+To choose which actions appear as links, put them first in `actionOrder`.
 
 ## Duplicating a record
 
@@ -21275,7 +21277,7 @@ A role menu is also not a permission. Hiding a collection from a role's menu doe
 
 You need to be an administrator (the same people who can publish a role default).
 
-1. Open the sidebar and select **Customize Navigation** (the sliders icon).
+1. Open the sidebar, select your name at the bottom, then choose **Customize Navigation**. In an embedded admin, select the sliders icon at the bottom of the sidebar.
 2. Select **Role Menu**.
 3. Choose the role. The list shows everything that role could be given, based on its `access` rules.
 4. Untick what the role should not see. Use the arrows to reorder items and groups.
@@ -36428,6 +36430,15 @@ defineArrayField({
 
 If you leave `admin.useAsTitle` off, Dyrected falls back to common child field names such as `title`, `name`, and `label`, then to the first usable child field. The field name is type-checked while you author config, so TypeScript can flag a wrong child field name immediately.
 
+## Working with a long list
+
+Editors can scan a long list without scrolling through every field:
+
+- A list with more than three rows opens with its rows closed. A row the editor adds opens straight away.
+- **Expand all** and **Collapse all** sit beside the list name, next to the row count.
+- A closed row shows its number, its title, and its first picture. The title comes from `admin.useAsTitle`, then from the usual names above, then from the first text field with something in it.
+- A closed row that holds an error shows a warning mark. Clicking the error at the top of the form opens that row.
+
 ## Limiting how many rows
 
 Some lists only make sense at a certain size: a hero needs at least one slide, a footer has room for six links. Set `minRows` and `maxRows` and the admin enforces them for you.
@@ -36522,6 +36533,12 @@ defineBlocksField({
 ```
 
 Each row stores the chosen block's `slug` as `blockType`, so your frontend can map each `blockType` to a component and render the list in order — the [`Blocks` component](https://docs.dyrected.com/docs/deliver-content/displaying-content/overview) does that mapping for you. Keep block `slug` values stable once content exists — renaming a slug orphans the rows already saved under the old name — and have your renderer fall back gracefully when it meets a `blockType` it does not recognize.
+
+## Working with many blocks
+
+When there are more than three blocks, they open closed so editors can see the shape of the page. Each closed block shows its number, its type, a short line of its content, and its first picture. **Expand all** and **Collapse all** sit beside the field name. A new block opens straight away.
+
+While the live preview is open, blocks open one at a time instead, so there is nothing to expand.
 
 ## Reuse blocks across fields
 
@@ -41318,12 +41335,12 @@ Editors can expand and collapse groups individually. Bulk actions apply to selec
 | **Filter Match Logic** | Toolbar toggle | When 2+ filters are active, switch between **`Match: All`** (AND logic) and **`Match: Any`** (OR logic). |
 | **Column Visibility & Order** | `columns` & `Fields` toolbar button | Sets initial visible fields; editors can show/hide and reorder columns per user. |
 | **Floating Bulk Bar** | `type: "bulk"` actions | Appears automatically when one or more rows are selected via checkbox. |
-| **Sorting** | `sort` | Initial sort field and direction; can be toggled by clicking column headers. |
+| **Sorting** | `sort` | Initial sort field and direction. Editors click a column heading to sort ascending, again for descending, and a third time to go back to this order. Each editor's choice is saved to their account and applies on their next visit. An admin can set it for everyone with **Fields → Save for Everyone**. |
 
 ## UX guardrails
 
 - **Columns 3–5**: Start with the title field plus 2–3 key status or operational fields. Editors can toggle additional fields using the View menu.
-- **Row actions 1–2**: Put the primary workflow verb first with `actionOrder`, keeping `view`/`edit` secondary.
+- **Row action order**: Each row shows the first three non-destructive actions as links under the title, so put the primary workflow verb first with `actionOrder`. Destructive actions always sit in the `⋯` menu.
 - **Metrics 2–3 above the fold**: Display summary KPIs at the top to provide quick context at a glance.
 
 ## Next steps

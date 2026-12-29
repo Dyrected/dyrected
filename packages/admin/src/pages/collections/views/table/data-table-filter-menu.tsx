@@ -433,6 +433,7 @@ function DateFilterInput({
       <PopoverTrigger asChild>
         <Input
           size="sm"
+          aria-label={placeholder}
           placeholder={placeholder}
           value={text}
           onChange={(e) => setDraftText(e.target.value)}
@@ -566,6 +567,7 @@ function FilterValueEditor<TData>({
       size="sm"
       type={variant === "number" ? "number" : "text"}
       inputMode={variant === "number" ? "numeric" : undefined}
+      aria-label="Enter value…"
       placeholder="Enter value…"
       className="dy-h-full dy-w-28 dy-rounded-none dy-border-y-0"
       defaultValue={stringValue}

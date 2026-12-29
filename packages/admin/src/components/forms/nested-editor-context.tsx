@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { joinFieldPath } from '../../controllers/form'
 
@@ -23,7 +23,17 @@ export interface PathSegment {
   breadcrumbLabel: string
 }
 
+/** A field the editor was sent to. `n` changes each time, so the same path can be asked for again. */
+export interface RevealRequest {
+  path: string
+  n: number
+}
+
 export interface NestedEditorContextValue {
+  /** The latest request to show a field, for lists to open the item holding it. */
+  revealed: RevealRequest | null
+  /** Ask closed list items on the way to `path` to open. */
+  reveal: (path: string) => void
   /**
    * Whether drill-in (nested-form) navigation is active. When false, nested
    * containers (blocks/array/object) render inline as a flat form instead of
@@ -185,7 +195,14 @@ export function NestedEditorProvider({
     writeTrail(resolvedSegments, 'push')
   }, [writeTrail])
 
+  const [revealed, setRevealed] = useState<RevealRequest | null>(null)
+  const reveal = useCallback((path: string) => {
+    setRevealed((previous) => ({ path, n: (previous?.n ?? 0) + 1 }))
+  }, [])
+
   const value = useMemo<NestedEditorContextValue>(() => ({
+    revealed,
+    reveal,
     drillInEnabled,
     activePath,
     drillInto,
@@ -195,7 +212,7 @@ export function NestedEditorProvider({
     registerFieldArray,
     unregisterFieldArray,
     getStableId,
-  }), [drillInEnabled, activePath, drillInto, navigateTo, reconcileAfterMutation, navigateToPath, registerFieldArray, unregisterFieldArray, getStableId])
+  }), [revealed, reveal, drillInEnabled, activePath, drillInto, navigateTo, reconcileAfterMutation, navigateToPath, registerFieldArray, unregisterFieldArray, getStableId])
 
   return (
     <NestedEditorContext.Provider value={value}>

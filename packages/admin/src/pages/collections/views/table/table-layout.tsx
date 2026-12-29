@@ -15,9 +15,8 @@ import { DataTable } from "./data-table"
 import { DataTableToolbar } from "./data-table-toolbar"
 import { DataTableViewOptions } from "./data-table-view-options"
 import { GroupedTableView } from "./grouped-table-view"
-import { RowActionsCell } from "../row-actions-cell"
 import { getGroupableFields, useTableGroups } from "./use-table-groups"
-import { buildViewColumns } from "../build-view-columns"
+import { RowActionRunningContext, buildViewColumns } from "../build-view-columns"
 import { BulkActionBar } from "../bulk-action-bar"
 import { useColumnPreferences } from "../use-column-preferences"
 import { SkeletonTable } from "../view-skeletons"
@@ -26,6 +25,7 @@ import { loadToolbarState, persistToolbarState } from "../toolbar-persistence"
 import { resolveViewSort } from "../resolve-view-filter"
 import { useViewToolbarState } from "../toolbar/use-view-toolbar-state"
 import { useViewData } from "../use-view-data"
+import { useSortPreference } from "../use-sort-preference"
 import { belongsToTenant } from "../../../../lib/multi-tenant"
 import { getToolbarStateKey, getLegacyToolbarStateKey } from "../view-preference-keys"
 import type { SerializedView } from "../types"
@@ -78,15 +78,11 @@ export function TableLayout({
     }
     return { pageIndex: 0, pageSize: storedState?.pageSize ?? 20 }
   }
-  const getInitialSorting = (): SortingState => {
-    const sortParam = searchParams.get("sort")
-    if (sortParam) {
-      const parts = sortParam.split(",").filter(Boolean)
-      const parsed = parts.map((p) => (p.startsWith("-") ? { id: p.slice(1), desc: true } : { id: p, desc: false }))
-      if (parsed.length) return parsed as SortingState
-    }
-    if (storedState?.sorting) return storedState.sorting as SortingState
-    return view.sort ? [{ id: view.sort.field, desc: view.sort.direction === "desc" }] : []
+  // A sort in the address, such as from a shared link, outranks the saved one.
+  const getUrlSorting = (): SortingState | null => {
+    const parts = searchParams.get("sort")?.split(",").filter(Boolean)
+    if (!parts?.length) return null
+    return parts.map((p) => (p.startsWith("-") ? { id: p.slice(1), desc: true } : { id: p, desc: false }))
   }
   const getInitialGroupBy = (): string | undefined => {
     const urlGroupBy = searchParams.get("groupBy")
@@ -97,7 +93,17 @@ export function TableLayout({
   }
 
   const [pagination, setPagination] = React.useState<PaginationState>(getInitialPagination)
-  const [sorting, setSorting] = React.useState<SortingState>(getInitialSorting)
+  const sortPreference = useSortPreference(slug, view.slug)
+  const [urlSorting, setUrlSorting] = React.useState(getUrlSorting)
+  const [chosenSorting, setChosenSorting] = React.useState<SortingState | null>(null)
+  const sessionSorting = storedState?.sorting as SortingState | undefined
+  const viewSortField = view.sort?.field
+  const viewSortDirection = view.sort?.direction
+  const viewSorting = React.useMemo<SortingState>(
+    () => (viewSortField ? [{ id: viewSortField, desc: viewSortDirection === "desc" }] : []),
+    [viewSortField, viewSortDirection],
+  )
+  const isSortLoading = !chosenSorting && !urlSorting && sortPreference.isLoading
   const toolbar = useViewToolbarState({
     slug,
     viewSlug: view.slug,
@@ -126,17 +132,6 @@ export function TableLayout({
       setGroupBy(view.groupBy || undefined)
     }
   }, [view.groupBy, view.slug, searchParams])
-
-  const handleSortingChange = React.useCallback(
-    (updater: SortingState | ((prev: SortingState) => SortingState)) => {
-      setSorting((prev) => {
-        const next = typeof updater === "function" ? updater(prev) : updater
-        persistToolbarState(toolbarStateKey, { sorting: next })
-        return next
-      })
-    },
-    [toolbarStateKey],
-  )
 
   const rowActions = React.useMemo(
     () => actions.filter((action) => (action.type ?? "row") === "row"),
@@ -182,6 +177,32 @@ export function TableLayout({
     [navigate, slug, hasDetail],
   )
 
+  const requestedSorting = chosenSorting ?? urlSorting ?? sortPreference.saved ?? sessionSorting
+  // A sort on a hidden or removed column would reorder the rows with nothing on screen to say so.
+  const sorting = React.useMemo<SortingState>(() => {
+    const usable = (requestedSorting ?? []).filter(
+      ({ id }) =>
+        !columnPreferences.preferences.hidden.includes(id) &&
+        (["id", "createdAt", "updatedAt"].includes(id) || schema?.fields?.some((field: any) => field.name === id)),
+    )
+    return usable.length ? usable : viewSorting
+  }, [requestedSorting, viewSorting, columnPreferences.preferences.hidden, schema])
+
+  const saveSorting = sortPreference.save
+  const handleSortingChange = React.useCallback(
+    (updater: SortingState | ((prev: SortingState) => SortingState)) => {
+      let next = typeof updater === "function" ? updater(sorting) : updater
+      // Clearing the view's own order would change nothing, so turn it around instead.
+      const [current] = sorting
+      const isViewOrder = current?.id === viewSorting[0]?.id && current?.desc === viewSorting[0]?.desc
+      if (!next.length && current && isViewOrder) next = [{ id: current.id, desc: !current.desc }]
+      setChosenSorting(next)
+      saveSorting(next)
+      persistToolbarState(toolbarStateKey, { sorting: next })
+    },
+    [sorting, viewSorting, saveSorting, toolbarStateKey],
+  )
+
   const columns = React.useMemo(() => {
     return buildViewColumns({
       schema,
@@ -192,33 +213,9 @@ export function TableLayout({
         slug,
         hasDetail,
         resolvePreview,
+        actions: rowActions,
+        onRunAction,
       },
-      trailingColumns: rowActions.length
-        ? [
-            {
-              id: "actions",
-              size: 56,
-              minSize: 56,
-              maxSize: 56,
-              enableResizing: false,
-              enableSorting: false,
-              enableHiding: false,
-              meta: { __isActions: true } as any,
-              header: () => <span className="dy-sr-only">Actions</span>,
-              cell: ({ row }: any) => (
-                <RowActionsCell
-                  actions={rowActions}
-                  docId={String(row.original.id)}
-                  doc={row.original}
-                  onRun={onRunAction}
-                  isRunning={isRunningAction}
-                  maxInline={0}
-                  className="dy-justify-center"
-                />
-              ),
-            },
-          ]
-        : [],
       leadingColumns: [
         {
           id: "select",
@@ -277,7 +274,9 @@ export function TableLayout({
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
-        const sortStr = sorting.map((s) => `${s.desc ? "-" : ""}${s.id}`).join(",")
+        // Only a sort picked here or already in the address goes back into it, so that a
+        // bookmark does not pin whatever happened to be saved at the time.
+        const sortStr = (chosenSorting ?? urlSorting ?? []).map((s) => `${s.desc ? "-" : ""}${s.id}`).join(",")
         if (sortStr) next.set("sort", sortStr)
         else next.delete("sort")
         if (groupBy) next.set("groupBy", groupBy)
@@ -296,7 +295,7 @@ export function TableLayout({
     // Mirror to sessionStorage as fallback when URL is shared without params.
     // Filters and join logic are persisted by the shared toolbar state.
     persistToolbarState(toolbarStateKey, { sorting, pageSize: pagination.pageSize })
-  }, [sorting, groupBy, pagination.pageIndex, pagination.pageSize, setSearchParams, toolbarStateKey])
+  }, [sorting, chosenSorting, urlSorting, groupBy, pagination.pageIndex, pagination.pageSize, setSearchParams, toolbarStateKey])
 
   const {
     data: serverDocs,
@@ -445,7 +444,7 @@ export function TableLayout({
     !columnFilters.length &&
     (!isGrouped || !groupStates.some((g) => g.docs.length))
 
-  const showSkeleton = isParentLoading || (isInitialLoad && (isGrouped ? isGroupPending : isPending))
+  const showSkeleton = isParentLoading || isSortLoading || (isInitialLoad && (isGrouped ? isGroupPending : isPending))
 
   if (showSkeleton) {
     return <SkeletonTable columns={allColumnIds.length} rows={8} aria-busy="true" />
@@ -456,6 +455,7 @@ export function TableLayout({
   return (
     <div className="dy-flex dy-flex-col dy-gap-4" data-collection={slug}>
       <DataTableToolbar
+        sortInHeaders
         table={table}
         searchValue={globalFilter}
         onSearchChange={setGlobalFilter}
@@ -474,19 +474,33 @@ export function TableLayout({
         <DataTableViewOptions
           table={table}
           preferences={columnPreferences.preferences}
-          isDirty={columnPreferences.isDirty}
+          isDirty={columnPreferences.isDirty || (columnPreferences.isAdmin && (chosenSorting ?? sortPreference.saved) !== null)}
           isSaving={columnPreferences.isSaving}
           isAdmin={columnPreferences.isAdmin}
           onOrderChange={columnPreferences.setOrder}
           onToggleVisibility={columnPreferences.toggleVisibility}
           onShowAll={columnPreferences.showAll}
           onHideAllExcept={columnPreferences.hideAllExcept}
-          onReset={columnPreferences.reset}
+          onReset={async () => {
+            await columnPreferences.reset()
+            await sortPreference.reset()
+            setChosenSorting(null)
+            setUrlSorting(null)
+            persistToolbarState(toolbarStateKey, { sorting: undefined })
+          }}
           onSaveForMe={columnPreferences.saveForMe}
-          onSaveForEveryone={columnPreferences.isAdmin ? columnPreferences.saveForEveryone : undefined}
+          onSaveForEveryone={
+            columnPreferences.isAdmin
+              ? async () => {
+                  await columnPreferences.saveForEveryone()
+                  await sortPreference.saveForEveryone(sorting)
+                }
+              : undefined
+          }
         />
       </DataTableToolbar>
 
+      <RowActionRunningContext.Provider value={isRunningAction}>
       {isGrouped ? (
         <GroupedTableView
           onRowClick={openRecord}
@@ -526,6 +540,7 @@ export function TableLayout({
           }
         />
       )}
+      </RowActionRunningContext.Provider>
     </div>
   )
 }

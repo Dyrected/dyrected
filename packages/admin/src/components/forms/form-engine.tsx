@@ -153,7 +153,7 @@ function FormEngineInner({
   sidebar,
 }: FormEngineProps, ref: React.ForwardedRef<FormEngineHandle>) {
   const { user } = useDyrected()
-  const { activePath, navigateToPath, getStableId } = useNestedEditor()
+  const { activePath, navigateToPath, getStableId, reveal } = useNestedEditor()
   const [searchParams, setSearchParams] = useSearchParams()
   const isDrilledIn = activePath.length > 0
   const rootDrilledFieldName = isDrilledIn
@@ -976,7 +976,8 @@ function FormEngineInner({
   const hasSideColumn = !isDrilledIn && (sideFields.length > 0 || !!sidebar)
   const fieldsContent = hasSideColumn ? (
     // Wraps below the form whenever the two no longer fit, including beside the live preview.
-    <div className="dy-flex dy-flex-wrap dy-items-start dy-gap-6">
+    // A tab bar takes the page's top padding away, so the side column brings its own.
+    <div className="dy-flex dy-flex-wrap dy-items-start dy-gap-6 [&:has([data-form-top-bar])>aside]:dy-pt-4">
       <div className="dy-min-w-0 dy-max-w-3xl dy-flex-[999_1_34rem]">{renderFieldsContent(mainFields, true)}</div>
       <aside className="dy-min-w-0 dy-flex-[1_1_16rem] dy-space-y-5">
         {sidebar}
@@ -1048,7 +1049,8 @@ function FormEngineInner({
                       if (trail && trail.length > 0) {
                         navigateToPath(trail)
                       }
-                      // One-tick wait so the drilled-in sub-form mounts before scroll
+                      reveal(err.path)
+                      // Wait for a closed or drilled-in sub-form to mount before scrolling
                       setTimeout(() => {
                         const el = (
                           document.querySelector(`[data-dy-field="${err.path}"]`) ||
@@ -1062,7 +1064,7 @@ function FormEngineInner({
                             ) || el
                           input?.focus()
                         }
-                      }, 0)
+                      }, 50)
                     }}
                   >
                     <span className="dy-font-medium">{formatPath(err.path)}:</span> {err.message}
