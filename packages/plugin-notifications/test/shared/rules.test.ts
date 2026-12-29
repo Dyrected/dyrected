@@ -196,10 +196,39 @@ describe("rules in a running app", () => {
     const task = (config.tasks ?? []).find((t: { name: string }) => t.name === "notifications:deliver") as { run(ctx: { signal: AbortSignal }): Promise<void> };
     await task.run({ signal: new AbortController().signal });
     expect(dispatched).toHaveLength(1);
-    expect(dispatched[0]).toMatchObject({ to: "team@example.com", subject: "New from Ada" });
+    expect(dispatched[0]).toMatchObject({ type: "html", to: "team@example.com", from: "App <noreply@example.com>", subject: "New from Ada" });
     expect(String(dispatched[0]?.html)).toContain("Analytical Engines");
     expect(String(dispatched[0]?.html)).toContain("&lt;script&gt;x&lt;/script&gt;");
     expect(String(dispatched[0]?.html)).not.toContain("<script>");
+  });
+
+  it("dispatches external_template entries with type: 'template' to config.email.send", async () => {
+    const dispatched: Array<Record<string, unknown>> = [];
+    const config = defineConfig({
+      db: new InMemoryAdapter(),
+      email: { from: "App <noreply@example.com>", adminEditable: true, send: async (mail: Record<string, unknown>) => { dispatched.push(mail); } },
+      collections: [{ slug: "orders", fields: [{ name: "name", type: "text" }, { name: "email", type: "text" }] }],
+      globals: [],
+      plugins: [
+        notificationsPlugin({
+          manageInAdmin: false,
+          notify: [
+            { name: "Welcome", collection: "orders", on: "create", channel: "email", to: "{{ doc.email }}", format: "template", template: "order_welcome" },
+          ],
+        }),
+      ],
+    });
+    await createDyrectedApp(config as never);
+    const server = createServerClient(config as never, { allowOverrideAccess: true }) as unknown as ServerClient;
+    await (server.collection("__email_templates") as unknown as Orders).create(
+      { collectionSlug: "*", purpose: "order_welcome", format: "external_template", externalTemplateId: "42", subject: "Welcome {{ doc.name }}", active: true },
+      trusted,
+    );
+    await (server.collection("orders") as unknown as Orders).create({ name: "Ada", email: "ada@example.com" }, trusted);
+    const task = (config.tasks ?? []).find((t: { name: string }) => t.name === "notifications:deliver") as { run(ctx: { signal: AbortSignal }): Promise<void> };
+    await task.run({ signal: new AbortController().signal });
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0]).toMatchObject({ type: "template", to: "ada@example.com", from: "App <noreply@example.com>", template: 42, subject: "Welcome Ada" });
   });
 
   it("deduplicates egress hosts in plugin permissions", () => {

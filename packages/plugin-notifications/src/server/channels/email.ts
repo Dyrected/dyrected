@@ -1,4 +1,5 @@
 import { htmlToText, sanitizeEmailHtml } from "../../shared/html.js";
+import { parseRecipients } from "../../shared/recipients.js";
 import { isHtmlFormat } from "../../shared/rules.js";
 import type { EmailChannel, SesSettings, SmtpSettings } from "../../shared/types.js";
 import { failure, type OutgoingMessage } from "./message.js";
@@ -19,10 +20,11 @@ export async function sendEmail(
   if (message.externalTemplateId) {
     throw new Error(`Resend cannot send external provider template "${message.externalTemplateId}" directly. Switch the template to HTML in Email Templates, or send through Seamailer or config.email.send.`);
   }
+  const recipients = parseRecipients(message.to);
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: options.from, to: [message.to], subject: message.subject ?? "", ...emailBody(message) }),
+    body: JSON.stringify({ from: options.from, to: recipients, subject: message.subject ?? "", ...emailBody(message) }),
   });
   if (!response.ok) throw await failure("Resend", response);
 }
@@ -33,10 +35,11 @@ export async function sendSeamailer(
   options: { from: string },
   apiKey: string,
 ): Promise<void> {
+  const recipients = parseRecipients(message.to).map((email) => ({ email }));
   const payload = message.externalTemplateId
     ? {
         from: options.from,
-        to: [{ email: message.to }],
+        to: recipients,
         ...(message.subject ? { subject: message.subject } : {}),
         templateId: /^\d+$/.test(message.externalTemplateId) ? Number(message.externalTemplateId) : message.externalTemplateId,
         ...(message.templateVariables ? { variables: message.templateVariables } : {}),
@@ -45,7 +48,7 @@ export async function sendSeamailer(
         const body = emailBody(message);
         return {
           from: options.from,
-          to: [{ email: message.to }],
+          to: recipients,
           subject: message.subject ?? "",
           textPart: body.text,
           ...(body.html ? { htmlPart: body.html } : {}),
@@ -96,7 +99,7 @@ export async function sendSes(
   const body = emailBody(message);
   const payload = JSON.stringify({
     FromEmailAddress: options.from,
-    Destination: { ToAddresses: [message.to] },
+    Destination: { ToAddresses: parseRecipients(message.to) },
     Content: {
       Simple: {
         Subject: { Data: message.subject ?? "", Charset: "UTF-8" },
@@ -199,7 +202,7 @@ export async function sendSmtp(
     socketTimeout: SMTP_TIMEOUT_MS,
   });
   try {
-    await transport.sendMail({ from: options.from, to: message.to, subject: message.subject ?? "", ...emailBody(message) });
+    await transport.sendMail({ from: options.from, to: parseRecipients(message.to).join(", "), subject: message.subject ?? "", ...emailBody(message) });
   } catch (error) {
     // The server's own words are useful ("535 Authentication failed") and carry no secret.
     const reason = error instanceof Error ? error.message : String(error);

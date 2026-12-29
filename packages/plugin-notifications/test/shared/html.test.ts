@@ -97,6 +97,15 @@ describe("sending an HTML message", () => {
     expect(sent).not.toHaveProperty("html");
     vi.unstubAllGlobals();
   });
+
+  it("splits comma-separated recipients into an array for direct sends", async () => {
+    const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await sendEmail({ id: "2", channel: "email", to: "ada@example.com, team@example.com, ADA@example.com", body: "Hi" }, { from: "a@b.co" }, "key");
+    const sent = JSON.parse(((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]).body as string);
+    expect(sent.to).toEqual(["ada@example.com", "team@example.com"]);
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("broken or hostile markup", () => {

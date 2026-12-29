@@ -8,6 +8,7 @@ import { fireRules, watchedCollections } from "./engine.js";
 import { lengthProblem, parseRecipients, recipientProblem } from "../shared/recipients.js";
 import { MESSAGE_FORMATS, RULE_EVENTS, ruleProblems, type NotificationRule } from "../shared/rules.js";
 import { cachedLoader, CHANNELS, EMAIL_TEMPLATES, loadStoredChannel, loadStoredRules, RULES, SECRET_MASK, type StoredChannel } from "./store.js";
+import { textToHtml } from "../shared/html.js";
 import type { Channel, NotificationsOptions } from "../shared/types.js";
 
 export { enqueueNotification, deliverPending, backoffMs } from "./deliver.js";
@@ -339,21 +340,30 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
         if (message.channel === "email") {
           if (!saved?.from) {
             if (!message.destination && hasCoreEmail && coreEmail?.send) {
-              if (message.externalTemplateId) {
-                return coreEmail.send({
-                  to: message.to,
-                  template: message.externalTemplateId,
-                  variables: message.templateVariables,
-                  ...(message.subject ? { subject: message.subject } : {}),
-                } as never);
+              const recipients = parseRecipients(message.to);
+              for (const recipient of recipients) {
+                if (message.externalTemplateId) {
+                  await coreEmail.send({
+                    type: "template",
+                    to: recipient,
+                    from: coreEmail.from,
+                    template: /^\d+$/.test(message.externalTemplateId) ? Number(message.externalTemplateId) : message.externalTemplateId,
+                    variables: message.templateVariables ?? {},
+                    ...(message.subject ? { subject: message.subject } : {}),
+                  });
+                } else {
+                  const content = emailBody(message);
+                  await coreEmail.send({
+                    type: "html",
+                    to: recipient,
+                    from: coreEmail.from,
+                    subject: message.subject ?? "",
+                    html: content.html ?? textToHtml(content.text),
+                    text: content.text,
+                  });
+                }
               }
-              const content = emailBody(message);
-              return coreEmail.send({
-                to: message.to,
-                subject: message.subject ?? "",
-                ...(content.html ? { html: content.html } : {}),
-                text: content.text,
-              } as never);
+              return;
             }
             throw notSetUp();
           }
