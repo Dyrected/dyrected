@@ -21268,7 +21268,7 @@ A role menu is also not a permission. Hiding a collection from a role's menu doe
 
 You need to be an administrator (the same people who can publish a role default).
 
-1. Open the sidebar and select **Customize Navigation** (the sliders icon).
+1. Open the sidebar, select your name at the bottom, then choose **Customize Navigation**. In an embedded admin, select the sliders icon at the bottom of the sidebar.
 2. Select **Role Menu**.
 3. Choose the role. The list shows everything that role could be given, based on its `access` rules.
 4. Untick what the role should not see. Use the arrows to reorder items and groups.
