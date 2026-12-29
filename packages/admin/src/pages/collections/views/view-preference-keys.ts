@@ -27,6 +27,10 @@ export function getColumnSessionKey(slug: string, viewSlug: string, variant?: st
   return `${getColumnPrefKey(slug, viewSlug, variant)}:session`
 }
 
+export function getSortPrefKey(slug: string, viewSlug: string): string {
+  return `${getViewBaseKey(slug, viewSlug)}:sort`
+}
+
 export function getViewModePrefKey(slug: string, viewSlug: string): string {
   return `${getViewBaseKey(slug, viewSlug)}:mode`
 }

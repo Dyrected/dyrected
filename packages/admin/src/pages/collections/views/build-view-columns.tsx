@@ -1,10 +1,28 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Link } from "react-router-dom"
-import { ExternalLink } from "lucide-react"
+import { ExternalLink, Loader2, MoreHorizontal } from "lucide-react"
+
+import { Button } from "../../../components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../../components/ui/dropdown-menu"
 
 import { RenderCell } from "../../../components/ui/render-cell"
-import type { ViewColumnMeta } from "./types"
+import type { SerializedAction, ViewColumnMeta } from "./types"
+import { isActionAvailable } from "./system-actions"
+import { useDyrected } from "../../../providers/dyrected-context"
+import { cn } from "../../../lib/utils"
 import { readDay } from "../../../lib/date-input"
+
+type RunRowAction = (
+  action: SerializedAction,
+  ids: string[],
+  targetContext?: { doc?: Record<string, any>; docs?: Record<string, any>[] },
+) => void
 
 /** Configuration for the auto-linked primary (title) column. */
 export interface PrimaryColumnLink {
@@ -13,6 +31,11 @@ export interface PrimaryColumnLink {
   hasDetail: boolean
   /** Resolves the external preview URL for a document, when configured. */
   resolvePreview?: (doc: Record<string, any>) => string | null
+  /** Row actions shown as links under the title. */
+  actions?: SerializedAction[]
+  onRunAction?: RunRowAction
+  /** Returns true while this action × selection is executing. */
+  isRunning?: (action: SerializedAction, ids: string[]) => boolean
 }
 
 interface BuildViewColumnsOptions {
@@ -67,7 +90,7 @@ export function buildViewColumns({
     const meta = buildColumnMeta(field)
     const isPrimary = name === primaryFieldName
     const isBoolean = field?.type === "boolean"
-    const size = isBoolean ? 70 : isPrimary ? 240 : field?.type === "date" || field?.type === "datetime" || field?.type === "number" ? 140 : 170
+    const size = isBoolean ? 70 : isPrimary ? (primaryLink?.actions?.length ? 280 : 240) : field?.type === "date" || field?.type === "datetime" || field?.type === "number" ? 140 : 170
     const minSize = isBoolean ? 50 : 80
 
     return {
@@ -116,7 +139,7 @@ function resolvePrimaryField(fieldNames: string[], schema: any): string | undefi
   return configured && fieldNames.includes(configured) ? configured : fieldNames[0]
 }
 
-/** Title link into the admin, with the live preview link when there is one. */
+/** Title link into the admin, with the row's action links beneath it. */
 function renderPrimaryCell(
   doc: Record<string, any>,
   rendered: React.ReactNode,
@@ -151,6 +174,112 @@ function renderPrimaryCell(
           </a>
         )}
       </div>
+      {link.actions?.length && link.onRunAction ? (
+        <RowActionLinks
+          doc={doc}
+          actions={link.actions}
+          onRun={link.onRunAction}
+          isRunning={link.isRunning}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+/** How many links a row shows before the rest go in its menu. */
+const VISIBLE_ROW_ACTIONS = 3
+
+const ROW_ACTION_LINK =
+  "[@media(pointer:coarse)]:dy-py-2 [@media(pointer:coarse)]:-dy-my-2 dy-cursor-pointer dy-border-0 dy-bg-transparent dy-p-0 dy-text-xs dy-text-muted-foreground dy-underline-offset-2 hover:dy-text-foreground hover:dy-underline dy-transition-colors dy-duration-150"
+
+const ROW_ACTION_DIVIDER = <span aria-hidden className="dy-text-xs dy-text-muted-foreground/40">|</span>
+
+/**
+ * WordPress-style links under the row title. Up to three are shown. Destructive
+ * actions are never one of them: they stay in the menu, at the bottom.
+ */
+function RowActionLinks({
+  doc,
+  actions,
+  onRun,
+  isRunning,
+}: {
+  doc: Record<string, any>
+  actions: SerializedAction[]
+  onRun: RunRowAction
+  isRunning?: (action: SerializedAction, ids: string[]) => boolean
+}) {
+  const { user } = useDyrected()
+  const docId = String(doc.id ?? "")
+  const available = actions.filter((action) => isActionAvailable(action, doc, user))
+  const visible = available.filter((action) => !action.destructive).slice(0, VISIBLE_ROW_ACTIONS)
+  const rest = available.filter((action) => !action.destructive && !visible.includes(action))
+  const destructive = available.filter((action) => action.destructive)
+  const run = (action: SerializedAction) => onRun(action, [docId], { doc, docs: [doc] })
+
+  const menuItem = (action: SerializedAction) => (
+    <DropdownMenuItem
+      key={action.name}
+      onClick={() => run(action)}
+      className={action.destructive ? "dy-text-destructive focus:dy-text-destructive" : undefined}
+    >
+      {action.label}
+    </DropdownMenuItem>
+  )
+
+  if (!available.length) return null
+
+  const menu = rest.length + destructive.length > 0 && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="dy-h-9 dy-w-9 -dy-my-2 can-hover:dy-h-5 can-hover:dy-w-5 can-hover:dy-my-0 dy-text-muted-foreground hover:dy-text-foreground"
+          aria-label="More actions"
+        >
+          <MoreHorizontal className="dy-h-3.5 dy-w-3.5" />
+        </Button>
+      </DropdownMenuTrigger>
+      {/* The menu is portalled, but its clicks still bubble to the row in React. */}
+      <DropdownMenuContent align="start" className="dy-min-w-36" onClick={(event) => event.stopPropagation()}>
+        {rest.map(menuItem)}
+        {rest.length > 0 && destructive.length > 0 && <DropdownMenuSeparator />}
+        {destructive.map(menuItem)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+
+  return (
+    // With a mouse the links appear on row hover. They keep their space so nothing moves,
+    // and stay up for keyboard focus and while the menu is open. Touch screens always show them.
+    <div className="dy-flex dy-flex-wrap dy-items-center dy-gap-x-1.5 dy-gap-y-1 dy-leading-none dy-transition-opacity can-hover:dy-opacity-0 can-hover:group-hover/row:dy-opacity-100 can-hover:group-focus-within/row:dy-opacity-100 can-hover:has-[[data-state=open]]:dy-opacity-100">
+      {visible.map((action, index) => {
+        const running = isRunning?.(action, [docId]) ?? false
+        return (
+          <span key={action.name} className="dy-flex dy-items-center dy-gap-1.5">
+            {index > 0 && ROW_ACTION_DIVIDER}
+            <button
+              type="button"
+              disabled={running}
+              aria-busy={running || undefined}
+              className={cn(ROW_ACTION_LINK, running && "dy-pointer-events-none dy-inline-flex dy-items-center dy-gap-1")}
+              onClick={() => run(action)}
+            >
+              {running && <Loader2 className="dy-h-3 dy-w-3 dy-animate-spin" />}
+              {action.label}
+            </button>
+            {/* Kept with the last link, so the menu never wraps onto a line alone. */}
+            {index === visible.length - 1 && menu && (
+              <>
+                {ROW_ACTION_DIVIDER}
+                {menu}
+              </>
+            )}
+          </span>
+        )
+      })}
+      {visible.length === 0 && menu}
     </div>
   )
 }

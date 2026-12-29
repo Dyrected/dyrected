@@ -8,7 +8,7 @@ function Harness({ onRowClick }: { onRowClick: () => void }) {
     data: [{ name: "Ada" }],
     columns: [
       { id: "name", cell: () => <span>Ada</span> },
-      { id: "actions", meta: { __isActions: true } as any, cell: () => <button type="button">Menu</button> },
+      { id: "extra", cell: () => <button type="button">Menu</button> },
     ],
     getCoreRowModel: getCoreRowModel(),
   })
@@ -16,7 +16,7 @@ function Harness({ onRowClick }: { onRowClick: () => void }) {
 }
 
 describe("DataTable row click", () => {
-  it("opens the row, but not from the actions cell", () => {
+  it("opens the row, but not from a button inside it", () => {
     const onRowClick = vi.fn()
     render(<Harness onRowClick={onRowClick} />)
 

@@ -39,6 +39,8 @@ interface DataTableToolbarProps<TData> extends React.ComponentProps<"div"> {
    * (`admin.multiTenant`). Omit when it does not apply.
    */
   tenantScope?: TenantScope | null
+  /** Hides the Sort controls where the column headings sort the table. */
+  sortInHeaders?: boolean
 }
 
 /**
@@ -58,6 +60,7 @@ export function DataTableToolbar<TData>({
   joinOperator = "and",
   onJoinOperatorChange,
   tenantScope,
+  sortInHeaders = false,
   children,
   className,
   ...props
@@ -199,7 +202,7 @@ export function DataTableToolbar<TData>({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        <DataTableSort table={table} />
+        {!sortInHeaders && <DataTableSort table={table} />}
         {isFiltered && (
           <Button
             aria-label="Reset filters"
@@ -214,7 +217,7 @@ export function DataTableToolbar<TData>({
             Reset
           </Button>
         )}
-        {table.getState().sorting.length > 0 && !isFiltered && (
+        {!sortInHeaders && table.getState().sorting.length > 0 && !isFiltered && (
           <Button
             variant="ghost"
             size="sm"

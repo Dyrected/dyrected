@@ -15,7 +15,6 @@ import { DataTable } from "./data-table"
 import { DataTableToolbar } from "./data-table-toolbar"
 import { DataTableViewOptions } from "./data-table-view-options"
 import { GroupedTableView } from "./grouped-table-view"
-import { RowActionsCell } from "../row-actions-cell"
 import { getGroupableFields, useTableGroups } from "./use-table-groups"
 import { buildViewColumns } from "../build-view-columns"
 import { BulkActionBar } from "../bulk-action-bar"
@@ -26,6 +25,7 @@ import { loadToolbarState, persistToolbarState } from "../toolbar-persistence"
 import { resolveViewSort } from "../resolve-view-filter"
 import { useViewToolbarState } from "../toolbar/use-view-toolbar-state"
 import { useViewData } from "../use-view-data"
+import { useSortPreference } from "../use-sort-preference"
 import { belongsToTenant } from "../../../../lib/multi-tenant"
 import { getToolbarStateKey, getLegacyToolbarStateKey } from "../view-preference-keys"
 import type { SerializedView } from "../types"
@@ -78,15 +78,11 @@ export function TableLayout({
     }
     return { pageIndex: 0, pageSize: storedState?.pageSize ?? 20 }
   }
-  const getInitialSorting = (): SortingState => {
-    const sortParam = searchParams.get("sort")
-    if (sortParam) {
-      const parts = sortParam.split(",").filter(Boolean)
-      const parsed = parts.map((p) => (p.startsWith("-") ? { id: p.slice(1), desc: true } : { id: p, desc: false }))
-      if (parsed.length) return parsed as SortingState
-    }
-    if (storedState?.sorting) return storedState.sorting as SortingState
-    return view.sort ? [{ id: view.sort.field, desc: view.sort.direction === "desc" }] : []
+  // A sort in the address, such as from a shared link, outranks the saved one.
+  const getUrlSorting = (): SortingState | null => {
+    const parts = searchParams.get("sort")?.split(",").filter(Boolean)
+    if (!parts?.length) return null
+    return parts.map((p) => (p.startsWith("-") ? { id: p.slice(1), desc: true } : { id: p, desc: false }))
   }
   const getInitialGroupBy = (): string | undefined => {
     const urlGroupBy = searchParams.get("groupBy")
@@ -97,7 +93,18 @@ export function TableLayout({
   }
 
   const [pagination, setPagination] = React.useState<PaginationState>(getInitialPagination)
-  const [sorting, setSorting] = React.useState<SortingState>(getInitialSorting)
+  const sortPreference = useSortPreference(slug, view.slug)
+  const [urlSorting] = React.useState(getUrlSorting)
+  const [chosenSorting, setChosenSorting] = React.useState<SortingState | null>(null)
+  const sessionSorting = storedState?.sorting as SortingState | undefined
+  const viewSortField = view.sort?.field
+  const viewSortDirection = view.sort?.direction
+  const viewSorting = React.useMemo<SortingState>(
+    () => (viewSortField ? [{ id: viewSortField, desc: viewSortDirection === "desc" }] : []),
+    [viewSortField, viewSortDirection],
+  )
+  const sorting = chosenSorting ?? urlSorting ?? sortPreference.saved ?? sessionSorting ?? viewSorting
+  const isSortLoading = !chosenSorting && !urlSorting && sortPreference.isLoading
   const toolbar = useViewToolbarState({
     slug,
     viewSlug: view.slug,
@@ -127,15 +134,15 @@ export function TableLayout({
     }
   }, [view.groupBy, view.slug, searchParams])
 
+  const saveSorting = sortPreference.save
   const handleSortingChange = React.useCallback(
     (updater: SortingState | ((prev: SortingState) => SortingState)) => {
-      setSorting((prev) => {
-        const next = typeof updater === "function" ? updater(prev) : updater
-        persistToolbarState(toolbarStateKey, { sorting: next })
-        return next
-      })
+      const next = typeof updater === "function" ? updater(sorting) : updater
+      setChosenSorting(next)
+      saveSorting(next)
+      persistToolbarState(toolbarStateKey, { sorting: next })
     },
-    [toolbarStateKey],
+    [sorting, saveSorting, toolbarStateKey],
   )
 
   const rowActions = React.useMemo(
@@ -192,33 +199,10 @@ export function TableLayout({
         slug,
         hasDetail,
         resolvePreview,
+        actions: rowActions,
+        onRunAction,
+        isRunning: isRunningAction,
       },
-      trailingColumns: rowActions.length
-        ? [
-            {
-              id: "actions",
-              size: 56,
-              minSize: 56,
-              maxSize: 56,
-              enableResizing: false,
-              enableSorting: false,
-              enableHiding: false,
-              meta: { __isActions: true } as any,
-              header: () => <span className="dy-sr-only">Actions</span>,
-              cell: ({ row }: any) => (
-                <RowActionsCell
-                  actions={rowActions}
-                  docId={String(row.original.id)}
-                  doc={row.original}
-                  onRun={onRunAction}
-                  isRunning={isRunningAction}
-                  maxInline={0}
-                  className="dy-justify-center"
-                />
-              ),
-            },
-          ]
-        : [],
       leadingColumns: [
         {
           id: "select",
@@ -252,7 +236,7 @@ export function TableLayout({
       ],
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schema, client, schemas, JSON.stringify(view.columns), JSON.stringify(rowActions.map((a) => a.name)), slug, hasDetail, resolvePreview, onRunAction])
+  }, [schema, client, schemas, JSON.stringify(view.columns), JSON.stringify(rowActions.map((a) => a.name)), slug, hasDetail, resolvePreview, onRunAction, isRunningAction])
 
   const columnOrder = React.useMemo(
     () => ["select", ...columnPreferences.preferences.order.filter((id) => id !== "select")],
@@ -445,7 +429,7 @@ export function TableLayout({
     !columnFilters.length &&
     (!isGrouped || !groupStates.some((g) => g.docs.length))
 
-  const showSkeleton = isParentLoading || (isInitialLoad && (isGrouped ? isGroupPending : isPending))
+  const showSkeleton = isParentLoading || isSortLoading || (isInitialLoad && (isGrouped ? isGroupPending : isPending))
 
   if (showSkeleton) {
     return <SkeletonTable columns={allColumnIds.length} rows={8} aria-busy="true" />
@@ -456,6 +440,7 @@ export function TableLayout({
   return (
     <div className="dy-flex dy-flex-col dy-gap-4" data-collection={slug}>
       <DataTableToolbar
+        sortInHeaders
         table={table}
         searchValue={globalFilter}
         onSearchChange={setGlobalFilter}
