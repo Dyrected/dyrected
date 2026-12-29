@@ -70,8 +70,9 @@ Verify what applies:
 1. Type check and production build pass.
 2. Existing content appears in the admin once, with no duplicates.
 3. Change one value in the admin or API and see it on the real page. Without this, the work isn't finished.
-4. A visitor who isn't signed in can't read or change what they shouldn't.
-5. The design and behaviour are unchanged.
+4. For every collection with `previewUrl`, confirm `searchParams` forwards draft preview tokens, top-level/nested/block fields have `useDyPath`, and clicking a field in the preview focuses it in the admin.
+5. A visitor who isn't signed in can't read or change what they shouldn't.
+6. The design and behaviour are unchanged.
 
 Report in plain words, in this order:
 

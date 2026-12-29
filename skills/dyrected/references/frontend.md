@@ -31,28 +31,55 @@ Relationships and uploads are populated one level deep by default. `Blocks` skip
 
 ## Preview and click-to-edit
 
-Give each routed collection `admin.previewUrl`. Write it as a string expression returning a relative path, which also works on Cloud:
+Give every routed collection `admin.previewUrl` and `admin.previewMode: "postMessage"` (or `"token"` when the route fetches unpublished drafts on the server). Write `previewUrl` as a string expression returning a relative path, which also works on Cloud:
 
 ```ts
-admin: { previewUrl: "slug == 'home' ? '/' : '/' + slug" }
+admin: {
+  previewUrl: "slug == 'home' ? '/' : '/' + slug",
+  previewMode: "postMessage",
+}
 ```
 
-Render published content on the server, then pass it to a client component:
+Skip `previewUrl` on collections without their own route: uploads (`media`), sidebar-only items (`promotions`), and globals until global preview is supported.
+
+**Every collection with `previewUrl` needs click-to-edit—not just block-based `pages`.** Detail collections such as `blog-posts`, products, or case studies must annotate:
+
+- Every visible **top-level field** (`title`, `excerpt`, `summary`, `category`, `date`, `readTime`, `image`, `body`).
+- **Nested object fields** with dotted paths (`author.initials`, `author.name`, `author.role`).
+- **Block sub-fields**, including captions (`content.<index>.caption`) alongside `Blocks` (which sets paths automatically when used).
+
+Pass the route's `searchParams` into the server data loader so `getPreviewToken(searchParams)` / `client.getPreviewData(token)` loads unpublished drafts in preview:
+
+```tsx
+// Next.js App Router server page
+export default async function PostPage({ params, searchParams }) {
+  const { slug } = await params;
+  const post = await getPostBySlug(slug, await searchParams);
+  return <PostClient post={post} />;
+}
+```
+
+Then pass that data to a client component:
 
 ```tsx
 "use client";
 import { useLivePreview, useDyPath } from "@dyrected/react";
 
-export function Hero({ page }) {
-  const { data } = useLivePreview({ initialData: page });
+export function PostClient({ post: initialPost }) {
+  const { data: post } = useLivePreview({ initialData: initialPost });
   const dy = useDyPath();
-  return <h1 {...dy("heading")}>{data.heading}</h1>;
+  return (
+    <article>
+      <h1 {...dy("title")}>{post.title}</h1>
+      <p {...dy("author.name")}>{post.author?.name}</p>
+    </article>
+  );
 }
 ```
 
-Import these from `@dyrected/react` in Next.js client components, not from a server entry. `Blocks` sets the path for each block, so never write an index by hand. The same annotations let the admin's **Compare to live** outline changes and scroll the live and draft pages together; `useLivePreview` handles it. In Nuxt, `useLivePreview` and `useDyPath` are auto-imported.
+Import these from `@dyrected/react` in Next.js client components, not from a server entry. `Blocks` sets the path for each block, so never write an index by hand when using it. The same annotations let the admin's **Compare to live** outline changes and scroll the live and draft pages together; `useLivePreview` handles it. In Nuxt, `useLivePreview` and `useDyPath` are auto-imported.
 
-To test: open a page in the admin, type in a field, and check the preview changes; then click the text in the preview and check the field gets focus. While editing, an upload in the live data can be an ID instead of the file, so keep the server's image when it is. On Dyrected Cloud, add the frontend origin (and any redirect target, such as both apex and `www`) under **Build → API Keys → Allowed origins (CORS)** so the project admin's CSP `frame-src` allows the preview iframe.
+To test: for **each** collection with `previewUrl`, open an entry in the admin, type in both a top-level field and a block field, and confirm the preview updates; then click each in the preview and confirm the matching field gets focus. While editing, an upload in the live data can be an ID instead of the file object, so resolve it via your media endpoint or keep the server's image when it is. On Dyrected Cloud, add the frontend origin (and any redirect target, such as both apex and `www`) under **Build → API Keys → Allowed origins (CORS)** so the project admin's CSP `frame-src` allows the preview iframe.
 
 ## Embedding and demos
 

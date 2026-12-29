@@ -8743,20 +8743,6 @@
     "validation": "Contains placeholders or intentionally partial source"
   },
   {
-    "id": "/start-here/changelog#example-2",
-    "page": "/start-here/changelog",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/start-here/changelog#example-3",
-    "page": "/start-here/changelog",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
     "id": "/start-here/hosting-options#example-1",
     "page": "/start-here/hosting-options",
     "language": "bash",
