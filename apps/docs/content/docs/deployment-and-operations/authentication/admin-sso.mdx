@@ -158,6 +158,8 @@ Register that exact URL in your identity provider. A few constraints matter:
 | `jit_plus_membership_management` | First-login creation **plus** Dyrected keeps a membership record it updates each login. | Most teams. The recommended default. |
 | `preprovisioned_only` | A valid login is **rejected** unless a matching admin record already exists. | Accounts must be approved or created before anyone can sign in. |
 
+Using `preprovisioned_only` on a new app? There is no admin record yet, so create the first one with your [setup token](/docs/deployment-and-operations/authentication/operations#when-admins-sign-in-externally).
+
 You can also override this per provider with `allowJitProvisioning: false`, which forces pre-provisioning for just that provider while leaving others on a JIT mode.
 </Step>
 

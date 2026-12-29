@@ -1,5 +1,5 @@
 import { signCollectionToken } from "../auth/token.js";
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { SignJWT } from "jose";
 import { TextEncoder } from "node:util";
 import { Hono } from "hono";
@@ -510,5 +510,67 @@ describe("external admin auth", () => {
       error: true,
       message: "This account has not been provisioned for admin access.",
     });
+  });
+});
+
+describe("first-user with external admin auth", () => {
+  const credentials = { email: "intruder@example.test", password: "Sup3r-secret-pass!" };
+
+  beforeEach(() => {
+    process.env.DYRECTED_JWT_SECRET = "dyrected-test-secret";
+    delete process.env.DYRECTED_SETUP_TOKEN;
+  });
+  afterEach(() => {
+    delete process.env.DYRECTED_SETUP_TOKEN;
+  });
+
+  async function setup(mode: "local" | "external") {
+    const db = new InMemoryAdapter();
+    const app = await createDyrectedApp(
+      defineConfig({
+        collections: [
+          defineCollection({ slug: "__admins", auth: true, fields: [] }),
+          defineCollection({ slug: "members", auth: true, fields: [] }),
+        ],
+        globals: [],
+        db,
+        adminAuth: { mode, providers: [] },
+      }),
+    );
+    const firstUser = (slug: string, body: Record<string, unknown> = credentials) =>
+      app.request(`/api/collections/${slug}/first-user`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const count = async (collection: string) => (await db.find({ collection })).total;
+    return { firstUser, count };
+  }
+
+  it("refuses an anonymous caller and creates nothing", async () => {
+    const { firstUser, count } = await setup("external");
+
+    const response = await firstUser("__admins");
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: "FIRST_USER_DISABLED",
+      message: expect.stringContaining("DYRECTED_SETUP_TOKEN"),
+    });
+    expect(await count("__admins")).toBe(0);
+  });
+
+  it("lets the holder of the setup token create the first admin record", async () => {
+    process.env.DYRECTED_SETUP_TOKEN = "operator-token";
+    const { firstUser, count } = await setup("external");
+
+    expect((await firstUser("__admins", { ...credentials, setupToken: "wrong" })).status).toBe(403);
+    expect((await firstUser("__admins", { ...credentials, setupToken: "operator-token" })).status).toBe(200);
+    expect(await count("__admins")).toBe(1);
+  });
+
+  it("leaves other auth collections and local admin auth as they were", async () => {
+    expect((await (await setup("external")).firstUser("members")).status).toBe(200);
+    expect((await (await setup("local")).firstUser("__admins")).status).toBe(200);
   });
 });

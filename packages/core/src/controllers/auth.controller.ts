@@ -12,7 +12,7 @@ import {
   toHookRequestContext,
 } from "../utils/access-control.js";
 import type { DyrectedContext } from "../app.js";
-import type { CollectionConfig } from "../types/index.js";
+import type { CollectionConfig, DyrectedConfig } from "../types/index.js";
 import { getLockedUntilMs, resolveAuthLockoutConfig } from "../auth/lockout.js";
 import { hashPassword, verifyPassword, hasUsablePassword } from "../auth/password.js";
 import {
@@ -40,6 +40,7 @@ import {
   matchesSetupToken,
   shouldWarnAboutOpenSetup,
 } from "../utils/setup-token.js";
+import { resolveAdminAuthCollection } from "../utils/admin-auth.js";
 import { canManageUsersOf, getAdminRoleForCollection } from "../utils/admin-auth.js";
 import { resolveUserRoles } from "../utils/user-roles.js";
 import { flattenNamedFields } from "../plugins/merge.js";
@@ -300,6 +301,14 @@ export class AuthController {
     };
   }
 
+  /** Whether this collection holds the admins of an app that signs them in externally. */
+  private isExternallySignedInAdmins(config: DyrectedConfig): boolean {
+    return (
+      config.adminAuth?.mode === "external" &&
+      resolveAdminAuthCollection(config.collections, config.adminAuth.collectionSlug)?.slug === this.collection.slug
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // GET /init
   // Checks if the first user needs to be created.
@@ -316,7 +325,7 @@ export class AuthController {
     const initialized = result.total > 0;
     const setupTokenRequired = !initialized && Boolean(getConfiguredSetupToken());
 
-    if (!initialized && shouldWarnAboutOpenSetup()) {
+    if (!initialized && !this.isExternallySignedInAdmins(c.get("config")) && shouldWarnAboutOpenSetup()) {
       getRequestLogger(c, "auth").warn({
         msg:
           "No admin account exists yet and DYRECTED_SETUP_TOKEN is not set: the first visitor to the admin can create the administrator. Create it now, or set DYRECTED_SETUP_TOKEN.",
@@ -357,6 +366,19 @@ export class AuthController {
     // 2. When a setup token is configured, only someone who holds it may claim
     // the first account. The token is not part of the user record.
     const expectedSetupToken = getConfiguredSetupToken();
+    // With external sign-in, nobody creates an admin by being first: only whoever
+    // holds the server's setup token may add the first record.
+    if (!expectedSetupToken && this.isExternallySignedInAdmins(config)) {
+      return c.json(
+        {
+          error: true,
+          code: "FIRST_USER_DISABLED",
+          message:
+            "Admins sign in through an external provider, so first-user is closed. To create the first admin record, set DYRECTED_SETUP_TOKEN on the server and send it as setupToken.",
+        },
+        403,
+      );
+    }
     if (expectedSetupToken) {
       const provided = body?.setupToken ?? c.req.header(SETUP_TOKEN_HEADER);
       if (!matchesSetupToken(provided, expectedSetupToken)) {

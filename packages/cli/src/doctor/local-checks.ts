@@ -97,6 +97,22 @@ export async function checkEmail(config: DyrectedConfig, env: NodeJS.ProcessEnv 
   return findings;
 }
 
+/** With external sign-in and pre-provisioning, the first admin record can only be made with the setup token. */
+export function checkAdminAuth(config: DyrectedConfig, env: NodeJS.ProcessEnv = process.env): DoctorFinding[] {
+  const { adminAuth } = config;
+  if (adminAuth?.mode !== "external" || adminAuth.provisioningMode !== "preprovisioned_only") return [];
+  if (env.DYRECTED_SETUP_TOKEN?.trim()) return [];
+  return [
+    {
+      id: "auth.external-first-admin",
+      level: "advice",
+      area: "auth",
+      message: "Only existing admins can sign in, and first-user is closed without DYRECTED_SETUP_TOKEN.",
+      fix: "If no admin record exists yet, set DYRECTED_SETUP_TOKEN on the server and send it as setupToken to first-user.",
+    },
+  ];
+}
+
 /** Menu entries that point at a collection or global the config does not have. */
 export function checkNavigation(config: DyrectedConfig): DoctorFinding[] {
   const collections = new Set((config.collections ?? []).map((collection) => collection.slug));
