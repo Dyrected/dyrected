@@ -1,22 +1,27 @@
 import { definePlugin, ValidationError } from "@dyrected/core";
 import type { PluginOptionField, PluginPermissions, SecretRef } from "@dyrected/core";
 import { codeChannelsOf } from "./code-channels.js";
-import { sendEmailChannel, sendSlack, sendTelegram, sendWebhook, sendWhatsApp, type OutgoingMessage } from "./channels/index.js";
+import { emailBody, sendEmailChannel, sendSlack, sendTelegram, sendWebhook, sendWhatsApp, type OutgoingMessage } from "./channels/index.js";
 import { encryptSecret, isEncrypted } from "./crypto.js";
 import { deliverPending, MESSAGES } from "./deliver.js";
 import { fireRules, watchedCollections } from "./engine.js";
-import { lengthProblem, recipientProblem } from "../shared/recipients.js";
-import { RULE_EVENTS, ruleProblems, type NotificationRule } from "../shared/rules.js";
-import { cachedLoader, CHANNELS, loadStoredChannel, loadStoredRules, RULES, SECRET_MASK, type StoredChannel } from "./store.js";
+import { lengthProblem, parseRecipients, recipientProblem } from "../shared/recipients.js";
+import { MESSAGE_FORMATS, RULE_EVENTS, ruleProblems, type NotificationRule } from "../shared/rules.js";
+import { cachedLoader, CHANNELS, EMAIL_TEMPLATES, loadStoredChannel, loadStoredRules, RULES, SECRET_MASK, type StoredChannel } from "./store.js";
+import { textToHtml } from "../shared/html.js";
 import type { Channel, NotificationsOptions } from "../shared/types.js";
 
 export { enqueueNotification, deliverPending, backoffMs } from "./deliver.js";
 export type { DeliverOptions, DeliverResult, EnqueueInput } from "./deliver.js";
-export type { NotificationRule, RuleEvent } from "../shared/rules.js";
+export { DEFAULT_EMAIL_HTML_STARTER, sanitizeEmailHtml, sanitizeInlineStyle, htmlToText, textToHtml } from "../shared/html.js";
+export { parseRecipients } from "../shared/recipients.js";
+export { isHtmlFormat, MESSAGE_FORMATS, runRule, runRuleAll, ruleProblems } from "../shared/rules.js";
+export type { MessageFormat, NotificationRule, ResolvedEmailTemplate, RuleEvent } from "../shared/rules.js";
 export { renderTemplate } from "../shared/template.js";
 export type {
   Channel,
   EmailChannel,
+  EmailTemplateSummary,
   MessageStatus,
   NotificationMessage,
   NotificationsOptions,
@@ -121,8 +126,8 @@ const optionsSchema: PluginOptionField[] = [
 ];
 
 function managedCollections(options: NotificationsOptions): NonNullable<PluginPermissions["collections"]> {
-  const slugs = options.manageInAdmin === false ? [MESSAGES] : [MESSAGES, CHANNELS, RULES];
-  return { read: slugs, write: slugs };
+  const write = options.manageInAdmin === false ? [MESSAGES] : [MESSAGES, CHANNELS, RULES];
+  return { read: [...write, EMAIL_TEMPLATES], write };
 }
 
 /** Hosts the plugin sends to, and the secrets it reads, worked out from the options. */
@@ -158,9 +163,11 @@ function permissionsFor(options: NotificationsOptions): PluginPermissions {
   });
   return {
     egress: [
-      // Channels an admin sets up later can use any provider, and a webhook can be any host.
-      ...(options.manageInAdmin === false ? [] : ["api.resend.com", "graph.facebook.com", "hooks.slack.com", "api.telegram.org", "*"]),
-      ...hosts,
+      ...new Set([
+        // Channels an admin sets up later can use any provider, and a webhook can be any host.
+        ...(options.manageInAdmin === false ? [] : ["api.resend.com", "graph.facebook.com", "hooks.slack.com", "api.telegram.org", "*"]),
+        ...hosts,
+      ]),
     ],
     collections: managedCollections(options),
     secrets: secretNames,
@@ -241,10 +248,12 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
     adminEntry: "@dyrected/plugin-notifications/admin",
     permissions: permissionsFor(options),
     config: (config, ctx) => {
+      const coreEmail = config.email;
+      const hasCoreEmail = typeof coreEmail?.send === "function";
       // Checked here rather than when the plugin is created, so tools can create it with no options
       // to read its settings (`dyrected plugin add` does) and the app still gets this message on load.
-      if (!managed && codeChannels.length === 0) {
-        throw new Error("notificationsPlugin needs at least one channel: set `email`, `whatsapp`, `slack`, `telegram` or `webhook`, or leave `manageInAdmin` on so admins can set one up.");
+      if (!managed && codeChannels.length === 0 && !hasCoreEmail) {
+        throw new Error("notificationsPlugin needs at least one channel: set `email`, `whatsapp`, `slack`, `telegram` or `webhook`, or configure `config.email.send`, or leave `manageInAdmin` on so admins can set one up.");
       }
       if (codeChannelProblems.length > 0) throw new Error(`notificationsPlugin has channels that cannot work:\n- ${codeChannelProblems.join("\n- ")}`);
       for (const { channel, name, settings } of code) {
@@ -269,11 +278,13 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
       }
 
       const collectionSlugs = (config.collections ?? []).map((collection) => collection.slug);
-      // Rules written in code can only use channels set up in code; rules written in the admin can use any,
+      const hasEmailTemplates = collectionSlugs.includes(EMAIL_TEMPLATES);
+      // Rules written in code can only use channels set up in code (or config.email.send); rules written in the admin can use any,
       // and a message to a channel nobody has set up fails with a message that says so.
       const codeRules = options.notify ?? [];
+      const availableCodeChannels: Channel[] = hasCoreEmail && !codeChannels.includes("email") ? [...codeChannels, "email"] : codeChannels;
       const problems = codeRules.flatMap((rule, index) => {
-        const found = ruleProblems(rule, { collections: collectionSlugs, channels: managed ? CHANNEL_OPTIONS.map((channel) => channel.value as Channel) : codeChannels });
+        const found = ruleProblems(rule, { collections: collectionSlugs, channels: managed ? CHANNEL_OPTIONS.map((channel) => channel.value as Channel) : availableCodeChannels });
         if (rule.destination) {
           const named = code.find((entry) => entry.name === rule.destination);
           if (named && named.channel !== rule.channel) found.push(`"${rule.destination}" is a ${named.channel} channel, but the rule sends by ${rule.channel}.`);
@@ -327,7 +338,35 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
         }
         const saved = managed ? await loadStoredChannel(await ctx.serverClient(), message.channel, message.destination, await encryptionKey()) : undefined;
         if (message.channel === "email") {
-          if (!saved?.from) throw notSetUp();
+          if (!saved?.from) {
+            if (!message.destination && hasCoreEmail && coreEmail?.send) {
+              const recipients = parseRecipients(message.to);
+              for (const recipient of recipients) {
+                if (message.externalTemplateId) {
+                  await coreEmail.send({
+                    type: "template",
+                    to: recipient,
+                    from: coreEmail.from,
+                    template: /^\d+$/.test(message.externalTemplateId) ? Number(message.externalTemplateId) : message.externalTemplateId,
+                    variables: message.templateVariables ?? {},
+                    ...(message.subject ? { subject: message.subject } : {}),
+                  });
+                } else {
+                  const content = emailBody(message);
+                  await coreEmail.send({
+                    type: "html",
+                    to: recipient,
+                    from: coreEmail.from,
+                    subject: message.subject ?? "",
+                    html: content.html ?? textToHtml(content.text),
+                    text: content.text,
+                  });
+                }
+              }
+              return;
+            }
+            throw notSetUp();
+          }
           if (saved.host) {
             return sendEmailChannel(message, { from: saved.from, smtp: { host: saved.host, port: saved.port, secure: saved.secure, user: saved.user } }, saved.secret);
           }
@@ -370,7 +409,14 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
         }),
       ];
 
-      const capabilities = { codeChannels: code.map(({ channel, name, settings }) => ({ channel, name, detail: describeCodeChannel(channel, settings) })), canStoreSecrets: options.encryptionKey !== undefined, guide: options.developerGuide !== false, collections: watchable };
+      const capabilities = {
+        codeChannels: code.map(({ channel, name, settings }) => ({ channel, name, detail: describeCodeChannel(channel, settings) })),
+        canStoreSecrets: options.encryptionKey !== undefined,
+        guide: options.developerGuide !== false,
+        collections: watchable,
+        hasCoreEmail,
+        hasEmailTemplates,
+      };
 
       return ctx.compose(
         config,
@@ -385,7 +431,8 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
                 if ((data.status ?? doc?.status) === "failed") return;
                 const channel = (data.channel ?? doc?.channel) as Channel | undefined;
                 if (channel && (data.to !== undefined || !doc)) {
-                  assertDeliverable(channel, data.to ?? doc?.to, data.subject ?? doc?.subject, data.body ?? doc?.body);
+                  const bodyValue = data.externalTemplateId ?? doc?.externalTemplateId ? "template" : (data.body ?? doc?.body);
+                  assertDeliverable(channel, data.to ?? doc?.to, data.subject ?? doc?.subject, bodyValue);
                 }
               },
             ],
@@ -401,8 +448,10 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
             { name: "channel", type: "select", label: "Channel", required: true, options: CHANNEL_OPTIONS, defaultValue: codeChannels[0] ?? "email" },
             { name: "to", type: "text", label: "To" },
             { name: "subject", type: "text", label: "Subject" },
-            { name: "body", type: "textarea", label: "Message", required: true },
-            { name: "format", type: "select", label: "Format", defaultValue: "text", options: ["text", "html"], admin: { readOnly: true } },
+            { name: "body", type: "textarea", label: "Message" },
+            { name: "format", type: "select", label: "Format", defaultValue: "text", options: MESSAGE_FORMATS, admin: { readOnly: true } },
+            { name: "externalTemplateId", type: "text", label: "Template ID", admin: { readOnly: true } },
+            { name: "templateVariables", type: "json", label: "Template variables", admin: { hidden: true } },
             {
               name: "status",
               type: "select",
@@ -513,8 +562,10 @@ export const notificationsPlugin = definePlugin<NotificationsOptions>((options) 
                   { name: "destination", type: "text", label: "Through", admin: { description: "The name of the saved channel to use. Empty means the channel set in code, or the first one saved." } },
                   { name: "to", type: "text", label: "To", required: true },
                   { name: "subject", type: "text", label: "Subject" },
-                  { name: "body", type: "textarea", label: "Message", required: true },
-                  { name: "format", type: "select", label: "Format", defaultValue: "text", options: ["text", "html"], admin: { description: "HTML is for email only." } },
+                  { name: "body", type: "textarea", label: "Message" },
+                  { name: "format", type: "select", label: "Format", defaultValue: "text", options: MESSAGE_FORMATS, admin: { description: "Text, Rich text, Email HTML, or Email template (email only)." } },
+                  { name: "template", type: "text", label: "Email template", admin: { description: "Purpose key from Email Templates when format is template." } },
+                  { name: "templateCollection", type: "text", label: "Template scope", admin: { description: "Optional collection slug scope for Email Templates lookup." } },
                 ],
               }),
             ]

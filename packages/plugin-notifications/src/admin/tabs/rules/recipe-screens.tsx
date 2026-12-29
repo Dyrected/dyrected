@@ -229,7 +229,7 @@ export function RecipeForm({ id, setup, channels, onDone, onCustomize, onBack }:
                 <Input {...fieldProps("ntf-recipe-subject")} value={draft.subject} onChange={(event) => setSubjectEdit(event.target.value)} />
               </Field>
             )}
-            <MessageEditor key={`${id}-${slug}-${draft.channel}`} id="ntf-recipe-body" channel={draft.channel} value={draft.body} onChange={setBodyEdit} fields={fields} collectionLabel={collection?.label ?? ""} />
+            <MessageEditor key={`${id}-${slug}-${draft.channel}`} id="ntf-recipe-body" channel={draft.channel} format={draft.format} value={draft.body} onChange={setBodyEdit} fields={fields} collectionLabel={collection?.label ?? ""} />
           </>
         )}
 

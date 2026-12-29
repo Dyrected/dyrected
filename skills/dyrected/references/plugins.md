@@ -40,4 +40,17 @@ Nothing is sent until a provider is configured. The notifications plugin takes `
 
 The notifications plugin retries failed messages from a scheduled task, so a self-hosted app also needs the task runner (see `self-hosted.md`).
 
+If `config.email.send` is configured in core, the notifications plugin falls back to it when no separate email channel is named.
+
+### Email rule formats, multiple recipients, and dynamic form fields
+
+Email rules support four formats in both `notify` rules and the admin Rules tab:
+
+- `"text"` (default): plain text.
+- `"rich"`: basic formatting from the rich text editor.
+- `"html"`: branded email-safe HTML (tables, inline styles, and `https://` images). Scripts, event handlers, and unsafe URLs/CSS are stripped, and `{{ placeholders }}` are always HTML-escaped.
+- `"template"`: reuses an active entry from Dyrected's `__email_templates` collection (`template: "<purpose>"`), including external provider templates.
+
+For collections with JSON fields like `form-builder_submissions.data`, use `{{ doc.data | entries }}` (readable lines/paragraphs) or `{{ doc.data | table }}` (email-safe table rows). Pass comma-separated addresses or an array in `to` to fan out to multiple deduplicated recipients.
+
 Say which settings are missing, by name, and how to set each. Don't invent credentials, and ask before sending a real message.

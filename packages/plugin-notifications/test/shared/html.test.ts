@@ -97,6 +97,15 @@ describe("sending an HTML message", () => {
     expect(sent).not.toHaveProperty("html");
     vi.unstubAllGlobals();
   });
+
+  it("splits comma-separated recipients into an array for direct sends", async () => {
+    const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await sendEmail({ id: "2", channel: "email", to: "ada@example.com, team@example.com, ADA@example.com", body: "Hi" }, { from: "a@b.co" }, "key");
+    const sent = JSON.parse(((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]).body as string);
+    expect(sent.to).toEqual(["ada@example.com", "team@example.com"]);
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("broken or hostile markup", () => {
@@ -106,5 +115,44 @@ describe("broken or hostile markup", () => {
 
   it("keeps a plain less-than sign as text", () => {
     expect(sanitizeEmailHtml("<p>1 < 2 and 3 > 2</p>")).toBe("<p>1 &lt; 2 and 3 &gt; 2</p>");
+  });
+
+  it("preserves branded table layouts, safe inline styles, and https images while stripping dangerous CSS", () => {
+    const branded = `<!doctype html><html><head><title>Hi</title><style>body{}</style></head><body><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="background-color:#fff;max-width:600px;background-image:url(javascript:alert(1));behavior:url(x)"><tr><td style="padding:16px;color:#111" onclick="evil()"><img src="https://example.com/logo.png" alt="Acme" width="120" style="display:block"><img src="data:image/svg+xml,<svg>" alt="bad"></td></tr></table></body></html>`;
+    const clean = sanitizeEmailHtml(branded);
+    expect(clean).toContain('<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="background-color:#fff;max-width:600px">');
+    expect(clean).toContain('<td style="padding:16px;color:#111">');
+    expect(clean).toContain('<img src="https://example.com/logo.png" alt="Acme" width="120" style="display:block">');
+    expect(clean).not.toContain("javascript:");
+    expect(clean).not.toContain("behavior");
+    expect(clean).not.toContain("onclick");
+    expect(clean).not.toContain("data:image");
+    expect(clean).not.toContain("<head");
+    expect(clean).not.toContain("<!doctype");
+  });
+
+  it("converts table emails into readable plain text", () => {
+    expect(htmlToText("<table><tr><td>Name</td><td>Ada</td></tr><tr><td>Plan</td><td>Pro</td></tr></table>")).toBe("Name Ada\nPlan Pro");
+  });
+});
+
+describe("dynamic object filters", () => {
+  const ctx = { doc: { data: { fullName: "Ada Lovelace", email: "ada@example.com", note: "<b>hi</b>", empty: "" } } };
+
+  it("renders entries as plain text lines or escaped HTML rows", () => {
+    expect(renderTemplate("{{ doc.data | entries }}", ctx)).toBe("Full name: Ada Lovelace\nEmail: ada@example.com\nNote: <b>hi</b>");
+    const html = renderTemplate("{{ doc.data | entries }}", ctx, { escape: true });
+    expect(html).toContain("<strong>Full name:</strong> Ada Lovelace");
+    expect(html).toContain("&lt;b&gt;hi&lt;/b&gt;");
+    expect(html).not.toContain("<b>hi</b>");
+    expect(html).not.toContain("Empty");
+  });
+
+  it("renders table filter as email-safe escaped table rows", () => {
+    const html = renderTemplate("{{ doc.data | table }}", ctx, { escape: true });
+    expect(html).toContain('<table role="presentation"');
+    expect(html).toContain("Ada Lovelace");
+    expect(html).toContain("&lt;b&gt;hi&lt;/b&gt;");
+    expect(html).not.toContain("<b>hi</b>");
   });
 });

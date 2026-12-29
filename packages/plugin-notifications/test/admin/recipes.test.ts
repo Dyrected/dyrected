@@ -44,7 +44,7 @@ describe("email me about something new", () => {
 
   it("sends when a booking is added, with a message that says what arrived", () => {
     expect(draft).toMatchObject({ collection: "bookings", on: "create", channel: "email", destination: "Email", to: "ada@example.com", subject: "New Booking", name: "Email me about a new Booking" });
-    expect(draft).toMatchObject({ format: "html" });
+    expect(draft).toMatchObject({ format: "rich" });
     expect(draft.body).toContain("<p>A new booking was added.</p>");
     expect(draft.body).toContain("<p><strong>Client name:</strong> {{ doc.clientName }}</p>");
     expect(draft.body).toContain("<strong>Notes:</strong> {{ doc.notes }}");
@@ -65,7 +65,7 @@ describe("email someone when something changes", () => {
   const toField = changeDraft({ collection: booking, field: status, value: "paid", to: { kind: "field", field: "clientEmail" }, channel: email });
 
   it("sends once, when the field changes to the value, to the address on the record", () => {
-    expect(stored(toField)).toMatchObject({ on: "update", to: "{{ doc.clientEmail }}", when: "doc.status == 'paid' && previous.status != 'paid'", subject: "Booking update", format: "html", name: "Email when status becomes paid" });
+    expect(stored(toField)).toMatchObject({ on: "update", to: "{{ doc.clientEmail }}", when: "doc.status == 'paid' && previous.status != 'paid'", subject: "Booking update", format: "rich", name: "Email when status becomes paid" });
   });
 
   it("names the new value the way the admin shows it, and does not assume what it means", () => {
