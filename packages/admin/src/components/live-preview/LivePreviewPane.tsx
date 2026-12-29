@@ -8,30 +8,39 @@ interface LivePreviewPaneProps {
   previewUrl: string;
   data: any;
   mode?: 'postMessage' | 'token';
+  /** Preview target scope. Defaults to `'collection'` for backwards compatibility. */
+  scope?: 'collection' | 'global';
   /** Collection slug, required to mint a preview token in `token` mode. */
   collectionSlug?: string;
+  /** Global slug when previewing a global (`scope: 'global'`). */
+  globalSlug?: string;
   /** Current document id (omitted for new/unsaved documents). */
   documentId?: string;
   onFieldFocus?: (path: string) => void;
 }
 
-export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collectionSlug, documentId, onFieldFocus }: LivePreviewPaneProps) {
+export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', scope = 'collection', collectionSlug, globalSlug, documentId, onFieldFocus }: LivePreviewPaneProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop');
   const [zoom, setZoom] = useState(0.75);
   const [editMode, setEditMode] = useState(true);
+  const effectiveMode = scope === 'global' ? 'postMessage' : mode;
+  const targetSlug = scope === 'global' ? globalSlug : collectionSlug;
   const { iframeSrc, isReady, setIsReady, tokenError } = usePreviewFrame(iframeRef, {
-    previewUrl, data, mode, collectionSlug, documentId, onFieldFocus,
+    previewUrl, data, mode: effectiveMode, scope, collectionSlug, globalSlug, documentId, onFieldFocus,
   });
 
   // Notify iframe when edit mode changes
   useEffect(() => {
     if (!isReady) return;
     iframeRef.current?.contentWindow?.postMessage(
-      { type: editMode ? 'dyrected-enter-edit-mode' : 'dyrected-exit-edit-mode' },
+      {
+        type: editMode ? 'dyrected-enter-edit-mode' : 'dyrected-exit-edit-mode',
+        ...(targetSlug ? { scope, slug: targetSlug } : {}),
+      },
       '*'
     );
-  }, [editMode, isReady]);
+  }, [editMode, isReady, scope, targetSlug]);
 
   const reload = () => {
     if (iframeRef.current) {
@@ -43,9 +52,9 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collec
   };
 
   return (
-    <div className="dy-flex dy-flex-col dy-h-full dy-bg-muted/20 dy-border-l dy-border-border/60">
-      <div className="dy-flex dy-items-center dy-justify-between dy-px-4 dy-py-2 dy-bg-background dy-border-b dy-border-border/40">
-        <div className="dy-flex dy-items-center dy-gap-2">
+    <div className="dy-flex dy-flex-col dy-h-full dy-bg-muted/20 dy-border lg:dy-border-0 dy-border-border/60">
+      <div className="dy-flex dy-flex-wrap dy-items-center dy-justify-between dy-gap-2 dy-px-3 sm:dy-px-4 dy-py-2 dy-bg-background dy-border-b dy-border-border/40">
+        <div className="dy-flex dy-flex-wrap dy-items-center dy-gap-1.5 sm:dy-gap-2 dy-min-w-0">
           <Button
             variant="ghost"
             size="icon"
@@ -71,7 +80,7 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collec
 
           {viewMode === 'desktop' && (
             <div className="dy-flex dy-items-center dy-gap-1 dy-ml-2 dy-pl-2 dy-border-l dy-border-border/40">
-              <span className="dy-text-[10px] dy-font-bold dy-text-muted-foreground/50 dy-uppercase dy-tracking-wider dy-mr-1">Zoom</span>
+              <span className="dy-hidden sm:dy-inline dy-text-[10px] dy-font-bold dy-text-muted-foreground/50 dy-uppercase dy-tracking-wider dy-mr-1">Zoom</span>
               {[0.50, 0.75, 1.0].map((z) => (
                 <Button
                   key={z}
@@ -92,6 +101,8 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collec
               variant="ghost"
               size="sm"
               title={editMode ? 'Exit Edit Mode' : 'Enter Edit Mode — click elements to focus fields'}
+              aria-label={editMode ? 'Exit Edit Mode' : 'Enter Edit Mode'}
+              aria-pressed={editMode}
               className={cn(
                 'dy-h-7 dy-gap-1.5 dy-px-2 dy-text-[11px] dy-font-semibold dy-transition-all',
                 editMode
@@ -107,7 +118,7 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', collec
         </div>
 
         <div className="dy-flex dy-items-center dy-gap-2">
-          {mode === 'token' && tokenError && (
+          {effectiveMode === 'token' && tokenError && (
             <span
               className="dy-text-[11px] dy-font-medium dy-text-destructive dy-truncate dy-max-w-[220px]"
               title={tokenError}

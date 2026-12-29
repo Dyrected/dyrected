@@ -1,70 +1,75 @@
 import { inject, provide, type InjectionKey } from 'vue';
 
+export type DyPathScopeKind = 'collection' | 'global';
+
+export interface DyPathScopeValue {
+  scope?: DyPathScopeKind;
+  slug?: string;
+}
+
+export interface DyPathTargetOptions {
+  /** Global slug when annotating a global rendered alongside page content (e.g. header/footer). */
+  global?: string;
+  /** Optional collection slug for strict matching when multiple collections share a view. */
+  collection?: string;
+}
+
+export interface DyPathAttrs {
+  'data-dy-path': string;
+  'data-dy-scope'?: DyPathScopeKind;
+  'data-dy-slug'?: string;
+}
+
 /**
  * Injection key carrying the ambient base path for the block/section currently
  * being rendered, e.g. "body.2". `provideDyPath` sets it; `useDyPath` reads it.
  * Defaults to '' (document root).
  */
 export const DY_PATH_KEY: InjectionKey<string> = Symbol('dyPath');
+export const DY_PATH_SCOPE_KEY: InjectionKey<DyPathScopeValue> = Symbol('dyPathScope');
 
 /**
- * provideDyPath — set the ambient base path for the current component's
- * subtree. Must be called in `setup()`. `<Blocks>` calls this for you via
- * `DyPathScope`; use it directly only for a standalone section.
+ * provideDyPath — set the ambient base path (and optional global/collection scope)
+ * for the current component's subtree. Must be called in `setup()`.
  */
-export function provideDyPath(path: string): void {
+export function provideDyPath(path: string, target?: DyPathTargetOptions): void {
   provide(DY_PATH_KEY, path);
+  if (target?.global) {
+    provide(DY_PATH_SCOPE_KEY, { scope: 'global', slug: target.global });
+  } else if (target?.collection) {
+    provide(DY_PATH_SCOPE_KEY, { scope: 'collection', slug: target.collection });
+  }
 }
 
 /**
  * Function that creates `data-dy-path` props for any field relative to the current block.
  */
-export type DyPathFn = (field?: string) => { 'data-dy-path': string };
+export type DyPathFn = (field?: string) => DyPathAttrs;
 
-/**
- * useDyPath — returns an annotation helper or attribute object annotating an element with its
- * document value path, so the Dyrected live-preview editor can map a click in
- * the preview back to the exact field.
- *
- * @overload When called with no arguments (recommended), returns a `dy` helper function:
- * ```vue
- * <script setup>
- * const dy = useDyPath();
- * </script>
- * <template>
- *   <h1 v-bind="dy('heading')">{{ heading }}</h1>
- *   <p v-if="subheading" v-bind="dy('subheading')">{{ subheading }}</p>
- *   <ul>
- *     <li v-for="(item, idx) in items" :key="idx" v-bind="dy(`items.${idx}.title`)">
- *       {{ item.title }}
- *     </li>
- *   </ul>
- * </template>
- * ```
- *
- * @overload When called with a field name, returns the attribute object directly:
- * ```vue
- * <template>
- *   <h1 v-bind="useDyPath('heading')">{{ heading }}</h1>
- * </template>
- * ```
- */
 export function useDyPath(): DyPathFn;
-export function useDyPath(field: string): { 'data-dy-path': string };
-export function useDyPath(field?: string): DyPathFn | { 'data-dy-path': string } {
+export function useDyPath(options: DyPathTargetOptions): DyPathFn;
+export function useDyPath(field: string): DyPathAttrs;
+export function useDyPath(fieldOrOptions?: string | DyPathTargetOptions): DyPathFn | DyPathAttrs {
   const basePath = inject(DY_PATH_KEY, '');
+  const ambientScope = inject(DY_PATH_SCOPE_KEY, {});
+  const explicit = fieldOrOptions && typeof fieldOrOptions === 'object' ? fieldOrOptions : undefined;
+  const scope: DyPathScopeKind | undefined = explicit?.global ? 'global' : explicit?.collection ? 'collection' : ambientScope.scope;
+  const slug = explicit?.global ?? explicit?.collection ?? ambientScope.slug;
 
-  if (field === undefined) {
-    return (subField?: string) => {
-      const fullPath = subField
-        ? (basePath ? `${basePath}.${subField}` : subField)
-        : (basePath || '');
-      return { 'data-dy-path': fullPath };
-    };
+  const helper: DyPathFn = (subField?: string) => {
+    const fullPath = subField
+      ? (basePath ? `${basePath}.${subField}` : subField)
+      : (basePath || '');
+    return scope && slug
+      ? { 'data-dy-path': fullPath, 'data-dy-scope': scope, 'data-dy-slug': slug }
+      : { 'data-dy-path': fullPath };
+  };
+
+  if (typeof fieldOrOptions === 'string') {
+    return helper(fieldOrOptions);
   }
 
-  const path = basePath ? `${basePath}.${field}` : field;
-  return { 'data-dy-path': path };
+  return helper;
 }
 
 /**

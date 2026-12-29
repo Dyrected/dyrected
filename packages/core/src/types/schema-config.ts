@@ -900,6 +900,19 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
 
     /** Custom components that replace this global's edit form. */
     components?: GlobalFormComponentSlots;
+
+    /**
+     * Frontend URL (or relative path expression) where this global is visible,
+     * e.g. `"/"` for header/footer navigation or `"/contact"` for store hours.
+     * Keep it a plain relative path string for Dyrected Cloud compatibility.
+     */
+    previewUrl?: string | ((doc: TDoc, opts: { locale?: string }) => string | null);
+
+    /**
+     * Preview transport for this global. Defaults to `"postMessage"` (the only
+     * supported mode for globals in v1).
+     */
+    previewMode?: "postMessage";
   };
 
   /**

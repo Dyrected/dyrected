@@ -101,3 +101,9 @@ Reload the edit page in your project admin and the preview pane should load your
 ## Recommended path
 
 Start with a Jexl string `previewUrl` and the default `postMessage` mode. That gives editors a working "View" link and a live pane with the least setup, and it keeps working if you later adopt Cloud Sync. Move to a function only when your URL logic is genuinely too complex for an expression and you are staying self-hosted; move to `token` only when your frontend can't receive browser messages.
+
+## Globals (header, footer, banners)
+
+Visual globals—such as site navigation, announcement banners, and branding—can also set `admin.previewUrl` to a relative path where they appear (for example `"/"`). Globals use `postMessage` mode only (omit `previewMode`, or set it to `"postMessage"`).
+
+To avoid collisions with the page rendered underneath, pass the global's slug to `useLivePreview({ initialData, global: "site-navigation" })` and `useDyPath({ global: "site-navigation" })` as shown in [Client-side integration](/docs/editor-experience/publishing/live-preview/client-side#previewing-globals-header-footer-banners). Non-visual globals (feature flags, redirect rules, SEO defaults) don't need `previewUrl`.

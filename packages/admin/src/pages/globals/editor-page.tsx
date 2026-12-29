@@ -3,11 +3,17 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { useDyrected } from "../../providers/dyrected-context"
 import { useParams, useNavigate } from "react-router-dom"
-import { Globe, Save, ArrowLeft } from "lucide-react"
-import { useState, useEffect } from "react"
+import { Globe, Save, ArrowLeft, Eye, EyeOff } from "lucide-react"
+import { useState, useEffect, useCallback } from "react"
 import { Button } from "../../components/ui/button"
 import { AdminEditorSkeleton } from "../../components/layout/admin-loading"
 import { resolveAdminIcon } from "../../lib/admin-icons"
+import { resolvePreviewUrl } from "../../lib/preview-url"
+import { cn, getSiteUrl } from "../../lib/utils"
+import { useMediaQuery } from "../../hooks/use-media-query"
+import { LivePreviewPane } from "../../components/live-preview/LivePreviewPane"
+import { NestedEditorProvider, useNestedEditor } from "../../components/forms/nested-editor-context"
+import { resolveContainerPath } from "../../components/forms/utils"
 import { AdminNotFound } from "../../components/layout/admin-not-found"
 import {
   AdminComponentErrorBoundary,
@@ -29,16 +35,75 @@ const FormEngine = React.lazy(async () => {
   return { default: module.FormEngine }
 })
 
+function GlobalPreviewBridge({
+  previewUrl,
+  data,
+  globalSlug,
+  fields,
+  onFieldNavigate,
+}: {
+  previewUrl: string
+  data: Record<string, unknown>
+  globalSlug: string
+  fields: any[]
+  onFieldNavigate?: () => void
+}) {
+  const { navigateToPath, getStableId, reveal } = useNestedEditor()
+
+  const handleFieldFocus = (path: string) => {
+    onFieldNavigate?.()
+    const trail = resolveContainerPath(fields, path, getStableId)
+    if (trail && trail.length > 0) {
+      navigateToPath(trail)
+    }
+    reveal(path)
+    setTimeout(() => {
+      const el = document.querySelector(`[data-dy-field="${path}"]`)
+      if (!el) return
+      el.scrollIntoView({ behavior: "smooth", block: "center" })
+      const input = el.querySelector<HTMLElement>('input, textarea, [contenteditable], button[role="combobox"]')
+      input?.focus()
+    }, 50)
+  }
+
+  return (
+    <LivePreviewPane
+      previewUrl={previewUrl}
+      data={data}
+      mode="postMessage"
+      scope="global"
+      globalSlug={globalSlug}
+      onFieldFocus={handleFieldFocus}
+    />
+  )
+}
+
 export function GlobalEditorPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
   const { client, components } = useDyrected()
   const queryClient = useQueryClient()
+  const isSideBySide = useMediaQuery("(min-width: 1024px)")
   const [isDirty, setIsDirty] = useState(false)
+  const [showPreview, setShowPreview] = useState(false)
+  const [mobilePreview, setMobilePreview] = useState(false)
+  const [previewData, setPreviewData] = useState<Record<string, unknown> | null>(null)
+  const [previewPaneWidth, setPreviewPaneWidth] = useState(() => {
+    if (typeof window === "undefined") return 62
+    const stored = window.localStorage.getItem("dyrected:edit-preview-width")
+    const parsed = stored ? Number(stored) : NaN
+    return Number.isFinite(parsed) ? Math.min(75, Math.max(35, parsed)) : 62
+  })
+  const [isResizingPreview, setIsResizingPreview] = useState(false)
+  const splitPaneRef = React.useRef<HTMLDivElement | null>(null)
   const formEngineRef = React.useRef<FormEngineHandle | null>(null)
   // Set by a custom form's `submit()` for the duration of one save.
   const submitOptionsRef = React.useRef<Pick<SubmitOptions, "redirect" | "silent"> | null>(null)
   const [useDefaultForm, setUseDefaultForm] = useState(false)
+
+  const handleDataChange = useCallback((next: Record<string, unknown>) => {
+    setPreviewData(next)
+  }, [])
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -66,6 +131,43 @@ export function GlobalEditorPage() {
     queryFn: () => client!.getGlobal(slug!),
     enabled: !!client && !!slug,
   })
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    window.localStorage.setItem("dyrected:edit-preview-width", String(previewPaneWidth))
+  }, [previewPaneWidth])
+
+  useEffect(() => {
+    if (!isResizingPreview) return
+    document.body.style.cursor = "col-resize"
+    document.body.style.userSelect = "none"
+
+    const handlePointerMove = (event: PointerEvent) => {
+      const container = splitPaneRef.current
+      if (!container) return
+      const rect = container.getBoundingClientRect()
+      if (!rect.width) return
+      const nextWidth = ((event.clientX - rect.left) / rect.width) * 100
+      setPreviewPaneWidth(Math.min(75, Math.max(35, nextWidth)))
+    }
+
+    const stopResize = () => {
+      setIsResizingPreview(false)
+      document.body.style.cursor = ""
+      document.body.style.userSelect = ""
+    }
+
+    window.addEventListener("pointermove", handlePointerMove)
+    window.addEventListener("pointerup", stopResize)
+    window.addEventListener("pointercancel", stopResize)
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove)
+      window.removeEventListener("pointerup", stopResize)
+      window.removeEventListener("pointercancel", stopResize)
+      document.body.style.cursor = ""
+      document.body.style.userSelect = ""
+    }
+  }, [isResizingPreview])
 
   // Cmd+S to save
   useEffect(() => {
@@ -174,6 +276,13 @@ export function GlobalEditorPage() {
     </DocumentContext.Provider>
   ) : undefined
 
+  const siteUrl = getSiteUrl(schemas?.admin?.siteUrl)
+  const resolvedPreviewUrl = React.useMemo(() => {
+    if (!schema?.admin?.previewUrl) return null
+    const values = (previewData ?? globalData ?? {}) as Record<string, unknown>
+    return resolvePreviewUrl(schema.admin.previewUrl, values, siteUrl)
+  }, [schema, previewData, globalData, siteUrl])
+
   if (isLoadingSchemas || !schemas) return <AdminEditorSkeleton className="dy-max-w-3xl dy-mx-auto" />
   if (!schema) {
     return (
@@ -186,11 +295,15 @@ export function GlobalEditorPage() {
   }
   if (isGlobalLoading) return <AdminEditorSkeleton className="dy-max-w-3xl dy-mx-auto" />
 
+  const liveValues = (previewData ?? globalData ?? {}) as Record<string, unknown>
+  const previewActive = showPreview && !!resolvedPreviewUrl
+
   return (
-    <div className="dy-space-y-8 dy-max-w-3xl dy-mx-auto">
+    <NestedEditorProvider>
+    <div className={previewActive && isSideBySide ? "dy-flex dy-flex-col dy-h-[calc(100vh-4rem)]" : previewActive ? "dy-space-y-4 dy-max-w-3xl dy-mx-auto" : "dy-space-y-8 dy-max-w-3xl dy-mx-auto"}>
       {formShell !== "none" && (
-      <div className="dy-flex dy-items-center dy-justify-between dy-gap-4 dy-border-b dy-border-border/50 dy-pb-6">
-        <div className="dy-flex dy-items-center dy-gap-4">
+      <div className="dy-flex dy-items-center dy-justify-between dy-gap-3 sm:dy-gap-4 dy-border-b dy-border-border/50 dy-pb-4 dy-px-1">
+        <div className="dy-flex dy-items-center dy-gap-3 sm:dy-gap-4 dy-min-w-0">
           <Button
             variant="ghost"
             size="sm"
@@ -201,7 +314,7 @@ export function GlobalEditorPage() {
                 navigate(`/globals/${slug}`)
               }
             }}
-            className="dy-h-9 dy-w-9 dy-p-0 dy-text-muted-foreground hover:dy-text-foreground"
+            className="dy-h-9 dy-w-9 dy-p-0 dy-shrink-0 dy-text-muted-foreground hover:dy-text-foreground"
             title="Back"
           >
             <ArrowLeft className="dy-h-4 dy-w-4" />
@@ -209,17 +322,35 @@ export function GlobalEditorPage() {
           <div className="dy-p-2 dy-bg-primary/10 dy-text-primary dy-rounded-lg dy-shrink-0">
             {React.createElement(resolveAdminIcon(schema?.admin?.icon, Globe), { className: "dy-h-5 dy-w-5" })}
           </div>
-          <div>
+          <div className="dy-min-w-0">
             <h1 className="dy-text-lg dy-font-serif dy-font-bold dy-tracking-tight dy-text-foreground dy-truncate">
               Edit {schema.label || schema.slug}
             </h1>
-            <p className="dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-widest dy-text-muted-foreground/40 dy-leading-none dy-mt-1">
+            <p className="dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-widest dy-text-muted-foreground/40 dy-leading-none dy-mt-1 dy-truncate">
               Global Configuration
             </p>
           </div>
         </div>
 
-        <div className="dy-flex dy-items-center dy-gap-2">
+        <div className="dy-flex dy-items-center dy-gap-2 dy-shrink-0">
+          {resolvedPreviewUrl && (
+            <Button
+              variant={showPreview ? "default" : "outline"}
+              size="sm"
+              onClick={() => {
+                const next = !showPreview
+                setShowPreview(next)
+                if (!isSideBySide) setMobilePreview(next)
+              }}
+              className="dy-h-8 dy-gap-1.5 dy-text-xs"
+              aria-pressed={showPreview}
+              aria-label={showPreview ? "Hide Preview" : "Preview"}
+              title={showPreview ? "Hide Preview" : "Preview"}
+            >
+              {showPreview ? <EyeOff className="dy-h-3.5 dy-w-3.5" /> : <Eye className="dy-h-3.5 dy-w-3.5" />}
+              <span className="dy-hidden sm:dy-inline">{showPreview ? "Hide Preview" : "Preview"}</span>
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -230,7 +361,7 @@ export function GlobalEditorPage() {
                 navigate(`/globals/${slug}`)
               }
             }}
-            className="dy-h-8 dy-gap-1.5 text-xs"
+            className="dy-h-8 dy-gap-1.5 dy-text-xs"
           >
             Cancel
           </Button>
@@ -253,24 +384,98 @@ export function GlobalEditorPage() {
       </div>
       )}
 
-      <div className="dy-animate-in dy-space-y-8 dy-pb-32">
-        <React.Suspense fallback={<AdminEditorSkeleton />}>
-          <FormEngine
-            ref={formEngineRef}
-            body={customBody}
-            collection={slug!}
-            fields={schema.fields}
-            defaultValues={globalData || {}}
-            onSubmit={(data) => saveMutation.mutateAsync(data)}
-            isLoading={saveMutation.isPending}
-            onChange={(dirty) => setIsDirty(dirty)}
-            submitLabel="Save Changes"
-          />
-        </React.Suspense>
-        <button id="dyrected-form-submit" type="submit" form="dyrected-edit-form" className="dy-hidden" />
+      {previewActive && !isSideBySide && (
+        <div className="dy-flex dy-gap-1 dy-border-b dy-border-border/50 dy-pb-2">
+          <Button variant={!mobilePreview ? "default" : "ghost"} size="sm" onClick={() => setMobilePreview(false)}>
+            Edit
+          </Button>
+          <Button variant={mobilePreview ? "default" : "ghost"} size="sm" onClick={() => setMobilePreview(true)}>
+            Preview
+          </Button>
+        </div>
+      )}
+
+      <div
+        ref={splitPaneRef}
+        className={cn(
+          previewActive && isSideBySide
+            ? "dy-flex dy-flex-1 dy-min-h-0 dy-pt-4"
+            : "dy-animate-in dy-space-y-8 dy-pb-32",
+          isResizingPreview && "dy-cursor-col-resize",
+        )}
+      >
+        {previewActive && resolvedPreviewUrl && (
+          <div
+            className={
+              isSideBySide
+                ? "dy-flex-none dy-h-full dy-min-w-0 dy-border-r dy-border-border/50 dy-bg-muted/5 dy-overflow-hidden"
+                : mobilePreview
+                  ? "dy-h-[75vh]"
+                  : "dy-hidden"
+            }
+            style={isSideBySide ? { width: `${previewPaneWidth}%` } : undefined}
+          >
+            <GlobalPreviewBridge
+              previewUrl={resolvedPreviewUrl}
+              data={liveValues}
+              globalSlug={slug!}
+              fields={schema.fields}
+              onFieldNavigate={() => setMobilePreview(false)}
+            />
+          </div>
+        )}
+
+        {previewActive && resolvedPreviewUrl && isSideBySide && (
+          <div
+            className="dy-relative dy-flex dy-w-3 dy-flex-none dy-items-center dy-justify-center dy-bg-background/70"
+            aria-hidden="true"
+          >
+            <button
+              type="button"
+              className={cn(
+                "dy-flex dy-h-full dy-w-full dy-items-center dy-justify-center dy-cursor-col-resize dy-transition-colors hover:dy-bg-muted/50 focus-visible:dy-outline-none focus-visible:dy-ring-2 focus-visible:dy-ring-ring",
+                isResizingPreview && "dy-bg-muted/60",
+              )}
+              onPointerDown={(event) => {
+                event.preventDefault()
+                setIsResizingPreview(true)
+              }}
+              title="Resize preview"
+              aria-label="Resize live preview"
+            >
+              <span className="dy-h-16 dy-w-1 dy-rounded-full dy-bg-border/80" />
+            </button>
+          </div>
+        )}
+
+        <div
+          className={
+            previewActive && isSideBySide
+              ? "dy-flex-1 dy-min-w-0 dy-overflow-y-auto dy-pl-4 dy-pb-24"
+              : previewActive && mobilePreview
+                ? "dy-hidden"
+                : ""
+          }
+        >
+          <React.Suspense fallback={<AdminEditorSkeleton />}>
+            <FormEngine
+              ref={formEngineRef}
+              body={customBody}
+              collection={slug!}
+              fields={schema.fields}
+              defaultValues={globalData || {}}
+              onSubmit={(data) => saveMutation.mutateAsync(data)}
+              onDataChange={handleDataChange}
+              isLoading={saveMutation.isPending}
+              onChange={(dirty) => setIsDirty(dirty)}
+              submitLabel="Save Changes"
+            />
+          </React.Suspense>
+          <button id="dyrected-form-submit" type="submit" form="dyrected-edit-form" className="dy-hidden" />
+        </div>
 
         {/* Sticky Save Bar */}
-        {isDirty && formShell === "full" && (
+        {isDirty && formShell === "full" && !previewActive && (
           <div className="dy-sticky dy-bottom-0 dy-left-0 dy-right-0 dy-z-20 dy-pointer-events-none">
             <div className="dy-pointer-events-auto dy-mx-auto dy-max-w-2xl dy-px-4 dy-pb-6">
               <div className="dy-flex dy-items-center dy-justify-between dy-gap-3 dy-rounded-2xl dy-border dy-border-border/50 dy-bg-background/80 dy-backdrop-blur-xl dy-px-4 dy-py-3 dy-shadow-xl dy-shadow-black/10 dy-animate-in dy-slide-in-from-bottom-2 dy-fade-in dy-duration-200">
@@ -301,5 +506,6 @@ export function GlobalEditorPage() {
         )}
       </div>
     </div>
+    </NestedEditorProvider>
   )
 }

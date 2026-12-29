@@ -40,7 +40,16 @@ admin: {
 }
 ```
 
-Skip `previewUrl` on collections without their own route: uploads (`media`), sidebar-only items (`promotions`), and globals until global preview is supported.
+Skip `previewUrl` on collections without their own route: uploads (`media`), sidebar-only items (`promotions`), and non-visual globals (feature flags, redirect tables, SEO defaults).
+
+For **visual globals** (header, footer, site navigation, announcement banners, branding), set `admin.previewUrl` to a relative path such as `"/"` (`previewMode` defaults to `"postMessage"`, the only mode supported for globals). Scope both hooks to the global's slug so edits and clicks never collide with the page rendered underneath:
+
+```tsx
+const { data } = useLivePreview({ initialData, global: "site-navigation" });
+const dy = useDyPath({ global: "site-navigation" });
+```
+
+You can also wrap a subtree in `<DyPathProvider global="site-navigation" path="footerSections">`. Existing collection pages keep working without adding a scope.
 
 **Every collection with `previewUrl` needs click-to-edit—not just block-based `pages`.** Detail collections such as `blog-posts`, products, or case studies must annotate:
 

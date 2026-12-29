@@ -222,6 +222,25 @@ export function checkModel(config: DyrectedConfig): DoctorFinding[] {
         fix: "Make it a document in a `pages` collection, found by its slug.",
       });
     }
+    const admin = (global as { admin?: { previewUrl?: unknown; previewMode?: unknown } }).admin;
+    if (admin?.previewMode === "token") {
+      findings.push({
+        id: "model.global-preview-token",
+        level: "warning",
+        area: "model",
+        message: `The global "${global.slug}" sets admin.previewMode to "token", which globals do not support yet.`,
+        fix: `Remove \`admin.previewMode\` or set it to \`"postMessage"\` on "${global.slug}".`,
+      });
+    }
+    if (typeof admin?.previewUrl === "string" && /^https?:\/\//i.test(admin.previewUrl.trim())) {
+      findings.push({
+        id: "model.global-preview-absolute-url",
+        level: "advice",
+        area: "model",
+        message: `The global "${global.slug}" uses an absolute admin.previewUrl, which breaks across local and staging environments.`,
+        fix: `Use a relative path such as \`"/"\` for \`admin.previewUrl\` on "${global.slug}".`,
+      });
+    }
   }
   for (const [kind, entities] of [["collection", collections], ["global", globals]] as const) {
     const writes = kind === "global" ? ["update"] : ["create", "update", "delete"];

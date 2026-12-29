@@ -33,7 +33,7 @@ export interface DeclarativeAccessValidationIssue {
 }
 
 export type DeclarativeAdminSurface = "field.admin.condition";
-export type DeclarativePreviewSurface = "collection.admin.previewUrl";
+export type DeclarativePreviewSurface = "collection.admin.previewUrl" | "global.admin.previewUrl";
 
 export interface DeclarativeAdminValidationIssue {
   path: string;
@@ -288,6 +288,7 @@ export function validatePreviewUrlExpression(
   expression: string,
   path: string,
   allowedRoots: readonly string[],
+  surface: DeclarativePreviewSurface = "collection.admin.previewUrl",
 ): DeclarativePreviewValidationIssue[] {
   try {
     const invalidRoots = getInvalidRoots(expression, allowedRoots);
@@ -297,7 +298,7 @@ export function validatePreviewUrlExpression(
     return [
       {
         path,
-        surface: "collection.admin.previewUrl",
+        surface,
         expression,
         message: `uses unsupported context ${invalidRoots
           .map((root) => `"${root}"`)
@@ -308,7 +309,7 @@ export function validatePreviewUrlExpression(
     return [
       {
         path,
-        surface: "collection.admin.previewUrl",
+        surface,
         expression,
         message: `has invalid syntax: ${(error as Error).message}`,
       },
@@ -691,6 +692,36 @@ export function collectPreviewUrlValidationIssues(config: DeclarativeValidationC
         collection.admin.previewUrl,
         `${collectionPath}.admin.previewUrl`,
         allowedRoots,
+      ),
+    );
+  });
+
+  config.globals?.forEach((global, globalIndex) => {
+    const previewUrl = global.admin?.previewUrl;
+    if (typeof previewUrl !== "string") return;
+
+    const trimmed = previewUrl.trim();
+    // Plain relative path literals (such as "/" or "/contact") are passed straight through by resolvePreviewUrl.
+    const isPlainPath =
+      trimmed.startsWith("/") &&
+      !trimmed.includes("+") &&
+      !trimmed.includes("?") &&
+      !trimmed.includes("==") &&
+      !trimmed.includes("siteUrl") &&
+      !trimmed.includes("{");
+    if (isPlainPath) return;
+
+    const globalPath = globalSegment(global, globalIndex);
+    const allowedRoots = [
+      ...new Set([...PREVIEW_URL_RESERVED_ROOTS, ...collectFieldNames(global.fields)]),
+    ];
+
+    issues.push(
+      ...validatePreviewUrlExpression(
+        previewUrl,
+        `${globalPath}.admin.previewUrl`,
+        allowedRoots,
+        "global.admin.previewUrl",
       ),
     );
   });

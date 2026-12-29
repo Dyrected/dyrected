@@ -13,6 +13,8 @@ The hook listens for draft data from the admin and returns it, re-rendering your
 useLivePreview<T>({
   initialData: T,
   serverURL?: string, // your admin URL; defaults to the page that framed yours
+  global?: string,    // global slug when previewing a global (header, footer, banner)
+  collection?: string, // optional collection slug for strict matching
 }): { data, isLive }
 ```
 
@@ -27,7 +29,7 @@ useLivePreview<T>({
 </Callout>
 
 <Callout type="warn">
-  `useLivePreview` accepts only `initialData` and `serverURL`. If you need relationships resolved (a hero image, an
+  `useLivePreview` does not resolve relationships. If you need relationships populated (a hero image, an
   author), set `depth` on the **data fetch**, not on the hook. The hook re-renders whatever shape the admin sends.
 </Callout>
 
@@ -273,6 +275,31 @@ defineProps<{ layout: any[] }>();
   The `path` prop defaults to `"body"`. Set it to match your field name (`"layout"`, `"sections"`, …) so the paths the
   admin receives line up with your schema.
 </Callout>
+
+## Previewing globals (header, footer, banners)
+
+Visual globals—such as site navigation, headers, footers, announcement banners, and store hours—can set `admin.previewUrl` to a relative path where they appear (for example `"/"`). Globals use `postMessage` mode and keep working on Dyrected Cloud without extra setup.
+
+Because a page often renders a global *alongside* collection content, pass the global's slug to both `useLivePreview` and `useDyPath` so edits and clicks never collide with page fields:
+
+```tsx
+"use client";
+import { useDyPath, useLivePreview } from "@dyrected/react";
+
+export function SiteFooter({ initialData }: { initialData: FooterData }) {
+  const { data } = useLivePreview({ initialData, global: "site-navigation" });
+  const dy = useDyPath({ global: "site-navigation" });
+
+  return (
+    <footer>
+      <p {...dy("footerBrand.body")}>{data.footerBrand.body}</p>
+      <p {...dy("footerBrand.copyright")}>{data.footerBrand.copyright}</p>
+    </footer>
+  );
+}
+```
+
+Existing collection pages do not need to change: unscoped `useLivePreview({ initialData })` calls ignore global updates and skip clicks on elements inside a global scope. Non-visual globals (feature flags, redirect tables, SEO defaults) can omit `previewUrl`.
 
 ## Comparing with the live page
 

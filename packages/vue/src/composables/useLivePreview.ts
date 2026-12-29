@@ -15,6 +15,39 @@ export interface LivePreviewOptions<T> {
    * Pass `'*'` only if you really want to accept messages from any origin.
    */
   serverURL?: string
+  /** Optional global slug when previewing a global alongside page content. */
+  global?: string
+  /** Optional collection slug for strict matching when multiple collections share a view. */
+  collection?: string
+}
+
+function matchesTarget(
+  message: { scope?: string; slug?: string } | undefined,
+  scope: 'collection' | 'global' | undefined,
+  slug: string | undefined,
+): boolean {
+  const msgScope = message?.scope
+  const msgSlug = message?.slug
+  if (scope === 'global') return msgScope === 'global' && msgSlug === slug
+  if (msgScope === 'global') return false
+  if (scope === 'collection' && slug && msgSlug) return msgSlug === slug
+  return true
+}
+
+function findClickable(
+  target: HTMLElement | null,
+  scope: 'collection' | 'global' | undefined,
+  slug: string | undefined,
+): HTMLElement | null {
+  const el = target?.closest<HTMLElement>('[data-dy-path]') || null
+  if (!el) return null
+  const scopeEl = el.closest<HTMLElement>('[data-dy-scope]')
+  const elScope = scopeEl?.getAttribute('data-dy-scope') ?? null
+  const elSlug = scopeEl?.getAttribute('data-dy-slug') ?? el.getAttribute('data-dy-slug')
+  if (scope === 'global') return elScope === 'global' && elSlug === slug ? el : null
+  if (elScope === 'global') return null
+  if (scope === 'collection' && slug && elSlug && elSlug !== slug) return null
+  return el
 }
 
 /**
@@ -22,7 +55,7 @@ export interface LivePreviewOptions<T> {
  *
  * Listen for postMessage events from the Admin UI and update data reactively.
  * Supports inline edit mode: when the Admin sends 'dyrected-enter-edit-mode',
- * elements with data-dy-path become clickable so the Admin sidebar scrolls to
+ * elements with matching data-dy-path become clickable so the Admin sidebar scrolls to
  * the matching field.
  */
 export function useLivePreview<T = any>(
@@ -30,6 +63,13 @@ export function useLivePreview<T = any>(
 ): { data: Ref<T>; isLive: Ref<boolean> } {
   const data = ref<T>(options.initialData) as Ref<T>
   const isLive = ref(false)
+  const scope: 'collection' | 'global' | undefined = options.global
+    ? 'global'
+    : options.collection
+      ? 'collection'
+      : undefined
+  const slug = options.global ?? options.collection
+  const scopeMeta = scope && slug ? { scope, slug } : {}
 
   // Resolved on mount: the browser is needed to find out who framed the page,
   // and this composable can also run during server rendering.
@@ -41,20 +81,18 @@ export function useLivePreview<T = any>(
 
   const handleClick = (e: MouseEvent) => {
     if (!editModeActive) return
-    const target = e.target as HTMLElement | null
-    const clickable = target?.closest<HTMLElement>('[data-dy-path]')
+    const clickable = findClickable(e.target as HTMLElement | null, scope, slug)
     if (clickable) {
       e.preventDefault()
       e.stopPropagation()
       const path = clickable.getAttribute('data-dy-path') || ''
-      window.parent.postMessage({ type: 'dyrected-element-clicked', path }, origin)
+      window.parent.postMessage({ type: 'dyrected-element-clicked', path, ...scopeMeta }, origin)
     }
   }
 
   const handleMouseMove = (e: MouseEvent) => {
     if (!editModeActive) return
-    const target = e.target as HTMLElement | null
-    const clickable = target?.closest<HTMLElement>('[data-dy-path]') || null
+    const clickable = findClickable(e.target as HTMLElement | null, scope, slug)
     if (clickable !== hoveredElement) {
       if (hoveredElement) {
         hoveredElement.style.outline = ''
@@ -76,25 +114,28 @@ export function useLivePreview<T = any>(
     if (origin !== '*' && event.origin !== origin) return
     if (parentOnly && event.source !== window.parent) return
 
-    const { type, data: payload } = event.data || {}
-    compare?.handle(event.data)
+    const message = event.data || {}
+    const { type, data: payload } = message
+    if (scope !== 'global') {
+      compare?.handle(message)
+    }
 
-    if (type === 'dyrected-live-preview') {
+    if (type === 'dyrected-live-preview' && matchesTarget(message, scope, slug)) {
       data.value = payload as T
       isLive.value = true
     }
 
-    if (type === 'dyrected-live-preview-ready') {
-      window.parent.postMessage({ type: 'dyrected-live-preview-ack' }, origin)
+    if (type === 'dyrected-live-preview-ready' && matchesTarget(message, scope, slug)) {
+      window.parent.postMessage({ type: 'dyrected-live-preview-ack', ...scopeMeta }, origin)
     }
 
-    if (type === 'dyrected-enter-edit-mode') {
+    if (type === 'dyrected-enter-edit-mode' && matchesTarget(message, scope, slug)) {
       editModeActive = true
       document.addEventListener('click', handleClick, true)
       document.addEventListener('mousemove', handleMouseMove, true)
     }
 
-    if (type === 'dyrected-exit-edit-mode') {
+    if (type === 'dyrected-exit-edit-mode' && matchesTarget(message, scope, slug)) {
       editModeActive = false
       document.removeEventListener('click', handleClick, true)
       document.removeEventListener('mousemove', handleMouseMove, true)
@@ -116,7 +157,7 @@ export function useLivePreview<T = any>(
     parentOnly = trust.parentOnly
     compare = createPreviewCompare((message) => window.parent.postMessage(message, origin))
     window.addEventListener('message', handleMessage)
-    window.parent.postMessage({ type: 'dyrected-live-preview-ready' }, origin)
+    window.parent.postMessage({ type: 'dyrected-live-preview-ready', ...scopeMeta }, origin)
   })
 
   onUnmounted(() => {

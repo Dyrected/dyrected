@@ -4531,6 +4531,13 @@
   {
     "id": "/editor-experience/publishing/live-preview/client-side#example-11",
     "page": "/editor-experience/publishing/live-preview/client-side",
+    "language": "tsx",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/editor-experience/publishing/live-preview/client-side#example-12",
+    "page": "/editor-experience/publishing/live-preview/client-side",
     "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"

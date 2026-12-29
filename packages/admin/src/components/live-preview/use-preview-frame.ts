@@ -8,8 +8,12 @@ export interface PreviewFrameOptions {
   previewUrl: string
   data: unknown
   mode?: "postMessage" | "token"
+  /** Preview target scope. Defaults to `"collection"` for backwards compatibility. */
+  scope?: "collection" | "global"
   /** Collection slug, required to mint a preview token in `token` mode. */
   collectionSlug?: string
+  /** Global slug when previewing a global document (`scope: "global"`). */
+  globalSlug?: string
   /** Current document id (omitted for new/unsaved documents). */
   documentId?: string
   onFieldFocus?: (path: string) => void
@@ -38,11 +42,12 @@ function safeStringify(value: unknown): string {
 /** Feeds the draft to the frontend page loaded in `iframeRef`. */
 export function usePreviewFrame(
   iframeRef: RefObject<HTMLIFrameElement>,
-  { previewUrl, data: draft, mode = "postMessage", collectionSlug, documentId, onFieldFocus }: PreviewFrameOptions,
+  { previewUrl, data: draft, mode = "postMessage", scope = "collection", collectionSlug, globalSlug, documentId, onFieldFocus }: PreviewFrameOptions,
 ) {
   const { client } = useDyrected()
+  const targetSlug = scope === "global" ? globalSlug : collectionSlug
   // The draft with `{{ globals }}` filled in. `undefined` while that is being worked out.
-  const data = usePreviewData(draft, collectionSlug)
+  const data = usePreviewData(draft, scope === "collection" ? collectionSlug : undefined)
   const latestDataRef = useRef(data)
   const [isReady, setIsReady] = useState(false)
 
@@ -69,7 +74,7 @@ export function usePreviewFrame(
   }, [data])
 
   useEffect(() => {
-    if (mode !== "token" || !client || !collectionSlug || data === undefined) return
+    if (mode !== "token" || scope === "global" || !client || !collectionSlug || data === undefined) return
     if (dataKey === lastDataKeyRef.current) return
 
     let cancelled = false
@@ -102,29 +107,41 @@ export function usePreviewFrame(
   useEffect(() => {
     if (mode !== "postMessage") return
 
+    const scopeMeta = targetSlug ? { scope, slug: targetSlug } : {}
+
     const handleMessage = (event: MessageEvent) => {
       // Other frames, such as the live page beside a comparison, must not get the draft.
       if (event.source !== iframeRef.current?.contentWindow) return
       if (event.data?.type === "dyrected-live-preview-ready") {
+        // Ignore a ready ping explicitly scoped to a different target (e.g. navbar global while editing a page).
+        if (event.data.scope && event.data.scope !== scope) return
+        if (targetSlug && event.data.slug && event.data.slug !== targetSlug) return
         setIsReady(true)
         if (latestDataRef.current === undefined) return
-        iframeRef.current?.contentWindow?.postMessage({ type: "dyrected-live-preview", data: latestDataRef.current }, "*")
+        iframeRef.current?.contentWindow?.postMessage({ type: "dyrected-live-preview", data: latestDataRef.current, ...scopeMeta }, "*")
       }
       if (event.data?.type === "dyrected-element-clicked" && event.data.path) {
+        if (scope === "global") {
+          if (event.data.scope !== "global" || event.data.slug !== targetSlug) return
+        } else {
+          if (event.data.scope === "global") return
+          if (targetSlug && event.data.slug && event.data.slug !== targetSlug) return
+        }
         onFieldFocus?.(event.data.path)
       }
     }
 
     window.addEventListener("message", handleMessage)
     return () => window.removeEventListener("message", handleMessage)
-  }, [mode, onFieldFocus, iframeRef])
+  }, [mode, onFieldFocus, iframeRef, scope, targetSlug])
 
   // Sync data whenever it changes
   useEffect(() => {
     if (mode === "postMessage" && isReady && data !== undefined) {
-      iframeRef.current?.contentWindow?.postMessage({ type: "dyrected-live-preview", data }, "*")
+      const scopeMeta = targetSlug ? { scope, slug: targetSlug } : {}
+      iframeRef.current?.contentWindow?.postMessage({ type: "dyrected-live-preview", data, ...scopeMeta }, "*")
     }
-  }, [data, isReady, mode, iframeRef])
+  }, [data, isReady, mode, iframeRef, scope, targetSlug])
 
   return { iframeSrc, isReady, setIsReady, tokenError }
 }

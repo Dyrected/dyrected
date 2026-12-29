@@ -106,6 +106,15 @@ describe("content model", () => {
   it("leaves a heading, a single URL and a link with its own wording alone", () => {
     expect(model([{ name: "title", type: "text" }, { name: "website", type: "url" }, { name: "helpText", type: "text" }])).toEqual([]);
   });
+
+  it("checks global admin.previewUrl and rejects unsupported token previewMode", () => {
+    const warn = checkModel(base({ globals: [{ slug: "site-nav", access: { update: false }, admin: { previewUrl: "/", previewMode: "token" }, fields: [] }] }));
+    expect(warn.find((f) => f.id === "model.global-preview-token")?.level).toBe("warning");
+    const abs = checkModel(base({ globals: [{ slug: "site-nav", access: { update: false }, admin: { previewUrl: "https://example.com" }, fields: [] }] }));
+    expect(abs.find((f) => f.id === "model.global-preview-absolute-url")?.level).toBe("advice");
+    const ok = checkModel(base({ globals: [{ slug: "site-nav", access: { update: false }, admin: { previewUrl: "/", previewMode: "postMessage" }, fields: [] }] }));
+    expect(ok).toEqual([]);
+  });
 });
 
 describe("Cloud", () => {

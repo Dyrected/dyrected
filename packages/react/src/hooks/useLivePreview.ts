@@ -18,6 +18,55 @@ export interface LivePreviewOptions<T> {
    * Pass `'*'` only if you really want to accept messages from any origin.
    */
   serverURL?: string;
+  /**
+   * Global slug when previewing a global (e.g. header/footer navigation) alongside
+   * page content. When set, this hook only responds to updates and clicks targeting
+   * that global.
+   */
+  global?: string;
+  /**
+   * Optional collection slug for strict matching when multiple collections share a view.
+   * Unscoped collection pages keep working without setting this.
+   */
+  collection?: string;
+}
+
+function matchesTarget(
+  message: { scope?: string; slug?: string } | undefined,
+  scope: 'collection' | 'global' | undefined,
+  slug: string | undefined,
+): boolean {
+  const msgScope = message?.scope;
+  const msgSlug = message?.slug;
+  if (scope === 'global') {
+    return msgScope === 'global' && msgSlug === slug;
+  }
+  if (msgScope === 'global') {
+    return false;
+  }
+  if (scope === 'collection' && slug && msgSlug) {
+    return msgSlug === slug;
+  }
+  return true;
+}
+
+function findClickable(
+  target: HTMLElement | null,
+  scope: 'collection' | 'global' | undefined,
+  slug: string | undefined,
+): HTMLElement | null {
+  const el = target?.closest<HTMLElement>('[data-dy-path]') || null;
+  if (!el) return null;
+  const scopeEl = el.closest<HTMLElement>('[data-dy-scope]');
+  const elScope = scopeEl?.getAttribute('data-dy-scope') ?? null;
+  const elSlug = scopeEl?.getAttribute('data-dy-slug') ?? el.getAttribute('data-dy-slug');
+  if (scope === 'global') {
+    return elScope === 'global' && elSlug === slug ? el : null;
+  }
+  // Never let a collection preview claim a click on a global element (e.g. header/footer).
+  if (elScope === 'global') return null;
+  if (scope === 'collection' && slug && elSlug && elSlug !== slug) return null;
+  return el;
 }
 
 /**
@@ -32,34 +81,39 @@ export function useLivePreview<T = any>(
 ): { data: T; isLive: boolean } {
   const [data, setData] = useState<T>(options.initialData);
   const [isLive, setIsLive] = useState(false);
+  const scope: 'collection' | 'global' | undefined = options.global
+    ? 'global'
+    : options.collection
+      ? 'collection'
+      : undefined;
+  const slug = options.global ?? options.collection;
 
   useEffect(() => {
     const { origin: allowedOrigin, parentOnly } = resolveLivePreviewOrigin(options.serverURL, {
       ancestorOrigins: window.location.ancestorOrigins,
       referrer: document.referrer,
     });
+    const scopeMeta = scope && slug ? { scope, slug } : {};
     let editModeActive = false;
     const compare = createPreviewCompare((message) => window.parent.postMessage(message, allowedOrigin));
     let hoveredElement: HTMLElement | null = null;
 
-    // Handle clicks on any element with data-dy-path (or its children)
+    // Handle clicks on any matching element with data-dy-path
     const handleClick = (e: MouseEvent) => {
       if (!editModeActive) return;
-      const target = e.target as HTMLElement | null;
-      const clickable = target?.closest<HTMLElement>('[data-dy-path]');
+      const clickable = findClickable(e.target as HTMLElement | null, scope, slug);
       if (clickable) {
         e.preventDefault();
         e.stopPropagation();
         const path = clickable.getAttribute('data-dy-path') || '';
-        window.parent.postMessage({ type: 'dyrected-element-clicked', path }, allowedOrigin);
+        window.parent.postMessage({ type: 'dyrected-element-clicked', path, ...scopeMeta }, allowedOrigin);
       }
     };
 
-    // Track mouse moves to dynamically highlight hovered data-dy-path elements
+    // Track mouse moves to dynamically highlight hovered matching data-dy-path elements
     const handleMouseMove = (e: MouseEvent) => {
       if (!editModeActive) return;
-      const target = e.target as HTMLElement | null;
-      const clickable = target?.closest<HTMLElement>('[data-dy-path]') || null
+      const clickable = findClickable(e.target as HTMLElement | null, scope, slug);
       if (clickable !== hoveredElement) {
         if (hoveredElement) {
           hoveredElement.style.outline = '';
@@ -81,26 +135,29 @@ export function useLivePreview<T = any>(
       if (allowedOrigin !== '*' && event.origin !== allowedOrigin) return;
       if (parentOnly && event.source !== window.parent) return;
 
-      const { type, data: payload } = event.data || {};
-      compare.handle(event.data);
+      const message = event.data || {};
+      const { type, data: payload } = message;
+      if (scope !== 'global') {
+        compare.handle(message);
+      }
 
-      if (type === 'dyrected-live-preview') {
+      if (type === 'dyrected-live-preview' && matchesTarget(message, scope, slug)) {
         setData(payload as T);
         setIsLive(true);
       }
 
-      if (type === 'dyrected-live-preview-ready') {
+      if (type === 'dyrected-live-preview-ready' && matchesTarget(message, scope, slug)) {
         // Admin UI is asking the preview pane if it is ready
-        window.parent.postMessage({ type: 'dyrected-live-preview-ack' }, allowedOrigin);
+        window.parent.postMessage({ type: 'dyrected-live-preview-ack', ...scopeMeta }, allowedOrigin);
       }
 
-      if (type === 'dyrected-enter-edit-mode') {
+      if (type === 'dyrected-enter-edit-mode' && matchesTarget(message, scope, slug)) {
         editModeActive = true;
         document.addEventListener('click', handleClick, true);
         document.addEventListener('mousemove', handleMouseMove, true);
       }
 
-      if (type === 'dyrected-exit-edit-mode') {
+      if (type === 'dyrected-exit-edit-mode' && matchesTarget(message, scope, slug)) {
         editModeActive = false;
         document.removeEventListener('click', handleClick, true);
         document.removeEventListener('mousemove', handleMouseMove, true);
@@ -114,9 +171,9 @@ export function useLivePreview<T = any>(
     }
 
     window.addEventListener('message', handleMessage);
-    
+
     // Signal the Admin UI that we're ready to receive preview data
-    window.parent.postMessage({ type: 'dyrected-live-preview-ready' }, allowedOrigin);
+    window.parent.postMessage({ type: 'dyrected-live-preview-ready', ...scopeMeta }, allowedOrigin);
 
     return () => {
       window.removeEventListener('message', handleMessage);
@@ -129,7 +186,7 @@ export function useLivePreview<T = any>(
         hoveredElement.style.cursor = '';
       }
     };
-  }, [options.serverURL]);
+  }, [options.serverURL, scope, slug]);
 
   // Update data if initialData changes externally (e.g. server-side re-fetch)
   useEffect(() => {

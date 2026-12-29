@@ -155,7 +155,8 @@ function FormEngineInner({
   sidebar,
 }: FormEngineProps, ref: React.ForwardedRef<FormEngineHandle>) {
   const { user, schemas } = useDyrected()
-  const { activePath, navigateToPath, getStableId, reveal } = useNestedEditor()
+  const { activePath, navigateToPath, getStableId, reveal, revealed } = useNestedEditor()
+  const lastHandledRevealRef = React.useRef<number | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const isDrilledIn = activePath.length > 0
   const rootDrilledFieldName = isDrilledIn
@@ -924,6 +925,26 @@ function FormEngineInner({
     if (!drilledTab || activeTab === drilledTab) return
     setActiveTab(drilledTab)
   }, [drilledTab, activeTab, setActiveTab])
+
+  // Follow a one-shot reveal request (e.g. clicking a top-level field in live
+  // preview or an error summary item) into the tab that owns its root field.
+  // Keyed on `revealed.n` so manually switching tabs afterwards never snaps back.
+  const revealedRootField = revealed?.path?.split(".")[0] ?? null
+  let revealedTab: string | undefined
+  if (revealedRootField) {
+    for (const [tab, tabFields] of tabGroups) {
+      if (tabFields.some((f) => f.name === revealedRootField)) {
+        revealedTab = tab
+        break
+      }
+    }
+  }
+  useEffect(() => {
+    if (!revealed || lastHandledRevealRef.current === revealed.n) return
+    lastHandledRevealRef.current = revealed.n
+    if (!revealedTab || activeTab === revealedTab) return
+    setActiveTab(revealedTab)
+  }, [revealed, revealedTab, activeTab, setActiveTab])
 
   const tabHidden = isDrilledIn
 

@@ -42,3 +42,42 @@ describe("PageComparison", () => {
     expect(JSON.stringify(live.mock.calls)).not.toContain("Draft title")
   })
 })
+
+describe("LivePreviewPane global scoping", () => {
+  it("tags outgoing preview messages with global scope/slug and ignores mismatched clicks", async () => {
+    const { LivePreviewPane } = await import("../LivePreviewPane")
+    const onFieldFocus = vi.fn()
+    render(
+      <LivePreviewPane
+        previewUrl="https://site.test/"
+        data={{ docsBaseUrl: "https://docs.test" }}
+        scope="global"
+        globalSlug="site-navigation"
+        onFieldFocus={onFieldFocus}
+      />,
+    )
+    const iframe = screen.getByTitle("Live Preview") as HTMLIFrameElement
+    const postSpy = vi.spyOn(iframe.contentWindow!, "postMessage")
+
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { data: { type: "dyrected-live-preview-ready", scope: "global", slug: "site-navigation" }, source: iframe.contentWindow! }))
+    })
+    expect(postSpy).toHaveBeenCalledWith(
+      { type: "dyrected-live-preview", data: { docsBaseUrl: "https://docs.test" }, scope: "global", slug: "site-navigation" },
+      "*",
+    )
+
+    // Unscoped or collection clicks must not focus a global field.
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { data: { type: "dyrected-element-clicked", path: "title" }, source: iframe.contentWindow! }))
+      window.dispatchEvent(new MessageEvent("message", { data: { type: "dyrected-element-clicked", path: "title", scope: "collection", slug: "pages" }, source: iframe.contentWindow! }))
+    })
+    expect(onFieldFocus).not.toHaveBeenCalled()
+
+    // Matching global click focuses the field.
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { data: { type: "dyrected-element-clicked", path: "footerBrand.body", scope: "global", slug: "site-navigation" }, source: iframe.contentWindow! }))
+    })
+    expect(onFieldFocus).toHaveBeenCalledWith("footerBrand.body")
+  })
+})
