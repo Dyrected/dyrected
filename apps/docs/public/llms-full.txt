@@ -19330,7 +19330,7 @@ export default defineConfig({
 Relative URLs are resolved against your configured site URL, so returning `/posts/hello` is enough when your frontend origin is already known.
 
 <Callout type="warn">
-  If you use Dyrected Cloud Sync, use the **Jexl string** form. Your schema is serialized to JSON before it is sent to
+  On Dyrected Cloud, use the **Jexl string** form. Your schema is serialized to JSON before it is deployed to
   the cloud, and JSON cannot carry a JavaScript function — a function passed to `previewUrl` is stringified and will
   break the preview. Keep functions for local-only, self-hosted setups.
 </Callout>
@@ -19358,6 +19358,18 @@ Setting `previewUrl` gives you the link and opens the pane, but the *live* part 
 - [Connecting your frontend](https://docs.dyrected.com/docs/editor-experience/publishing/live-preview/frontend) — the overlay model behind live data.
 - [Client-side integration](https://docs.dyrected.com/docs/editor-experience/publishing/live-preview/client-side) — wiring `useLivePreview`, `useDyPath`, and `<Blocks>` into your pages (`postMessage`).
 - [Server-side integration](https://docs.dyrected.com/docs/editor-experience/publishing/live-preview/server-side) — the `token` flow for server-rendered and statically generated sites.
+
+## Allowing the preview frame on Dyrected Cloud
+
+On Dyrected Cloud, your project admin runs at `<slug>.dyrected.app/admin/`, and its Content Security Policy (`frame-src`) only lets the preview iframe load origins you explicitly allow. If you skip this step, the preview pane shows a blocked-content error instead of your site. Self-hosted apps skip this step.
+
+1. Open your **Dyrected dashboard** and go to your project.
+2. Open **Build → API Keys** and scroll to **Allowed origins (CORS)** (owners and admins only).
+3. Add your frontend's full origin (for example `https://www.example.com`) and click **Save origins**.
+4. If your domain redirects (for example `https://example.com` redirects to `https://www.example.com`), add **both** origins.
+5. Make sure your frontend does not send `X-Frame-Options: DENY` or a `Content-Security-Policy` `frame-ancestors` directive that blocks `https://<slug>.dyrected.app`.
+
+Reload the edit page in your project admin and the preview pane should load your site.
 
 ## Recommended path
 
@@ -20172,6 +20184,8 @@ You opt an element into this by spreading the result of `useDyPath('fieldName')`
 ## Same-origin and CORS
 
 Because the draft travels by `postMessage` between the admin page and your frontend iframe, the two sides need to be able to talk. That works when your frontend is same-origin with the admin, or when it's configured to accept the admin's origin. In production, lock the exchange down by passing your admin URL to the hook as `serverURL`. Without it, the page trusts the window that framed it rather than accepting messages from any origin — [client-side](https://docs.dyrected.com/docs/editor-experience/publishing/live-preview/client-side) shows where.
+
+On Dyrected Cloud, also add your frontend origin (and any redirect target, such as both apex and `www`) under **Build → API Keys → Allowed origins (CORS)** so the admin's `frame-src` policy lets the iframe load — see [Allowing the preview frame on Dyrected Cloud](https://docs.dyrected.com/docs/editor-experience/preview#allowing-the-preview-frame-on-dyrected-cloud).
 
 ## Where to go next
 
@@ -44292,6 +44306,32 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.39.0
+
+- Fixes filtering, board pagination, block validation, and two failing admin tests:
+
+  - Add the `not_contains` query operator (case-insensitive, keeps null and missing rows) across `parseSqlWhere`, `parseMongoWhere`, `where-match.ts`, and the conformance memory adapter. The admin's **Does not contain** filter now maps to `not_contains`, and unknown operators warn and return no condition instead of falling back to `contains`.
+  - Fix `in` and `not_in` on list fields (`multiSelect` and `hasMany` relationships) in SQLite, PostgreSQL, MySQL, and the conformance memory adapter to compare individual items instead of the whole JSON array, without substring matching.
+  - Match `url` fields against their link value when stored as objects in SQL adapters and client-side table filtering.
+  - Fix kanban **Load more** to fetch and append the next page instead of refetching page 1, keeping loaded pages intact across query invalidations.
+  - Validate fields inside `blocks` (including `blockReferences`) on both the client and the server (`CollectionService.create`/`update` for non-workflow collections and `transitionWorkflow` when publishing), skipping fields hidden by `admin.condition` and allowing drafts/autosave to save with incomplete blocks. Show the block label and index in the admin error list. Existing documents with invalid blocks will now show validation errors when publishing or updating a blocks field.
+  - Size the filter popover to fit the calendar when a date field is selected, refocus the filter value input after choosing a field, keep the table **No results.** message centered in view with a **Clear filters** button when filters or search are active, allow filtering `url` fields, and use the searchable user picker for `createdBy` and `updatedBy` (hidden when the current user cannot read the users collection).
+  - Fix the `media-library-dialog` test mock and placeholder check so the full admin test suite terminates, and update the two failing `email-template-editor` tests.
+
+- Long arrays and blocks are easier to read: lists with more than three items open closed, with Collapse all and Expand all, an item count, and a thumbnail and warning mark on each row. Clicking an error or a field in the preview opens the item that holds it. Object fields now sit in a card you can see. (`@dyrected/admin`)
+
+- The sidebar footer is one row: your account and the theme button. Customize Navigation and Setup are in the account menu. The edit screen's side column now lines up with the form, and the tool rail reaches the bottom of the window. (`@dyrected/admin`)
+
+- Table rows show up to three action links under the title again instead of only a `⋯` menu. With a mouse they show on row hover or keyboard focus. Move to trash and other destructive actions stay in the menu.
+
+  Tables are now sorted by clicking a column heading. The separate Sort button is gone from the table view. Each editor's sort is saved to their account, and admins can set it for everyone from the Fields menu. (`@dyrected/admin`)
+
+- Security: with `adminAuth.mode: "external"`, `POST /api/collections/<admins>/first-user` no longer creates an admin for an anonymous caller. It now answers `403 FIRST_USER_DISABLED`, unless `DYRECTED_SETUP_TOKEN` is set on the server and sent as `setupToken`. Other auth collections and local admin sign-in are unchanged. `dyrected doctor` flags `preprovisioned_only` setups that have no setup token. (`dyrected`, `@dyrected/core`)
+
+- Fix saving preferences on SQLite, which failed with "Too few parameter values were provided". Objects and lists can now be stored in promoted columns, and clearing a promoted column no longer brings back its old value. (`@dyrected/db-sqlite`)
+
+---
+
 ## v2.38.0
 
 - - Dates read as "26 Dec 2026", the calendar has month and year menus and a Today button, and times are picked on a 12-hour clock.
@@ -45235,28 +45275,6 @@ Release notes and version history across all Dyrected packages.
 - - **Case-insensitive collection search**: `contains` and `starts_with` now compare lowercased values on MySQL and SQLite, so admin list search no longer depends on letter case (MySQL's binary-collated JSON extraction and SQLite's ASCII-only `LIKE` folding previously made matching case-sensitive). Postgres (`ILIKE`) and MongoDB (`$options: "i"`) were already insensitive.
   - **Literal special characters in search**: `%` and `_` in `contains`/`starts_with` are escaped for SQL `LIKE`, and regex metacharacters are escaped for MongoDB `$regex`, so searching for `50%` or `(` matches literally instead of acting as a wildcard or throwing. The raw `like` operator keeps wildcard semantics on SQL.
   - **Searchable fields chosen by type**: when `admin.searchableFields` is omitted, search covers `admin.useAsTitle` plus every visible `text`, `textarea`, `richText`, `email` and `url` field (up to eight, including fields nested in `row`), regardless of field name. Relationship fields are searched only when listed in `searchableFields`. (`@dyrected/core`)
-
----
-
-## v2.22.0
-
-- - **Time-Bucket Grouping on Metric Cards & Sub-Metrics (Phase 3)**:
-    - Added object-based `groupBy` support for date fields: `groupBy: { field: string, bucket: "day" | "week" | "month" | "year", limit?: number, orderBy?: "asc" | "desc" }`.
-    - Dynamically slices dates into discrete intervals and expands into formatted bucket cards (e.g. `{{group.label}} Tastings` -> `Oct 10, 2026`).
-    - Interactive drill-down: Clicking any time-bucket card applies an `isBetween` date interval filter to the active view layout.
-    - Zero-N+1 performance: All bucket aggregates and filter conditions resolve in a single batched aggregation request.
-  - **Period-over-Period Trend Deltas (Phase 4)**:
-    - Added declarative `trend` configuration to `ViewMetric` and `ViewSubMetric`: `trend: { dateField: string, period: "previous_day" | "previous_week" | "previous_month" | "previous_year", invertColors?: boolean }`.
-    - Calculates comparative period boundaries (`previous_day`, `previous_week`, `previous_month`, `previous_year`) and computes percentage changes with directional trend badges (`+X% ↑` / `-X% ↓`).
-    - Added `invertColors: true` option for metrics where increases indicate risk (e.g. pending tasks, disputes, error counts), displaying positive deltas in rose/alert and negative deltas in emerald.
-    - Supports trend deltas on both headline card metrics and individual sub-metric rows.
-    - Fan-out optimization: Base values and comparative period aggregates are evaluated together within the single batched query.
-  - **Interactive Quick-Filter Distribution Bars & Multi-Layout Compatibility**:
-    - Segmented distribution bars with high-contrast luminance stepped palettes and harmonic tonal shading for dark/light modes.
-    - Interactive sub-metric chips/tiles allowing click-to-filter drill downs across Table, Kanban, Cards, and Spreadsheet layouts.
-    - High-cardinality handling: Top-N groups with an `"Other (X)"` popover drill-down.
-  - **React State & Search Params Transition Fixes**:
-    - Fixed circular state-searchParams loop on Kanban and Cards layouts preventing "Maximum update depth exceeded" errors when metric cards are toggled as quick-filters. (`@dyrected/admin`, `@dyrected/core`)
 
 ---
 
