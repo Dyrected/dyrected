@@ -10,12 +10,30 @@ function handleSqliteError(err: any): never {
   throw err;
 }
 
+/**
+ * Lays a row's promoted columns over its stored JSON. A column holds objects and lists as text,
+ * so for those the JSON copy is the one with the right shape.
+ */
+function promotedOverlay(row: Record<string, any>, columns: string[], data: Record<string, any>): Record<string, any> {
+  const overlay: Record<string, any> = {};
+  for (const col of columns) {
+    if (['id', 'data', 'created_at', 'updated_at'].includes(col)) continue;
+    if (row[col] === undefined || row[col] === null) continue;
+    if (data[col] !== null && typeof data[col] === 'object') continue;
+    overlay[col] = row[col];
+  }
+  return overlay;
+}
+
 function toSqliteBind(val: any): any {
   if (typeof val === 'boolean') return val ? 1 : 0;
   if (val === undefined) return null;
   // SQLite has no date type and the driver refuses a Date, so store the ISO string
   // the rest of the adapter already uses for timestamps.
   if (val instanceof Date) return val.toISOString();
+  // A promoted column can hold a structured field, such as an account's preferences. The driver
+  // would read a bare object as named parameters.
+  if (val !== null && typeof val === 'object' && !Buffer.isBuffer(val)) return JSON.stringify(val);
   return val;
 }
 
@@ -210,16 +228,10 @@ export class SqliteAdapter implements DatabaseAdapter {
 
     const docs = rows.map((r) => {
       const parsedData = typeof r.data === 'string' ? JSON.parse(r.data) : (r.data || {});
-      const promotedOverlay: Record<string, any> = {};
-      for (const col of columns) {
-        if (!['id', 'data', 'created_at', 'updated_at'].includes(col) && r[col] !== undefined && r[col] !== null) {
-          promotedOverlay[col] = r[col];
-        }
-      }
       return this.withBooleans(args.collection, {
         id: r.id,
         ...parsedData,
-        ...promotedOverlay,
+        ...promotedOverlay(r, columns, parsedData),
         createdAt: r.created_at,
         updatedAt: r.updated_at,
       });
@@ -253,17 +265,10 @@ export class SqliteAdapter implements DatabaseAdapter {
     if (!row) return null;
 
     const parsedData = typeof row.data === 'string' ? JSON.parse(row.data) : (row.data || {});
-    const promotedOverlay: Record<string, any> = {};
-    for (const col of columns) {
-      if (!['id', 'data', 'created_at', 'updated_at'].includes(col) && row[col] !== undefined && row[col] !== null) {
-        promotedOverlay[col] = row[col];
-      }
-    }
-
     return this.withBooleans(params.collection, {
       id: row.id,
       ...parsedData,
-      ...promotedOverlay,
+      ...promotedOverlay(row, columns, parsedData),
       createdAt: row.created_at,
       updatedAt: row.updated_at
     });
@@ -380,18 +385,19 @@ export class SqliteAdapter implements DatabaseAdapter {
           const escapedCol = escapeSqliteIdentifier(key);
           setClauses.push(`${escapedCol} = COALESCE(${escapedCol}, 0) + ?`);
           setParams.push(delta);
-          jsonPaths.push(`'$.${key}', ${escapedCol}`);
+          jsonPaths.push(`'$.${key}', COALESCE(${escapedCol}, 0) + ?`);
+          jsonParams.push(delta);
         } else {
           jsonPaths.push(`'$.${key}', json_extract(data, '$.${key}') + ?`);
           jsonParams.push(delta);
         }
       } else {
         if (isPromoted) {
-          const escapedCol = escapeSqliteIdentifier(key);
-          setClauses.push(`${escapedCol} = ?`);
+          setClauses.push(`${escapeSqliteIdentifier(key)} = ?`);
           setParams.push(val);
-          jsonPaths.push(`'$.${key}', ${escapedCol}`);
-        } else if (typeof val === 'boolean' || (typeof val === 'object' && val !== null)) {
+        }
+        // The JSON copy takes the new value: inside an UPDATE a column still reads as the old one.
+        if (typeof val === 'boolean' || (typeof val === 'object' && val !== null)) {
           // Bound directly, a boolean would be stored as 1 or 0.
           jsonPaths.push(`'$.${key}', json(?)`);
           jsonParams.push(JSON.stringify(val));
