@@ -11,6 +11,7 @@ import { resolveAdminIcon } from "../../lib/admin-icons"
 import { resolvePreviewUrl } from "../../lib/preview-url"
 import { cn, getSiteUrl } from "../../lib/utils"
 import { useMediaQuery } from "../../hooks/use-media-query"
+import { ClaimsPageHeader, useSidebarControl } from "../../components/layout/sidebar-control"
 import { LivePreviewPane } from "../../components/live-preview/LivePreviewPane"
 import { NestedEditorProvider, useNestedEditor } from "../../components/forms/nested-editor-context"
 import { resolveContainerPath } from "../../components/forms/utils"
@@ -81,11 +82,14 @@ function GlobalPreviewBridge({
 export function GlobalEditorPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
+  const shellNav = useSidebarControl()
   const { client, components } = useDyrected()
   const queryClient = useQueryClient()
   const isSideBySide = useMediaQuery("(min-width: 1024px)")
   const [isDirty, setIsDirty] = useState(false)
-  const [showPreview, setShowPreview] = useState(false)
+  // Open live preview by default whenever the global defines `admin.previewUrl`.
+  // Non-visual globals (no previewUrl) are unaffected because `previewActive` requires both.
+  const [showPreview, setShowPreview] = useState(true)
   const [mobilePreview, setMobilePreview] = useState(false)
   const [previewData, setPreviewData] = useState<Record<string, unknown> | null>(null)
   const [previewPaneWidth, setPreviewPaneWidth] = useState(() => {
@@ -188,21 +192,26 @@ export function GlobalEditorPage() {
     onSuccess: async (updated) => {
       setIsDirty(false)
       // Seed both global caches with the PATCH response (the server returns
-      // the full updated doc) so the detail page renders fresh data the
-      // moment we navigate — without waiting for the refetch round-trip.
+      // the full updated doc) so everything reflects the saved state immediately
+      // without navigating away or losing the active tab / live preview.
       if (updated && typeof updated === "object") {
         queryClient.setQueryData(["global", slug], updated)
         queryClient.setQueryData(["global", slug, "detail"], updated)
+        setPreviewData(updated as Record<string, unknown>)
       }
       await queryClient.invalidateQueries({ queryKey: ["global", slug] })
       await queryClient.invalidateQueries({ queryKey: ["global", slug, "detail"] })
       if (!submitOptionsRef.current?.silent) {
         toast.success(`${schema?.label || schema?.slug || "Global"} updated successfully`)
       }
-      // The built-in Save returns to the detail page. A custom form's submit()
-      // stays put unless it asks for `"list"` (the detail page, for a global).
-      const redirect = submitOptionsRef.current ? submitOptionsRef.current.redirect : "list"
-      if (redirect === "list") navigate(`/globals/${slug}`)
+      // Stay in place on Save (matching collection edit pages) so editors keep
+      // their active tab, scroll position, and live preview. A custom form's
+      // submit({ redirect: "list" }) can still navigate away explicitly.
+      const redirect = submitOptionsRef.current?.redirect ?? "stay"
+      if (redirect === "list") {
+        const hasDetail = (schema as { detail?: boolean } | undefined)?.detail !== false
+        navigate(hasDetail ? `/globals/${slug}` : "/")
+      }
     },
     onError: (error: any) => {
       if (submitOptionsRef.current?.silent) return
@@ -241,12 +250,22 @@ export function GlobalEditorPage() {
     }
   }, [])
 
+  const hasDetailPage = (schema as { detail?: boolean } | undefined)?.detail !== false
+
+  const goBack = React.useCallback(() => {
+    if (window.history.length > 1) {
+      navigate(-1)
+    } else {
+      navigate(hasDetailPage ? `/globals/${slug}` : "/")
+    }
+  }, [navigate, hasDetailPage, slug])
+
   const cancelDocument = React.useCallback(() => {
     if (formEngineRef.current?.isDirty() && !window.confirm("You have unsaved changes. Leave without saving?")) {
       return
     }
-    navigate(`/globals/${slug}`)
-  }, [navigate, slug])
+    navigate(hasDetailPage ? `/globals/${slug}` : "/")
+  }, [navigate, hasDetailPage, slug])
 
   const documentContext = React.useMemo<DocumentContextValue>(() => ({
     mode: "edit",
@@ -300,33 +319,63 @@ export function GlobalEditorPage() {
 
   return (
     <NestedEditorProvider>
-    <div className={previewActive && isSideBySide ? "dy-flex dy-flex-col dy-h-[calc(100vh-4rem)]" : previewActive ? "dy-space-y-4 dy-max-w-3xl dy-mx-auto" : "dy-space-y-8 dy-max-w-3xl dy-mx-auto"}>
+    <div
+      className={
+        previewActive
+          ? "dy-flex dy-flex-col dy--mt-6 dy--mb-6 dy--mx-4 lg:dy--mt-10 lg:dy--mb-10 lg:dy--mx-6 dy-h-[calc(100dvh-var(--dy-topbar-height,0px))] dy-overflow-hidden"
+          : "dy-space-y-8 dy-max-w-3xl dy-mx-auto"
+      }
+    >
       {formShell !== "none" && (
-      <div className="dy-flex dy-items-center dy-justify-between dy-gap-3 sm:dy-gap-4 dy-border-b dy-border-border/50 dy-pb-4 dy-px-1">
-        <div className="dy-flex dy-items-center dy-gap-3 sm:dy-gap-4 dy-min-w-0">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              if (window.history.length > 1) {
-                navigate(-1)
-              } else {
-                navigate(`/globals/${slug}`)
-              }
-            }}
-            className="dy-h-9 dy-w-9 dy-p-0 dy-shrink-0 dy-text-muted-foreground hover:dy-text-foreground"
-            title="Back"
-          >
-            <ArrowLeft className="dy-h-4 dy-w-4" />
-          </Button>
-          <div className="dy-p-2 dy-bg-primary/10 dy-text-primary dy-rounded-lg dy-shrink-0">
+      <div
+        className={cn(
+          "dy-flex dy-shrink-0 dy-items-center dy-justify-between dy-gap-3 sm:dy-gap-4 dy-border-b dy-border-border/50 dy-bg-background",
+          previewActive ? "dy-px-3 sm:dy-px-4 dy-py-2.5" : "dy-pb-4 dy-px-1",
+        )}
+      >
+        {previewActive && <ClaimsPageHeader />}
+        <div className="dy-flex dy-items-center dy-gap-2 sm:dy-gap-3 dy-min-w-0">
+          {previewActive && shellNav?.openMobileMenu ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="dy-h-9 dy-w-8 dy-shrink-0 dy-rounded-lg md:dy-hidden"
+              onClick={shellNav.openMobileMenu}
+              aria-label="Open menu"
+            >
+              <svg className="dy-h-4 dy-w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="4" x2="20" y1="6" y2="6" />
+                <line x1="4" x2="20" y1="12" y2="12" />
+                <line x1="4" x2="20" y1="18" y2="18" />
+              </svg>
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={goBack}
+              className="dy-h-9 dy-w-9 dy-p-0 dy-shrink-0 dy-text-muted-foreground hover:dy-text-foreground"
+              title="Back"
+              aria-label="Back"
+            >
+              <ArrowLeft className="dy-h-4 dy-w-4" />
+            </Button>
+          )}
+          <div className="dy-hidden sm:dy-flex dy-p-2 dy-bg-primary/10 dy-text-primary dy-rounded-lg dy-shrink-0">
             {React.createElement(resolveAdminIcon(schema?.admin?.icon, Globe), { className: "dy-h-5 dy-w-5" })}
           </div>
           <div className="dy-min-w-0">
-            <h1 className="dy-text-lg dy-font-serif dy-font-bold dy-tracking-tight dy-text-foreground dy-truncate">
-              Edit {schema.label || schema.slug}
-            </h1>
-            <p className="dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-widest dy-text-muted-foreground/40 dy-leading-none dy-mt-1 dy-truncate">
+            <div className="dy-flex dy-items-center dy-gap-2 dy-min-w-0">
+              <h1 className="dy-text-base sm:dy-text-lg dy-font-serif dy-font-bold dy-tracking-tight dy-text-foreground dy-truncate">
+                Edit {schema.label || schema.slug}
+              </h1>
+              {isDirty && (
+                <span className="dy-hidden sm:dy-inline-flex dy-shrink-0 dy-items-center dy-rounded-full dy-bg-amber-500/15 dy-px-2 dy-py-0.5 dy-text-[10px] dy-font-semibold dy-text-amber-700 dark:dy-text-amber-400">
+                  Unsaved
+                </span>
+              )}
+            </div>
+            <p className="dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-widest dy-text-muted-foreground/40 dy-leading-none dy-mt-0.5 dy-truncate">
               Global Configuration
             </p>
           </div>
@@ -335,14 +384,17 @@ export function GlobalEditorPage() {
         <div className="dy-flex dy-items-center dy-gap-2 dy-shrink-0">
           {resolvedPreviewUrl && (
             <Button
-              variant={showPreview ? "default" : "outline"}
+              variant="outline"
               size="sm"
               onClick={() => {
                 const next = !showPreview
                 setShowPreview(next)
                 if (!isSideBySide) setMobilePreview(next)
               }}
-              className="dy-h-8 dy-gap-1.5 dy-text-xs"
+              className={cn(
+                "dy-h-8 dy-gap-1.5 dy-text-xs",
+                showPreview && "dy-bg-muted dy-text-foreground dy-border-border",
+              )}
               aria-pressed={showPreview}
               aria-label={showPreview ? "Hide Preview" : "Preview"}
               title={showPreview ? "Hide Preview" : "Preview"}
@@ -351,41 +403,42 @@ export function GlobalEditorPage() {
               <span className="dy-hidden sm:dy-inline">{showPreview ? "Hide Preview" : "Preview"}</span>
             </Button>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              if (window.history.length > 1) {
-                navigate(-1)
-              } else {
-                navigate(`/globals/${slug}`)
-              }
-            }}
-            className="dy-h-8 dy-gap-1.5 dy-text-xs"
-          >
-            Cancel
-          </Button>
+          {hasDetailPage && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={cancelDocument}
+              className="dy-h-8 dy-gap-1.5 dy-text-xs"
+            >
+              Cancel
+            </Button>
+          )}
           {formShell === "full" && (
+          <>
+          <div className="dy-hidden sm:dy-block dy-mx-0.5 dy-h-5 dy-w-px dy-bg-border/60" aria-hidden="true" />
           <Button
-            size="icon"
-            className="dy-h-9 dy-w-9 dy-rounded-lg dy-shadow-sm"
+            size="sm"
+            className="dy-h-8 dy-gap-1.5 dy-px-3 dy-rounded-lg dy-text-xs dy-font-semibold dy-shadow-sm"
             onClick={() => document.getElementById('dyrected-form-submit')?.click()}
             disabled={saveMutation.isPending}
             title="Save Changes (⌘S)"
+            aria-label="Save Changes"
           >
             {saveMutation.isPending ? (
-              <div className="dy-h-4 dy-w-4 dy-animate-spin dy-border-2 dy-border-current dy-border-t-transparent dy-rounded-full" />
+              <div className="dy-h-3.5 dy-w-3.5 dy-animate-spin dy-border-2 dy-border-current dy-border-t-transparent dy-rounded-full" />
             ) : (
-              <Save className="dy-h-4 dy-w-4" />
+              <Save className="dy-h-3.5 dy-w-3.5" />
             )}
+            <span className="dy-hidden sm:dy-inline">{saveMutation.isPending ? "Saving…" : "Save"}</span>
           </Button>
+          </>
           )}
         </div>
       </div>
       )}
 
       {previewActive && !isSideBySide && (
-        <div className="dy-flex dy-gap-1 dy-border-b dy-border-border/50 dy-pb-2">
+        <div className="dy-flex dy-shrink-0 dy-gap-1 dy-border-b dy-border-border/50 dy-bg-background dy-px-3 dy-py-2">
           <Button variant={!mobilePreview ? "default" : "ghost"} size="sm" onClick={() => setMobilePreview(false)}>
             Edit
           </Button>
@@ -398,8 +451,10 @@ export function GlobalEditorPage() {
       <div
         ref={splitPaneRef}
         className={cn(
-          previewActive && isSideBySide
-            ? "dy-flex dy-flex-1 dy-min-h-0 dy-pt-4"
+          previewActive
+            ? isSideBySide
+              ? "dy-flex dy-flex-1 dy-min-h-0 dy-overflow-hidden"
+              : "dy-flex dy-flex-1 dy-min-h-0 dy-flex-col dy-overflow-hidden"
             : "dy-animate-in dy-space-y-8 dy-pb-32",
           isResizingPreview && "dy-cursor-col-resize",
         )}
@@ -410,7 +465,7 @@ export function GlobalEditorPage() {
               isSideBySide
                 ? "dy-flex-none dy-h-full dy-min-w-0 dy-border-r dy-border-border/50 dy-bg-muted/5 dy-overflow-hidden"
                 : mobilePreview
-                  ? "dy-h-[75vh]"
+                  ? "dy-flex-1 dy-min-h-0 dy-w-full dy-overflow-hidden"
                   : "dy-hidden"
             }
             style={isSideBySide ? { width: `${previewPaneWidth}%` } : undefined}
@@ -451,9 +506,11 @@ export function GlobalEditorPage() {
         <div
           className={
             previewActive && isSideBySide
-              ? "dy-flex-1 dy-min-w-0 dy-overflow-y-auto dy-pl-4 dy-pb-24"
-              : previewActive && mobilePreview
-                ? "dy-hidden"
+              ? "dy-flex-1 dy-min-w-0 dy-h-full dy-overflow-y-auto dy-px-4 dy-py-5 [&:has([data-form-top-bar])]:dy-pt-0 dy-pb-16 [--dy-topbar-height:0px]"
+              : previewActive && !isSideBySide
+                ? mobilePreview
+                  ? "dy-hidden"
+                  : "dy-flex-1 dy-min-h-0 dy-overflow-y-auto dy-px-4 dy-py-5 [&:has([data-form-top-bar])]:dy-pt-0 dy-pb-16 [--dy-topbar-height:0px]"
                 : ""
           }
         >
@@ -469,6 +526,7 @@ export function GlobalEditorPage() {
               isLoading={saveMutation.isPending}
               onChange={(dirty) => setIsDirty(dirty)}
               submitLabel="Save Changes"
+              hideSubmit={formShell === "full"}
             />
           </React.Suspense>
           <button id="dyrected-form-submit" type="submit" form="dyrected-edit-form" className="dy-hidden" />

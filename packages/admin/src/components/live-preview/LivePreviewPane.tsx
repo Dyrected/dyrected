@@ -137,9 +137,9 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', scope 
         </div>
       </div>
 
-      <div className="dy-flex-1 dy-flex dy-items-center dy-justify-center dy-p-0 dy-overflow-hidden dy-bg-muted/5">
+      <div className="dy-flex-1 dy-min-h-0 dy-flex dy-items-center dy-justify-center dy-p-0 dy-overflow-hidden dy-bg-muted/5">
         <div
-          className={`dy-bg-background dy-shadow-[0_20px_50px_rgba(0,0,0,0.1)] dy-transition-all dy-duration-500 dy-overflow-hidden dy-border dy-border-border/40 ${viewMode === 'mobile' ? 'dy-w-[375px] dy-h-[667px]' : 'dy-w-full dy-h-full'
+          className={`dy-bg-background dy-shadow-[0_20px_50px_rgba(0,0,0,0.1)] dy-transition-all dy-duration-500 dy-overflow-hidden dy-border dy-border-border/40 ${viewMode === 'mobile' ? 'dy-w-[375px] dy-max-w-full dy-h-[667px] dy-max-h-full' : 'dy-w-full dy-h-full'
             }`}
         >
           <iframe

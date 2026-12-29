@@ -21,8 +21,13 @@ vi.mock("../../../components/live-preview/LivePreviewPane", () => ({
 }))
 
 vi.mock("../../../components/forms/form-engine", () => ({
-  FormEngine: ({ fields }: { fields: Array<{ name: string }> }) => (
-    <div data-testid="form-engine">{fields.map((f) => f.name).join(",")}</div>
+  FormEngine: ({ fields, onSubmit }: { fields: Array<{ name: string }>; onSubmit?: (data: Record<string, unknown>) => Promise<unknown> }) => (
+    <div data-testid="form-engine">
+      {fields.map((f) => f.name).join(",")}
+      <button id="dyrected-form-submit" type="button" onClick={() => void onSubmit?.({ docsBaseUrl: "https://docs.updated.test" })}>
+        Submit
+      </button>
+    </div>
   ),
 }))
 
@@ -31,19 +36,21 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function renderEditor(globalSchema: Record<string, unknown>) {
+function renderEditor(globalSchema: Record<string, unknown>, initialEntry?: string) {
   mockClient.getSchemas.mockResolvedValue({
     admin: { siteUrl: "https://site.test" },
     collections: [],
     globals: [globalSchema],
   })
   mockClient.getGlobal.mockResolvedValue({ docsBaseUrl: "https://docs.test" })
+  mockClient.updateGlobal.mockImplementation(async (_slug: string, data: Record<string, unknown>) => data)
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[`/globals/${globalSchema.slug}/edit`]}>
+      <MemoryRouter initialEntries={[initialEntry ?? `/globals/${globalSchema.slug}/edit`]}>
         <Routes>
           <Route path="/globals/:slug/edit" element={<GlobalEditorPage />} />
+          <Route path="/globals/:slug" element={<div data-testid="detail-page">Detail</div>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -57,16 +64,14 @@ describe("GlobalEditorPage preview", () => {
     expect(screen.queryByRole("button", { name: /Preview/ })).toBeNull()
   })
 
-  it("toggles a scoped global LivePreviewPane when admin.previewUrl is set", async () => {
+  it("opens scoped global LivePreviewPane by default left of the form and toggles cleanly", async () => {
     renderEditor({
       slug: "site-navigation",
       label: "Site navigation",
+      detail: false,
       admin: { previewUrl: "/" },
       fields: [{ name: "docsBaseUrl", type: "text" }],
     })
-    const btn = await screen.findByRole("button", { name: /Preview/ })
-    expect(screen.queryByTestId("global-live-preview")).toBeNull()
-    fireEvent.click(btn)
     const pane = await screen.findByTestId("global-live-preview")
     const form = await screen.findByTestId("form-engine")
     // Match collections/edit-page.tsx: preview sits on the left, form on the right.
@@ -76,5 +81,32 @@ describe("GlobalEditorPage preview", () => {
       expect(pane.getAttribute("data-slug")).toBe("site-navigation")
       expect(pane.getAttribute("data-url")).toBe(`${window.location.origin}/`)
     })
+
+    // Toggle off and back on
+    fireEvent.click(screen.getByRole("button", { name: "Hide Preview" }))
+    expect(screen.queryByTestId("global-live-preview")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }))
+    await screen.findByTestId("global-live-preview")
+  })
+
+  it("stays in place on save without navigating away or closing preview", async () => {
+    renderEditor(
+      {
+        slug: "site-navigation",
+        label: "Site navigation",
+        detail: false,
+        admin: { previewUrl: "/" },
+        fields: [{ name: "docsBaseUrl", type: "text" }],
+      },
+      "/globals/site-navigation/edit?tab=Footer",
+    )
+    await screen.findByTestId("global-live-preview")
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }))
+    await waitFor(() => {
+      expect(mockClient.updateGlobal).toHaveBeenCalledWith("site-navigation", { docsBaseUrl: "https://docs.updated.test" })
+    })
+    // Still on the editor with preview open, never redirected to detail page
+    expect(screen.queryByTestId("detail-page")).toBeNull()
+    expect(screen.getByTestId("global-live-preview")).toBeTruthy()
   })
 })
