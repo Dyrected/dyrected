@@ -291,11 +291,21 @@ function SortableBlockItem({
           >
             <X className="dy-w-3.5 dy-h-3.5" />
           </Button>
-          {inline ? (
-            <ChevronDown className={cn("dy-w-4 dy-h-4 dy-text-muted-foreground/40 dy-transition-transform", expanded && "dy-rotate-180")} />
-          ) : (
-            <ChevronRight className="dy-w-4 dy-h-4 dy-text-muted-foreground/40" />
-          )}
+          {/* No handler of its own: the click reaches the row, and a button makes that keyboard reachable. */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="dy-h-7 dy-w-7 dy-text-muted-foreground/60"
+            aria-label={inline ? (expanded ? "Collapse block" : "Expand block") : "Edit block"}
+            aria-expanded={inline ? expanded : undefined}
+          >
+            {inline ? (
+              <ChevronDown className={cn("dy-w-4 dy-h-4 dy-transition-transform", expanded && "dy-rotate-180")} />
+            ) : (
+              <ChevronRight className="dy-w-4 dy-h-4" />
+            )}
+          </Button>
         </div>
       </div>
 
