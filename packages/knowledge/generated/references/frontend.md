@@ -24,8 +24,10 @@ Cloud variable names: `NEXT_PUBLIC_DYRECTED_URL`, `NEXT_PUBLIC_DYRECTED_PROJECT_
 | --- | --- | --- | --- |
 | Rich text | `<DyrectedRichText content={body} />` | `<DyrectedRichText>` | `DyrectedRichText` |
 | Image | `<DyrectedImage>` or `image.url` | `<DyrectedImage>` | `DyrectedImage` |
+| Media (image, video, audio, file) | `<DyrectedMedia>` | `<DyrectedMedia>` | `DyrectedMedia` |
 | Blocks | `<Blocks items={page.layout} path="layout" components={…} />` | `<DyrectedBlocks>` | `Blocks` |
 | URL | `<DyrectedLink value={page.cta} />` | `<DyrectedLink>` | `DyrectedLink` |
+| Icon | `<DyrectedIcon name={item.icon} fallback="Circle" />` | `<DyrectedIcon>` | `DyrectedIcon` |
 
 Relationships and uploads are populated one level deep by default. `Blocks` skips a `blockType` it has no component for and warns about it while developing, so check every block you defined has one.
 

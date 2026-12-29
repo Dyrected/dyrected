@@ -6867,6 +6867,27 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/model-content/fields/color#example-1",
+    "page": "/model-content/fields/color",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/color#example-2",
+    "page": "/model-content/fields/color",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/model-content/fields/color#example-3",
+    "page": "/model-content/fields/color",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/model-content/fields/date#example-1",
     "page": "/model-content/fields/date",
     "language": "ts",
@@ -8741,13 +8762,6 @@
     "language": "bash",
     "classification": "command",
     "validation": "Command example; package and CLI names are inventoried"
-  },
-  {
-    "id": "/start-here/changelog#example-1",
-    "page": "/start-here/changelog",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/start-here/hosting-options#example-1",

@@ -223,6 +223,7 @@ Self-hosting is a hosting choice for the same platform: Dyrected runs inside you
 - [Array](https://docs.dyrected.com/docs/model-content/fields/array): A repeatable list where each row shares the same set of fields.
 - [Blocks](https://docs.dyrected.com/docs/model-content/fields/blocks): Flexible content built from a controlled set of typed block variants.
 - [Boolean](https://docs.dyrected.com/docs/model-content/fields/boolean): A true/false toggle, shown to editors as a checkbox or switch.
+- [Color](https://docs.dyrected.com/docs/model-content/fields/color): A field that stores a hex color string with a swatch picker in the admin UI.
 - [Date](https://docs.dyrected.com/docs/model-content/fields/date): A field for a calendar day, shown to editors with a date picker.
 - [Datetime](https://docs.dyrected.com/docs/model-content/fields/datetime): A field for a specific instant, stored as an ISO string and shown with a date-and-time picker.
 - [Email](https://docs.dyrected.com/docs/model-content/fields/email): A text field that validates its value as an email address.

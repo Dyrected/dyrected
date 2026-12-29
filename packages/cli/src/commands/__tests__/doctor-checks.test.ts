@@ -107,6 +107,25 @@ describe("content model", () => {
     expect(model([{ name: "title", type: "text" }, { name: "website", type: "url" }, { name: "helpText", type: "text" }])).toEqual([]);
   });
 
+  it("suggests defineIconField when an icon field uses plain text", () => {
+    expect(model([{ name: "icon", type: "text" }])).toEqual(["model.icon-as-text"]);
+    expect(model([{ name: "iconName", type: "text" }])).toEqual(["model.icon-as-text"]);
+    expect(model([{ name: "icon", type: "icon" }])).toEqual([]);
+  });
+
+  it("suggests color, email, date, and url fields when plain text/textarea is used", () => {
+    expect(model([{ name: "accent", type: "textarea" }])).toEqual(["model.color-as-text"]);
+    expect(model([{ name: "color", type: "text" }])).toEqual(["model.color-as-text"]);
+    expect(model([{ name: "accent", type: "color" }])).toEqual([]);
+    expect(model([{ name: "contactEmail", type: "text" }])).toEqual(["model.email-as-text"]);
+    expect(model([{ name: "email", type: "email" }])).toEqual([]);
+    expect(model([{ name: "publishedAt", type: "text" }])).toEqual(["model.date-as-text"]);
+    expect(model([{ name: "date", type: "date" }])).toEqual([]);
+    expect(model([{ name: "url", type: "text" }])).toEqual(["model.url-as-text"]);
+    expect(model([{ name: "website", type: "text" }])).toEqual(["model.url-as-text"]);
+    expect(model([{ name: "website", type: "url" }])).toEqual([]);
+  });
+
   it("checks global admin.previewUrl and rejects unsupported token previewMode", () => {
     const warn = checkModel(base({ globals: [{ slug: "site-nav", access: { update: false }, admin: { previewUrl: "/", previewMode: "token" }, fields: [] }] }));
     expect(warn.find((f) => f.id === "model.global-preview-token")?.level).toBe("warning");

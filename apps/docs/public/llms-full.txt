@@ -19375,6 +19375,12 @@ Reload the edit page in your project admin and the preview pane should load your
 
 Start with a Jexl string `previewUrl` and the default `postMessage` mode. That gives editors a working "View" link and a live pane with the least setup, and it keeps working if you later adopt Cloud Sync. Move to a function only when your URL logic is genuinely too complex for an expression and you are staying self-hosted; move to `token` only when your frontend can't receive browser messages.
 
+## Globals (header, footer, banners)
+
+Visual globals—such as site navigation, announcement banners, and branding—can also set `admin.previewUrl` to a relative path where they appear (for example `"/"`). Globals use `postMessage` mode only (omit `previewMode`, or set it to `"postMessage"`).
+
+To avoid collisions with the page rendered underneath, pass the global's slug to `useLivePreview({ initialData, global: "site-navigation" })` and `useDyPath({ global: "site-navigation" })` as shown in [Client-side integration](https://docs.dyrected.com/docs/editor-experience/publishing/live-preview/client-side#previewing-globals-header-footer-banners). Non-visual globals (feature flags, redirect rules, SEO defaults) don't need `previewUrl`.
+
 ---
 
 ## Custom workflows
@@ -36968,6 +36974,51 @@ export type DisplayTone =
 
 ---
 
+## Color
+
+Canonical URL: https://docs.dyrected.com/docs/model-content/fields/color
+
+Use `defineColorField` whenever editors need to choose a color (for example a brand accent, category tint, or author avatar background) instead of typing into a plain text or textarea field. In the admin UI, it renders a color swatch picker with optional presets alongside a hex text input, and stores the value as a hex string such as `"#7C3DFF"`.
+
+```ts
+defineColorField({
+  name: 'accent',
+  label: 'Accent color',
+  admin: {
+    presets: ['#7C3DFF', '#B6FF2E', '#111110', '#0EA5E9'],
+  },
+})
+```
+
+Accepted formats are `#RGB`, `#RGBA`, `#RRGGBB`, and `#RRGGBBAA`. When optional, clearing the field saves an empty string.
+
+## Generated reference
+
+The contract below is generated from the public `@dyrected/core` exports by `@dyrected/knowledge`, so it stays in sync with the package. See [Fields](https://docs.dyrected.com/docs/model-content/fields/overview) for the shared field options every type accepts.
+
+
+## ColorField
+
+A color stored as a hex string (e.g. `#7C3DFF`). Editors pick a swatch or type a hex value.
+
+```ts
+export type ColorField = TypedField<"color", string, ColorFieldAdmin>;
+```
+
+
+## ColorFieldAdmin
+
+Exported type from @dyrected/core.
+
+```ts
+export type ColorFieldAdmin = {
+  /** Optional preset hex swatches shown inside the color picker popover. */
+  presets?: string[];
+};
+```
+
+---
+
 ## Date
 
 Canonical URL: https://docs.dyrected.com/docs/model-content/fields/date
@@ -37303,11 +37354,15 @@ export type LinkFormat =
 
 Canonical URL: https://docs.dyrected.com/docs/model-content/fields/icon
 
-The icon field stores the name of a [Lucide](https://lucide.dev) icon as a string, so editors can pick an icon for a menu item, a feature card, or a category. Because the value is just the icon's name, render it on your frontend with the [`DyrectedIcon` component](https://docs.dyrected.com/docs/deliver-content/displaying-content/overview), which resolves the name to a Lucide icon and takes a `fallback` for names that disappear when you upgrade the icon library.
+Use `defineIconField` whenever editors need to pick an icon for a menu item, feature card, or category—do not fall back to `defineTextField`. In the admin UI, `defineIconField` opens a searchable [Lucide](https://lucide.dev) icon picker with categories and stores the selected icon's PascalCase name as a string (for example `"Rocket"` or `"BookOpen"`).
 
 ```ts
-defineIconField({ name: 'icon', label: 'Icon' })
+defineIconField({ name: 'icon', label: 'Icon', required: true })
 ```
+
+Because the stored value is a string, render it on your frontend with the [`DyrectedIcon` component](https://docs.dyrected.com/docs/deliver-content/displaying-content/overview), which resolves the name to a Lucide icon and accepts a `fallback` in case a stored name changes after an icon-library upgrade.
+
+If you are switching an existing `defineTextField` that already stores PascalCase Lucide names (such as `"Rocket"` or `"BookOpen"`), existing values keep working without a data migration.
 
 ## Generated reference
 
@@ -37990,7 +38045,7 @@ Some field types add a few more admin-only options of their own. For example, ne
 
 Each field type has its own page with a focused example and its generated contract:
 
-- Text-like content: [Text](https://docs.dyrected.com/docs/model-content/fields/text), [Textarea](https://docs.dyrected.com/docs/model-content/fields/textarea), [Email](https://docs.dyrected.com/docs/model-content/fields/email), [URL](https://docs.dyrected.com/docs/model-content/fields/url), [Icon](https://docs.dyrected.com/docs/model-content/fields/icon), [Rich Text](https://docs.dyrected.com/docs/model-content/fields/rich-text)
+- Text-like content: [Text](https://docs.dyrected.com/docs/model-content/fields/text), [Textarea](https://docs.dyrected.com/docs/model-content/fields/textarea), [Email](https://docs.dyrected.com/docs/model-content/fields/email), [URL](https://docs.dyrected.com/docs/model-content/fields/url), [Icon](https://docs.dyrected.com/docs/model-content/fields/icon), [Color](https://docs.dyrected.com/docs/model-content/fields/color), [Rich Text](https://docs.dyrected.com/docs/model-content/fields/rich-text)
 - Choices and toggles: [Select](https://docs.dyrected.com/docs/model-content/fields/select), [Multi Select](https://docs.dyrected.com/docs/model-content/fields/multi-select), [Radio](https://docs.dyrected.com/docs/model-content/fields/radio), [Boolean](https://docs.dyrected.com/docs/model-content/fields/boolean)
 - Numbers and dates: [Number](https://docs.dyrected.com/docs/model-content/fields/number), [Money](https://docs.dyrected.com/docs/model-content/fields/money), [Date](https://docs.dyrected.com/docs/model-content/fields/date), [Datetime](https://docs.dyrected.com/docs/model-content/fields/datetime), [Time](https://docs.dyrected.com/docs/model-content/fields/time)
 - Structure and nesting: [Object](https://docs.dyrected.com/docs/model-content/fields/object), [Array](https://docs.dyrected.com/docs/model-content/fields/array), [Blocks](https://docs.dyrected.com/docs/model-content/fields/blocks), [Row](https://docs.dyrected.com/docs/model-content/fields/row)
@@ -38189,6 +38244,7 @@ export type Field =
   | EmailField
   | UrlField
   | IconField
+  | ColorField
   | DateField
   | DateTimeField
   | TimeField
@@ -38338,6 +38394,7 @@ export type FieldType =
   | "email"
   | "url"
   | "icon"
+  | "color"
   | "join"
   | "row";
 ```
@@ -44365,6 +44422,37 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.40.1
+
+- Improve global live preview editing UX in `GlobalEditorPage` and `LivePreviewPane`:
+
+  - Stay on the edit screen after saving a global (matching collection edit pages) instead of redirecting to `/globals/:slug`, preventing full remounts and preserving the active tab, scroll position, and live preview iframe—especially on `detail: false` globals.
+  - Open the live preview pane by default when a global defines `admin.previewUrl` (desktop split view; mobile starts on the `Edit` tab with the `Preview` switcher ready).
+  - Lock the split-pane editor to the viewport height by negating the admin shell's outer padding so only the form column scrolls and no dead whitespace appears below either pane, and remove top padding when a sticky form tab bar is present.
+  - De-emphasize the `Hide Preview` / `Preview` toggle as a secondary `outline` control with a subtle divider before the primary `Save` button, add an `Unsaved` status pill when dirty, hide the duplicate bottom form submit button, and constrain the phone-width preview box to the available frame size.
+  - @dyrected/core@2.40.1
+  - @dyrected/sdk@2.40.1 (`@dyrected/admin`)
+
+- @dyrected/core@2.40.1
+
+- @dyrected/sdk@2.40.1 (`dyrected`, `@dyrected/next`)
+
+- @dyrected/react@2.40.1 (`@dyrected/next`)
+
+---
+
+## v2.40.0
+
+- Add `admin.previewUrl` and scoped live preview / click-to-edit support for visual globals (headers, footers, navigation, banners, branding) with full backwards compatibility for existing sites:
+
+  - Extend `GlobalConfig.admin` with `previewUrl` and `previewMode?: "postMessage"`.
+  - Add optional `global` / `collection` scoping to `useLivePreview`, `useDyPath`, and `DyPathProvider` (React and Vue/Nuxt) so page previews and global previews coexist on the same route without overwriting state or cross-firing click-to-edit events.
+  - Mount `LivePreviewPane` and click-to-edit field focus (`NestedEditorProvider`) in `GlobalEditorPage` when `global.admin.previewUrl` is configured.
+  - Add CLI `doctor` checks warning when a global sets `previewMode: "token"` or advising against absolute `previewUrl` strings.
+  - Update live-preview docs and skill references. Existing sites require no changes.
+
+---
+
 ## v2.39.0
 
 - Fixes filtering, board pagination, block validation, and two failing admin tests:
@@ -45108,74 +45196,6 @@ Release notes and version history across all Dyrected packages.
 - @dyrected/sdk@2.24.3 (`dyrected`, `@dyrected/next`)
 
 - @dyrected/react@2.24.3 (`@dyrected/next`)
-
----
-
-## v2.24.2
-
-- The Custom Admin Pages guide now says clearly what a page's `access` rule does and does not protect.
-
-  `access` decides who sees a page in the sidebar and who can open it by address. It is not a security boundary, because the page's code ships with the admin. If a page calls an endpoint in your own app, that endpoint has to check who is asking. The guide has a new "Protecting your own endpoints" section with a Next.js route handler that verifies the session with `me()` and checks the user's role. (`@dyrected/admin`)
-
-- The "Role Default" button in the navigation editor now shows for every user the server will accept, not only users whose role is exactly `admin`.
-
-  **What was wrong**
-
-  The server lets `admin`, `super_admin`, `superadmin`, `owner` and the collection's configured admin role publish a navigation layout for a role. The editor only checked for `admin`, so a `super_admin` could never see the button, even though saving would have worked.
-
-  **What changed**
-
-  The editor now uses the same `isUserAdmin` check as the server, so the button and the permission always agree.
-
-  - @dyrected/core@2.24.2
-  - @dyrected/sdk@2.24.2 (`@dyrected/admin`)
-
-- @dyrected/core@2.24.2
-
-- @dyrected/sdk@2.24.2 (`dyrected`, `@dyrected/next`)
-
-- @dyrected/react@2.24.2 (`@dyrected/next`)
-
----
-
-## v2.24.1
-
-- The admin no longer shows navigation entries a user can't open. Collections, globals, custom pages, workspaces, views and actions are now hidden when your access rules deny them, and opening one by URL shows a "no access" page instead of the screen.
-
-  **What was wrong**
-
-  Navigation was only filtered by role arrays like `access: ['admin']`. Rules written as functions, Jexl strings or named policies were ignored, so the sidebar listed collections and globals the user couldn't read. View and action access rules were sent to the admin but never used to hide anything, and a global's `access.read` never reached the navigation at all.
-
-  **What changed**
-
-  - `/api/admin/navigation` evaluates every kind of rule with the same resolver the API uses. A rule that throws hides the item. A rule that returns a row-level filter (`{ owner: { equals: user.sub } }`) keeps it visible, because the user can read some rows.
-  - `/api/schemas` leaves out views the user can't read, and `/api/admin/navigation/badges` no longer counts items they can't see, including when they've customized their navigation.
-  - Workspaces whose views are all hidden disappear, and so do groups left empty.
-  - The admin sidebar and routes hide collections, globals and views you can't read, and hide actions you can't run. This uses `access.update`, the rule the server already checks when an action runs.
-
-  This only affects what people see. Your access rules were already enforced by the API, so no data was exposed before and none is newly protected now.
-
-  **Docs fix**
-
-  The `AccessFunction` example used `user.roles contains 'editor'`, but Jexl has no `contains` operator, so that rule always denied. Use `'editor' in user.roles`. (`@dyrected/admin`, `@dyrected/core`)
-
-- Production Nuxt builds no longer return a 500 on `/admin` with `ERR_MODULE_NOT_FOUND` for `react-router/dist/development/dom-export.mjs`.
-
-  **What was wrong**
-
-  `@dyrected/admin` lists `react-router-dom` as a peer dependency, so a server install decides which copy of it you get. On a server with no lockfile (for example when you deploy only one app out of a monorepo), Nitro could leave `react-router` as an external import and then not copy its files into `.output/server/node_modules`. The server started, then failed on the first request to any Admin route. Local builds with a lockfile bundled the router and never showed the problem.
-
-  **What changed**
-
-  `@dyrected/nuxt` now tells Nitro to bundle `react-router` and `react-router-dom` into the server build, so the result no longer depends on how your server lays out `node_modules`. You can remove this workaround from `nuxt.config.ts` if you added it:
-
-  ```ts
-  nitro: {
-    externals: { inline: [/^react-router(-dom)?($|\/)/] },
-  }
-  ```
-
-  Rules you already have in `nitro.externals.inline` are kept. (`@dyrected/nuxt`)
 
 ---
 

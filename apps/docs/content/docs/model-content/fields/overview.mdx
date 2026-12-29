@@ -46,7 +46,7 @@ Some field types add a few more admin-only options of their own. For example, ne
 
 Each field type has its own page with a focused example and its generated contract:
 
-- Text-like content: [Text](/docs/model-content/fields/text), [Textarea](/docs/model-content/fields/textarea), [Email](/docs/model-content/fields/email), [URL](/docs/model-content/fields/url), [Icon](/docs/model-content/fields/icon), [Rich Text](/docs/model-content/fields/rich-text)
+- Text-like content: [Text](/docs/model-content/fields/text), [Textarea](/docs/model-content/fields/textarea), [Email](/docs/model-content/fields/email), [URL](/docs/model-content/fields/url), [Icon](/docs/model-content/fields/icon), [Color](/docs/model-content/fields/color), [Rich Text](/docs/model-content/fields/rich-text)
 - Choices and toggles: [Select](/docs/model-content/fields/select), [Multi Select](/docs/model-content/fields/multi-select), [Radio](/docs/model-content/fields/radio), [Boolean](/docs/model-content/fields/boolean)
 - Numbers and dates: [Number](/docs/model-content/fields/number), [Money](/docs/model-content/fields/money), [Date](/docs/model-content/fields/date), [Datetime](/docs/model-content/fields/datetime), [Time](/docs/model-content/fields/time)
 - Structure and nesting: [Object](/docs/model-content/fields/object), [Array](/docs/model-content/fields/array), [Blocks](/docs/model-content/fields/blocks), [Row](/docs/model-content/fields/row)
@@ -245,6 +245,7 @@ export type Field =
   | EmailField
   | UrlField
   | IconField
+  | ColorField
   | DateField
   | DateTimeField
   | TimeField
@@ -394,6 +395,7 @@ export type FieldType =
   | "email"
   | "url"
   | "icon"
+  | "color"
   | "join"
   | "row";
 ```

@@ -26,6 +26,7 @@ export type FieldType =
   | "email"
   | "url"
   | "icon"
+  | "color"
   | "join"
   | "row";
 
@@ -667,6 +668,10 @@ export type UrlFieldAdmin = CharacterLimitFieldAdmin & {
   format?: LinkFormat;
 };
 export type IconFieldAdmin = CharacterLimitFieldAdmin;
+export type ColorFieldAdmin = {
+  /** Optional preset hex swatches shown inside the color picker popover. */
+  presets?: string[];
+};
 export type JsonFieldAdmin = {
   /** How the value is displayed in read-only Admin surfaces. Does not affect storage or editing. */
   format?: JsonFormat;
@@ -795,6 +800,8 @@ export type UrlField = TypedField<"url", string | UrlLinkValue, UrlFieldAdmin> &
   CharacterLimitFieldConfig;
 export type IconField = TypedField<"icon", string, IconFieldAdmin> &
   CharacterLimitFieldConfig;
+/** A color stored as a hex string (e.g. `#7C3DFF`). Editors pick a swatch or type a hex value. */
+export type ColorField = TypedField<"color", string, ColorFieldAdmin>;
 /** A calendar day. The admin saves it at noon UTC, `2026-12-26T12:00:00.000Z`, so sites can format it as it is. */
 export type DateField = TypedField<"date", string, DateFieldAdmin>;
 /** A specific instant, stored and returned as an ISO date-time string. */
@@ -952,6 +959,7 @@ export type Field =
   | EmailField
   | UrlField
   | IconField
+  | ColorField
   | DateField
   | DateTimeField
   | TimeField

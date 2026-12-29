@@ -635,6 +635,7 @@ const fieldNames = new Set([
   "EmailField",
   "UrlField",
   "IconField",
+  "ColorField",
   "DateField",
   "DateTimeField",
   "TimeField",
@@ -661,6 +662,7 @@ const fieldNames = new Set([
   "UrlFieldAdmin",
   "UrlLinkValue",
   "IconFieldAdmin",
+  "ColorFieldAdmin",
   "SelectFieldAdmin",
   "RadioFieldAdmin",
   "BooleanFieldAdmin",
@@ -976,6 +978,7 @@ const fieldPageContracts = {
   ],
   "url.mdx": ["UrlField", "UrlFieldAdmin", "UrlLinkValue", "LinkFormat"],
   "icon.mdx": ["IconField", "IconFieldAdmin"],
+  "color.mdx": ["ColorField", "ColorFieldAdmin"],
   "radio.mdx": ["RadioField", "RadioFieldAdmin", "OptionFormat", "DisplayTone"],
   "boolean.mdx": [
     "BooleanField",

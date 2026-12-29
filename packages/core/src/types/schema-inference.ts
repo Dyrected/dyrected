@@ -8,6 +8,7 @@ type FieldValueType<F extends Field> = F["type"] extends
   | "email"
   | "url"
   | "icon"
+  | "color"
   | "date"
   | "datetime"
   | "time"

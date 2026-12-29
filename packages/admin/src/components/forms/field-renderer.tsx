@@ -1,4 +1,5 @@
 import type {
+  ColorField,
   EmailField,
   DateField,
   DateTimeField,
@@ -27,6 +28,7 @@ import { DatePicker, DateRangePicker } from "./fields/date-picker"
 import { TimePicker } from "./fields/time-picker"
 import { RelationshipPicker } from "./fields/relationship-picker"
 import { IconPicker } from "./fields/icon-picker"
+import { ColorPicker } from "./fields/color-picker"
 import { UrlField as UrlFieldComponent } from "./fields/url-field"
 import { Suspense } from "react"
 import { isDevelopment } from "../../lib/env"
@@ -247,6 +249,8 @@ export function FieldRenderer({ schema, field, id, collection, context, data }: 
       return <TimePicker id={fieldWithId.id} value={fieldWithId.value} onChange={fieldWithId.onChange} disabled={disabled} />
     case "icon":
       return <IconPicker schema={schema as AdminIconFieldSchema} field={fieldWithId} disabled={disabled} />
+    case "color":
+      return <ColorPicker schema={schema as ColorField} field={fieldWithId} disabled={disabled} />
     case "url":
       return <UrlFieldComponent schema={schema as AdminUrlFieldSchema} field={fieldWithId} disabled={disabled} context={context} />
     case "relationship": {

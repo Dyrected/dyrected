@@ -140,6 +140,17 @@ function validateLeafValue(
     return;
   }
 
+  if (type === "color") {
+    if (value === null || value === undefined || value === "") {
+      if (required) issues.push({ field: path, message: `${label} is required` });
+      return;
+    }
+    if (typeof value !== "string" || !/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value.trim())) {
+      issues.push({ field: path, message: `${label} must be a valid hex color (for example #7C3DFF)` });
+    }
+    return;
+  }
+
   if (type === "number" || type === "money") {
     if (value === null || value === undefined || value === "") {
       if (required) issues.push({ field: path, message: `${label} is required` });

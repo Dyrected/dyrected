@@ -1367,6 +1367,7 @@ function fieldToSchema(field: Field): any {
       };
       break;
     case "icon":
+    case "color":
       schema = { type: "string" };
       break;
     case "number":

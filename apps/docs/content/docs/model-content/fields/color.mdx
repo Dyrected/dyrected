@@ -1,0 +1,44 @@
+---
+title: Color
+description: A field that stores a hex color string with a swatch picker in the admin UI.
+---
+
+Use `defineColorField` whenever editors need to choose a color (for example a brand accent, category tint, or author avatar background) instead of typing into a plain text or textarea field. In the admin UI, it renders a color swatch picker with optional presets alongside a hex text input, and stores the value as a hex string such as `"#7C3DFF"`.
+
+```ts
+defineColorField({
+  name: 'accent',
+  label: 'Accent color',
+  admin: {
+    presets: ['#7C3DFF', '#B6FF2E', '#111110', '#0EA5E9'],
+  },
+})
+```
+
+Accepted formats are `#RGB`, `#RGBA`, `#RRGGBB`, and `#RRGGBBAA`. When optional, clearing the field saves an empty string.
+
+## Generated reference
+
+The contract below is generated from the public `@dyrected/core` exports by `@dyrected/knowledge`, so it stays in sync with the package. See [Fields](/docs/model-content/fields/overview) for the shared field options every type accepts.
+
+{/* GENERATED:REFERENCE-FIELD-COLOR:START */}
+## ColorField
+
+A color stored as a hex string (e.g. `#7C3DFF`). Editors pick a swatch or type a hex value.
+
+```ts
+export type ColorField = TypedField<"color", string, ColorFieldAdmin>;
+```
+
+
+## ColorFieldAdmin
+
+Exported type from @dyrected/core.
+
+```ts
+export type ColorFieldAdmin = {
+  /** Optional preset hex swatches shown inside the color picker popover. */
+  presets?: string[];
+};
+```
+{/* GENERATED:REFERENCE-FIELD-COLOR:END */}

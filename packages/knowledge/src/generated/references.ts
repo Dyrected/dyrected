@@ -747,6 +747,26 @@ export const references: readonly ReferenceEntry[] = [
     ]
   },
   {
+    "id": "@dyrected/core:ColorField",
+    "name": "ColorField",
+    "kind": "type",
+    "category": "fields",
+    "sourcePackage": "@dyrected/core",
+    "description": "A color stored as a hex string (e.g. `#7C3DFF`). Editors pick a swatch or type a hex value.",
+    "signature": "export type ColorField = TypedField<\"color\", string, ColorFieldAdmin>;",
+    "members": []
+  },
+  {
+    "id": "@dyrected/core:ColorFieldAdmin",
+    "name": "ColorFieldAdmin",
+    "kind": "type",
+    "category": "fields",
+    "sourcePackage": "@dyrected/core",
+    "description": "",
+    "signature": "export type ColorFieldAdmin = {\n  /** Optional preset hex swatches shown inside the color picker popover. */\n  presets?: string[];\n};",
+    "members": []
+  },
+  {
     "id": "@dyrected/core:ComputedHandler",
     "name": "ComputedHandler",
     "kind": "type",
@@ -2330,7 +2350,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "fields",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export type Field =\n  | TextField\n  | TextareaField\n  | EmailField\n  | UrlField\n  | IconField\n  | DateField\n  | DateTimeField\n  | TimeField\n  | SelectField\n  | RadioField\n  | NumberField\n  | MoneyField\n  | BooleanField\n  | MultiSelectField\n  | RelationshipField\n  | ImageField\n  | RichTextField\n  | JsonField\n  | ObjectField\n  | ArrayField\n  | BlocksField\n  | JoinField\n  | RowField;",
+    "signature": "export type Field =\n  | TextField\n  | TextareaField\n  | EmailField\n  | UrlField\n  | IconField\n  | ColorField\n  | DateField\n  | DateTimeField\n  | TimeField\n  | SelectField\n  | RadioField\n  | NumberField\n  | MoneyField\n  | BooleanField\n  | MultiSelectField\n  | RelationshipField\n  | ImageField\n  | RichTextField\n  | JsonField\n  | ObjectField\n  | ArrayField\n  | BlocksField\n  | JoinField\n  | RowField;",
     "members": []
   },
   {
@@ -2695,7 +2715,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "fields",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export type FieldType =\n  | \"text\"\n  | \"textarea\"\n  | \"richText\"\n  | \"number\"\n  | \"money\"\n  | \"boolean\"\n  | \"date\"\n  | \"datetime\"\n  | \"time\"\n  | \"select\"\n  | \"multiSelect\"\n  | \"radio\"\n  | \"relationship\"\n  | \"array\"\n  | \"object\"\n  | \"json\"\n  | \"blocks\"\n  | \"image\"\n  | \"email\"\n  | \"url\"\n  | \"icon\"\n  | \"join\"\n  | \"row\";",
+    "signature": "export type FieldType =\n  | \"text\"\n  | \"textarea\"\n  | \"richText\"\n  | \"number\"\n  | \"money\"\n  | \"boolean\"\n  | \"date\"\n  | \"datetime\"\n  | \"time\"\n  | \"select\"\n  | \"multiSelect\"\n  | \"radio\"\n  | \"relationship\"\n  | \"array\"\n  | \"object\"\n  | \"json\"\n  | \"blocks\"\n  | \"image\"\n  | \"email\"\n  | \"url\"\n  | \"icon\"\n  | \"color\"\n  | \"join\"\n  | \"row\";",
     "members": []
   },
   {

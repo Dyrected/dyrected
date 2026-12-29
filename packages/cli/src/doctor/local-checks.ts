@@ -148,6 +148,11 @@ export function navigationSlugs(config: DyrectedConfig): string[] {
 }
 
 const IMAGE_NAME = /(image|photo|picture|avatar|logo|thumbnail|cover)(url|src)?$/i;
+const ICON_NAME = /^(.*_)?icon(name)?$/i;
+const COLOR_NAME = /^(.*[_-])?(accent|colou?r)(colou?r)?$/i;
+const EMAIL_NAME = /^(.*[_-])?(contact|support|replyto|notify|sender|from|to)?email(address)?$/i;
+const DATE_NAME = /^(.*[_-])?(published|updated|created|event|start|end|due)?(at|date)$/i;
+const URL_NAME = /^(website|homepage|url|.*[_-]url|githuburl|twitterurl|docsurl|docsbaseurl|docssiteurl|linkedinurl|youtubeurl)$/i;
 const PAGE_SLUG = /^(home|homepage|about|aboutus|contact|contactus|pricing|services)(page)?$|page$/i;
 const LINK_WORDS = /(url|link|href)$/i;
 const LABEL_NAME = /^(.*?)(label|text)$/i;
@@ -170,15 +175,59 @@ function checkFields(entity: Entity): DoctorFinding[] {
     const links = group.fields.filter((field) => field.type === "url" || (field.type === "text" && LINK_WORDS.test(field.name ?? "")));
     for (const field of group.fields) {
       const name = field.name ?? "";
-      if (field.type !== "text" && field.type !== "url") continue;
+      if (field.type !== "text" && field.type !== "textarea" && field.type !== "url") continue;
 
-      if (IMAGE_NAME.test(name)) {
+      if (IMAGE_NAME.test(name) && field.type !== "textarea") {
         advise(
           "model.image-as-url",
           `${group.path}.${name} stores a picture as text, so the editor cannot upload one.`,
           "Use defineImageField with relationTo set to an upload collection.",
         );
         continue;
+      }
+      if ((field.type === "text" || field.type === "textarea") && COLOR_NAME.test(name)) {
+        advise(
+          "model.color-as-text",
+          `${group.path}.${name} stores a color as plain text, so editors have no color picker.`,
+          "Use defineColorField instead of defineTextField/defineTextareaField. Existing hex values keep working.",
+        );
+        continue;
+      }
+      if (field.type === "textarea") continue;
+      if (field.type === "text" && ICON_NAME.test(name)) {
+        advise(
+          "model.icon-as-text",
+          `${group.path}.${name} stores an icon name as plain text, so editors have no icon picker.`,
+          "Use defineIconField instead of defineTextField. Existing PascalCase Lucide names keep working.",
+        );
+        continue;
+      }
+      if (field.type === "text" && EMAIL_NAME.test(name)) {
+        advise(
+          "model.email-as-text",
+          `${group.path}.${name} stores an email address as plain text, skipping email validation.`,
+          "Use defineEmailField instead of defineTextField.",
+        );
+        continue;
+      }
+      if (field.type === "text" && DATE_NAME.test(name) && name.toLowerCase() !== "at") {
+        advise(
+          "model.date-as-text",
+          `${group.path}.${name} stores a date as plain text, so editors have no date picker and sorting may be wrong.`,
+          "Use defineDateField (or defineDateTimeField for timestamps) instead of defineTextField.",
+        );
+        continue;
+      }
+      if (field.type === "text" && URL_NAME.test(name) && !LINK_WORDS.test(name.replace(/url$/i, ""))) {
+        // Keep `separate-link-label` logic working cleanly below when a sibling label exists.
+        if (URL_NAME.test(name) && name.toLowerCase() !== "previewurl") {
+          advise(
+            "model.url-as-text",
+            `${group.path}.${name} stores a link as plain text, losing URL validation and the link picker.`,
+            "Use defineUrlField instead of defineTextField (handle both string and { url, label } when rendering).",
+          );
+          continue;
+        }
       }
       const label = field.type === "text" ? LABEL_NAME.exec(name) : null;
       if (!label) continue;

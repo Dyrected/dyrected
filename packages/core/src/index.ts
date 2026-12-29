@@ -626,6 +626,8 @@ export const defineEmailField = createFieldDefiner("email");
 export const defineUrlField = createFieldDefiner("url");
 /** Define an `icon` field. */
 export const defineIconField = createFieldDefiner("icon");
+/** Define a `color` field (hex swatch + picker, stored as a hex string). */
+export const defineColorField = createFieldDefiner("color");
 /** Define a layout-only `row` field. */
 export const defineRowField = createFieldDefiner("row");
 

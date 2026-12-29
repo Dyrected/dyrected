@@ -63,6 +63,7 @@ function cellVariantFor(field: any, schemas?: any): Pick<CellVariantMeta, "varia
     case "url":
     case "link":
     case "icon":
+    case "color":
       return { variant: "text" }
     case "number":
       return { variant: "number" }

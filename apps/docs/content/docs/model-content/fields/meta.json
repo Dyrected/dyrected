@@ -29,6 +29,7 @@
     "image",
     "url",
     "icon",
+    "color",
     "relationship",
     "join"
   ]

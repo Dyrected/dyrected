@@ -336,6 +336,7 @@ export function mapFieldType(field: any): string {
     case "time":
     case "email":
     case "icon":
+    case "color":
       return "string";
     case "richText":
       // Stored and returned as an HTML string.

@@ -940,6 +940,18 @@
       "sourcePackage": "@dyrected/core"
     },
     {
+      "id": "@dyrected/core:ColorField",
+      "name": "ColorField",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
+      "id": "@dyrected/core:ColorFieldAdmin",
+      "name": "ColorFieldAdmin",
+      "category": "fields",
+      "sourcePackage": "@dyrected/core"
+    },
+    {
       "id": "@dyrected/core:ComputedHandler",
       "name": "ComputedHandler",
       "category": "detail",
@@ -2604,6 +2616,7 @@
     "email",
     "url",
     "icon",
+    "color",
     "join",
     "row"
   ]

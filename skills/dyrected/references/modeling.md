@@ -18,9 +18,21 @@ Don't make a routed page a global, even if there is only one today. The first re
 | Write body copy on a page, even if it's plain today | `defineRichTextField` (stores an HTML string) | textarea, which can't take a link or a list later |
 | Write a short plain blurb: card text, search description | `defineTextareaField` | rich text where the design can't show formatting |
 | Write a single line: heading, name, button wording | `defineTextField` | textarea |
+| Enter an email address | `defineEmailField` | `defineTextField`, which skips email validation and keyboard hints |
 | Change a picture | `defineImageField` with `relationTo` an upload collection | a URL string |
+| Pick an icon (menu items, feature cards, categories) | `defineIconField` (searchable Lucide picker, stores PascalCase names like `"Rocket"`) | `defineTextField`, which gives no picker |
+| Pick a color (accent, swatch, badge background) | `defineColorField` (swatch picker + hex input, stores `#RRGGBB`) | `defineTextField` or `defineTextareaField` |
 | Change a button or link | `defineUrlField` | a second "label" field |
-| Pick one of a few layouts | `defineSelectField` or radio | free text |
+| Store a price or amount with currency | `defineMoneyField` (stores minor units like cents/kobo) | formatted text or a bare float `number` |
+| Enter a numeric count, rating, or limit | `defineNumberField` | `defineTextField` |
+| Toggle a flag on or off | `defineBooleanField` | `"yes"`/`"no"` select or text |
+| Pick a date, timestamp, or time of day | `defineDateField`, `defineDateTimeField`, or `defineTimeField` | `defineTextField` (loses picker and chronological sorting) |
+| Pick one of a few layouts or statuses | `defineSelectField` or `defineRadioField` | free text |
+| Pick several tags or categories | `defineMultiSelectField` | comma-separated text |
+| Link to another collection's entries | `defineRelationshipField` | storing a manual slug/ID string |
+| Show entries pointing back at this document | `defineJoinField` | duplicating an array of IDs |
+| Arrange fields side by side in the form | `defineRowField` | nesting an unnecessary `object` |
+| Store structured or opaque config data | `defineJsonField` | stringified JSON in a textarea |
 | Build or reorder a page | `defineBlocksField` | one field per section |
 | Change something site-wide | a global | the same field on each page |
 | Colour words in a heading | a marker such as `Baked [this morning]` | a second field repeating the words |
@@ -76,7 +88,7 @@ Give every field a `label`. Use the matching `define<Type>Field` helper. Set `ad
 The field types in this version:
 
 <!-- GENERATED:FIELD_TYPES:START -->
-`text`, `textarea`, `richText`, `number`, `money`, `boolean`, `date`, `datetime`, `time`, `select`, `multiSelect`, `radio`, `relationship`, `array`, `object`, `json`, `blocks`, `image`, `email`, `url`, `icon`, `join`, `row`
+`text`, `textarea`, `richText`, `number`, `money`, `boolean`, `date`, `datetime`, `time`, `select`, `multiSelect`, `radio`, `relationship`, `array`, `object`, `json`, `blocks`, `image`, `email`, `url`, `icon`, `color`, `join`, `row`
 <!-- GENERATED:FIELD_TYPES:END -->
 
 ## Seeding
