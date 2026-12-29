@@ -73,6 +73,25 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.40.1
+
+- Improve global live preview editing UX in `GlobalEditorPage` and `LivePreviewPane`:
+
+  - Stay on the edit screen after saving a global (matching collection edit pages) instead of redirecting to `/globals/:slug`, preventing full remounts and preserving the active tab, scroll position, and live preview iframe—especially on `detail: false` globals.
+  - Open the live preview pane by default when a global defines `admin.previewUrl` (desktop split view; mobile starts on the `Edit` tab with the `Preview` switcher ready).
+  - Lock the split-pane editor to the viewport height by negating the admin shell's outer padding so only the form column scrolls and no dead whitespace appears below either pane, and remove top padding when a sticky form tab bar is present.
+  - De-emphasize the `Hide Preview` / `Preview` toggle as a secondary `outline` control with a subtle divider before the primary `Save` button, add an `Unsaved` status pill when dirty, hide the duplicate bottom form submit button, and constrain the phone-width preview box to the available frame size.
+  - @dyrected/core@2.40.1
+  - @dyrected/sdk@2.40.1 (`@dyrected/admin`)
+
+- @dyrected/core@2.40.1
+
+- @dyrected/sdk@2.40.1 (`dyrected`, `@dyrected/next`)
+
+- @dyrected/react@2.40.1 (`@dyrected/next`)
+
+---
+
 ## v2.40.0
 
 - Add `admin.previewUrl` and scoped live preview / click-to-edit support for visual globals (headers, footers, navigation, banners, branding) with full backwards compatibility for existing sites:
@@ -828,33 +847,6 @@ Release notes and version history across all Dyrected packages.
 - @dyrected/sdk@2.24.3 (`dyrected`, `@dyrected/next`)
 
 - @dyrected/react@2.24.3 (`@dyrected/next`)
-
----
-
-## v2.24.2
-
-- The Custom Admin Pages guide now says clearly what a page's `access` rule does and does not protect.
-
-  `access` decides who sees a page in the sidebar and who can open it by address. It is not a security boundary, because the page's code ships with the admin. If a page calls an endpoint in your own app, that endpoint has to check who is asking. The guide has a new "Protecting your own endpoints" section with a Next.js route handler that verifies the session with `me()` and checks the user's role. (`@dyrected/admin`)
-
-- The "Role Default" button in the navigation editor now shows for every user the server will accept, not only users whose role is exactly `admin`.
-
-  **What was wrong**
-
-  The server lets `admin`, `super_admin`, `superadmin`, `owner` and the collection's configured admin role publish a navigation layout for a role. The editor only checked for `admin`, so a `super_admin` could never see the button, even though saving would have worked.
-
-  **What changed**
-
-  The editor now uses the same `isUserAdmin` check as the server, so the button and the permission always agree.
-
-  - @dyrected/core@2.24.2
-  - @dyrected/sdk@2.24.2 (`@dyrected/admin`)
-
-- @dyrected/core@2.24.2
-
-- @dyrected/sdk@2.24.2 (`dyrected`, `@dyrected/next`)
-
-- @dyrected/react@2.24.2 (`@dyrected/next`)
 
 ---
 
