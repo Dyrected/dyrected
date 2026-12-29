@@ -12,11 +12,11 @@ vi.mock("../../../../providers/dyrected-context", () => ({
 
 const row = (name: string, label: string, destructive = false) => ({ name, label, type: "row" as const, destructive })
 
-function Harness({ onRunAction, onRowClick }: { onRunAction: () => void; onRowClick: () => void }) {
+function Harness({ onRunAction, onRowClick, hidden = [] }: { onRunAction: () => void; onRowClick: () => void; hidden?: string[] }) {
   const table = useReactTable({
     data: [{ id: "1", name: "Ada" }],
     columns: buildViewColumns({
-      schema: { fields: [{ name: "name", type: "text" }] },
+      schema: { fields: [{ name: "name", type: "text" }, { name: "item", type: "text" }] },
       client: null,
       schemas: null,
       primaryLink: {
@@ -26,6 +26,7 @@ function Harness({ onRunAction, onRowClick }: { onRunAction: () => void; onRowCl
         onRunAction,
       },
     }),
+    state: { columnVisibility: Object.fromEntries(hidden.map((id) => [id, false])) },
     getCoreRowModel: getCoreRowModel(),
   })
   return <DataTable table={table} onRowClick={onRowClick} />
@@ -52,5 +53,10 @@ describe("row actions under the title", () => {
 
     expect(onRunAction).toHaveBeenCalledTimes(2)
     expect(onRowClick).not.toHaveBeenCalled()
+  })
+
+  it("moves the links to the first column shown when the title is hidden", () => {
+    render(<MemoryRouter><Harness onRunAction={vi.fn()} onRowClick={vi.fn()} hidden={["name"]} /></MemoryRouter>)
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy()
   })
 })

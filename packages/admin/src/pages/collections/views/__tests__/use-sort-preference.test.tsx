@@ -7,6 +7,7 @@ import { useSortPreference } from "../use-sort-preference"
 const client = {
   getPreference: vi.fn(async () => ({ value: [{ id: "customer", desc: true }] })),
   setPreference: vi.fn(async () => ({})),
+  deletePreference: vi.fn(async () => ({})),
 }
 
 vi.mock("../../../../providers/dyrected-context", () => ({ useDyrected: () => ({ client }) }))
@@ -24,5 +25,12 @@ describe("useSortPreference", () => {
 
     await waitFor(() => expect(result.current.saved).toEqual([]))
     expect(client.setPreference).toHaveBeenCalledWith("layout:collections:orders:view:table:sort", [], { scope: "personal" })
+
+    await act(() => result.current.saveForEveryone([{ id: "total", desc: false }]))
+    expect(client.setPreference).toHaveBeenLastCalledWith(
+      "layout:collections:orders:view:table:sort",
+      [{ id: "total", desc: false }],
+      { scope: "global" },
+    )
   })
 })

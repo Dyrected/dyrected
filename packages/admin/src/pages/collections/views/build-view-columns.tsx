@@ -1,3 +1,4 @@
+import { createContext, useContext } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
 import { Link } from "react-router-dom"
 import { ExternalLink, Loader2, MoreHorizontal } from "lucide-react"
@@ -34,9 +35,13 @@ export interface PrimaryColumnLink {
   /** Row actions shown as links under the title. */
   actions?: SerializedAction[]
   onRunAction?: RunRowAction
-  /** Returns true while this action × selection is executing. */
-  isRunning?: (action: SerializedAction, ids: string[]) => boolean
 }
+
+/**
+ * Whether a row action is executing. It comes through context so that the column
+ * definitions stay the same while one runs; new ones would remount every cell.
+ */
+export const RowActionRunningContext = createContext<(action: SerializedAction, ids: string[]) => boolean>(() => false)
 
 interface BuildViewColumnsOptions {
   schema: any
@@ -116,12 +121,23 @@ export function buildViewColumns({
               : meta.variant === "date" || meta.variant === "datetime"
                 ? { filterFn: operatorDateFilter }
                 : {}),
-      cell: ({ row }: any) => {
+      cell: ({ row, table, column }: any) => {
         const rendered = (
           <RenderCell value={row.original[name]} field={field} client={client} schemas={schemas} row={row.original} />
         )
-        if (!isPrimary || !primaryLink) return rendered
-        return renderPrimaryCell(row.original, rendered, primaryLink)
+        if (!primaryLink) return rendered
+        const content = isPrimary ? renderPrimaryCell(row.original, rendered, primaryLink) : rendered
+        // The links sit under the title. With the title hidden they move to the first column shown.
+        const host = table.getColumn(primaryFieldName!)?.getIsVisible()
+          ? primaryFieldName
+          : table.getVisibleLeafColumns().find((visible: { id: string }) => visible.id !== "select")?.id
+        if (column.id !== host || !primaryLink.actions?.length || !primaryLink.onRunAction) return content
+        return (
+          <div className="dy-flex dy-flex-col dy-gap-0.5">
+            {content}
+            <RowActionLinks doc={row.original} actions={primaryLink.actions} onRun={primaryLink.onRunAction} />
+          </div>
+        )
       },
     } satisfies ColumnDef<any, any>
   })
@@ -139,7 +155,7 @@ function resolvePrimaryField(fieldNames: string[], schema: any): string | undefi
   return configured && fieldNames.includes(configured) ? configured : fieldNames[0]
 }
 
-/** Title link into the admin, with the row's action links beneath it. */
+/** Title link into the admin, with the live preview link when there is one. */
 function renderPrimaryCell(
   doc: Record<string, any>,
   rendered: React.ReactNode,
@@ -156,7 +172,7 @@ function renderPrimaryCell(
       <div className="dy-flex dy-items-center dy-gap-1.5">
         <Link
           to={targetUrl}
-          className="[@media(pointer:coarse)]:dy-py-2 [@media(pointer:coarse)]:-dy-my-2 dy-min-w-0 dy-truncate dy-font-medium dy-text-foreground hover:dy-text-primary hover:dy-underline dy-underline-offset-2 dy-transition-colors dy-duration-150"
+          className="[@media(pointer:coarse)]:dy-py-1.5 dy-min-w-0 dy-truncate dy-font-medium dy-text-foreground hover:dy-text-primary hover:dy-underline dy-underline-offset-2 dy-transition-colors dy-duration-150"
         >
           {rendered}
         </Link>
@@ -174,14 +190,6 @@ function renderPrimaryCell(
           </a>
         )}
       </div>
-      {link.actions?.length && link.onRunAction ? (
-        <RowActionLinks
-          doc={doc}
-          actions={link.actions}
-          onRun={link.onRunAction}
-          isRunning={link.isRunning}
-        />
-      ) : null}
     </div>
   )
 }
@@ -190,7 +198,7 @@ function renderPrimaryCell(
 const VISIBLE_ROW_ACTIONS = 3
 
 const ROW_ACTION_LINK =
-  "[@media(pointer:coarse)]:dy-py-2 [@media(pointer:coarse)]:-dy-my-2 dy-cursor-pointer dy-border-0 dy-bg-transparent dy-p-0 dy-text-xs dy-text-muted-foreground dy-underline-offset-2 hover:dy-text-foreground hover:dy-underline dy-transition-colors dy-duration-150"
+  "[@media(pointer:coarse)]:dy-py-1.5 dy-cursor-pointer dy-border-0 dy-bg-transparent dy-p-0 dy-text-xs dy-text-muted-foreground dy-underline-offset-2 hover:dy-text-foreground hover:dy-underline dy-transition-colors dy-duration-150"
 
 const ROW_ACTION_DIVIDER = <span aria-hidden className="dy-text-xs dy-text-muted-foreground/40">|</span>
 
@@ -202,24 +210,26 @@ function RowActionLinks({
   doc,
   actions,
   onRun,
-  isRunning,
 }: {
   doc: Record<string, any>
   actions: SerializedAction[]
   onRun: RunRowAction
-  isRunning?: (action: SerializedAction, ids: string[]) => boolean
 }) {
+  const isRunning = useContext(RowActionRunningContext)
   const { user } = useDyrected()
   const docId = String(doc.id ?? "")
   const available = actions.filter((action) => isActionAvailable(action, doc, user))
   const visible = available.filter((action) => !action.destructive).slice(0, VISIBLE_ROW_ACTIONS)
   const rest = available.filter((action) => !action.destructive && !visible.includes(action))
   const destructive = available.filter((action) => action.destructive)
+  const isBusy = available.some((action) => isRunning(action, [docId]))
+  const isMenuBusy = [...rest, ...destructive].some((action) => isRunning(action, [docId]))
   const run = (action: SerializedAction) => onRun(action, [docId], { doc, docs: [doc] })
 
   const menuItem = (action: SerializedAction) => (
     <DropdownMenuItem
       key={action.name}
+      disabled={isRunning(action, [docId])}
       onClick={() => run(action)}
       className={action.destructive ? "dy-text-destructive focus:dy-text-destructive" : undefined}
     >
@@ -235,10 +245,14 @@ function RowActionLinks({
         <Button
           variant="ghost"
           size="icon"
-          className="dy-h-9 dy-w-9 -dy-my-2 can-hover:dy-h-5 can-hover:dy-w-5 can-hover:dy-my-0 dy-text-muted-foreground hover:dy-text-foreground"
+          className="dy-h-9 dy-w-9 can-hover:dy-h-6 can-hover:dy-w-6 dy-text-muted-foreground hover:dy-text-foreground"
           aria-label="More actions"
         >
-          <MoreHorizontal className="dy-h-3.5 dy-w-3.5" />
+          {isMenuBusy ? (
+            <Loader2 className="dy-h-3.5 dy-w-3.5 dy-animate-spin" />
+          ) : (
+            <MoreHorizontal className="dy-h-3.5 dy-w-3.5" />
+          )}
         </Button>
       </DropdownMenuTrigger>
       {/* The menu is portalled, but its clicks still bubble to the row in React. */}
@@ -253,9 +267,13 @@ function RowActionLinks({
   return (
     // With a mouse the links appear on row hover. They keep their space so nothing moves,
     // and stay up for keyboard focus and while the menu is open. Touch screens always show them.
-    <div className="dy-flex dy-flex-wrap dy-items-center dy-gap-x-1.5 dy-gap-y-1 dy-leading-none dy-transition-opacity can-hover:dy-opacity-0 can-hover:group-hover/row:dy-opacity-100 can-hover:group-focus-within/row:dy-opacity-100 can-hover:has-[[data-state=open]]:dy-opacity-100">
+    <div className={cn(
+        "dy-flex dy-flex-wrap dy-items-center dy-gap-x-1.5 dy-gap-y-1 dy-leading-none dy-transition-opacity",
+        !isBusy &&
+          "can-hover:dy-opacity-0 can-hover:group-hover/row:dy-opacity-100 can-hover:group-focus-within/row:dy-opacity-100 can-hover:has-[[data-state=open]]:dy-opacity-100",
+      )}>
       {visible.map((action, index) => {
-        const running = isRunning?.(action, [docId]) ?? false
+        const running = isRunning(action, [docId])
         return (
           <span key={action.name} className="dy-flex dy-items-center dy-gap-1.5">
             {index > 0 && ROW_ACTION_DIVIDER}

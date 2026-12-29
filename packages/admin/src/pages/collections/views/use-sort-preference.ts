@@ -7,8 +7,9 @@ import { useDyrected } from "../../../providers/dyrected-context"
 import { getSortPrefKey } from "./view-preference-keys"
 
 /**
- * The editor's own sort order for a view, kept on their account. It saves as
- * soon as they change it. An empty list means they cleared the sort.
+ * A view's sort order. An editor's own choice is kept on their account and saves
+ * as soon as they change it; an empty list means they cleared it. An admin can
+ * also set the order for everyone who has not chosen one.
  */
 export function useSortPreference(slug: string, viewSlug: string) {
   const { client } = useDyrected()
@@ -23,11 +24,12 @@ export function useSortPreference(slug: string, viewSlug: string) {
     retry: false,
   })
 
-  const { mutate } = useMutation({
+  const { mutate, mutateAsync } = useMutation({
     // Saves run one at a time, so quick clicks cannot land out of order.
     scope: { id: key },
-    mutationFn: async (sorting: SortingState) => {
-      await client!.setPreference(key, sorting, { scope: "personal" })
+    mutationFn: async ({ sorting, scope }: { sorting: SortingState | null; scope: "personal" | "global" }) => {
+      if (sorting === null) await client!.deletePreference(key, { scope })
+      else await client!.setPreference(key, sorting, { scope })
     },
     onError: (error: Error) => toast.error("Could not save your sort order", { description: error.message }),
   })
@@ -36,10 +38,21 @@ export function useSortPreference(slug: string, viewSlug: string) {
     (sorting: SortingState) => {
       if (!client?.setPreference) return
       queryClient.setQueryData(["view-preferences", key], sorting)
-      mutate(sorting)
+      mutate({ sorting, scope: "personal" })
     },
     [client, key, mutate, queryClient],
   )
 
-  return { saved: Array.isArray(saved) ? (saved as SortingState) : null, isLoading, save }
+  const saveForEveryone = useCallback(
+    (sorting: SortingState) => mutateAsync({ sorting, scope: "global" }),
+    [mutateAsync],
+  )
+
+  /** Drops the editor's own choice, so the shared or the view's order applies again. */
+  const reset = useCallback(async () => {
+    await mutateAsync({ sorting: null, scope: "personal" })
+    await queryClient.invalidateQueries({ queryKey: ["view-preferences", key] })
+  }, [key, mutateAsync, queryClient])
+
+  return { saved: Array.isArray(saved) ? (saved as SortingState) : null, isLoading, save, saveForEveryone, reset }
 }
