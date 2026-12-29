@@ -73,6 +73,19 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.41.0
+
+- Add first-class `defineColorField` (`type: "color"`), expand skill field/rendering guidance, and add `dyrected doctor` modeling checks:
+
+  - Add `ColorField`, `ColorFieldAdmin`, and `defineColorField` in `@dyrected/core` (with hex validation and OpenAPI string schema) and re-export from `@dyrected/sdk`.
+  - Add `ColorPicker` (color swatch trigger, native color wheel, preset swatches, hex input, and clear button) in `@dyrected/admin` and map `color` in `field-renderer`, `spreadsheet-layout`, and CLI `type-generator`.
+  - Add [color.mdx](apps/docs/content/docs/model-content/fields/color.mdx) and expand `modeling.md` / `frontend.md` skill references to cover all exported `@dyrected/core` field definers and `DyrectedMedia`.
+  - Add `dyrected doctor` advice checks `model.color-as-text`, `model.email-as-text`, `model.date-as-text`, and `model.url-as-text`. (`@dyrected/admin`, `dyrected`, `@dyrected/core`, `@dyrected/sdk`)
+
+- Document `defineIconField` and `DyrectedIcon` in the skill references and add a `dyrected doctor` advice check (`model.icon-as-text`) suggesting `defineIconField` when an `icon` / `iconName` field uses `defineTextField`. (`dyrected`)
+
+---
+
 ## v2.40.1
 
 - Improve global live preview editing UX in `GlobalEditorPage` and `LivePreviewPane`:
@@ -822,31 +835,6 @@ Release notes and version history across all Dyrected packages.
   - "Role Default" now takes effect: the sidebar reads personal, then role, then global, and publishing a role or global default strips the publisher's pins and own items.
   - `silent` option for `@dyrected/nuxt` to skip the dev-server URL banner.
   - The version lookup only runs for administrators when `features.systemInfo` is on. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/nuxt`, `@dyrected/sdk`)
-
----
-
-## v2.24.3
-
-- The "Protecting your own endpoints" section of the Custom Admin Pages guide now has a Nuxt server route next to the Next.js route handler. Both verify the session with `me()` and check the user's role, and both build the SDK client per request so one editor's token is never shared with another request. (`@dyrected/admin`)
-
-- The "Publish as Role Default" dropdown in the navigation editor now lists your project's own roles instead of four fixed names.
-
-  **What was wrong**
-
-  The dropdown only offered `admin`, `editor`, `operator` and `compliance`, so you could not publish a menu for a role like `external`, `finance` or `field_ops` from the admin.
-
-  **What changed**
-
-  - The roles come from the role field on your auth collection: the field named `roles` or `role`, or a select marked `admin.inviteRole`. Plain string options and `{ label, value }` options both work, and the first role is selected by default.
-  - If the role field has no fixed options (for example a free-text or JSON field), the dropdown becomes a text box where you type the role name. **Publish** stays disabled until you enter one.
-  - @dyrected/core@2.24.3
-  - @dyrected/sdk@2.24.3 (`@dyrected/admin`)
-
-- @dyrected/core@2.24.3
-
-- @dyrected/sdk@2.24.3 (`dyrected`, `@dyrected/next`)
-
-- @dyrected/react@2.24.3 (`@dyrected/next`)
 
 ---
 
