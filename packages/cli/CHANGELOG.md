@@ -1,5 +1,12 @@
 # dyrected
 
+## 2.40.1
+
+### Patch Changes
+
+- @dyrected/core@2.40.1
+- @dyrected/sdk@2.40.1
+
 ## 2.40.0
 
 ### Minor Changes
