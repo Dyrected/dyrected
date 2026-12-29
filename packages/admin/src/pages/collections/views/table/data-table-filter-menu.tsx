@@ -30,6 +30,8 @@ import {
   SelectValue,
 } from "../../../../components/ui/select"
 import { useDyrected } from "../../../../providers/dyrected-context"
+import { getAdminCollectionSlug } from "../../../../providers/admin-auth"
+import { canReadSchema } from "../../../../utils/schema-access"
 import { cn } from "../../../../lib/utils"
 import type { OperatorFilterValue } from "../build-view-columns"
 import type { ViewColumnMeta } from "../types"
@@ -56,9 +58,18 @@ export function DataTableFilterMenu<TData>({
   /** Column ids handled elsewhere (e.g. the global search binding). */
   excludeColumnIds?: string[]
 }) {
+  const { schemas, user } = useDyrected()
   const [open, setOpen] = React.useState(false)
   const [selectedColumnId, setSelectedColumnId] = React.useState<string | null>(null)
   const [inputValue, setInputValue] = React.useState("")
+  const commandInputRef = React.useRef<HTMLInputElement>(null)
+
+  const canReadUsers = React.useMemo(() => {
+    const usersSlug = getAdminCollectionSlug(schemas)
+    if (!usersSlug) return false
+    const usersSchema = schemas?.collections?.find((c) => c.slug === usersSlug)
+    return Boolean(usersSchema && canReadSchema(usersSchema as any, user))
+  }, [schemas, user])
 
   const columns = React.useMemo(
     () =>
@@ -66,19 +77,23 @@ export function DataTableFilterMenu<TData>({
         .getAllColumns()
         .filter((column) => {
           const meta = column.columnDef.meta as ViewColumnMeta | undefined
+          if ((column.id === "createdBy" || column.id === "updatedBy") && !canReadUsers) {
+            return false
+          }
           return (
             column.getCanFilter() &&
             !!meta?.variant &&
             !excludeColumnIds.includes(column.id)
           )
         }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [table, excludeColumnIds],
+    [table, excludeColumnIds, canReadUsers],
   )
 
   const selectedColumn = selectedColumnId
     ? (columns.find((column) => column.id === selectedColumnId) ?? null)
     : null
+  const selectedVariant = (selectedColumn?.columnDef.meta as ViewColumnMeta | undefined)?.variant
+  const isDatePopover = selectedVariant === "date" || selectedVariant === "datetime"
 
   const closeAndReset = () => {
     setOpen(false)
@@ -184,14 +199,22 @@ export function DataTableFilterMenu<TData>({
             Filter{allActiveFilters.length > 0 ? ` (${allActiveFilters.length})` : ""}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="dy-w-64 dy-p-0" align="start">
+        <PopoverContent
+          className={cn(
+            "dy-p-0 dy-max-w-[calc(100vw-1rem)]",
+            isDatePopover ? "dy-w-auto" : "dy-w-64",
+          )}
+          align="start"
+          collisionPadding={8}
+        >
           <Command loop>
             <CommandInput
+              ref={commandInputRef}
               placeholder={selectedColumn ? "Enter a value…" : "Search fields…"}
               value={inputValue}
               onValueChange={setInputValue}
             />
-            <CommandList>
+            <CommandList className={isDatePopover ? "dy-max-h-none" : undefined}>
               {selectedColumn ? (
                 <FilterValueSelector
                   column={selectedColumn}
@@ -209,6 +232,9 @@ export function DataTableFilterMenu<TData>({
                         onSelect={() => {
                           setSelectedColumnId(column.id)
                           setInputValue("")
+                          requestAnimationFrame(() => {
+                            commandInputRef.current?.focus()
+                          })
                         }}
                       >
                         <span className="dy-truncate">
@@ -776,7 +802,7 @@ function RelationshipValueSelector({
     <CommandGroup>
       {docs.map((item) => {
         const id = String(item.id ?? "")
-        const label = String(item[displayField] || item.name || item.slug || id)
+        const label = String(item[displayField] || item.name || item.email || item.slug || id)
         const imgUrl = getDocImage(item)
         return (
           <CommandItem

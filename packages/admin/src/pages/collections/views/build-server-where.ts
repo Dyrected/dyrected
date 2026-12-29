@@ -190,6 +190,11 @@ export function translateColumnFilter(
         if (!value) return null
         return { [columnId]: { contains: String(value) } }
       }
+      case "notILike":
+      case "not_contains": {
+        if (!value) return null
+        return { [columnId]: { not_contains: String(value) } }
+      }
       case "eq": {
         if (value === undefined || value === "") return null
         return { [columnId]: { equals: coerceFieldValue(value, columnId, schema) } }
@@ -232,9 +237,7 @@ export function translateColumnFilter(
         }
       }
       default: {
-        if (value !== undefined && value !== "") {
-          return { [columnId]: { contains: String(value) } }
-        }
+        console.warn(`[dyrected/admin] Ignoring unknown filter operator "${String(operator)}" for field "${columnId}".`)
         return null
       }
     }

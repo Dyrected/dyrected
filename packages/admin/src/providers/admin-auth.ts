@@ -4,7 +4,7 @@ import type { AdminSchemas } from "../types/admin-components";
 export type AdminUser = Record<string, unknown>;
 
 export function getAdminCollectionSlug(schemas: AdminSchemas | null): string | null {
-  if (!schemas) return null;
+  if (!schemas?.collections) return null;
   return (
     findCollection(schemas.collections, (collection) => collection.slug === "__admins")?.slug ??
     findCollection(schemas.collections, (collection) => collection.slug === schemas.adminAuth?.collectionSlug)?.slug ??

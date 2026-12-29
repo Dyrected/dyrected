@@ -118,7 +118,7 @@ export function DataTableRelationshipFilter<TData, TValue>({
 
   const getDocLabel = React.useCallback(
     (item: Record<string, any>) => {
-      return String(item[displayField] || item.name || item.slug || item.id || "")
+      return String(item[displayField] || item.name || item.email || item.slug || item.id || "")
     },
     [displayField],
   )

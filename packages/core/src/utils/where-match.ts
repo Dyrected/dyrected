@@ -11,8 +11,8 @@ import type { WhereClause } from "./parse-where.js";
  * It is deliberately strict, because the answer decides access. It supports
  * `equals`, `not_equals` (and its aliases), `in`, `not_in`, `gt`/`gte`/`lt`/`lte`
  * and `exists`, combined with `AND`, `OR` and `NOT`. Values are compared with
- * `===`, so `"1"` does not equal `1`. Anything else (`contains`, `like`,
- * `starts_with`, an unknown operator) does not match, so an access rule using it
+ * `===`, so `"1"` does not equal `1`. Anything else (`contains`, `not_contains`,
+ * `like`, `starts_with`, an unknown operator) does not match, so an access rule using it
  * is refused rather than guessed at.
  */
 export function matchesWhere(doc: Record<string, unknown> | null | undefined, where: WhereClause | null | undefined): boolean {
@@ -73,16 +73,26 @@ function matchesCondition(value: unknown, condition: unknown): boolean {
         if (isOperatorObject(operand)) {
           if (matchesCondition(value, operand)) return false;
         } else if (Array.isArray(operand)) {
-          if (operand.includes(value)) return false;
+          if (Array.isArray(value) ? value.some((item) => operand.includes(item)) : operand.includes(value)) return false;
         } else if (value === operand) {
           return false;
         }
         break;
       case "in":
-        if (!Array.isArray(operand) || !operand.includes(value)) return false;
+        if (!Array.isArray(operand)) return false;
+        if (Array.isArray(value)) {
+          if (!value.some((item) => operand.includes(item))) return false;
+        } else if (!operand.includes(value)) {
+          return false;
+        }
         break;
       case "not_in":
-        if (!Array.isArray(operand) || operand.includes(value)) return false;
+        if (!Array.isArray(operand)) return false;
+        if (Array.isArray(value)) {
+          if (value.some((item) => operand.includes(item))) return false;
+        } else if (operand.includes(value)) {
+          return false;
+        }
         break;
       case "gt":
       case "greater_than":
@@ -106,8 +116,8 @@ function matchesCondition(value: unknown, condition: unknown): boolean {
         if (Boolean(operand) !== (value !== null && value !== undefined)) return false;
         break;
       default:
-        // `contains`, `like`, `starts_with` and anything unknown: not decidable
-        // here with the exact semantics of each database, so do not match.
+        // `contains`, `not_contains`, `like`, `starts_with` and anything unknown:
+        // not decidable here with the exact semantics of each database, so do not match.
         return false;
     }
   }

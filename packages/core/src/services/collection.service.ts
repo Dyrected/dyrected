@@ -26,6 +26,7 @@ import {
 import { stripAuthSecrets } from "../utils/auth-secrets.js";
 import { buildCollectionSearchWhere } from "../utils/collection-search.js";
 import { assertImmutableFieldsUnchanged, normalizeMoneyFields } from "../utils/field-integrity.js";
+import { assertValidBlockFields } from "../utils/validate-blocks.js";
 import { executeFieldAfterRead, executeFieldBeforeChange } from "../utils/hooks.js";
 import { generateDocumentId } from "../utils/id.js";
 import { applyTenantOnCreate, checkTenantOnUpdate, resolveTenantPolicy } from "../utils/multi-tenant.js";
@@ -323,6 +324,14 @@ export class CollectionService {
       { data, req: scope.hookReq ?? scope.req, user, operation: "create", db: readonlyDb },
       { surface: "collection.beforeChange", path: `collection:${this.collection.slug}.hooks.beforeChange` },
     );
+
+    if (!this.collection.workflow) {
+      assertValidBlockFields(this.collection.fields, data, {
+        blocks: config.blocks,
+        user,
+        doc: data,
+      });
+    }
 
     const doc = await this.insert(data, scope);
     this.audit("create", doc.id, null, doc, scope);
@@ -651,6 +660,15 @@ export class CollectionService {
 
     // Checked on the final payload so hooks cannot bypass immutability either.
     assertImmutableFieldsUnchanged(this.collection.fields, data, originalDoc);
+
+    if (!this.collection.workflow) {
+      assertValidBlockFields(this.collection.fields, data, {
+        blocks: config.blocks,
+        user,
+        doc: { ...originalDoc, ...data },
+        onlyPresentFields: true,
+      });
+    }
 
     const beforeCommit = this.buildBeforeCommit("update", scope, originalDoc);
     const doc = this.collection.workflow

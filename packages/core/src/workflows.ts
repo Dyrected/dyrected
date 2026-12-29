@@ -1,4 +1,5 @@
 import { withoutDriverResult } from "./utils/driver-result.js";
+import { assertValidBlockFields } from "./utils/validate-blocks.js";
 import type {
   AuthenticatedUser,
   BaseDocument,
@@ -528,6 +529,11 @@ export async function transitionWorkflow(args: {
   ];
   const targetState = workflow.states.find((state) => state.name === transition.to)!;
   if (targetState.published) {
+    assertValidBlockFields(collection.fields, original, {
+      blocks: config.blocks,
+      user,
+      doc: original,
+    });
     events.push(
       createLifecycleEvent({
         name: "entry.published",

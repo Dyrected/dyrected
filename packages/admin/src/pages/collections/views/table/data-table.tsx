@@ -1,6 +1,9 @@
+import * as React from "react"
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import type { Table as TanstackTable } from "@tanstack/react-table"
 import { flexRender } from "@tanstack/react-table"
+
+import { Button } from "../../../../components/ui/button"
 
 import {
   Table,
@@ -20,18 +23,58 @@ interface DataTableProps<TData> {
   onRowClick?: (row: TData) => void
   /** Whether a background query/refetch is in flight. */
   isFetching?: boolean
+  /** Overrides active-filter detection when search lives outside TanStack state. */
+  hasActiveFilters?: boolean
+  /** Clears active filters and search from the empty state. */
+  onClearFilters?: () => void
 }
 
 /**
  * TanStack table renderer with server/client filtering, sorting and pagination.
  * Ported from tablecn's data-table architecture.
  */
-export function DataTable<TData>({ table, actionBar, onRowClick, isFetching }: DataTableProps<TData>) {
+export function DataTable<TData>({
+  table,
+  actionBar,
+  onRowClick,
+  isFetching,
+  hasActiveFilters: hasActiveFiltersProp,
+  onClearFilters,
+}: DataTableProps<TData>) {
   const rows = table.getRowModel().rows
+  const tableState = table.getState()
+  const hasActiveFilters =
+    hasActiveFiltersProp ??
+    ((tableState.columnFilters?.length ?? 0) > 0 || Boolean(String(tableState.globalFilter ?? "").trim()))
+  const containerRef = React.useRef<HTMLDivElement>(null)
+  const [visibleWidth, setVisibleWidth] = React.useState<number | null>(null)
+
+  React.useEffect(() => {
+    const scrollEl = containerRef.current?.querySelector<HTMLElement>(":scope > div")
+    if (!scrollEl) return
+    const update = () => {
+      const next = Math.round(scrollEl.clientWidth)
+      setVisibleWidth((prev) => (prev === next ? prev : next))
+    }
+    update()
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(update)
+    observer.observe(scrollEl)
+    return () => observer.disconnect()
+  }, [])
+
+  const handleClearFilters = () => {
+    if (onClearFilters) {
+      onClearFilters()
+      return
+    }
+    table.resetColumnFilters()
+    table.setGlobalFilter("")
+  }
 
   return (
     <div className="dy-flex dy-w-full dy-flex-col dy-gap-2.5">
-      <div className="dy-relative dy-w-full">
+      <div ref={containerRef} className="dy-relative dy-w-full">
         {isFetching && (
           <div className="dy-absolute dy-top-0 dy-left-0 dy-right-0 dy-h-[2px] dy-bg-primary/20 dy-overflow-hidden dy-z-40">
             <div className="dy-h-full dy-w-full dy-bg-primary dy-animate-pulse motion-reduce:dy-animate-none" />
@@ -170,8 +213,18 @@ export function DataTable<TData>({ table, actionBar, onRowClick, isFetching }: D
               ))
             ) : (
               <TableRow className="hover:dy-bg-transparent">
-                <TableCell colSpan={table.getAllColumns().length} className="dy-h-24 dy-text-center dy-text-muted-foreground">
-                  No results.
+                <TableCell colSpan={table.getAllColumns().length} className="dy-h-28 dy-p-0 dy-text-muted-foreground">
+                  <div
+                    className="dy-sticky dy-left-0 dy-flex dy-h-28 dy-flex-col dy-items-center dy-justify-center dy-gap-2 dy-px-4 dy-text-center"
+                    style={visibleWidth ? { width: `${visibleWidth}px` } : { width: "100%" }}
+                  >
+                    <span>No results.</span>
+                    {hasActiveFilters && (
+                      <Button variant="outline" size="sm" onClick={handleClearFilters}>
+                        Clear filters
+                      </Button>
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             )}

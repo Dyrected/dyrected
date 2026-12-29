@@ -15,19 +15,26 @@ const mockListMedia = vi.fn().mockResolvedValue({
   total: 2,
 })
 
+const mockListFolders = vi.fn().mockResolvedValue({ docs: [] })
+
+const mockClient = {
+  listMedia: mockListMedia,
+  listFolders: mockListFolders,
+  getBaseUrl: () => "http://localhost:3000",
+  collection: () => ({
+    upload: vi.fn(),
+    create: vi.fn(),
+  }),
+}
+
+const mockSchemas = {
+  collections: [{ slug: "media", upload: true }],
+}
+
 vi.mock("../../../providers/dyrected-context", () => ({
   useDyrected: () => ({
-    client: {
-      listMedia: mockListMedia,
-      getBaseUrl: () => "http://localhost:3000",
-      collection: () => ({
-        upload: vi.fn(),
-        create: vi.fn(),
-      }),
-    },
-    schemas: {
-      collections: [{ slug: "media", upload: true }],
-    },
+    client: mockClient,
+    schemas: mockSchemas,
   }),
 }))
 
@@ -82,7 +89,7 @@ describe("MediaLibraryDialog component", () => {
       />
     )
 
-    const inputs = screen.getAllByPlaceholderText(/Search your media library/i)
+    const inputs = screen.getAllByPlaceholderText(/Search assets/i)
     expect(inputs.length).toBeGreaterThan(0)
     expect(inputs[0]).toBeTruthy()
   })

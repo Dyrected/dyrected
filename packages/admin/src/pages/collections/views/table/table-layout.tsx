@@ -528,6 +528,11 @@ export function TableLayout({
           table={table}
           isFetching={isFetching}
           onRowClick={openRecord}
+          hasActiveFilters={Boolean(globalFilter.trim() || columnFilters.length > 0)}
+          onClearFilters={() => {
+            handleColumnFiltersChange([])
+            setGlobalFilter("")
+          }}
           actionBar={
             <BulkActionBar
               actions={actions}

@@ -35,6 +35,7 @@ export type WhereOperatorName =
   | 'less_than_equal'
   | 'less_than_or_equal'
   | 'contains'
+  | 'not_contains'
   | 'like'
   | 'starts_with'
   | 'exists';
@@ -59,6 +60,7 @@ export type WhereOperator =
   | { less_than_equal: any }
   | { less_than_or_equal: any }
   | { contains: string }
+  | { not_contains: string }
   | { like: string }
   | { starts_with: string }
   | { exists: boolean };
@@ -85,6 +87,53 @@ function assertNever(op: never, context: string): never {
 export interface SqlWhereResult {
   sql: string;
   params: any[];
+}
+
+export interface ParseSqlWhereOptions {
+  /**
+   * Fields declared as lists (`multiSelect`, or `hasMany: true` fields).
+   * For these fields, `in` matches when any element is in the target values,
+   * and `not_in` matches when no element is in the target values (including empty/null).
+   */
+  listFields?: ReadonlySet<string> | ReadonlyArray<string>;
+  /**
+   * Returns the raw JSON SQL expression for a field (preserving array type).
+   * Defaults to `getJsonField(field)` when omitted.
+   */
+  getJsonRawField?: (field: string) => string;
+  /** SQL dialect for list membership expressions. Defaults to `'postgres'` for `'pg'`, else `'sqlite'`. */
+  dialect?: 'sqlite' | 'postgres' | 'mysql';
+}
+
+/**
+ * Returns the names of fields declared as JSON lists (`multiSelect` or `hasMany: true`).
+ */
+export function getListFields(
+  fields: ReadonlyArray<{ name?: string; type?: string; hasMany?: boolean }> | undefined,
+): Set<string> {
+  const list = new Set<string>();
+  for (const f of fields ?? []) {
+    if (f.name && (f.type === 'multiSelect' || Boolean(f.hasMany))) {
+      list.add(f.name);
+    }
+  }
+  return list;
+}
+
+/**
+ * Returns the names of fields declared as `url`, which may store either a plain
+ * string or an object `{ url, label, ... }`.
+ */
+export function getUrlFields(
+  fields: ReadonlyArray<{ name?: string; type?: string }> | undefined,
+): Set<string> {
+  const urls = new Set<string>();
+  for (const f of fields ?? []) {
+    if (f.name && f.type === 'url') {
+      urls.add(f.name);
+    }
+  }
+  return urls;
 }
 
 /**
@@ -121,9 +170,15 @@ export function parseSqlWhere(
    * matching case-insensitive like SQLite and MySQL.
    */
   likeOperator: 'LIKE' | 'ILIKE' = placeholder === 'pg' ? 'ILIKE' : 'LIKE',
+  options?: ParseSqlWhereOptions,
 ): SqlWhereResult {
   const params: any[] = [];
   let pgIndex = 1;
+  const listFieldSet =
+    options?.listFields instanceof Set
+      ? options.listFields
+      : new Set(options?.listFields ?? []);
+  const dialect = options?.dialect ?? (placeholder === 'pg' ? 'postgres' : 'sqlite');
 
   function next(): string {
     return placeholder === 'pg' ? `$${pgIndex++}` : '?';
@@ -132,6 +187,47 @@ export function parseSqlWhere(
   function col(field: string): string {
     // Adapters write the field into the SQL, so it is checked here for all of them.
     return field === 'id' ? 'id' : getJsonField(assertFieldName(field));
+  }
+
+  function rawCol(field: string): string {
+    if (field === 'id') return 'id';
+    const safeField = assertFieldName(field);
+    return options?.getJsonRawField ? options.getJsonRawField(safeField) : getJsonField(safeField);
+  }
+
+  function buildListMembership(field: string, vals: any[], negate: boolean): string {
+    if (vals.length === 0) return negate ? '1=1' : '1=0';
+    const rc = rawCol(field);
+
+    if (dialect === 'postgres') {
+      const placeholders = vals.map((v) => {
+        params.push(v === null || v === undefined ? v : String(v));
+        return next();
+      });
+      const expr = `CASE WHEN jsonb_typeof(${rc}) = 'array' THEN EXISTS (SELECT 1 FROM jsonb_array_elements_text(${rc}) AS _el WHERE _el IN (${placeholders.join(', ')})) ELSE false END`;
+      return negate ? `NOT (${expr})` : `(${expr})`;
+    }
+
+    if (dialect === 'mysql') {
+      const clauses = vals.map((v) => {
+        params.push(JSON.stringify(v));
+        return `JSON_CONTAINS(${rc}, ${next()})`;
+      });
+      const expr = `COALESCE(JSON_TYPE(${rc}) = 'ARRAY' AND (${clauses.join(' OR ')}), 0)`;
+      return negate ? `NOT (${expr})` : `(${expr})`;
+    }
+
+    // sqlite
+    const placeholders = vals.map((v) => {
+      if (typeof v === 'boolean') {
+        params.push(v ? 1 : 0);
+      } else {
+        params.push(v);
+      }
+      return next();
+    });
+    const expr = `CASE WHEN json_valid(${rc}) AND json_type(${rc}) = 'array' THEN EXISTS (SELECT 1 FROM json_each(${rc}) WHERE json_each.value IN (${placeholders.join(', ')})) ELSE 0 END = 1`;
+    return negate ? `NOT (${expr})` : `(${expr})`;
   }
 
   /**
@@ -153,8 +249,24 @@ export function parseSqlWhere(
     return `LOWER(${column}) LIKE ${next()}${esc}`;
   }
 
+  /** Negated case-insensitive pattern match that also keeps NULL/missing rows. */
+  function buildNotLike(column: string, pattern: string, escaped = false): string {
+    const esc = escaped ? ` ESCAPE '!'` : '';
+    if (placeholder === 'pg') {
+      params.push(pattern);
+      return `(${column} IS NULL OR (${column})::text NOT ${likeOperator} ${next()}${esc})`;
+    }
+    if (likeOperator === 'ILIKE') {
+      params.push(pattern);
+      return `(${column} IS NULL OR ${column} NOT ILIKE ${next()}${esc})`;
+    }
+    params.push(pattern.toLowerCase());
+    return `(${column} IS NULL OR LOWER(${column}) NOT LIKE ${next()}${esc})`;
+  }
+
   function buildOperator(field: string, value: WhereOperator | any): string {
     const c = col(field);
+    const isList = listFieldSet.has(field);
     const isJsonExtract =
       c.startsWith('data->>') ||
       c.startsWith('json_extract(') ||
@@ -182,15 +294,15 @@ export function parseSqlWhere(
     if (entries.length !== 1) {
       // Multiple keys inside an operator object — treat as AND of conditions on same field
       return entries
-        .map(([op, operand]) => buildSingleOp(c, op as WhereOperatorName, operand))
+        .map(([op, operand]) => buildSingleOp(c, field, isList, op as WhereOperatorName, operand))
         .join(' AND ');
     }
 
     const [op, operand] = entries[0];
-    return buildSingleOp(c, op as WhereOperatorName, operand);
+    return buildSingleOp(c, field, isList, op as WhereOperatorName, operand);
   }
 
-  function buildSingleOp(c: string, op: WhereOperatorName, operand: any): string {
+  function buildSingleOp(c: string, field: string, isList: boolean, op: WhereOperatorName, operand: any): string {
     const isJsonExtract =
       c.startsWith('data->>') ||
       c.startsWith('json_extract(') ||
@@ -241,6 +353,7 @@ export function parseSqlWhere(
           return `${c} != ${next()}`;
         }
         if (Array.isArray(operand)) {
+          if (isList) return buildListMembership(field, operand, true);
           if (operand.length === 0) return '1=1';
           const placeholders = operand.map((v) => {
             if (typeof v === 'boolean') {
@@ -262,7 +375,7 @@ export function parseSqlWhere(
           const innerEntries = Object.entries(operand);
           if (innerEntries.length === 0) return '1=1';
           const innerSql = innerEntries
-            .map(([innerOp, innerOperand]) => buildSingleOp(c, innerOp as WhereOperatorName, innerOperand))
+            .map(([innerOp, innerOperand]) => buildSingleOp(c, field, isList, innerOp as WhereOperatorName, innerOperand))
             .join(' AND ');
           return `NOT (${innerSql})`;
         }
@@ -271,6 +384,7 @@ export function parseSqlWhere(
 
       case 'in': {
         const vals: any[] = Array.isArray(operand) ? operand : [operand];
+        if (isList) return buildListMembership(field, vals, false);
         if (vals.length === 0) return '1=0'; // IN () is invalid SQL
         const placeholders = vals.map((v) => {
           if (typeof v === 'boolean') {
@@ -291,6 +405,7 @@ export function parseSqlWhere(
 
       case 'not_in': {
         const vals: any[] = Array.isArray(operand) ? operand : [operand];
+        if (isList) return buildListMembership(field, vals, true);
         if (vals.length === 0) return '1=1';
         const placeholders = vals.map((v) => {
           params.push(typeof v === 'boolean' && isJsonExtract ? String(v) : v);
@@ -327,6 +442,9 @@ export function parseSqlWhere(
       case 'contains':
         return buildLike(c, `%${escapeLike(String(operand))}%`, true);
 
+      case 'not_contains':
+        return buildNotLike(c, `%${escapeLike(String(operand))}%`, true);
+
       case 'starts_with':
         return buildLike(c, `${escapeLike(String(operand))}%`, true);
 
@@ -356,7 +474,7 @@ export function parseSqlWhere(
         } else if (
           typeof value === 'object' &&
           value !== null &&
-          !('equals' in value || 'not_equals' in value || 'not' in value || 'ne' in value || 'not_equal' in value || 'notEquals' in value || 'in' in value || 'not_in' in value || 'gt' in value || 'gte' in value || 'lt' in value || 'lte' in value || 'contains' in value || 'like' in value || 'starts_with' in value || 'exists' in value)
+          !('equals' in value || 'not_equals' in value || 'not' in value || 'ne' in value || 'not_equal' in value || 'notEquals' in value || 'in' in value || 'not_in' in value || 'gt' in value || 'gte' in value || 'lt' in value || 'lte' in value || 'contains' in value || 'not_contains' in value || 'like' in value || 'starts_with' in value || 'exists' in value)
         ) {
           parts.push(`(NOT (${buildClause(value)}))`);
         } else {
@@ -376,20 +494,95 @@ export function parseSqlWhere(
 // ─── MongoDB Translator ──────────────────────────────────────────────────────
 //  Used by: @dyrected/db-mongodb
 
+export interface ParseMongoWhereOptions {
+  /**
+   * Fields declared as `url`. These may store either a plain string or an object
+   * `{ type, url, label }`, so filters check both `field` and `field.url`.
+   */
+  urlFields?: ReadonlySet<string> | ReadonlyArray<string>;
+}
+
 /**
  * Translates a WhereClause into a MongoDB filter object.
  * Handles nested OR/AND via $or/$and, and all operators via $eq/$in/$gt etc.
  */
-export function parseMongoWhere(where: WhereClause): Record<string, any> {
+export function parseMongoWhere(
+  where: WhereClause,
+  options?: ParseMongoWhereOptions,
+): Record<string, any> {
+  const urlFieldSet =
+    options?.urlFields instanceof Set
+      ? options.urlFields
+      : new Set(options?.urlFields ?? []);
+
+  function buildUrlCondition(field: string, op: WhereOperatorName, operand: any): Record<string, any> {
+    const urlPath = `${field}.url`;
+    switch (op) {
+      case 'equals':
+        if (operand === null) return { [field]: { $eq: null } };
+        return { $or: [{ [field]: { $eq: operand } }, { [urlPath]: { $eq: operand } }] };
+      case 'not_equals':
+      case 'not':
+      case 'ne':
+      case 'not_equal':
+      case 'notEquals':
+        if (operand === null) return { [field]: { $ne: null } };
+        if (Array.isArray(operand)) {
+          return { $and: [{ [field]: { $nin: operand } }, { [urlPath]: { $nin: operand } }] };
+        }
+        if (typeof operand === 'object') {
+          return { $nor: [buildOperator(field, operand)] };
+        }
+        return { $and: [{ [field]: { $ne: operand } }, { [urlPath]: { $ne: operand } }] };
+      case 'in': {
+        const vals = Array.isArray(operand) ? operand : [operand];
+        return { $or: [{ [field]: { $in: vals } }, { [urlPath]: { $in: vals } }] };
+      }
+      case 'not_in': {
+        const vals = Array.isArray(operand) ? operand : [operand];
+        return { $and: [{ [field]: { $nin: vals } }, { [urlPath]: { $nin: vals } }] };
+      }
+      case 'contains':
+      case 'like': {
+        const regex = { $regex: escapeRegex(String(operand)), $options: 'i' };
+        return { $or: [{ [field]: regex }, { [urlPath]: regex }] };
+      }
+      case 'not_contains': {
+        const notRegex = { $not: { $regex: escapeRegex(String(operand)), $options: 'i' } };
+        return { $and: [{ [field]: notRegex }, { [urlPath]: notRegex }] };
+      }
+      case 'starts_with': {
+        const regex = { $regex: `^${escapeRegex(String(operand))}`, $options: 'i' };
+        return { $or: [{ [field]: regex }, { [urlPath]: regex }] };
+      }
+      default:
+        return buildSingleOp(field, op, operand);
+    }
+  }
+
   function buildOperator(field: string, value: WhereOperator | any): Record<string, any> {
     // A name such as `$expr` would be read as a MongoDB operator.
     assertFieldName(field);
+    const isUrl = urlFieldSet.has(field);
     // Shorthand scalar
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      if (isUrl && value !== null) {
+        return { $or: [{ [field]: { $eq: value } }, { [`${field}.url`]: { $eq: value } }] };
+      }
       return { [field]: { $eq: value } };
     }
 
     const entries = Object.entries(value);
+    if (isUrl) {
+      if (entries.length === 1) {
+        const [op, operand] = entries[0];
+        return buildUrlCondition(field, op as WhereOperatorName, operand);
+      }
+      return {
+        $and: entries.map(([op, operand]) => buildUrlCondition(field, op as WhereOperatorName, operand)),
+      };
+    }
+
     if (entries.length !== 1) {
       // Multiple operators on same field — merge into one field condition
       const merged: Record<string, any> = {};
@@ -460,6 +653,9 @@ export function parseMongoWhere(where: WhereClause): Record<string, any> {
       case 'like':
         return { [field]: { $regex: escapeRegex(String(operand)), $options: 'i' } };
 
+      case 'not_contains':
+        return { [field]: { $not: { $regex: escapeRegex(String(operand)), $options: 'i' } } };
+
       case 'starts_with':
         return { [field]: { $regex: `^${escapeRegex(String(operand))}`, $options: 'i' } };
 
@@ -487,7 +683,7 @@ export function parseMongoWhere(where: WhereClause): Record<string, any> {
         } else if (
           typeof value === 'object' &&
           value !== null &&
-          !('equals' in value || 'not_equals' in value || 'not' in value || 'ne' in value || 'not_equal' in value || 'notEquals' in value || 'in' in value || 'not_in' in value || 'gt' in value || 'gte' in value || 'lt' in value || 'lte' in value || 'contains' in value || 'like' in value || 'starts_with' in value || 'exists' in value)
+          !('equals' in value || 'not_equals' in value || 'not' in value || 'ne' in value || 'not_equal' in value || 'notEquals' in value || 'in' in value || 'not_in' in value || 'gt' in value || 'gte' in value || 'lt' in value || 'lte' in value || 'contains' in value || 'not_contains' in value || 'like' in value || 'starts_with' in value || 'exists' in value)
         ) {
           conditions.push({ $nor: [buildClause(value)] });
         } else {

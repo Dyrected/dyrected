@@ -96,6 +96,76 @@ export function runDatabaseAdapterContract(
         db.findOne({ collection, id: created.id }),
       ).resolves.toBeNull();
     });
+
+    it("supports not_contains (including null/missing) and list field in/not_in without substring matches", async () => {
+      const db = await createAdapter();
+      const collection = `filters-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const config: CollectionConfig = {
+        slug: collection,
+        fields: [
+          { name: "name", type: "text" },
+          { name: "tags", type: "multiSelect", options: ["new", "renewal", "popular", "seasonal"] },
+          { name: "extras", type: "relationship", relationTo: "breads", hasMany: true },
+        ],
+      };
+
+      await db.sync?.([config], []);
+      await db.create({ collection, data: { name: "Apple tart", tags: ["new"], extras: [] } });
+      await db.create({ collection, data: { name: "Meat pie", tags: ["popular", "seasonal"], extras: ["b1"] } });
+      await db.create({ collection, data: { name: "Plain roll", tags: ["renewal"], extras: ["b1", "b2"] } });
+      await db.create({ collection, data: { name: null, tags: null, extras: null } });
+
+      const noPie = await db.find({ collection, where: { name: { not_contains: "PIE" } }, limit: 10 });
+      expect(noPie.docs.map((d) => d.name ?? null).sort((a, b) => String(a).localeCompare(String(b)))).toEqual([
+        "Apple tart",
+        null,
+        "Plain roll",
+      ].sort((a, b) => String(a).localeCompare(String(b))));
+
+      const tagNew = await db.find({ collection, where: { tags: { in: ["new"] } }, limit: 10 });
+      expect(tagNew.docs.map((d) => d.name)).toEqual(["Apple tart"]);
+
+      const tagNotNew = await db.find({ collection, where: { tags: { not_in: ["new"] } }, limit: 10 });
+      expect(tagNotNew.docs.map((d) => d.name ?? null).sort((a, b) => String(a).localeCompare(String(b)))).toEqual([
+        "Meat pie",
+        null,
+        "Plain roll",
+      ].sort((a, b) => String(a).localeCompare(String(b))));
+
+      const hasB2 = await db.find({ collection, where: { extras: { in: ["b2"] } }, limit: 10 });
+      expect(hasB2.docs.map((d) => d.name)).toEqual(["Plain roll"]);
+
+      const notB1 = await db.find({ collection, where: { extras: { not_in: ["b1"] } }, limit: 10 });
+      expect(notB1.docs.map((d) => d.name ?? null).sort((a, b) => String(a).localeCompare(String(b)))).toEqual([
+        "Apple tart",
+        null,
+      ].sort((a, b) => String(a).localeCompare(String(b))));
+    });
+
+    it("matches url fields by their link value for both string and object shapes", async () => {
+      const db = await createAdapter();
+      const collection = `urls-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const config: CollectionConfig = {
+        slug: collection,
+        fields: [
+          { name: "name", type: "text" },
+          { name: "site", type: "url" },
+        ],
+      };
+
+      await db.sync?.([config], []);
+      await db.create({ collection, data: { name: "Plain", site: "https://bakery.example/tarts" } });
+      await db.create({
+        collection,
+        data: { name: "Object", site: { type: "custom", url: "https://pies.example/menu", label: "Custom label" } },
+      });
+
+      const byLink = await db.find({ collection, where: { site: { contains: "pies.example" } }, limit: 10 });
+      expect(byLink.docs.map((d) => d.name)).toEqual(["Object"]);
+
+      const byLabelShouldNotMatch = await db.find({ collection, where: { site: { contains: "Custom label" } }, limit: 10 });
+      expect(byLabelShouldNotMatch.docs).toEqual([]);
+    });
   });
 }
 

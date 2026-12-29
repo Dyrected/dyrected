@@ -2,7 +2,7 @@ import {
   DatabaseAdapter,
   PaginatedResult,
   parseSort,
-  parseSqlWhere, assertFieldName,
+  parseSqlWhere, getListFields, assertFieldName,
   DuplicateKeyError,
   resolveIndexName,
   coerceTypedWhere,
@@ -68,7 +68,11 @@ function escapePgIdentifier(identifier: string) {
  * strings ("50" before "20" before "5", and `5 > 10`). Values that are not valid numbers become NULL.
  */
 function pgJsonFieldExpr(field: string, type: string | undefined) {
-  const text = `data->>'${field.replace(/'/g, "''")}'`;
+  const escaped = field.replace(/'/g, "''");
+  const text = `data->>'${escaped}'`;
+  if (type === "url") {
+    return `COALESCE(data->'${escaped}'->>'url', ${text})`;
+  }
   if (type === "number") {
     return `CASE WHEN (${text}) ~ '^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$' THEN (${text})::NUMERIC ELSE NULL END`;
   }
@@ -468,6 +472,7 @@ export class PostgresAdapter implements DatabaseAdapter {
         },
         "pg",
         "ILIKE",
+        this.sqlWhereOptions(args.collection),
       );
       whereSql = `WHERE ${parsed.sql}`;
       params = parsed.params;
@@ -602,6 +607,7 @@ export class PostgresAdapter implements DatabaseAdapter {
           },
           "pg",
           "ILIKE",
+          this.sqlWhereOptions(params.collection),
         );
         // `$1` is already the id, so shift the parsed placeholders past it.
         const shifted = parsed.sql.replace(/\$(\d+)/g, (_, n) => `$${Number(n) + whereParams.length}`);
@@ -622,6 +628,7 @@ export class PostgresAdapter implements DatabaseAdapter {
         },
         "pg",
         "ILIKE",
+        this.sqlWhereOptions(params.collection),
       );
       whereSql = `WHERE ${parsed.sql}`;
       whereParams = parsed.params;
@@ -713,6 +720,14 @@ export class PostgresAdapter implements DatabaseAdapter {
   /** Applies {@link coerceTypedWhere} using the collection's declared field types. */
   private coerceWhereValues(collection: string, where: any): any {
     return coerceTypedWhere(where, this.collectionConfigs.get(collection)?.fields);
+  }
+
+  private sqlWhereOptions(collection: string) {
+    return {
+      dialect: "postgres" as const,
+      listFields: getListFields(this.collectionConfigs.get(collection)?.fields),
+      getJsonRawField: (field: string) => `data->'${field.replace(/'/g, "''")}'`,
+    };
   }
 
   async sync(collections: any[]) {
@@ -840,7 +855,7 @@ export class PostgresAdapter implements DatabaseAdapter {
     for (const [name, op] of Object.entries(args.aggregates)) {
       let filterClause = "";
       if (op.where && Object.keys(op.where).length > 0) {
-        const parsed = parseSqlWhere(this.coerceWhereValues(args.collection, op.where), toFieldExpr, "pg");
+        const parsed = parseSqlWhere(this.coerceWhereValues(args.collection, op.where), toFieldExpr, "pg", "ILIKE", this.sqlWhereOptions(args.collection));
         const offset = allParams.length;
         const reindexedSql = parsed.sql.replace(
           /\$(\d+)/g,

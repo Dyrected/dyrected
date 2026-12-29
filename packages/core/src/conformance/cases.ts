@@ -256,4 +256,36 @@ export const accessCases: ConformanceCase[] = [
   },
 ];
 
-export const conformanceCases: ConformanceCase[] = [...hookCases, ...accessCases];
+export const queryCases: ConformanceCase[] = [
+  {
+    id: "query.where.not_contains",
+    title: "not_contains excludes matching strings case-insensitively and keeps empty fields",
+    contract: "`{ field: { not_contains: 'pie' } }` returns documents whose field does not contain 'pie' (case-insensitive), including null or missing values.",
+    async run(harness, assert) {
+      const app = await harness.start({
+        collections: [
+          {
+            slug: "items",
+            fields: [{ name: "name", type: "text" }],
+            access: { create: () => true, read: () => true },
+          },
+        ],
+        globals: [],
+      });
+
+      await send(app, "/api/collections/items", { name: "Apple tart" });
+      await send(app, "/api/collections/items", { name: "Meat pie" });
+      await send(app, "/api/collections/items", { name: "Plain roll" });
+      await send(app, "/api/collections/items", { name: null });
+
+      const res = await app.request(
+        `/api/collections/items?where=${encodeURIComponent(JSON.stringify({ name: { not_contains: "PIE" } }))}`,
+      );
+      const body = (await res.json()) as any;
+      const names = (body.docs as any[]).map((d) => d.name ?? null).sort((a, b) => String(a).localeCompare(String(b)));
+      assert.deepEqual(names, ["Apple tart", null, "Plain roll"].sort((a, b) => String(a).localeCompare(String(b))), "excludes Meat pie and keeps null");
+    },
+  },
+];
+
+export const conformanceCases: ConformanceCase[] = [...hookCases, ...accessCases, ...queryCases];

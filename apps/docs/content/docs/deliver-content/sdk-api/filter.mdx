@@ -37,8 +37,11 @@ Each field condition uses one operator. These are the operators Dyrected support
 | `lt` | is less than the value |
 | `lte` | is less than or equal to the value |
 | `contains` | contains the substring (case-insensitive) |
+| `not_contains` | does not contain the substring (case-insensitive), including empty or null values |
 | `starts_with` | begins with the substring (case-insensitive) |
 | `exists` | is present (`true`) or absent (`false`) |
+
+On list fields (`multiSelect` and `hasMany` relationships), `in` matches when any stored item equals one of the values in your array, and `not_in` matches when none does (including empty or null lists). On `url` fields stored as link objects, text filters match the link URL rather than the label.
 
 A quick tour:
 

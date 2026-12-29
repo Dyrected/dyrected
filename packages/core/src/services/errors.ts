@@ -13,8 +13,20 @@ export interface RestoreConflict {
   existingDocId?: string;
 }
 
+export interface FieldValidationIssue {
+  field: string;
+  message: string;
+}
+
 export class ServiceError extends DyrectedError {
-  readonly body: { error?: true; message: string; code?: string; fields?: string[]; conflicts?: RestoreConflict[] };
+  readonly body: {
+    error?: true;
+    message: string;
+    code?: string;
+    fields?: string[];
+    errors?: FieldValidationIssue[];
+    conflicts?: RestoreConflict[];
+  };
 
   constructor(statusCode: 400 | 403 | 404 | 409 | 413 | 415 | 500, body: ServiceError["body"]) {
     super(body.message, statusCode);

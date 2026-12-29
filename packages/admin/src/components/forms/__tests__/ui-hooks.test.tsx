@@ -172,6 +172,72 @@ describe("Frontend UI Hooks Reactivity", () => {
     }
   })
 
+  it("autosaves title changes even when a block has an empty required field", async () => {
+    vi.useFakeTimers()
+
+    const autosaveSpy = vi.fn(async () => {})
+    const submitSpy = vi.fn(async () => {})
+    const ref = React.createRef<FormEngineHandle>()
+    const fields: FieldSchema[] = [
+      { name: "title", type: "text", label: "Title", required: true },
+      {
+        name: "body",
+        type: "blocks",
+        label: "Body",
+        blocks: [
+          {
+            slug: "hero",
+            fields: [{ name: "heading", type: "text", label: "Heading", required: true }],
+          },
+        ],
+      } as unknown as FieldSchema,
+    ]
+
+    try {
+      renderWithQueryClient(
+        <FormEngine
+          ref={ref}
+          collection="pages"
+          fields={fields}
+          defaultValues={{ id: "page-1", title: "Old title", body: [{ blockType: "hero", heading: "" }] }}
+          onSubmit={submitSpy}
+          autosave={{
+            enabled: true,
+            delayMs: 500,
+            onSave: autosaveSpy,
+          }}
+        />
+      )
+
+      const titleInput = document.querySelector('input[name="title"]') as HTMLInputElement
+      fireEvent.change(titleInput, { target: { value: "New title" } })
+
+      await act(async () => {
+        vi.advanceTimersByTime(500)
+        await vi.runOnlyPendingTimersAsync()
+      })
+
+      expect(autosaveSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "New title", body: [{ blockType: "hero", heading: "" }] }),
+      )
+
+      // Manual draft save bypasses block validation, while publishing/transition still rejects.
+      await act(async () => {
+        await ref.current!.submitCurrentDraft({ skipBlockValidation: true })
+      })
+      expect(submitSpy).toHaveBeenCalledTimes(1)
+
+      await expect(
+        act(async () => {
+          await ref.current!.submitCurrentDraft()
+        }),
+      ).rejects.toThrow()
+      expect(submitSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("keeps the change-password section in the default tab when explicit tabs exist", async () => {
     const user = userEvent.setup()
 

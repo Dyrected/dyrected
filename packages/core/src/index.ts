@@ -1108,6 +1108,7 @@ export * from "./trash.js";
 export * from "./services/email-template.js";
 export * from "./types/ai.js";
 export { z } from "zod";
+export { validateBlockFields, assertValidBlockFields, type ValidateBlockFieldsOptions } from "./utils/validate-blocks.js";
 export * from "./utils/app-name.js";
 export * from "./utils/url-pattern.js";
 export * from "./utils/rich-text-sanitizer.js";
