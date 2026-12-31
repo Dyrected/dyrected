@@ -1,60 +1,95 @@
 # 03 — Ask my developer
 
-**Status:** Not started · **Phase:** Next · **Depends on:** 01, and 02 for the live-site entry · **Index:** [README](README.md)
+**Status:** Not started · **Phase:** Next, after 01 and 02 · **Depends on:** — · **Index:** [README](README.md)
 
 ## Outcome
 
-An editor who is stuck sends a short request from the page they are on. The developer gets a link to that exact place. No threads yet.
+A client who is stuck on any content taps **Ask my developer** and lands in WhatsApp or email, with a message already saying what they were looking at.
 
-## Scope
-
-A button in both editors, a short form, a notification, and a list of open requests with "Resolve". Live-site entry from the pill **opens the admin** with the form showing, so it works cross-origin too.
-
-## Data
-
-A reserved `__comments` collection, so spec 04 can add threads without a migration.
-
-`id`, `kind` (`change_request` here), `status` (`open` or `resolved`), `targetType` (`collection` or `global`), `targetSlug`, `documentId`, `fieldPath`, `body`, `authorId`, `authorCollection`, `authorName`, `pageUrl`, `resolvedBy`, `resolvedAt`, timestamps, plus the project and tenant scope fields.
-
-Do not store the author's email on the record; read it when sending.
-
-## Access
-
-- Only users of the **admin** auth collection, with `read` on the target (row rules included), can create or read. Being able to read a public page is not enough, and site members are excluded.
-- Resolve: admins, or users with `update` on the target.
-- Rate-limit creation.
-- Hidden from the content sidebar, Trash and MCP write tools.
+No database, request list, notifications or threads.
 
 ## Configuration
 
-`/api/schemas` sends the whole `admin` block to every signed-in user, so secrets must not live there.
+The developer picks one channel.
 
 ```ts
-admin: { requests: { enabled: true, label: "Ask my developer" } } // sent to the browser
-requests: { notify: { emails: ["dev@example.com"], webhookUrl: process.env.REQUESTS_WEBHOOK } } // server only
+export default defineConfig({
+  admin: {
+    askDeveloper: { whatsapp: "+2348012345678" },
+    // or: askDeveloper: { email: "dev@example.com" },
+  },
+});
 ```
 
-The new top-level key must be left out of `/api/schemas`, and Cloud's `onSchemaFetch` lists its keys one by one, so it must be added there. Send webhooks only to HTTPS public addresses. A failed notification never loses the request: it stays in the list.
+```ts
+export interface AdminConfig {
+  /**
+   * Adds an "Ask my developer" button to every content screen.
+   * Signed-in users can see the number or address. Leave unset to hide the button.
+   */
+  askDeveloper?:
+    | { whatsapp: string; email?: never } // international format, with country code
+    | { email: string; whatsapp?: never };
+}
+```
+
+It is plain JSON, so it works on Cloud and can differ per client with a per-request config. `/api/schemas` does not send it to signed-out callers.
+
+## Where the button appears
+
+Every document and global, with or without a preview: the document editor, the global editor and the detail page.
+
+## The message
+
+```
+Hi, I need help with Pages → Home.
+Page: https://www.example.com/
+Editor: https://www.example.com/admin/collections/pages/123/edit
+From: Ada Okafor
+```
+
+- `Page` is included only when the content has a `previewUrl`.
+- The client can change the text before sending. Nothing is sent for them.
+- No field values are put in the message.
+- A new, unsaved document links to its collection.
+
+| Channel | Link |
+| --- | --- |
+| WhatsApp | `https://wa.me/<digits only>?text=<encoded message>` |
+| Email | `mailto:<address>?subject=<encoded>&body=<encoded message>` |
+
+Encode every value. WhatsApp opens in a new tab, so unsaved edits are not lost.
+
+## Pattern notes
+
+Reuse the `documentActions` list in `edit-page.tsx`, and match the existing header buttons in `editor-page.tsx` and the detail page.
 
 ## Tasks
 
-- [ ] Collection, endpoints, access checks, tests for each denied case
-- [ ] Button and form in both editors (`?request=1` opens it)
-- [ ] Open requests list with links to `?view=preview&focus=<fieldPath>`
-- [ ] Email and webhook notification
-- [ ] Pill menu item
-- [ ] `doctor`: enabled with no email provider or webhook
-- [ ] Docs, skill reference, Cloud sandbox check, the new nav entry on a per-request config
+- [ ] Type and TSDoc
+- [ ] Message and link builder, with tests for encoding and both channels
+- [ ] Button on the three screens
+- [ ] `doctor`: number without a country code, or an invalid email
+- [ ] Docs, skill reference
+- [ ] Cloud sandbox check, including a per-request config
 
 ## Acceptance
 
-- [ ] An editor sends a request in under 30 seconds and sees that it was sent
-- [ ] The developer's link opens the same page and field
-- [ ] A visitor, a site member, and an editor without read access all get nothing
-- [ ] `webhookUrl` and `emails` never appear in any API response
+- [ ] With nothing configured, no button
+- [ ] WhatsApp and email each open with the right message on desktop and phone
+- [ ] Unsaved edits are still there when the client comes back
+
+## Success criteria
+
+| Outcome | Target | How to measure |
+| --- | --- | --- |
+| Clients can ask without help | 4 of 5 send a message in under 30 seconds | Watch 5 non-developers |
+| Developers know what is meant | No follow-up asking "which page?" | Ask pilot developers |
+
+If pilot clients use it often and developers lose track, consider a request list with statuses in the admin.
 
 ## Screenshots (`screenshots/03/`)
 
-`request-button`, `request-form`, `request-error`, `request-sent`, `requests-list`, `requests-empty`.
+`button-document`, `button-global`, `button-detail`, each at desktop and mobile.
 
-**Skills:** `ui-ux-dialog`, `ui-ux-form`, `ui-ux-table` (list and Resolve), `ui-ux-passive`.
+**Skills:** `ui-ux-active`.

@@ -15,11 +15,11 @@ So there is **no session check, no API call and no handoff token**. Someone who 
 | Setup | How the cookie is set |
 | --- | --- |
 | Admin and site on one origin | The admin sets it on sign-in and clears it on sign-out |
-| Admin on another origin (Cloud) | "Open live site" in the admin adds `#dy-edit` to the site URL; the bar sets the cookie and removes the fragment |
+| Admin on another origin (Cloud) | **View site** and "Open live site" in the admin add `#dy-edit` to the site URL; the bar sets the cookie and removes the fragment |
 
 - Default lifetime 365 days, renewed on each visit. Cookies cannot exceed about 400 days.
 - Safari keeps script-set cookies for only 7 days without a visit. `@dyrected/next` and `@dyrected/nuxt` ship an optional server route that sets the cookie from the server to avoid this. Document the limit for plain React and Vue.
-- Cross-origin editors who never click "Open live site" never get the pill. Say so in the docs, and add "Open your site" where editors land.
+- Cross-origin editors who have never opened the site from the admin don't get the pill. **View site** ([spec 01](01-view-site-and-preview-first.md)) is how they do. Say so in the docs.
 - `adminUrl` comes from the site's own config, never from the URL.
 
 ## How the bar knows which page it is on
@@ -68,7 +68,7 @@ Shared cookie, URL and registry logic lives in `@dyrected/sdk`; framework packag
 
 - [ ] Draw the pill and its menu with `ui-consistency:design` (no existing counterpart)
 - [ ] SDK helpers
-- [ ] Set and clear the cookie in the admin; `#dy-edit` on "Open live site"
+- [ ] Set and clear the cookie in the admin; `#dy-edit` on **View site** and "Open live site"
 - [ ] React and Next.js components, server route
 - [ ] Vue and Nuxt components, auto-registration, Nitro route
 - [ ] `doctor`: `editBar.enabled` without `siteUrl`, or a cross-origin admin without `adminUrl`
