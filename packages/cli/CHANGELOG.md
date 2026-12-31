@@ -1,5 +1,13 @@
 # dyrected
 
+## 2.45.2
+
+### Patch Changes
+
+- 004274c: `deploy`, `secrets` and `doctor` now work with the `DYRECTED_URL` the dashboard gives you. When it is your project's `dyrected.app` address, the CLI talks to the Cloud API instead of stopping with an error.
+  - @dyrected/core@2.45.2
+  - @dyrected/sdk@2.45.2
+
 ## 2.45.1
 
 ### Patch Changes
