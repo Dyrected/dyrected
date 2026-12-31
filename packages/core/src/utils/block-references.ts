@@ -136,6 +136,11 @@ export function normalizeSchemaFragment<T extends SchemaFragment>(
   };
 }
 
+
+/** A project's own MCP settings win, except that the app turning MCP off always holds. */
+function mergeMcpConfig(base: DyrectedConfig["mcp"], dynamic: DyrectedConfig["mcp"]): DyrectedConfig["mcp"] {
+  return { ...base, ...dynamic, ...(base?.enabled === false ? { enabled: false } : {}) };
+}
 export function mergeDynamicConfig(
   baseConfig: DyrectedConfig,
   dynamic: Awaited<ReturnType<NonNullable<DyrectedConfig["onSchemaFetch"]>>>,
@@ -164,6 +169,7 @@ export function mergeDynamicConfig(
     ...(dynamic.admin
       ? { admin: { ...baseConfig.admin, ...dynamic.admin } }
       : {}),
+    ...(dynamic.mcp ? { mcp: mergeMcpConfig(baseConfig.mcp, dynamic.mcp) } : {}),
     ...(dynamic.adminAuth
       ? { adminAuth: { ...baseConfig.adminAuth, ...dynamic.adminAuth } }
       : {}),

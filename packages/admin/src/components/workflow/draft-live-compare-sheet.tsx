@@ -148,7 +148,7 @@ function Comparison({
         {cards.length} {cards.length === 1 ? "change" : "changes"}
       </p>
       <ul className="dy-m-0 dy-list-none dy-space-y-2 dy-p-0">
-        {cards.map((card) => <Change key={card.id} card={card} />)}
+        {cards.map((card) => <ChangeCard key={card.id} card={card} />)}
       </ul>
     </div>
   )
@@ -158,7 +158,10 @@ const elementPath = (path: string) => path.replace(/\.(removed\.\d+|order)$/, ""
 
 const WORD_FIELDS = new Set(["text", "textarea", "email", "url"])
 
-function Change({ card }: { card: CompareCard }) {
+const DRAFT_TITLES: [string, string] = ["Live now", "Your draft"]
+
+/** One changed field or section, before and after. Also used to review AI proposals. */
+export function ChangeCard({ card, titles = DRAFT_TITLES }: { card: CompareCard; titles?: [string, string] }) {
   const { schemas } = useDyrected()
   const field = card.field as Field | undefined
   const target = field as { relationTo?: string; collection?: string } | undefined
@@ -179,7 +182,7 @@ function Change({ card }: { card: CompareCard }) {
         <Prose card={card} />
       ) : (
         <dl className={isMedia ? "dy-m-0 dy-flex dy-flex-wrap dy-gap-4" : "dy-m-0 dy-space-y-2"}>
-          {([["Live now", card.liveValue], ["Your draft", card.draftValue]] as const).map(([title, value]) => (
+          {([[titles[0], card.liveValue], [titles[1], card.draftValue]] as const).map(([title, value]) => (
             <div key={title} className="dy-space-y-1">
               <dt className="dy-text-xs dy-text-muted-foreground">{title}</dt>
               <dd className="dy-m-0 dy-break-words">

@@ -850,6 +850,11 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
   access?: {
     read?: AccessRule<TDoc>;
     update?: AccessRule<TDoc>;
+    /**
+     * Controls who can read this global's history in `GET /api/audit`, when it has `audit` on. Falls back to the
+     * `update` rule when omitted. A signed-in user is always needed, and field read rules still apply.
+     */
+    readAudit?: AccessRule<TDoc>;
   };
 
   /**
@@ -922,6 +927,13 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
     /** Specific guidelines, context, or instructions when interacting with this global. */
     prompt?: string;
   };
+
+  /**
+   * Keeps the previous value of this global in Audit History on every change. Agents need it to change a global live.
+   *
+   * @default false
+   */
+  audit?: boolean;
 
   /**
    * Initial data to seed this global with the first time it is fetched and

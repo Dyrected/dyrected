@@ -12,6 +12,8 @@ import { AuthController } from "./controllers/auth.controller.js";
 import { AdminAuthController } from "./controllers/admin-auth.controller.js";
 import { PreviewController } from "./controllers/preview.controller.js";
 import { AuditController } from "./controllers/audit.controller.js";
+import { McpController } from "./controllers/mcp.controller.js";
+import { handleMcpRequest } from "./mcp/server.js";
 import { AIController } from "./controllers/ai.controller.js";
 import { requireAuth, optionalAuth } from "./middleware/auth.js";
 import { isCollectionAdmin, isSelfServiceRule } from "./utils/admin-collection-access.js";
@@ -1561,10 +1563,22 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
   app.post("/api/admin/auth/:provider/exchange", (c) => adminAuthController.exchange(c));
   app.post("/api/admin/logout", (c) => adminAuthController.logout(c));
 
-  // 2c. AI Routes
+  // 2c. MCP: the endpoint outside AI tools call, and token management for the admin.
+  // The endpoint authenticates with its own tokens, and answers "disabled" unless the project turns MCP on.
+  app.all(config.mcp?.path ?? "/api/mcp", (c) => handleMcpRequest(c, config));
+  const mcpController = new McpController(config);
+  app.get("/api/mcp/status", requireAuth(config), requireAdminUser(config), (c) => mcpController.status(c));
+  app.get("/api/mcp/tokens", requireAuth(config), requireAdminUser(config), (c) => mcpController.list(c));
+  app.post("/api/mcp/tokens", requireAuth(config), requireAdminUser(config), (c) => mcpController.create(c));
+  app.delete("/api/mcp/tokens/:id", requireAuth(config), requireAdminUser(config), (c) => mcpController.revoke(c));
+
+  // 2d. AI Routes
   const aiController = new AIController(config);
   // Signed-in only: these routes read and delete conversations, run tools and spend model credits.
-  app.use("/api/ai/*", requireAuth(config), requireAdminUser(config), aiRateLimit(config));
+  app.use("/api/ai/*", requireAuth(config), requireAdminUser(config));
+  // Reviewing proposals spends no model credits, and must work when only MCP is in use.
+  const limitAi = aiRateLimit(config);
+  app.use("/api/ai/*", (c, next) => (c.req.path.includes("/ai/actions") ? next() : limitAi(c, next)));
 
   app.post("/api/ai/chat", (c) => aiController.chat(c));
   app.post("/api/ai/threads", (c) => aiController.createThread(c));
@@ -1575,6 +1589,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
   app.post("/api/ai/threads/:threadId/messages", (c) => aiController.postMessage(c));
   app.post("/api/ai/rag/reindex", (c) => aiController.reindex(c));
   app.post("/api/ai/rag/search", (c) => aiController.searchRAG(c));
+  app.get("/api/ai/actions", (c) => aiController.listActions(c));
   app.get("/api/ai/actions/:actionId", (c) => aiController.getAction(c));
   app.post("/api/ai/actions/:actionId/execute", (c) => aiController.executeAction(c));
   app.post("/api/ai/actions/:actionId/reject", (c) => aiController.rejectAction(c));

@@ -7,6 +7,7 @@ import { applyPlugins, findDuplicateSettingProblems, findInviteFieldProblems, fi
 import { resolveAppSrcDir } from "../utils/detect.js";
 import { loadCommandEnv } from "../utils/env.js";
 import { checkAdminAuth, checkEmail, checkLocalSecrets, checkModel, checkNavigation, checkSite, isCloudProject } from "../doctor/local-checks.js";
+import { checkMcp } from "../doctor/mcp-checks.js";
 import { checkCloud, checkServerNavigation } from "../doctor/remote-checks.js";
 import { buildReport, type DoctorFinding, type DoctorReport, type DoctorSkipped } from "../doctor/report.js";
 
@@ -243,6 +244,7 @@ export async function runDoctor(options: DoctorOptions, cwd = process.cwd()): Pr
   await run("auth", () => checkAdminAuth(config));
   await run("site", () => checkSite(config));
   await run("model", () => checkModel(config));
+  await run("mcp", () => checkMcp(config, cwd));
 
   const remote = { cwd, configPath, components: options.components, url: options.url, envPath: options.envPath };
   for (const result of [await checkCloud(config, remote), await checkServerNavigation(config, remote)]) {

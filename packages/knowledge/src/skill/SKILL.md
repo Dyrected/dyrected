@@ -27,6 +27,7 @@ Read the installed types before using an API, because this skill can be older or
 | --- | --- | --- |
 | Make a new or existing site editable | `references/existing-site.md`, `references/modeling.md`, `references/frontend.md` | After the content plan |
 | Add a page or section, or let the client add pages | `references/modeling.md`, `references/frontend.md` | Only if stored data changes |
+| Let an AI tool read or edit the content (MCP) | `references/mcp.md` | Before creating a token or allowing live edits |
 | Forms, email, SEO | `references/plugins.md`, `references/access.md` | Before sending a real email |
 | Preview or click-to-edit | `references/frontend.md` | No |
 | Rename or remove a field or block | `references/modeling.md` | Always, before removing |

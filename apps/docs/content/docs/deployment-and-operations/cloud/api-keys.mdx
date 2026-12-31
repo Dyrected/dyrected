@@ -5,6 +5,8 @@ description: Use the publishable key in your app and secret keys on your server 
 
 A Cloud project has two kinds of key. One is made to be seen. The other must stay private.
 
+AI tools don't use either of them. They connect with their own `dy_mcp_` token, which you can limit and revoke one tool at a time. See [Let AI Tools Edit Your Content](/docs/guides/ai-and-coding-agents/mcp-server) (self-hosted apps only for now).
+
 | | Publishable key | Secret key |
 | --- | --- | --- |
 | Starts with | `dy_pk_` (older projects: `sk_live_`) | `dy_sk_` |

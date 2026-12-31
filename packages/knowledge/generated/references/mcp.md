@@ -1,0 +1,64 @@
+# MCP: letting AI tools work with the content
+
+Every Dyrected app can serve an MCP server at `/api/mcp`, so Claude, Cursor, Lovable and other tools can read
+the content model and change content with the owner's permission. You don't build tools for this.
+
+## Turn it on
+
+```ts
+export default defineConfig({
+  mcp: { enabled: true },
+  // ...
+});
+```
+
+It is off until then. After a restart or deploy, an administrator opens **AI tools** in the account menu, creates a
+token and copies the connection snippet. The token is shown once. Never ask the person to paste it into chat, and
+never put it in a `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_` variable.
+
+## Modes
+
+| Mode | What it can do |
+| --- | --- |
+| Read only | Read content and the schema |
+| Propose changes | Also queue changes for a person to approve under **AI Proposals** |
+| Edit drafts | Also save drafts and upload files (uploads are public at once) |
+| Edit & publish | Also change the live site |
+
+Suggest **Propose changes** unless the person asks for more. A token can never do more than its owner can.
+
+## What to set in the config
+
+```ts
+mcp: {
+  enabled: true,
+  excludeCollections: ["orders"],   // agents never see these
+  excludeGlobals: ["billing"],
+  media: { enabled: true },         // let agents upload files
+  allowedScopes: ["schema:read", "content:read", "content:propose"], // caps every token
+  instructions: "British spelling. Never change prices.",
+}
+```
+
+- A collection or global needs `audit: true` before an agent may change it live.
+- A collection needs trash (on by default) before an agent may delete from it. Nothing is ever deleted for good.
+- Sign-in collections and Dyrected's own collections are always hidden.
+- In a multi-tenant app, each token works in one tenant.
+- To hide the two admin screens, set `admin.features.mcp: false`. To show them to every signed-in user, set `true`.
+
+## Check it
+
+Run `npx dyrected doctor`. It reports content that can't be changed live, deletes that will be refused and tokens
+left in public variables. Then ask the connected tool to list the collections.
+
+## When a call fails
+
+| Code | Meaning and fix |
+| --- | --- |
+| `MCP_DISABLED` | Set `mcp: { enabled: true }` and restart or redeploy |
+| `INVALID_MCP_TOKEN` | Create a new token under **AI tools** |
+| `SECRET_KEY_NOT_ALLOWED`, `PUBLISHABLE_KEY_NOT_ALLOWED` | Use a `dy_mcp_` token, not a project key |
+| `MCP_SCOPE_REQUIRED` | The token's mode is too low. Create one with a higher mode |
+| `AUDIT_REQUIRED` | Add `audit: true` to that collection or global |
+| `TRASH_DISABLED` | Turn trash on for that collection, or delete in the admin |
+| `STALE_DOCUMENT` | It changed since the tool read it. Read it again, then retry |

@@ -36,6 +36,7 @@ Self-hosting is a hosting choice for the same platform: Dyrected runs inside you
 - [Custom Components in Dyrected Cloud](https://docs.dyrected.com/docs/deployment-and-operations/cloud/custom-components): Take the custom fields, forms and pages you already use in your own app and run them in the admin that Dyrected Cloud hosts for your project, with React or Vue.
 - [Dashboard plugins and composition](https://docs.dyrected.com/docs/deployment-and-operations/cloud/dashboard-plugins): Install plugins from the Cloud dashboard, understand how they combine with your deployed config, and move them into code.
 - [Deployments and rollback](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments): Ship your config to Dyrected Cloud, understand why a deploy can be refused, and roll back to an earlier build.
+- [Deploy from GitHub](https://docs.dyrected.com/docs/deployment-and-operations/cloud/git-auto-deploy): Publish your content model every time you push, without running a command yourself.
 - [Isolate runtime, limits and logs](https://docs.dyrected.com/docs/deployment-and-operations/cloud/isolate-runtime): Know what your functions can use in Dyrected Cloud, how long they can run, and where to read their logs.
 - [Cloud Operations](https://docs.dyrected.com/docs/deployment-and-operations/cloud/overview): Run your project on Dyrected Cloud, from your first deploy to rollback, secrets, plugins and logs.
 - [Install Plugins in Dyrected Cloud](https://docs.dyrected.com/docs/deployment-and-operations/cloud/plugins): Add a plugin to your Cloud project from the dashboard, see what it can access before you accept it, and turn it off, roll it back or move it into your code later.
@@ -170,6 +171,8 @@ Self-hosting is a hosting choice for the same platform: Dyrected runs inside you
 - [Create a media upload collection](https://docs.dyrected.com/docs/examples-and-recipes/library/upload-collection): Enable file uploads and capture accessible metadata in a dedicated media collection.
 - [Build a walk-in check-in form](https://docs.dyrected.com/docs/examples-and-recipes/library/walk-in-check-in-form): Replace a collection's create screen with a small desk form that saves a guest as attending and checked in, through the normal create path.
 - [Add Dyrected skill to your agent](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/add-dyrected-skill-to-your-agent): Install the Dyrected skill so your coding agent knows how to model content, wire your frontend and deploy safely with Dyrected.
+- [Use Dyrected in an AI App Builder](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/ai-app-builders): Make a Lovable, Bolt, v0 or Replit site editable without opening a terminal.
+- [Let AI Tools Edit Your Content](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server): Turn on your project's MCP server, create a token, and review what an AI tool asks to change.
 - [Set up in four steps](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/set-up-in-four-steps): Install Dyrected, make one thing editable, check that it worked and hand over to your editor.
 - [Setting Up Your Cloud Project](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/setting-up-your-cloud-site): Create a Dyrected Cloud project, collect the browser-safe credentials and secret key, and choose the right editor entry point before you connect an AI-built site.
 - [Using the Dyrected prompt](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/using-the-dyrected-prompt): Give a coding agent a staged, project-aware workflow for connecting an existing site to Dyrected without changing its design or behaviour.
@@ -278,6 +281,7 @@ Self-hosting is a hosting choice for the same platform: Dyrected runs inside you
 - [Slate (legacy)](https://docs.dyrected.com/docs/model-content/rich-text/slate)
 - [Views](https://docs.dyrected.com/docs/model-content/rich-text/views)
 - [CLI](https://docs.dyrected.com/docs/reference/cli): The `dyrected` command-line tool — scaffold a project, generate types, sync your schema to the Cloud, emit AI rules, and upgrade packages. Every command and flag in one place.
+- [MCP Tools Reference](https://docs.dyrected.com/docs/reference/mcp-tools): Every MCP tool, resource, scope, setting, limit and error code.
 - [Generating Types](https://docs.dyrected.com/docs/reference/typescript/generating-types): Generate a Dyrected types file from local config or a running site, and know when that workflow is better than inference alone.
 - [InferSchema](https://docs.dyrected.com/docs/reference/typescript/infer-schema): Derive a typed SDK schema from your exported collection and global constants, and know when this path is better than generating a file.
 - [Overview](https://docs.dyrected.com/docs/reference/typescript/overview): Understand Dyrected's TypeScript story, when inference is enough, and when to generate a shareable types file.

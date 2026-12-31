@@ -44,7 +44,7 @@ import {
   workflowLockMessage,
 } from "../workflows.js";
 import { withoutDriverResult } from "../utils/driver-result.js";
-import { AuditService } from "./audit.service.js";
+import { AuditService, type AuditActor } from "./audit.service.js";
 import { DefaultsService } from "./defaults.service.js";
 import { PopulationService } from "./population.service.js";
 import { RAGService } from "./rag/rag.service.js";
@@ -88,6 +88,8 @@ export interface RequestScope {
   selectedTenant?: string;
   /** The workspace the project belongs to, when the host has them. Files are stored under `<workspace>/<project>`. */
   workspaceId?: string;
+  /** Who is acting, when it is an agent or an approved proposal. Kept in Audit History. */
+  actor?: AuditActor;
 }
 
 /** A file to upload. A browser `File` fits, and so does anything with these four members. */
@@ -112,6 +114,11 @@ export interface FindArgs {
    * stored text is returned as written.
    */
   interpolate?: boolean;
+  /**
+   * A filter the server adds, such as the caller's tenant. Unlike `where`, it is not checked against the filterable
+   * fields, so it is never dropped. Never pass request input here.
+   */
+  constraint?: Record<string, any>;
 }
 
 export interface FindEvents {
@@ -194,6 +201,7 @@ export class CollectionService {
     if (beforeReadResult !== undefined) where = beforeReadResult;
 
     where = this.restrictToPublished(where, scope);
+    if (args.constraint) where = where ? mergeWhereConstraint(where, args.constraint) : args.constraint;
 
     if (!scope.overrideAccess) {
       const access = await resolveCollectionAccess(config, this.collection.slug, "read", this.collection.access?.read, {
@@ -936,6 +944,7 @@ export class CollectionService {
       AuditService.log(
         db,
         {
+          actor: scope.actor,
           operation: "restore",
           collection: this.collection.slug,
           documentId: entry.docId as string,
@@ -1004,6 +1013,7 @@ export class CollectionService {
       AuditService.log(
         db,
         {
+          actor: scope.actor,
           operation: "purge",
           collection: this.collection.slug,
           documentId: entry.docId as string,
@@ -1058,6 +1068,7 @@ export class CollectionService {
       AuditService.log(
         db,
         {
+          actor: scope.actor,
           operation: "trash-empty",
           collection: this.collection.slug,
           user: user ? { id: user.sub, collection: user.collection, email: user.email } : undefined,
@@ -1227,7 +1238,7 @@ export class CollectionService {
    * returning the documents. Each named operation may carry its own `where`, which is checked the way `find` checks
    * one, and the caller's read-access constraint is added to every operation.
    */
-  async aggregate(args: { aggregates: AggregateInput; groupBy?: string }, scope: RequestScope, events: FindEvents = {}): Promise<AggregateResult> {
+  async aggregate(args: { aggregates: AggregateInput; groupBy?: string; constraint?: Record<string, unknown> }, scope: RequestScope, events: FindEvents = {}): Promise<AggregateResult> {
     const { config, user } = scope;
     const db = this.requireDb(config);
 
@@ -1244,7 +1255,9 @@ export class CollectionService {
         throw new ServiceError(400, { message: `Aggregate operation "${name}" must be an object` });
       }
       let where = await this.checkFilters((operation as { where?: Record<string, any> }).where, config, events);
-      if (constraint) where = where ? mergeWhereConstraint(where, constraint) : constraint;
+      for (const required of [constraint, args.constraint]) {
+        if (required) where = where ? mergeWhereConstraint(where, required) : required;
+      }
       aggregates[name] = { ...operation, where };
     }
 
@@ -1469,13 +1482,14 @@ export class CollectionService {
     documentId: string,
     before: any,
     after: any,
-    { config, user }: RequestScope,
+    { config, user, actor }: RequestScope,
   ) {
     if (!this.collection.audit) return;
     AuditService.log(
       config.db!,
       {
-        operation,
+          actor,
+          operation,
         collection: this.collection.slug,
         documentId,
         user: user ? { id: user.sub, collection: user.collection, email: user.email } : undefined,
@@ -1612,6 +1626,17 @@ export class CollectionService {
   private materialize(doc: any, { user, overrideAccess }: RequestScope): any {
     const { workflow } = this.collection;
     return workflow ? materializeWorkflowDocument(doc, workflow, user, { includeDrafts: overrideAccess }) : doc;
+  }
+
+  /**
+   * A record the caller already holds, such as a stored snapshot, as this scope may see it: workflow drafts, defaults,
+   * `afterRead` hooks, field read access and no credentials. Collection and row access are not checked here.
+   */
+  async presentDocument(stored: Record<string, unknown>, scope: RequestScope): Promise<Record<string, unknown> | null> {
+    const visible = this.materialize(stored, scope);
+    if (!visible) return null;
+    const doc = await this.presentStored(visible, scope);
+    return this.collection.auth && doc && typeof doc === "object" ? stripAuthSecrets(doc) : doc;
   }
 
   /** Defaults, `afterRead` hooks and field read access for one stored document. */

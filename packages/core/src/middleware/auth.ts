@@ -187,7 +187,8 @@ export function optionalAuth(config?: DyrectedConfig) {
 
     const token = getBearerToken(c);
 
-    if (token) {
+    // MCP tokens are not sign-in tokens; the MCP endpoint checks them itself.
+    if (token && !token.startsWith('dy_mcp_')) {
       try {
         const resolved = await resolveAuthenticatedRequest(
           token,

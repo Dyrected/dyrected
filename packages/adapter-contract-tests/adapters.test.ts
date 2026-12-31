@@ -16,6 +16,7 @@ import { runMultiTenantE2E } from "./multi-tenant.e2e.js";
 import { runServerClientE2E } from "./server-client.e2e.js";
 import { runEndpointsE2E } from "./endpoints.e2e.js";
 import { runSeoPluginE2E } from "./plugin-seo.e2e.js";
+import { runMcpE2E } from "./mcp.e2e.js";
 
 const tempPaths: string[] = [];
 
@@ -277,5 +278,14 @@ runSeoPluginE2E(
       url: process.env.TEST_MONGODB_URL!,
       dbName: process.env.TEST_MONGODB_DB || "dyrected_contract",
     }),
+  { skip: !process.env.TEST_MONGODB_URL },
+);
+
+runMcpE2E("SQLite", () => new SqliteAdapter({ filename: ":memory:" }));
+runMcpE2E("PostgreSQL", () => new PostgresAdapter({ url: process.env.TEST_POSTGRES_URL! }), { skip: !process.env.TEST_POSTGRES_URL });
+runMcpE2E("MySQL", () => new MysqlAdapter({ url: process.env.TEST_MYSQL_URL! }), { skip: !process.env.TEST_MYSQL_URL });
+runMcpE2E(
+  "MongoDB",
+  () => new MongoAdapter({ url: process.env.TEST_MONGODB_URL!, dbName: process.env.TEST_MONGODB_DB || "dyrected_contract" }),
   { skip: !process.env.TEST_MONGODB_URL },
 );

@@ -99,4 +99,10 @@ export const Orders = defineCollection({
 });
 ```
 
+### Globals
+
+Globals take `audit: true` too. Their entries appear in `client.audit()` with the collection name `global:<slug>`.
+
+A global's history is stricter than a collection's, because globals are often public to read. You need to be signed in, and by default you need to be allowed to **update** the global. Set `access.readAudit` on the global to change who that is. Field read rules still apply to the values in each entry.
+
 `readAudit` falls back to the collection's `read` rule when you leave it off, so you only set it when the audit trail needs to be more restricted than the documents themselves. It accepts the same forms as any other access rule — `true`/`false`, a Jexl expression, or a named policy.

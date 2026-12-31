@@ -158,7 +158,7 @@ function RetentionBadge({ purgeAt }: { purgeAt: TrashEntrySnapshot["purgeAt"] })
   )
 }
 
-function ListState({
+export function ListState({
   icon: Icon,
   title,
   message,

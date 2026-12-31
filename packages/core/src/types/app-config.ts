@@ -18,6 +18,7 @@ import type { CollectionConfig, GlobalConfig } from "./schema-config.js";
 import type { DestinationStream, Logger, LoggerOptions } from "pino";
 import type { HookRequestContext } from "./request.js";
 import type { AIConfig } from "./ai.js";
+import type { DyrectedMCPConfig, McpTokenStore } from "./mcp.js";
 import type { EmailTemplateArgs, EmailTemplateResult, OutboundEmail } from "./email.js";
 
 export type DyrectedLoggerConfig =
@@ -463,6 +464,8 @@ export interface DyrectedConfig<
     >;
     admin?: AdminConfig;
     adminAuth?: AdminAuthConfig;
+    /** The project's MCP settings, so a host can turn the server on or off per project. */
+    mcp?: DyrectedMCPConfig;
   }>;
 
   /**
@@ -474,6 +477,15 @@ export interface DyrectedConfig<
    * App-wide trash & retention configuration.
    */
   trash?: AppTrashConfig;
+
+  /**
+   * The MCP server, which lets outside AI tools such as Claude or Cursor read and edit content with a token you
+   * create. Off unless you turn it on.
+   */
+  mcp?: DyrectedMCPConfig;
+
+  /** Where MCP tokens are kept. Defaults to the database. Hosts such as Cloud provide their own. */
+  mcpTokenStore?: McpTokenStore;
 }
 
 export interface AppTrashConfig {

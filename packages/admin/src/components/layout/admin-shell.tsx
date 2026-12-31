@@ -24,6 +24,8 @@ import {
   SlidersHorizontal,
   Trash2,
   FileText,
+  ClipboardCheck,
+  Plug,
   icons,
 } from "lucide-react"
 import type { CompiledNavItem } from "@dyrected/sdk"
@@ -44,6 +46,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/
 import { Button } from "../ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet"
 import { useAdminTheme } from "../../hooks/use-admin-theme"
+import { useAiProposalsNav } from "../../hooks/use-ai-proposals"
 const DyrectedAILipTrigger = React.lazy(() =>
   import("../ai/DyrectedAILipTrigger").then((m) => ({ default: m.DyrectedAILipTrigger }))
 )
@@ -728,7 +731,8 @@ function SidebarInner({
   className?: string
 }) {
   const { client, user, navigation, badges } = useDyrected()
-  const { setupPageVisible } = useAdminFeatures()
+  const { setupPageVisible, aiScreens } = useAdminFeatures()
+  const proposals = useAiProposalsNav()
   const [userNavPrefs] = usePreference("admin:navigation", DEFAULT_USER_NAV_PREFERENCES, { scope: "auto" })
   const [internalCustomizing, setInternalCustomizing] = useState(false)
   const isCustomizing = isCustomizingProp !== undefined ? isCustomizingProp : internalCustomizing
@@ -1355,6 +1359,28 @@ function SidebarInner({
             )}
           </>
         )}
+        {proposals.visible && (
+          <div className="dy-space-y-0.5">
+            <NavItem
+              to="/ai-proposals"
+              icon={ClipboardCheck}
+              label="AI Proposals"
+              active={location.pathname === "/ai-proposals"}
+              collapsed={collapsed}
+              onClick={onNavigate}
+              badge={
+                proposals.pending === 0 ? null : collapsed ? (
+                  <span className="dy-absolute -dy-top-1 -dy-right-1 dy-h-2 dy-w-2 dy-rounded-full dy-bg-primary" />
+                ) : (
+                  <span className="dy-rounded-full dy-bg-muted dy-px-1.5 dy-py-0.5 dy-text-[10px] dy-font-semibold dy-tabular-nums dy-leading-none dy-text-muted-foreground dy-shrink-0">
+                    {proposals.pending}
+                    <span className="dy-sr-only"> waiting for review</span>
+                  </span>
+                )
+              }
+            />
+          </div>
+        )}
       </nav>
 
       {viewSiteUrl && <ViewSiteLink href={viewSiteUrl} collapsed={collapsed} onNavigate={onNavigate} />}
@@ -1440,6 +1466,14 @@ function SidebarInner({
                 <SlidersHorizontal className="dy-h-4 dy-w-4" />
                 Customize Navigation
               </DropdownMenuItem>
+              {aiScreens && (
+                <DropdownMenuItem asChild className="dy-cursor-pointer dy-py-2">
+                  <Link to="/ai-settings" onClick={onNavigate}>
+                    <Plug className="dy-h-4 dy-w-4" />
+                    AI tools
+                  </Link>
+                </DropdownMenuItem>
+              )}
               {setupPageVisible && (
                 <DropdownMenuItem asChild className="dy-cursor-pointer dy-py-2">
                   <Link to="/setup" onClick={onNavigate}>
