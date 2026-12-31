@@ -1,5 +1,13 @@
 # @dyrected/admin
 
+## 2.43.2
+
+### Patch Changes
+
+- 04d4157: Fix Save doing nothing on any form with a required `date` or `datetime` field. The form's validation crashed with `validator.min is not a function`, so no request was sent.
+  - @dyrected/core@2.43.2
+  - @dyrected/sdk@2.43.2
+
 ## 2.43.1
 
 ### Patch Changes
