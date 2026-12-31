@@ -5519,6 +5519,12 @@ Canonical URL: https://docs.dyrected.com/docs/deployment-and-operations/cloud/gi
 
 Your content model lives in `dyrected.config.ts`, and shipping your website does not send it to Cloud. A GitHub Action can do that on every push, which is useful when you, or your AI app builder, can't run a terminal.
 
+## Set it up from the dashboard
+
+Open your project, choose **Deployments**, then **Deploy from GitHub → Set up**. Paste your repository's address and the dashboard gives you a link that creates the file already filled in, tells you where the secret key goes, and checks that the first deploy arrived.
+
+To do it by hand instead, follow the steps below.
+
 ## Add the workflow
 
 Create this file in your repository:
@@ -26238,7 +26244,7 @@ Its `VERSION` file names the `@dyrected/core` version it was written for. If you
 | --- | --- | --- | --- |
 | What it helps with | Making an existing site editable, once | Ongoing Dyrected work in your code | Reading and editing your content |
 | Changes your code | Yes | Yes | No |
-| Where it works | Any AI builder or coding agent | Coding agents that support skills | Any tool that supports MCP, on self-hosted apps |
+| Where it works | Any AI builder or coding agent | Coding agents that support skills | Any tool that supports MCP, on Cloud or self-hosted |
 
 ## Skill or project rules?
 
@@ -26308,17 +26314,24 @@ Open `/admin` on your site and create the first account. Your existing text is a
 
 Canonical URL: https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server
 
-Your project can serve an [MCP](https://modelcontextprotocol.io) server. MCP is the standard that lets tools such as Claude, Cursor and Antigravity connect to other software. Once connected, you can ask your AI tool to "update the opening hours" and it works with your real content, under your access rules.
+Your project, on Dyrected Cloud or self-hosted, can serve an [MCP](https://modelcontextprotocol.io) server. MCP is the standard that lets tools such as Claude, Cursor and Antigravity connect to other software. Once connected, you can ask your AI tool to "update the opening hours" and it works with your real content, under your access rules.
 
 The safest way to start is to let the tool **propose** changes and have a person approve them.
-
-<Callout type="warn">
-  This works on self-hosted apps. Dyrected Cloud does not serve MCP yet.
-</Callout>
 
 The AI is the one you already use. Claude, Cursor or your app builder does the thinking on your own plan, and Dyrected only reads and writes content when it asks. You don't need an AI key to use MCP.
 
 ## Turn it on
+
+### On Dyrected Cloud
+
+1. Open your project in the Cloud dashboard and choose **Project Settings**.
+2. Under **AI tools**, choose **Turn on**. Only project owners and admins can do this.
+
+That is all. No code change or deploy is needed, and every plan includes it. Requests from AI tools count toward your plan's API requests.
+
+If your developer sets `mcp.enabled` in `dyrected.config.ts`, that setting wins and the dashboard switch is locked.
+
+### Self-hosted
 
 Add one setting to your config, then restart your app:
 
@@ -26345,10 +26358,25 @@ export default defineConfig({
 });
 ```
 
+## Connect with sign-in (Dyrected Cloud)
+
+If your tool can sign in to a server, you don't need a token. Add this address as a custom connector (Claude, ChatGPT and most app builders call it that):
+
+```text
+https://mcp.dyrected.com
+```
+
+Your tool opens Dyrected in the browser. Sign in, tick the projects it may work on, choose what it may do and select **Connect**. **Suggest changes** is chosen for you.
+
+To tie a connection to one project, use `https://mcp.dyrected.com/projects/YOUR_PROJECT_ID` instead. A connection appears on your project's **AI tools** page under the tool's name, and you can revoke it there.
+
 ## Create a token
 
-1. Sign in to the admin as an administrator.
-2. Open the account menu and choose **AI tools**.
+Use a token for a self-hosted app, or a tool that asks for one.
+
+
+1. Sign in to your project's admin. On Cloud, choose **Content** in the dashboard.
+2. Choose **AI Proposals** in the sidebar, then **Connect an AI tool**. On a self-hosted admin you can also choose **AI tools** in the account menu.
 3. Choose **Create token**, name it after the tool, and pick **Propose changes**.
 4. Copy your tool's connection snippet, which already has the token in it, or copy the token on its own. You cannot see the token again after you close the window.
 
@@ -26391,6 +26419,8 @@ A proposal waits for seven days. If the content changes in the meantime, approvi
 
 A token can never do more than the person who created it. If their role drops, the token drops with it, and if their account is removed, the token stops working. Administrators can create any mode. Other signed-in admin users can create up to **Edit drafts**, and users whose only role is `viewer` get **Read only**.
 
+On Cloud the role is the person's role on the project: owners and admins can create any mode, developers and editors up to **Edit drafts**, and viewers **Read only**.
+
 To decide this yourself, set [`mcp.tokenAccess`](https://docs.dyrected.com/docs/reference/mcp-tools#configuration).
 
 ## Safety limits
@@ -26416,7 +26446,7 @@ On collections and globals with `audit: true`, the [audit log](https://docs.dyre
 
 | What you see | What to do |
 | --- | --- |
-| `MCP_DISABLED` | Set `mcp: { enabled: true }` and restart |
+| `MCP_DISABLED` | On Cloud, turn on **AI tools** in Project Settings. Self-hosted, set `mcp: { enabled: true }` and restart |
 | `INVALID_MCP_TOKEN` | Create a new token. This one is wrong, expired or revoked |
 | `SECRET_KEY_NOT_ALLOWED` or `PUBLISHABLE_KEY_NOT_ALLOWED` | Use a `dy_mcp_` token, not a project key |
 | `AUDIT_REQUIRED` | Add `audit: true`, or use a mode that proposes |
@@ -45080,6 +45110,40 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.43.0
+
+- Editors can now move between the admin and their website, and ask for help.
+
+  - **View site** in the admin sidebar, shown when `admin.siteUrl` is set.
+  - **Edit this page** button for signed-in editors: `admin.editBar` with `<DyrectedEditBar>` and `<DyrectedEditTarget>` for Next.js, Nuxt, React and Vue.
+  - Editor links accept `?view=preview` or `?view=form`.
+  - **Ask my developer**: `admin.askDeveloper` opens WhatsApp or email with a message naming the content.
+  - `dyrected doctor` checks these settings.
+
+---
+
+## v2.42.0
+
+- AI tools can now work with your content over MCP.
+
+  - **Server:** set `mcp: { enabled: true }` and connect Claude, Cursor, Antigravity or any MCP client to `/api/mcp`. Tools read your content, propose changes for review, edit drafts or publish, depending on the token's mode, and always within the creator's own access.
+  - **Admin:** new **AI tools** screen for tokens and connection snippets, and an **AI Proposals** queue that shows each change on your real page, now and after, when the content has a preview address, and as text otherwise.
+  - **Globals:** accept `audit: true`. An AI tool can only change a collection or global live when it has it.
+  - **Doctor:** warns about content tools can't change live or delete, and reports MCP tokens left in public variables.
+  - **Knowledge:** a `SETUP_PROMPT_BUILDER` prompt for AI app builders with no terminal, and an MCP reference in the skill.
+
+  MCP is off unless you turn it on. Self-hosted apps only for now. (`@dyrected/admin`, `dyrected`, `@dyrected/core`)
+
+- The AI assistant and its proposals now respect your access rules everywhere.
+
+  - Reads and approved changes run through the same services as the REST API, so field rules, hooks, workflows and audit history apply.
+  - Proposals no longer return stored records as they are, and `proposeUpdateGlobal` checks access.
+  - Search results are checked against the signed-in user before any text is returned.
+  - Approving a proposal fails if the record changed after it was made, or if the person who proposed it lost access.
+  - AI proposals can never delete a record for good. (`@dyrected/core`)
+
+---
+
 ## v2.41.0
 
 - Add first-class `defineColorField` (`type: "color"`), expand skill field/rendering guidance, and add `dyrected doctor` modeling checks:
@@ -45809,39 +45873,6 @@ Release notes and version history across all Dyrected packages.
   **Changed: `sideEffects`**
 
   - `@dyrected/react` is marked `sideEffects: false`, and `@dyrected/next` marks only its stylesheet and config as side-effectful, so bundlers can drop whatever you import but don't use. `import "@dyrected/next/styles"` still works. (`@dyrected/next`, `@dyrected/react`)
-
----
-
-## v2.26.0
-
-- Explain metrics with `description`.
-
-  - `ViewMetric` and `ViewSubMetric` accept an optional `description`. Cards that have one show an info icon: a tooltip on hover (or keyboard focus) for mouse and trackpad users, and a bottom sheet on touch screens. The choice follows the input device, not the window width.
-  - Descriptions support `**bold**`, `*italic*`, `` `code` `` and `[links](https://…)`. Only `http`, `https` and `mailto` links are active, and everything is rendered as React elements, never HTML.
-  - Sub-metric descriptions are listed under the card's description in the same tooltip or sheet.
-  - `InfoHint` and `InlineMarkdown` are exported from `@dyrected/admin` and `@dyrected/admin/public` so custom React dashboard components can reuse the same behaviour. (`@dyrected/admin`, `@dyrected/core`)
-
----
-
-## v2.25.0
-
-- White-label the admin and enforce role menus.
-
-  **Behaviour changes to know about**
-
-  - The admin no longer adds `- Dyrected` to the browser tab title. The suffix is now `meta.titleSuffix` if set, otherwise `- <app name>`, otherwise nothing. Projects that set `titleSuffix` or `branding.logoText` see no change.
-  - Transactional emails, the API docs page, the OpenAPI title and the AI assistant no longer name "Dyrected" when no app name is configured. Set `admin.branding.appName` to name your product.
-  - Cached navigation preferences are now kept per signed-in user and cleared on sign-out. Previously one user's layout could appear for the next user on the same browser, including items they should not see.
-  - A `null` response from the preferences endpoint now resets to the default instead of keeping a stale local copy.
-
-  **New**
-
-  - `admin.branding.appName`, `logoDark`, `logoAlt`, `hidePoweredBy`; `admin.features.systemInfo` / `setupPrompt`; `admin.links.docs`; `admin.strings` for sign-in and storage copy. New helpers `resolveAppName`, `resolveTitleSuffix` and `resolveAdminString` in `@dyrected/core`.
-  - Sign-in, first-user and single sign-on screens show the configured logo and app name, and the title and favicon apply before login.
-  - Role menus: administrators can design and enforce the sidebar for a role (`admin:navigation-policy`, role scope), and preview any role with `GET /api/admin/navigation?asRole=<role>` (`client.getNavigation({ asRole, raw })`). Menus only narrow `access`, never grant it. Personal layouts cannot add items to an enforced menu.
-  - "Role Default" now takes effect: the sidebar reads personal, then role, then global, and publishing a role or global default strips the publisher's pins and own items.
-  - `silent` option for `@dyrected/nuxt` to skip the dev-server URL banner.
-  - The version lookup only runs for administrators when `features.systemInfo` is on. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/nuxt`, `@dyrected/sdk`)
 
 ---
 
