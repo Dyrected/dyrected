@@ -1,0 +1,12 @@
+{
+  "name": "dyrected",
+  "version": "1.0.0",
+  "description": "Edit your website's content in Dyrected, and build sites with Dyrected the right way.",
+  "homepage": "https://docs.dyrected.com",
+  "repository": "https://github.com/Dyrected/dyrected",
+  "author": { "name": "Dyrected" },
+  "skills": "./skills/",
+  "mcpServers": {
+    "dyrected": { "type": "http", "url": "https://mcp.dyrected.com" }
+  }
+}

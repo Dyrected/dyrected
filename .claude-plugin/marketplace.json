@@ -1,0 +1,6 @@
+{
+  "name": "dyrected",
+  "description": "The Dyrected plugin: the Dyrected skill and the connection to your Cloud projects.",
+  "owner": { "name": "Dyrected" },
+  "plugins": [{ "name": "dyrected", "source": "./", "description": "Edit your website's content from your AI tool." }]
+}
