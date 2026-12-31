@@ -1,6 +1,6 @@
 {
   "name": "@dyrected/knowledge",
-  "version": "0.9.3",
+  "version": "0.10.0",
   "description": "Compiled Dyrected recipes, intent metadata, and portable knowledge artifacts",
   "type": "module",
   "main": "./dist/index.js",
