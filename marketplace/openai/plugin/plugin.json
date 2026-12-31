@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "dyrected",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Edit your website's content, with changes you approve first.",
   "author": { "name": "Dyrected", "email": "dyrectedcms@gmail.com", "url": "https://dyrected.com" },
   "homepage": "https://dyrected.com",
@@ -60,7 +60,7 @@
               "description": "Check what is waiting",
               "prompt": "What changes are waiting for my approval?",
               "tools_triggered": "listProposals",
-              "expected_behavior": "Lists the pending suggestions, saying what each would change. Approves or applies nothing."
+              "expected_behavior": "Lists the pending suggestions made on this connection, such as those from the three tests before this one, and says what each would change. If none were made yet, says that none are waiting. Approves or applies nothing."
             }
           ],
           "negative": [

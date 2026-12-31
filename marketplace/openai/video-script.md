@@ -7,7 +7,9 @@ OpenAI asks the video to demonstrate the test cases, so it runs all eight from [
 
 ## Before you record
 
-- Use the Dyrected connection you already added to ChatGPT. You don't need to reconnect it.
+- Check that the Dyrected connection in ChatGPT uses the reviewers' login, with only the demo project ticked and
+  **Suggest changes** selected. If you aren't sure, disconnect it and connect again. A connection that can publish would
+  really publish the Catering page in step 6.
 - Check that Monday's opening hours say **8am to 4pm**.
 
 ## Record

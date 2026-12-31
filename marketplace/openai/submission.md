@@ -45,8 +45,8 @@ The demo project needs this content, because the test cases refer to it. "Sunris
 | `blog-posts` (with drafts) | One published post: **Meet our sourdough** |
 | `site-settings` (global) | Opening hours, Monday to Sunday, with Monday open 8am to 4pm |
 
-Connect with **Suggest changes**, which is selected by default. Leave one suggestion waiting for approval, such as a
-new headline for the About page, so test 5 has something to show.
+Connect with **Suggest changes**, which is selected by default. Run the tests in order on one connection: each sign-in
+only sees the suggestions it made itself, so test 5 lists what tests 2 to 4 created.
 
 ## Positive test cases
 
@@ -81,7 +81,8 @@ new headline for the About page, so test 5 has something to show.
 
 - **Prompt:** What changes are waiting for my approval?
 - **`tools_triggered`:** `listProposals`
-- **Expected behavior:** Lists the pending suggestions, saying what each would change. Approves or applies nothing.
+- **Expected behavior:** Lists the pending suggestions made on this connection, such as those from tests 2 to 4, and
+  says what each would change. If none were made yet, says that none are waiting. Approves or applies nothing.
 
 ## Negative test cases
 

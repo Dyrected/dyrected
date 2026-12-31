@@ -14,7 +14,7 @@ Everything OpenAI's plugin submission needs, kept here so the next version start
 Change `version` in [`plugin/plugin.json`](./plugin/plugin.json), then run this from `marketplace/openai`:
 
 ```bash
-rm -f dyrected-plugin.zip && (cd plugin && zip -qr ../dyrected-plugin.zip . -x '.*')
+rm -f dyrected-plugin.zip && (cd plugin && zip -qr ../dyrected-plugin.zip . -x '.*' '*/.*')
 ```
 
 Upload the ZIP at [platform.openai.com/plugins](https://platform.openai.com/plugins).

@@ -27,7 +27,10 @@ in [`../submission.md`](../submission.md) against it.
 1. Open the project's admin, then open **Pages**, **Blog posts** and **Opening hours** once. The sample content is added
    the first time each one is read.
 2. Publish **Home**, **About** and **Menu**, and the post **Meet our sourdough**. Leave **Catering** as a draft.
-3. Connect ChatGPT with **Suggest changes**, ask it to "suggest a new headline for the About page", and leave that
-   suggestion waiting. The fifth test case needs it.
+
+## Submit
+
+On the plugin's page at OpenAI, open **Review details** and enter the reviewers' email and password. Enter them only
+there.
 
 After you run the test cases, reject the suggestions they created, so the reviewers start from the same content.
