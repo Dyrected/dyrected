@@ -1,19 +1,26 @@
 ---
 title: Let AI Tools Edit Your Content
-description: Turn on your project's MCP server, create a token, and review what an AI tool asks to change.
+description: Turn on AI tools for your project, create a token, and review what a tool asks to change.
 ---
 
-Your project can serve an [MCP](https://modelcontextprotocol.io) server. MCP is the standard that lets tools such as Claude, Cursor and Antigravity connect to other software. Once connected, you can ask your AI tool to "update the opening hours" and it works with your real content, under your access rules.
+Your project, on Dyrected Cloud or self-hosted, can serve an [MCP](https://modelcontextprotocol.io) server. MCP is the standard that lets tools such as Claude, Cursor and Antigravity connect to other software. Once connected, you can ask your AI tool to "update the opening hours" and it works with your real content, under your access rules.
 
 The safest way to start is to let the tool **propose** changes and have a person approve them.
-
-<Callout type="warn">
-  This works on self-hosted apps. Dyrected Cloud does not serve MCP yet.
-</Callout>
 
 The AI is the one you already use. Claude, Cursor or your app builder does the thinking on your own plan, and Dyrected only reads and writes content when it asks. You don't need an AI key to use MCP.
 
 ## Turn it on
+
+### On Dyrected Cloud
+
+1. Open your project in the Cloud dashboard and choose **Project Settings**.
+2. Under **AI tools**, choose **Turn on**. Only project owners and admins can do this.
+
+That is all. No code change or deploy is needed, and every plan includes it. Requests from AI tools count toward your plan's API requests.
+
+If your developer sets `mcp.enabled` in `dyrected.config.ts`, that setting wins and the dashboard switch is locked.
+
+### Self-hosted
 
 Add one setting to your config, then restart your app:
 
@@ -42,8 +49,8 @@ export default defineConfig({
 
 ## Create a token
 
-1. Sign in to the admin as an administrator.
-2. Open the account menu and choose **AI tools**.
+1. Sign in to your project's admin. On Cloud, choose **Content** in the dashboard.
+2. Choose **AI Proposals** in the sidebar, then **Connect an AI tool**. On a self-hosted admin you can also choose **AI tools** in the account menu.
 3. Choose **Create token**, name it after the tool, and pick **Propose changes**.
 4. Copy your tool's connection snippet, which already has the token in it, or copy the token on its own. You cannot see the token again after you close the window.
 
@@ -86,6 +93,8 @@ A proposal waits for seven days. If the content changes in the meantime, approvi
 
 A token can never do more than the person who created it. If their role drops, the token drops with it, and if their account is removed, the token stops working. Administrators can create any mode. Other signed-in admin users can create up to **Edit drafts**, and users whose only role is `viewer` get **Read only**.
 
+On Cloud the role is the person's role on the project: owners and admins can create any mode, developers and editors up to **Edit drafts**, and viewers **Read only**.
+
 To decide this yourself, set [`mcp.tokenAccess`](/docs/reference/mcp-tools#configuration).
 
 ## Safety limits
@@ -111,7 +120,7 @@ On collections and globals with `audit: true`, the [audit log](/docs/model-conte
 
 | What you see | What to do |
 | --- | --- |
-| `MCP_DISABLED` | Set `mcp: { enabled: true }` and restart |
+| `MCP_DISABLED` | On Cloud, turn on **AI tools** in Project Settings. Self-hosted, set `mcp: { enabled: true }` and restart |
 | `INVALID_MCP_TOKEN` | Create a new token. This one is wrong, expired or revoked |
 | `SECRET_KEY_NOT_ALLOWED` or `PUBLISHABLE_KEY_NOT_ALLOWED` | Use a `dy_mcp_` token, not a project key |
 | `AUDIT_REQUIRED` | Add `audit: true`, or use a mode that proposes |

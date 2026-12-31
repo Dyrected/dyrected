@@ -55,7 +55,7 @@ left in public variables. Then ask the connected tool to list the collections.
 
 | Code | Meaning and fix |
 | --- | --- |
-| `MCP_DISABLED` | Set `mcp: { enabled: true }` and restart or redeploy |
+| `MCP_DISABLED` | Cloud: turn on **AI tools** in the dashboard's Project Settings. Self-hosted: set `mcp: { enabled: true }` and restart or redeploy |
 | `INVALID_MCP_TOKEN` | Create a new token under **AI tools** |
 | `SECRET_KEY_NOT_ALLOWED`, `PUBLISHABLE_KEY_NOT_ALLOWED` | Use a `dy_mcp_` token, not a project key |
 | `MCP_SCOPE_REQUIRED` | The token's mode is too low. Create one with a higher mode |
