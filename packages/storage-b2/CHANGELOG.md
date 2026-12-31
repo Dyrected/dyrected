@@ -1,5 +1,11 @@
 # @dyrected/storage-b2
 
+## 2.43.2
+
+### Patch Changes
+
+- @dyrected/core@2.43.2
+
 ## 2.43.1
 
 ### Patch Changes

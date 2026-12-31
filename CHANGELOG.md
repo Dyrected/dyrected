@@ -69,6 +69,20 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.43.2
+
+- Fix Save doing nothing on any form with a required `date` or `datetime` field. The form's validation crashed with `validator.min is not a function`, so no request was sent.
+  - @dyrected/core@2.43.2
+  - @dyrected/sdk@2.43.2 (`@dyrected/admin`)
+
+- @dyrected/core@2.43.2
+
+- @dyrected/sdk@2.43.2 (`dyrected`, `@dyrected/next`)
+
+- @dyrected/react@2.43.2 (`@dyrected/next`)
+
+---
+
 ## v2.43.1
 
 - The admin's Setup page gives AI app builders the prompt written for them, with no terminal commands, and a step for letting GitHub deploy. (`@dyrected/admin`)
