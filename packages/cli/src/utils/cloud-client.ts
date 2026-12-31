@@ -30,7 +30,7 @@ const DEFAULT_CLOUD_URL = "https://cloud.dyrected.com";
 const isProjectHost = (hostname: string) => /^(?!.*--)[a-z0-9-]+\.dyrected\.app$/.test(hostname);
 
 function cloudApiFor(url: string) {
-  if (!/^https?:\/\//.test(url) || !URL.canParse(url)) {
+  if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) {
     throw new Error(`"${url}" is not a web address. Set DYRECTED_URL or pass --url with the full address, such as ${DEFAULT_CLOUD_URL}.`);
   }
   return isProjectHost(new URL(url).hostname) ? DEFAULT_CLOUD_URL : url.replace(/\/$/, "");
