@@ -517,7 +517,10 @@ Bundling `dyrected.config.ts` imports and executes user TypeScript/JavaScript. *
 
 The dashboard walks a first-time user through every step: connect the builder to GitHub, copy the workflow file, and add each of the three secrets, with a check that reports whether the first deploy arrived. Walk this through as a newcomer before shipping.
 
-#### Stage B (Full zero-config experience)
+#### Stage B (Full zero-config experience) — dropped
+
+> **Dropped on 2026-12-31.** Stage A (the GitHub Action) is shipped and does the same job without running anyone's code on Dyrected servers. Stage B and Phase 4 are kept below as a record, in case people get stuck on the Action.
+
 **Dyrected Cloud GitHub App + Ephemeral Build Runner:**
 - User installs the Dyrected GitHub App, chooses repo, production branch, root dir / `configPath` (supports monorepos), and optional custom components entry.
 - On `push` webhook (signature-verified via `X-Hub-Signature-256`, deduplicated by `deliveryId` + commit SHA):
@@ -671,7 +674,10 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 - Prepare `server.json` and submit `https://mcp.dyrected.com` to open registries/directories (Official MCP Registry, Claude Connectors Directory, ChatGPT apps, Glama, Smithery); begin partner outreach for Lovable/Bolt built-in catalogs and evaluate Vercel Marketplace (Section 7.3).
 - **Exit criteria:** Users connect OAuth-based AI builders, Antigravity, and Claude with zero manual key copying, pick project + mode, and edit content end to end.
 
-### Phase 4 — Cloud GitHub App Auto-Deploy
+### Phase 4 — Cloud GitHub App Auto-Deploy — dropped
+
+> **Dropped on 2026-12-31.** Stage A (the GitHub Action) is shipped and does the same job without running anyone's code on Dyrected servers. Stage B and Phase 4 are kept below as a record, in case people get stuck on the Action.
+
 - Register Dyrected Cloud GitHub App, webhook handler, `projectGitConnections` collection, isolated ephemeral build container (`--ignore-scripts`, no deploy secret in container), trusted control-plane upload to `POST /deployments` + `pluginService.activate()`, and GitHub Check Run reporting.
 - **Exit criteria:** Pushing `dyrected.config.ts` from Lovable/Bolt/v0 to GitHub automatically bundles, checks compatibility, activates (or posts an actionable Check Run failure), and records the commit in Deployments.
 
@@ -690,7 +696,7 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 - [ ] **Media & safety:** `uploadMediaFromUrl` blocks SSRF targets (including DNS resolution and redirects); no hard-delete tool exists; `trashDocument` uses Trash.
 - [ ] **Admin UI:** `Settings → AI tools` and **AI Proposals** pass `vitest run`, `tsc --noEmit`, and visual screenshot checks at `1280×900` and `390×844`.
 - [ ] **Cloud OAuth gateway:** PKCE S256, RFC 9728, and RFC 8707 audience binding enforced; revocation stops subsequent calls immediately.
-- [ ] **Git auto-deploy:** Stage B installs with `--ignore-scripts` and zero deploy secrets in build container; non-production branch pushes never touch live; `422 PLUGIN_CONFLICT` leaves live pointers untouched and posts a clear Check Run failure.
+- ~~**Git auto-deploy:** Stage B checks~~ (dropped with Stage B).
 - [ ] **Completeness:** All docs pages in Section 10 (including `__mcp.mdx` cleanup), skill reference, regenerated `llms*.txt`, and `dyrected doctor` checks ship before completion.
 
 ---
