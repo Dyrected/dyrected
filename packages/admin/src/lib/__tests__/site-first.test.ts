@@ -49,6 +49,10 @@ describe("links to the website", () => {
     expect(getViewSiteUrl(undefined)).toBeNull()
   })
 
+  it("opens a local siteUrl on its own port", () => {
+    expect(getViewSiteUrl({ siteUrl: "http://localhost:3000" })).toBe("http://localhost:3000")
+  })
+
   it("marks the browser as an editor's only when the edit bar is on", () => {
     expect(toSiteLink("https://shop.test/", { editBar: { enabled: true } })).toBe("https://shop.test/#dy-edit")
     expect(toSiteLink("https://shop.test/", {})).toBe("https://shop.test/")

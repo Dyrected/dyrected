@@ -24,6 +24,11 @@ export interface EditTarget {
   global?: string;
   /** Menu wording for a global, for example `"header"` in "Edit header". Defaults to the slug. */
   label?: string;
+  /**
+   * Set this for content on every page, such as a header or footer. It is then listed in the
+   * button's menu and never becomes what "Edit this page" opens.
+   */
+  shared?: boolean;
 }
 
 export interface EditBarOptions {
@@ -31,15 +36,15 @@ export interface EditBarOptions {
   adminUrl?: string;
   /** Project ID, when the project uses one. Must match the one the admin uses. */
   projectId?: string;
-  /** @default "Edit this page" */
+  /** The words on the button. @default "Edit this page" */
   label?: string;
-  /** @default "bottom-right" */
+  /** Which bottom corner the button sits in. Move it if it covers a chat widget. @default "bottom-right" */
   position?: "bottom-right" | "bottom-left";
   /** Where the button goes on a page with no edit target. Without it the button is hidden there. */
   fallbackUrl?: string;
   /** Server route that sets the cookie, so Safari keeps it longer than 7 days. */
   hintRoute?: string;
-  /** @default 31536000 (365 days) */
+  /** How long this browser counts as an editor's, in seconds. @default 31536000 (365 days) */
   cookieMaxAgeSeconds?: number;
 }
 
@@ -63,7 +68,7 @@ export function registerEditTarget(target: EditTarget): () => void {
   const { targets, listeners } = registry();
   const entry: EditTarget = hasDocument
     ? { collection: target.collection, id: target.id }
-    : { global: target.global, label: target.label };
+    : { global: target.global, label: target.label, shared: target.shared };
   targets.add(entry);
   listeners.forEach((listener) => listener());
 
@@ -88,12 +93,17 @@ export function resolveEditTargets(): { primary: EditTarget | null; secondary: E
   const globals = new Map<string, EditTarget>();
   for (const target of all) {
     if (!target.global) continue;
-    // A target given a label says more than the one `useLivePreview` registers without it.
-    if (!globals.get(target.global)?.label) globals.set(target.global, target);
+    const known = globals.get(target.global);
+    // `useLivePreview` registers a global without a label or `shared`, so keep whichever was given.
+    globals.set(target.global, {
+      global: target.global,
+      label: known?.label ?? target.label,
+      shared: known?.shared || target.shared,
+    });
   }
-  const [firstGlobal, ...otherGlobals] = [...globals.values()];
-  if (document) return { primary: document, secondary: [...globals.values()] };
-  return { primary: firstGlobal ?? null, secondary: otherGlobals };
+  const list = [...globals.values()];
+  const primary = document ?? list.find((target) => !target.shared) ?? null;
+  return { primary, secondary: list.filter((target) => target !== primary) };
 }
 
 /** Link to the editor for a target, with the live preview showing. The admin routes after the `#`. */
@@ -113,6 +123,16 @@ export function editHintCookieName(projectId?: string): string {
 export function editHintCookie(projectId: string | undefined, maxAgeSeconds = DEFAULT_MAX_AGE_SECONDS, secure = false): string {
   const maxAge = Math.max(0, Math.min(Math.floor(maxAgeSeconds), BROWSER_MAX_AGE_SECONDS));
   return `${editHintCookieName(projectId)}=1; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure ? "; Secure" : ""}`;
+}
+
+/**
+ * The `Set-Cookie` value a server route answers with. `query` is what the button sent;
+ * `fallbackProjectId` is the server's own setting, for a button that sends none.
+ */
+export function editHintCookieFromQuery(query: URLSearchParams, fallbackProjectId: string | undefined, secure: boolean): string {
+  const maxAge = query.has("maxAge") ? Number(query.get("maxAge")) : undefined;
+  const projectId = query.get("projectId")?.slice(0, 128) || fallbackProjectId;
+  return editHintCookie(projectId, Number.isFinite(maxAge) ? maxAge : undefined, secure);
 }
 
 export function hasEditHint(projectId?: string): boolean {
@@ -245,7 +265,15 @@ export function mountEditBar(options: EditBarOptions = {}): () => void {
     if (force) setEditHint(projectId, cookieMaxAgeSeconds);
     else if (renewed.get()) return;
     renewed.set(true);
-    void fetch(hintRoute, { method: "POST", credentials: "same-origin" }).catch(() => renewed.set(false));
+    const query = new URLSearchParams();
+    if (projectId) query.set("projectId", projectId);
+    if (cookieMaxAgeSeconds !== undefined) query.set("maxAge", String(cookieMaxAgeSeconds));
+    const url = query.size ? `${hintRoute}?${query}` : hintRoute;
+    void fetch(url, { method: "POST", credentials: "same-origin" })
+      .then((response) => {
+        if (!response.ok) renewed.set(false);
+      })
+      .catch(() => renewed.set(false));
   };
 
   const readFragment = () => {

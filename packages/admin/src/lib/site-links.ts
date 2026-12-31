@@ -17,6 +17,7 @@ export function toSiteLink(url: string, admin: SiteLinkConfig | undefined): stri
 /** The address behind "View site", or `null` when `admin.siteUrl` is not set. */
 export function getViewSiteUrl(admin: SiteLinkConfig | undefined): string | null {
   if (!admin?.siteUrl) return null
-  const url = getSiteUrl(admin.siteUrl)
+  // A local `siteUrl` names the website's own port. Otherwise, local development opens this origin.
+  const url = /^https?:\/\/(localhost|127\.0\.0\.1)(?=[:/]|$)/.test(admin.siteUrl) ? admin.siteUrl : getSiteUrl(admin.siteUrl)
   return url ? toSiteLink(url, admin) : null
 }

@@ -9,8 +9,8 @@ export interface AskDeveloperContext {
   subject: string
   /** The page on the website, when the content has a preview URL. */
   pageUrl?: string | null
-  /** The editor screen to open. */
-  editorUrl: string
+  /** The editor screen to open, when the admin has an address for it. */
+  editorUrl?: string
   /** Who is asking. */
   from?: string
 }
@@ -23,7 +23,7 @@ export function buildAskDeveloperLink(config: AskDeveloperConfig | undefined, co
   const message = [
     `Hi, I need help with ${context.subject}.`,
     context.pageUrl ? `Page: ${context.pageUrl}` : null,
-    `Editor: ${context.editorUrl}`,
+    context.editorUrl ? `Editor: ${context.editorUrl}` : null,
     context.from ? `From: ${context.from}` : null,
   ]
     .filter(Boolean)

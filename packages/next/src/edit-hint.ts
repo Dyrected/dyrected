@@ -1,4 +1,4 @@
-import { editHintCookie } from "@dyrected/sdk/edit-bar";
+import { editHintCookieFromQuery } from "@dyrected/sdk/edit-bar";
 
 /**
  * Sets the editor hint cookie from the server, so Safari keeps it longer than 7 days.
@@ -11,5 +11,6 @@ import { editHintCookie } from "@dyrected/sdk/edit-bar";
 export function POST(request: Request): Response {
   const projectId = process.env.NEXT_PUBLIC_DYRECTED_PROJECT_ID || process.env.NEXT_PUBLIC_DYRECTED_SITE_ID;
   const secure = (request.headers.get("x-forwarded-proto") ?? new URL(request.url).protocol).startsWith("https");
-  return new Response(null, { status: 204, headers: { "Set-Cookie": editHintCookie(projectId, undefined, secure) } });
+  const cookie = editHintCookieFromQuery(new URL(request.url).searchParams, projectId, secure);
+  return new Response(null, { status: 204, headers: { "Set-Cookie": cookie } });
 }

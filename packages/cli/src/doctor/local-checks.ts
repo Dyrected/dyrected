@@ -341,7 +341,6 @@ export function checkSite(config: DyrectedConfig, env: NodeJS.ProcessEnv = proce
   if (
     admin.editBar?.enabled &&
     isCloudProject(config, env) &&
-    !admin.adminUrl &&
     !env.NEXT_PUBLIC_DYRECTED_ADMIN_URL &&
     !env.NUXT_PUBLIC_DYRECTED_ADMIN_URL
   ) {

@@ -17943,7 +17943,7 @@ The button needs to know which document to open. Add a target to each page:
 
 You can skip this on a page that already calls `useLivePreview` with a `collection` or `global` option and `initialData` that has an `id`.
 
-For a shared header or footer, add `<DyrectedEditTarget global="header" />`. It appears in the button's menu. On a page with no target, the button stays hidden unless you give it a `fallbackUrl`.
+For a shared header or footer, add `<DyrectedEditTarget global="header" shared />`. A `shared` global appears in the button's menu and never becomes what **Edit this page** opens, even if your layout also reads it with `useLivePreview`. On a page with no target of its own, the button stays hidden unless you give it a `fallbackUrl`.
 
 Open your website after signing in to the admin. You should see the button in the bottom right corner.
 

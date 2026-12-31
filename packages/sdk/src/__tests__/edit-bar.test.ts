@@ -9,6 +9,7 @@ import {
   resolveEditTargets,
   setEditHint,
   withEditHintFragment,
+  editHintCookieFromQuery,
 } from "../edit-bar";
 
 const bar = () => document.querySelector("dyrected-edit-bar");
@@ -138,5 +139,29 @@ describe("the button", () => {
     mount({ hintRoute: "/hint" });
     mount({ hintRoute: "/hint" });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("shared targets", () => {
+  it("never makes a shared global the page's own editor", () => {
+    const stop = [registerEditTarget({ global: "header" }), registerEditTarget({ global: "header", shared: true })];
+    expect(resolveEditTargets()).toMatchObject({ primary: null, secondary: [{ global: "header" }] });
+    stop.push(registerEditTarget({ global: "homepage" }));
+    expect(resolveEditTargets()).toMatchObject({ primary: { global: "homepage" }, secondary: [{ global: "header" }] });
+    stop.forEach((unregister) => unregister());
+  });
+});
+
+describe("editHintCookieFromQuery", () => {
+  it("uses the project and lifetime the button sent", () => {
+    const cookie = editHintCookieFromQuery(new URLSearchParams("projectId=abc&maxAge=86400"), "env", true);
+    expect(cookie).toContain("dy_edit_hint_abc=1");
+    expect(cookie).toContain("Max-Age=86400");
+  });
+
+  it("falls back to the server's project and the default lifetime", () => {
+    const cookie = editHintCookieFromQuery(new URLSearchParams("maxAge=soon"), "env", false);
+    expect(cookie).toContain("dy_edit_hint_env=1");
+    expect(cookie).toContain("Max-Age=31536000");
   });
 });

@@ -1,5 +1,5 @@
-import { defineEventHandler, getRequestProtocol, setResponseHeader, setResponseStatus } from "h3";
-import { editHintCookie } from "@dyrected/sdk/edit-bar";
+import { defineEventHandler, getRequestProtocol, getRequestURL, setResponseHeader, setResponseStatus } from "h3";
+import { editHintCookieFromQuery } from "@dyrected/sdk/edit-bar";
 // @ts-ignore
 import { useRuntimeConfig } from "#imports";
 
@@ -7,7 +7,7 @@ import { useRuntimeConfig } from "#imports";
 export default defineEventHandler((event) => {
   const projectId = useRuntimeConfig(event).public.dyrected?.projectId as string | undefined;
   const secure = getRequestProtocol(event) === "https";
-  setResponseHeader(event, "Set-Cookie", editHintCookie(projectId, undefined, secure));
+  setResponseHeader(event, "Set-Cookie", editHintCookieFromQuery(getRequestURL(event).searchParams, projectId, secure));
   setResponseStatus(event, 204);
   return null;
 });

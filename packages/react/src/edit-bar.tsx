@@ -36,7 +36,7 @@ export function DyrectedEditBar({
  * <DyrectedEditTarget collection="pages" id={page.id} />
  * <DyrectedEditTarget global="header" />
  */
-export function DyrectedEditTarget({ collection, id, global, label }: DyrectedEditTargetProps) {
-  useEffect(() => registerEditTarget({ collection, id, global, label }), [collection, id, global, label]);
+export function DyrectedEditTarget({ collection, id, global, label, shared }: DyrectedEditTargetProps) {
+  useEffect(() => registerEditTarget({ collection, id, global, label, shared }), [collection, id, global, label, shared]);
   return null;
 }
