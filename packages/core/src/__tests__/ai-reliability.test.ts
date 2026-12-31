@@ -13,6 +13,7 @@ describe('Dyrected AI Day 6: Reliability, Resilience & Tenant Isolation', () => 
           { name: 'title', type: 'text', required: true },
           { name: 'category', type: 'text' },
           { name: 'views', type: 'number' },
+          { name: 'projectId', type: 'text' },
         ],
       },
       {

@@ -10,6 +10,15 @@ export interface AuditLogArgs {
   before?: any;
   /** Full state after the operation (null for delete). */
   after?: any;
+  /** Set when an agent or an approved proposal made the change. */
+  actor?: AuditActor;
+}
+
+export interface AuditActor {
+  source: 'admin' | 'rest' | 'mcp' | 'ai-proposal' | 'server';
+  tokenId?: string;
+  tokenName?: string;
+  clientName?: string;
 }
 
 export class AuditService {
@@ -35,6 +44,7 @@ export class AuditService {
             before: args.before ?? null,
             after: args.after ?? null,
           }),
+          ...(args.actor ?? {}),
         },
       });
     } catch (err) {

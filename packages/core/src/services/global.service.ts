@@ -11,6 +11,7 @@ import {
 import { executeFieldAfterRead, executeFieldBeforeChange } from "../utils/hooks.js";
 import { createReadonlyDb } from "../utils/readonly-db.js";
 import type { RequestScope, UpdateEvents } from "./collection.service.js";
+import { AuditService } from "./audit.service.js";
 import { DefaultsService } from "./defaults.service.js";
 import { ServiceError } from "./errors.js";
 import { findPathKeys, pathKeyMessage } from "../utils/request-fields.js";
@@ -118,6 +119,22 @@ export class GlobalService {
     }
 
     const updated = await db.updateGlobal({ slug: this.global.slug, data: toStore });
+    if (this.global.audit) {
+      // Filed under `global:<slug>` so it cannot be confused with a collection of the same name.
+      AuditService.log(
+        db,
+        {
+          operation: "update",
+          collection: `global:${this.global.slug}`,
+          documentId: this.global.slug,
+          user: user ? { id: user.sub, collection: user.collection, email: user.email } : undefined,
+          before: originalDoc,
+          after: updated,
+          actor: scope.actor,
+        },
+        config,
+      );
+    }
     await this.afterChange(updated, originalDoc, scope);
 
     return this.present(updated, scope);
@@ -203,6 +220,11 @@ export class GlobalService {
       { doc, previousDoc, user, req: hookReq ?? req, operation: "update", db: config.db },
       { isolated: true },
     );
+  }
+
+  /** A stored value of this global as this scope may see it. Access to the global itself is not checked here. */
+  async presentStoredValue(stored: Record<string, unknown>, scope: RequestScope): Promise<any> {
+    return this.present(DefaultsService.apply(this.global.fields, stored), scope);
   }
 
   /** `afterRead` hooks and field read access. */

@@ -5,15 +5,37 @@ import type { DyrectedConfig } from "../types/index.js";
 import { AIAgent } from "../services/ai.service.js";
 import { resolveAuthorizedSiteId, isSiteAuthorized, readTenantIdHeader } from "../utils/tenant.js";
 import { mergeDynamicConfig } from "../utils/block-references.js";
-import { resolveTrashConfig, softDeleteDocument, restoreDocument } from "../trash.js";
-import { resolveCollectionAccess } from "../utils/access-control.js";
-import { applyTenantOnCreate, checkTenantOnUpdate, resolveTenantPolicy } from "../utils/multi-tenant.js";
+import type { AgentContext } from "../services/agent-tools.js";
+import type { AIAction } from "../types/ai.js";
+
+const PROPOSAL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+let prunedActionsAt = 0;
+
+/** Resolved and expired proposals, with their snapshots, are removed after 30 days. Checked at most hourly. */
+async function pruneResolvedActions(db: NonNullable<DyrectedConfig["db"]>, collection: string) {
+  if (Date.now() - prunedActionsAt < 60 * 60 * 1000) return;
+  prunedActionsAt = Date.now();
+  const cutoff = Date.now() - PROPOSAL_RETENTION_MS;
+  const found = await db.find({ collection, sort: "createdAt", limit: 500 });
+  for (const action of found.docs as unknown as AIAction[]) {
+    if (new Date(action.expiresAt).getTime() < cutoff && action.status !== "executing") {
+      await db.delete({ collection, id: action.id });
+    }
+  }
+}
 
 export class AIController {
   private config: DyrectedConfig;
 
   constructor(config: DyrectedConfig) {
     this.config = config;
+  }
+
+  /** The project's config, including what a host such as Cloud loads per project. */
+  private async activeConfig(c: Context<DyrectedContext>, projectId: string): Promise<DyrectedConfig> {
+    const config = c.get("config") || this.config;
+    if (!config.onSchemaFetch || !projectId || projectId === "default") return config;
+    return mergeDynamicConfig(config, await config.onSchemaFetch(projectId));
   }
 
   private async getAgent(c: Context<DyrectedContext>): Promise<AIAgent> {
@@ -26,11 +48,7 @@ export class AIController {
       throw new HTTPException(500, { message: "Database not initialized" });
     }
 
-    let activeConfig = c.get("config") || this.config;
-    if (activeConfig.onSchemaFetch && projectId && projectId !== "default") {
-      const dynamicConfig = await activeConfig.onSchemaFetch(projectId);
-      activeConfig = mergeDynamicConfig(activeConfig, dynamicConfig);
-    }
+    const activeConfig = await this.activeConfig(c, projectId);
 
     const userId = user?.id || user?.sub || user?._id || tokenPayload?.sub || tokenPayload?.id || "anonymous";
 
@@ -47,6 +65,7 @@ export class AIController {
       userName,
       userRole,
       user: user as any,
+      selectedTenant: typeof c.req.header === "function" ? readTenantIdHeader(c.req) : undefined,
     });
   }
 
@@ -190,11 +209,7 @@ export class AIController {
     }
 
     const projectId = resolveAuthorizedSiteId(c);
-    let activeConfig = c.get("config") || this.config;
-    if (activeConfig.onSchemaFetch && projectId && projectId !== "default") {
-      const dynamicConfig = await activeConfig.onSchemaFetch(projectId);
-      activeConfig = mergeDynamicConfig(activeConfig, dynamicConfig);
-    }
+    const activeConfig = await this.activeConfig(c, projectId);
 
     const body = await c.req.json().catch(() => ({}));
     const targetCollection = typeof body.collection === "string" ? body.collection : undefined;
@@ -231,11 +246,7 @@ export class AIController {
 
     const user = c.get("user");
     const projectId = resolveAuthorizedSiteId(c);
-    let activeConfig = c.get("config") || this.config;
-    if (activeConfig.onSchemaFetch && projectId && projectId !== "default") {
-      const dynamicConfig = await activeConfig.onSchemaFetch(projectId);
-      activeConfig = mergeDynamicConfig(activeConfig, dynamicConfig);
-    }
+    const activeConfig = await this.activeConfig(c, projectId);
 
     const body = await c.req.json().catch(() => ({}));
     const query = typeof body.query === "string" ? body.query : "";
@@ -262,6 +273,58 @@ export class AIController {
     return c.json(result);
   }
 
+  /** The review queue: proposals the caller may see, newest first. */
+  async listActions(c: Context<DyrectedContext>) {
+    const db = c.get("config")?.db || this.config.db;
+    if (!db) {
+      throw new HTTPException(500, { message: "Database not initialized" });
+    }
+    const projectId = resolveAuthorizedSiteId(c);
+    const { AI_ACTIONS_COLLECTION } = await import("../types/ai.js");
+    const { presentAction } = await import("../services/agent-tools.js");
+    const ctx = this.agentContext(c, await this.activeConfig(c, projectId), db);
+
+    const query = (name: string) => c.req.query(name) || undefined;
+    const status = query("status");
+    const where: Record<string, unknown> = {};
+    for (const key of ["source", "targetCollection", "targetGlobal"]) {
+      if (query(key)) where[key] = { equals: query(key) };
+    }
+    if (projectId !== "default") where.projectId = { equals: projectId };
+    // "expired" is a pending proposal past its deadline, so it is stored as pending.
+    if (status) where.status = { equals: status === "expired" ? "pending" : status };
+
+    await pruneResolvedActions(db, AI_ACTIONS_COLLECTION);
+    const found = await db.find({ collection: AI_ACTIONS_COLLECTION, where, sort: "-createdAt", limit: 500 });
+    const now = Date.now();
+    const matching = (found.docs as unknown as AIAction[])
+      .map((action) => ({
+        ...action,
+        status: action.status === "pending" && new Date(action.expiresAt).getTime() <= now ? "expired" : action.status,
+      }))
+      .filter((action) => !status || action.status === status)
+      .filter((action) => !ctx.selectedTenant || !action.tenantId || action.tenantId === ctx.selectedTenant);
+
+    const visible: unknown[] = [];
+    for (const action of matching) {
+      const presented = await presentAction(ctx, action as AIAction);
+      if (presented) {
+        const target = ctx.config.collections?.find((col) => col.slug === action.targetCollection);
+        visible.push({ ...presented, canSaveDraft: Boolean(target?.workflow) && /^(create|update)Document$/.test(action.type) });
+      }
+    }
+
+    const limit = Math.min(Math.max(Number(query("limit")) || 20, 1), 100);
+    const page = Math.max(Number(query("page")) || 1, 1);
+    return c.json({
+      docs: visible.slice((page - 1) * limit, page * limit),
+      total: visible.length,
+      totalPages: Math.max(1, Math.ceil(visible.length / limit)),
+      page,
+      limit,
+    });
+  }
+
   async getAction(c: Context<DyrectedContext>) {
     const db = c.get("config")?.db || this.config.db;
     if (!db) {
@@ -284,7 +347,13 @@ export class AIController {
       throw new HTTPException(404, { message: `Action "${actionId}" not found` });
     }
 
-    return c.json({ action });
+    const { presentAction } = await import("../services/agent-tools.js");
+    const ctx = this.agentContext(c, await this.activeConfig(c, projectId), db);
+    const visible = await presentAction(ctx, action as unknown as AIAction);
+    if (!visible) {
+      throw new HTTPException(404, { message: `Action "${actionId}" not found` });
+    }
+    return c.json({ action: visible });
   }
 
   async executeAction(c: Context<DyrectedContext>) {
@@ -324,7 +393,11 @@ export class AIController {
     }
 
     if (action.status === "executed") {
-      return c.json({ success: true, message: "Action has already been executed", action });
+      return c.json({
+        success: true,
+        message: "Action has already been executed",
+        action: await this.visibleAction(this.agentContext(c, c.get("config") || this.config, db), action),
+      });
     }
 
     if (action.status === "rejected") {
@@ -353,198 +426,69 @@ export class AIController {
       data: { status: "executing" },
     });
 
-    let activeConfig = c.get("config") || this.config;
-    if (activeConfig.onSchemaFetch && projectId && projectId !== "default") {
-      const dynamicConfig = await activeConfig.onSchemaFetch(projectId);
-      activeConfig = mergeDynamicConfig(activeConfig, dynamicConfig);
-    }
+    const activeConfig = await this.activeConfig(c, projectId);
 
-    // Dual-gate authorization verification
-    const { isAccessAllowed } = await import("../auth/access.js");
-    const { validatePayloadAgainstFields } = await import("../services/ai-tools.js");
+    const { validatePayloadAgainstFields } = await import("../services/field-sanity.js");
+    const { applyAction, AgentError } = await import("../services/agent-tools.js");
+    const { ServiceError } = await import("../services/errors.js");
+    const { DefaultsService } = await import("../services/defaults.service.js");
+    const body = (await c.req.json?.().catch(() => ({}))) as { publish?: boolean } | undefined;
+    const publish = body?.publish === true;
+    const ctx: AgentContext = {
+      ...this.agentContext(c, activeConfig, db),
+      actor: {
+        source: action.source === "mcp" ? "mcp" : "ai-proposal",
+        tokenId: action.tokenId,
+        tokenName: action.tokenName,
+        clientName: action.clientName,
+      },
+    };
 
-    if (action.targetCollection) {
-      const col = activeConfig.collections?.find((c) => c.slug === action.targetCollection);
-      if (!col) {
-        await db.update({
-          collection: AI_ACTIONS_COLLECTION,
-          id: actionId,
-          data: { status: "failed", errorMessage: `Target collection "${action.targetCollection}" no longer exists` },
-        });
-        throw new HTTPException(404, { message: `Target collection "${action.targetCollection}" not found` });
-      }
-
-      // Same tenant guard as the REST create/update paths, so an approved AI
-      // proposal cannot write into another tenant. Runs before the access check
-      // so access rules see the stamped tenant, as they do for a normal create.
-      if (action.type === "createDocument" || action.type === "updateDocument") {
-        const policy = resolveTenantPolicy(activeConfig.admin?.multiTenant, col.fields);
-        if (policy) {
-          const tenantResult =
-            action.type === "createDocument"
-              ? applyTenantOnCreate({
-                  policy,
-                  data: action.proposedData || {},
-                  user: user as any,
-                  selectedTenant: readTenantIdHeader(c.req),
-                })
-              : checkTenantOnUpdate({
-                  policy,
-                  data: action.proposedData || {},
-                  original: action.beforeSnapshot,
-                  user: user as any,
-                });
-          if (!tenantResult.ok) {
-            await db.update({
-              collection: AI_ACTIONS_COLLECTION,
-              id: actionId,
-              data: { status: "pending" },
-            });
-            throw new HTTPException(tenantResult.status, { message: tenantResult.message });
-          }
-          action.proposedData = tenantResult.data;
-        }
-      }
-
-      let opAccess = col.access?.update;
-      if (action.type === "createDocument") opAccess = col.access?.create;
-      else if (action.type === "deleteDocument" || action.type === "restoreDocument") opAccess = col.access?.delete;
-
-      // Judge the live record, not the snapshot the proposal carries. A rule that
-      // is a query constraint (a tenant filter) is matched against the stored
-      // record by id: `isAccessAllowed` would read any such object as "allowed",
-      // which let an approved proposal edit or delete another tenant's record.
-      const accessAction =
-        action.type === "createDocument"
-          ? "create"
-          : action.type === "deleteDocument" || action.type === "restoreDocument"
-            ? "delete"
-            : "update";
-      const liveDoc =
-        action.documentId && action.type !== "restoreDocument"
-          ? await db.findOne({ collection: col.slug, id: action.documentId })
-          : null;
-      const { allowed } = await resolveCollectionAccess(activeConfig, col.slug, accessAction, opAccess, {
-        id: action.documentId,
-        req: { user, siteId: projectId } as any,
-        user: user as any,
-        data: action.proposedData,
-        doc: liveDoc ?? action.beforeSnapshot,
+    const setStatus = (status: string, errorMessage?: string) =>
+      db.update({
+        collection: AI_ACTIONS_COLLECTION,
+        id: actionId,
+        data: { status, ...(errorMessage ? { errorMessage } : {}) },
       });
 
-      if (!allowed) {
-        await db.update({
-          collection: AI_ACTIONS_COLLECTION,
-          id: actionId,
-          data: { status: "pending" },
-        });
-        throw new HTTPException(403, {
-          message: `Access denied: you do not have permission to execute ${action.type} on "${action.targetCollection}"`,
-        });
-      }
-
-      // Re-validate against current live schema to protect against schema drift
-      if (action.type === "createDocument" || action.type === "updateDocument") {
-        const fields = col.fields?.map((f: any) => ({ name: f.name, type: f.type, required: !!f.required })) || [];
-        const validation = validatePayloadAgainstFields(fields, action.proposedData || {}, action.type === "updateDocument");
-        if (!validation.valid) {
-          await db.update({
-            collection: AI_ACTIONS_COLLECTION,
-            id: actionId,
-            data: { status: "failed", errorMessage: `Schema drift: ${validation.error}` },
-          });
-          throw new HTTPException(400, {
-            message: `Cannot execute action due to schema drift: ${validation.error}. Please ask the assistant to propose a fresh update.`,
-          });
-        }
-      }
+    const missing = action.targetCollection
+      ? !activeConfig.collections?.some((col) => col.slug === action.targetCollection) && `collection "${action.targetCollection}"`
+      : !activeConfig.globals?.some((g) => g.slug === action.targetGlobal) && `global "${action.targetGlobal}"`;
+    if (missing) {
+      await setStatus("failed", `Target ${missing} no longer exists`);
+      throw new HTTPException(404, { message: `Target ${missing} not found` });
     }
-
-    if (action.targetGlobal) {
-      const glb = activeConfig.globals?.find((g) => g.slug === action.targetGlobal);
-      if (!glb) {
-        await db.update({
-          collection: AI_ACTIONS_COLLECTION,
-          id: actionId,
-          data: { status: "failed", errorMessage: `Target global "${action.targetGlobal}" no longer exists` },
-        });
-        throw new HTTPException(404, { message: `Target global "${action.targetGlobal}" not found` });
-      }
-
-      const allowed = await isAccessAllowed(activeConfig, glb.access?.update, {
-        req: { user, siteId: projectId } as any,
-        user: user as any,
-        data: action.proposedData,
-        doc: action.beforeSnapshot,
-      });
-
-      if (!allowed) {
-        await db.update({
-          collection: AI_ACTIONS_COLLECTION,
-          id: actionId,
-          data: { status: "pending" },
-        });
-        throw new HTTPException(403, {
-          message: `Access denied: you do not have permission to execute update on global "${action.targetGlobal}"`,
-        });
-      }
-    }
-
-    let snapshotAfter: any = null;
-    let rollbackPayload: any = null;
 
     try {
-      if (action.type === "createDocument") {
-        snapshotAfter = await db.create({
-          collection: action.targetCollection!,
-          data: action.proposedData,
-        });
-        rollbackPayload = { id: snapshotAfter.id };
-      } else if (action.type === "updateDocument") {
-        snapshotAfter = await db.update({
-          collection: action.targetCollection!,
-          id: action.documentId!,
-          data: action.proposedData,
-        });
-        rollbackPayload = action.beforeSnapshot;
-      } else if (action.type === "deleteDocument") {
-        const colConfig = activeConfig.collections.find((c) => c.slug === action.targetCollection);
-        const trashConfig = colConfig ? resolveTrashConfig(colConfig, activeConfig) : { enabled: false };
-        if (trashConfig.enabled && !action.proposedData?.permanent) {
-          await softDeleteDocument({
-            db,
-            config: activeConfig,
-            collection: action.targetCollection!,
-            id: action.documentId!,
-            deletedBy: action.userId,
-          });
-        } else {
-          await db.delete({
-            collection: action.targetCollection!,
-            id: action.documentId!,
-          });
+      const applied = await applyAction(ctx, action as unknown as AIAction, () => {
+        // Re-validate against the current live schema to protect against schema drift.
+        if (action.type !== "createDocument" && action.type !== "updateDocument") return;
+        const col = activeConfig.collections.find((item) => item.slug === action.targetCollection)!;
+        const fields = col.fields?.map((f: any) => ({ name: f.name, type: f.type, required: !!f.required })) || [];
+        const proposed = action.proposedData || {};
+        const validation = validatePayloadAgainstFields(
+          fields,
+          action.type === "createDocument" ? DefaultsService.apply(col.fields, proposed) : proposed,
+          action.type === "updateDocument",
+        );
+        if (!validation.valid) {
+          throw new AgentError(
+            `Cannot execute action due to schema drift: ${validation.error}. Please ask the assistant to propose a fresh update.`,
+            "SCHEMA_DRIFT",
+          );
         }
-        snapshotAfter = null;
-        rollbackPayload = action.beforeSnapshot;
-      } else if (action.type === "restoreDocument") {
-        const restoreRes = await restoreDocument({
-          db,
-          config: activeConfig,
-          collection: action.targetCollection!,
-          trashId: action.documentId!,
-          overrides: action.proposedData?.overrides as Record<string, unknown> | undefined,
-        });
-        snapshotAfter = restoreRes.restoredDoc;
-        rollbackPayload = { id: snapshotAfter?.id };
-      } else if (action.type === "updateGlobal") {
-        // The AI proposes only the fields it wants to change; `updateGlobal`
-        // replaces the document, so merge against the current one first.
-        const currentGlobal = await db.getGlobal({ slug: action.targetGlobal! });
-        snapshotAfter = await db.updateGlobal({
-          slug: action.targetGlobal!,
-          data: { ...currentGlobal, ...action.proposedData },
-        });
-        rollbackPayload = action.beforeSnapshot;
+      });
+
+      // A workflow collection saves a draft on approval; the reviewer may ask for it to go live too.
+      let publishError: string | undefined;
+      const target = activeConfig.collections.find((col) => col.slug === action.targetCollection);
+      if (publish && target?.workflow && applied.after?.id && /^(create|update)Document$/.test(action.type)) {
+        try {
+          const { publishRecord } = await import("../mcp/tools.js");
+          await publishRecord(ctx, target, String(applied.after.id));
+        } catch (error: any) {
+          publishError = (error?.body as { message?: string } | undefined)?.message ?? error.message;
+        }
       }
 
       // Write immutable audit log
@@ -555,14 +499,14 @@ export class AIController {
           id: auditId,
           projectId,
           actionId,
-          executedBy: user?.id,
+          executedBy: user?.id ?? user?.sub,
           actionType: action.type,
           target: action.targetCollection
             ? `${action.targetCollection}${action.documentId ? "/" + action.documentId : ""}`
             : `globals/${action.targetGlobal}`,
           snapshotBefore: action.beforeSnapshot || null,
-          snapshotAfter: snapshotAfter || null,
-          rollbackPayload: rollbackPayload || null,
+          snapshotAfter: applied.after || null,
+          rollbackPayload: applied.rollback || null,
           createdAt: new Date(),
         },
       });
@@ -577,48 +521,44 @@ export class AIController {
         },
       });
 
-      // Auto-trigger RAG indexing in background if collection document was modified
-      if (action.targetCollection && snapshotAfter && this.config.ai?.rag?.enabled !== false) {
-        import("../services/rag/rag.service.js")
-          .then(({ RAGService }) => {
-            RAGService.indexDocument({
-              db,
-              config: this.config,
-              collection: action.targetCollection!,
-              doc: snapshotAfter as Record<string, unknown>,
-              projectId,
-            }).catch((e: unknown) => console.error("[dyrected/ai] RAG index after mutation failed:", e));
-          })
-          .catch(() => {});
-      } else if (action.type === "deleteDocument" && action.targetCollection && action.documentId) {
-        import("../services/rag/rag.service.js")
-          .then(({ RAGService }) => {
-            RAGService.deleteDocumentChunks({
-              db,
-              collection: action.targetCollection!,
-              documentId: action.documentId!,
-              projectId,
-            }).catch((e: unknown) => console.error("[dyrected/ai] RAG delete after mutation failed:", e));
-          })
-          .catch(() => {});
-      }
-
       return c.json({
         success: true,
-        action: executedAction,
-        result: snapshotAfter,
+        action: await this.visibleAction(ctx, executedAction),
+        result: applied.after,
+        ...(publishError ? { publishError: `Saved as a draft, but not published. ${publishError}` } : {}),
       });
     } catch (err: any) {
-      await db.update({
-        collection: AI_ACTIONS_COLLECTION,
-        id: actionId,
-        data: {
-          status: "failed",
-          errorMessage: err.message,
-        },
-      });
+      const status: number | undefined =
+        err instanceof AgentError ? err.status : err instanceof ServiceError ? err.statusCode : undefined;
+      // A refusal of this reviewer says nothing about the proposal, so someone else may still approve it.
+      const retryable = status === 403 || err?.code === "TENANT_MISMATCH";
+      const reason = err?.code === "SCHEMA_DRIFT" ? `Schema drift: ${err.message}` : err.message;
+      await setStatus(retryable ? "pending" : "failed", retryable ? undefined : reason);
+      if (status) {
+        const message = err instanceof ServiceError ? ((err.body as { message?: string }).message ?? err.message) : err.message;
+        throw new HTTPException(status as any, { message });
+      }
       throw new HTTPException(500, { message: `Mutation execution failed: ${err.message}` });
     }
+  }
+
+  /** The signed-in user as the agent layer sees them. */
+  private agentContext(c: Context<DyrectedContext>, config: DyrectedConfig, db: any): AgentContext {
+    return {
+      config: { ...config, db },
+      projectId: resolveAuthorizedSiteId(c),
+      user: typeof c.get === "function" ? (c.get("user") as any) : undefined,
+      selectedTenant: typeof c.req.header === "function" ? readTenantIdHeader(c.req) : undefined,
+    };
+  }
+
+  /** A stored proposal as the caller may see it. Without access to the target only its outline is returned. */
+  private async visibleAction(ctx: AgentContext, action: any) {
+    const { presentAction } = await import("../services/agent-tools.js");
+    const visible = await presentAction(ctx, action);
+    if (visible) return visible;
+    const { beforeSnapshot: _before, proposedData: _data, ...outline } = action ?? {};
+    return outline;
   }
 
   async rejectAction(c: Context<DyrectedContext>) {
@@ -657,11 +597,24 @@ export class AIController {
       throw new HTTPException(400, { message: "Cannot reject an action that has already been executed" });
     }
 
+    const { canViewAction } = await import("../services/agent-tools.js");
+    const ctx = this.agentContext(c, await this.activeConfig(c, projectId), db);
+    const targetExists = action.targetCollection
+      ? ctx.config.collections?.some((col) => col.slug === action.targetCollection)
+      : ctx.config.globals?.some((g) => g.slug === action.targetGlobal);
+    // A proposal for something that has since been removed protects nothing, so anyone may clear it.
+    if (targetExists && !(await canViewAction(ctx, action as unknown as AIAction))) {
+      throw new HTTPException(403, { message: "Access denied: you cannot review changes to this record" });
+    }
+
+    const body = (await c.req.json?.().catch(() => ({}))) as { reason?: unknown } | undefined;
+    const reason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 500) : "";
     const rejectedAction = await db.update({
       collection: AI_ACTIONS_COLLECTION,
       id: actionId,
       data: {
         status: "rejected",
+        ...(reason ? { rejectionReason: reason } : {}),
       },
     });
 
@@ -684,6 +637,6 @@ export class AIController {
       },
     }).catch((auditErr: any) => console.error("[dyrected/ai] Failed to record rejection audit:", auditErr));
 
-    return c.json({ success: true, action: rejectedAction });
+    return c.json({ success: true, action: await this.visibleAction(ctx, rejectedAction) });
   }
 }

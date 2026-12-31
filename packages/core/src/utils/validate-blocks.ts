@@ -18,7 +18,7 @@ function fieldLabel(field: Field): string {
   return ("label" in field && typeof field.label === "string" && field.label) || name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-function resolveFieldBlocks(field: Field, blockRegistry?: ReadonlyArray<Block>): Block[] {
+export function resolveFieldBlocks(field: Field, blockRegistry?: ReadonlyArray<Block>): Block[] {
   const record = field as { blocks?: Block[]; blockReferences?: string[] };
   const bySlug = new Map<string, Block>();
   for (const b of record.blocks ?? []) {
@@ -35,7 +35,7 @@ function resolveFieldBlocks(field: Field, blockRegistry?: ReadonlyArray<Block>):
   return Array.from(bySlug.values());
 }
 
-function isFieldConditionVisible(
+export function isFieldConditionVisible(
   field: Field,
   doc: Record<string, unknown>,
   siblingData: Record<string, unknown>,
@@ -98,7 +98,7 @@ function isFilledUrl(val: unknown): boolean {
   return false;
 }
 
-function validateLeafValue(
+export function validateLeafValue(
   field: Field,
   value: unknown,
   path: string,

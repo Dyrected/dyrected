@@ -116,6 +116,8 @@ export function pageLabel(
 
   if (segments[0] === "setup") return "Setup";
   if (segments[0] === "trash") return "Trash";
+  if (segments[0] === "ai-proposals") return "AI Proposals";
+  if (segments[0] === "ai-settings") return "AI & MCP";
 
   // Custom pages under reserved /pages prefix
   if (segments[0] === "pages" && segments[1]) {

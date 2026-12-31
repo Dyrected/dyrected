@@ -1512,6 +1512,13 @@
     "validation": "Output, prose, or non-executable illustration"
   },
   {
+    "id": "/deployment-and-operations/cloud/git-auto-deploy#example-1",
+    "page": "/deployment-and-operations/cloud/git-auto-deploy",
+    "language": "yaml",
+    "classification": "syntax-checked",
+    "validation": "Inventoried yaml example"
+  },
+  {
     "id": "/deployment-and-operations/cloud/overview#example-1",
     "page": "/deployment-and-operations/cloud/overview",
     "language": "bash",
@@ -5283,6 +5290,20 @@
     "language": "text",
     "classification": "illustrative",
     "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/mcp-server#example-1",
+    "page": "/guides/ai-and-coding-agents/mcp-server",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/mcp-server#example-2",
+    "page": "/guides/ai-and-coding-agents/mcp-server",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
   },
   {
     "id": "/guides/ai-and-coding-agents/set-up-in-four-steps#example-1",

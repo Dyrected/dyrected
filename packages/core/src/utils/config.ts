@@ -6,6 +6,7 @@ import { PLUGIN_INSTALLS_COLLECTION, PLUGIN_INSTALLS_COLLECTION_CONFIG } from ".
 import { AUTH_SESSIONS_COLLECTION } from "../auth/sessions.js";
 import { TASK_LOCKS_COLLECTION, TASK_LOCKS_COLLECTION_CONFIG } from "../tasks.js";
 import { ENDPOINT_DELIVERIES_COLLECTION, ENDPOINT_DELIVERIES_COLLECTION_CONFIG } from "../endpoints/collection.js";
+import { MCP_LOGS_COLLECTION_CONFIG, MCP_TOKENS_COLLECTION_CONFIG } from "../mcp/collections.js";
 import { TRASH_COLLECTION, TRASH_COLLECTION_CONFIG, assertValidTrashInConfig, resolveTrashConfig } from "../trash.js";
 import { LIFECYCLE_EVENTS_COLLECTION, WORKFLOW_HISTORY_COLLECTION, simplePublishingWorkflow } from "../workflows.js";
 import { getAdminAuthCollection, isUserAdmin } from "./admin-auth.js";
@@ -83,6 +84,11 @@ const AUDIT_COLLECTION: CollectionConfig = {
     { name: "user", type: "text", label: "User ID" },
     { name: "timestamp", type: "date", label: "Timestamp", required: true },
     { name: "changes", type: "json", label: "Changes" },
+    // Who made the change, when it was not a person in the admin or a REST client.
+    { name: "source", type: "text", label: "Source" },
+    { name: "tokenId", type: "text", label: "Token ID" },
+    { name: "tokenName", type: "text", label: "Token" },
+    { name: "clientName", type: "text", label: "Client" },
   ],
   access: {
     read: () => false,
@@ -294,7 +300,7 @@ export function normalizeConfig(rawConfig: DyrectedConfig): DyrectedConfig {
   assertValidTrashInConfig(schemaAwareConfig, "config");
   const collections = schemaAwareConfig?.collections || [];
   const globals = schemaAwareConfig?.globals || [];
-  const needsAudit = collections.some((col) => col.audit);
+  const needsAudit = collections.some((col) => col.audit) || globals.some((glb) => glb.audit);
   const needsWorkflow = collections.some((col) => col.workflow || col.drafts);
   const needsTasks = (config.tasks?.length ?? 0) > 0;
   const needsAuthSessions = collections.some((col) => !!col.auth);
@@ -587,6 +593,12 @@ export function normalizeConfig(rawConfig: DyrectedConfig): DyrectedConfig {
     !normalizedCollections.some((col) => col.slug === PLUGIN_INSTALLS_COLLECTION)
   ) {
     systemCollections.push(PLUGIN_INSTALLS_COLLECTION_CONFIG);
+  }
+  // A host with its own token store keeps tokens itself; the activity log is core's either way.
+  if (schemaAwareConfig.mcp?.enabled === true) {
+    for (const collection of [MCP_TOKENS_COLLECTION_CONFIG, MCP_LOGS_COLLECTION_CONFIG]) {
+      if (!normalizedCollections.some((col) => col.slug === collection.slug)) systemCollections.push(collection);
+    }
   }
   const needsEmailTemplates = schemaAwareConfig.email?.adminEditable === true;
   if (needsEmailTemplates && !normalizedCollections.some((col) => col.slug === EMAIL_TEMPLATES_COLLECTION_SLUG)) {

@@ -251,7 +251,7 @@ export interface AggregateCollectionResult {
 }
 
 export type AIActionType = 'createDocument' | 'updateDocument' | 'deleteDocument' | 'updateGlobal' | 'restoreDocument';
-export type AIActionStatus = 'pending' | 'approved' | 'rejected' | 'executed' | 'failed';
+export type AIActionStatus = 'pending' | 'approved' | 'rejected' | 'executed' | 'failed' | 'executing';
 
 export interface AIAction {
   id: string;
@@ -270,6 +270,19 @@ export interface AIAction {
   expiresAt: Date | string;
   createdAt: Date | string;
   executedAt?: Date | string;
+  /** Where the proposal came from. */
+  source?: 'admin-chat' | 'mcp';
+  /** The collection the proposer signed in through, to re-check their access on approval. */
+  userCollection?: string;
+  tenantId?: string;
+  /** Fingerprint of the record the proposal was made against. */
+  baseRevision?: string;
+  /** Set for proposals made over MCP. */
+  tokenId?: string;
+  tokenName?: string;
+  clientName?: string;
+  /** Why a reviewer rejected it. */
+  rejectionReason?: string;
   [key: string]: unknown;
 }
 

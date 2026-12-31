@@ -2,11 +2,12 @@ import type { DatabaseAdapter } from '../../types/adapters.js';
 import type { DyrectedConfig, AuthenticatedUser, CollectionConfig } from '../../types/index.js';
 import type { AIChunk, RAGSearchResult } from '../../types/ai.js';
 import { AI_CHUNKS_COLLECTION, isAICollection } from '../../types/ai.js';
-import { isAccessAllowed } from '../../auth/access.js';
+import { resolveAccess } from '../../auth/access.js';
 import { extractTextFromDoc } from './normalizer.js';
 import { chunkText, hashContent } from './chunker.js';
 import { EmbeddingService, cosineSimilarity, hasEmbeddingApiKey } from './embedding.service.js';
 import { sanitizeDocForAI } from '../../utils/ai-pii.js';
+import { createSourceReader } from './source-reader.js';
 
 export interface IndexDocumentOptions {
   db: DatabaseAdapter;
@@ -48,6 +49,8 @@ export interface RAGSearchOptions {
   limit?: number;
   minScore?: number;
   user?: AuthenticatedUser;
+  /** Limits results to one tenant of a multi-tenant app. */
+  tenantId?: string;
 }
 
 export class RAGService {
@@ -348,13 +351,13 @@ export class RAGService {
         continue;
       }
 
-      // Check read permission
-      const canRead = await isAccessAllowed(config, col.access?.read, {
+      // A rule that returns a filter still lets the collection be searched; each result is checked below.
+      const access = await resolveAccess(config, col.access?.read, {
         req: { user, siteId: projectId } as any,
         user,
       });
 
-      if (canRead) {
+      if (access === undefined || access) {
         candidateCollections.push(col.slug);
       }
     }
@@ -395,25 +398,27 @@ export class RAGService {
       .filter((item) => item.score >= minScore)
       .sort((a, b) => b.score - a.score);
 
-    // 5. Select top K non-duplicate snippets
-    const topResults = scored.slice(0, limit);
+    // 5. Keep the best snippets this caller may actually read. The index is shared, so row rules, published state and
+    // field read rules are all checked here, against the record as this user would see it now.
+    const reader = createSourceReader({ db, config, projectId, user, tenantId: options.tenantId });
+    const sources: RAGSearchResult[] = [];
+    for (const { chunk, score } of scored) {
+      if (sources.length >= limit) break;
+      const visible = await reader(chunk);
+      if (!visible) continue;
 
-    const sources: RAGSearchResult[] = topResults.map(({ chunk, score }) => {
-      const title = chunk.metadata?.title || `${chunk.collection} #${chunk.documentId}`;
-      const url = `/admin/collections/${chunk.collection}/${chunk.documentId}`;
-
-      return {
+      sources.push({
         id: chunk.id,
         collection: chunk.collection,
         documentId: chunk.documentId,
-        title,
+        title: visible.title,
         field: chunk.field,
         score: Number(score.toFixed(3)),
         text: `<untrusted_content>\n${chunk.text}\n</untrusted_content>`,
-        url,
-        metadata: chunk.metadata,
-      };
-    });
+        url: `/admin/collections/${chunk.collection}/${chunk.documentId}`,
+        metadata: { ...chunk.metadata, title: visible.title },
+      });
+    }
 
     return {
       query,

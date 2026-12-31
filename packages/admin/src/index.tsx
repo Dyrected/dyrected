@@ -46,6 +46,8 @@ import { EditEntryPage } from "./pages/collections/edit-page";
 import { DetailEntryPage } from "./pages/collections/detail-page";
 import { CollectionTrashPage } from "./pages/collections/trash-page";
 import { GlobalTrashPage } from "./pages/trash/global-trash-page";
+import { AiProposalsPage } from "./pages/ai/ai-proposals-page";
+import { McpSettingsPage } from "./pages/ai/mcp-settings-page";
 import { MediaPage } from "./pages/media/media-page";
 import { GlobalDetailPage } from "./pages/globals/detail-page";
 import { GlobalEditorPage } from "./pages/globals/editor-page";
@@ -369,6 +371,8 @@ function AdminRoutes({ onNavigate, isEmbedded = false }: { onNavigate?: (path: s
           <Routes>
             <Route path="/" element={<RootLandingRoute />} />
             <Route path="/trash" element={<GlobalTrashPage />} />
+            <Route path="/ai-proposals" element={<AiProposalsPage />} />
+            <Route path="/ai-settings" element={<McpSettingsPage />} />
             <Route element={<ReadAccessGuard kind="collections" />}>
             <Route path="/collections/:slug" element={<CollectionRoute />} />
             <Route path="/collections/:slug/views/:viewSlug" element={<OperationalViewRoute />} />

@@ -1,0 +1,94 @@
+import fs from "fs-extra";
+import path from "path";
+import { MCP_TOKEN_PREFIX, type DyrectedConfig } from "@dyrected/core";
+import { isCloudProject } from "./local-checks.js";
+import type { DoctorFinding } from "./report.js";
+
+/** Variables with these prefixes are copied into the JavaScript a browser downloads. */
+const PUBLIC_PREFIXES = ["NEXT_PUBLIC_", "NUXT_PUBLIC_", "VITE_", "PUBLIC_", "REACT_APP_", "EXPO_PUBLIC_"];
+
+const finding = (level: DoctorFinding["level"], id: string, message: string, fix?: string): DoctorFinding => ({
+  id,
+  level,
+  area: "mcp",
+  message,
+  fix,
+});
+
+/** An MCP token in a public variable is checked even with MCP off: the token is still out. */
+function checkPublicTokens(env: NodeJS.ProcessEnv): DoctorFinding[] {
+  return Object.entries(env)
+    .filter(([name, value]) => PUBLIC_PREFIXES.some((prefix) => name.startsWith(prefix)) && value?.includes(MCP_TOKEN_PREFIX))
+    .map(([name]) =>
+      finding(
+        "error",
+        "mcp.public-token",
+        `${name} holds an MCP token, and variables with that prefix are sent to every visitor's browser.`,
+        `Remove ${name}, then revoke that token under AI & MCP in the admin and create a new one.`,
+      ),
+    );
+}
+
+function runsDeploy(cwd: string): boolean {
+  const scripts = fs.readJsonSync(path.join(cwd, "package.json"), { throws: false })?.scripts ?? {};
+  if (Object.values(scripts).some((script) => String(script).includes("dyrected deploy"))) return true;
+  const workflows = path.join(cwd, ".github", "workflows");
+  if (!fs.existsSync(workflows)) return false;
+  return fs.readdirSync(workflows).some((file) => fs.readFileSync(path.join(workflows, file), "utf8").includes("dyrected deploy"));
+}
+
+export function checkMcp(config: DyrectedConfig, cwd: string, env: NodeJS.ProcessEnv = process.env): DoctorFinding[] {
+  const findings = checkPublicTokens(env);
+  const mcp = config.mcp;
+  if (mcp?.enabled !== true) return findings;
+
+  // The same content an agent can see: never sign-in or internal collections.
+  const collections = (config.collections ?? []).filter(
+    (collection) => !collection.auth && !collection.slug.startsWith("_") && !mcp.excludeCollections?.includes(collection.slug),
+  );
+  const globals = (config.globals ?? []).filter((global) => !mcp.excludeGlobals?.includes(global.slug));
+
+  if (!mcp.allowedScopes || mcp.allowedScopes.includes("content:publish")) {
+    const unaudited = [
+      ...collections.filter((collection) => !collection.audit).map((collection) => collection.slug),
+      ...globals.filter((global) => !global.audit).map((global) => global.slug),
+    ];
+    if (unaudited.length) {
+      findings.push(
+        finding(
+          "warning",
+          "mcp.audit-missing",
+          `MCP tokens can't change these live, because nothing would record the earlier version: ${unaudited.join(", ")}.`,
+          "Add `audit: true` to each, or remove \"content:publish\" from `mcp.allowedScopes`.",
+        ),
+      );
+    }
+  }
+
+  const noTrash = collections
+    .filter((collection) => config.trash?.enabled === false || collection.trash === false || (collection.trash as { enabled?: boolean })?.enabled === false)
+    .map((collection) => collection.slug);
+  if (noTrash.length) {
+    findings.push(
+      finding(
+        "warning",
+        "mcp.trash-disabled",
+        `AI tools can't delete from these, because trash is off and a delete would be permanent: ${noTrash.join(", ")}.`,
+        "Turn trash on for them (remove `trash: false`), or delete those entries in the admin.",
+      ),
+    );
+  }
+
+  if (isCloudProject(config, env) && !runsDeploy(cwd)) {
+    findings.push(
+      finding(
+        "info",
+        "mcp.deploy-missing",
+        "AI tools read the schema you last deployed, and no package script or GitHub workflow deploys it.",
+        "Run `npx dyrected deploy` after changing dyrected.config.ts, or add it to your CI.",
+      ),
+    );
+  }
+
+  return findings.length ? findings : [finding("pass", "mcp.ready", "MCP is on and configured.")];
+}

@@ -23,6 +23,7 @@ describe("useAdminFeatures", () => {
     expect(setup({})).toEqual({
       setupPrompt: true,
       systemInfo: true,
+      aiScreens: true,
       docsUrl: DEFAULT_DOCS_URL,
       setupPageVisible: true,
       canFixSetup: true,

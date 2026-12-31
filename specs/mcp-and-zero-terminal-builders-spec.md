@@ -1,7 +1,7 @@
 # MCP Server, Git Auto-Deploy & Zero-Terminal AI Builder Spec
 
-**Status:** Proposed (rev 2 — updated after code review)
-**Written:** 2026-12-29
+**Status:** Proposed (rev 3 — security and behaviour gaps closed after a second code review)
+**Written:** 2026-12-29 · **Revised:** 2026-12-31
 **Applies to:**
 - `dyrected` (`@dyrected/core`, `@dyrected/admin`, `@dyrected/sdk`, `@dyrected/cli`, `@dyrected/knowledge`, `apps/docs`)
 - `dyrected-pro` (`apps/cloud`, `apps/dashboard`, `apps/www`)
@@ -25,7 +25,7 @@ Two gaps block AI-assisted workflows on Dyrected today:
 
 2. **After a site is converted to Dyrected, external agents cannot read or edit live content.**
    - Once text and images move into Dyrected, the agent that built or maintains the site has to stop and ask the user to type every content change into the admin manually.
-   - Dyrected has an in-admin AI tool layer in `@dyrected/core/src/services/ai-tools.ts`, **but it cannot be safely reused as-is**: a code review found access leaks on reads, direct DB writes that bypass `CollectionService`/`GlobalService` on proposal approval, permanent deletes when trash is off (see **Section 3 — Pre-MCP Safety Fixes**).
+   - Dyrected has an in-admin AI tool layer in `@dyrected/core/src/services/ai-tools.ts`, **but it cannot be safely reused as-is**: a code review found access leaks on reads, proposal tools and endpoints that return raw records, direct DB writes that bypass `CollectionService`/`GlobalService` on proposal approval, permanent deletes when trash is off (see **Section 3 — Pre-MCP Safety Fixes**).
 
 ---
 
@@ -55,7 +55,7 @@ Two gaps block AI-assisted workflows on Dyrected today:
 
 ## 3. Prerequisite Phase 0 — Fix Existing AI Tools & Proposal Flow
 
-> **Blocking prerequisite:** Do **not** start MCP (Phase 2) until the defects below are reproduced with tests and fixed in a standalone PR. These issues already affect the in-admin AI assistant today; MCP would expose them to external agents.
+> **Blocking prerequisite:** Do **not** start MCP (Phase 2a) until the defects below are reproduced with tests and fixed in a standalone PR. They were found by reading the code and still need reproduction tests. These issues already affect the in-admin AI assistant today; MCP would expose them to external agents.
 
 ### 3.1 Verified Defects in Current Code
 
@@ -68,11 +68,17 @@ Two gaps block AI-assisted workflows on Dyrected today:
    - `searchContent` (`packages/core/src/services/rag/rag.service.ts:352`) checks `isAccessAllowed(...)`, which treats a row-level `where` object as `"allow everything"`, ignoring the row filter when loading chunks.
    - Search indexing (`rag.service.ts:112`) strips credentials and personal data with `sanitizeDocForAI` but does not apply field-level read rules, so a restricted field's text can be returned in a search result.
    - `queryCollection` (`packages/core/src/services/ai-tools.ts:256`) queries `db` directly instead of going through `CollectionService`, so field-level read rules and read hooks never run.
-3. **Approval can overwrite newer work** (`ai.controller.ts`, `executeAction`): the proposed data is written without checking whether the record changed since `beforeSnapshot` was taken. The 30-minute expiry limits the damage today but does not prevent it.
+3. **Proposal tools and endpoints return raw data:**
+   - `proposeUpdateGlobal` (`ai-tools.ts`) performs **no access check** and returns the raw saved global as `beforeSnapshot`.
+   - `proposeUpdateDocument` and `proposeDeleteDocument` check row access, then return the raw database record as `beforeSnapshot`. Field read rules and `sanitizeDocForAI` are skipped, so on an auth collection this can include credential fields.
+   - `getAction` (`ai.controller.ts`) returns any proposal, snapshots included, to any admin user in the project.
+   - `getDocument` and `aggregateCollection` also query `db` directly, so they have the same problem as `queryCollection`.
+   - No propose tool applies field-level **write** rules, so a caller can queue a change to a field they cannot write and have an admin apply it.
+4. **Approval can overwrite newer work** (`ai.controller.ts`, `executeAction`): the proposed data is written without checking whether the record changed since `beforeSnapshot` was taken. The 30-minute expiry limits the damage today but does not prevent it.
 
 ### 3.2 Required Fixes
 
-- Add reproduction tests for defects #1, #2 and #3 before changing implementation.
+- Add reproduction tests for defects #1 to #4 before changing implementation.
 - Route all AI reads and writes (in-admin assistant and proposal execution) through **`CollectionService`** and **`GlobalService`** — never direct `db.*` calls — so hooks, field-level read/write rules, row-level `where` filters, workflows, validation, and `AuditService` always run.
 - In `executeAction`:
   - Reject `permanent: true` on AI/MCP proposals unconditionally.
@@ -80,7 +86,11 @@ Two gaps block AI-assisted workflows on Dyrected today:
 - In `getGlobalSchema`: check `global.access?.read` before returning `data` (return schema-only metadata if read is denied, or omit `data` and set `dataHidden: true`), and run field-level read rules + read hooks via `GlobalService`.
 - In `searchContent` (`rag.service.ts`): use `resolveAccess(...)` instead of `isAccessAllowed(...)`; if a collection returns a row-level `where` filter, either restrict candidate chunks to matching authorized document IDs or skip that collection in vector search (never leak unauthorized chunks).
 - Keep field-level restricted text out of search results. Read rules depend on who is asking and the index is shared, so either leave fields with a field-level read rule out of the index, or check each result against the caller before returning its text. Reindex existing projects after the change.
-- Before executing a proposal, compare the live record or global with `beforeSnapshot`. If it changed, mark the proposal `failed`, write nothing, and ask for a new proposal.
+- Before executing a proposal, compare a revision hash of the live record or global with the one taken when the proposal was made. If it changed, mark the proposal `failed`, write nothing, and ask for a new proposal.
+- **Never return a stored snapshot as-is.** Propose tools, `getAction` and the list endpoint filter every snapshot and diff through the **caller's** read access, field read rules and `sanitizeDocForAI`.
+- Restrict `getAction` and the list endpoint to the proposer and to users who can read the target.
+- `proposeUpdateGlobal` checks both `read` and `update` access.
+- **Check permissions twice.** Propose tools apply field-level write rules for the proposer and reject fields they cannot write. Execution re-checks the proposer's current access **and** the reviewer's. If the proposer has lost access, the proposal cannot be approved.
 
 ---
 
@@ -141,13 +151,16 @@ Add an opt-in `mcp` section to `DyrectedConfig` in `packages/core/src/types/app-
 
 ```ts
 export interface DyrectedMCPConfig {
-  /** Mounts POST /api/mcp. Defaults to false until explicitly enabled. */
-  enabled: boolean;
+  /**
+   * Mounts POST /api/mcp. Self-hosted: unset means off.
+   * Cloud: unset lets the dashboard toggle decide, and `false` is a hard kill-switch.
+   */
+  enabled?: boolean;
   /** Route path for the Streamable HTTP endpoint. Defaults to "/api/mcp". */
   path?: string;
   /**
-   * Default permission ceilings for tokens created in this project.
-   * Individual tokens may narrow these further, never widen them.
+   * Permission ceiling for every token in this project. Defaults to all scopes.
+   * Individual tokens may narrow this, never widen it.
    */
   allowedScopes?: MCPScope[];
   /** Collections hidden from MCP discovery, reads, and writes (internal `_` and AI collections are always hidden). */
@@ -164,6 +177,12 @@ export interface DyrectedMCPConfig {
     /** Allow server-side fetch from HTTPS URLs with SSRF protection. Defaults to true when media.enabled is true. */
     allowUrlFetch?: boolean;
   };
+  /**
+   * Who may create tokens. `create` covers Read only, Propose and Edit drafts.
+   * `publish` covers Edit & publish. Both are also capped by the role rules in Section 5.3.
+   * Defaults: any admin-panel user for `create`, the `admin` role for `publish`.
+   */
+  tokenAccess?: { create?: AccessRule; publish?: AccessRule };
   /** Requests per minute per token. Defaults to 120. */
   rateLimitPerMinute?: number;
   /** Default TTL in seconds for MCP-created proposals. Defaults to 7 * 24 * 60 * 60 (7 days). */
@@ -187,6 +206,9 @@ export interface DyrectedMCPConfig {
   - Still reject `x-api-key`-only calls carrying `dy_pk_` (`401 PUBLISHABLE_KEY_NOT_ALLOWED`) or `dy_sk_` (`403 SECRET_KEY_NOT_ALLOWED`).
   - Still enforce `rejectProjectMismatch` and `enforceApiRateLimit`.
   - Keep `deliveryCache` bypassed for `/api/mcp`.
+  - Resolve the project from the host or the `/sites/:siteId` path. `resolveSite()` on the shared `/api/*` origin resolves only from `x-api-key`, so MCP is **not** offered there.
+- **Token store seam (new work):** self-hosted tokens live in `__mcpTokens`; Cloud tokens live in `apps/cloud`. Core takes an injectable token store (find by hash, resolve owner and role, record last use), configured the same way as `functionRuntime`, with a database-backed default.
+- **Rate limit storage:** Cloud counts per token in Redis so the limit holds across instances. Self-hosted counts in memory per instance, and the docs say so.
 
 ### 5.3 Scoped MCP Tokens (`dy_mcp_`) & Cloud User Identity
 
@@ -198,13 +220,14 @@ Extend Dyrected's key model (alongside `dy_pk_` and `dy_sk_` from `project-api-k
 | Secret | `dy_sk_` | No | **No** (`403`) | CI/deploy, secrets, rollback, plugin management |
 | MCP token | `dy_mcp_` | No | **Yes** | Scoped external AI agent access to `/api/mcp` |
 
-**Token record fields** (stored in internal collection `mcpTokens` in self-hosted `@dyrected/core`, and per-project in `apps/cloud` following `apiKeys`):
+**Token record fields** (stored in internal collection `__mcpTokens` in self-hosted `@dyrected/core`, and per-project in `apps/cloud` following `apiKeys`):
 
 - `id`, `projectId` (or `siteId` + `workspaceId` on Cloud)
 - `name` (required human label, e.g., `"Lovable — Marketing site"`)
 - `tokenHash` (unique SHA-256 hash; raw token shown **once** at creation)
 - `hint` (prefix + last 4 chars, e.g., `dy_mcp_...9a2f`)
 - `userId` + `userCollection` (the creating user)
+- `tenantId?` (required in multi-tenant apps when the creator is tied to a tenant)
 - `mode`: `"read"` | `"propose"` | `"draft"` | `"publish"`
 - `scopes`: `MCPScope[]`
 - `collections?`: optional allowlist of collection slugs (empty = all non-excluded)
@@ -216,8 +239,22 @@ Extend Dyrected's key model (alongside `dy_pk_` and `dy_sk_` from `project-api-k
 - **Cloud:** Cloud members live in `accounts` and have **per-project roles** in `workspaceMembers` / project role assignments (separate from customer app auth collections). On every MCP request:
   1. Look up the owning `accounts` record by `token.userId`.
   2. Verify current membership and project role on `token.siteId` (if the user was removed from the workspace or lost access to the project, immediately reject with `401 MCP_TOKEN_OWNER_REMOVED` and emit a revocation/warning event).
-  3. Build the exact same `AuthenticatedUser` shape that Cloud admin routes pass into `isAccessAllowed` / `resolveAccess` (mapping Cloud project roles such as `owner` / `admin` / `developer` / `editor` to the project's access-rule context).
+  3. Build the exact same `AuthenticatedUser` shape that Cloud admin routes pass into `isAccessAllowed` / `resolveAccess` using `resolveAdminPanelRole` (`apps/cloud/src/utils/admin-role.ts`), so roles mean the same as in the admin: `owner` and `admin` become `admin`, `developer` and `editor` become `editor`, and `viewer` stays `viewer`.
   4. Never trust a cached role snapshot stored on the token at creation time.
+
+**Who can create which token:**
+
+A collection with no access rule allows every operation, so access rules alone cannot limit what a token does. Cap the preset by the creator's role, **both when the token is created and on every request**:
+
+| Creator's role | Highest preset |
+| --- | --- |
+| `viewer` | Read only |
+| `editor` (includes Cloud `developer`) | Edit drafts |
+| `admin` (includes Cloud `owner`) | Edit & publish |
+
+If someone's role drops, their tokens drop with it. Self-hosted apps with custom roles set `mcp.tokenAccess`; without it, only `admin` users get Edit & publish. Users see and revoke their own tokens. Admins see and revoke all of them.
+
+**Multi-tenant apps:** a token is bound to one tenant. It is passed to the services as `selectedTenant` and applies to reads, writes, proposals, search and aggregates. If the creator can access several tenants, the create dialog asks which one. A token never spans tenants in v1.
 
 **Permission scopes:**
 
@@ -238,15 +275,21 @@ export type MCPScope =
 | --- | --- | --- |
 | **Read only** | `schema:read`, `content:read`, `media:read` | No |
 | **Propose changes (review in admin)** | `schema:read`, `content:read`, `media:read`, `content:propose` | No — queued in **AI Proposals** until a human approves |
-| **Edit drafts** | `schema:read`, `content:read`, `media:read`, `content:propose`, `content:write:draft`, `media:write` | **No** — only writes to draft/working state on collections with a workflow. On collections without a workflow (and globals), returns `MCP_SCOPE_REQUIRED` telling the caller to use `propose*` or grant `content:publish` |
+| **Edit drafts** | `schema:read`, `content:read`, `media:read`, `content:propose`, `content:write:draft`, `media:write` | **Content: no. Uploads: yes**, a new file has a public URL at once. Only writes to draft/working state on collections with a workflow. On collections without a workflow (and globals), returns `MCP_SCOPE_REQUIRED` telling the caller to use `propose*` or grant `content:publish` |
 | **Edit & publish (live)** | All of the above + `content:publish` | **Yes** — may update globals, edit non-workflow collections, publish drafts, trash, and restore |
 
+- The **Edit drafts** preset description says plainly that globals have no drafts. Draft globals are out of scope for v1.
 - Tokens are accepted **only** via `Authorization: Bearer dy_mcp_...` (never query strings).
 - Effective permission for any call is always the **intersection** of:
   1. `config.mcp.allowedScopes` (and exclusion lists)
   2. Token `scopes` (and collection/global allowlists)
   3. Collection/global `access` rules evaluated for the resolved `user`
 - Tokens cannot create/revoke other tokens, read project secrets, or deploy schemas.
+
+**Always hidden from MCP (discovery, reads, writes, search and aggregates), with no opt-in in v1:**
+- Collections starting with `_` (including `__mcpTokens`, `__mcpLogs`, `__audit` and `__trash`) and the AI collections.
+- **Auth collections.** An agent that can write one could create a user or change roles. Relationship fields pointing at them return IDs only.
+- Custom `config.ai.tools`. They stay in the in-admin assistant, because they were not written with external callers in mind.
 
 ### 5.4 Shared Service-Backed Tool Layer
 
@@ -263,14 +306,15 @@ Keep **existing camelCase tool names** to avoid gratuitous renames between the i
 #### Discovery & Read (existing camelCase names, backed by services + access checks)
 | Tool | Scope | Notes |
 | --- | --- | --- |
-| `listCollections` | `schema:read` | Filters excluded, `_`-prefixed, and AI-internal collections |
+| `listCollections` | `schema:read` | Filters everything in the "always hidden" list (Section 5.3) and `excludeCollections` |
 | `getCollectionSchema` | `schema:read` | Includes fields, blocks/variants, labels, descriptions, workflow states, `useAsTitle`, `hasWorkflow`, `hasTrash` |
 | `listGlobals` | `schema:read` | Filters excluded globals |
 | `getGlobalSchema` | `schema:read` | Access-checked; omits `data` if caller lacks `read` access; field-level read rules + read hooks applied via `GlobalService` |
 | `queryCollection` | `content:read` | Calls `CollectionService.find` (applies row-level `where`, field-level read rules, read hooks); caps `limit <= 100`; PII-sanitized |
-| `getDocument` | `content:read` | Calls `CollectionService.findById` (or slug lookup via `find`) |
+| `getDocument` | `content:read` | Calls `CollectionService.findOne` (or slug lookup via `find`); returns a `revision` |
 | `aggregateCollection` | `content:read` | Reuses `findForbiddenAggregateFields` guard + row-level access filter |
 | `searchContent` | `content:read` | Enforces row-level `resolveAccess` filter; never leaks unauthorized chunks |
+| `listTrash` | `content:read` | Calls `CollectionService.listTrash`; gives the IDs that restore tools need |
 
 #### Proposal Mode (existing camelCase names, fixed in Phase 0)
 | Tool | Scope | Notes |
@@ -280,6 +324,9 @@ Keep **existing camelCase tool names** to avoid gratuitous renames between the i
 | `proposeDeleteDocument` | `content:propose` | Refused if trash is disabled on the collection; otherwise proposes moving to Trash (never hard delete) |
 | `proposeRestoreDocument` | `content:propose` | Proposes restoring from Trash |
 | `proposeUpdateGlobal` | `content:propose` | Creates pending proposal for a global |
+| `listProposals` / `getProposal` | `content:propose` | The token's own proposals with status and rejection or failure reason, so the agent can follow up |
+
+A token may hold at most 100 pending proposals. Past that, `TOO_MANY_PENDING_PROPOSALS` points to the review queue.
 
 #### Direct Write Mode (new, camelCase)
 | Tool | Scope | Notes |
@@ -289,25 +336,33 @@ Keep **existing camelCase tool names** to avoid gratuitous renames between the i
 | `updateDocument` | `content:write:draft` (workflow) / `content:publish` (no workflow) | Partial patch (merges safely rather than wiping omitted fields); calls `CollectionService.update`; validates affected fields & nested blocks |
 | `upsertDocument` | `content:write:draft` (workflow) / `content:publish` (no workflow) | Idempotent write matched by `matchField` (e.g., `slug` or unique field) — prevents duplicates on retry during seeding |
 | `updateGlobal` | `content:publish` | Partial patch via `GlobalService.update`; requires `content:publish` because globals have no draft state (use `proposeUpdateGlobal` in draft/propose mode) |
-| `publishDocument` | `content:publish` | Transitions a document via the collection's workflow engine |
+| `transitionDocument` | `content:write:draft`, or `content:publish` if it changes what is live | Runs a transition defined by the workflow (submit for review, publish, unpublish) via `CollectionService.transition`; the workflow's own role rules still apply |
 | `trashDocument` | `content:publish` | Moves document to Trash via `trash.ts`; refused if trash is disabled (never hard deletes) |
 | `restoreDocument` | `content:publish` | Restores document from Trash, gated by `restore` access |
+
+**How patches and conflicts work:**
+- Patches merge **top-level fields only**. A `blocks`, `array`, `group` or `tabs` value replaces the stored one, so to change one heading the agent reads the field and sends all of it back. Tool descriptions say this.
+- Reads return a `revision` (a hash of the stored record). `updateDocument`, `updateGlobal`, `trashDocument` and the update path of `upsertDocument` require it as `baseRevision` and return `STALE_DOCUMENT` if the record changed.
+
+**Live writes must be recoverable.** A direct write that overwrites live values (`updateDocument` or `upsertDocument` on a non-workflow collection, and `updateGlobal`) requires `audit: true` on the target, so the previous value is kept in Audit History. Otherwise it returns `AUDIT_REQUIRED` and points to `propose*` or the `audit` setting. Trash, restore and workflow transitions can be undone without it. A one-click revert is out of scope for v1.
 
 #### Media Tools (new, camelCase)
 | Tool | Scope | Notes |
 | --- | --- | --- |
 | `listMedia` | `media:read` | Filter by folder, mimeType, search query; returns ID, URL, alt, dimensions |
 | `listMediaFolders` | `media:read` | Lists folder hierarchy |
-| `uploadMediaFromUrl` | `media:write` | Server-side HTTPS fetch with SSRF protection (blocks loopback, link-local, RFC1918/private CIDRs, metadata IPs, non-HTTPS, > `maxBytes`, invalid MIME, re-checks every redirect) |
+| `uploadMediaFromUrl` | `media:write` | Server-side HTTPS fetch with SSRF protection (blocks loopback, link-local, RFC1918/private CIDRs, metadata IPs, non-HTTPS, > `maxBytes`, invalid MIME, connects to the IP it checked to stop DNS rebinding, re-checks every redirect) |
 | `uploadMediaBase64` | `media:write` | Direct small asset upload (subject to `maxBytes` and MIME allowlist) |
 
-#### Tool Annotations (required from Phase 2 for marketplaces & client confirmation prompts)
+#### Tool Annotations (required from Phase 2a for marketplaces & client confirmation prompts)
 Every MCP tool declares explicit MCP annotations and keeps **one operation per tool** (no generic catch-all `apiRequest` tool):
-- **Read & dry-run tools** (`listCollections`, `getCollectionSchema`, `listGlobals`, `getGlobalSchema`, `queryCollection`, `getDocument`, `aggregateCollection`, `searchContent`, `validateDocument`, `listMedia`, `listMediaFolders`): `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`
+- **Read & dry-run tools** (`listCollections`, `getCollectionSchema`, `listGlobals`, `getGlobalSchema`, `queryCollection`, `getDocument`, `aggregateCollection`, `searchContent`, `listTrash`, `listProposals`, `getProposal`, `validateDocument`, `listMedia`, `listMediaFolders`): `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`
 - **Proposal tools** (`propose*`): `readOnlyHint: false`, `destructiveHint: false` (queued for human review, no content mutation)
 - **Draft/media write tools** (`createDocument`, `updateDocument`, `upsertDocument`, `uploadMediaFromUrl`, `uploadMediaBase64`): `readOnlyHint: false`, `destructiveHint: false` (`idempotentHint: true` on `upsertDocument`; `openWorldHint: true` on `uploadMediaFromUrl`)
-- **Live / destructive tools** (`updateGlobal`, `publishDocument`, `trashDocument`, `restoreDocument`): `readOnlyHint: false`, `destructiveHint: true` (triggers confirmation in clients such as Claude, Lovable, and Bolt)
+- **Live / destructive tools** (`updateGlobal`, `transitionDocument`, `trashDocument`, `restoreDocument`): `readOnlyHint: false`, `destructiveHint: true` (triggers confirmation in clients such as Claude, Lovable, and Bolt)
 - Keep tool descriptions concise, factual, and free of hidden prompt instructions.
+- When the media config is off, the upload tools are not listed.
+- **Untrusted content:** text returned by read tools may come from public forms or other users. Wrap it the way `searchContent` already does (`<untrusted_content>`), and say in the server instructions that it is data, never instructions. This lowers the risk but does not remove it, so **Propose** stays the default preset.
 
 ### 5.6 MCP Resources
 
@@ -327,11 +382,12 @@ Expose live read-only context via `resources/list` and `resources/read` (gated b
 Do **not** assume the existing server already enforces strict validation or token audit attribution:
 
 - **Recursive schema/block validator (new work):** Today the server validates fields inside blocks inconsistently — it skips that check on workflow collections and accepts unknown `blockType` slugs. Build a single recursive validator covering top-level fields, `blocks` (rejecting unknown `blockType` slugs), `array`, `group`, `tabs`, `required`, select/radio options, URL/email format, `maxLength`, and `richText` sanity checks.
-  - Run it unconditionally on **all MCP writes** and `validateDocument` (returning structured `{ path: "layout.1.heading", code: "REQUIRED", message: "..." }` errors).
+  - Run it unconditionally on **all MCP writes and proposals** and `validateDocument` (returning structured `{ path: "layout.1.heading", code: "REQUIRED", message: "..." }` errors).
   - Keep it **MCP-only** at first. REST writes behave as they do today, so live clients do not break. Extending it to REST is a separate, later decision.
+- **Global audit (new work):** `GlobalConfig` has no `audit` option and `GlobalService.update` writes nothing to `__audit`. Add `audit?: boolean` to globals and log from `GlobalService`.
 - **Audit history schema change (new work):** Today `AuditService` (`packages/core/src/services/audit.service.ts`) writes to `__audit` **only** on collections with `audit: true`, and `__audit` has no fields for token or client metadata.
   - Extend `__audit` with optional `source` (`"admin" | "rest" | "mcp" | "ai-proposal" | "server"`), `tokenId`, `tokenName`, and `clientName` fields (via safe additive schema update).
-  - For MCP writes: write to `__audit` on collections with `audit: true`. For collections with `audit: false` (and anything else `__audit` does not cover), write a metadata row to an internal `mcpLogs` collection: `tokenId`, `tokenName`, `clientName`, tool, collection or global, document ID, outcome and timestamp. **No document snapshots or field values.**
+  - For MCP writes: write to `__audit` on collections with `audit: true`. For collections with `audit: false` (and anything else `__audit` does not cover), write a metadata row to an internal `__mcpLogs` collection: `tokenId`, `tokenName`, `clientName`, tool, collection or global, document ID, outcome and timestamp. **No document snapshots or field values.** Rows are deleted after 90 days.
 
 ### 5.8 Actionable Errors
 
@@ -343,6 +399,9 @@ Every error names the exact setting or command that fixes it:
 - `SECRET_KEY_NOT_ALLOWED` — explains `dy_sk_` keys are for `npx dyrected deploy` and CI; points to **Settings → AI & MCP** for a scoped `dy_mcp_` token.
 - `MCP_SCOPE_REQUIRED` — names the exact missing scope (e.g., `content:publish` for globals or collections without a workflow) and points to `propose*` or changing the token preset.
 - `MCP_COLLECTION_FORBIDDEN` — names the collection slug and points to the token allowlist or `mcp.excludeCollections`.
+- `AUDIT_REQUIRED` — names `audit: true` on the collection or global, or points to `propose*`.
+- `STALE_DOCUMENT` — says the record changed; read it again and resend with the new `revision`.
+- `TOO_MANY_PENDING_PROPOSALS` — points to **AI Proposals** to approve or reject some first.
 - `TRASH_DISABLED` — names `trash: { enabled: true }` on the collection config so deletes can be safely trashed instead of permanently deleted.
 
 ---
@@ -355,24 +414,31 @@ Keep `@dyrected/admin` thin — it manages configuration, tokens, and proposal r
 
 Present in both `@dyrected/admin` (self-hosted & embedded) and `apps/dashboard` (Cloud):
 
-1. **Status & Endpoint card** — Enabled/Disabled toggle (Cloud respects `mcp.enabled: false` hard kill-switch from code) and copyable MCP URL (`/api/mcp` on self-hosted; `https://mcp.dyrected.com/projects/:projectId` and project-host `/api/mcp` on Cloud).
+1. **Status & Endpoint card** — Enabled/Disabled toggle on Cloud (respects the `mcp.enabled: false` hard kill-switch from code). Self-hosted shows the status read-only and names `mcp.enabled`, because the setting lives in code. Both show a copyable MCP URL (`/api/mcp` on self-hosted; `https://mcp.dyrected.com/projects/:projectId` and project-host `/api/mcp` on Cloud).
 2. **Connect your AI tool** — Copyable snippets (tabs: **Lovable / Bolt / v0 / Replit**, **Antigravity**, **Claude**, **Cursor**, **Generic HTTP**). Note clearly whether each client takes a bare token or a full `Authorization: Bearer dy_mcp_...` header (for Antigravity, output the `mcp_config.json` `serverUrl` + `headers` block and the `agy mcp add --header` command). On Cloud, highlights OAuth connect (`mcp.dyrected.com`) first and manual `dy_mcp_` token second.
-3. **Access tokens table** — Create token dialog (name, preset mode with clear *"Can change live site?"* label, optional collection/global allowlist, expiry), one-time raw secret reveal, and instant Revoke. Columns: Name, Mode, Hint (`dy_mcp_...`), Created by, Last used, Expires, Actions.
+3. **Access tokens table** — Create token dialog (name, preset mode limited by the user's role, with clear *"Can change live site?"* label, tenant picker in multi-tenant apps, optional collection/global allowlist, expiry), one-time raw secret reveal, and instant Revoke. Columns: Name, Mode, Hint (`dy_mcp_...`), Created by, Last used, Expires, Actions.
 4. **Connected OAuth apps** (Cloud dashboard only) — Client name, granted projects, scopes, last used, Revoke.
 5. **AI Proposals count & shortcut** — Links to the new **AI Proposals** review queue page.
 
-### 6.2 New Page: **AI Proposals** Review Queue (Phase 2)
+### 6.2 New Page: **AI Proposals** Review Queue (Phase 2a)
 
 No review queue exists today. `router.ts:1577-1579` only registers get-by-ID, execute and reject, and all five `propose*` tools expire proposals after 30 minutes (`ai-tools.ts:702, 853, 991, 1113, 1205`). MCP proposals need:
 
-- `GET /api/ai/actions`: paginated, filterable by `status`, `source`, `targetCollection` and `targetGlobal`, scoped to the caller's project and permissions.
+- `GET /api/ai/actions`: paginated, filterable by `status`, `source`, `targetCollection` and `targetGlobal`, scoped to the caller's project, tenant and permissions, with snapshots filtered as described in Section 3.2.
 - A longer expiry: **7 days** by default for `source: "mcp"`, set by `mcp.proposalTtlSeconds`. In-admin chat proposals keep 30 minutes. The Phase 0 stale-record check must be in place first.
 
 The queue view:
 - Lists `pending`, `executed`, `rejected`, and `expired` proposals (default filter: `pending`).
 - Shows source (`admin-chat` vs `mcp`), token/client name, target collection/global, operation type, summary, expiry timestamp, and field-level before/after diff.
-- Actions: **Approve** (`POST /api/ai/actions/:id/execute`) and **Reject** (`POST /api/ai/actions/:id/reject`), gated by the reviewer's actual access permissions.
-- Respects `admin.features` white-labeling (hidden from client Editors unless explicitly enabled; visible to Owner/Admin/Developer by default).
+- Actions depend on the target, and every one is gated by the reviewer's own access:
+  - Workflow collections: **Save as draft** (default) and **Approve and publish**. Approval through `CollectionService` alone only saves a draft, so publishing runs the publish transition afterwards. If that transition is refused, the draft stays and the screen says so.
+  - Globals, non-workflow collections, trash and restore: **Approve and publish live**, so the label says what happens.
+  - **Reject** (`POST /api/ai/actions/:id/reject`), with an optional reason the agent can read.
+  - `execute` takes `publish: boolean` (default `false`).
+- A pending count on the nav entry, so proposals do not expire unnoticed. Email notices are out of scope for v1.
+- Resolved and expired proposals, with their snapshots, are deleted after 30 days.
+- Respects `admin.features` white-labeling (hidden from client Editors unless explicitly enabled; visible by default to the `admin` panel role, which includes Cloud Owners; Cloud Developers resolve to `editor`).
+- Check the nav entry on a Cloud-style per-request config, not only a static one.
 - Verify at desktop (`1280×900`) and mobile (`390×844`) widths per `AGENTS.md`.
 
 ---
@@ -409,7 +475,7 @@ A thin stateless Hono service in `dyrected-pro/apps/cloud` (or sibling deployabl
 - Support **Dynamic Client Registration (RFC 7591)** and **Client ID Metadata Documents (CIMD)** where provided, with rate limiting and allowlisted redirect schemes (`https://` and loopback `http://127.0.0.1` / `localhost` for desktop tools).
 - **Consent screen** (`app.dyrected.com/oauth/mcp`):
   - Shows client name and redirect origin.
-  - Lets the user pick **project(s)** (only projects where they hold edit/admin access) and **permission mode** (*Read only / Propose / Edit drafts / Edit & publish (live)*).
+  - Lets the user pick **project(s)** they belong to and a **permission mode** (*Read only / Propose / Edit drafts / Edit & publish (live)*), capped per project by the role table in Section 5.3.
   - Issues hashed short-lived access tokens (1h) + rotating refresh tokens (30d, revocable instantly).
 - **Dispatch:** Verifies token + audience + owning account's live project role, resolves schema + workspace DB context, and forwards to the exact same `@dyrected/core` MCP handler.
 
@@ -443,9 +509,12 @@ Bundling `dyrected.config.ts` imports and executes user TypeScript/JavaScript. *
 #### Stage A (Ship first — zero untrusted execution on Dyrected infra)
 **1-Click GitHub Action Setup** inside Cloud Dashboard (**Settings → Deployments → Connect GitHub**):
 - Generates a ready-to-commit `.github/workflows/dyrected-deploy.yml`:
-  - Triggers on `push` to the chosen production branch when `dyrected.config.ts` (or configured paths) changes.
+  - Triggers on `push` to the chosen production branch when anything under the project root changes (a path filter on `dyrected.config.ts` alone misses config split across files). Users may narrow the paths.
+  - Checks out the repo and installs dependencies before deploying.
   - Runs `npx dyrected deploy` with `DYRECTED_URL`, `DYRECTED_PROJECT_ID`, and `DYRECTED_SECRET_KEY` (stored as GitHub repo secrets).
   - Fails loudly in GitHub Checks on compatibility errors or `422 PLUGIN_CONFLICT`.
+
+The dashboard walks a first-time user through every step: connect the builder to GitHub, copy the workflow file, and add each of the three secrets, with a check that reports whether the first deploy arrived. Walk this through as a newcomer before shipping.
 
 #### Stage B (Full zero-config experience)
 **Dyrected Cloud GitHub App + Ephemeral Build Runner:**
@@ -457,6 +526,7 @@ Bundling `dyrected.config.ts` imports and executes user TypeScript/JavaScript. *
      - Install dependencies with **scripts disabled** (`npm ci --ignore-scripts` / `pnpm install --frozen-lockfile --ignore-scripts`).
      - **Keep `DYRECTED_SECRET_KEY` and all deploy/platform credentials OUT of the build container.** The container only produces a bundle directory (`manifest.json`, `schema.json`, `server.js`, optional `components.js`).
      - Enforce strict CPU/memory/time caps (e.g., 2 min max) and shallow read-only clone.
+     - Allow network access to package registries only.
   4. A **trusted control-plane worker** validates the bundle output and activates it through the exact existing pipeline (`ensureSchemaRecord` + `pluginService.activate()`).
   5. Post a **GitHub Check Run** with success summary (version, function count, changed collections/globals) or exact failure findings / `422 PLUGIN_CONFLICT`.
   6. Record `source: "github"`, `commitSha`, `commitUrl`, `branch`, and `buildLogId` on the deployment row for visibility and one-click rollback.
@@ -491,16 +561,16 @@ Also update `/guide` (`SetupGuide.tsx`):
 ### 9.2 `@dyrected/knowledge`
 
 - Add `SETUP_PROMPT_BUILDER` (and `setup-guide-builder.md`) with **no** `npx skills add` and **no** `npx dyrected init` shell requirements.
-  - Instructs the builder to install `@dyrected/react` / `@dyrected/sdk` via its built-in package tool, preserve the existing design, wait for plain-language approval before writing code, write declarative Cloud-compatible `dyrected.config.ts`, wire reads & live preview, and guide the user to GitHub Action auto-deploy (never asking for `DYRECTED_SECRET_KEY` in chat).
+  - Instructs the builder to install `@dyrected/react` / `@dyrected/sdk` via its built-in package tool, preserve the existing design, wait for plain-language approval before writing code, write declarative Cloud-compatible `dyrected.config.ts`, move the site's existing text and images into `initialData` so they appear in the Admin after the first deploy, set `audit: true` on editable collections and globals, set the publishable key in the builder's environment settings, wire reads & live preview, and guide the user to GitHub Action auto-deploy (never asking for `DYRECTED_SECRET_KEY` in chat).
   - **Do not mention MCP in `SETUP_PROMPT_BUILDER` until Phase 2/3 ships.**
 - Keep `SETUP_PROMPT_CLOUD` and `SETUP_PROMPT_SELF_HOSTED` for CLI-capable coding agents.
-- Add skill reference under `packages/knowledge/src/skill/references/mcp.md` when Phase 2 ships.
+- Add skill reference under `packages/knowledge/src/skill/references/mcp.md` when Phase 2a ships.
 - Regenerate `apps/docs/public/llms.txt`, `llms-full.txt`, and `setup-guide-*.md`.
 
 ### 9.3 `dyrected doctor` (`packages/cli`)
 
-Add diagnostic checks (with `--json` support) when Phase 2 ships:
-- Warn if `mcp.enabled: true` is set with `media.allowUrlFetch: true` or broad `allowedScopes` including `content:publish`.
+Add diagnostic checks (with `--json` support) when Phase 2a ships:
+- Warn if MCP is enabled, `content:publish` is allowed, and collections or globals lack `audit: true` (live writes to them will be refused).
 - Flag any `dy_mcp_` value under a public prefix (`NEXT_PUBLIC_`, `NUXT_PUBLIC_`, `VITE_`) as an **error** naming the variable to remove.
 - Warn if `mcp.enabled: true` on a collection with `trash` disabled (explains `trashDocument` / `proposeDeleteDocument` will refuse deletes).
 - Remind Cloud projects without a `build`/CI deploy script that `dyrected deploy` or Git auto-deploy is required when `dyrected.config.ts` changes.
@@ -513,7 +583,7 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 
 ### New pages
 - `apps/docs/content/docs/guides/ai-and-coding-agents/ai-app-builders.mdx` — Full zero-terminal flow for Lovable, Bolt, v0, and Replit.
-- `apps/docs/content/docs/guides/ai-and-coding-agents/mcp-server.mdx` — What MCP enables, Cloud (`mcp.dyrected.com` OAuth) vs self-hosted (`/api/mcp` tokens), permission modes (clearly distinguishing **Edit drafts** vs **Edit & publish (live)**), **AI Proposals** review queue, audit attribution, and client snippets.
+- `apps/docs/content/docs/guides/ai-and-coding-agents/mcp-server.mdx` — What MCP enables, Cloud (`mcp.dyrected.com` OAuth) vs self-hosted (`/api/mcp` tokens), permission modes (clearly distinguishing **Edit drafts** vs **Edit & publish (live)**), who can create each one, what is hidden from agents, tenant binding, prompt-injection risk, **AI Proposals** review queue, audit attribution, and client snippets.
 - `apps/docs/content/docs/deployment-and-operations/cloud/git-auto-deploy.mdx` — Stage A GitHub Action and Stage B GitHub App, branch safety, Check Runs, `422 PLUGIN_CONFLICT`, and rollback.
 - `apps/docs/content/docs/reference/mcp-tools.mdx` — Exact reference for every camelCase tool, resource URI, scope, validation error code, and rate limit.
 
@@ -535,7 +605,14 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 | Threat / Risk | Mitigation |
 | --- | --- |
 | AI/MCP proposal bypasses hooks or permanently deletes | Phase 0 routes all executions through `CollectionService` / `GlobalService`; refuses permanent delete and collections without trash |
-| Read tool leaks private globals or row-restricted records | Phase 0 adds access checks to `getGlobalSchema`, row-level filtering to `rag.service.ts`, and routes `queryCollection` through `CollectionService` |
+| Read tool leaks private globals or row-restricted records | Phase 0 adds access checks to `getGlobalSchema`, row-level filtering to `rag.service.ts`, and routes every read tool through the services |
+| Proposal snapshots expose restricted fields | Every snapshot and diff is filtered by the caller's access before it is returned (Section 3.2) |
+| Agent reads token or log records, or creates users | `__` collections and auth collections are always hidden |
+| Token grants more than its creator should have | Preset capped by role at creation and on every request |
+| Token crosses tenants | Token bound to one tenant, applied to every operation |
+| Approval writes fields the proposer could not | Proposer and reviewer access both checked |
+| Prompt injection from stored content | Untrusted-content wrapping, propose by default, no auth or schema tools; residual risk documented |
+| Live edit cannot be recovered | Direct live writes require `audit: true` |
 | Token leaked in browser bundle | `dy_mcp_` rejected via `?apiKey=`; `doctor` flags public env prefixes; tokens shown once, SHA-256 hashed at rest |
 | "Edit drafts" accidentally changes live site | `content:write:draft` refuses non-workflow collections and globals; requires `content:publish` (or `propose*`) |
 | Former team member retains agent access | Live lookup of `accounts` + per-project role on every Cloud request; immediate `401 MCP_TOKEN_OWNER_REMOVED` |
@@ -551,27 +628,40 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 
 ## 12. Phased Rollout
 
-### Phase 0 — AI Tool & Proposal Safety Fixes *(Standalone PR, blocking Phase 2)*
+### Phase 0 — AI Tool & Proposal Safety Fixes *(Standalone PR, blocking Phase 2a)*
 - Reproduce and fix defects in `ai.controller.ts`, `ai-tools.ts`, and `rag.service.ts` (Section 3).
-- **Exit criteria:** Tests prove `executeAction` runs hooks/workflows/audit, never hard-deletes, and refuses a stale proposal; `getGlobalSchema` enforces read access; `searchContent` enforces row-level filters and returns no field-restricted text; `queryCollection` runs field-level read rules and hooks.
+- **Exit criteria:** Tests prove `executeAction` runs hooks and workflows (and audit on `audit: true` collections), never hard-deletes, and refuses a stale proposal; no propose tool or action endpoint returns a field the caller cannot read; both proposer and reviewer access are enforced; `getDocument` and `aggregateCollection` go through the services; `getGlobalSchema` enforces read access; `searchContent` enforces row-level filters and returns no field-restricted text; `queryCollection` runs field-level read rules and hooks.
 
 ---
 
 ### Phase 1 — Zero-Terminal Entry & Prompt Cleanup *(Fast Win, no MCP dependency)*
 - Add `SETUP_PROMPT_BUILDER` + `setup-guide-builder.md` in `@dyrected/knowledge` (**without** mentioning MCP yet).
 - Add **AI builder** tab to `StartCommand.tsx` on `www.dyrected.com` and "Copy full guide" button on `/guide`.
-- Ship Stage A **1-click GitHub Action workflow** snippet on Cloud Dashboard Deployments page.
-- **Exit criteria:** A Lovable/Bolt user starts from `www.dyrected.com` with no `npx skills add` command and auto-deploys `dyrected.config.ts` via GitHub Actions without a terminal.
+- Ship Stage A **1-click GitHub Action workflow** on the Cloud Dashboard Deployments page, with the first-time walkthrough.
+- Confirm in the Cloud sandbox that `initialData` seeds correctly from a deployed config.
+- **Exit criteria:** A Lovable/Bolt user starts from `www.dyrected.com`, runs no terminal command, deploys through GitHub Actions, and sees the site's existing text in the Admin and on the site.
 
-### Phase 2 — Core MCP Engine (`@dyrected/core`) + Admin UI (`@dyrected/admin`)
+---
+
+### Phase 2a — Read & Propose (`@dyrected/core` + `@dyrected/admin`)
 - Extract service-backed neutral handlers into `agent-tools.ts` (keeping camelCase tool names).
-- Add `GET /api/ai/actions`, the 7-day expiry for MCP proposals, and the **AI Proposals** review queue in `@dyrected/admin`.
 - Add `mcp` config contract + forward it in Cloud `onSchemaFetch` (`config.ts:1101`).
-- Update Cloud middleware (`boot.ts:160`) to accept `Authorization: Bearer dy_mcp_` on `/api/mcp` without `x-api-key`.
-- Add `dy_mcp_` tokens + live user/project-role resolution, strict recursive block/field validator, `__audit` actor metadata fields, `mcpLogs`, direct draft/publish/upsert/trash/restore/media tools, and MCP resources.
-- Build **Settings → AI & MCP** UI (Cloud default: **off**).
-- Add `dyrected doctor` checks, `packages/knowledge/src/skill/references/mcp.md`, and docs (including removing/redirecting `__mcp.mdx`).
-- **Exit criteria:** Both self-hosted and Cloud expose `/api/mcp`; Bearer-capable MCP clients (Claude Code, Cursor) can inspect schema, submit proposals visible in **AI Proposals**, edit drafts on workflow collections, upload media, and see token attribution in Audit History.
+- Add the token store seam and update Cloud middleware (`boot.ts:160`) to accept `Authorization: Bearer dy_mcp_` on `/api/mcp` without `x-api-key`.
+- Add `dy_mcp_` tokens (**Read only** and **Propose** presets) with live role resolution, role caps, tenant binding and rate limits.
+- Add read and propose tools, MCP resources, the recursive validator, `__mcpLogs`, and `__audit` actor fields.
+- Add `GET /api/ai/actions`, the 7-day expiry, and the **AI Proposals** review queue with **Save as draft** / **Approve and publish**.
+- Build **Settings → AI & MCP** (Cloud default: **off**), `dyrected doctor` checks, `references/mcp.md`, and docs (including removing/redirecting `__mcp.mdx`).
+- **Exit criteria:** Self-hosted and Cloud both expose `/api/mcp`; Bearer-capable clients (Claude Code, Cursor) can inspect the schema and submit proposals that a human can review and publish; hidden collections and restricted fields never appear.
+
+---
+
+### Phase 2b — Direct Writes & Media
+- Add global audit support.
+- Add the **Edit drafts** and **Edit & publish** presets, draft/publish/upsert/transition/trash/restore tools with `baseRevision`, and media tools.
+- Update the doctor checks, skill reference and docs.
+- **Exit criteria:** Agents edit drafts on workflow collections and upload media; live writes need `content:publish`, an allowed role and `audit: true`; Audit History shows token attribution.
+
+---
 
 ### Phase 3 — Global Cloud MCP Gateway (`mcp.dyrected.com`)
 - Implement OAuth 2.1 + PKCE S256 + RFC 9728 + RFC 8707 + DCR/CIMD + consent screen on `app.dyrected.com/oauth/mcp` (ensuring `https://antigravity.google/oauth-callback` and loopback redirects work cleanly alongside builder callbacks).
@@ -588,11 +678,14 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 
 ## 13. Acceptance Criteria & Verification
 
+- [ ] **No raw data:** propose tools and action endpoints filter snapshots by the caller's access; `proposeUpdateGlobal` checks access; proposer and reviewer are both checked.
+- [ ] **Hidden and bounded:** `__` and auth collections are invisible to every tool; token presets are capped by role on each request; tokens cannot cross tenants.
+- [ ] **Predictable writes:** stale `baseRevision` is refused; live writes without `audit: true` are refused; global updates appear in Audit History.
 - [ ] **Phase 0 fixes proven by tests:** `executeAction` runs hooks/workflows/audit, refuses hard deletes / trash-off deletes, and refuses a proposal whose record changed; `getGlobalSchema` blocks unauthorized data reads; `searchContent` respects row-level `where` filters and returns no field-restricted text; `queryCollection` enforces field-level read rules & hooks.
-- [ ] **AI Proposals queue works:** `GET /api/ai/actions` lists pending/executed/rejected/expired proposals; Admin queue renders diffs and Approve/Reject actions cleanly at `1280×900` and `390×844`; MCP proposals stay alive for 7 days by default.
+- [ ] **AI Proposals queue works:** `GET /api/ai/actions` lists pending/executed/rejected/expired proposals; Admin queue renders diffs, **Save as draft** / **Approve and publish** / **Reject** actions cleanly at `1280×900` and `390×844`; MCP proposals stay alive for 7 days by default.
 - [ ] **Cloud integration works end to end:** `POST /sites/:siteId/api/mcp` with only `Authorization: Bearer dy_mcp_...` succeeds (no `x-api-key` required); `onSchemaFetch` forwards `mcp` config so `enabled: false` and `excludeCollections` are enforced on Cloud.
 - [ ] **Access, scopes & presets:** `dy_pk_` gets `401`, `dy_sk_` gets `403`, removed members get `401 MCP_TOKEN_OWNER_REMOVED`, and `content:write:draft` refuses non-workflow collections and globals.
-- [ ] **Validation & audit:** Strict recursive validator rejects unknown `blockType` and missing nested block fields with field-level errors before writing; `__audit` records `source`, `tokenId`, `tokenName`, and `clientName` on audited collections; MCP writes elsewhere leave an `mcpLogs` row with no document data; REST write validation is unchanged.
+- [ ] **Validation & audit:** Strict recursive validator rejects unknown `blockType` and missing nested block fields with field-level errors before writing; `__audit` records `source`, `tokenId`, `tokenName`, and `clientName` on audited collections; MCP writes elsewhere leave an `__mcpLogs` row with no document data; REST write validation is unchanged.
 - [ ] **Media & safety:** `uploadMediaFromUrl` blocks SSRF targets (including DNS resolution and redirects); no hard-delete tool exists; `trashDocument` uses Trash.
 - [ ] **Admin UI:** `Settings → AI & MCP` and **AI Proposals** pass `vitest run`, `tsc --noEmit`, and visual screenshot checks at `1280×900` and `390×844`.
 - [ ] **Cloud OAuth gateway:** PKCE S256, RFC 9728, and RFC 8707 audience binding enforced; revocation stops subsequent calls immediately.
@@ -607,9 +700,44 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 1. **Cloud MCP default:** **Off** until explicitly toggled on in **Settings → AI & MCP** (one click).
 2. **Token identity:** Executes as the **creating user**, checked live on every request (Cloud: `accounts` + per-project role), rejected and revoked when they leave the project.
 3. **Git auto-deploy runner:** **GitHub Action first** (Stage A in Phase 1), isolated build container later (Stage B in Phase 4).
-4. **Audit coverage for non-audited collections:** metadata-only rows in `mcpLogs`, no document snapshots.
+4. **Audit coverage for non-audited collections:** metadata-only rows in `__mcpLogs`, no document snapshots.
 5. **Strict block validation:** **MCP-only** at first; REST is unchanged.
 6. **Builder & IDE MCP auth:** Lovable, Bolt.new, v0, Replit, and Google Antigravity all support both static Bearer / custom-header auth and OAuth 2.1 — keeping Phase 2 (`/api/mcp` + `dy_mcp_`) ahead of Phase 3 (`mcp.dyrected.com` OAuth gateway).
 
+### Adopted in rev 3 (recommended defaults, change if you disagree)
+7. **Approval on workflow collections:** **Save as draft** is the default; **Approve and publish** is a second button.
+8. **Draft globals:** not in v1. The preset says so.
+9. **Live direct writes:** require `audit: true`, which keeps decision 4 (no snapshots in `__mcpLogs`).
+10. **Auth collections:** hidden from MCP with no opt-in in v1.
+11. **Token limits:** capped by the creator's current role; one tenant per token.
+12. **Phase 2 split:** read and propose (2a) ships before direct writes (2b).
+
+### Confirmed during the build
+13. **Plans:** every Cloud plan includes MCP.
+14. **No Dyrected-paid AI:** MCP is bring-your-own-AI. The only tool that calls a model provider is `searchContent` (embeddings), which uses the app owner's own AI key and is not offered without one.
+
 ### Still Open
 1. **Homepage tab order on `www.dyrected.com`:** Put **AI builder** first/default, or between **Terminal** and **AI agent**? *(Depends on traffic split between devs and Lovable/Bolt/v0 users.)*
+2. **Metering:** do MCP calls count toward the metered API requests? Needs a business decision.
+
+---
+
+## 15. Build Status (`dyrected` repo)
+
+### Built
+Phase 0, Phase 2a, Phase 2b, and the Phase 1 pieces that live in this repo (builder setup prompt, GitHub Action docs).
+
+### Where the build differs from the text above
+- **Self-hosted only for now.** Cloud needs `dyrected-pro` to forward `mcp` from `onSchemaFetch`, wire its middleware and add the dashboard. Docs say so.
+- **Reviewers see unmasked values.** Field access rules filter what a reviewer sees; PII masking applies to model-facing output only (Section 3.2).
+- **`__mcpLogs` records every write tool call**, not only those on non-audited collections.
+- **Admin entry points:** **AI & MCP** is in the account menu, **AI Proposals** in the sidebar. `admin.features.mcp` shows or hides both (administrators only when unset).
+- **Allowlists:** a missing list means everything; an empty list means nothing.
+- **Rate limits** are stored with the token records, so they hold across instances that share a database.
+
+### Not built (other repo or later phase)
+Cloud middleware, dashboard and metering; search cost accounting on Cloud; `mcp.dyrected.com` (Phase 3); GitHub App runner (Phase 4); homepage and `/guide` changes.
+
+### Not verified
+Connecting real Lovable, Bolt, v0, Replit, Antigravity and Cursor clients. The protocol is tested with the official MCP SDK client. The `agy mcp add` command in the Antigravity snippet comes from this spec and has not been run.
+

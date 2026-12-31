@@ -18,6 +18,10 @@ Self-hosting runs Dyrected inside your own Next.js or Nuxt app. You bring the da
 | Scheduled tasks | Run for you | [You trigger them](/docs/deployment-and-operations/server-runtime/tasks) |
 | Plugins | In code or from the dashboard | In code |
 
+## Let AI tools in
+
+Self-hosted apps can serve an MCP server at `/api/mcp`. It is off until you set `mcp: { enabled: true }`, and every caller needs a token you create in the admin. [Let AI Tools Edit Your Content](/docs/guides/ai-and-coding-agents/mcp-server) covers the modes and safety limits.
+
 ## Where to go
 
 1. [Running Dyrected in your app](/docs/self-hosting/running-in-your-app) to install it.

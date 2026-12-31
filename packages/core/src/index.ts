@@ -1117,3 +1117,8 @@ export * from "./utils/rich-text-sanitizer.js";
 export * from "./utils/brand-colors.js";
 export * from "./utils/brand-diagnostics.js";
 export { interpolateTemplate, type InterpolateOptions, type PlaceholderContext } from "./utils/placeholders.js";
+
+// MCP server
+export { MCP_TOKENS_COLLECTION, MCP_LOGS_COLLECTION, MCP_TOKEN_PREFIX } from "./mcp/collections.js";
+export { validateDocumentData, type DocumentIssue } from "./utils/validate-document.js";
+export type { AuditActor } from "./services/audit.service.js";

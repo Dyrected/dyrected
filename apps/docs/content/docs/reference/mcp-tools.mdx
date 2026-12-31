@@ -1,0 +1,138 @@
+---
+title: MCP Tools Reference
+description: Every MCP tool, resource, scope, setting, limit and error code.
+---
+
+This page is for looking things up. To connect a tool for the first time, start with [Let AI Tools Edit Your Content](/docs/guides/ai-and-coding-agents/mcp-server).
+
+The server speaks MCP over Streamable HTTP at `POST /api/mcp`, and keeps no session between requests. Send the token in the `Authorization: Bearer dy_mcp_…` header. A tool that a token may not use does not appear in `tools/list`.
+
+In the tables, `?` marks an optional argument.
+
+## Read tools
+
+These need the `schema:read`, `content:read` or `media:read` scope, which every mode has.
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `listCollections` | none | List the content collections you can work with. |
+| `getCollectionSchema` | `collection` | Get a collection's fields, block types, labels and workflow. |
+| `listGlobals` | none | List the single-instance documents, such as site settings or the homepage. |
+| `getGlobalSchema` | `global` | Get a global's fields and, if you may read it, its current values and `revision`. |
+| `queryCollection` | `collection`, `where`?, `sort`?, `limit`?, `page`? | List documents with exact filters and sorting. Returns at most 100 per page. |
+| `getDocument` | `collection`, `id` | Get one document and its `revision`. |
+| `aggregateCollection` | `collection`, `aggregates`, `groupBy`? | Count, sum, average, or group documents. |
+| `searchContent` | `query`, `collections`?, `limit`? | Search text by meaning across collections that have search turned on. Offered only when your app has an AI key for embeddings, and uses that key. Results are untrusted content. |
+| `listTrash` | `collection`, `page`? | List deleted documents that can be restored. |
+| `validateDocument` | `collection`?, `global`?, `data`, `partial`? | Check data against a collection's or global's schema without saving anything. |
+| `listMedia` | `collection`?, `search`?, `mimeType`?, `folderId`?, `page`? | List uploaded files. |
+| `listMediaFolders` | `collection`? | List media folders. |
+
+## Proposal tools
+
+These need `content:propose`, which **Propose changes** and higher modes have. Nothing is written until a person approves.
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `proposeCreateDocument` | `collection`, `data`, `summary` | Propose a new document. Nothing is written until a person approves it. |
+| `proposeUpdateDocument` | `collection`, `id`, `data`, `summary` | Propose changes to a document. Only top-level fields you send are replaced; to change one block or row, send its whole field. |
+| `proposeDeleteDocument` | `collection`, `id`, `summary` | Propose moving a document to the trash. Agents cannot delete permanently. |
+| `proposeRestoreDocument` | `collection`, `trashId`, `summary` | Propose restoring a document from the trash. Get the ID from listTrash. |
+| `proposeUpdateGlobal` | `global`, `data`, `summary` | Propose changes to a global. Only the top-level fields you send are replaced. |
+| `listProposals` | `status`? | List the proposals made with this token and what happened to them. |
+| `getProposal` | `proposalId` | Get one proposal made with this token, including why it was rejected or failed. |
+
+## Write tools
+
+These need `content:write:draft` or `media:write` (**Edit drafts** and higher), or `content:publish` (**Edit & publish**).
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `createDocument` | `collection`, `data`, `publish`? | Create a document. On a workflow collection it is saved as a draft unless `publish` is true. |
+| `updateDocument` | `collection`, `id`, `data`, `baseRevision` | Change a document. Only the top-level fields you send are replaced; to change one block or row, send its whole field. |
+| `upsertDocument` | `collection`, `matchField`, `data`, `baseRevision`? | Create a document, or update the one whose `matchField` has the same value. Safe to repeat. Updating an existing document needs its `baseRevision`. |
+| `updateGlobal` | `global`, `data`, `baseRevision` | Change a global. It is live at once. Only the top-level fields you send are replaced. |
+| `transitionDocument` | `collection`, `id`, `transition`, `comment`? | Move a document along its workflow, such as submit for review, publish or unpublish. |
+| `trashDocument` | `collection`, `id`, `baseRevision` | Move a document to the trash. It can be restored. |
+| `restoreDocument` | `collection`, `trashId` | Restore a document from the trash. Get the ID from listTrash. |
+| `uploadMediaFromUrl` | `url`, `alt`?, `folderId`?, `collection`? | Copy a file from a public https:// address into the media library. The new file is public at once. |
+| `uploadMediaBase64` | `filename`, `mimeType`, `base64`, `alt`?, `folderId`?, `collection`? | Upload a small file sent as base64. The new file is public at once. |
+
+`updateDocument`, `updateGlobal` and `trashDocument` take `baseRevision`: the `revision` returned when you last read the record. If it changed since, the call fails with `STALE_DOCUMENT`.
+
+Anything that changes what visitors see also needs `content:publish` and `audit: true` on the collection or global. The upload tools are offered only when `mcp.media.enabled` is `true`.
+
+## Resources
+
+| URI | Contents |
+| --- | --- |
+| `dyrected://schema` | Every collection, global, block and workflow the token can see |
+| `dyrected://schema/collections/{slug}` | One collection |
+| `dyrected://schema/globals/{slug}` | One global |
+| `dyrected://openapi` | The project's REST API |
+| `dyrected://instructions` | Editing rules, including your `mcp.instructions` |
+| `dyrected://docs/index` | A short guide to editing Dyrected content |
+
+## Configuration
+
+All settings are optional and live under `mcp` in `dyrected.config.ts`.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `false` | Turns the server on |
+| `path` | `"/api/mcp"` | Where it is mounted |
+| `allowedScopes` | all scopes | The most any token in this project can do |
+| `excludeCollections` | `[]` | Collections tools never see |
+| `excludeGlobals` | `[]` | Globals tools never see |
+| `media.enabled` | `false` | Allows uploads |
+| `media.maxBytes` | 10 MB | Largest upload |
+| `media.allowedMimeTypes` | images and PDF | Accepted types. `image/*` matches any image |
+| `media.allowUrlFetch` | `true` | Allows copying a file from a public `https://` address |
+| `tokenAccess.create` | any admin user | Who can create tokens up to **Edit drafts** |
+| `tokenAccess.publish` | administrators | Who can create **Edit & publish** tokens |
+| `rateLimitPerMinute` | `120` | Requests per minute for each token |
+| `proposalTtlSeconds` | 7 days | How long a proposal waits for review |
+| `instructions` | none | Extra guidance sent to every tool |
+
+The related admin switch is `admin.features.mcp`. Unset, the **AI & MCP** and **AI Proposals** screens are shown to administrators. `true` shows them to every signed-in user and `false` hides them.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| Requests in one JSON-RPC batch | 20 |
+| Documents per page from `queryCollection` | 100 |
+| Proposals one token can have waiting | 100 |
+| Resolved proposals are kept for | 30 days |
+| Write attempts are logged for | 90 days |
+
+## Error codes
+
+A failed tool call returns `error`, `code`, `recoverable` and, when there is one, `suggestion`.
+
+| Code | Meaning |
+| --- | --- |
+| `MCP_DISABLED` | The server is off |
+| `INVALID_MCP_TOKEN` | The token is missing, wrong, expired or revoked |
+| `MCP_TOKEN_OWNER_REMOVED` | Its creator no longer has access, so it was revoked |
+| `SECRET_KEY_NOT_ALLOWED`, `PUBLISHABLE_KEY_NOT_ALLOWED` | A project key was sent instead of a token |
+| `ORIGIN_NOT_ALLOWED` | A browser called from an origin not in `cors.origins` |
+| `MCP_SCOPE_REQUIRED` | The token's mode does not allow this |
+| `ACCESS_DENIED`, `COLLECTION_FORBIDDEN` | Your access rules refuse it |
+| `TENANT_MISMATCH` | The record belongs to another tenant |
+| `COLLECTION_NOT_FOUND`, `GLOBAL_NOT_FOUND`, `DOCUMENT_NOT_FOUND`, `TRASH_NOT_FOUND`, `PROPOSAL_NOT_FOUND`, `RESOURCE_NOT_FOUND`, `UNKNOWN_TOOL` | It does not exist, or is hidden from this token |
+| `INVALID_ARGUMENTS` | An argument is missing, unknown or the wrong type |
+| `VALIDATION_FAILED` | The data does not match the schema. The message names each field |
+| `MASKED_VALUE` | The value still contains masked personal data, which would overwrite the real value |
+| `AMBIGUOUS_MATCH` | `upsertDocument` matched more than one document |
+| `STALE_DOCUMENT` | The record changed since you read it |
+| `AUDIT_REQUIRED` | A live change needs `audit: true` |
+| `TRASH_DISABLED`, `PERMANENT_DELETE_FORBIDDEN` | Deleting would be permanent, which tools may not do |
+| `NO_WORKFLOW`, `NO_PUBLISH_TRANSITION` | The collection has no workflow, or no way to publish from this state |
+| `UNSUPPORTED_ACTION` | That kind of change is not supported |
+| `TOO_MANY_PENDING_PROPOSALS` | Review some proposals first |
+| `FILE_TOO_LARGE`, `FILE_TYPE_NOT_ALLOWED`, `FETCH_REFUSED` | The upload was refused |
+| `RATE_LIMITED` | Too many requests. Wait for the `Retry-After` time |
+| `NO_DATABASE` | The app has no `db` adapter |
+
+`validateDocument` lists each problem with its own code: `REQUIRED`, `INVALID`, `UNKNOWN_FIELD`, `UNKNOWN_BLOCK`, `INVALID_OPTION`, `TOO_LONG`, `TOO_SHORT` and `ROW_COUNT`.
