@@ -265,3 +265,24 @@ describe("buildSchemaShape - blocks validation", () => {
     ).toBe(false)
   })
 })
+
+describe("buildSchemaShape - date fields", () => {
+  const schemaFor = (type: "date" | "datetime", required: boolean) =>
+    z.object(buildSchemaShape([{ name: "when", type, label: "When", required } as FieldSchema]))
+  const messages = (result: z.SafeParseReturnType<unknown, unknown>) => result.error?.issues.map((issue) => issue.message)
+
+  it.each(["date", "datetime"] as const)("validates a required %s field", (type) => {
+    const schema = schemaFor(type, true)
+
+    expect(schema.safeParse({ when: "2026-06-20" }).success).toBe(true)
+    expect(messages(schema.safeParse({ when: "" }))).toContain("When is required")
+    expect(schema.safeParse({ when: "not a date" }).success).toBe(false)
+  })
+
+  it.each(["date", "datetime"] as const)("lets an optional %s field stay empty", (type) => {
+    const schema = schemaFor(type, false)
+
+    for (const when of ["", null, undefined, "2026-06-20"]) expect(schema.safeParse({ when }).success).toBe(true)
+    expect(schema.safeParse({ when: "not a date" }).success).toBe(false)
+  })
+})

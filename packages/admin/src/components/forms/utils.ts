@@ -248,9 +248,6 @@ export function buildSchemaShape(
       }
     } else if (fieldType === "text" || fieldType === "textarea" || fieldType === "select" || fieldType === "radio" || fieldType === "richText" || fieldType === "date" || fieldType === "datetime" || fieldType === "time" || fieldType === "icon" || fieldType === "password") {
       validator = z.string()
-      if (fieldType === "date" || fieldType === "datetime") {
-        validator = validator.refine((val: string) => val === "" || readDate(val) !== undefined, { message: UNREADABLE_DATE })
-      }
       if (isPassword) {
         if (!isEdit) {
           validator = validator.min(8, "Password must be at least 8 characters")
@@ -261,6 +258,10 @@ export function buildSchemaShape(
         }
       } else if (field.required) {
         validator = validator.min(1, `${label} is required`)
+      }
+      // Last, because a refined schema no longer has string rules such as `.min()`.
+      if (fieldType === "date" || fieldType === "datetime") {
+        validator = validator.refine((val: string) => val === "" || readDate(val) !== undefined, { message: UNREADABLE_DATE })
       }
     } else if (field.type === "email") {
       validator = z.string().email(`${label} must be a valid email`)
