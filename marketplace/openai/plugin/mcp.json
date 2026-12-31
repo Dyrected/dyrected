@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "dyrected": {
+      "type": "streamable-http",
+      "url": "https://mcp.dyrected.com",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://mcp.dyrected.com/authorize",
+            "tokenUrl": "https://mcp.dyrected.com/token",
+            "registrationUrl": "https://mcp.dyrected.com/register",
+            "client": { "mode": "dcr" }
+          }
+        }
+      }
+    }
+  }
+}

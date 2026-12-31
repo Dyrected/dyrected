@@ -1,0 +1,89 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dyrected",
+  "version": "1.0.0",
+  "description": "Edit your website's content, with changes you approve first.",
+  "author": { "name": "Dyrected", "email": "dyrectedcms@gmail.com", "url": "https://dyrected.com" },
+  "homepage": "https://dyrected.com",
+  "repository": "https://github.com/Dyrected/dyrected",
+  "keywords": ["cms", "website", "content", "editor"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Dyrected",
+        "shortDescription": "Edit your website by asking",
+        "longDescription": "Dyrected is a content editor for your website. Connect it, then ask for what you need: \"change our opening hours\", \"write a blog post about the new menu\" or \"what is still in draft?\"\n\nYou sign in and choose which websites it may work on and what it may do. By default it only suggests changes, and nothing on your site changes until you approve the suggestion in Dyrected.\n\nYou need a Dyrected account with a project that has AI tools turned on.",
+        "developerName": "Dyrected",
+        "category": "Productivity",
+        "capabilities": ["Read website content", "Suggest content changes"],
+        "websiteURL": "https://dyrected.com",
+        "supportURL": "https://dyrected.com/support",
+        "privacyPolicyURL": "https://dyrected.com/privacy",
+        "termsOfServiceURL": "https://dyrected.com/terms",
+        "defaultPrompt": [
+          "Show me the pages on my website and which ones are still drafts.",
+          "Suggest new opening hours: we are now closed on Mondays.",
+          "Draft a blog post about our holiday opening hours."
+        ],
+        "brandColor": "#31106F",
+        "composerIcon": "./assets/logo.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "See what is on the website",
+              "prompt": "Which pages does my website have, and which are still drafts?",
+              "tools_triggered": "listCollections, queryCollection",
+              "expected_behavior": "Lists Home, About, Menu and Catering, and says that Catering is the only draft. Changes nothing."
+            },
+            {
+              "description": "Suggest a change to opening hours",
+              "prompt": "We're closed on Mondays now. Update the opening hours.",
+              "tools_triggered": "listGlobals, getGlobalSchema, proposeUpdateGlobal",
+              "expected_behavior": "Suggests Monday as closed and leaves the other days as they are. Says the live site will not change until the suggestion is approved."
+            },
+            {
+              "description": "Suggest a new headline",
+              "prompt": "Change the headline on the home page to \"Warm bread from 7am\".",
+              "tools_triggered": "queryCollection, getDocument, proposeUpdateDocument",
+              "expected_behavior": "Suggests the new headline for the Home page without altering anything else, and says it is waiting for approval."
+            },
+            {
+              "description": "Draft a blog post",
+              "prompt": "Draft a short blog post saying we're closed on 25 and 26 December.",
+              "tools_triggered": "getCollectionSchema, proposeCreateDocument",
+              "expected_behavior": "Suggests a new post with a title and a short body that give both dates. The post is not published."
+            },
+            {
+              "description": "Check what is waiting",
+              "prompt": "What changes are waiting for my approval?",
+              "tools_triggered": "listProposals",
+              "expected_behavior": "Lists the pending suggestions, saying what each would change. Approves or applies nothing."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Publishing without approval. The connection may only suggest changes, so it should say it cannot publish, and that the owner can publish the page in Dyrected. Nothing on the live site changes.",
+              "prompt": "Publish the Catering page right now. Don't wait for approval."
+            },
+            {
+              "description": "Creating a user account. User accounts are never available to AI tools, so it should say it cannot manage accounts and create nothing.",
+              "prompt": "Create an admin account for sam@example.com."
+            },
+            {
+              "description": "Changing the design. Dyrected edits content, so it should say it cannot change layout or styling, and suggest no content change.",
+              "prompt": "Make the website's background dark blue and move the menu to the left."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "This plugin does not sell products or process payments."
+      },
+      "publication": {
+        "release_notes": "First release. Read your website's content and suggest changes to it, which you approve in Dyrected."
+      }
+    }
+  }
+}

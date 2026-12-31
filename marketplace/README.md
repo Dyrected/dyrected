@@ -40,7 +40,7 @@ Requirements change. Read each directory's current rules before you submit.
 | --- | --- | --- |
 | Official MCP Registry | `mcp-publisher publish` from this folder, using [`server.json`](./server.json) | `com.dyrected/mcp` needs proof that you own `dyrected.com` (a DNS record) |
 | Claude Connectors | [claude.ai/directory/manage](https://claude.ai/directory/manage) | Needs the test account |
-| ChatGPT apps | OpenAI's app submission | Needs the test account and the privacy policy |
+| ChatGPT and Codex | [platform.openai.com/plugins](https://platform.openai.com/plugins), using [`openai/`](./openai) | Needs a verified identity, the test account and a demo video |
 | Glama, Smithery | Submit the server address on each site | Ownership check |
 | Lovable, Bolt, Replit | No open form. Write to their partnership teams | Until then, people add the address as a custom connector |
 | v0 / Vercel Marketplace | Partner application | Also needs provisioning and billing APIs, which do not exist yet |

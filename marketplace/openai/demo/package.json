@@ -1,0 +1,16 @@
+{
+  "name": "dyrected-openai-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "dyrected bundle --check",
+    "deploy": "dyrected deploy"
+  },
+  "dependencies": {
+    "@dyrected/core": "2.45.1",
+    "dyrected": "2.45.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}
