@@ -1,5 +1,15 @@
 # @dyrected/admin
 
+## 2.43.1
+
+### Patch Changes
+
+- 2fce532: The admin's Setup page gives AI app builders the prompt written for them, with no terminal commands, and a step for letting GitHub deploy.
+- Updated dependencies [fa0edfe]
+  - @dyrected/knowledge@0.10.1
+  - @dyrected/core@2.43.1
+  - @dyrected/sdk@2.43.1
+
 ## 2.43.0
 
 ### Minor Changes
