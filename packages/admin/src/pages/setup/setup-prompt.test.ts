@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SETUP_PROMPT_CLOUD, SETUP_PROMPT_SELF_HOSTED } from "@dyrected/knowledge";
+import { SETUP_PROMPT_BUILDER, SETUP_PROMPT_CLOUD, SETUP_PROMPT_SELF_HOSTED } from "@dyrected/knowledge";
 import { buildGuideUrl, buildPrompt } from "./utils";
 
 describe("buildGuideUrl", () => {
@@ -56,6 +56,13 @@ describe("buildPrompt", () => {
 
   it("supports legacy siteId when adding Cloud credentials", () => {
     expect(buildPrompt({ ...connected, projectId: undefined, siteId: "site_1" })).toContain("- Project ID: site_1");
+  });
+
+  it("gives an app builder the prompt that needs no terminal", () => {
+    expect(buildPrompt({}, "builder")).toBe(SETUP_PROMPT_BUILDER);
+    const prompt = buildPrompt(connected, "builder");
+    expect(prompt).not.toContain("npx skills add");
+    expect(prompt).toContain("- Project ID: proj_123");
   });
 
   it("never gives a self-hosted project Cloud credentials", () => {
