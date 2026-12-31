@@ -1,5 +1,13 @@
 # @dyrected/admin
 
+## 2.45.1
+
+### Patch Changes
+
+- Updated dependencies [4fcd720]
+  - @dyrected/core@2.45.1
+  - @dyrected/sdk@2.45.1
+
 ## 2.45.0
 
 ### Minor Changes

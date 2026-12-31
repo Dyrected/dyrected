@@ -69,6 +69,12 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.45.1
+
+- Every AI tool now says whether it only reads, can overwrite or remove something, and can change what the public sees. Tools that update content are marked as destructive, so your AI app may ask you to confirm them. (`@dyrected/core`)
+
+---
+
 ## v2.45.0
 
 - With sign-in available, the **AI tools** page shows steps for Claude, ChatGPT, Claude Code, Codex, Antigravity, app builders and Cursor, with a copy prompt for coding tools. Connected tools are listed below, and token setup moves under **Advanced**. Token snippets gain Codex and use the current Antigravity command. (`@dyrected/admin`)
