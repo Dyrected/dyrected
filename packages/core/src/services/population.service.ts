@@ -7,6 +7,8 @@ import type {
   Field,
   HookRequestContext,
   PaginatedResult,
+  WorkflowConfig,
+  WorkflowMetadata,
 } from "../types/index.js";
 import { applyFieldReadAccess, resolveCollectionAccess } from "../utils/access-control.js";
 import { stripAuthSecrets } from "../utils/auth-secrets.js";
@@ -23,6 +25,28 @@ export interface PopulationAccess {
   config: DyrectedConfig;
   user: AuthenticatedUser | undefined;
   req: HookRequestContext;
+}
+
+/**
+ * The document a link's address is built from: where the target is served, or will be once published.
+ * A pending draft may hold a slug the site does not serve yet, so the published values win. Only keys
+ * the reader can already see are taken, so field read access still applies.
+ */
+function asLinkTarget(
+  stored: BaseDocument,
+  visible: Record<string, unknown>,
+  workflow: WorkflowConfig,
+): Record<string, unknown> {
+  // No user, so this is the published copy. It is `null` when nothing has been published.
+  const live = materializeWorkflowDocument(stored, workflow, undefined);
+  const source = live
+    ? Object.fromEntries(Object.keys(visible).filter((key) => key in live).map((key) => [key, live[key]]))
+    : visible;
+  const meta = (stored.__workflow ?? live?._workflow ?? visible._workflow) as Partial<WorkflowMetadata> | undefined;
+  return {
+    ...source,
+    _workflow: { ...meta, publishedRevision: meta?.publishedRevision ?? meta?.revision ?? 1 },
+  };
 }
 
 export class PopulationService {
@@ -302,19 +326,11 @@ export class PopulationService {
               currentDepth: currentDepth + 1,
               maxDepth,
             });
-            // Trusted reads skip the reader checks, so the publish state is not filled in yet.
-            const workflow = relatedCollection.workflow;
-            const linkDoc =
-              workflow && !docWithDefaults._workflow
-                ? {
-                    ...docWithDefaults,
-                    _workflow: materializeWorkflowDocument(doc as BaseDocument, workflow, undefined, {
-                      includeDrafts: true,
-                    })?._workflow,
-                  }
-                : docWithDefaults;
+            const linkDoc = relatedCollection.workflow
+              ? asLinkTarget(doc as BaseDocument, docWithDefaults, relatedCollection.workflow)
+              : docWithDefaults;
 
-            const identifier = docWithDefaults.slug || docWithDefaults.id;
+            const identifier = linkDoc.slug || linkDoc.id;
             let resolvedUrl = `/collections/${value.relationTo}/${identifier}`;
 
             const previewUrlPattern =

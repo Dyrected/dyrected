@@ -107,6 +107,16 @@ describe("showing a proposal on the website", () => {
     expect(preview?.draft.data).toEqual({ slug: "about", title: "Studio" })
   })
 
+  it("has no live side for a document that was never published", () => {
+    const preview = proposalPreview(
+      { ...base, type: "updateDocument", beforeSnapshot: { slug: "about", _workflow: { state: "draft", revision: 1 } }, proposedData: {} },
+      schemas,
+      "https://example.com",
+    )
+    expect(preview?.liveUrl).toBeNull()
+    expect(preview?.draft.previewUrl).toBe("https://example.com/about")
+  })
+
   it("stays with text when there is no page to show", () => {
     const update = { ...base, type: "updateDocument" as const, beforeSnapshot: { slug: "about" }, proposedData: {} }
     expect(proposalPreview(update, { collections: [{ slug: "pages" }] }, "https://example.com")).toBeUndefined()

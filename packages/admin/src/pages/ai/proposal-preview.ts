@@ -20,7 +20,10 @@ export function proposalPreview(
   const pattern = target?.admin?.previewUrl as Parameters<typeof resolvePreviewUrl>[0]
   const entry = proposedEntry(proposal)
   const before = proposal.beforeSnapshot
-  const liveUrl = before ? resolvePreviewUrl(pattern, before, siteUrl) : null
+  // A document with a publish state but nothing published has no live page to compare with.
+  const workflow = before?._workflow as { publishedRevision?: number } | undefined
+  const isLive = Boolean(before) && (!workflow || workflow.publishedRevision !== undefined)
+  const liveUrl = before && isLive ? resolvePreviewUrl(pattern, before, siteUrl) : null
   const previewUrl = liveUrl ?? resolvePreviewUrl(pattern, entry, siteUrl)
   if (!previewUrl) return undefined
   return {

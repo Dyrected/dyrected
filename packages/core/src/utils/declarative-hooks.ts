@@ -700,7 +700,8 @@ export function collectPreviewUrlValidationIssues(config: DeclarativeValidationC
         `${collectionPath}.admin.previewUrl`,
         allowedRoots,
       ).map((issue) =>
-        !hasWorkflow && getInvalidRoots(issue.expression, allowedRoots).includes("_workflow")
+        // Read the message, not the expression: one with a syntax error cannot be parsed again.
+        !hasWorkflow && issue.message.startsWith('uses unsupported context') && issue.message.includes('"_workflow"')
           ? {
               ...issue,
               message: `${issue.message}. To read "_workflow", set drafts: true or add a workflow to this collection`,

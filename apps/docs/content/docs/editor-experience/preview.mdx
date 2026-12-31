@@ -90,6 +90,8 @@ Here `/preview` is a route you add to your site. It starts empty and shows the d
 
 A published document you are still editing keeps its own address. If you change its slug, the pane cannot load the new address until you publish.
 
+Links between documents are different. Someone picking a draft page in a [URL field](/docs/model-content/fields/url) gets the address the page will have once published, never `/preview`, because the link is saved. A link to a published page with a pending slug change keeps the published address until you publish.
+
 ## Getting between the admin and your website
 
 Set `admin.siteUrl` and the admin's sidebar shows **View site**, which opens your website in a new tab.
