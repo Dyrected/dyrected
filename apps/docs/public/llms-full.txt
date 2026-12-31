@@ -26372,9 +26372,13 @@ Your tool opens Dyrected in the browser. Sign in, tick the projects it may work 
 
 To tie a connection to one project, use `https://mcp.dyrected.com/projects/YOUR_PROJECT_ID` instead. A connection appears on your project's **AI tools** page under the tool's name, and you can revoke it there.
 
+<Callout type="info">
+  Multi-tenant projects can't use sign-in yet, because a Dyrected account isn't tied to one tenant. Their **AI tools** page shows the token setup instead, so follow [Create a token](#create-a-token).
+</Callout>
+
 ## Create a token
 
-Use a token for a self-hosted app, or a tool that asks for one.
+Use a token for a self-hosted app, a multi-tenant project, or a tool that asks for one.
 
 
 1. Sign in to your project's admin. On Cloud, choose **Content** in the dashboard.
@@ -45112,6 +45116,12 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.44.0
+
+- On Dyrected Cloud, the **AI tools** page now leads with the sign-in address and names the project to tick, so no token is needed to connect. Tokens stay below for developer tools that can't sign in. A host turns this on with `mcp.signIn`; self-hosted apps look as before. (`@dyrected/admin`, `@dyrected/core`)
+
+---
+
 ## v2.43.2
 
 - Fix Save doing nothing on any form with a required `date` or `datetime` field. The form's validation crashed with `validator.min is not a function`, so no request was sent.
@@ -45583,18 +45593,6 @@ Release notes and version history across all Dyrected packages.
 - `createServerClient` now refuses `overrideAccess: true` unless the client was created with `allowOverrideAccess: true`. A client shared by request-handling code can no longer skip access rules by accident; seeds and jobs create their own client with the option on. (`@dyrected/core`)
 
 - Sort number and money fields by value on PostgreSQL and MySQL. Fields that were not promoted to a column used to sort as text, so `-views` returned 50, 5, 20 instead of 50, 20, 5. (`@dyrected/db-mysql`, `@dyrected/db-postgres`)
-
----
-
-## v2.28.0
-
-- Security, behaviour change: the admin auth collection is now locked by default. Before, a collection with no `access` rules could be listed, and admins created, edited and deleted, without signing in.
-
-  For each operation with no rule, administrators are allowed, other users of the collection can only read and update their own record, and everyone else is refused. Rules you declare are unchanged.
-
-  Check these if you relied on the old default: a public page that shows fields from the admin collection (for example a post's author name) now receives only the ID, public sign-up into the collection used for admins is refused, and non-admins can no longer invite users into it. Declare `access.read` or `access.create` on that collection to allow them. (`@dyrected/core`)
-
-- Security: members held by an external identity provider could be listed, read, created, updated and deleted without signing in. These requests now need a signed-in user who is allowed by the admin collection's `access` rules, or, where no rule is declared, who is an administrator of that collection. (`@dyrected/core`)
 
 ---
 

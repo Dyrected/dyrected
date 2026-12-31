@@ -61,9 +61,13 @@ Your tool opens Dyrected in the browser. Sign in, tick the projects it may work 
 
 To tie a connection to one project, use `https://mcp.dyrected.com/projects/YOUR_PROJECT_ID` instead. A connection appears on your project's **AI tools** page under the tool's name, and you can revoke it there.
 
+<Callout type="info">
+  Multi-tenant projects can't use sign-in yet, because a Dyrected account isn't tied to one tenant. Their **AI tools** page shows the token setup instead, so follow [Create a token](#create-a-token).
+</Callout>
+
 ## Create a token
 
-Use a token for a self-hosted app, or a tool that asks for one.
+Use a token for a self-hosted app, a multi-tenant project, or a tool that asks for one.
 
 
 1. Sign in to your project's admin. On Cloud, choose **Content** in the dashboard.
