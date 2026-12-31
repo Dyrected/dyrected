@@ -96,7 +96,14 @@ describe("cloudRequest", () => {
   });
 });
 
-describe("a project address from the dashboard's .env", () => {
+describe("an address without https://", () => {
+  it("says which setting to fix", async () => {
+    const resolved = resolveCloudTarget({ apiKey: "sk", projectId: "p", url: "acme.dyrected.app" }, "/nonexistent");
+    await expect(resolved).rejects.toThrow(/DYRECTED_URL or pass --url/);
+  });
+});
+
+describe("a project address from the dashboard's setup guide", () => {
   const resolve = (url: string) => resolveCloudTarget({ apiKey: "sk", projectId: "p", url }, "/nonexistent");
 
   it("is swapped for the Cloud API", async () => {
@@ -104,7 +111,13 @@ describe("a project address from the dashboard's .env", () => {
   });
 
   it("leaves every other address alone", async () => {
-    for (const url of ["https://cms.example.com", "https://dyrected.app.example.com", "http://acme.localhost:3999"]) {
+    for (const url of [
+      "https://cms.example.com",
+      "https://dyrected.app.example.com",
+      "https://acme--staging.dyrected.app",
+      "https://acme.stg.dyrected.app",
+      "http://acme.localhost:3999",
+    ]) {
       await expect(resolve(url)).resolves.toMatchObject({ apiUrl: url });
     }
   });
