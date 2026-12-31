@@ -55,20 +55,24 @@ If your tool can sign in to a server, you don't need a token. Add this address a
 https://mcp.dyrected.com
 ```
 
-Your project's **AI tools** page shows the same address and the project name to tick. To get there, choose **Content** in the dashboard, **AI Proposals** in the sidebar, then **Connect an AI tool**.
+Your project's **AI tools** page has the steps for your tool, the same address and the project name to tick. Claude Code, Codex, Antigravity and Cursor also get a **Copy prompt** button, so the tool can add the server itself. To get there, choose **Content** in the dashboard, **AI Proposals** in the sidebar, then **Connect an AI tool**.
 
 Your tool opens Dyrected in the browser. Sign in, tick the projects it may work on, choose what it may do and select **Connect**. **Suggest changes** is chosen for you.
 
 To tie a connection to one project, use `https://mcp.dyrected.com/projects/YOUR_PROJECT_ID` instead. A connection appears on your project's **AI tools** page under the tool's name, and you can revoke it there.
 
+<Callout type="info">
+  Multi-tenant projects can't use sign-in yet, because a Dyrected account isn't tied to one tenant. Their **AI tools** page shows the token setup instead, so follow [Create a token](#create-a-token).
+</Callout>
+
 ## Create a token
 
-Use a token for a self-hosted app, or a tool that asks for one.
+Use a token for a self-hosted app, a multi-tenant project, or a tool that asks for one.
 
 
 1. Sign in to your project's admin. On Cloud, choose **Content** in the dashboard.
 2. Choose **AI Proposals** in the sidebar, then **Connect an AI tool**. On a self-hosted admin you can also choose **AI tools** in the account menu.
-3. Choose **Create token**, name it after the tool, and pick **Propose changes**.
+3. If the page offers sign-in, open **Advanced: connect with a token** first. Choose **Create token**, name it after the tool, and pick **Propose changes**.
 4. Copy your tool's connection snippet, which already has the token in it, or copy the token on its own. You cannot see the token again after you close the window.
 
 The same page gives you a ready-made connection snippet for your tool. For Claude Code it looks like this:
