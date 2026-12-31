@@ -65,7 +65,8 @@ type DiagnosticFormatOptions = {
 type DeclarativeValidationConfig = {
   blocks?: Array<Pick<Block, "fields"> & Partial<Pick<Block, "slug">>>;
   collections: Array<
-    Pick<CollectionConfig, "fields" | "hooks" | "access" | "admin"> & Partial<Pick<CollectionConfig, "slug">>
+    Pick<CollectionConfig, "fields" | "hooks" | "access" | "admin"> &
+      Partial<Pick<CollectionConfig, "slug" | "drafts" | "workflow">>
   >;
   globals?: Array<
     Pick<GlobalConfig, "fields" | "hooks" | "access" | "admin"> & Partial<Pick<GlobalConfig, "slug">>
@@ -683,8 +684,14 @@ export function collectPreviewUrlValidationIssues(config: DeclarativeValidationC
     if (typeof collection.admin?.previewUrl !== "string") return;
 
     const collectionPath = collectionSegment(collection, collectionIndex);
+    // `_workflow` holds the publish state, which only drafts and workflow collections have.
+    const hasWorkflow = Boolean(collection.drafts || collection.workflow);
     const allowedRoots = [
-      ...new Set([...PREVIEW_URL_RESERVED_ROOTS, ...collectFieldNames(collection.fields)]),
+      ...new Set([
+        ...PREVIEW_URL_RESERVED_ROOTS,
+        ...(hasWorkflow ? ["_workflow"] : []),
+        ...collectFieldNames(collection.fields),
+      ]),
     ];
 
     issues.push(
@@ -692,6 +699,13 @@ export function collectPreviewUrlValidationIssues(config: DeclarativeValidationC
         collection.admin.previewUrl,
         `${collectionPath}.admin.previewUrl`,
         allowedRoots,
+      ).map((issue) =>
+        !hasWorkflow && getInvalidRoots(issue.expression, allowedRoots).includes("_workflow")
+          ? {
+              ...issue,
+              message: `${issue.message}. To read "_workflow", set drafts: true or add a workflow to this collection`,
+            }
+          : issue,
       ),
     );
   });

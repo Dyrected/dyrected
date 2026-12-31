@@ -4438,6 +4438,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/editor-experience/preview#example-3",
+    "page": "/editor-experience/preview",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/editor-experience/publishing/custom-workflows#example-1",
     "page": "/editor-experience/publishing/custom-workflows",
     "language": "ts",

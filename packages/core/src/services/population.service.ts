@@ -302,6 +302,18 @@ export class PopulationService {
               currentDepth: currentDepth + 1,
               maxDepth,
             });
+            // Trusted reads skip the reader checks, so the publish state is not filled in yet.
+            const workflow = relatedCollection.workflow;
+            const linkDoc =
+              workflow && !docWithDefaults._workflow
+                ? {
+                    ...docWithDefaults,
+                    _workflow: materializeWorkflowDocument(doc as BaseDocument, workflow, undefined, {
+                      includeDrafts: true,
+                    })?._workflow,
+                  }
+                : docWithDefaults;
+
             const identifier = docWithDefaults.slug || docWithDefaults.id;
             let resolvedUrl = `/collections/${value.relationTo}/${identifier}`;
 
@@ -312,7 +324,7 @@ export class PopulationService {
               if (typeof previewUrlPattern === "function") {
                 try {
                   resolvedUrl =
-                    previewUrlPattern(docWithDefaults, { locale: "en" }) ||
+                    previewUrlPattern(linkDoc, { locale: "en" }) ||
                     resolvedUrl;
                 } catch {}
               } else if (typeof previewUrlPattern === "string") {
@@ -320,7 +332,7 @@ export class PopulationService {
                   // `{field}` and `{{field}}` placeholders
                   resolvedUrl = interpolateUrlPattern(
                     previewUrlPattern,
-                    docWithDefaults,
+                    linkDoc,
                   );
                 } else if (
                   previewUrlPattern.includes("+") ||
@@ -331,19 +343,19 @@ export class PopulationService {
                   try {
                     resolvedUrl = jexl.evalSync(
                       previewUrlPattern,
-                      docWithDefaults,
+                      linkDoc,
                     );
                   } catch (_err) {
                     resolvedUrl = interpolateUrlPattern(
                       previewUrlPattern,
-                      docWithDefaults,
+                      linkDoc,
                     );
                   }
                 } else {
                   // `:field` placeholders, or a fixed path
                   resolvedUrl = interpolateUrlPattern(
                     previewUrlPattern,
-                    docWithDefaults,
+                    linkDoc,
                   );
                 }
               }

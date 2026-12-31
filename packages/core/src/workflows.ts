@@ -234,6 +234,8 @@ export function materializeWorkflowDocument(
       _workflow: {
         state,
         revision: 1,
+        // Its own fields are what is live, so it counts as published.
+        publishedRevision: 1,
         availableTransitions: availableWorkflowTransitions(workflow, state, user).map((item) => item.name),
       },
     };
