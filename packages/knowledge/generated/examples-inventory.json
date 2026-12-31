@@ -4249,20 +4249,6 @@
     "validation": "Inventoried vue example"
   },
   {
-    "id": "/editor-experience/edit-bar#example-6",
-    "page": "/editor-experience/edit-bar",
-    "language": "ts",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
-    "id": "/editor-experience/edit-bar#example-7",
-    "page": "/editor-experience/edit-bar",
-    "language": "tsx",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
-  },
-  {
     "id": "/editor-experience/editor-accounts#example-1",
     "page": "/editor-experience/editor-accounts",
     "language": "ts",

@@ -17956,26 +17956,11 @@ A website cannot see whether someone is signed in to an admin on a different dom
 
 An editor who has only ever typed your website's address will not see the button until they have done step 2.
 
-## Keeping it in Safari
-
-Safari forgets a cookie set by a web page after 7 days without a visit. A cookie set by your server is kept longer.
-
-- **Nuxt** does this for you.
-- **Next.js** needs one route, and the prop that points to it:
-
-```ts title="app/api/dyrected-edit-hint/route.ts"
-export { POST } from "@dyrected/next/edit-hint";
-```
-
-```tsx
-<DyrectedEditBar hintRoute="/api/dyrected-edit-hint" />
-```
-
-Plain React and Vue sites keep the 7-day limit unless you provide your own route.
-
 ## What the cookie does
 
 `dy_edit_hint` (or `dy_edit_hint_<projectId>`) only decides whether the button is drawn. It grants no access: someone who creates it by hand sees a link to a sign-in screen. For a visitor the button adds nothing to the page and sends no request.
+
+Some browsers, Safari among them, forget it after 7 days without a visit. Opening the site from **View site** brings the button back.
 
 ## Options
 
@@ -17986,7 +17971,6 @@ Plain React and Vue sites keep the 7-day limit unless you provide your own route
 | `position` | `bottom-right` | Or `bottom-left` |
 | `fallbackUrl` | none | Where the button goes on a page with no target |
 | `projectId` | your project ID setting | Must match the admin's |
-| `hintRoute` | none (set in Nuxt) | Server route that sets the cookie |
 | `cookieMaxAgeSeconds` | 365 days | How long the browser is remembered |
 
 Editors can hide the button for the current tab, or choose **Turn off edit bar** in its menu. Opening the site from **View site** turns it back on.

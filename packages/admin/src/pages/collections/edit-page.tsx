@@ -27,9 +27,10 @@ import { resolvePreviewUrl } from "../../lib/preview-url"
 import { parseEditorView } from "../../lib/view-param"
 import { toSiteLink } from "../../lib/site-links"
 import { useAskDeveloper } from "../../hooks/use-ask-developer"
-import { Archive, MessageSquare, Save, Volume2, FileIcon, Mail, MessageCircle, GripVertical, Settings2, Eye, EyeOff, Pencil, History, Loader2, AlertCircle, Trash2 } from "lucide-react"
+import { Archive, MessageSquare, Save, Volume2, FileIcon, Mail, MessageCircle, GripVertical, Settings2, Eye, EyeOff, History, Loader2, AlertCircle, Trash2 } from "lucide-react"
 import { Popover, PopoverTrigger, PopoverContent } from "../../components/ui/popover"
 import { LivePreviewPane } from "../../components/live-preview/LivePreviewPane"
+import { PreviewTabs } from "../../components/live-preview/PreviewTabs"
 import { NestedEditorProvider, useNestedEditor } from "../../components/forms/nested-editor-context"
 import { resolveContainerPath } from "../../components/forms/utils"
 import { ClaimsPageHeader, useSidebarControl } from "../../components/layout/sidebar-control"
@@ -122,7 +123,7 @@ function SortableFieldItem({
         <select
           value={width || "100%"}
           onChange={(e) => onChangeWidth(e.target.value)}
-          className="dy-text-[11px] dy-font-semibold dy-bg-muted/50 hover:dy-bg-muted dy-border dy-border-border/40 dy-rounded-lg dy-px-2 dy-py-1 dy-outline-none dy-cursor-pointer dy-transition-all"
+          className="dy-text-[11px] dy-font-semibold dy-bg-muted/50 hover:dy-bg-muted dy-border dy-border-border/40 dy-rounded-lg dy-px-2 dy-py-1 dy-outline-none focus-visible:dy-ring-2 focus-visible:dy-ring-ring dy-cursor-pointer dy-transition-all"
         >
           <option value="25%">25%</option>
           <option value="33.33%">33%</option>
@@ -1107,18 +1108,6 @@ export function EditEntryPage() {
     (schema?.trash as any)?.enabled !== false && schema?.trash !== false && !schema?.slug?.startsWith("__")
   const entryName = schema?.labels?.singular || schema?.slug || "entry"
   const documentActions: DocumentAction[] = []
-  if (showLivePreview) {
-    // Phones can't show the form and the preview side by side, so this swaps between them.
-    documentActions.push({
-      key: "preview-pane",
-      icon: mobilePreview ? Pencil : Eye,
-      label: mobilePreview ? "Edit" : "Preview",
-      title: mobilePreview ? "Back to the form" : "Show live preview",
-      active: mobilePreview,
-      placement: "menu",
-      onSelect: () => setMobilePreview((v) => !v),
-    })
-  }
   // Creating another record is not an action on this one, so it sits beside the title. There is no
   // room for it there below `lg`, where it joins the menu instead.
   const createLabel = `New ${schema?.labels?.singular || schema?.slug || "entry"}`
@@ -1158,7 +1147,7 @@ export function EditEntryPage() {
       onSelect: () => openPanel(activeTab === "activity" ? "edit" : "activity"),
     })
   }
-  // Wide screens show or hide the preview beside the form; the menu's own switch covers phones.
+  // Wide screens show or hide the preview beside the form; narrower ones switch with the tabs below the header.
   if (previewUrl && formVisible) {
     documentActions.push({
       key: "preview",
@@ -1348,7 +1337,7 @@ export function EditEntryPage() {
                   Edit
                 </span>
                 <Popover open={switcherOpen} onOpenChange={setSwitcherOpen}>
-                  <PopoverTrigger className="dy-flex dy-items-center dy-gap-1 dy-text-base dy-font-serif dy-font-bold dy-tracking-tight dy-text-foreground hover:dy-bg-muted/80 dy-px-1 dy-py-1 dy-rounded-lg dy-transition-all dy-outline-none dy-min-w-0 sm:dy-px-2">
+                  <PopoverTrigger className="dy-flex dy-items-center dy-gap-1 dy-text-base dy-font-serif dy-font-bold dy-tracking-tight dy-text-foreground hover:dy-bg-muted/80 dy-px-1 dy-py-1 dy-rounded-lg dy-transition-all dy-outline-none focus-visible:dy-ring-2 focus-visible:dy-ring-ring dy-min-w-0 sm:dy-px-2">
                     <span className="dy-truncate dy-min-w-0 dy-max-w-[150px] sm:dy-max-w-none dy-inline-block">
                       {isEdit && entry ? resolveDocumentTitle({
                         entry,
@@ -1481,6 +1470,8 @@ export function EditEntryPage() {
           </div>
         </div>
         )}
+
+        {showLivePreview && !isSideBySide && <PreviewTabs preview={mobilePreview} onChange={setMobilePreview} />}
 
         {/* Content row: preview (left) + form + optional workflow sidebar */}
         <div

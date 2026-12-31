@@ -13,6 +13,7 @@ import { cn, getSiteUrl } from "../../lib/utils"
 import { useMediaQuery } from "../../hooks/use-media-query"
 import { ClaimsPageHeader, useSidebarControl } from "../../components/layout/sidebar-control"
 import { LivePreviewPane } from "../../components/live-preview/LivePreviewPane"
+import { PreviewTabs } from "../../components/live-preview/PreviewTabs"
 import { NestedEditorProvider, useNestedEditor } from "../../components/forms/nested-editor-context"
 import { resolveContainerPath } from "../../components/forms/utils"
 import { AdminNotFound } from "../../components/layout/admin-not-found"
@@ -457,16 +458,7 @@ export function GlobalEditorPage() {
       </div>
       )}
 
-      {previewActive && !isSideBySide && (
-        <div className="dy-flex dy-shrink-0 dy-gap-1 dy-border-b dy-border-border/50 dy-bg-background dy-px-3 dy-py-2">
-          <Button variant={!mobilePreview ? "default" : "ghost"} size="sm" onClick={() => setMobilePreview(false)}>
-            Edit
-          </Button>
-          <Button variant={mobilePreview ? "default" : "ghost"} size="sm" onClick={() => setMobilePreview(true)}>
-            Preview
-          </Button>
-        </div>
-      )}
+      {previewActive && !isSideBySide && <PreviewTabs preview={mobilePreview} onChange={setMobilePreview} />}
 
       <div
         ref={splitPaneRef}

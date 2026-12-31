@@ -100,7 +100,6 @@ Offer this once preview works.
 - `admin.editBar: { enabled: true }` plus `<DyrectedEditBar />` in the root layout shows signed-in editors an "Edit this page" button. Next.js: `@dyrected/next/edit-bar`. Nuxt: auto-registered. React: `@dyrected/react/edit-bar`. Vue: `@dyrected/vue`. It grants no access and adds nothing for visitors.
 - Each page declares its document: `<DyrectedEditTarget collection="pages" id={page.id} />` (Nuxt: `:id="page.id"`), or `global="header"`. A `useLivePreview` call with `collection` or `global` and an `id` already does this.
 - Admin on another origin (Cloud): set `NEXT_PUBLIC_DYRECTED_ADMIN_URL` or `NUXT_PUBLIC_DYRECTED_ADMIN_URL`. The editor gets the button after opening the site from **View site** once.
-- Next.js and Safari: `export { POST } from "@dyrected/next/edit-hint"` in `app/api/dyrected-edit-hint/route.ts`, and pass `hintRoute="/api/dyrected-edit-hint"`. Nuxt does this itself.
 - `admin.askDeveloper: { whatsapp: "+234..." }` or `{ email: "..." }` adds "Ask my developer" to documents and globals. Ask for the number or address; never invent one.
 
 Check with `npx dyrected doctor`.

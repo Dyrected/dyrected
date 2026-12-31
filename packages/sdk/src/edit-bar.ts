@@ -42,8 +42,6 @@ export interface EditBarOptions {
   position?: "bottom-right" | "bottom-left";
   /** Where the button goes on a page with no edit target. Without it the button is hidden there. */
   fallbackUrl?: string;
-  /** Server route that sets the cookie, so Safari keeps it longer than 7 days. */
-  hintRoute?: string;
   /** How long this browser counts as an editor's, in seconds. @default 31536000 (365 days) */
   cookieMaxAgeSeconds?: number;
 }
@@ -119,20 +117,10 @@ export function editHintCookieName(projectId?: string): string {
   return projectId ? `dy_edit_hint_${projectId.replace(/[^A-Za-z0-9_-]/g, "_")}` : "dy_edit_hint";
 }
 
-/** The `Set-Cookie` value for the hint. Also used by the server routes. */
+/** The cookie string for the hint. */
 export function editHintCookie(projectId: string | undefined, maxAgeSeconds = DEFAULT_MAX_AGE_SECONDS, secure = false): string {
   const maxAge = Math.max(0, Math.min(Math.floor(maxAgeSeconds), BROWSER_MAX_AGE_SECONDS));
   return `${editHintCookieName(projectId)}=1; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure ? "; Secure" : ""}`;
-}
-
-/**
- * The `Set-Cookie` value a server route answers with. `query` is what the button sent;
- * `fallbackProjectId` is the server's own setting, for a button that sends none.
- */
-export function editHintCookieFromQuery(query: URLSearchParams, fallbackProjectId: string | undefined, secure: boolean): string {
-  const maxAge = query.has("maxAge") ? Number(query.get("maxAge")) : undefined;
-  const projectId = query.get("projectId")?.slice(0, 128) || fallbackProjectId;
-  return editHintCookie(projectId, Number.isFinite(maxAge) ? maxAge : undefined, secure);
 }
 
 export function hasEditHint(projectId?: string): boolean {
@@ -252,29 +240,10 @@ export function mountEditBar(options: EditBarOptions = {}): () => void {
     label = "Edit this page",
     position = "bottom-right",
     fallbackUrl,
-    hintRoute,
     cookieMaxAgeSeconds,
   } = options;
   const dismissed = session(`${editHintCookieName(projectId)}_hidden`);
-  const renewed = session(`${editHintCookieName(projectId)}_renewed`);
   let host: HTMLElement | null = null;
-
-  /** A cookie set by a server is not cut to 7 days by Safari, so it must not be rewritten from script. */
-  const remember = (force: boolean) => {
-    if (!hintRoute) return setEditHint(projectId, cookieMaxAgeSeconds);
-    if (force) setEditHint(projectId, cookieMaxAgeSeconds);
-    else if (renewed.get()) return;
-    renewed.set(true);
-    const query = new URLSearchParams();
-    if (projectId) query.set("projectId", projectId);
-    if (cookieMaxAgeSeconds !== undefined) query.set("maxAge", String(cookieMaxAgeSeconds));
-    const url = query.size ? `${hintRoute}?${query}` : hintRoute;
-    void fetch(url, { method: "POST", credentials: "same-origin" })
-      .then((response) => {
-        if (!response.ok) renewed.set(false);
-      })
-      .catch(() => renewed.set(false));
-  };
 
   const readFragment = () => {
     if (window.location.hash !== `#${EDIT_HINT_FRAGMENT}`) return false;
@@ -285,7 +254,7 @@ export function mountEditBar(options: EditBarOptions = {}): () => void {
       // Storage can be blocked; there is then nothing to clear.
     }
     dismissed.set(false);
-    remember(true);
+    setEditHint(projectId, cookieMaxAgeSeconds);
     return true;
   };
 
@@ -377,7 +346,8 @@ export function mountEditBar(options: EditBarOptions = {}): () => void {
     if (readFragment()) render();
   };
 
-  if (!readFragment() && hasEditHint(projectId)) remember(false);
+  // Each visit by an editor starts the cookie's lifetime again.
+  if (!readFragment() && hasEditHint(projectId)) setEditHint(projectId, cookieMaxAgeSeconds);
   const unsubscribe = subscribeEditTargets(render);
   window.addEventListener("hashchange", onHashChange);
   document.addEventListener("pointerdown", onPointerDown);

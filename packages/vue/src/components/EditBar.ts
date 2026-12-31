@@ -21,8 +21,6 @@ export const DyrectedEditBar = defineComponent({
     position: { type: String as PropType<'bottom-right' | 'bottom-left'>, default: undefined },
     /** Where the button goes on a page with no edit target. Without it the button is hidden there. */
     fallbackUrl: { type: String, default: undefined },
-    /** Server route that sets the cookie, so Safari keeps it longer than 7 days. */
-    hintRoute: { type: String, default: undefined },
     /** How long this browser counts as an editor's, in seconds. @default 31536000 */
     cookieMaxAgeSeconds: { type: Number, default: undefined },
   },

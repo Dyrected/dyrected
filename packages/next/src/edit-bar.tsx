@@ -10,7 +10,7 @@ export type { DyrectedEditBarProps, DyrectedEditTargetProps } from "@dyrected/re
  * `adminUrl` and `projectId` default to your `NEXT_PUBLIC_DYRECTED_*` variables.
  *
  * @example
- * <DyrectedEditBar hintRoute="/api/dyrected-edit-hint" />
+ * <DyrectedEditBar position="bottom-left" />
  */
 export function DyrectedEditBar(props: DyrectedEditBarProps) {
   return (

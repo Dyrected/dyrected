@@ -19,12 +19,11 @@ export function DyrectedEditBar({
   label,
   position,
   fallbackUrl,
-  hintRoute,
   cookieMaxAgeSeconds,
 }: DyrectedEditBarProps) {
   useEffect(
-    () => mountEditBar({ adminUrl, projectId, label, position, fallbackUrl, hintRoute, cookieMaxAgeSeconds }),
-    [adminUrl, projectId, label, position, fallbackUrl, hintRoute, cookieMaxAgeSeconds],
+    () => mountEditBar({ adminUrl, projectId, label, position, fallbackUrl, cookieMaxAgeSeconds }),
+    [adminUrl, projectId, label, position, fallbackUrl, cookieMaxAgeSeconds],
   );
   return null;
 }

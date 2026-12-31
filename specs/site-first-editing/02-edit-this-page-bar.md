@@ -18,7 +18,7 @@ So there is **no session check, no API call and no handoff token**. Someone who 
 | Admin on another origin (Cloud) | **View site** and "Open live site" in the admin add `#dy-edit` to the site URL; the bar sets the cookie and removes the fragment |
 
 - Default lifetime 365 days, renewed on each visit. Cookies cannot exceed about 400 days.
-- Safari keeps script-set cookies for only 7 days without a visit. `@dyrected/next` and `@dyrected/nuxt` ship an optional server route that sets the cookie from the server to avoid this. Document the limit for plain React and Vue.
+- Safari keeps script-set cookies for only 7 days without a visit. We accept that: **View site** brings the button back. No server route.
 - Cross-origin editors who have never opened the site from the admin don't get the pill. **View site** ([spec 01](01-view-site-and-preview-first.md)) is how they do. Say so in the docs.
 - `adminUrl` comes from the site's own config, never from the URL.
 

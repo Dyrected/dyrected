@@ -14,16 +14,11 @@ const props = defineProps<{
   position?: 'bottom-right' | 'bottom-left'
   /** Where the button goes on a page with no edit target. Without it the button is hidden there. */
   fallbackUrl?: string
-  /** Server route that sets the cookie. The module adds one and uses it unless you set this. */
-  hintRoute?: string
   /** How long this browser counts as an editor's, in seconds. @default 31536000 (365 days) */
   cookieMaxAgeSeconds?: number
 }>()
 
-const runtime = useRuntimeConfig()
-const config = runtime.public.dyrected as { adminUrl?: string; projectId?: string }
-// The route the module adds sits under the app's base path.
-const moduleHintRoute = `${runtime.app.baseURL.replace(/\/$/, '')}/api/_dyrected/edit-hint`
+const config = useRuntimeConfig().public.dyrected as { adminUrl?: string; projectId?: string }
 </script>
 
 <template>
@@ -31,6 +26,5 @@ const moduleHintRoute = `${runtime.app.baseURL.replace(/\/$/, '')}/api/_dyrected
     v-bind="props"
     :admin-url="props.adminUrl ?? config.adminUrl"
     :project-id="props.projectId ?? config.projectId"
-    :hint-route="props.hintRoute ?? moduleHintRoute"
   />
 </template>

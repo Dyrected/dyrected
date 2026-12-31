@@ -145,12 +145,6 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
       filePath: "@dyrected/vue",
       export: "DyrectedEditTarget",
     });
-    // Sets the editor hint cookie from the server, so Safari keeps it longer than 7 days.
-    addServerHandler({
-      route: "/api/_dyrected/edit-hint",
-      method: "post",
-      handler: resolver.resolve("./runtime/server/edit-hint"),
-    });
 
     addComponent({
       name: "DyrectedAdmin",
