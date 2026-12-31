@@ -73,6 +73,24 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.45.2
+
+- @dyrected/core@2.45.2
+
+- @dyrected/sdk@2.45.2
+
+- `deploy`, `secrets` and `doctor` now work with the `DYRECTED_URL` the dashboard gives you. When it is your project's `dyrected.app` address, the CLI talks to the Cloud API instead of stopping with an error.
+  - @dyrected/core@2.45.2
+  - @dyrected/sdk@2.45.2 (`dyrected`)
+
+- @dyrected/react@2.45.2 (`@dyrected/next`)
+
+- @dyrected/admin@2.45.2 (`@dyrected/nuxt`, `@dyrected/react`, `@dyrected/vue`)
+
+- @dyrected/vue@2.45.2 (`@dyrected/nuxt`)
+
+---
+
 ## v2.45.1
 
 - Every AI tool now says whether it only reads, can overwrite or remove something, and can change what the public sees. Tools that update content are marked as destructive, so your AI app may ask you to confirm them. (`@dyrected/core`)
@@ -509,12 +527,6 @@ Release notes and version history across all Dyrected packages.
 - `<DyrectedAdmin>` takes a new `componentSources` prop: a list of `{ url, integrity }` components bundles to load at run time, for hosts that serve several bundles, such as one per installed plugin. Each bundle is checked against its own integrity hash. They merge in order (a later source wins for any key two define), then `componentsUrl`, then `components`, so a project's own bundle overrides a plugin's. A bundle that fails to download or fails its check is skipped and logged, and the others still load. `componentsUrl` works as before. (`@dyrected/admin`)
 
 - `@dyrected/core/plugins` also exports the error classes plugin handlers throw (`ValidationError`, `ForbiddenError` and the rest), so a plugin that imports them can be built for a sandbox. (`@dyrected/core`)
-
----
-
-## v2.31.0
-
-- Add `@dyrected/core/plugins`, an entry for hosting platforms that run a config inside a sandbox. It exports `applyPlugins`, `definePlugin`, `getFunctionOrigin`, `extractFunctionRefs`, `hydrateFunctionRefs` and `isFunctionRef`, and reaches no Node built-in, so it loads where the main `@dyrected/core` entry (which imports `crypto`) cannot. Apps do not need it: `defineConfig` already applies `plugins`. (`@dyrected/core`)
 
 ---
 

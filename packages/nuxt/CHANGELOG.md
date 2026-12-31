@@ -1,5 +1,14 @@
 # @dyrected/nuxt
 
+## 2.45.2
+
+### Patch Changes
+
+- @dyrected/admin@2.45.2
+- @dyrected/core@2.45.2
+- @dyrected/sdk@2.45.2
+- @dyrected/vue@2.45.2
+
 ## 2.45.1
 
 ### Patch Changes

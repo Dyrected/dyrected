@@ -1,5 +1,13 @@
 # @dyrected/next
 
+## 2.45.2
+
+### Patch Changes
+
+- @dyrected/core@2.45.2
+- @dyrected/react@2.45.2
+- @dyrected/sdk@2.45.2
+
 ## 2.45.1
 
 ### Patch Changes
