@@ -22,6 +22,14 @@ const URL_ENV_VARS = ["DYRECTED_URL", "NEXT_PUBLIC_DYRECTED_URL", "NUXT_PUBLIC_D
 const DEFAULT_CLOUD_URL = "https://cloud.dyrected.com";
 
 /**
+ * The dashboard's "Copy .env" sets `DYRECTED_URL` to the project's own address, which is what a website reads content
+ * from but cannot take a deploy. On Dyrected's project domain the Cloud API is known, so use it. Any other address is
+ * left alone: a secret key only goes where it was pointed.
+ */
+const cloudApiFor = (url: string) =>
+  URL.canParse(url) && new URL(url).hostname.endsWith(".dyrected.app") ? DEFAULT_CLOUD_URL : url.replace(/\/$/, "");
+
+/**
  * The key commands use to change a project: the secret key. `DYRECTED_API_KEY` is still read, for self-hosted servers
  * and for CI jobs that hold the secret key under that name.
  */
@@ -47,7 +55,7 @@ export async function resolveCloudTarget(options: CloudTargetOptions, cwd = proc
   }
 
   const fromEnv = URL_ENV_VARS.map((name) => process.env[name]).find(Boolean);
-  const apiUrl = (options.url || fromEnv || DEFAULT_CLOUD_URL).replace(/\/$/, "");
+  const apiUrl = cloudApiFor(options.url || fromEnv || DEFAULT_CLOUD_URL);
 
   return { apiKey, siteId, apiUrl };
 }
