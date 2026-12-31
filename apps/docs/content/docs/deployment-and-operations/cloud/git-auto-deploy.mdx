@@ -5,6 +5,12 @@ description: Publish your content model every time you push, without running a c
 
 Your content model lives in `dyrected.config.ts`, and shipping your website does not send it to Cloud. A GitHub Action can do that on every push, which is useful when you, or your AI app builder, can't run a terminal.
 
+## Set it up from the dashboard
+
+Open your project, choose **Deployments**, then **Deploy from GitHub → Set up**. Paste your repository's address and the dashboard gives you a link that creates the file already filled in, tells you where the secret key goes, and checks that the first deploy arrived.
+
+To do it by hand instead, follow the steps below.
+
 ## Add the workflow
 
 Create this file in your repository:

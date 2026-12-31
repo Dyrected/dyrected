@@ -47,7 +47,22 @@ export default defineConfig({
 });
 ```
 
+## Connect with sign-in (Dyrected Cloud)
+
+If your tool can sign in to a server, you don't need a token. Add this address as a custom connector (Claude, ChatGPT and most app builders call it that):
+
+```text
+https://mcp.dyrected.com
+```
+
+Your tool opens Dyrected in the browser. Sign in, tick the projects it may work on, choose what it may do and select **Connect**. **Suggest changes** is chosen for you.
+
+To tie a connection to one project, use `https://mcp.dyrected.com/projects/YOUR_PROJECT_ID` instead. A connection appears on your project's **AI tools** page under the tool's name, and you can revoke it there.
+
 ## Create a token
+
+Use a token for a self-hosted app, or a tool that asks for one.
+
 
 1. Sign in to your project's admin. On Cloud, choose **Content** in the dashboard.
 2. Choose **AI Proposals** in the sidebar, then **Connect an AI tool**. On a self-hosted admin you can also choose **AI tools** in the account menu.

@@ -5301,6 +5301,13 @@
   {
     "id": "/guides/ai-and-coding-agents/mcp-server#example-2",
     "page": "/guides/ai-and-coding-agents/mcp-server",
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/mcp-server#example-3",
+    "page": "/guides/ai-and-coding-agents/mcp-server",
     "language": "bash",
     "classification": "command",
     "validation": "Command example; package and CLI names are inventoried"
