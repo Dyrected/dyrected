@@ -1,5 +1,11 @@
 # @dyrected/core
 
+## 2.45.1
+
+### Patch Changes
+
+- 4fcd720: Every AI tool now says whether it only reads, can overwrite or remove something, and can change what the public sees. Tools that update content are marked as destructive, so your AI app may ask you to confirm them.
+
 ## 2.45.0
 
 ## 2.44.0
