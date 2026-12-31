@@ -69,6 +69,28 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.42.0
+
+- AI tools can now work with your content over MCP.
+
+  - **Server:** set `mcp: { enabled: true }` and connect Claude, Cursor, Antigravity or any MCP client to `/api/mcp`. Tools read your content, propose changes for review, edit drafts or publish, depending on the token's mode, and always within the creator's own access.
+  - **Admin:** new **AI tools** screen for tokens and connection snippets, and an **AI Proposals** queue that shows each change on your real page, now and after, when the content has a preview address, and as text otherwise.
+  - **Globals:** accept `audit: true`. An AI tool can only change a collection or global live when it has it.
+  - **Doctor:** warns about content tools can't change live or delete, and reports MCP tokens left in public variables.
+  - **Knowledge:** a `SETUP_PROMPT_BUILDER` prompt for AI app builders with no terminal, and an MCP reference in the skill.
+
+  MCP is off unless you turn it on. Self-hosted apps only for now. (`@dyrected/admin`, `dyrected`, `@dyrected/core`)
+
+- The AI assistant and its proposals now respect your access rules everywhere.
+
+  - Reads and approved changes run through the same services as the REST API, so field rules, hooks, workflows and audit history apply.
+  - Proposals no longer return stored records as they are, and `proposeUpdateGlobal` checks access.
+  - Search results are checked against the signed-in user before any text is returned.
+  - Approving a proposal fails if the record changed after it was made, or if the person who proposed it lost access.
+  - AI proposals can never delete a record for good. (`@dyrected/core`)
+
+---
+
 ## v2.41.0
 
 - Add first-class `defineColorField` (`type: "color"`), expand skill field/rendering guidance, and add `dyrected doctor` modeling checks:
@@ -3449,6 +3471,20 @@ All notable changes to the Dyrected platform are documented in this file.
   The source is now split into `shared`, `server` and `admin` folders, with one file per channel and one folder per admin tab, and its tests check the folder rules with `testPluginLayout`. Nothing changes for apps.
 
   The Notifications page now loads in Nuxt: its admin code no longer imports the Node-only main entry of `@dyrected/core`. The "something changes" recipe opens on a collection that has a field to watch, and an email preview shows while the address is still empty. (`@dyrected/plugin-notifications`)
+
+---
+
+## v0.10.0
+
+- AI tools can now work with your content over MCP.
+
+  - **Server:** set `mcp: { enabled: true }` and connect Claude, Cursor, Antigravity or any MCP client to `/api/mcp`. Tools read your content, propose changes for review, edit drafts or publish, depending on the token's mode, and always within the creator's own access.
+  - **Admin:** new **AI tools** screen for tokens and connection snippets, and an **AI Proposals** queue that shows each change on your real page, now and after, when the content has a preview address, and as text otherwise.
+  - **Globals:** accept `audit: true`. An AI tool can only change a collection or global live when it has it.
+  - **Doctor:** warns about content tools can't change live or delete, and reports MCP tokens left in public variables.
+  - **Knowledge:** a `SETUP_PROMPT_BUILDER` prompt for AI app builders with no terminal, and an MCP reference in the skill.
+
+  MCP is off unless you turn it on. Self-hosted apps only for now. (`@dyrected/knowledge`)
 
 ---
 

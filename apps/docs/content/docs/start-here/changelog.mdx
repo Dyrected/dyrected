@@ -73,6 +73,28 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.42.0
+
+- AI tools can now work with your content over MCP.
+
+  - **Server:** set `mcp: { enabled: true }` and connect Claude, Cursor, Antigravity or any MCP client to `/api/mcp`. Tools read your content, propose changes for review, edit drafts or publish, depending on the token's mode, and always within the creator's own access.
+  - **Admin:** new **AI tools** screen for tokens and connection snippets, and an **AI Proposals** queue that shows each change on your real page, now and after, when the content has a preview address, and as text otherwise.
+  - **Globals:** accept `audit: true`. An AI tool can only change a collection or global live when it has it.
+  - **Doctor:** warns about content tools can't change live or delete, and reports MCP tokens left in public variables.
+  - **Knowledge:** a `SETUP_PROMPT_BUILDER` prompt for AI app builders with no terminal, and an MCP reference in the skill.
+
+  MCP is off unless you turn it on. Self-hosted apps only for now. (`@dyrected/admin`, `dyrected`, `@dyrected/core`)
+
+- The AI assistant and its proposals now respect your access rules everywhere.
+
+  - Reads and approved changes run through the same services as the REST API, so field rules, hooks, workflows and audit history apply.
+  - Proposals no longer return stored records as they are, and `proposeUpdateGlobal` checks access.
+  - Search results are checked against the signed-in user before any text is returned.
+  - Approving a proposal fails if the record changed after it was made, or if the person who proposed it lost access.
+  - AI proposals can never delete a record for good. (`@dyrected/core`)
+
+---
+
 ## v2.41.0
 
 - Add first-class `defineColorField` (`type: "color"`), expand skill field/rendering guidance, and add `dyrected doctor` modeling checks:
@@ -813,28 +835,6 @@ Release notes and version history across all Dyrected packages.
   - Descriptions support `**bold**`, `*italic*`, `` `code` `` and `[links](https://…)`. Only `http`, `https` and `mailto` links are active, and everything is rendered as React elements, never HTML.
   - Sub-metric descriptions are listed under the card's description in the same tooltip or sheet.
   - `InfoHint` and `InlineMarkdown` are exported from `@dyrected/admin` and `@dyrected/admin/public` so custom React dashboard components can reuse the same behaviour. (`@dyrected/admin`, `@dyrected/core`)
-
----
-
-## v2.25.0
-
-- White-label the admin and enforce role menus.
-
-  **Behaviour changes to know about**
-
-  - The admin no longer adds `- Dyrected` to the browser tab title. The suffix is now `meta.titleSuffix` if set, otherwise `- <app name>`, otherwise nothing. Projects that set `titleSuffix` or `branding.logoText` see no change.
-  - Transactional emails, the API docs page, the OpenAPI title and the AI assistant no longer name "Dyrected" when no app name is configured. Set `admin.branding.appName` to name your product.
-  - Cached navigation preferences are now kept per signed-in user and cleared on sign-out. Previously one user's layout could appear for the next user on the same browser, including items they should not see.
-  - A `null` response from the preferences endpoint now resets to the default instead of keeping a stale local copy.
-
-  **New**
-
-  - `admin.branding.appName`, `logoDark`, `logoAlt`, `hidePoweredBy`; `admin.features.systemInfo` / `setupPrompt`; `admin.links.docs`; `admin.strings` for sign-in and storage copy. New helpers `resolveAppName`, `resolveTitleSuffix` and `resolveAdminString` in `@dyrected/core`.
-  - Sign-in, first-user and single sign-on screens show the configured logo and app name, and the title and favicon apply before login.
-  - Role menus: administrators can design and enforce the sidebar for a role (`admin:navigation-policy`, role scope), and preview any role with `GET /api/admin/navigation?asRole=<role>` (`client.getNavigation({ asRole, raw })`). Menus only narrow `access`, never grant it. Personal layouts cannot add items to an enforced menu.
-  - "Role Default" now takes effect: the sidebar reads personal, then role, then global, and publishing a role or global default strips the publisher's pins and own items.
-  - `silent` option for `@dyrected/nuxt` to skip the dev-server URL banner.
-  - The version lookup only runs for administrators when `features.systemInfo` is on. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/nuxt`, `@dyrected/sdk`)
 
 ---
 
