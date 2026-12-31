@@ -1,0 +1,9 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.dyrected/mcp",
+  "title": "Dyrected",
+  "description": "Edit your website's content from your AI tool, with changes you approve first.",
+  "version": "1.0.0",
+  "websiteUrl": "https://dyrected.com",
+  "remotes": [{ "type": "streamable-http", "url": "https://mcp.dyrected.com" }]
+}
