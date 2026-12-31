@@ -83,12 +83,14 @@ One page, one headline, one list item, one image, in Next.js and Nuxt, with the 
 
 ## Screenshots (`screenshots/06/`)
 
-| Name | Must show | Compare with |
-| --- | --- | --- |
-| `typing` | Outlined text being typed, save bar visible | [typed-change](references/tova/typed-change-desktop.png) |
-| `panel-image` | Panel open at the clicked image | [sidebar](references/tova/sidebar-desktop.png) |
-| `save-bar` | Draft and publish actions | [try-desktop](references/tova/try-desktop.png) |
-| `mobile` | Typing with the bar docked at the bottom | [click-to-edit-mobile](references/tova/click-to-edit-mobile.png) |
-| `error` | A validation error by its text | — |
+Compare with fresh captures of [Tova's demo](https://tovaedit.com/try/); see the [README](README.md#reference-tova).
+
+| Name | Must show |
+| --- | --- |
+| `typing` | Outlined text being typed, save bar visible |
+| `panel-image` | Panel open at the clicked image |
+| `save-bar` | Draft and publish actions |
+| `mobile` | Typing with the bar docked at the bottom |
+| `error` | A validation error by its text |
 
 **Skills:** `ui-consistency:design` for the bar and panel, `ui-ux-form`, `ui-ux-active` (publish), `ui-ux-passive` (saving and errors).

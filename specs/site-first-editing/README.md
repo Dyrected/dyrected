@@ -42,22 +42,22 @@ Record the "before" numbers for rows 3 and 4 now, or there is nothing to compare
 
 ## Reference: Tova
 
-[Tova's demo](https://tovaedit.com/try/) is the closest model for how editing should feel. It was captured on 2026-12-31. Tova writes edits to Git and needs no schema, so copy the experience, not the architecture.
+[Tova's demo](https://tovaedit.com/try/) is the closest model for how editing should feel. Tova writes edits to Git and needs no schema, so copy the experience, not the architecture.
 
-| Screenshot | What to learn | Where |
-| --- | --- | --- |
-| [Editor, desktop](references/tova/try-desktop.png) | The site fills the screen. The panel is closed by default. | Later |
-| [Editor, mobile](references/tova/try-mobile.png) | Site first, a short bottom bar, Publish always in reach. | 01: adopt site first; bottom bar later |
-| [Side panel](references/tova/sidebar-desktop.png) | Fields are grouped by page section, and the selected one is highlighted. | 01: adopt the highlight |
-| [Click to edit](references/tova/click-to-edit-desktop.png) | The clicked element is outlined and labelled, with actions beside it. | 01: outline and focus; inline toolbar later |
-| [After typing](references/tova/typed-change-desktop.png) | "Was: …" shows the old text, with undo next to it. | Later |
-| [Page switcher](references/tova/page-switcher-desktop.png) and [mobile](references/tova/pages-mobile.png) | Search and jump between pages without leaving the editor. | Later, strong candidate |
-| [Changes](references/tova/changes-desktop.png) | A plain list of what will be published, with tick boxes. | Later |
-| [Publishing](references/tova/publish-desktop.png) | Named steps ("Checking your site still works") build trust. | Later |
-| [Mobile click to edit](references/tova/click-to-edit-mobile.png) and [content list](references/tova/content-mobile.png) | Actions dock at the bottom. Content is a searchable outline. | 01: check against ours |
-| [Home page](references/tova/home-desktop.png) | How they say it: "Let clients edit the site you coded". | Marketing only |
+Its screenshots are not stored here. **Before building, try the demo and take fresh ones** at both widths, keeping them outside this public repository.
 
-These are another company's screens, so `references/` is kept out of this public repository. The links above work only where you have a local copy.
+What stood out on 2026-12-31:
+
+| In Tova | Where |
+| --- | --- |
+| The site fills the screen and the panel is closed by default | Later |
+| On mobile the site comes first, with a short bottom bar and Publish in reach | 01: site first; bottom bar later |
+| Fields are grouped by page section, and the selected one is highlighted | 01: the highlight |
+| The clicked element is outlined and labelled, with actions beside it | 01: outline and focus; inline toolbar later |
+| "Was: …" shows the old text, with undo next to it | Later |
+| Search and jump between pages without leaving the editor | Later, strong candidate |
+| A plain list of what will be published, with tick boxes | Later |
+| Publishing shows named steps, such as "Checking your site still works" | Later |
 
 ## How each spec is built and checked
 

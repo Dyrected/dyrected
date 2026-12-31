@@ -65,11 +65,13 @@ The sidebar can be built from a custom `navigation` or a role menu. Check that *
 
 ## Screenshots (`screenshots/01/`)
 
-| Name | Must show | Compare with |
-| --- | --- | --- |
-| `view-site` | The link in the sidebar, and in the mobile menu | `before-` |
-| `preview-first` | Preview showing beside the form on desktop, and first on mobile | [try-desktop](references/tova/try-desktop.png), [try-mobile](references/tova/try-mobile.png) |
-| `click-to-edit` | Clicking a headline in the preview focuses its field | [sidebar](references/tova/sidebar-desktop.png) |
-| `mobile-edit` | Edit side, nothing clipped | [content-mobile](references/tova/content-mobile.png) |
+Compare with fresh captures of [Tova's demo](https://tovaedit.com/try/); see the [README](README.md#reference-tova).
+
+| Name | Must show |
+| --- | --- |
+| `view-site` | The link in the sidebar, and in the mobile menu |
+| `preview-first` | Preview showing beside the form on desktop, and first on mobile |
+| `click-to-edit` | Clicking a headline in the preview focuses its field |
+| `mobile-edit` | Edit side, nothing clipped |
 
 **Skills:** `ui-ux-form` (field focus), `ui-ux-passive` (loading).
