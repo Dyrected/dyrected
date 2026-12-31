@@ -10,7 +10,7 @@ export const DEFAULT_DOCS_URL = "https://docs.dyrected.com"
  * - `systemInfo`: the version and update panel. On by default, and only ever shown to
  *   administrators.
  * - `setupPrompt`: the "Set up" screen that generates an AI prompt. On by default.
- * - `aiScreens`: the "AI & MCP" and "AI Proposals" screens. Administrators only unless
+ * - `aiScreens`: the "AI tools" and "AI Proposals" screens. Administrators only unless
  *   `features.mcp` says otherwise.
  * - `docsUrl`: where help links point, or `null` when the host set `links.docs` to `false`.
  * - `canFixSetup`: whether to show this user problems that only a developer or administrator can

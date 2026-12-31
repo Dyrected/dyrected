@@ -1431,7 +1431,7 @@ function SidebarInner({
                 <DropdownMenuItem asChild className="dy-cursor-pointer dy-py-2">
                   <Link to="/ai-settings" onClick={onNavigate}>
                     <Plug className="dy-h-4 dy-w-4" />
-                    AI &amp; MCP
+                    AI tools
                   </Link>
                 </DropdownMenuItem>
               )}

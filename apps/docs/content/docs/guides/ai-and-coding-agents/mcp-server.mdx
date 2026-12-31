@@ -28,13 +28,13 @@ export default defineConfig({
     defineCollection({
       slug: "users",
       auth: true,
-      fields: [{ name: "roles", type: "multiSelect", options: ["admin", "editor"] }],
+      fields: [{ name: "roles", type: "multiSelect", label: "Roles", options: ["admin", "editor"] }],
     }),
     defineCollection({
       slug: "faqs",
       audit: true,
       access: { read: "true", create: "user != null", update: "user != null", delete: "user != null" },
-      fields: [{ name: "question", type: "text", required: true }],
+      fields: [{ name: "question", type: "text", label: "Question", required: true }],
     }),
   ],
 });
@@ -43,7 +43,7 @@ export default defineConfig({
 ## Create a token
 
 1. Sign in to the admin as an administrator.
-2. Open the account menu and choose **AI & MCP**.
+2. Open the account menu and choose **AI tools**.
 3. Choose **Create token**, name it after the tool, and pick **Propose changes**.
 4. Copy your tool's connection snippet, which already has the token in it, or copy the token on its own. You cannot see the token again after you close the window.
 
@@ -53,7 +53,7 @@ The same page gives you a ready-made connection snippet for your tool. For Claud
 claude mcp add --transport http dyrected https://example.com/api/mcp --header "Authorization: Bearer dy_mcp_YOUR_TOKEN"
 ```
 
-If one server hosts several projects, the tool also has to say which one it means, with an `X-Project-Id` header. The snippets on the **AI & MCP** page include it when you need it.
+If one server hosts several projects, the tool also has to say which one it means, with an `X-Project-Id` header. The snippets on the **AI tools** page include it when you need it.
 
 Then ask the tool to list your collections. If it answers with their names, you are connected.
 

@@ -107,7 +107,7 @@ export function McpSettingsPage() {
 
   return (
     <div className="dy-space-y-6">
-      <PageHeader title="AI & MCP" icon={Plug} description="Let AI tools read and edit your content, with the limits you choose.">
+      <PageHeader title="AI tools" icon={Plug} description="Choose what can read and edit your content, and what it may do.">
         <Button asChild variant="outline" size="sm" className="dy-h-8 dy-gap-1.5 dy-text-xs">
           <Link to="/ai-proposals">
             <ClipboardCheck className="dy-h-3.5 dy-w-3.5" />

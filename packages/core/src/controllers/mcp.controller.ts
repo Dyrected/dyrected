@@ -1,4 +1,4 @@
-/** Token management for the admin's **AI & MCP** screen. The MCP server itself lives in `mcp/server.ts`. */
+/** Token management for the admin's **AI tools** screen. The MCP server itself lives in `mcp/server.ts`. */
 import type { Context } from "hono";
 import type { DyrectedContext } from "../app.js";
 import type { AuthenticatedUser, DyrectedConfig, McpTokenRecord, MCPTokenMode } from "../types/index.js";

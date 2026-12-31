@@ -1,6 +1,6 @@
 import { AgentError } from "../services/agent-tools.js";
 
-const CREATE_TOKEN = "the admin under AI & MCP → Create token";
+const CREATE_TOKEN = "the admin under AI tools → Create token";
 
 export const mcpErrors = {
   disabled: () =>

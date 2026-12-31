@@ -24,7 +24,7 @@ function checkPublicTokens(env: NodeJS.ProcessEnv): DoctorFinding[] {
         "error",
         "mcp.public-token",
         `${name} holds an MCP token, and variables with that prefix are sent to every visitor's browser.`,
-        `Remove ${name}, then revoke that token under AI & MCP in the admin and create a new one.`,
+        `Remove ${name}, then revoke that token under AI tools in the admin and create a new one.`,
       ),
     );
 }

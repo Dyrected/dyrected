@@ -120,7 +120,7 @@ flowchart LR
   subgraph Runtime["Dyrected Runtime (Cloud or Self-Hosted)"]
     DB["Collections / Globals / Media / Trash"]
     AUD["__audit / AI Proposals Queue"]
-    ADM["@dyrected/admin\nSettings → AI & MCP"]
+    ADM["@dyrected/admin\nSettings → AI tools"]
   end
 
   L -->|"commits code"| GH
@@ -192,7 +192,7 @@ export interface DyrectedMCPConfig {
 }
 ```
 
-- **Default (both Cloud and self-hosted):** **`enabled: false`**. Turning it on on Cloud is one click in **Settings → AI & MCP** (at least until Phase 0 fixes and Cloud middleware wiring are proven in production).
+- **Default (both Cloud and self-hosted):** **`enabled: false`**. Turning it on on Cloud is one click in **Settings → AI tools** (at least until Phase 0 fixes and Cloud middleware wiring are proven in production).
 - **Cloud `onSchemaFetch` fix (required):** In `dyrected-pro/apps/cloud/src/config.ts:1101`, `onSchemaFetch` currently returns only `{ collections, globals, accessPolicies, admin, adminAuth }` — **it drops `mcp`**. Update `onSchemaFetch` to forward `dynamicConfig.mcp` (and merge it with the project's dashboard toggle so that an explicit `mcp: { enabled: false }` in deployed code acts as a hard kill-switch overriding the dashboard toggle, and `excludeCollections`, `excludeGlobals`, `allowedScopes`, and `media` are always preserved).
 
 ### 5.2 Transport & Cloud Middleware Auth Fix
@@ -392,11 +392,11 @@ Do **not** assume the existing server already enforces strict validation or toke
 ### 5.8 Actionable Errors
 
 Every error names the exact setting or command that fixes it:
-- `MCP_DISABLED` — names `mcp.enabled: true` in `dyrected.config.ts` (or **Settings → AI & MCP** on Cloud).
-- `INVALID_MCP_TOKEN` — names **Settings → AI & MCP → Create token** to issue a `dy_mcp_` token.
+- `MCP_DISABLED` — names `mcp.enabled: true` in `dyrected.config.ts` (or **Settings → AI tools** on Cloud).
+- `INVALID_MCP_TOKEN` — names **Settings → AI tools → Create token** to issue a `dy_mcp_` token.
 - `MCP_TOKEN_OWNER_REMOVED` — explains the creating user no longer has access to the project; revoke and create a token under an active member.
-- `PUBLISHABLE_KEY_NOT_ALLOWED` — explains `dy_pk_` keys are browser-safe and cannot access `/api/mcp`; points to **Settings → AI & MCP**.
-- `SECRET_KEY_NOT_ALLOWED` — explains `dy_sk_` keys are for `npx dyrected deploy` and CI; points to **Settings → AI & MCP** for a scoped `dy_mcp_` token.
+- `PUBLISHABLE_KEY_NOT_ALLOWED` — explains `dy_pk_` keys are browser-safe and cannot access `/api/mcp`; points to **Settings → AI tools**.
+- `SECRET_KEY_NOT_ALLOWED` — explains `dy_sk_` keys are for `npx dyrected deploy` and CI; points to **Settings → AI tools** for a scoped `dy_mcp_` token.
 - `MCP_SCOPE_REQUIRED` — names the exact missing scope (e.g., `content:publish` for globals or collections without a workflow) and points to `propose*` or changing the token preset.
 - `MCP_COLLECTION_FORBIDDEN` — names the collection slug and points to the token allowlist or `mcp.excludeCollections`.
 - `AUDIT_REQUIRED` — names `audit: true` on the collection or global, or points to `propose*`.
@@ -410,7 +410,7 @@ Every error names the exact setting or command that fixes it:
 
 Keep `@dyrected/admin` thin — it manages configuration, tokens, and proposal review; it never runs the MCP server.
 
-### 6.1 **Settings → AI & MCP**
+### 6.1 **Settings → AI tools**
 
 Present in both `@dyrected/admin` (self-hosted & embedded) and `apps/dashboard` (Cloud):
 
@@ -651,7 +651,7 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 - Add `dy_mcp_` tokens (**Read only** and **Propose** presets) with live role resolution, role caps, tenant binding and rate limits.
 - Add read and propose tools, MCP resources, the recursive validator, `__mcpLogs`, and `__audit` actor fields.
 - Add `GET /api/ai/actions`, the 7-day expiry, and the **AI Proposals** review queue with **Save as draft** / **Approve and publish**.
-- Build **Settings → AI & MCP** (Cloud default: **off**), `dyrected doctor` checks, `references/mcp.md`, and docs (including removing/redirecting `__mcp.mdx`).
+- Build **Settings → AI tools** (Cloud default: **off**), `dyrected doctor` checks, `references/mcp.md`, and docs (including removing/redirecting `__mcp.mdx`).
 - **Exit criteria:** Self-hosted and Cloud both expose `/api/mcp`; Bearer-capable clients (Claude Code, Cursor) can inspect the schema and submit proposals that a human can review and publish; hidden collections and restricted fields never appear.
 
 ---
@@ -688,7 +688,7 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 - [ ] **Access, scopes & presets:** `dy_pk_` gets `401`, `dy_sk_` gets `403`, removed members get `401 MCP_TOKEN_OWNER_REMOVED`, and `content:write:draft` refuses non-workflow collections and globals.
 - [ ] **Validation & audit:** Strict recursive validator rejects unknown `blockType` and missing nested block fields with field-level errors before writing; `__audit` records `source`, `tokenId`, `tokenName`, and `clientName` on audited collections; MCP writes elsewhere leave an `__mcpLogs` row with no document data; REST write validation is unchanged.
 - [ ] **Media & safety:** `uploadMediaFromUrl` blocks SSRF targets (including DNS resolution and redirects); no hard-delete tool exists; `trashDocument` uses Trash.
-- [ ] **Admin UI:** `Settings → AI & MCP` and **AI Proposals** pass `vitest run`, `tsc --noEmit`, and visual screenshot checks at `1280×900` and `390×844`.
+- [ ] **Admin UI:** `Settings → AI tools` and **AI Proposals** pass `vitest run`, `tsc --noEmit`, and visual screenshot checks at `1280×900` and `390×844`.
 - [ ] **Cloud OAuth gateway:** PKCE S256, RFC 9728, and RFC 8707 audience binding enforced; revocation stops subsequent calls immediately.
 - [ ] **Git auto-deploy:** Stage B installs with `--ignore-scripts` and zero deploy secrets in build container; non-production branch pushes never touch live; `422 PLUGIN_CONFLICT` leaves live pointers untouched and posts a clear Check Run failure.
 - [ ] **Completeness:** All docs pages in Section 10 (including `__mcp.mdx` cleanup), skill reference, regenerated `llms*.txt`, and `dyrected doctor` checks ship before completion.
@@ -698,7 +698,7 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 ## 14. Decisions
 
 ### Confirmed
-1. **Cloud MCP default:** **Off** until explicitly toggled on in **Settings → AI & MCP** (one click).
+1. **Cloud MCP default:** **Off** until explicitly toggled on in **Settings → AI tools** (one click).
 2. **Token identity:** Executes as the **creating user**, checked live on every request (Cloud: `accounts` + per-project role), rejected and revoked when they leave the project.
 3. **Git auto-deploy runner:** **GitHub Action first** (Stage A in Phase 1), isolated build container later (Stage B in Phase 4).
 4. **Audit coverage for non-audited collections:** metadata-only rows in `__mcpLogs`, no document snapshots.
@@ -732,7 +732,7 @@ Phase 0, Phase 2a, Phase 2b, and the Phase 1 pieces that live in this repo (buil
 - **Self-hosted only for now.** Cloud needs `dyrected-pro` to forward `mcp` from `onSchemaFetch`, wire its middleware and add the dashboard. Docs say so.
 - **Reviewers see unmasked values.** Field access rules filter what a reviewer sees; PII masking applies to model-facing output only (Section 3.2).
 - **`__mcpLogs` records every write tool call**, not only those on non-audited collections.
-- **Admin entry points:** **AI & MCP** is in the account menu, **AI Proposals** in the sidebar. `admin.features.mcp` shows or hides both (administrators only when unset).
+- **Admin entry points:** **AI tools** is in the account menu, **AI Proposals** in the sidebar. `admin.features.mcp` shows or hides both (administrators only when unset).
 - **Allowlists:** a missing list means everything; an empty list means nothing.
 - **Rate limits** are stored with the token records, so they hold across instances that share a database.
 

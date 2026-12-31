@@ -64,7 +64,7 @@ describe("proposal labels", () => {
 
   it("titles the two AI pages", () => {
     expect(pageLabel("/ai-proposals", [], [], null)).toBe("AI Proposals")
-    expect(pageLabel("/ai-settings", [], [], null)).toBe("AI & MCP")
+    expect(pageLabel("/ai-settings", [], [], null)).toBe("AI tools")
   })
 })
 

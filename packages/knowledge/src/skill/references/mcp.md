@@ -12,7 +12,7 @@ export default defineConfig({
 });
 ```
 
-It is off until then. After a restart or deploy, an administrator opens **AI & MCP** in the account menu, creates a
+It is off until then. After a restart or deploy, an administrator opens **AI tools** in the account menu, creates a
 token and copies the connection snippet. The token is shown once. Never ask the person to paste it into chat, and
 never put it in a `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_` variable.
 
@@ -56,7 +56,7 @@ left in public variables. Then ask the connected tool to list the collections.
 | Code | Meaning and fix |
 | --- | --- |
 | `MCP_DISABLED` | Set `mcp: { enabled: true }` and restart or redeploy |
-| `INVALID_MCP_TOKEN` | Create a new token under **AI & MCP** |
+| `INVALID_MCP_TOKEN` | Create a new token under **AI tools** |
 | `SECRET_KEY_NOT_ALLOWED`, `PUBLISHABLE_KEY_NOT_ALLOWED` | Use a `dy_mcp_` token, not a project key |
 | `MCP_SCOPE_REQUIRED` | The token's mode is too low. Create one with a higher mode |
 | `AUDIT_REQUIRED` | Add `audit: true` to that collection or global |
