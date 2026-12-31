@@ -137,7 +137,7 @@ function WorkflowCommentDialogBody({
   )
 }
 
-function WorkflowCommentDialog({
+export function WorkflowCommentDialog({
   transition,
   required = true,
   pending,
@@ -166,7 +166,7 @@ function WorkflowCommentDialog({
   )
 }
 
-function WorkflowTransitionActionItems({
+export function WorkflowTransitionActionItems({
   transitions,
   workflowConfig,
   onSelect,
@@ -196,7 +196,7 @@ function WorkflowTransitionActionItems({
   })
 }
 
-function useWorkflowTransitionExecutor({
+export function useWorkflowTransitionExecutor({
   collection,
   documentIds,
   documentLabels,

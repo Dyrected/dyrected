@@ -16,11 +16,9 @@ import { type FilterRule, rulesToWhere, whereToRules } from "../../lib/filter-ru
 import { DataTable } from "../../components/ui/data-table"
 import { type ColumnDef } from "@tanstack/react-table"
 import { Button } from "../../components/ui/button"
-import { Badge } from "../../components/ui/badge"
 import { Checkbox } from "../../components/ui/checkbox"
 import { Input } from "../../components/ui/input"
 import { Label } from "../../components/ui/label"
-import { getWorkflowBadgePresentation, WORKFLOW_BADGE_COLORS } from "../../lib/workflow-badge"
 import {
   Plus,
   Trash2,
@@ -71,12 +69,10 @@ import { resolvePreviewUrl } from "../../lib/preview-url"
 import { getMediaUrl, cn, getSiteUrl, getAdminActionUrl } from "../../lib/utils"
 import jexl from 'jexl'
 import { useDebouncedValue } from "../../hooks/use-debounced-value"
+import { WorkflowStatusCell } from "../../components/workflow/workflow-status-cell"
 import { WorkflowTransitionMenu } from "../../components/workflow/workflow-transition-controls"
 import {
-  getAvailableWorkflowTransitions,
   getCommonWorkflowTransitions,
-  resolvePublishingStatus,
-  resolveWorkflowStateFromDocument,
 } from "../../lib/workflow-ui"
 import { resolveDocumentTitle } from "../../lib/document-title"
 import { AdminMediaSkeleton, AdminPageSkeleton } from "../../components/layout/admin-loading"
@@ -358,98 +354,6 @@ function DeleteEntriesDialog({
 
 interface CollectionListPageProps {
   slug: string
-}
-
-function WorkflowStatusCell({
-  schema,
-  slug,
-  item,
-}: {
-  schema: CollectionConfig
-  slug: string
-  item: Record<string, unknown>
-}) {
-  const workflowConfig = (schema.workflow as WorkflowConfig | undefined) ?? null
-  const workflowMeta = (item._workflow as WorkflowMetadata | undefined) ?? null
-  const publishingStatus = resolvePublishingStatus(schema, item)
-  const documentLabel = resolveDocumentTitle({
-    entry: item,
-    collection: schema,
-    collections: [schema],
-  })
-
-  if (!publishingStatus) {
-    return <span className="dy-text-xs dy-text-muted-foreground">-</span>
-  }
-
-  const workflowState = resolveWorkflowStateFromDocument(workflowConfig, item)
-  const badgePresentation = {
-    className: WORKFLOW_BADGE_COLORS[publishingStatus.color],
-    style: undefined,
-  }
-  const workflowStagePresentation = workflowState && publishingStatus.workflowStateLabel
-    ? getWorkflowBadgePresentation(workflowState.color)
-    : null
-
-  const transitions = getAvailableWorkflowTransitions(workflowConfig, workflowMeta)
-  const badge = (
-    <div className="dy-inline-flex dy-items-center dy-gap-1.5">
-      <Badge
-        variant="outline"
-        className={cn(
-          "dy-px-2 dy-py-0 dy-rounded-full dy-text-[10px] dy-font-bold dy-uppercase dy-tracking-wider dy-shrink-0",
-          transitions.length > 0 && "hover:dy-opacity-85",
-          badgePresentation.className,
-        )}
-        style={badgePresentation.style}
-      >
-        {publishingStatus.label}
-      </Badge>
-      {publishingStatus.workflowStateLabel && workflowStagePresentation && (
-        <Badge
-          variant="outline"
-          className={cn(
-            "dy-px-2 dy-py-0 dy-rounded-full dy-text-[10px] dy-font-semibold dy-tracking-wide dy-shrink-0",
-            transitions.length > 0 && "hover:dy-opacity-85",
-            workflowStagePresentation.className,
-          )}
-          style={workflowStagePresentation.style}
-        >
-          {publishingStatus.workflowStateLabel}
-        </Badge>
-      )}
-    </div>
-  )
-
-  if (!workflowConfig || !workflowMeta || transitions.length === 0 || typeof item.id !== "string") {
-    return badge
-  }
-
-  return (
-    <WorkflowTransitionMenu
-      collection={slug}
-      documentIds={[item.id]}
-      documentLabels={{ [item.id]: documentLabel }}
-      workflowConfig={workflowConfig}
-      transitions={transitions}
-      expectedRevisions={{ [item.id]: workflowMeta.revision }}
-      invalidateQueryKeys={[
-        ["collection", slug],
-        ["entry", slug, item.id],
-        ["workflow-history", slug, item.id],
-      ]}
-      trigger={
-        <button
-          type="button"
-          className="dy-inline-flex"
-          title="Change workflow state"
-          aria-label="Change workflow state"
-        >
-          {badge}
-        </button>
-      }
-    />
-  )
 }
 
 export function CollectionListPage({ slug }: CollectionListPageProps) {

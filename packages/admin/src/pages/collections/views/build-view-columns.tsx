@@ -12,6 +12,14 @@ import {
   DropdownMenuTrigger,
 } from "../../../components/ui/dropdown-menu"
 
+import type { WorkflowConfig, WorkflowMetadata, WorkflowTransition } from "@dyrected/core"
+import {
+  WorkflowCommentDialog,
+  WorkflowTransitionActionItems,
+  useWorkflowTransitionExecutor,
+} from "../../../components/workflow/workflow-transition-controls"
+import { workflowQueryKeys } from "../../../lib/workflow-query-keys"
+import { getAvailableWorkflowTransitions } from "../../../lib/workflow-ui"
 import { RenderCell } from "../../../components/ui/render-cell"
 import type { SerializedAction, ViewColumnMeta } from "./types"
 import { isActionAvailable } from "./system-actions"
@@ -37,6 +45,8 @@ export interface PrimaryColumnLink {
   /** Row actions shown as links under the title. */
   actions?: SerializedAction[]
   onRunAction?: RunRowAction
+  /** The collection's workflow, so a row's menu can offer the transitions the person may run. */
+  workflow?: WorkflowConfig
 }
 
 /**
@@ -139,7 +149,13 @@ export function buildViewColumns({
         return (
           <div className="dy-flex dy-flex-col dy-gap-0.5">
             {content}
-            <RowActionLinks doc={row.original} actions={primaryLink.actions} onRun={primaryLink.onRunAction} />
+            <RowActionLinks
+              doc={row.original}
+              actions={primaryLink.actions}
+              onRun={primaryLink.onRunAction}
+              slug={primaryLink.slug}
+              workflow={primaryLink.workflow}
+            />
           </div>
         )
       },
@@ -214,10 +230,14 @@ function RowActionLinks({
   doc,
   actions,
   onRun,
+  slug,
+  workflow,
 }: {
   doc: Record<string, any>
   actions: SerializedAction[]
   onRun: RunRowAction
+  slug: string
+  workflow?: WorkflowConfig
 }) {
   const isRunning = useContext(RowActionRunningContext)
   const { user } = useDyrected()
@@ -241,11 +261,12 @@ function RowActionLinks({
     </DropdownMenuItem>
   )
 
-  if (!available.length) return null
+  const workflowMeta = (doc._workflow as WorkflowMetadata | undefined) ?? null
+  const transitions = getAvailableWorkflowTransitions(workflow, workflowMeta)
 
-  const menu = rest.length + destructive.length > 0 && (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+  if (!available.length && !transitions.length) return null
+
+  const trigger = (
         <Button
           variant="ghost"
           size="icon"
@@ -258,7 +279,22 @@ function RowActionLinks({
             <MoreHorizontal className="dy-h-3.5 dy-w-3.5" />
           )}
         </Button>
-      </DropdownMenuTrigger>
+  )
+
+  const menu = workflow && workflowMeta && transitions.length > 0 ? (
+    <WorkflowRowMenu
+      slug={slug}
+      docId={docId}
+      workflow={workflow}
+      revision={workflowMeta.revision}
+      transitions={transitions}
+      trigger={trigger}
+      before={rest.map(menuItem)}
+      after={destructive.map(menuItem)}
+    />
+  ) : rest.length + destructive.length > 0 ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       {/* The menu is portalled, but its clicks still bubble to the row in React. */}
       <DropdownMenuContent align="start" className="dy-min-w-36" onClick={(event) => event.stopPropagation()}>
         {rest.map(menuItem)}
@@ -266,7 +302,7 @@ function RowActionLinks({
         {destructive.map(menuItem)}
       </DropdownMenuContent>
     </DropdownMenu>
-  )
+  ) : null
 
   return (
     // With a mouse the links appear on row hover. They keep their space so nothing moves,
@@ -303,6 +339,63 @@ function RowActionLinks({
       })}
       {visible.length === 0 && menu}
     </div>
+  )
+}
+
+/** A row's menu when its entry can move through the workflow: the row's actions around the transitions. */
+function WorkflowRowMenu({
+  slug,
+  docId,
+  workflow,
+  revision,
+  transitions,
+  trigger,
+  before,
+  after,
+}: {
+  slug: string
+  docId: string
+  workflow: WorkflowConfig
+  revision: number | undefined
+  transitions: WorkflowTransition[]
+  trigger: React.ReactNode
+  before: React.ReactNode[]
+  after: React.ReactNode[]
+}) {
+  const { requestTransition, commentTransition, setCommentTransition, confirmComment, mutation, isPreparing } =
+    useWorkflowTransitionExecutor({
+      collection: slug,
+      documentIds: [docId],
+      expectedRevisions: { [docId]: revision },
+      invalidateQueryKeys: workflowQueryKeys(slug, docId),
+    })
+
+  return (
+    // The menu and its dialog are portalled, but their clicks still bubble to the row in React.
+    <span className="dy-contents" onClick={(event) => event.stopPropagation()}>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="dy-min-w-48">
+          {before}
+          {before.length > 0 && <DropdownMenuSeparator />}
+          <WorkflowTransitionActionItems
+            transitions={transitions}
+            workflowConfig={workflow}
+            onSelect={(transition) => void requestTransition(transition)}
+            disabled={mutation.isPending || isPreparing}
+          />
+          {after.length > 0 && <DropdownMenuSeparator />}
+          {after}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <WorkflowCommentDialog
+        transition={commentTransition?.transition ?? null}
+        required={commentTransition?.required}
+        pending={mutation.isPending}
+        onOpenChange={(open) => !open && setCommentTransition(null)}
+        onConfirm={confirmComment}
+      />
+    </span>
   )
 }
 

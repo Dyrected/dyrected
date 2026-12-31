@@ -17,6 +17,7 @@ import { DataTableViewOptions } from "./data-table-view-options"
 import { GroupedTableView } from "./grouped-table-view"
 import { getGroupableFields, useTableGroups } from "./use-table-groups"
 import { RowActionRunningContext, buildViewColumns } from "../build-view-columns"
+import { WorkflowStatusCell } from "../../../../components/workflow/workflow-status-cell"
 import { BulkActionBar } from "../bulk-action-bar"
 import { useColumnPreferences } from "../use-column-preferences"
 import { SkeletonTable } from "../view-skeletons"
@@ -215,7 +216,21 @@ export function TableLayout({
         resolvePreview,
         actions: rowActions,
         onRunAction,
+        workflow: schema?.workflow,
       },
+      trailingColumns:
+        schema?.workflow || schema?.drafts
+          ? [
+              {
+                id: "publishingStatus",
+                header: "Status",
+                size: 170,
+                enableSorting: false,
+                enableHiding: false,
+                cell: ({ row }: any) => <WorkflowStatusCell schema={schema} slug={slug} item={row.original} />,
+              },
+            ]
+          : [],
       leadingColumns: [
         {
           id: "select",

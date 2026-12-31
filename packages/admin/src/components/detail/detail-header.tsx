@@ -4,7 +4,7 @@ import {
   ChevronRight,
   Pencil,
   ExternalLink,
-  MoreHorizontal, MessageCircle,
+  MoreHorizontal, MessageCircle, ChevronDown,
 } from "lucide-react"
 import { Button } from "../ui/button"
 import { Badge } from "../ui/badge"
@@ -15,7 +15,9 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu"
 import { resolveDocumentTitle } from "../../lib/document-title"
-import { resolvePublishingStatus, resolveWorkflowState } from "../../lib/workflow-ui"
+import { getAvailableWorkflowTransitions, resolvePublishingStatus, resolveWorkflowState } from "../../lib/workflow-ui"
+import { workflowQueryKeys } from "../../lib/workflow-query-keys"
+import { WorkflowTransitionMenu } from "../workflow/workflow-transition-controls"
 import { getWorkflowBadgePresentation } from "../../lib/workflow-badge"
 import { resolvePreviewUrl } from "../../lib/preview-url"
 import { resolveAdminIcon } from "../../lib/admin-icons"
@@ -89,6 +91,26 @@ export function DetailHeader({
       isActionAvailable(action, doc, user),
   )
 
+  const transitions = getAvailableWorkflowTransitions(collection?.workflow, doc?._workflow)
+  const statusMenu = (className: string) =>
+    transitions.length > 0 && (
+      <WorkflowTransitionMenu
+        collection={collection.slug}
+        documentIds={[String(doc.id)]}
+        documentLabels={{ [String(doc.id)]: docTitle }}
+        workflowConfig={collection.workflow}
+        transitions={transitions}
+        expectedRevisions={{ [String(doc.id)]: doc._workflow?.revision }}
+        invalidateQueryKeys={workflowQueryKeys(collection.slug, String(doc.id))}
+        trigger={
+          <Button type="button" variant="outline" size="sm" className={`dy-h-8 dy-gap-1.5 ${className}`}>
+            <span>Change status</span>
+            <ChevronDown className="dy-h-3.5 dy-w-3.5" />
+          </Button>
+        }
+      />
+    )
+
   return (
     <div className="dy-space-y-3 dy-pb-5 dy-border-b dy-border-border/60">
       {/* Top breadcrumb navigation and actions */}
@@ -155,6 +177,8 @@ export function DetailHeader({
           )}
 
           <AskDeveloperButton onAsk={askDeveloper} className="dy-h-8 dy-gap-1.5 dy-hidden sm:dy-inline-flex" />
+
+          {statusMenu("dy-hidden sm:dy-inline-flex")}
 
           <Button
             variant="default"
@@ -251,8 +275,9 @@ export function DetailHeader({
         )}
       </div>
       {/* Mobile header actions row (kept visible instead of hiding behind ...) */}
-      {availableHeaderActions.length > 0 && (
+      {(availableHeaderActions.length > 0 || transitions.length > 0) && (
         <div className="dy-flex sm:dy-hidden dy-items-center dy-gap-2 dy-flex-wrap">
+          {statusMenu("")}
           {availableHeaderActions.map((action: any) => {
             const running = isActionRunning?.(action.name) ?? false
             const Icon = action.icon ? resolveAdminIcon(action.icon, null as any) : null
