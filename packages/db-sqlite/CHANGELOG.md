@@ -1,5 +1,11 @@
 # @dyrected/db-sqlite
 
+## 2.45.0
+
+### Patch Changes
+
+- @dyrected/core@2.45.0
+
 ## 2.44.0
 
 ### Patch Changes

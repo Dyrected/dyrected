@@ -1,5 +1,18 @@
 # @dyrected/admin
 
+## 2.45.0
+
+### Minor Changes
+
+- 86cb378: With sign-in available, the **AI tools** page shows steps for Claude, ChatGPT, Claude Code, Codex, Antigravity, app builders and Cursor, with a copy prompt for coding tools. Connected tools are listed below, and token setup moves under **Advanced**. Token snippets gain Codex and use the current Antigravity command.
+
+### Patch Changes
+
+- Updated dependencies [7b3c435]
+  - @dyrected/knowledge@0.10.3
+  - @dyrected/core@2.45.0
+  - @dyrected/sdk@2.45.0
+
 ## 2.44.0
 
 ### Minor Changes

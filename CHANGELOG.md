@@ -69,6 +69,18 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.45.0
+
+- With sign-in available, the **AI tools** page shows steps for Claude, ChatGPT, Claude Code, Codex, Antigravity, app builders and Cursor, with a copy prompt for coding tools. Connected tools are listed below, and token setup moves under **Advanced**. Token snippets gain Codex and use the current Antigravity command. (`@dyrected/admin`)
+
+- @dyrected/core@2.45.0
+
+- @dyrected/react@2.45.0 (`@dyrected/next`)
+
+- @dyrected/sdk@2.45.0 (`@dyrected/next`)
+
+---
+
 ## v2.44.0
 
 - On Dyrected Cloud, the **AI tools** page now leads with the sign-in address and names the project to tick, so no token is needed to connect. Tokens stay below for developer tools that can't sign in. A host turns this on with `mcp.signIn`; self-hosted apps look as before. (`@dyrected/admin`, `@dyrected/core`)
@@ -3515,6 +3527,13 @@ All notable changes to the Dyrected platform are documented in this file.
   The source is now split into `shared`, `server` and `admin` folders, with one file per channel and one folder per admin tab, and its tests check the folder rules with `testPluginLayout`. Nothing changes for apps.
 
   The Notifications page now loads in Nuxt: its admin code no longer imports the Node-only main entry of `@dyrected/core`. The "something changes" recipe opens on a collection that has a field to watch, and an email preview shows while the address is still empty. (`@dyrected/plugin-notifications`)
+
+---
+
+## v0.10.3
+
+- Say that multi-tenant Cloud projects connect AI tools with a token, not sign-in.
+  - @dyrected/core@2.45.0 (`@dyrected/knowledge`)
 
 ---
 
