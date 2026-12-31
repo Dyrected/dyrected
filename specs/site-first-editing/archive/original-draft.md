@@ -453,9 +453,9 @@ export interface AdminThumbnailsConfig {
 
 ---
 
-## 10. Open Questions
+## 10. Decisions & Open Questions
 
-1. **Default behavior for new projects:** Should `dyrected init` leave editors on `<Dashboard />` by default, or generate `landingByRole: { editor: { type: "document", collection: "pages", slug: "home", view: "preview" } }` when a `pages` collection exists?
-2. **Cookie naming for multi-site local dev:** Should `dy_edit_hint` be scoped with a short site/project suffix (e.g. `dy_edit_hint_<projectId>`) so two local apps on different ports/subdomains don't collide?
-3. **Thumbnail retention:** Store only the **latest** thumbnail per page (recommended to keep storage small), or keep one thumbnail per audit version?
-4. **Magic link / passwordless option:** Out of scope here, but worth tracking separately as a follow-up to remove password-reset friction for occasional editors.
+### Decided
+1. **Default behavior for new projects:** Leave `dyrected init` on `<Dashboard />` by default so nobody lands on a broken preview iframe before preview/CORS is wired up. Have the **AI setup skill / setup checklist** add `landingByRole: { editor: { type: "document", collection: "pages", slug: "home", view: "preview" } }` once Live Preview is verified working.
+2. **Cookie naming for multi-site local dev:** Scope the edit-hint cookie with a short project/site suffix (e.g. `dy_edit_hint_<projectId>`) so multiple local apps on different ports/subdomains don't collide.
+3. **Thumbnail retention:** Store only the **latest** thumbnail per page and replace/delete the old file on overwrite to keep storage small.

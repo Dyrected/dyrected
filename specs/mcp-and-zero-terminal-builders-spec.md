@@ -740,4 +740,3 @@ Cloud middleware, dashboard and metering; search cost accounting on Cloud; `mcp.
 
 ### Not verified
 Connecting real Lovable, Bolt, v0, Replit, Antigravity and Cursor clients. The protocol is tested with the official MCP SDK client. The `agy mcp add` command in the Antigravity snippet comes from this spec and has not been run.
-
