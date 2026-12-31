@@ -10,6 +10,8 @@ import { Checkbox } from "../../components/ui/checkbox"
 import { RadioOptions } from "../../components/ui/radio-options"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select"
 import type { McpStatus } from "../../hooks/use-ai-proposals"
+import { ConnectTabs } from "./connect-tabs"
+import { connectSnippets } from "./snippets"
 
 const EXPIRY_OPTIONS = [
   { value: "7d", label: "7 days" },
@@ -30,13 +32,15 @@ export interface NewToken {
 
 interface CreateTokenDialogProps {
   status: McpStatus
+  /** The MCP server's address, for the snippet shown with the new token. */
+  url: string
   onOpenChange: (open: boolean) => void
   /** Creates the token and returns its secret. */
   onCreate: (token: NewToken) => Promise<string>
 }
 
 /** Mounted only while open, so every opening starts from an empty form. */
-export function CreateTokenDialog({ status, onOpenChange, onCreate }: CreateTokenDialogProps) {
+export function CreateTokenDialog({ status, url, onOpenChange, onCreate }: CreateTokenDialogProps) {
   const allowedModes = status.modes.filter((mode) => mode.allowed)
   const [name, setName] = useState("")
   const [mode, setMode] = useState(allowedModes.find((m) => m.mode === "propose")?.mode ?? allowedModes[0]?.mode ?? "read")
@@ -106,6 +110,10 @@ export function CreateTokenDialog({ status, onOpenChange, onCreate }: CreateToke
                 </Button>
               </div>
             </div>
+            <div className="dy-min-w-0 dy-space-y-2">
+              <p className="dy-m-0 dy-text-sm dy-font-medium">Connect your tool, with the token already filled in</p>
+              <ConnectTabs snippets={connectSnippets(url, status.projectId, secret)} />
+            </div>
             <DialogFooter>
               <Button onClick={() => onOpenChange(false)}>Done</Button>
             </DialogFooter>
@@ -131,7 +139,7 @@ export function CreateTokenDialog({ status, onOpenChange, onCreate }: CreateToke
                 options={status.modes.map((option) => ({
                   value: option.mode,
                   label: option.label,
-                  description: `Can change live site? ${option.changesLiveSite}${option.allowed ? "" : " Your role can't grant this."}`,
+                  description: `${option.changesLiveSite}${option.allowed ? "" : " Your role can't grant this."}`,
                   disabled: !option.allowed,
                 }))}
               />

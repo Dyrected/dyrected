@@ -25,13 +25,13 @@ export const PRESET_SCOPES: Record<MCPTokenMode, readonly MCPScope[]> = {
 };
 
 export const PRESET_LABELS: Record<MCPTokenMode, { label: string; changesLiveSite: string }> = {
-  read: { label: "Read only", changesLiveSite: "No" },
-  propose: { label: "Propose changes", changesLiveSite: "No. A person approves each change." },
+  read: { label: "Read only", changesLiveSite: "Never changes your site. It can only look." },
+  propose: { label: "Propose changes", changesLiveSite: "Suggests changes. Nothing changes until a person approves." },
   draft: {
     label: "Edit drafts",
-    changesLiveSite: "Content: no. Uploads: yes, a new file is public at once. Globals have no drafts.",
+    changesLiveSite: "Saves drafts for you to publish. Uploaded files are public at once.",
   },
-  publish: { label: "Edit & publish", changesLiveSite: "Yes" },
+  publish: { label: "Edit & publish", changesLiveSite: "Can change your live site straight away." },
 };
 
 export const lowestMode = (a: MCPTokenMode, b: MCPTokenMode) => (MCP_MODES.indexOf(a) <= MCP_MODES.indexOf(b) ? a : b);

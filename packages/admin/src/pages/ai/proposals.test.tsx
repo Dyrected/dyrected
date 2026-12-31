@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { proposalChanges, proposedBy, recordName, type Proposal } from "./proposal-details"
+import { proposalPreview } from "./proposal-preview"
+import { entryContent, proposalChanges, proposedBy, recordName, type Proposal } from "./proposal-details"
 import { connectSnippets } from "./snippets"
 import { pageLabel } from "../../components/document-meta"
 
@@ -57,7 +58,7 @@ describe("proposal labels", () => {
   })
 
   it("says who asked", () => {
-    expect(proposedBy({ ...base, source: "mcp", tokenName: "Lovable", clientName: "lovable" })).toBe("Lovable · lovable")
+    expect(proposedBy({ ...base, source: "mcp", tokenName: "Lovable", clientName: "node" })).toBe("Lovable")
     expect(proposedBy(base)).toBe("AI assistant in the admin")
   })
 
@@ -82,17 +83,38 @@ describe("connectSnippets", () => {
   })
 })
 
-describe("reviewing a deletion or a restore", () => {
+describe("showing a proposal on the website", () => {
+  const base = { id: "p", status: "pending", summary: "s", createdAt: "", expiresAt: "", targetCollection: "pages", documentId: "1" } as const
+  const schemas = { collections: [{ slug: "pages", admin: { previewUrl: "'/' + slug" } }], globals: [] }
+
+  it("compares the live page with the page after the change", () => {
+    const preview = proposalPreview(
+      { ...base, type: "updateDocument", beforeSnapshot: { slug: "about", title: "About" }, proposedData: { title: "Studio" } },
+      schemas,
+      "https://example.com",
+    )
+    expect(preview?.liveUrl).toBe("https://example.com/about")
+    expect(preview?.draft.data).toEqual({ slug: "about", title: "Studio" })
+  })
+
+  it("stays with text when there is no page to show", () => {
+    const update = { ...base, type: "updateDocument" as const, beforeSnapshot: { slug: "about" }, proposedData: {} }
+    expect(proposalPreview(update, { collections: [{ slug: "pages" }] }, "https://example.com")).toBeUndefined()
+    expect(proposalPreview({ ...update, type: "deleteDocument" }, schemas, "https://example.com")).toBeUndefined()
+  })
+})
+
+describe("reviewing a whole entry", () => {
   const fields = [{ name: "question", type: "text", label: "Question" }] as any
   const base = { id: "p", status: "pending", summary: "s", createdAt: "", expiresAt: "", beforeSnapshot: { question: "Do you ship?" } } as const
 
   it("shows what would be trashed", () => {
-    const { cards } = proposalChanges({ ...base, type: "deleteDocument", proposedData: {} }, fields)
-    expect(JSON.stringify(cards)).toContain("Do you ship?")
+    expect(entryContent({ ...base, type: "deleteDocument", proposedData: { permanent: false } }, fields)[0])
+      .toMatchObject({ label: "Question", value: "Do you ship?" })
   })
 
-  it("shows what would come back", () => {
-    const { cards } = proposalChanges({ ...base, type: "restoreDocument", proposedData: { overrides: {} } }, fields)
-    expect(JSON.stringify(cards)).toContain("Do you ship?")
+  it("shows what would come back, with the overrides applied", () => {
+    const content = entryContent({ ...base, type: "restoreDocument", proposedData: { overrides: { question: "Do you deliver?" } } }, fields)
+    expect(content.map((item) => item.value)).toEqual(["Do you deliver?"])
   })
 })

@@ -24,7 +24,7 @@ import {
   SlidersHorizontal,
   Trash2,
   FileText,
-  Sparkles,
+  ClipboardCheck,
   Plug,
   icons,
 } from "lucide-react"
@@ -1326,7 +1326,7 @@ function SidebarInner({
           <div className="dy-space-y-0.5">
             <NavItem
               to="/ai-proposals"
-              icon={Sparkles}
+              icon={ClipboardCheck}
               label="AI Proposals"
               active={location.pathname === "/ai-proposals"}
               collapsed={collapsed}

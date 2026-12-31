@@ -45,7 +45,7 @@ export default defineConfig({
 1. Sign in to the admin as an administrator.
 2. Open the account menu and choose **AI & MCP**.
 3. Choose **Create token**, name it after the tool, and pick **Propose changes**.
-4. Copy the token. You cannot see it again after you close the window.
+4. Copy your tool's connection snippet, which already has the token in it, or copy the token on its own. You cannot see the token again after you close the window.
 
 The same page gives you a ready-made connection snippet for your tool. For Claude Code it looks like this:
 
@@ -63,10 +63,14 @@ Then ask the tool to list your collections. If it answers with their names, you 
 
 ## Review what the tool proposes
 
-Proposed changes wait under **AI Proposals** in the sidebar. Open one to see the current and proposed values side by side, then choose:
+Proposed changes wait under **AI Proposals** in the sidebar. Open one to review it.
+
+If the content has a [preview address](/docs/editor-experience/preview), you see your real page **Now** and **After**, with the changed parts outlined if your site uses `useLivePreview`. Switch to **Text only** to compare the words. Content without a preview address is shown as text.
+
+Then choose:
 
 - **Save as draft** (collections with drafts): the change is saved, and your live site stays as it is.
-- **Approve and publish**, or **Approve and publish live**: visitors see the change.
+- **Publish**: visitors see the change. For a deletion the button says **Move to trash**, and for a restore it says **Restore**.
 - **Reject**: you can give a reason, which the tool can read and act on.
 
 A proposal waits for seven days. If the content changes in the meantime, approving it is refused, so a stale proposal cannot overwrite newer work.
@@ -76,7 +80,7 @@ A proposal waits for seven days. If the content changes in the meantime, approvi
 | Mode | The tool can | Changes your live site? |
 | --- | --- | --- |
 | Read only | Read content and the content model | No |
-| Propose changes | Also queue changes for review | No. A person approves each one |
+| Propose changes | Also queue changes for review | No, until a person approves |
 | Edit drafts | Also save drafts and upload files | Content, no. An uploaded file is public at once |
 | Edit & publish | Also publish, change globals and move entries to the trash | Yes |
 

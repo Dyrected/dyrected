@@ -1,6 +1,6 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { AlertTriangle, Plug, Sparkles } from "lucide-react"
+import { AlertTriangle, Plug, ClipboardCheck } from "lucide-react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import type { Field as FieldSchema } from "@dyrected/sdk"
@@ -10,12 +10,13 @@ import { useAdminFeatures } from "../../hooks/use-admin-features"
 import { AI_PROPOSALS_KEY } from "../../hooks/use-ai-proposals"
 import { PageHeader } from "../../components/ui/page-header"
 import { Button } from "../../components/ui/button"
-import { Badge } from "../../components/ui/badge"
 import { Skeleton } from "../../components/ui/skeleton"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select"
 import { AdminNotFound } from "../../components/layout/admin-not-found"
 import { ListState } from "../trash/trash-view-table"
 import { ProposalReviewSheet, type ReviewDecision } from "./proposal-review-sheet"
+import { proposalPreview } from "./proposal-preview"
+import { getSiteUrl } from "../../lib/utils"
 import { formatDateTime } from "./format-date"
 import { OPERATION_LABELS, STATUS_LABELS, proposedBy, recordName, type Proposal } from "./proposal-details"
 
@@ -48,6 +49,12 @@ export function AiProposalsPage() {
     queryFn: () => (client as any).request(`/api/ai/actions?status=${status}&page=${page}&limit=25`),
     enabled: aiScreens && !!client,
   })
+
+  // Kept stable between renders, so the preview frame is not fed a new draft each time.
+  const preview = useMemo(
+    () => reviewing ? proposalPreview(reviewing, schemas ?? undefined, getSiteUrl(schemas?.admin?.siteUrl)) : undefined,
+    [reviewing, schemas],
+  )
 
   if (schemas && !aiScreens) return <AdminNotFound />
 
@@ -110,7 +117,7 @@ export function AiProposalsPage() {
     <div className="dy-space-y-6">
       <PageHeader
         title="AI Proposals"
-        icon={Sparkles}
+        icon={ClipboardCheck}
         description="Changes an AI tool has asked to make. Nothing happens until someone approves it."
       >
         <Button asChild variant="outline" size="sm" className="dy-h-8 dy-gap-1.5 dy-text-xs">
@@ -160,14 +167,14 @@ export function AiProposalsPage() {
       ) : proposals.length === 0 ? (
         status === "pending" ? (
           <ListState
-            icon={Sparkles}
+            icon={ClipboardCheck}
             title="Nothing to review"
             message="When an AI tool proposes a change, it appears here."
           />
         ) : (
           <ListState
             role="status"
-            icon={Sparkles}
+            icon={ClipboardCheck}
             title="No proposals here"
             message="Resolved proposals are removed after 30 days."
             action={{ label: "Show waiting proposals", onClick: () => setStatus("pending") }}
@@ -184,19 +191,11 @@ export function AiProposalsPage() {
               >
                 <div className="dy-min-w-0 dy-space-y-2">
                   <p className="dy-m-0 dy-break-words dy-text-sm dy-font-medium dy-text-foreground">{proposal.summary}</p>
-                  <div className="dy-flex dy-flex-wrap dy-gap-1.5">
-                    <Badge variant="outline" className="dy-text-[11px] dy-font-normal">
-                      {OPERATION_LABELS[proposal.type]} · {targetOf(proposal).label}
-                    </Badge>
-                    {name && (
-                      <Badge variant="outline" className="dy-max-w-full dy-text-[11px] dy-font-normal">
-                        <span className="dy-truncate">{name}</span>
-                      </Badge>
-                    )}
-                    {status !== "pending" && (
-                      <Badge variant="secondary" className="dy-text-[11px] dy-font-normal">{STATUS_LABELS[proposal.status]}</Badge>
-                    )}
-                  </div>
+                  <p className="dy-m-0 dy-break-words dy-text-sm dy-text-muted-foreground">
+                    {OPERATION_LABELS[proposal.type]} · {targetOf(proposal).label}
+                    {name ? ` · ${name}` : ""}
+                    {status !== "pending" ? ` · ${STATUS_LABELS[proposal.status]}` : ""}
+                  </p>
                   <p className="dy-m-0 dy-break-words dy-text-xs dy-text-muted-foreground">
                     {proposedBy(proposal)} ·{" "}
                     {proposal.status === "pending" ? `Expires ${formatDateTime(proposal.expiresAt)}` : formatDateTime(proposal.executedAt ?? proposal.createdAt)}
@@ -233,6 +232,7 @@ export function AiProposalsPage() {
           proposal={reviewing}
           targetLabel={targetOf(reviewing).label}
           fields={targetOf(reviewing).fields}
+          preview={preview}
           onOpenChange={(open) => !open && setReviewing(null)}
           onDecide={(proposal, decision) => void decide(proposal, decision)}
           isDeciding={isDeciding}
