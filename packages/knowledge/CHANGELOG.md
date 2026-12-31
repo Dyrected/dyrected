@@ -1,5 +1,12 @@
 # @dyrected/knowledge
 
+## 0.10.3
+
+### Patch Changes
+
+- 7b3c435: Say that multi-tenant Cloud projects connect AI tools with a token, not sign-in.
+  - @dyrected/core@2.45.0
+
 ## 0.10.2
 
 ### Patch Changes
