@@ -69,6 +69,18 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.43.1
+
+- The admin's Setup page gives AI app builders the prompt written for them, with no terminal commands, and a step for letting GitHub deploy. (`@dyrected/admin`)
+
+- @dyrected/core@2.43.1
+
+- @dyrected/react@2.43.1 (`@dyrected/next`)
+
+- @dyrected/sdk@2.43.1 (`@dyrected/next`)
+
+---
+
 ## v2.43.0
 
 - Editors can now move between the admin and their website, and ask for help.
@@ -3483,6 +3495,13 @@ All notable changes to the Dyrected platform are documented in this file.
   The source is now split into `shared`, `server` and `admin` folders, with one file per channel and one folder per admin tab, and its tests check the folder rules with `testPluginLayout`. Nothing changes for apps.
 
   The Notifications page now loads in Nuxt: its admin code no longer imports the Node-only main entry of `@dyrected/core`. The "something changes" recipe opens on a collection that has a field to watch, and an email preview shows while the address is still empty. (`@dyrected/plugin-notifications`)
+
+---
+
+## v0.10.1
+
+- The MCP docs and skill reference now cover turning AI tools on in Dyrected Cloud.
+  - @dyrected/core@2.43.1 (`@dyrected/knowledge`)
 
 ---
 

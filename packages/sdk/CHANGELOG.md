@@ -1,5 +1,7 @@
 # @dyrected/sdk
 
+## 2.43.1
+
 ## 2.43.0
 
 ### Minor Changes

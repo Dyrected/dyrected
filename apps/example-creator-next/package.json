@@ -1,6 +1,6 @@
 {
   "name": "example-creator-next",
-  "version": "0.1.91",
+  "version": "0.1.92",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3007",

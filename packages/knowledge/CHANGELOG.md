@@ -1,5 +1,12 @@
 # @dyrected/knowledge
 
+## 0.10.1
+
+### Patch Changes
+
+- fa0edfe: The MCP docs and skill reference now cover turning AI tools on in Dyrected Cloud.
+  - @dyrected/core@2.43.1
+
 ## 0.10.0
 
 ### Minor Changes
