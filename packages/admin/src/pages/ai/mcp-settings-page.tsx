@@ -91,7 +91,7 @@ export function McpSettingsPage() {
       setRevoking(null)
       await queryClient.invalidateQueries({ queryKey: [TOKENS_KEY] })
     } catch (err: any) {
-      toast.error("Couldn't revoke the token", { description: err.message })
+      toast.error(signIn ? "Couldn't revoke access" : "Couldn't revoke the token", { description: err.message })
     } finally {
       setIsRevoking(false)
     }
