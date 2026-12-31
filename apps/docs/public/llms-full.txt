@@ -12864,6 +12864,50 @@ Every conversation is automatically stored in your database under the `_dyrected
 
 ---
 
+## Ask My Developer
+
+Canonical URL: https://docs.dyrected.com/docs/editor-experience/ask-my-developer
+
+An editor who gets stuck usually sends you "the thing on the second page is wrong". **Ask my developer** writes the message for them, with the content's name and links.
+
+## Turn it on
+
+Choose one channel in your config.
+
+```ts title="dyrected.config.ts"
+export default defineConfig({
+  admin: {
+    askDeveloper: { whatsapp: "+2348012345678" }, // include the country code
+    // or: askDeveloper: { email: "dev@example.com" },
+  },
+});
+```
+
+The button now appears on every document and global. Leave `askDeveloper` out and there is no button.
+
+<Callout type="warn">
+  Anyone signed in to the admin can read this number or address. Use a work number if you do not want to share a personal one. Signed-out visitors never receive it.
+</Callout>
+
+## What the editor sends
+
+WhatsApp or their email app opens with this text:
+
+```text
+Hi, I need help with Pages → Home.
+Page: https://www.example.com/
+Editor: https://www.example.com/admin#/collections/pages/123/edit
+From: Ada Okafor
+```
+
+They add their question and press send. Nothing is sent for them, no field values are included, and `Page` appears only when the content has a `previewUrl`. Unsaved edits stay in the admin.
+
+## Check your settings
+
+Run `npx dyrected doctor`. It warns about a WhatsApp number with no country code and an email address that is not valid.
+
+---
+
 ## Audit History
 
 Canonical URL: https://docs.dyrected.com/docs/editor-experience/audit-history
@@ -17888,6 +17932,124 @@ export function normalizeDetailItem(item: DetailItem): Exclude<DetailItem, strin
 
 ---
 
+## Edit This Page Button
+
+Canonical URL: https://docs.dyrected.com/docs/editor-experience/edit-bar
+
+Editors often forget where the admin is. With the edit button on, they browse their own website, click **Edit this page**, and land in the editor for that page with the preview beside it. Visitors see nothing.
+
+You need a page that already [previews](https://docs.dyrected.com/docs/editor-experience/preview) and an `admin.siteUrl`.
+
+## 1. Turn it on
+
+```ts title="dyrected.config.ts"
+export default defineConfig({
+  admin: {
+    siteUrl: "https://www.example.com",
+    editBar: { enabled: true },
+  },
+});
+```
+
+The admin now marks an editor's browser when they sign in, and adds a **View site** link to its sidebar.
+
+## 2. Add the button to your layout
+
+<Tabs items={['Next.js', 'Nuxt']}>
+<Tab value="Next.js">
+
+```tsx title="app/layout.tsx"
+
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        {children}
+        <DyrectedEditBar />
+      </body>
+    </html>
+  );
+}
+```
+
+</Tab>
+<Tab value="Nuxt">
+
+```vue title="app.vue"
+<template>
+  <NuxtPage />
+  <DyrectedEditBar />
+</template>
+```
+
+The component is registered for you.
+
+</Tab>
+</Tabs>
+
+In plain React, import `DyrectedEditBar` from `@dyrected/react/edit-bar`. In plain Vue, import it from `@dyrected/vue`.
+
+## 3. Say what each page shows
+
+The button needs to know which document to open. Add a target to each page:
+
+<Tabs items={['Next.js', 'Nuxt']}>
+<Tab value="Next.js">
+
+```tsx title="app/[slug]/page.tsx"
+
+
+// Inside your page component, after loading `page`:
+<DyrectedEditTarget collection="pages" id={page.id} />
+```
+
+</Tab>
+<Tab value="Nuxt">
+
+```vue title="pages/[slug].vue"
+<DyrectedEditTarget collection="pages" :id="page.id" />
+```
+
+</Tab>
+</Tabs>
+
+You can skip this on a page that already calls `useLivePreview` with a `collection` or `global` option and `initialData` that has an `id`.
+
+For a shared header or footer, add `<DyrectedEditTarget global="header" shared />`. A `shared` global appears in the button's menu and never becomes what **Edit this page** opens, even if your layout also reads it with `useLivePreview`. On a page with no target of its own, the button stays hidden unless you give it a `fallbackUrl`.
+
+Open your website after signing in to the admin. You should see the button in the bottom right corner.
+
+## When the admin is on another address
+
+A website cannot see whether someone is signed in to an admin on a different domain, such as a Dyrected Cloud admin. Two things make it work:
+
+1. Tell the button where the admin is. Set `NEXT_PUBLIC_DYRECTED_ADMIN_URL` (Next.js) or `NUXT_PUBLIC_DYRECTED_ADMIN_URL` (Nuxt), or pass the `adminUrl` prop.
+2. The editor opens the website once from **View site** in the admin. That link ends in `#dy-edit`, which the button reads, remembers and removes from the address.
+
+An editor who has only ever typed your website's address will not see the button until they have done step 2.
+
+## What the cookie does
+
+`dy_edit_hint` (or `dy_edit_hint_<projectId>`) only decides whether the button is drawn. It grants no access: someone who creates it by hand sees a link to a sign-in screen. For a visitor the button adds nothing to the page and sends no request.
+
+Some browsers, Safari among them, forget it after 7 days without a visit. Opening the site from **View site** brings the button back.
+
+## Options
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `adminUrl` | `/admin` | Where the admin is mounted |
+| `label` | `Edit this page` | The button text |
+| `position` | `bottom-right` | Or `bottom-left` |
+| `fallbackUrl` | none | Where the button goes on a page with no target |
+| `projectId` | your project ID setting | Must match the admin's |
+| `cookieMaxAgeSeconds` | 365 days | How long the browser is remembered |
+
+Editors can hide the button for the current tab, or choose **Turn off edit bar** in its menu. Opening the site from **View site** turns it back on.
+
+---
+
 ## Editor Accounts
 
 Canonical URL: https://docs.dyrected.com/docs/editor-experience/editor-accounts
@@ -18621,6 +18783,14 @@ During development, with no provider configured, Dyrected prints emails to the t
 4. Confirm the recipient can accept the invite and reach the admin.
 
 If email is not configured, the self-hosted admin dashboard now flags that in the **Needs attention** panel so the gap is visible before you hand the system over.
+
+## Make the admin easy to find
+
+Editors forget admin addresses. Before you hand over:
+
+- set `admin.siteUrl`, so the admin links to the website
+- add the [Edit This Page button](https://docs.dyrected.com/docs/editor-experience/edit-bar), so the website links back to the editor
+- set up [Ask my developer](https://docs.dyrected.com/docs/editor-experience/ask-my-developer), so questions arrive saying which page they are about
 
 ## Permission boundaries to think about early
 
@@ -19411,6 +19581,19 @@ Relative URLs are resolved against your configured site URL, so returning `/post
 <Note>
 Dyrected also validates declarative `previewUrl` expressions early. If a Jexl `previewUrl` uses unsupported context or invalid syntax, Dyrected points to the exact config path so you can fix it before sync or runtime.
 </Note>
+
+## Getting between the admin and your website
+
+Set `admin.siteUrl` and the admin's sidebar shows **View site**, which opens your website in a new tab.
+
+To go the other way, a link to a document's editor can say which side to show:
+
+| Link ends in | Opens |
+| --- | --- |
+| `/collections/pages/123/edit?view=preview` | With the preview showing. On a phone, on the Preview side |
+| `/collections/pages/123/edit?view=form` | With the form only |
+
+The same works for `/globals/<slug>/edit`. The [Edit This Page button](https://docs.dyrected.com/docs/editor-experience/edit-bar) builds these links for you.
 
 ## Choosing how the pane stays in sync
 
@@ -34525,6 +34708,50 @@ export interface AdminConfig {
    * then `/admin` (resolved against the request origin).
    */
   adminUrl?: string;
+  /**
+   * The "Edit this page" button that signed-in editors see on your website.
+   *
+   * Turning it on here lets the admin mark a browser as an editor's. You also add
+   * `<DyrectedEditBar />` to your website's layout; without it nothing appears.
+   *
+   * @example
+   * editBar: { enabled: true }
+   */
+  editBar?: {
+    /**
+     * Let the admin set the editor hint cookie on sign-in, and add `#dy-edit` to its links to your website.
+     * The cookie only decides whether the button is shown. It grants no access.
+     */
+    enabled: boolean;
+    /**
+     * How long a browser stays marked as an editor's, in seconds. Browsers cap this at about 400 days.
+     * @default 31536000 (365 days)
+     */
+    cookieMaxAgeSeconds?: number;
+  };
+  /**
+   * Adds an "Ask my developer" button to documents and globals. It opens WhatsApp or the
+   * editor's email app with a message naming what they were looking at. Nothing is sent for them.
+   *
+   * Set one channel. Anyone signed in to the admin can see the number or address.
+   * Leave unset to hide the button.
+   *
+   * @example
+   * askDeveloper: { whatsapp: "+2348012345678" }
+   * @example
+   * askDeveloper: { email: "dev@example.com" }
+   */
+  askDeveloper?:
+    | {
+        /** Phone number in international format, with the country code. */
+        whatsapp: string;
+        email?: never;
+      }
+    | {
+        /** Address the message is addressed to. */
+        email: string;
+        whatsapp?: never;
+      };
 }
 ```
 
@@ -34542,6 +34769,8 @@ export interface AdminConfig {
 | <code>strings</code> (optional) | Overrides for the user-facing wording of the admin. Every key is optional; missing keys use the built-in text. &#96;&#123;appName&#125;&#96; in a value is replaced with the resolved app name. |
 | <code>siteUrl</code> (optional) | The canonical/base URL of the frontend website for links and iframe live previews. |
 | <code>adminUrl</code> (optional) | Public URL of the Admin UI, used for links in invite and password-reset emails. Falls back to the &#96;DYRECTED_ADMIN_URL&#96; env var, then the page the admin is running on, then &#96;/admin&#96; (resolved against the request origin). |
+| <code>editBar</code> (optional) | The "Edit this page" button that signed-in editors see on your website.  Turning it on here lets the admin mark a browser as an editor's. You also add &#96;&lt;DyrectedEditBar /&gt;&#96; to your website's layout; without it nothing appears. |
+| <code>askDeveloper</code> (optional) | Adds an "Ask my developer" button to documents and globals. It opens WhatsApp or the editor's email app with a message naming what they were looking at. Nothing is sent for them.  Set one channel. Anyone signed in to the admin can see the number or address. Leave unset to hide the button. |
 
 
 ## AggregateArgs
@@ -44881,6 +45110,18 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.43.0
+
+- Editors can now move between the admin and their website, and ask for help.
+
+  - **View site** in the admin sidebar, shown when `admin.siteUrl` is set.
+  - **Edit this page** button for signed-in editors: `admin.editBar` with `<DyrectedEditBar>` and `<DyrectedEditTarget>` for Next.js, Nuxt, React and Vue.
+  - Editor links accept `?view=preview` or `?view=form`.
+  - **Ask my developer**: `admin.askDeveloper` opens WhatsApp or email with a message naming the content.
+  - `dyrected doctor` checks these settings.
+
+---
+
 ## v2.42.0
 
 - AI tools can now work with your content over MCP.
@@ -45632,17 +45873,6 @@ Release notes and version history across all Dyrected packages.
   **Changed: `sideEffects`**
 
   - `@dyrected/react` is marked `sideEffects: false`, and `@dyrected/next` marks only its stylesheet and config as side-effectful, so bundlers can drop whatever you import but don't use. `import "@dyrected/next/styles"` still works. (`@dyrected/next`, `@dyrected/react`)
-
----
-
-## v2.26.0
-
-- Explain metrics with `description`.
-
-  - `ViewMetric` and `ViewSubMetric` accept an optional `description`. Cards that have one show an info icon: a tooltip on hover (or keyboard focus) for mouse and trackpad users, and a bottom sheet on touch screens. The choice follows the input device, not the window width.
-  - Descriptions support `**bold**`, `*italic*`, `` `code` `` and `[links](https://…)`. Only `http`, `https` and `mailto` links are active, and everything is rendered as React elements, never HTML.
-  - Sub-metric descriptions are listed under the card's description in the same tooltip or sheet.
-  - `InfoHint` and `InlineMarkdown` are exported from `@dyrected/admin` and `@dyrected/admin/public` so custom React dashboard components can reuse the same behaviour. (`@dyrected/admin`, `@dyrected/core`)
 
 ---
 

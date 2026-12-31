@@ -135,6 +135,17 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
       filePath: resolver.resolve("./runtime/components/DyrectedImage.vue"),
     });
 
+    // The "Edit this page" button, and the tag a page uses to say what it shows.
+    addComponent({
+      name: "DyrectedEditBar",
+      filePath: resolver.resolve("./runtime/components/DyrectedEditBar.vue"),
+    });
+    addComponent({
+      name: "DyrectedEditTarget",
+      filePath: "@dyrected/vue",
+      export: "DyrectedEditTarget",
+    });
+
     addComponent({
       name: "DyrectedAdmin",
       filePath: resolver.resolve("./runtime/components/DyrectedAdmin.vue"),
@@ -467,6 +478,7 @@ export default defineNitroPlugin(async (nitroApp) => {
       apiKey: process.env.NUXT_PUBLIC_DYRECTED_API_KEY || process.env.DYRECTED_API_KEY || options.apiKey || "local-dev",
       projectId,
       siteId: projectId,
+      adminUrl: process.env.NUXT_PUBLIC_DYRECTED_ADMIN_URL || options.admin?.adminUrl || "/admin",
     };
 
     // 6. Ensure @dyrected/admin is resolved by Vite/Nuxt

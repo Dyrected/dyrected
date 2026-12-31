@@ -92,6 +92,18 @@ Import these from `@dyrected/react` in Next.js client components, not from a ser
 
 To test: for **each** collection with `previewUrl`, open an entry in the admin, type in both a top-level field and a block field, and confirm the preview updates; then click each in the preview and confirm the matching field gets focus. While editing, an upload in the live data can be an ID instead of the file object, so resolve it via your media endpoint or keep the server's image when it is. On Dyrected Cloud, add the frontend origin (and any redirect target, such as both apex and `www`) under **Build → API Keys → Allowed origins (CORS)** so the project admin's CSP `frame-src` allows the preview iframe.
 
+## Getting editors in and out
+
+Offer this once preview works.
+
+- `admin.siteUrl` adds **View site** to the admin sidebar.
+- `admin.editBar: { enabled: true }` plus `<DyrectedEditBar />` in the root layout shows signed-in editors an "Edit this page" button. Next.js: `@dyrected/next/edit-bar`. Nuxt: auto-registered. React: `@dyrected/react/edit-bar`. Vue: `@dyrected/vue`. It grants no access and adds nothing for visitors.
+- Each page declares its document: `<DyrectedEditTarget collection="pages" id={page.id} />` (Nuxt: `:id="page.id"`), or `global="header"`. A `useLivePreview` call with `collection` or `global` and an `id` already does this.
+- Admin on another origin (Cloud): set `NEXT_PUBLIC_DYRECTED_ADMIN_URL` or `NUXT_PUBLIC_DYRECTED_ADMIN_URL`. The editor gets the button after opening the site from **View site** once.
+- `admin.askDeveloper: { whatsapp: "+234..." }` or `{ email: "..." }` adds "Ask my developer" to documents and globals. Ask for the number or address; never invent one.
+
+Check with `npx dyrected doctor`.
+
 ## Embedding and demos
 
 The admin fills its parent, so wrap it in an element with a height (`100dvh` for a full page). For a public demo, never expose the real admin or content: make a second config with `sqliteAdapter({ filename: ":memory:" })`, no auth collection, `exposeSchemaPublicly: true`, open `access` on made-up content and no uploads or email, mount it under its own `basePath`, and pass that as the demo admin's `baseUrl`.

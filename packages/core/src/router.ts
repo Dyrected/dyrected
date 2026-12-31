@@ -575,7 +575,8 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
       blocks: requestConfig.blocks?.map(serializeBlockForApi),
       collections: filteredCollections,
       globals: filteredGlobals,
-      admin: requestConfig.admin || {},
+      // The developer's number or email is for signed-in editors, even when the schema is public.
+      admin: user ? requestConfig.admin || {} : { ...requestConfig.admin, askDeveloper: undefined },
       adminAuth: getPublicAdminAuthConfig(requestConfig.adminAuth, collections),
       hasStorage: !!requestConfig.storage,
       configDiagnostics: collectConfigDiagnostics(requestConfig),

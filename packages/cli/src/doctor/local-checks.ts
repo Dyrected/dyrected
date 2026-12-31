@@ -309,3 +309,66 @@ export function checkModel(config: DyrectedConfig): DoctorFinding[] {
   }
   return findings;
 }
+
+/** Settings behind "View site", the edit button and "Ask my developer" that would leave one of them missing. */
+export function checkSite(config: DyrectedConfig, env: NodeJS.ProcessEnv = process.env): DoctorFinding[] {
+  const findings: DoctorFinding[] = [];
+  const admin = config.admin ?? {};
+  const warn = (id: string, message: string, fix: string, level: "warning" | "advice" = "warning") =>
+    findings.push({ id, level, area: "site", message, fix });
+
+  if (!admin.siteUrl) {
+    const hasPreview = [...(config.collections ?? []), ...(config.globals ?? [])].some(
+      (entity) => (entity as { admin?: { previewUrl?: unknown } }).admin?.previewUrl,
+    );
+    if (admin.editBar?.enabled) {
+      warn(
+        "site.edit-bar-without-site-url",
+        "`admin.editBar` is on but `admin.siteUrl` is not set, so the admin has no \"View site\" link.",
+        "Set `admin.siteUrl` to your website's address.",
+      );
+    } else if (hasPreview) {
+      warn(
+        "site.preview-without-site-url",
+        "Content has a preview URL but `admin.siteUrl` is not set, so the admin has no \"View site\" link.",
+        "Set `admin.siteUrl` to your website's address.",
+        "advice",
+      );
+    }
+  }
+
+  // A Cloud admin is on its own origin, so the website has to be told where it is.
+  if (
+    admin.editBar?.enabled &&
+    isCloudProject(config, env) &&
+    !env.NEXT_PUBLIC_DYRECTED_ADMIN_URL &&
+    !env.NUXT_PUBLIC_DYRECTED_ADMIN_URL
+  ) {
+    warn(
+      "site.edit-bar-without-admin-url",
+      "`admin.editBar` is on, but nothing says where the hosted admin is, so the button would link to /admin on your website.",
+      "Set NEXT_PUBLIC_DYRECTED_ADMIN_URL or NUXT_PUBLIC_DYRECTED_ADMIN_URL, or pass `adminUrl` to <DyrectedEditBar>.",
+    );
+  }
+
+  const ask = admin.askDeveloper as { whatsapp?: string; email?: string } | undefined;
+  if (ask) {
+    const digits = ask.whatsapp?.replace(/[\s()-]/g, "");
+    if (digits !== undefined && !/^\+[1-9]\d{6,14}$/.test(digits)) {
+      warn(
+        "site.ask-developer-number",
+        "`admin.askDeveloper.whatsapp` is not an international number, so WhatsApp would open the wrong chat or none.",
+        "Set `admin.askDeveloper.whatsapp` with the country code, such as \"+2348012345678\".",
+      );
+    } else if (ask.email !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ask.email)) {
+      warn("site.ask-developer-email", "`admin.askDeveloper.email` is not an email address.", "Set `admin.askDeveloper.email` to an address you read.");
+    } else if (digits === undefined && ask.email === undefined) {
+      warn(
+        "site.ask-developer-empty",
+        "`admin.askDeveloper` has no channel, so there is no \"Ask my developer\" button.",
+        "Set `admin.askDeveloper` to { whatsapp: \"+...\" } or { email: \"...\" }.",
+      );
+    }
+  }
+  return findings;
+}

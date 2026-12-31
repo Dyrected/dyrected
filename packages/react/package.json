@@ -1,6 +1,6 @@
 {
   "name": "@dyrected/react",
-  "version": "2.42.0",
+  "version": "2.43.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -13,6 +13,10 @@
     "./render": {
       "types": "./dist/render.d.ts",
       "import": "./dist/render.js"
+    },
+    "./edit-bar": {
+      "types": "./dist/edit-bar.d.ts",
+      "import": "./dist/edit-bar.js"
     },
     "./admin": {
       "types": "./dist/components/DyrectedAdmin.d.ts",

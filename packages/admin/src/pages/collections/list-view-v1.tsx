@@ -81,6 +81,7 @@ import {
 import { resolveDocumentTitle } from "../../lib/document-title"
 import { AdminMediaSkeleton, AdminPageSkeleton } from "../../components/layout/admin-loading"
 import { AdminNotFound } from "../../components/layout/admin-not-found"
+import { toSiteLink } from "../../lib/site-links"
 
 const SpreadsheetEditor = React.lazy(async () => {
   const module = await import("../../components/ui/spreadsheet-editor")
@@ -1104,7 +1105,7 @@ function CollectionListPageContent({ slug }: CollectionListPageProps) {
 
     const getPreviewUrl = (item: Record<string, unknown>) => {
       const siteUrl = getSiteUrl(schemas?.admin?.siteUrl)
-      return resolvePreviewUrl(schema?.admin?.previewUrl, item, siteUrl)
+      return resolvePreviewUrl(schema?.admin?.previewUrl, item, siteUrl) || null
     }
 
     const renderLinkedCell = (item: Record<string, unknown>, cell: React.ReactNode) => {
@@ -1138,7 +1139,7 @@ function CollectionListPageContent({ slug }: CollectionListPageProps) {
             {previewUrl && (
               <>
                 <a
-                  href={previewUrl}
+                  href={toSiteLink(previewUrl, schemas?.admin)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="dy-text-xs dy-text-muted-foreground hover:dy-text-foreground dy-underline-offset-2 hover:dy-underline dy-transition-colors dy-duration-150"
@@ -1178,7 +1179,7 @@ function CollectionListPageContent({ slug }: CollectionListPageProps) {
             if (resolved) {
               return (
                 <a
-                  href={resolved}
+                  href={toSiteLink(resolved, schemas?.admin)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="dy-text-xs dy-text-primary hover:dy-underline dy-underline-offset-2 dy-font-medium"

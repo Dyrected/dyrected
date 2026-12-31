@@ -1,0 +1,42 @@
+---
+title: Ask My Developer
+description: Give editors a button that opens WhatsApp or email with a message saying which content they need help with.
+---
+
+An editor who gets stuck usually sends you "the thing on the second page is wrong". **Ask my developer** writes the message for them, with the content's name and links.
+
+## Turn it on
+
+Choose one channel in your config.
+
+```ts title="dyrected.config.ts"
+export default defineConfig({
+  admin: {
+    askDeveloper: { whatsapp: "+2348012345678" }, // include the country code
+    // or: askDeveloper: { email: "dev@example.com" },
+  },
+});
+```
+
+The button now appears on every document and global. Leave `askDeveloper` out and there is no button.
+
+<Callout type="warn">
+  Anyone signed in to the admin can read this number or address. Use a work number if you do not want to share a personal one. Signed-out visitors never receive it.
+</Callout>
+
+## What the editor sends
+
+WhatsApp or their email app opens with this text:
+
+```text
+Hi, I need help with Pages → Home.
+Page: https://www.example.com/
+Editor: https://www.example.com/admin#/collections/pages/123/edit
+From: Ada Okafor
+```
+
+They add their question and press send. Nothing is sent for them, no field values are included, and `Page` appears only when the content has a `previewUrl`. Unsaved edits stay in the admin.
+
+## Check your settings
+
+Run `npx dyrected doctor`. It warns about a WhatsApp number with no country code and an email address that is not valid.

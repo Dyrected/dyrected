@@ -25,7 +25,7 @@ export default defineConfig({
         'vue',
         'react',
         'react-dom',
-        '@dyrected/sdk',
+        /^@dyrected\/sdk(\/.*)?$/,
         /^@dyrected\/admin(\/.*)?$/,
       ],
       output: {

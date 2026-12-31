@@ -66,6 +66,19 @@ Relative URLs are resolved against your configured site URL, so returning `/post
 Dyrected also validates declarative `previewUrl` expressions early. If a Jexl `previewUrl` uses unsupported context or invalid syntax, Dyrected points to the exact config path so you can fix it before sync or runtime.
 </Note>
 
+## Getting between the admin and your website
+
+Set `admin.siteUrl` and the admin's sidebar shows **View site**, which opens your website in a new tab.
+
+To go the other way, a link to a document's editor can say which side to show:
+
+| Link ends in | Opens |
+| --- | --- |
+| `/collections/pages/123/edit?view=preview` | With the preview showing. On a phone, on the Preview side |
+| `/collections/pages/123/edit?view=form` | With the form only |
+
+The same works for `/globals/<slug>/edit`. The [Edit This Page button](/docs/editor-experience/edit-bar) builds these links for you.
+
 ## Choosing how the pane stays in sync
 
 The live pane needs to show unsaved edits, which means the admin has to hand draft data to your frontend. `admin.previewMode` controls how:
