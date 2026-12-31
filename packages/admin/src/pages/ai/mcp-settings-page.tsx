@@ -68,6 +68,7 @@ export function McpSettingsPage() {
       ? new URL(`${client.getBaseUrl()}${status.data.path}`, window.location.origin).toString()
       : ""
   const snippets = connectSnippets(url, status.data?.projectId)
+  const signIn = status.data?.signIn
   const modeLabel = (mode: string) => status.data?.modes.find((item) => item.mode === mode)?.label ?? mode
   const rows = tokens.data?.tokens ?? []
 
@@ -139,12 +140,21 @@ export function McpSettingsPage() {
         <>
           <section className={SECTION} aria-labelledby="mcp-address">
             <div className="dy-flex dy-items-center dy-gap-2">
-              <h2 id="mcp-address" className="dy-m-0 dy-text-sm dy-font-semibold">Server address</h2>
+              <h2 id="mcp-address" className="dy-m-0 dy-text-sm dy-font-semibold">
+                {signIn ? "Connect your AI tool" : "Server address"}
+              </h2>
               <Badge variant="secondary" className="dy-text-[11px] dy-font-normal">On</Badge>
             </div>
+            {signIn && (
+              <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">
+                Add this address to your AI tool and sign in
+                {signIn.projectName ? <>, then tick <strong className="dy-font-semibold dy-text-foreground">{signIn.projectName}</strong></> : null}.
+                You don't need a token.
+              </p>
+            )}
             <div className="dy-flex dy-items-start dy-gap-2">
-              <code className="dy-min-w-0 dy-flex-1 dy-break-all dy-rounded-md dy-bg-muted dy-px-3 dy-py-2 dy-text-xs">{url}</code>
-              <Button variant="outline" size="sm" className="dy-gap-2" onClick={() => void copy(url, "Address copied")}>
+              <code className="dy-min-w-0 dy-flex-1 dy-break-all dy-rounded-md dy-bg-muted dy-px-3 dy-py-2 dy-text-xs">{signIn?.url ?? url}</code>
+              <Button variant="outline" size="sm" className="dy-gap-2" onClick={() => void copy(signIn?.url ?? url, "Address copied")}>
                 <Copy className="dy-h-3.5 dy-w-3.5" />
                 Copy
               </Button>
@@ -172,7 +182,7 @@ export function McpSettingsPage() {
                 action={{ label: "Try again", onClick: () => void tokens.refetch() }}
               />
             ) : rows.length === 0 ? (
-              <ListState icon={KeyRound} title="No tokens yet" message="Create one to connect an AI tool." />
+              <ListState icon={KeyRound} title="No tokens yet" message={signIn ? "You only need one for a tool that can't sign in." : "Create one to connect an AI tool."} />
             ) : isCardLayout ? (
               <ul className="dy-m-0 dy-list-none dy-space-y-3 dy-p-0">
                 {rows.map((row) => (
@@ -225,8 +235,12 @@ export function McpSettingsPage() {
           </section>
 
           <section className={SECTION} aria-labelledby="mcp-connect">
-            <h2 id="mcp-connect" className="dy-m-0 dy-text-sm dy-font-semibold">Connect your AI tool</h2>
-            <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">Create a token, then replace dy_mcp_YOUR_TOKEN with it.</p>
+            <h2 id="mcp-connect" className="dy-m-0 dy-text-sm dy-font-semibold">
+              {signIn ? "Connect with a token" : "Connect your AI tool"}
+            </h2>
+            <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">
+              {signIn ? "For tools that can't sign in. " : ""}Create a token, then replace dy_mcp_YOUR_TOKEN with it.
+            </p>
             <ConnectTabs snippets={snippets} />
           </section>
         </>

@@ -46,6 +46,12 @@ describe("doctor: MCP", () => {
     expect(ids(findings)).toEqual(["mcp.ready"]);
   });
 
+  it("warns about a sign-in address written in the project's config", () => {
+    const findings = checkMcp(config({ mcp: { enabled: true, signIn: { url: "https://mcp.dyrected.com" } } }), tmpdir(), {});
+    expect(ids(findings)).toEqual(["mcp.sign-in-set"]);
+    expect(findings[0]!.message).toContain("https://mcp.dyrected.com");
+  });
+
   it("reminds a Cloud project with nothing that deploys", () => {
     const findings = checkMcp(config({ db: undefined }), tmpdir(), { DYRECTED_PROJECT_ID: "p1" });
     expect(ids(findings)).toEqual(["mcp.deploy-missing"]);

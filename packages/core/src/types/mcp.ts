@@ -68,6 +68,20 @@ export interface DyrectedMCPConfig {
   proposalTtlSeconds?: number;
   /** Extra guidance added to the server's instructions, such as your house style. */
   instructions?: string;
+  /**
+   * For a host that runs a sign-in gateway in front of this server. Dyrected Cloud sets it for you, so
+   * leave it unset on a self-hosted app, which has no gateway. When set, **AI tools** in the admin
+   * shows this address first and offers tokens only for tools that cannot sign in.
+   *
+   * @example
+   * signIn: { url: "https://mcp.dyrected.com", projectName: "Bakery Site" }
+   */
+  signIn?: {
+    /** The address people add to their AI tool. */
+    url: string;
+    /** The name to tick on the sign-in screen, when one address serves several projects. */
+    projectName?: string;
+  };
 }
 
 /** A stored token. The secret itself is never stored, only its SHA-256 hash. */
