@@ -48,6 +48,18 @@ export function checkMcp(config: DyrectedConfig, cwd: string, env: NodeJS.Proces
   );
   const globals = (config.globals ?? []).filter((global) => !mcp.excludeGlobals?.includes(global.slug));
 
+  // Cloud adds this to the config it serves, so one written in the project's own file is a mistake.
+  if (mcp.signIn) {
+    findings.push(
+      finding(
+        "warning",
+        "mcp.sign-in-set",
+        `\`mcp.signIn\` makes AI tools in the admin tell people to sign in at ${mcp.signIn.url}, which can't reach a self-hosted app. Cloud sets it for you.`,
+        "Remove `mcp.signIn` from dyrected.config.ts.",
+      ),
+    );
+  }
+
   if (!mcp.allowedScopes || mcp.allowedScopes.includes("content:publish")) {
     const unaudited = [
       ...collections.filter((collection) => !collection.audit).map((collection) => collection.slug),
