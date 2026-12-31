@@ -12,6 +12,10 @@ export default defineConfig({
 });
 ```
 
+On Cloud, start with sign-in: the person adds `https://mcp.dyrected.com` to their tool, signs in and ticks the
+project. **AI tools** in the project's admin shows the address and the project name. No token is needed. Use a token
+for a self-hosted app or a tool that cannot sign in. Do not set `mcp.signIn` yourself: Cloud fills it in.
+
 It is off until then. After a restart or deploy, an administrator opens **AI tools** in the account menu, creates a
 token and copies the connection snippet. The token is shown once. Never ask the person to paste it into chat, and
 never put it in a `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_` variable.

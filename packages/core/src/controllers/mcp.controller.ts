@@ -37,6 +37,7 @@ export class McpController {
     return c.json({
       enabled,
       path: config.mcp?.path ?? "/api/mcp",
+      signIn: config.mcp?.signIn ?? null,
       // Clients must name the project on a server that hosts more than one.
       projectId: projectId === "default" ? null : projectId,
       modes: MCP_MODES.map((mode) => ({

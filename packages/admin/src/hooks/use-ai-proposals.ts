@@ -10,6 +10,8 @@ export interface McpStatus {
   enabled: boolean
   /** Where the MCP server is mounted, for example `/api/mcp`. */
   path: string
+  /** Set when the host offers sign-in, so people can connect without a token. */
+  signIn?: { url: string; projectName?: string } | null
   /** Set on a server that hosts several projects. Clients send it as `X-Project-Id`. */
   projectId?: string | null
   modes: Array<{ mode: string; label: string; changesLiveSite: string; allowed: boolean }>

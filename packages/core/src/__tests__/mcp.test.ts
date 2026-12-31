@@ -105,6 +105,17 @@ async function setup(overrides: Partial<DyrectedConfig> = {}) {
   return { db, app, admin, asProject, signIn, createToken, connect, agentFor, rpc };
 }
 
+describe("MCP status", () => {
+  it("passes on the host's sign-in address, and none when unset", async () => {
+    const signIn = { url: "https://mcp.example.com", projectName: "Bakery Site" };
+    const hosted = await setup({ mcp: { enabled: true, signIn } });
+    expect(await (await hosted.admin("/api/mcp/status")).json()).toMatchObject({ signIn });
+
+    const selfHosted = await setup();
+    expect(await (await selfHosted.admin("/api/mcp/status")).json()).toMatchObject({ signIn: null });
+  });
+});
+
 describe("MCP authentication", () => {
   it("is off unless the project turns it on", async () => {
     const { rpc } = await setup({ mcp: undefined });
