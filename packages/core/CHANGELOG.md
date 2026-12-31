@@ -1,5 +1,11 @@
 # @dyrected/core
 
+## 2.44.0
+
+### Minor Changes
+
+- 36f1383: On Dyrected Cloud, the **AI tools** page now leads with the sign-in address and names the project to tick, so no token is needed to connect. Tokens stay below for developer tools that can't sign in. A host turns this on with `mcp.signIn`; self-hosted apps look as before.
+
 ## 2.43.2
 
 ## 2.43.1

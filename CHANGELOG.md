@@ -69,6 +69,12 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.44.0
+
+- On Dyrected Cloud, the **AI tools** page now leads with the sign-in address and names the project to tick, so no token is needed to connect. Tokens stay below for developer tools that can't sign in. A host turns this on with `mcp.signIn`; self-hosted apps look as before. (`@dyrected/admin`, `@dyrected/core`)
+
+---
+
 ## v2.43.2
 
 - Fix Save doing nothing on any form with a required `date` or `datetime` field. The form's validation crashed with `validator.min is not a function`, so no request was sent.
@@ -3509,6 +3515,12 @@ All notable changes to the Dyrected platform are documented in this file.
   The source is now split into `shared`, `server` and `admin` folders, with one file per channel and one folder per admin tab, and its tests check the folder rules with `testPluginLayout`. Nothing changes for apps.
 
   The Notifications page now loads in Nuxt: its admin code no longer imports the Node-only main entry of `@dyrected/core`. The "something changes" recipe opens on a collection that has a field to watch, and an email preview shows while the address is still empty. (`@dyrected/plugin-notifications`)
+
+---
+
+## v0.10.2
+
+- On Dyrected Cloud, the **AI tools** page now leads with the sign-in address and names the project to tick, so no token is needed to connect. Tokens stay below for developer tools that can't sign in. A host turns this on with `mcp.signIn`; self-hosted apps look as before. (`@dyrected/knowledge`)
 
 ---
 

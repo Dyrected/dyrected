@@ -1,5 +1,14 @@
 # dyrected
 
+## 2.44.0
+
+### Patch Changes
+
+- Updated dependencies [36f1383]
+  - @dyrected/core@2.44.0
+  - @dyrected/knowledge@0.10.2
+  - @dyrected/sdk@2.44.0
+
 ## 2.43.2
 
 ### Patch Changes
