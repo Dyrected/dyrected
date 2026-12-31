@@ -212,9 +212,17 @@ describe("MCP protocol and visibility", () => {
     expect(names.some((n) => n.startsWith("propose") || n.startsWith("create") || n.startsWith("upload"))).toBe(false);
 
     const publish = await agentFor("publish");
-    for (const tool of (await publish.client.listTools()).tools) {
-      expect(tool.annotations?.readOnlyHint).toBeTypeOf("boolean");
+    const tools = (await publish.client.listTools()).tools;
+    for (const tool of tools) {
+      for (const hint of ["readOnlyHint", "destructiveHint", "openWorldHint"] as const) {
+        expect(tool.annotations?.[hint], `${tool.name} ${hint}`).toBeTypeOf("boolean");
+      }
     }
+    const hints = (name: string) => tools.find((t) => t.name === name)?.annotations;
+    expect(hints("queryCollection")).toMatchObject({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+    expect(hints("proposeDeleteDocument")).toMatchObject({ readOnlyHint: false, destructiveHint: false, openWorldHint: false });
+    expect(hints("createDocument")).toMatchObject({ readOnlyHint: false, destructiveHint: false, openWorldHint: true });
+    expect(hints("updateDocument")).toMatchObject({ readOnlyHint: false, destructiveHint: true, openWorldHint: true });
     expect(publish.client.getInstructions()).toContain("can change the live site");
   });
 
