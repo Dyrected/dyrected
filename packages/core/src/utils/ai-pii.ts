@@ -1,4 +1,5 @@
 import type { CollectionConfig } from "../types/schema-config.js";
+import type { Block, Field } from "../types/index.js";
 import type { AIConfig, AIPIIConfig } from "../types/ai.js";
 
 export const NON_NEGOTIABLE_CREDENTIAL_FIELDS = new Set([
@@ -159,8 +160,86 @@ export interface SanitizeDocForAIOptions {
   globalAIConfig?: AIConfig;
 }
 
+/** Field types whose text can hold an email or phone number. */
+const TEXT_TYPES = new Set(["text", "textarea", "email", "phone"]);
+/** Keys the free-text scrubber leaves alone: they identify rows, not people. */
+const STRUCTURAL_KEYS = new Set(["id", "blockType"]);
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && [Object.prototype, null].includes(Object.getPrototypeOf(value));
+
+/** The fields stored side by side at one level. A `row` only arranges its children. */
+const storedFields = (fields: Field[] = []): Field[] =>
+  fields.flatMap((field) => (field.type === "row" ? storedFields(field.fields) : [field]));
+
+/** Whether a field is an email or phone number, by its type or, failing that, its name. */
+function contactKind(name: string, field: Field | undefined): { kind: "email" | "phone"; typed: boolean } | null {
+  const type = field?.type as string | undefined;
+  if (type === "email") return { kind: "email", typed: true };
+  if (type === "phone") return { kind: "phone", typed: true };
+  if (type !== undefined && !TEXT_TYPES.has(type)) return null;
+  const normalized = name.toLowerCase().replace(/[_\s-]/g, "");
+  if (normalized.includes("email")) return { kind: "email", typed: false };
+  if (normalized.includes("phone") || ["tel", "telephone", "mobile", "cell"].includes(normalized)) {
+    return { kind: "phone", typed: false };
+  }
+  return null;
+}
+
+const masksContacts = (ai: AIConfig | undefined, field: Field | undefined) =>
+  ai?.pii?.enabled !== false && field?.ai?.allowRaw !== true;
+
+/** A name alone is not enough: `emailSubject` holding "Welcome" is page copy, not an address. */
+function maskContact(value: string, contact: { kind: "email" | "phone"; typed: boolean }, ai: AIConfig | undefined) {
+  const looksRight = contact.kind === "email" ? value.includes("@") : (value.match(/\d/g)?.length ?? 0) >= 7;
+  if (!contact.typed && !looksRight) return value;
+  return contact.kind === "email" ? maskEmail(value, ai?.pii?.strategy) : maskPhone(value, ai?.pii?.strategy);
+}
+
+/** Applies credential stripping and field privacy settings to one level of a document, then to everything inside it. */
+function sanitizeLevel(fields: Field[], data: Record<string, unknown>, ai: AIConfig | undefined): Record<string, unknown> {
+  const byName = new Map(storedFields(fields).map((field) => [field.name, field]));
+  const result: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(data)) {
+    const field = byName.get(key);
+    if (NON_NEGOTIABLE_CREDENTIAL_FIELDS.has(key) || field?.ai?.exclude === true) continue;
+
+    const contact = contactKind(key, field);
+    const isText = typeof value === "string" || (Array.isArray(value) && value.every((item) => typeof item === "string"));
+    if (contact && isText) {
+      const mask = (item: string) => (masksContacts(ai, field) ? maskContact(item, contact, ai) : item);
+      result[key] = Array.isArray(value) ? value.map((item) => mask(item as string)) : mask(value as string);
+    } else if (!contact && (field?.ai?.redact === true || field?.ai?.redact === "mask")) {
+      result[key] = value === null || value === undefined ? value : "[REDACTED]";
+    } else {
+      result[key] = sanitizeValue(field, value, ai);
+    }
+  }
+  return result;
+}
+
+/** Walks into groups, lists and blocks. Values with no field definition, such as JSON, are matched by key name. */
+function sanitizeValue(field: Field | undefined, value: unknown, ai: AIConfig | undefined): unknown {
+  if (Array.isArray(value)) return value.map((item) => sanitizeValue(field, item, ai));
+  if (!isPlainObject(value)) return value;
+  const fields =
+    field?.type === "blocks" ? field.blocks?.find((block: Block) => block.slug === value.blockType)?.fields : field?.fields;
+  return sanitizeLevel(fields ?? [], value, ai);
+}
+
+function scrubText(value: unknown, config: AIPIIConfig): unknown {
+  if (typeof value === "string") return maskTextPII(value, config);
+  if (Array.isArray(value)) return value.map((item) => scrubText(item, config));
+  if (!isPlainObject(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, STRUCTURAL_KEYS.has(key) ? item : scrubText(item, config)]),
+  );
+}
+
 /**
- * Deterministically sanitizes a CMS document before sending it to an AI assistant or RAG pipeline:
+ * Deterministically sanitizes a CMS document before sending it to an AI assistant, MCP client or RAG pipeline.
+ * The field rules apply at every depth: inside `object`, `array` and `blocks` fields too.
  * 1. Non-negotiably strips passwords, secrets, hashes, and session tokens.
  * 2. Strips collection-level `excludeFields`.
  * 3. Applies field-level definitions:
@@ -169,7 +248,7 @@ export interface SanitizeDocForAIOptions {
  *    - Masks fields configured with `ai: { redact: true }`.
  * 4. Applies collection-level `redactFields`.
  * 5. Calls custom programmatic `collectionConfig.ai.sanitizeDoc` hook if provided.
- * 6. Scrubs unstructured text across string fields if `config.ai.pii.enabled === true`.
+ * 6. Scrubs unstructured text if `config.ai.pii.enabled === true`.
  */
 export function sanitizeDocForAI(options: SanitizeDocForAIOptions): Record<string, unknown> {
   const { doc, collectionConfig, globalAIConfig } = options;
@@ -177,96 +256,64 @@ export function sanitizeDocForAI(options: SanitizeDocForAIOptions): Record<strin
 
   const copy: Record<string, unknown> = { ...doc };
 
-  // 1. Strip non-negotiable credentials
-  for (const cred of NON_NEGOTIABLE_CREDENTIAL_FIELDS) {
-    delete copy[cred];
-  }
-
   // 2. Collection-level excludeFields
-  if (collectionConfig?.ai?.excludeFields) {
-    for (const field of collectionConfig.ai.excludeFields) {
-      delete copy[field];
-    }
-  }
+  for (const field of collectionConfig?.ai?.excludeFields ?? []) delete copy[field];
 
-  // 3. Field-level definitions and default opt-out PII masking
-  const fields = collectionConfig?.fields || [];
-  for (const field of fields) {
-    const fieldName = field.name;
-    if (!fieldName || copy[fieldName] === undefined) continue;
-
-    // A. Explicit field exclude
-    if (field.ai?.exclude === true) {
-      delete copy[fieldName];
-      continue;
-    }
-
-    const val = copy[fieldName];
-    const normalizedName = fieldName.toLowerCase().replace(/[_\s-]/g, "");
-    const isEmail = field.type === "email" || normalizedName.includes("email");
-    const isPhone =
-      (field.type as string) === "phone" ||
-      normalizedName.includes("phone") ||
-      normalizedName === "tel" ||
-      normalizedName === "telephone" ||
-      normalizedName === "mobile" ||
-      normalizedName === "cell";
-
-    // B. Typed PII: default opt-out masking unless allowRaw === true or global pii.enabled === false
-    if (isEmail) {
-      if (globalAIConfig?.pii?.enabled !== false && field.ai?.allowRaw !== true && typeof val === "string") {
-        copy[fieldName] = maskEmail(val, globalAIConfig?.pii?.strategy);
-      }
-      continue;
-    }
-
-    if (isPhone) {
-      if (globalAIConfig?.pii?.enabled !== false && field.ai?.allowRaw !== true && typeof val === "string") {
-        copy[fieldName] = maskPhone(val, globalAIConfig?.pii?.strategy);
-      }
-      continue;
-    }
-
-    // C. Explicit redact flag on any other field
-    if (field.ai?.redact === true || field.ai?.redact === "mask") {
-      if (typeof val === "string") {
-        copy[fieldName] = "[REDACTED]";
-      }
-    }
-  }
+  // 1 and 3. Credentials and field-level definitions, at every depth
+  const clean = sanitizeLevel(collectionConfig?.fields ?? [], copy, globalAIConfig);
 
   // 4. Collection-level redactFields
-  if (collectionConfig?.ai?.redactFields) {
-    for (const field of collectionConfig.ai.redactFields) {
-      if (copy[field] !== undefined) {
-        const val = copy[field];
-        if (typeof val === "string") {
-          if (field.toLowerCase().includes("email")) {
-            copy[field] = maskEmail(val, globalAIConfig?.pii?.strategy);
-          } else if (field.toLowerCase().includes("phone")) {
-            copy[field] = maskPhone(val, globalAIConfig?.pii?.strategy);
-          } else {
-            copy[field] = "[REDACTED]";
-          }
-        }
-      }
-    }
+  for (const field of collectionConfig?.ai?.redactFields ?? []) {
+    const val = clean[field];
+    if (typeof val !== "string") continue;
+    if (field.toLowerCase().includes("email")) clean[field] = maskEmail(val, globalAIConfig?.pii?.strategy);
+    else if (field.toLowerCase().includes("phone")) clean[field] = maskPhone(val, globalAIConfig?.pii?.strategy);
+    else clean[field] = "[REDACTED]";
   }
 
   // 5. Collection-level custom sanitizeDoc hook
-  let result = copy;
-  if (typeof collectionConfig?.ai?.sanitizeDoc === "function") {
-    result = collectionConfig.ai.sanitizeDoc(copy);
-  }
+  const result =
+    typeof collectionConfig?.ai?.sanitizeDoc === "function" ? collectionConfig.ai.sanitizeDoc(clean) : clean;
 
   // 6. Global PII scrubber for unstructured text (if enabled)
-  if (globalAIConfig?.pii?.enabled === true) {
-    for (const [k, v] of Object.entries(result)) {
-      if (typeof v === "string") {
-        result[k] = maskTextPII(v, globalAIConfig.pii);
-      }
-    }
-  }
+  return globalAIConfig?.pii?.enabled === true ? (scrubText(result, globalAIConfig.pii) as Record<string, unknown>) : result;
+}
 
-  return result;
+/** Why a value is kept from a model, or `null` when the model sees it as stored. */
+function hiddenBy(name: string, field: Field | undefined, ai: AIConfig | undefined): "private" | "contact" | null {
+  if (NON_NEGOTIABLE_CREDENTIAL_FIELDS.has(name) || field?.ai?.exclude === true) return "private";
+  const contact = contactKind(name, field);
+  if (contact) return masksContacts(ai, field) ? "contact" : null;
+  return field?.ai?.redact === true || field?.ai?.redact === "mask" ? "private" : null;
+}
+
+const childFields = (field: Field | undefined): Field[] =>
+  field?.type === "blocks" ? (field.blocks ?? []).flatMap((block: Block) => block.fields) : (field?.fields ?? []);
+
+const holdsHidden = (fields: Field[], ai: AIConfig | undefined): boolean =>
+  storedFields(fields).some((field) => hiddenBy(field.name ?? "", field, ai) || holdsHidden(childFields(field), ai));
+
+/**
+ * Whether a model is kept from seeing any part of what a dotted path ends on. Filtering, sorting or grouping by such
+ * a path would give the value away one guess at a time.
+ */
+export function aiProtectedPath(
+  path: string,
+  collectionConfig: CollectionConfig,
+  globalAIConfig?: AIConfig,
+): "private" | "contact" | null {
+  const segments = path.split(".");
+  const top = segments[0]!;
+  if (collectionConfig.ai?.excludeFields?.includes(top) || collectionConfig.ai?.redactFields?.includes(top)) return "private";
+
+  let fields = collectionConfig.fields ?? [];
+  let field: Field | undefined;
+  for (const segment of segments) {
+    if (/^\d+$/.test(segment)) continue;
+    field = storedFields(fields).find((candidate) => candidate.name === segment);
+    const hidden = hiddenBy(segment, field, globalAIConfig);
+    if (hidden) return hidden;
+    fields = childFields(field);
+  }
+  return holdsHidden(fields, globalAIConfig) ? "private" : null;
 }

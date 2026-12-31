@@ -343,3 +343,29 @@ describe('AI PII Redaction & De-identification Pipeline', () => {
     });
   });
 });
+
+describe('field rules below the top level', () => {
+  const collectionConfig = {
+    slug: 'pages',
+    fields: [
+      {
+        name: 'sections',
+        type: 'blocks',
+        blocks: [{ slug: 'contact', fields: [{ name: 'emailSubject', type: 'text' }, { name: 'staffPhone', type: 'text' }] }],
+      },
+      { name: 'meta', type: 'json' },
+    ],
+  } as unknown as CollectionConfig;
+
+  it('applies them inside blocks and matches JSON by key, leaving page copy alone', () => {
+    const doc = {
+      sections: [{ blockType: 'contact', emailSubject: 'Welcome', staffPhone: '+1 555 234 5678' }],
+      meta: { replyEmail: 'ada@example.com', apiKey: 'mock', note: 'open late' },
+    };
+    expect(sanitizeDocForAI({ doc, collectionConfig })).toEqual({
+      sections: [{ blockType: 'contact', emailSubject: 'Welcome', staffPhone: '***-***-5678' }],
+      meta: { replyEmail: 'a***@example.com', note: 'open late' },
+    });
+    expect(doc.meta.apiKey).toBe('mock');
+  });
+});

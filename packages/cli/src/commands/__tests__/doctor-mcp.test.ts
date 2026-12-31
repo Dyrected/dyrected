@@ -46,6 +46,26 @@ describe("doctor: MCP", () => {
     expect(ids(findings)).toEqual(["mcp.ready"]);
   });
 
+  it("warns when a collection about people shows personal data in full, until it is protected", () => {
+    const orders = (fields: unknown[]) => ({ slug: "orders", audit: true, fields });
+    const open = [
+      { name: "email", type: "email" },
+      { name: "customerName", type: "text" },
+      { name: "shipping", type: "object", fields: [{ name: "address", type: "textarea" }] },
+    ];
+    const [finding] = checkMcp(config({ collections: [orders(open)] }), tmpdir(), {});
+    expect(finding!.id).toBe("mcp.personal-data");
+    expect(finding!.message).toContain("orders (customerName, shipping.address)");
+
+    const hidden = checkMcp(config({ mcp: { enabled: true, excludeCollections: ["orders"] }, collections: [orders(open)] }), tmpdir(), {});
+    expect(ids(hidden)).toEqual(["mcp.ready"]);
+    const redacted = orders([
+      { name: "email", type: "email" },
+      { name: "customerName", type: "text", ai: { redact: true } },
+    ]);
+    expect(ids(checkMcp(config({ collections: [redacted] }), tmpdir(), {}))).toEqual(["mcp.ready"]);
+  });
+
   it("warns about a sign-in address written in the project's config", () => {
     const findings = checkMcp(config({ mcp: { enabled: true, signIn: { url: "https://mcp.dyrected.com" } } }), tmpdir(), {});
     expect(ids(findings)).toEqual(["mcp.sign-in-set"]);

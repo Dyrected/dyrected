@@ -150,6 +150,12 @@ export async function publishRecord(ctx: agent.AgentContext, collection: Collect
   return new CollectionService(collection).transition({ id, transition: transition.name }, agent.agentScope(ctx));
 }
 
+/** A trash entry's title is copied from one of its fields, so it is shown the way that field would be. */
+function trashTitle(ctx: agent.AgentContext, collection: CollectionConfig, entry: any) {
+  const source = Object.keys(entry.snapshot ?? {}).find((key) => entry.snapshot[key] === entry.title);
+  return source ? agent.sanitizeForModel(ctx, collection, entry.snapshot)[source] : entry.title;
+}
+
 /** The record as the caller may see it after a write, with the revision to use for the next one. */
 async function written(env: ToolEnv, collection: CollectionConfig, id: string) {
   return agent.getDocument(env.ctx, { collection: collection.slug, id });
@@ -376,7 +382,7 @@ export const MCP_TOOLS: McpTool[] = [
           .map((entry: any) => ({
             trashId: entry.id,
             documentId: entry.docId,
-            title: entry.title,
+            title: trashTitle(env.ctx, collection, entry),
             deletedAt: entry.deletedAt,
           })),
         page: result.page,
@@ -590,6 +596,8 @@ export const MCP_TOOLS: McpTool[] = [
       if (!field || (!field.unique && matchField !== "slug")) {
         throw new agent.AgentError(`"${matchField}" must be a unique field or "slug".`, "INVALID_ARGUMENTS");
       }
+      // Matching on a hidden value would say whether someone is in the collection.
+      agent.assertQueryable(env.ctx, collection, matchField);
       const value = data[matchField];
       if (value === undefined || value === null || value === "") {
         throw new agent.AgentError(`\`data.${matchField}\` is required to match on.`, "INVALID_ARGUMENTS");

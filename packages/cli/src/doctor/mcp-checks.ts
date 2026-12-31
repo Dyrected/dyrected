@@ -1,6 +1,6 @@
 import fs from "fs-extra";
 import path from "path";
-import { MCP_TOKEN_PREFIX, type DyrectedConfig } from "@dyrected/core";
+import { aiProtectedPath, MCP_TOKEN_PREFIX, type CollectionConfig, type DyrectedConfig, type Field } from "@dyrected/core";
 import { isCloudProject } from "./local-checks.js";
 import type { DoctorFinding } from "./report.js";
 
@@ -27,6 +27,37 @@ function checkPublicTokens(env: NodeJS.ProcessEnv): DoctorFinding[] {
         `Remove ${name}, then revoke that token under AI tools in the admin and create a new one.`,
       ),
     );
+}
+
+/** A field whose name says it holds something about a person that nothing masks on its own. */
+const PERSONAL = /^(name|firstname|lastname|fullname|surname|customername|dob|dateofbirth|ssn|passport|nationalid|notes?|message)$|address/;
+const plain = (name: string) => name.toLowerCase().replace(/[_\s-]/g, "");
+
+function fieldPaths(fields: Field[], prefix = ""): Array<{ path: string; field: Field }> {
+  return fields.flatMap((field) => {
+    const children = (field as { fields?: Field[] }).fields ?? [];
+    if (field.type === "row") return fieldPaths(children, prefix);
+    const path = `${prefix}${field.name}`;
+    return children.length ? fieldPaths(children, `${path}.`) : [{ path, field }];
+  });
+}
+
+/**
+ * Collections that look like records about people (they hold an email, phone number or address) and still show an AI
+ * tool some of it in full.
+ */
+function personalDataInFull(config: DyrectedConfig, collections: CollectionConfig[]) {
+  return collections.flatMap((collection) => {
+    const fields = fieldPaths(collection.fields ?? []);
+    const aboutPeople = fields.some(
+      ({ field }) => field.type === "email" || /email|phone|address/.test(plain(field.name ?? "")),
+    );
+    if (!aboutPeople) return [];
+    const inFull = fields
+      .filter(({ path, field }) => PERSONAL.test(plain(field.name ?? "")) && !aiProtectedPath(path, collection, config.ai))
+      .map(({ path }) => path);
+    return inFull.length ? [{ slug: collection.slug, fields: inFull }] : [];
+  });
 }
 
 function runsDeploy(cwd: string): boolean {
@@ -75,6 +106,18 @@ export function checkMcp(config: DyrectedConfig, cwd: string, env: NodeJS.Proces
         ),
       );
     }
+  }
+
+  const personal = personalDataInFull(config, collections);
+  if (personal.length) {
+    findings.push(
+      finding(
+        "warning",
+        "mcp.personal-data",
+        `AI tools can read what looks like personal data in full: ${personal.map(({ slug, fields }) => `${slug} (${fields.join(", ")})`).join("; ")}.`,
+        `Hide whole collections with \`mcp.excludeCollections: [${personal.map(({ slug }) => `"${slug}"`).join(", ")}]\`, or mark each field \`ai: { redact: true }\` or \`ai: { exclude: true }\`. Public details, such as your business address, can stay.`,
+      ),
+    );
   }
 
   const noTrash = collections

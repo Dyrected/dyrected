@@ -12,7 +12,7 @@ import { GlobalService } from "./global.service.js";
 import { RAGService } from "./rag/rag.service.js";
 import { ServiceError } from "./errors.js";
 import type { AuditActor } from "./audit.service.js";
-import { sanitizeDocForAI } from "../utils/ai-pii.js";
+import { aiProtectedPath, maskTextPII, sanitizeDocForAI } from "../utils/ai-pii.js";
 import {
   applyFieldReadAccess,
   applyFieldWriteAccess,
@@ -246,20 +246,87 @@ async function presentChange(
 /** What `sanitizeDocForAI` leaves in place of personal data. */
 const MASKS = [/\*\*\*@/, /\*\*\*-\*\*\*-/, /\*\*\*-\*\*-/, /\*\*\*\*-\*\*\*\*-/, /\[REDACTED/];
 
-/** Refuses an edited value that still carries a mask, which would be saved over the real data. */
-function assertNoMask(field: string, next: unknown, current: unknown, masked: unknown) {
-  if (typeof next !== "string" || typeof masked !== "string" || next === masked || masked === current) return;
-  const stored = typeof current === "string" ? current : "";
-  if (MASKS.some((mask) => mask.test(next) && mask.test(masked) && !mask.test(stored))) {
-    throw new AgentError(
-      `"${field}" contains masked personal data, which would overwrite the real value. Leave this field out, or ask a person to edit it.`,
-      "MASKED_VALUE",
-    );
+const same = (a: unknown, b: unknown) => revisionOf(a) === revisionOf(b);
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date);
+
+function maskedValueError(field: string) {
+  return new AgentError(
+    `"${field}" contains masked personal data, which would overwrite the real value. Leave this field out, or ask a person to edit it.`,
+    "MASKED_VALUE",
+  );
+}
+
+/** Which stored row an edited row came from: by `id`, then as the model saw it, then by its position. */
+function pairRows(next: unknown[], current: unknown[], masked: unknown[]): number[] {
+  const claimed = new Set<number>();
+  const claim = (index: number) => {
+    if (index >= 0) claimed.add(index);
+    return index;
+  };
+  const free = (index: number) => !claimed.has(index);
+  const pairs = next.map((row) => {
+    const id = isRecord(row) ? row.id : undefined;
+    if (id === undefined) return -1;
+    return claim(current.findIndex((other, index) => free(index) && isRecord(other) && other.id === id));
+  });
+  next.forEach((row, position) => {
+    if (pairs[position]! >= 0) return;
+    const alike = masked.map((other, index) => (free(index) && same(row, other) ? index : -1)).filter((index) => index >= 0);
+    // Rows that look alike to the model but differ underneath can only be told apart by where they are.
+    const ambiguous = alike.some((index) => !same(current[index], current[alike[0]!]));
+    pairs[position] = claim(alike.includes(position) ? position : ambiguous ? -1 : (alike[0] ?? -1));
+  });
+  if (next.length === current.length) {
+    next.forEach((_row, position) => {
+      if (pairs[position]! < 0 && free(position)) pairs[position] = claim(position);
+    });
   }
+  return pairs;
 }
 
 /**
- * Drops values that are only the masked form of what is stored. A model that reads `j***@x.com` and sends the whole
+ * The value to store for what a model sent back: what it was shown becomes what is stored again, and anything it was
+ * never shown is kept. A mask that cannot be traced to its stored value is refused.
+ */
+function unmask(next: unknown, current: unknown, masked: unknown, field: string): unknown {
+  if (same(next, masked)) return current;
+
+  if (Array.isArray(next)) {
+    const stored = Array.isArray(current) ? current : [];
+    const shown = Array.isArray(masked) ? masked : [];
+    const pairs = pairRows(next, stored, shown);
+    const lost = stored.some((row, index) => !pairs.includes(index) && !same(row, shown[index]));
+    if (lost && pairs.some((index) => index < 0)) throw maskedValueError(field);
+    return next.map((row, position) => {
+      const index = pairs[position]!;
+      return index < 0 ? unmask(row, undefined, undefined, field) : unmask(row, stored[index], shown[index], field);
+    });
+  }
+
+  if (isRecord(next)) {
+    const stored = isRecord(current) ? current : {};
+    const shown = isRecord(masked) ? masked : {};
+    const result = Object.fromEntries(
+      Object.entries(next).map(([key, value]) => [key, unmask(value, stored[key], shown[key], field)]),
+    );
+    for (const [key, value] of Object.entries(stored)) {
+      if (!(key in next) && !(key in shown)) result[key] = value;
+    }
+    return result;
+  }
+
+  if (typeof next === "string" && !same(next, current)) {
+    const before = typeof current === "string" ? current : "";
+    if (MASKS.some((mask) => mask.test(next) && !mask.test(before) && (current === undefined || mask.test(String(masked))))) {
+      throw maskedValueError(field);
+    }
+  }
+  return next;
+}
+
+/**
+ * Turns a model's update back into real values, at every depth. A model that reads `j***@x.com` and sends the whole
  * record back must not overwrite the real address with the mask.
  */
 function withoutMaskedEchoes(
@@ -269,12 +336,52 @@ function withoutMaskedEchoes(
   current: Record<string, unknown>,
 ): Record<string, unknown> {
   const masked = sanitizeForModel(ctx, config, current);
-  for (const [key, value] of Object.entries(data)) assertNoMask(key, value, current[key], masked[key]);
   return Object.fromEntries(
-    Object.entries(data).filter(
-      ([key, value]) => !(typeof value === "string" && value === masked[key] && value !== current[key]),
-    ),
+    Object.entries(data).flatMap(([key, value]) => {
+      const restored = key in current ? unmask(value, current[key], masked[key], key) : value;
+      // A field that was only echoed back is not a change.
+      return !same(value, current[key]) && same(restored, current[key]) ? [] : [[key, restored]];
+    }),
   );
+}
+
+/** Refuses a filter, sort or grouping that would give away a value the model is not shown. */
+export function assertQueryable(ctx: AgentContext, collection: CollectionConfig, path: string) {
+  const hidden = aiProtectedPath(path, collection, ctx.config.ai);
+  if (!hidden) return;
+  const fix =
+    hidden === "contact"
+      ? `set \`ai: { allowRaw: true }\` on that field`
+      : "remove its `ai` privacy setting";
+  throw new AgentError(
+    `"${path}" holds data that AI tools aren't shown, so they can't filter, sort or group by it. To allow it, ${fix} in dyrected.config.ts.`,
+    "PROTECTED_FIELD",
+  );
+}
+
+function assertFilter(ctx: AgentContext, collection: CollectionConfig, where: unknown) {
+  if (Array.isArray(where)) return where.forEach((clause) => assertFilter(ctx, collection, clause));
+  if (!isRecord(where)) return;
+  for (const [key, condition] of Object.entries(where)) {
+    if (["and", "or", "not"].includes(key.toLowerCase())) {
+      assertFilter(ctx, collection, condition);
+      continue;
+    }
+    // Whether a value is there at all says nothing about what it is.
+    const onlyExists = isRecord(condition) && Object.keys(condition).every((operator) => operator === "exists");
+    if (onlyExists) continue;
+    assertQueryable(ctx, collection, key);
+    // With free text scrubbed, searching it for an address or number would confirm a guess.
+    if (ctx.config.ai?.pii?.enabled === true) {
+      const values = [condition, ...(isRecord(condition) ? Object.values(condition) : [])].flat();
+      if (values.some((value) => typeof value === "string" && maskTextPII(value, ctx.config.ai!.pii) !== value)) {
+        throw new AgentError(
+          "AI tools can't search for personal data while `ai.pii.enabled` is on in dyrected.config.ts. Search by something else.",
+          "PROTECTED_FIELD",
+        );
+      }
+    }
+  }
 }
 
 /* ----------------------------------------------------------------------- reads */
@@ -326,6 +433,8 @@ export interface QueryArgs {
 
 export async function queryDocuments(ctx: AgentContext, args: QueryArgs) {
   const collection = findCollection(ctx, args.collection);
+  assertFilter(ctx, collection, args.where);
+  for (const key of args.sort?.split(",") ?? []) assertQueryable(ctx, collection, key.trim().replace(/^-/, ""));
   const result = await new CollectionService(collection).find(
     {
       where: args.where,
@@ -379,6 +488,13 @@ export async function aggregateDocuments(
   args: { collection: string; aggregates: Record<string, any>; groupBy?: string },
 ) {
   const collection = findCollection(ctx, args.collection);
+  if (args.groupBy) assertQueryable(ctx, collection, args.groupBy);
+  for (const operation of Object.values(args.aggregates ?? {})) {
+    assertFilter(ctx, collection, operation?.where);
+    for (const key of ["countDistinct", "distinct", "sum", "avg", "min", "max"]) {
+      if (typeof operation?.[key] === "string") assertQueryable(ctx, collection, operation[key]);
+    }
+  }
   const result = await new CollectionService(collection).aggregate(
     { aggregates: args.aggregates as never, groupBy: args.groupBy, constraint: tenantWhere(ctx, collection) },
     agentScope(ctx),
