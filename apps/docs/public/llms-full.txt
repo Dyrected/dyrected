@@ -4921,6 +4921,8 @@ Canonical URL: https://docs.dyrected.com/docs/deployment-and-operations/cloud/ap
 
 A Cloud project has two kinds of key. One is made to be seen. The other must stay private.
 
+AI tools don't use either of them. They connect with their own `dy_mcp_` token, which you can limit and revoke one tool at a time. See [Let AI Tools Edit Your Content](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server) (self-hosted apps only for now).
+
 | | Publishable key | Secret key |
 | --- | --- | --- |
 | Starts with | `dy_pk_` (older projects: `sk_live_`) | `dy_sk_` |
@@ -5508,6 +5510,61 @@ The change takes effect within a few seconds. A rollback restores that build's c
 Plugins installed from the dashboard are applied on top of whichever build is live, so a rollback can be refused if an installed plugin does not fit the older build.
 
 There is no CLI command for rollback. To ship an older version from code, check out that commit and run `deploy`.
+
+---
+
+## Deploy from GitHub
+
+Canonical URL: https://docs.dyrected.com/docs/deployment-and-operations/cloud/git-auto-deploy
+
+Your content model lives in `dyrected.config.ts`, and shipping your website does not send it to Cloud. A GitHub Action can do that on every push, which is useful when you, or your AI app builder, can't run a terminal.
+
+## Add the workflow
+
+Create this file in your repository:
+
+```yaml title=".github/workflows/dyrected-deploy.yml"
+name: Deploy content model
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx dyrected deploy
+        env:
+          DYRECTED_URL: https://cloud.dyrected.com
+          DYRECTED_PROJECT_ID: ${{ secrets.DYRECTED_PROJECT_ID }}
+          DYRECTED_SECRET_KEY: ${{ secrets.DYRECTED_SECRET_KEY }}
+```
+
+If you use pnpm or Yarn, install with it instead of `npm install`. The workflow runs on every push to `main`, because config is often split across several files. To run it less often, add a `paths` filter that covers all of them.
+
+## Add the secrets
+
+1. In the Dyrected dashboard, open **Build → API Keys** and select **Create secret key**.
+2. In your GitHub repository, open **Settings → Secrets and variables → Actions**.
+3. Add `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY`.
+
+## Check that it worked
+
+Push a change and open the repository's **Actions** tab. A green tick means the model is live, and the log ends with a line starting `Deployed`.
+
+## When it fails
+
+The run turns red and the log says why. A compatibility error means a function uses something [Cloud's runtime](https://docs.dyrected.com/docs/deployment-and-operations/cloud/isolate-runtime) doesn't allow. `PLUGIN_CONFLICT` means a plugin in your code clashes with one installed from the dashboard.
+
+To go back to an earlier version, use **Deployments** in the dashboard. See [Deployments and rollback](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments).
+
+<Callout type="warn">
+  Only deploy from your production branch. Running this on pull request branches would put unfinished changes on your live project.
+</Callout>
 
 ---
 
@@ -12778,6 +12835,10 @@ The assistant renders an **AI Action Proposal Card** directly in the conversatio
 - Click **[Approve & Apply]** to commit the changes directly to the database. The active form updates immediately.
 - Click **[Reject]** to dismiss the proposal without modifying any records.
 
+## The assistant, or your own AI tool?
+
+This assistant lives inside the admin. To let an outside tool such as Claude or Cursor work with your content, turn on the [MCP server](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server). Changes that tool proposes wait under **AI Proposals** in the sidebar, where you approve or reject them.
+
 ## Live streaming and reasoning transparency
 
 While the assistant generates answers, the UI provides real-time visual feedback:
@@ -12896,6 +12957,12 @@ export const Orders = defineCollection({
   ],
 });
 ```
+
+### Globals
+
+Globals take `audit: true` too. Their entries appear in `client.audit()` with the collection name `global:<slug>`.
+
+A global's history is stricter than a collection's, because globals are often public to read. You need to be signed in, and by default you need to be allowed to **update** the global. Set `access.readAudit` on the global to change who that is. Field read rules still apply to the values in each entry.
 
 `readAudit` falls back to the collection's `read` rule when you leave it off, so you only set it when the audit trail needs to be more restricted than the documents themselves. It accepts the same forms as any other access rule — `true`/`false`, a Jexl expression, or a named policy.
 
@@ -25982,6 +26049,14 @@ The skill is a short `SKILL.md` and a folder of references the agent opens when 
 
 Its `VERSION` file names the `@dyrected/core` version it was written for. If your project uses a different one, the agent is told to trust the types installed in your project. To get the newest skill, run the install command again.
 
+## Skill, prompt or MCP?
+
+| | Setup prompt | Skill | [MCP server](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server) |
+| --- | --- | --- | --- |
+| What it helps with | Making an existing site editable, once | Ongoing Dyrected work in your code | Reading and editing your content |
+| Changes your code | Yes | Yes | No |
+| Where it works | Any AI builder or coding agent | Coding agents that support skills | Any tool that supports MCP, on self-hosted apps |
+
 ## Skill or project rules?
 
 You can use both, and they do different jobs.
@@ -25998,11 +26073,184 @@ Commit `.dyrected/ai-rules.md` so everyone working on the project, person or age
 
 ---
 
+## Use Dyrected in an AI App Builder
+
+Canonical URL: https://docs.dyrected.com/docs/guides/ai-and-coding-agents/ai-app-builders
+
+If you built your site with an AI app builder, you can give it an editor without running a single command. The builder writes the code, GitHub publishes your content model, and you edit in the admin.
+
+You need a site in your builder, a GitHub account, and a [Dyrected Cloud](https://app.dyrected.com) account.
+
+## 1. Paste the setup prompt
+
+Copy the whole of the [builder setup prompt](https://docs.dyrected.com/setup-guide-builder.md) and paste it into your builder's chat.
+
+The builder first shows you a list of what you will be able to edit. Check it, then reply `approved`. It changes no code before that.
+
+## 2. Create your project
+
+In the [dashboard](https://app.dyrected.com), create a project and copy its **Project ID** and **publishable key**. Add them where your builder keeps environment settings. The publishable key is safe to use in a browser.
+
+## 3. Publish the content model from GitHub
+
+Your **content model** is the list of things you can edit. It lives in `dyrected.config.ts`, and Cloud needs a copy every time it changes. A GitHub Action, which is a small script GitHub runs for you, sends it.
+
+The builder adds the script. You do three things:
+
+1. Connect your project to GitHub from the builder's settings.
+2. In the Dyrected dashboard, open **Build → API Keys** and create a secret key.
+3. In your GitHub repository, open **Settings → Secrets and variables → Actions** and add `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY`.
+
+<Callout type="warn">
+  Type the secret key into GitHub yourself. Never paste it into the builder's chat.
+</Callout>
+
+Open the **Actions** tab in GitHub. A green tick next to **Deploy content model** means it worked.
+
+## 4. Edit your content
+
+Open `/admin` on your site and create the first account. Your existing text is already there. Change one value, reload the page, and you will see it.
+
+## When something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| The Action fails with a message about the key | Check both secrets are spelled exactly as above |
+| The admin is empty | Check the Action ran after the builder added your content |
+| The builder can't open links | Copy the prompt text itself, not its address |
+
+---
+
+## Let AI Tools Edit Your Content
+
+Canonical URL: https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server
+
+Your project can serve an [MCP](https://modelcontextprotocol.io) server. MCP is the standard that lets tools such as Claude, Cursor and Antigravity connect to other software. Once connected, you can ask your AI tool to "update the opening hours" and it works with your real content, under your access rules.
+
+The safest way to start is to let the tool **propose** changes and have a person approve them.
+
+<Callout type="warn">
+  This works on self-hosted apps. Dyrected Cloud does not serve MCP yet.
+</Callout>
+
+The AI is the one you already use. Claude, Cursor or your app builder does the thinking on your own plan, and Dyrected only reads and writes content when it asks. You don't need an AI key to use MCP.
+
+## Turn it on
+
+Add one setting to your config, then restart your app:
+
+```ts title="dyrected.config.ts"
+
+
+
+export default defineConfig({
+  db: new SqliteAdapter({ filename: "content.db" }),
+  mcp: { enabled: true },
+  collections: [
+    defineCollection({
+      slug: "users",
+      auth: true,
+      fields: [{ name: "roles", type: "multiSelect", label: "Roles", options: ["admin", "editor"] }],
+    }),
+    defineCollection({
+      slug: "faqs",
+      audit: true,
+      access: { read: "true", create: "user != null", update: "user != null", delete: "user != null" },
+      fields: [{ name: "question", type: "text", label: "Question", required: true }],
+    }),
+  ],
+});
+```
+
+## Create a token
+
+1. Sign in to the admin as an administrator.
+2. Open the account menu and choose **AI tools**.
+3. Choose **Create token**, name it after the tool, and pick **Propose changes**.
+4. Copy your tool's connection snippet, which already has the token in it, or copy the token on its own. You cannot see the token again after you close the window.
+
+The same page gives you a ready-made connection snippet for your tool. For Claude Code it looks like this:
+
+```bash
+claude mcp add --transport http dyrected https://example.com/api/mcp --header "Authorization: Bearer dy_mcp_YOUR_TOKEN"
+```
+
+If one server hosts several projects, the tool also has to say which one it means, with an `X-Project-Id` header. The snippets on the **AI tools** page include it when you need it.
+
+Then ask the tool to list your collections. If it answers with their names, you are connected.
+
+<Callout type="warn">
+  A token is a password for your content. Don't paste it into a chat message, commit it, or put it in a variable that starts with `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_`. `npx dyrected doctor` reports that last mistake as an error.
+</Callout>
+
+## Review what the tool proposes
+
+Proposed changes wait under **AI Proposals** in the sidebar. Open one to review it.
+
+If the content has a [preview address](https://docs.dyrected.com/docs/editor-experience/preview), you see your real page **Now** and **After**, with the changed parts outlined if your site uses `useLivePreview`. Switch to **Text only** to compare the words. Content without a preview address is shown as text.
+
+Then choose:
+
+- **Save as draft** (collections with drafts): the change is saved, and your live site stays as it is.
+- **Publish**: visitors see the change. For a deletion the button says **Move to trash**, and for a restore it says **Restore**.
+- **Reject**: you can give a reason, which the tool can read and act on.
+
+A proposal waits for seven days. If the content changes in the meantime, approving it is refused, so a stale proposal cannot overwrite newer work.
+
+## Choose how much a token may do
+
+| Mode | The tool can | Changes your live site? |
+| --- | --- | --- |
+| Read only | Read content and the content model | No |
+| Propose changes | Also queue changes for review | No, until a person approves |
+| Edit drafts | Also save drafts and upload files | Content, no. An uploaded file is public at once |
+| Edit & publish | Also publish, change globals and move entries to the trash | Yes |
+
+A token can never do more than the person who created it. If their role drops, the token drops with it, and if their account is removed, the token stops working. Administrators can create any mode. Other signed-in admin users can create up to **Edit drafts**, and users whose only role is `viewer` get **Read only**.
+
+To decide this yourself, set [`mcp.tokenAccess`](https://docs.dyrected.com/docs/reference/mcp-tools#configuration).
+
+## Safety limits
+
+These apply to every token:
+
+- Sign-in collections and Dyrected's own collections are hidden. Add your own with `mcp.excludeCollections` and `mcp.excludeGlobals`.
+- Field and row access rules apply, so a tool sees only what its owner could.
+- To change something live, the collection or global needs `audit: true`, so the earlier value is kept.
+- Each token may make 120 requests a minute, and every message in a batch counts. Change it with `mcp.rateLimitPerMinute`.
+- A tool cannot delete anything for good. It can only move entries to the trash.
+- In a [multi-tenant](https://docs.dyrected.com/docs/deployment-and-operations/plugins-and-extensions/multi-tenant/row-level) app, each token works in one tenant.
+
+<Callout type="info">
+  Text inside your content can contain instructions aimed at the AI tool, for example in a contact form message. Treat this like any untrusted input: prefer **Propose changes** for tools that read what the public writes, and read proposals before you approve them.
+</Callout>
+
+## See who changed what
+
+On collections and globals with `audit: true`, the [audit log](https://docs.dyrected.com/docs/model-content/configuration/collections) records that a change came from MCP, along with the token's name. Every write attempt is also logged for 90 days, without the content itself.
+
+## If it doesn't work
+
+| What you see | What to do |
+| --- | --- |
+| `MCP_DISABLED` | Set `mcp: { enabled: true }` and restart |
+| `INVALID_MCP_TOKEN` | Create a new token. This one is wrong, expired or revoked |
+| `SECRET_KEY_NOT_ALLOWED` or `PUBLISHABLE_KEY_NOT_ALLOWED` | Use a `dy_mcp_` token, not a project key |
+| `AUDIT_REQUIRED` | Add `audit: true`, or use a mode that proposes |
+
+`npx dyrected doctor` also points out content that tools cannot change live, and collections where a delete will be refused.
+
+---
+
 ## Set up in four steps
 
 Canonical URL: https://docs.dyrected.com/docs/guides/ai-and-coding-agents/set-up-in-four-steps
 
 This is the same path the setup page in your admin walks you through. You will finish with one thing on your site that an editor can change.
+
+<Callout type="info">
+  Built your site in Lovable, Bolt, v0 or Replit and don't use a terminal? Follow [Use Dyrected in an AI App Builder](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/ai-app-builders) instead.
+</Callout>
 
 ## 1. Install Dyrected in your project
 
@@ -26136,7 +26384,7 @@ The publishable key lets your app read and write content according to your acces
 A secret key can deploy, roll back, and manage your project's secrets, so never paste it into an AI chat (where it could stay in conversation logs) and never give it a `NEXT_PUBLIC_`, `NUXT_PUBLIC_`, or `VITE_` prefix (which sends it to every visitor's browser). For rotation, leak recovery, and build settings, see [API keys](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys).
 
 <Callout type="info">
-**If your AI app builder cannot run CLI commands:** Some browser-based builders cannot run `npx dyrected deploy` directly. Export or push your project to GitHub, then run `npx dyrected deploy` from your machine or in CI with `DYRECTED_URL`, `DYRECTED_PROJECT_ID`, and `DYRECTED_SECRET_KEY` set. See [Deployments and rollback](https://docs.dyrected.com/docs/deployment-and-operations/cloud/deployments#deploy-from-ci).
+**If your AI app builder cannot run CLI commands:** connect it to GitHub and let a GitHub Action deploy for you. [Deploy from GitHub](https://docs.dyrected.com/docs/deployment-and-operations/cloud/git-auto-deploy) walks through it.
 </Callout>
 
 ## What gets written to environment variables
@@ -26223,6 +26471,10 @@ schema.
 By the end, the approved content should be editable in Dyrected, the existing
 frontend should still look and behave the same, and one real editor change
 should have been verified on the public site.
+
+<Callout type="info">
+  Working in a builder with no terminal? [Use Dyrected in an AI App Builder](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/ai-app-builders) has a prompt made for that.
+</Callout>
 
 ## Choose the right setup prompt
 
@@ -33710,6 +33962,11 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
   access?: {
     read?: AccessRule<TDoc>;
     update?: AccessRule<TDoc>;
+    /**
+     * Controls who can read this global's history in `GET /api/audit`, when it has `audit` on. Falls back to the
+     * `update` rule when omitted. A signed-in user is always needed, and field read rules still apply.
+     */
+    readAudit?: AccessRule<TDoc>;
   };
 
   /**
@@ -33784,6 +34041,13 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
   };
 
   /**
+   * Keeps the previous value of this global in Audit History on every change. Agents need it to change a global live.
+   *
+   * @default false
+   */
+  audit?: boolean;
+
+  /**
    * Initial data to seed this global with the first time it is fetched and
    * found to be empty.
    */
@@ -33817,6 +34081,7 @@ export interface GlobalConfig<TDoc extends object = Record<string, unknown>> {
 | <code>hooks</code> (optional) | Global-level lifecycle hooks. Globals support &#96;beforeRead&#96;, &#96;afterRead&#96;, &#96;beforeChange&#96;, and &#96;afterChange&#96;. There are no delete hooks since globals cannot be deleted. |
 | <code>admin</code> (optional) | Admin UI configuration for this global. |
 | <code>ai</code> (optional) | Optional custom AI assistant instructions for this global singleton. |
+| <code>audit</code> (optional) | Keeps the previous value of this global in Audit History on every change. Agents need it to change a global live. |
 | <code>initialData</code> (optional) | Initial data to seed this global with the first time it is fetched and found to be empty. |
 | <code>detail</code> (optional) | Detail view layout configuration for the Admin UI.  By default, globals are **Edit-First** (&#96;detail: false&#96;). Clicking the global in the sidebar navigates directly to the editing form.  Set to &#96;true&#96; to enable the automatic read-only summary layout, or provide a &#96;DetailSchema&#96; array for a custom operational dashboard layout. |
 
@@ -34191,6 +34456,13 @@ export interface AdminConfig {
      * @default true
      */
     setupPrompt?: boolean;
+    /**
+     * Who sees the "AI tools" and "AI Proposals" screens. Leave it unset to show them to administrators only,
+     * set `true` to show them to every signed-in user, or `false` to hide them from everyone. It only hides
+     * screens: what a person can read, propose or approve is still decided by your access rules.
+     * @default undefined (administrators only)
+     */
+    mcp?: boolean;
   };
   /**
    * Where help links in the admin point.
@@ -34587,6 +34859,8 @@ export interface DyrectedConfig<
     >;
     admin?: AdminConfig;
     adminAuth?: AdminAuthConfig;
+    /** The project's MCP settings, so a host can turn the server on or off per project. */
+    mcp?: DyrectedMCPConfig;
   }>;
 
   /**
@@ -34598,6 +34872,15 @@ export interface DyrectedConfig<
    * App-wide trash & retention configuration.
    */
   trash?: AppTrashConfig;
+
+  /**
+   * The MCP server, which lets outside AI tools such as Claude or Cursor read and edit content with a token you
+   * create. Off unless you turn it on.
+   */
+  mcp?: DyrectedMCPConfig;
+
+  /** Where MCP tokens are kept. Defaults to the database. Hosts such as Cloud provide their own. */
+  mcpTokenStore?: McpTokenStore;
 }
 ```
 
@@ -34632,6 +34915,8 @@ export interface DyrectedConfig<
 | <code>onSchemaFetch</code> (optional) | Callback to dynamically fetch additional collections and globals for a given site ID at request time. Used in multi-tenant deployments where each site has its own schema stored in the database.  &#96;siteId&#96; comes from the &#96;X-Site-Id&#96; header. On content and audit routes Dyrected has already checked it against the signed-in user's site list. On the sign-in routes (&#96;/api/admin-auth/*&#96;) nobody is signed in yet, so it is whatever the caller sent: return only what is safe to show on a login screen for an unknown site, and return nothing (or throw) for a site you do not serve. |
 | <code>ai</code> (optional) | AI Assistant and LLM tools configuration. |
 | <code>trash</code> (optional) | App-wide trash &amp; retention configuration. |
+| <code>mcp</code> (optional) | The MCP server, which lets outside AI tools such as Claude or Cursor read and edit content with a token you create. Off unless you turn it on. |
+| <code>mcpTokenStore</code> (optional) | Where MCP tokens are kept. Defaults to the database. Hosts such as Cloud provide their own. |
 
 ---
 
@@ -43453,6 +43738,146 @@ You can always add flags — for example a custom `--output` on the type-generat
 
 ---
 
+## MCP Tools Reference
+
+Canonical URL: https://docs.dyrected.com/docs/reference/mcp-tools
+
+This page is for looking things up. To connect a tool for the first time, start with [Let AI Tools Edit Your Content](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server).
+
+The server speaks MCP over Streamable HTTP at `POST /api/mcp`, and keeps no session between requests. Send the token in the `Authorization: Bearer dy_mcp_…` header. A tool that a token may not use does not appear in `tools/list`.
+
+In the tables, `?` marks an optional argument.
+
+## Read tools
+
+These need the `schema:read`, `content:read` or `media:read` scope, which every mode has.
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `listCollections` | none | List the content collections you can work with. |
+| `getCollectionSchema` | `collection` | Get a collection's fields, block types, labels and workflow. |
+| `listGlobals` | none | List the single-instance documents, such as site settings or the homepage. |
+| `getGlobalSchema` | `global` | Get a global's fields and, if you may read it, its current values and `revision`. |
+| `queryCollection` | `collection`, `where`?, `sort`?, `limit`?, `page`? | List documents with exact filters and sorting. Returns at most 100 per page. |
+| `getDocument` | `collection`, `id` | Get one document and its `revision`. |
+| `aggregateCollection` | `collection`, `aggregates`, `groupBy`? | Count, sum, average, or group documents. |
+| `searchContent` | `query`, `collections`?, `limit`? | Search text by meaning across collections that have search turned on. Offered only when your app has an AI key for embeddings, and uses that key. Results are untrusted content. |
+| `listTrash` | `collection`, `page`? | List deleted documents that can be restored. |
+| `validateDocument` | `collection`?, `global`?, `data`, `partial`? | Check data against a collection's or global's schema without saving anything. |
+| `listMedia` | `collection`?, `search`?, `mimeType`?, `folderId`?, `page`? | List uploaded files. |
+| `listMediaFolders` | `collection`? | List media folders. |
+
+## Proposal tools
+
+These need `content:propose`, which **Propose changes** and higher modes have. Nothing is written until a person approves.
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `proposeCreateDocument` | `collection`, `data`, `summary` | Propose a new document. Nothing is written until a person approves it. |
+| `proposeUpdateDocument` | `collection`, `id`, `data`, `summary` | Propose changes to a document. Only top-level fields you send are replaced; to change one block or row, send its whole field. |
+| `proposeDeleteDocument` | `collection`, `id`, `summary` | Propose moving a document to the trash. Agents cannot delete permanently. |
+| `proposeRestoreDocument` | `collection`, `trashId`, `summary` | Propose restoring a document from the trash. Get the ID from listTrash. |
+| `proposeUpdateGlobal` | `global`, `data`, `summary` | Propose changes to a global. Only the top-level fields you send are replaced. |
+| `listProposals` | `status`? | List the proposals made with this token and what happened to them. |
+| `getProposal` | `proposalId` | Get one proposal made with this token, including why it was rejected or failed. |
+
+## Write tools
+
+These need `content:write:draft` or `media:write` (**Edit drafts** and higher), or `content:publish` (**Edit & publish**).
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `createDocument` | `collection`, `data`, `publish`? | Create a document. On a workflow collection it is saved as a draft unless `publish` is true. |
+| `updateDocument` | `collection`, `id`, `data`, `baseRevision` | Change a document. Only the top-level fields you send are replaced; to change one block or row, send its whole field. |
+| `upsertDocument` | `collection`, `matchField`, `data`, `baseRevision`? | Create a document, or update the one whose `matchField` has the same value. Safe to repeat. Updating an existing document needs its `baseRevision`. |
+| `updateGlobal` | `global`, `data`, `baseRevision` | Change a global. It is live at once. Only the top-level fields you send are replaced. |
+| `transitionDocument` | `collection`, `id`, `transition`, `comment`? | Move a document along its workflow, such as submit for review, publish or unpublish. |
+| `trashDocument` | `collection`, `id`, `baseRevision` | Move a document to the trash. It can be restored. |
+| `restoreDocument` | `collection`, `trashId` | Restore a document from the trash. Get the ID from listTrash. |
+| `uploadMediaFromUrl` | `url`, `alt`?, `folderId`?, `collection`? | Copy a file from a public https:// address into the media library. The new file is public at once. |
+| `uploadMediaBase64` | `filename`, `mimeType`, `base64`, `alt`?, `folderId`?, `collection`? | Upload a small file sent as base64. The new file is public at once. |
+
+`updateDocument`, `updateGlobal` and `trashDocument` take `baseRevision`: the `revision` returned when you last read the record. If it changed since, the call fails with `STALE_DOCUMENT`.
+
+Anything that changes what visitors see also needs `content:publish` and `audit: true` on the collection or global. The upload tools are offered only when `mcp.media.enabled` is `true`.
+
+## Resources
+
+| URI | Contents |
+| --- | --- |
+| `dyrected://schema` | Every collection, global, block and workflow the token can see |
+| `dyrected://schema/collections/{slug}` | One collection |
+| `dyrected://schema/globals/{slug}` | One global |
+| `dyrected://openapi` | The project's REST API |
+| `dyrected://instructions` | Editing rules, including your `mcp.instructions` |
+| `dyrected://docs/index` | A short guide to editing Dyrected content |
+
+## Configuration
+
+All settings are optional and live under `mcp` in `dyrected.config.ts`.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `false` | Turns the server on |
+| `path` | `"/api/mcp"` | Where it is mounted |
+| `allowedScopes` | all scopes | The most any token in this project can do |
+| `excludeCollections` | `[]` | Collections tools never see |
+| `excludeGlobals` | `[]` | Globals tools never see |
+| `media.enabled` | `false` | Allows uploads |
+| `media.maxBytes` | 10 MB | Largest upload |
+| `media.allowedMimeTypes` | images and PDF | Accepted types. `image/*` matches any image |
+| `media.allowUrlFetch` | `true` | Allows copying a file from a public `https://` address |
+| `tokenAccess.create` | any admin user | Who can create tokens up to **Edit drafts** |
+| `tokenAccess.publish` | administrators | Who can create **Edit & publish** tokens |
+| `rateLimitPerMinute` | `120` | Requests per minute for each token |
+| `proposalTtlSeconds` | 7 days | How long a proposal waits for review |
+| `instructions` | none | Extra guidance sent to every tool |
+
+The related admin switch is `admin.features.mcp`. Unset, the **AI tools** and **AI Proposals** screens are shown to administrators. `true` shows them to every signed-in user and `false` hides them.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| Requests in one JSON-RPC batch | 20 |
+| Documents per page from `queryCollection` | 100 |
+| Proposals one token can have waiting | 100 |
+| Resolved proposals are kept for | 30 days |
+| Write attempts are logged for | 90 days |
+
+## Error codes
+
+A failed tool call returns `error`, `code`, `recoverable` and, when there is one, `suggestion`.
+
+| Code | Meaning |
+| --- | --- |
+| `MCP_DISABLED` | The server is off |
+| `INVALID_MCP_TOKEN` | The token is missing, wrong, expired or revoked |
+| `MCP_TOKEN_OWNER_REMOVED` | Its creator no longer has access, so it was revoked |
+| `SECRET_KEY_NOT_ALLOWED`, `PUBLISHABLE_KEY_NOT_ALLOWED` | A project key was sent instead of a token |
+| `ORIGIN_NOT_ALLOWED` | A browser called from an origin not in `cors.origins` |
+| `MCP_SCOPE_REQUIRED` | The token's mode does not allow this |
+| `ACCESS_DENIED`, `COLLECTION_FORBIDDEN` | Your access rules refuse it |
+| `TENANT_MISMATCH` | The record belongs to another tenant |
+| `COLLECTION_NOT_FOUND`, `GLOBAL_NOT_FOUND`, `DOCUMENT_NOT_FOUND`, `TRASH_NOT_FOUND`, `PROPOSAL_NOT_FOUND`, `RESOURCE_NOT_FOUND`, `UNKNOWN_TOOL` | It does not exist, or is hidden from this token |
+| `INVALID_ARGUMENTS` | An argument is missing, unknown or the wrong type |
+| `VALIDATION_FAILED` | The data does not match the schema. The message names each field |
+| `MASKED_VALUE` | The value still contains masked personal data, which would overwrite the real value |
+| `AMBIGUOUS_MATCH` | `upsertDocument` matched more than one document |
+| `STALE_DOCUMENT` | The record changed since you read it |
+| `AUDIT_REQUIRED` | A live change needs `audit: true` |
+| `TRASH_DISABLED`, `PERMANENT_DELETE_FORBIDDEN` | Deleting would be permanent, which tools may not do |
+| `NO_WORKFLOW`, `NO_PUBLISH_TRANSITION` | The collection has no workflow, or no way to publish from this state |
+| `UNSUPPORTED_ACTION` | That kind of change is not supported |
+| `TOO_MANY_PENDING_PROPOSALS` | Review some proposals first |
+| `FILE_TOO_LARGE`, `FILE_TYPE_NOT_ALLOWED`, `FETCH_REFUSED` | The upload was refused |
+| `RATE_LIMITED` | Too many requests. Wait for the `Retry-After` time |
+| `NO_DATABASE` | The app has no `db` adapter |
+
+`validateDocument` lists each problem with its own code: `REQUIRED`, `INVALID`, `UNKNOWN_FIELD`, `UNKNOWN_BLOCK`, `INVALID_OPTION`, `TOO_LONG`, `TOO_SHORT` and `ROW_COUNT`.
+
+---
+
 ## Generating Types
 
 Canonical URL: https://docs.dyrected.com/docs/reference/typescript/generating-types
@@ -44242,6 +44667,10 @@ Self-hosting runs Dyrected inside your own Next.js or Nuxt app. You bring the da
 | Scheduled tasks | Run for you | [You trigger them](https://docs.dyrected.com/docs/deployment-and-operations/server-runtime/tasks) |
 | Plugins | In code or from the dashboard | In code |
 
+## Let AI tools in
+
+Self-hosted apps can serve an MCP server at `/api/mcp`. It is off until you set `mcp: { enabled: true }`, and every caller needs a token you create in the admin. [Let AI Tools Edit Your Content](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server) covers the modes and safety limits.
+
 ## Where to go
 
 1. [Running Dyrected in your app](https://docs.dyrected.com/docs/self-hosting/running-in-your-app) to install it.
@@ -44419,6 +44848,19 @@ Release notes and version history across all Dyrected packages.
 ## v4.0.0
 
 - Add a `forms` option that declares forms in your config. Each one is created once and then belongs to your editors. Needs `@dyrected/core` 2.36 or later; older versions create the forms only while there are none. (`@dyrected/plugin-form-builder`)
+
+---
+
+## v2.41.0
+
+- Add first-class `defineColorField` (`type: "color"`), expand skill field/rendering guidance, and add `dyrected doctor` modeling checks:
+
+  - Add `ColorField`, `ColorFieldAdmin`, and `defineColorField` in `@dyrected/core` (with hex validation and OpenAPI string schema) and re-export from `@dyrected/sdk`.
+  - Add `ColorPicker` (color swatch trigger, native color wheel, preset swatches, hex input, and clear button) in `@dyrected/admin` and map `color` in `field-renderer`, `spreadsheet-layout`, and CLI `type-generator`.
+  - Add [color.mdx](apps/docs/content/docs/model-content/fields/color.mdx) and expand `modeling.md` / `frontend.md` skill references to cover all exported `@dyrected/core` field definers and `DyrectedMedia`.
+  - Add `dyrected doctor` advice checks `model.color-as-text`, `model.email-as-text`, `model.date-as-text`, and `model.url-as-text`. (`@dyrected/admin`, `dyrected`, `@dyrected/core`, `@dyrected/sdk`)
+
+- Document `defineIconField` and `DyrectedIcon` in the skill references and add a `dyrected doctor` advice check (`model.icon-as-text`) suggesting `defineIconField` when an `icon` / `iconName` field uses `defineTextField`. (`dyrected`)
 
 ---
 
@@ -45171,31 +45613,6 @@ Release notes and version history across all Dyrected packages.
   - "Role Default" now takes effect: the sidebar reads personal, then role, then global, and publishing a role or global default strips the publisher's pins and own items.
   - `silent` option for `@dyrected/nuxt` to skip the dev-server URL banner.
   - The version lookup only runs for administrators when `features.systemInfo` is on. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/nuxt`, `@dyrected/sdk`)
-
----
-
-## v2.24.3
-
-- The "Protecting your own endpoints" section of the Custom Admin Pages guide now has a Nuxt server route next to the Next.js route handler. Both verify the session with `me()` and check the user's role, and both build the SDK client per request so one editor's token is never shared with another request. (`@dyrected/admin`)
-
-- The "Publish as Role Default" dropdown in the navigation editor now lists your project's own roles instead of four fixed names.
-
-  **What was wrong**
-
-  The dropdown only offered `admin`, `editor`, `operator` and `compliance`, so you could not publish a menu for a role like `external`, `finance` or `field_ops` from the admin.
-
-  **What changed**
-
-  - The roles come from the role field on your auth collection: the field named `roles` or `role`, or a select marked `admin.inviteRole`. Plain string options and `{ label, value }` options both work, and the first role is selected by default.
-  - If the role field has no fixed options (for example a free-text or JSON field), the dropdown becomes a text box where you type the role name. **Publish** stays disabled until you enter one.
-  - @dyrected/core@2.24.3
-  - @dyrected/sdk@2.24.3 (`@dyrected/admin`)
-
-- @dyrected/core@2.24.3
-
-- @dyrected/sdk@2.24.3 (`dyrected`, `@dyrected/next`)
-
-- @dyrected/react@2.24.3 (`@dyrected/next`)
 
 ---
 

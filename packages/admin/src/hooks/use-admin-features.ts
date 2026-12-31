@@ -10,6 +10,8 @@ export const DEFAULT_DOCS_URL = "https://docs.dyrected.com"
  * - `systemInfo`: the version and update panel. On by default, and only ever shown to
  *   administrators.
  * - `setupPrompt`: the "Set up" screen that generates an AI prompt. On by default.
+ * - `aiScreens`: the "AI tools" and "AI Proposals" screens. Administrators only unless
+ *   `features.mcp` says otherwise.
  * - `docsUrl`: where help links point, or `null` when the host set `links.docs` to `false`.
  * - `canFixSetup`: whether to show this user problems that only a developer or administrator can
  *   fix.
@@ -25,6 +27,7 @@ export function useAdminFeatures() {
 
   const setupPrompt = admin?.features?.setupPrompt !== false
   const systemInfo = admin?.features?.systemInfo !== false && isAdmin
+  const aiScreens = !!user && (admin?.features?.mcp ?? isAdmin)
   const docs = admin?.links?.docs
   const docsUrl = docs === false ? null : typeof docs === "string" && docs.trim() ? docs : DEFAULT_DOCS_URL
 
@@ -32,5 +35,5 @@ export function useAdminFeatures() {
   const hasRoles = Boolean(authCollection?.fields?.some((field) => field.name === "roles" || field.name === "role"))
   const canFixSetup = isAdmin || !hasRoles
 
-  return { setupPrompt, systemInfo, docsUrl, setupPageVisible: setupPrompt || systemInfo, canFixSetup }
+  return { setupPrompt, systemInfo, aiScreens, docsUrl, setupPageVisible: setupPrompt || systemInfo, canFixSetup }
 }

@@ -1,0 +1,46 @@
+---
+title: Use Dyrected in an AI App Builder
+description: Make a Lovable, Bolt, v0 or Replit site editable without opening a terminal.
+---
+
+If you built your site with an AI app builder, you can give it an editor without running a single command. The builder writes the code, GitHub publishes your content model, and you edit in the admin.
+
+You need a site in your builder, a GitHub account, and a [Dyrected Cloud](https://app.dyrected.com) account.
+
+## 1. Paste the setup prompt
+
+Copy the whole of the [builder setup prompt](https://docs.dyrected.com/setup-guide-builder.md) and paste it into your builder's chat.
+
+The builder first shows you a list of what you will be able to edit. Check it, then reply `approved`. It changes no code before that.
+
+## 2. Create your project
+
+In the [dashboard](https://app.dyrected.com), create a project and copy its **Project ID** and **publishable key**. Add them where your builder keeps environment settings. The publishable key is safe to use in a browser.
+
+## 3. Publish the content model from GitHub
+
+Your **content model** is the list of things you can edit. It lives in `dyrected.config.ts`, and Cloud needs a copy every time it changes. A GitHub Action, which is a small script GitHub runs for you, sends it.
+
+The builder adds the script. You do three things:
+
+1. Connect your project to GitHub from the builder's settings.
+2. In the Dyrected dashboard, open **Build → API Keys** and create a secret key.
+3. In your GitHub repository, open **Settings → Secrets and variables → Actions** and add `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY`.
+
+<Callout type="warn">
+  Type the secret key into GitHub yourself. Never paste it into the builder's chat.
+</Callout>
+
+Open the **Actions** tab in GitHub. A green tick next to **Deploy content model** means it worked.
+
+## 4. Edit your content
+
+Open `/admin` on your site and create the first account. Your existing text is already there. Change one value, reload the page, and you will see it.
+
+## When something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| The Action fails with a message about the key | Check both secrets are spelled exactly as above |
+| The admin is empty | Check the Action ran after the builder added your content |
+| The builder can't open links | Copy the prompt text itself, not its address |

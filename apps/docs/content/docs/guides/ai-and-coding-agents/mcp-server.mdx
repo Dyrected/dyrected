@@ -1,0 +1,119 @@
+---
+title: Let AI Tools Edit Your Content
+description: Turn on your project's MCP server, create a token, and review what an AI tool asks to change.
+---
+
+Your project can serve an [MCP](https://modelcontextprotocol.io) server. MCP is the standard that lets tools such as Claude, Cursor and Antigravity connect to other software. Once connected, you can ask your AI tool to "update the opening hours" and it works with your real content, under your access rules.
+
+The safest way to start is to let the tool **propose** changes and have a person approve them.
+
+<Callout type="warn">
+  This works on self-hosted apps. Dyrected Cloud does not serve MCP yet.
+</Callout>
+
+The AI is the one you already use. Claude, Cursor or your app builder does the thinking on your own plan, and Dyrected only reads and writes content when it asks. You don't need an AI key to use MCP.
+
+## Turn it on
+
+Add one setting to your config, then restart your app:
+
+```ts title="dyrected.config.ts"
+import { defineCollection, defineConfig } from "@dyrected/core";
+import { SqliteAdapter } from "@dyrected/db-sqlite";
+
+export default defineConfig({
+  db: new SqliteAdapter({ filename: "content.db" }),
+  mcp: { enabled: true },
+  collections: [
+    defineCollection({
+      slug: "users",
+      auth: true,
+      fields: [{ name: "roles", type: "multiSelect", label: "Roles", options: ["admin", "editor"] }],
+    }),
+    defineCollection({
+      slug: "faqs",
+      audit: true,
+      access: { read: "true", create: "user != null", update: "user != null", delete: "user != null" },
+      fields: [{ name: "question", type: "text", label: "Question", required: true }],
+    }),
+  ],
+});
+```
+
+## Create a token
+
+1. Sign in to the admin as an administrator.
+2. Open the account menu and choose **AI tools**.
+3. Choose **Create token**, name it after the tool, and pick **Propose changes**.
+4. Copy your tool's connection snippet, which already has the token in it, or copy the token on its own. You cannot see the token again after you close the window.
+
+The same page gives you a ready-made connection snippet for your tool. For Claude Code it looks like this:
+
+```bash
+claude mcp add --transport http dyrected https://example.com/api/mcp --header "Authorization: Bearer dy_mcp_YOUR_TOKEN"
+```
+
+If one server hosts several projects, the tool also has to say which one it means, with an `X-Project-Id` header. The snippets on the **AI tools** page include it when you need it.
+
+Then ask the tool to list your collections. If it answers with their names, you are connected.
+
+<Callout type="warn">
+  A token is a password for your content. Don't paste it into a chat message, commit it, or put it in a variable that starts with `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_`. `npx dyrected doctor` reports that last mistake as an error.
+</Callout>
+
+## Review what the tool proposes
+
+Proposed changes wait under **AI Proposals** in the sidebar. Open one to review it.
+
+If the content has a [preview address](/docs/editor-experience/preview), you see your real page **Now** and **After**, with the changed parts outlined if your site uses `useLivePreview`. Switch to **Text only** to compare the words. Content without a preview address is shown as text.
+
+Then choose:
+
+- **Save as draft** (collections with drafts): the change is saved, and your live site stays as it is.
+- **Publish**: visitors see the change. For a deletion the button says **Move to trash**, and for a restore it says **Restore**.
+- **Reject**: you can give a reason, which the tool can read and act on.
+
+A proposal waits for seven days. If the content changes in the meantime, approving it is refused, so a stale proposal cannot overwrite newer work.
+
+## Choose how much a token may do
+
+| Mode | The tool can | Changes your live site? |
+| --- | --- | --- |
+| Read only | Read content and the content model | No |
+| Propose changes | Also queue changes for review | No, until a person approves |
+| Edit drafts | Also save drafts and upload files | Content, no. An uploaded file is public at once |
+| Edit & publish | Also publish, change globals and move entries to the trash | Yes |
+
+A token can never do more than the person who created it. If their role drops, the token drops with it, and if their account is removed, the token stops working. Administrators can create any mode. Other signed-in admin users can create up to **Edit drafts**, and users whose only role is `viewer` get **Read only**.
+
+To decide this yourself, set [`mcp.tokenAccess`](/docs/reference/mcp-tools#configuration).
+
+## Safety limits
+
+These apply to every token:
+
+- Sign-in collections and Dyrected's own collections are hidden. Add your own with `mcp.excludeCollections` and `mcp.excludeGlobals`.
+- Field and row access rules apply, so a tool sees only what its owner could.
+- To change something live, the collection or global needs `audit: true`, so the earlier value is kept.
+- Each token may make 120 requests a minute, and every message in a batch counts. Change it with `mcp.rateLimitPerMinute`.
+- A tool cannot delete anything for good. It can only move entries to the trash.
+- In a [multi-tenant](/docs/deployment-and-operations/plugins-and-extensions/multi-tenant/row-level) app, each token works in one tenant.
+
+<Callout type="info">
+  Text inside your content can contain instructions aimed at the AI tool, for example in a contact form message. Treat this like any untrusted input: prefer **Propose changes** for tools that read what the public writes, and read proposals before you approve them.
+</Callout>
+
+## See who changed what
+
+On collections and globals with `audit: true`, the [audit log](/docs/model-content/configuration/collections) records that a change came from MCP, along with the token's name. Every write attempt is also logged for 90 days, without the content itself.
+
+## If it doesn't work
+
+| What you see | What to do |
+| --- | --- |
+| `MCP_DISABLED` | Set `mcp: { enabled: true }` and restart |
+| `INVALID_MCP_TOKEN` | Create a new token. This one is wrong, expired or revoked |
+| `SECRET_KEY_NOT_ALLOWED` or `PUBLISHABLE_KEY_NOT_ALLOWED` | Use a `dy_mcp_` token, not a project key |
+| `AUDIT_REQUIRED` | Add `audit: true`, or use a mode that proposes |
+
+`npx dyrected doctor` also points out content that tools cannot change live, and collections where a delete will be refused.

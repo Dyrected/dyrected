@@ -76,6 +76,7 @@
     "zod": "^3.22.0"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@types/node": "^20.12.12",
     "@types/nodemailer": "^6.4.23",
     "tsup": "^8.5.1",

@@ -308,6 +308,13 @@ export interface AdminConfig {
      * @default true
      */
     setupPrompt?: boolean;
+    /**
+     * Who sees the "AI tools" and "AI Proposals" screens. Leave it unset to show them to administrators only,
+     * set `true` to show them to every signed-in user, or `false` to hide them from everyone. It only hides
+     * screens: what a person can read, propose or approve is still decided by your access rules.
+     * @default undefined (administrators only)
+     */
+    mcp?: boolean;
   };
   /**
    * Where help links in the admin point.

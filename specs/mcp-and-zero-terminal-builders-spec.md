@@ -120,7 +120,7 @@ flowchart LR
   subgraph Runtime["Dyrected Runtime (Cloud or Self-Hosted)"]
     DB["Collections / Globals / Media / Trash"]
     AUD["__audit / AI Proposals Queue"]
-    ADM["@dyrected/admin\nSettings → AI & MCP"]
+    ADM["@dyrected/admin\nSettings → AI tools"]
   end
 
   L -->|"commits code"| GH
@@ -192,7 +192,7 @@ export interface DyrectedMCPConfig {
 }
 ```
 
-- **Default (both Cloud and self-hosted):** **`enabled: false`**. Turning it on on Cloud is one click in **Settings → AI & MCP** (at least until Phase 0 fixes and Cloud middleware wiring are proven in production).
+- **Default (both Cloud and self-hosted):** **`enabled: false`**. Turning it on on Cloud is one click in **Settings → AI tools** (at least until Phase 0 fixes and Cloud middleware wiring are proven in production).
 - **Cloud `onSchemaFetch` fix (required):** In `dyrected-pro/apps/cloud/src/config.ts:1101`, `onSchemaFetch` currently returns only `{ collections, globals, accessPolicies, admin, adminAuth }` — **it drops `mcp`**. Update `onSchemaFetch` to forward `dynamicConfig.mcp` (and merge it with the project's dashboard toggle so that an explicit `mcp: { enabled: false }` in deployed code acts as a hard kill-switch overriding the dashboard toggle, and `excludeCollections`, `excludeGlobals`, `allowedScopes`, and `media` are always preserved).
 
 ### 5.2 Transport & Cloud Middleware Auth Fix
@@ -392,11 +392,11 @@ Do **not** assume the existing server already enforces strict validation or toke
 ### 5.8 Actionable Errors
 
 Every error names the exact setting or command that fixes it:
-- `MCP_DISABLED` — names `mcp.enabled: true` in `dyrected.config.ts` (or **Settings → AI & MCP** on Cloud).
-- `INVALID_MCP_TOKEN` — names **Settings → AI & MCP → Create token** to issue a `dy_mcp_` token.
+- `MCP_DISABLED` — names `mcp.enabled: true` in `dyrected.config.ts` (or **Settings → AI tools** on Cloud).
+- `INVALID_MCP_TOKEN` — names **Settings → AI tools → Create token** to issue a `dy_mcp_` token.
 - `MCP_TOKEN_OWNER_REMOVED` — explains the creating user no longer has access to the project; revoke and create a token under an active member.
-- `PUBLISHABLE_KEY_NOT_ALLOWED` — explains `dy_pk_` keys are browser-safe and cannot access `/api/mcp`; points to **Settings → AI & MCP**.
-- `SECRET_KEY_NOT_ALLOWED` — explains `dy_sk_` keys are for `npx dyrected deploy` and CI; points to **Settings → AI & MCP** for a scoped `dy_mcp_` token.
+- `PUBLISHABLE_KEY_NOT_ALLOWED` — explains `dy_pk_` keys are browser-safe and cannot access `/api/mcp`; points to **Settings → AI tools**.
+- `SECRET_KEY_NOT_ALLOWED` — explains `dy_sk_` keys are for `npx dyrected deploy` and CI; points to **Settings → AI tools** for a scoped `dy_mcp_` token.
 - `MCP_SCOPE_REQUIRED` — names the exact missing scope (e.g., `content:publish` for globals or collections without a workflow) and points to `propose*` or changing the token preset.
 - `MCP_COLLECTION_FORBIDDEN` — names the collection slug and points to the token allowlist or `mcp.excludeCollections`.
 - `AUDIT_REQUIRED` — names `audit: true` on the collection or global, or points to `propose*`.
@@ -410,7 +410,7 @@ Every error names the exact setting or command that fixes it:
 
 Keep `@dyrected/admin` thin — it manages configuration, tokens, and proposal review; it never runs the MCP server.
 
-### 6.1 **Settings → AI & MCP**
+### 6.1 **Settings → AI tools**
 
 Present in both `@dyrected/admin` (self-hosted & embedded) and `apps/dashboard` (Cloud):
 
@@ -490,6 +490,7 @@ Wait until `https://mcp.dyrected.com` (Phase 3 OAuth 2.1) is live before submitt
 | **Replit** | Curated catalog (`replit.com/integrations`, no open self-serve form) | Today: ship copy-paste steps for **Settings → Integrations → Add custom → Add personal/workspace MCP server** (OAuth discovery or custom header `Authorization: Bearer dy_mcp_...`). Later: partner outreach via Replit's partner program once OAuth 2.1 and real usage are live. |
 | **v0 / Vercel Marketplace** | Formal partner application (`vercel.com/marketplace`) | Highest effort, highest Next.js/v0 upside: requires a public HTTPS **Provider API** (plan selection, resource provisioning/update/delete, config JSON schemas, env-var injection) plus **Billing API** integration (installation- or resource-level, USD decimals, usage/invoices/webhooks) in addition to MCP exposure inside v0 and Vercel Agent. Treat as a dedicated follow-up after Phase 3. |
 | **Official MCP Registry** | Self-serve (`registry.modelcontextprotocol.io`) | Publish `server.json` with `remotes` (`type: "streamable-http"`) pointing to `https://mcp.dyrected.com` under a verified reverse-DNS name (`com.dyrected/mcp` or `io.github.dyrected/...`) using `mcp-publisher`. |
+| **ChatGPT apps** | Self-serve submission | Needs the Phase 3 sign-in: third-party guides say ChatGPT accepts OAuth or no authentication, not a pasted token. Confirm against OpenAI's submission rules before building. |
 | **Claude Connectors Directory** | Self-serve portal (`claude.ai/directory/manage`) | Requires live Streamable HTTP (<10 s discovery), OAuth 2.1 + PKCE `S256` (`oauth_cimd`, `oauth_dcr`, or pre-registered client), RFC 8414 + RFC 9728 metadata, `401` + `WWW-Authenticate`, mandatory `readOnlyHint`/`destructiveHint` annotations, one op per tool, and clean descriptions. |
 | **Glama & Smithery** | Self-serve directories | Public `streamable-http` URL, ownership verification, brand name, description, square logo (and optional `smithery.yaml` if offering a CLI wrapper). |
 | **IDE plugin catalogs** (Antigravity, Cursor, etc.) | Package as a plugin | Bundle the **Dyrected skill + remote MCP server pointer** (`https://mcp.dyrected.com`) for one-click install. |
@@ -650,7 +651,7 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 - Add `dy_mcp_` tokens (**Read only** and **Propose** presets) with live role resolution, role caps, tenant binding and rate limits.
 - Add read and propose tools, MCP resources, the recursive validator, `__mcpLogs`, and `__audit` actor fields.
 - Add `GET /api/ai/actions`, the 7-day expiry, and the **AI Proposals** review queue with **Save as draft** / **Approve and publish**.
-- Build **Settings → AI & MCP** (Cloud default: **off**), `dyrected doctor` checks, `references/mcp.md`, and docs (including removing/redirecting `__mcp.mdx`).
+- Build **Settings → AI tools** (Cloud default: **off**), `dyrected doctor` checks, `references/mcp.md`, and docs (including removing/redirecting `__mcp.mdx`).
 - **Exit criteria:** Self-hosted and Cloud both expose `/api/mcp`; Bearer-capable clients (Claude Code, Cursor) can inspect the schema and submit proposals that a human can review and publish; hidden collections and restricted fields never appear.
 
 ---
@@ -667,7 +668,7 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 - Implement OAuth 2.1 + PKCE S256 + RFC 9728 + RFC 8707 + DCR/CIMD + consent screen on `app.dyrected.com/oauth/mcp` (ensuring `https://antigravity.google/oauth-callback` and loopback redirects work cleanly alongside builder callbacks).
 - Deploy `https://mcp.dyrected.com` (and `/projects/:projectId`) forwarding to `@dyrected/core`.
 - Add OAuth grant management to `apps/dashboard` and update `SETUP_PROMPT_BUILDER` / `ai-app-builders.mdx` to include MCP.
-- Prepare `server.json` and submit `https://mcp.dyrected.com` to open registries/directories (Official MCP Registry, Claude Connectors Directory, Glama, Smithery); begin partner outreach for Lovable/Bolt built-in catalogs and evaluate Vercel Marketplace (Section 7.3).
+- Prepare `server.json` and submit `https://mcp.dyrected.com` to open registries/directories (Official MCP Registry, Claude Connectors Directory, ChatGPT apps, Glama, Smithery); begin partner outreach for Lovable/Bolt built-in catalogs and evaluate Vercel Marketplace (Section 7.3).
 - **Exit criteria:** Users connect OAuth-based AI builders, Antigravity, and Claude with zero manual key copying, pick project + mode, and edit content end to end.
 
 ### Phase 4 — Cloud GitHub App Auto-Deploy
@@ -687,7 +688,7 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 - [ ] **Access, scopes & presets:** `dy_pk_` gets `401`, `dy_sk_` gets `403`, removed members get `401 MCP_TOKEN_OWNER_REMOVED`, and `content:write:draft` refuses non-workflow collections and globals.
 - [ ] **Validation & audit:** Strict recursive validator rejects unknown `blockType` and missing nested block fields with field-level errors before writing; `__audit` records `source`, `tokenId`, `tokenName`, and `clientName` on audited collections; MCP writes elsewhere leave an `__mcpLogs` row with no document data; REST write validation is unchanged.
 - [ ] **Media & safety:** `uploadMediaFromUrl` blocks SSRF targets (including DNS resolution and redirects); no hard-delete tool exists; `trashDocument` uses Trash.
-- [ ] **Admin UI:** `Settings → AI & MCP` and **AI Proposals** pass `vitest run`, `tsc --noEmit`, and visual screenshot checks at `1280×900` and `390×844`.
+- [ ] **Admin UI:** `Settings → AI tools` and **AI Proposals** pass `vitest run`, `tsc --noEmit`, and visual screenshot checks at `1280×900` and `390×844`.
 - [ ] **Cloud OAuth gateway:** PKCE S256, RFC 9728, and RFC 8707 audience binding enforced; revocation stops subsequent calls immediately.
 - [ ] **Git auto-deploy:** Stage B installs with `--ignore-scripts` and zero deploy secrets in build container; non-production branch pushes never touch live; `422 PLUGIN_CONFLICT` leaves live pointers untouched and posts a clear Check Run failure.
 - [ ] **Completeness:** All docs pages in Section 10 (including `__mcp.mdx` cleanup), skill reference, regenerated `llms*.txt`, and `dyrected doctor` checks ship before completion.
@@ -697,7 +698,7 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 ## 14. Decisions
 
 ### Confirmed
-1. **Cloud MCP default:** **Off** until explicitly toggled on in **Settings → AI & MCP** (one click).
+1. **Cloud MCP default:** **Off** until explicitly toggled on in **Settings → AI tools** (one click).
 2. **Token identity:** Executes as the **creating user**, checked live on every request (Cloud: `accounts` + per-project role), rejected and revoked when they leave the project.
 3. **Git auto-deploy runner:** **GitHub Action first** (Stage A in Phase 1), isolated build container later (Stage B in Phase 4).
 4. **Audit coverage for non-audited collections:** metadata-only rows in `__mcpLogs`, no document snapshots.
@@ -712,7 +713,31 @@ Follow `apps/docs/DOCS_PHILOSOPHY.md` and use the `/api-doc-hitl` skill when aut
 11. **Token limits:** capped by the creator's current role; one tenant per token.
 12. **Phase 2 split:** read and propose (2a) ships before direct writes (2b).
 
+### Confirmed during the build
+13. **Plans:** every Cloud plan includes MCP.
+14. **No Dyrected-paid AI:** MCP is bring-your-own-AI. The only tool that calls a model provider is `searchContent` (embeddings), which uses the app owner's own AI key and is not offered without one.
+
 ### Still Open
 1. **Homepage tab order on `www.dyrected.com`:** Put **AI builder** first/default, or between **Terminal** and **AI agent**? *(Depends on traffic split between devs and Lovable/Bolt/v0 users.)*
-2. **Plans:** which Cloud plans include MCP, and do MCP calls count toward the metered API requests?
-3. **Search cost:** does `searchContent` embedding usage count against the project's AI budget? Recommended: yes, the same budget as the in-admin assistant.
+2. **Metering:** do MCP calls count toward the metered API requests? Needs a business decision.
+
+---
+
+## 15. Build Status (`dyrected` repo)
+
+### Built
+Phase 0, Phase 2a, Phase 2b, and the Phase 1 pieces that live in this repo (builder setup prompt, GitHub Action docs).
+
+### Where the build differs from the text above
+- **Self-hosted only for now.** Cloud needs `dyrected-pro` to forward `mcp` from `onSchemaFetch`, wire its middleware and add the dashboard. Docs say so.
+- **Reviewers see unmasked values.** Field access rules filter what a reviewer sees; PII masking applies to model-facing output only (Section 3.2).
+- **`__mcpLogs` records every write tool call**, not only those on non-audited collections.
+- **Admin entry points:** **AI tools** is in the account menu, **AI Proposals** in the sidebar. `admin.features.mcp` shows or hides both (administrators only when unset).
+- **Allowlists:** a missing list means everything; an empty list means nothing.
+- **Rate limits** are stored with the token records, so they hold across instances that share a database.
+
+### Not built (other repo or later phase)
+Cloud middleware, dashboard and metering; search cost accounting on Cloud; `mcp.dyrected.com` (Phase 3); GitHub App runner (Phase 4); homepage and `/guide` changes.
+
+### Not verified
+Connecting real Lovable, Bolt, v0, Replit, Antigravity and Cursor clients. The protocol is tested with the official MCP SDK client. The `agy mcp add` command in the Antigravity snippet comes from this spec and has not been run.

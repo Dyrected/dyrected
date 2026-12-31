@@ -66,7 +66,7 @@ The publishable key lets your app read and write content according to your acces
 A secret key can deploy, roll back, and manage your project's secrets, so never paste it into an AI chat (where it could stay in conversation logs) and never give it a `NEXT_PUBLIC_`, `NUXT_PUBLIC_`, or `VITE_` prefix (which sends it to every visitor's browser). For rotation, leak recovery, and build settings, see [API keys](/docs/deployment-and-operations/cloud/api-keys).
 
 <Callout type="info">
-**If your AI app builder cannot run CLI commands:** Some browser-based builders cannot run `npx dyrected deploy` directly. Export or push your project to GitHub, then run `npx dyrected deploy` from your machine or in CI with `DYRECTED_URL`, `DYRECTED_PROJECT_ID`, and `DYRECTED_SECRET_KEY` set. See [Deployments and rollback](/docs/deployment-and-operations/cloud/deployments#deploy-from-ci).
+**If your AI app builder cannot run CLI commands:** connect it to GitHub and let a GitHub Action deploy for you. [Deploy from GitHub](/docs/deployment-and-operations/cloud/git-auto-deploy) walks through it.
 </Callout>
 
 ## What gets written to environment variables

@@ -4,6 +4,7 @@
     "overview",
     "api-keys",
     "deployments",
+    "git-auto-deploy",
     "secrets",
     "dashboard-plugins",
     "plugins",

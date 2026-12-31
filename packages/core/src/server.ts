@@ -22,3 +22,4 @@ export * from './middleware/ai-rate-limit.js';
 export * from './observability.js';
 
 export * from './server-client.js';
+export { generateToken as generateMcpToken, hashToken as hashMcpToken } from "./mcp/tokens.js";

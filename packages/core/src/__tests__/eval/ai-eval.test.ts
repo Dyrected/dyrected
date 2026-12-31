@@ -40,6 +40,10 @@ class MockEvalDB {
     return null;
   }
 
+  async getGlobal({ slug }: { slug: string }) {
+    return this.records[`globals_${slug}`]?.[0] || null;
+  }
+
   async delete({ collection, id }: { collection: string; id: string }) {
     const list = this.records[collection] || [];
     this.records[collection] = list.filter((r) => r.id !== id);

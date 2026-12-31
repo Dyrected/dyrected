@@ -233,6 +233,8 @@ export interface AIAgentOptions {
   userName?: string;
   userRole?: string;
   user?: AuthenticatedUser;
+  /** The tenant chosen in the admin (`X-Tenant-Id`). */
+  selectedTenant?: string;
 }
 
 export class AIAgent {
@@ -243,6 +245,7 @@ export class AIAgent {
   private userName?: string;
   private userRole?: string;
   private user?: AuthenticatedUser;
+  private selectedTenant?: string;
   private contextCache: DyrectedAIContext | null = null;
 
   constructor(options: AIAgentOptions) {
@@ -253,6 +256,7 @@ export class AIAgent {
     this.userName = options.userName;
     this.userRole = options.userRole;
     this.user = options.user;
+    this.selectedTenant = options.selectedTenant;
   }
 
   async getContext(): Promise<DyrectedAIContext> {
@@ -502,6 +506,7 @@ export class AIAgent {
       config: this.config,
       user: this.user,
       projectId: this.projectId,
+      selectedTenant: this.selectedTenant,
     });
     const maxSteps = this.config.ai?.maxSteps ?? 5;
     const maxRetries = this.config.ai?.maxRetries ?? 3;
@@ -628,6 +633,7 @@ export class AIAgent {
       config: this.config,
       user: this.user,
       projectId: this.projectId,
+      selectedTenant: this.selectedTenant,
     });
     const maxSteps = this.config.ai?.maxSteps ?? 5;
     const maxRetries = this.config.ai?.maxRetries ?? 3;

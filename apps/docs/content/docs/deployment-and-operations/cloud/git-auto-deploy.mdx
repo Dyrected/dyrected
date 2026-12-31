@@ -1,0 +1,53 @@
+---
+title: Deploy from GitHub
+description: Publish your content model every time you push, without running a command yourself.
+---
+
+Your content model lives in `dyrected.config.ts`, and shipping your website does not send it to Cloud. A GitHub Action can do that on every push, which is useful when you, or your AI app builder, can't run a terminal.
+
+## Add the workflow
+
+Create this file in your repository:
+
+```yaml title=".github/workflows/dyrected-deploy.yml"
+name: Deploy content model
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx dyrected deploy
+        env:
+          DYRECTED_URL: https://cloud.dyrected.com
+          DYRECTED_PROJECT_ID: ${{ secrets.DYRECTED_PROJECT_ID }}
+          DYRECTED_SECRET_KEY: ${{ secrets.DYRECTED_SECRET_KEY }}
+```
+
+If you use pnpm or Yarn, install with it instead of `npm install`. The workflow runs on every push to `main`, because config is often split across several files. To run it less often, add a `paths` filter that covers all of them.
+
+## Add the secrets
+
+1. In the Dyrected dashboard, open **Build → API Keys** and select **Create secret key**.
+2. In your GitHub repository, open **Settings → Secrets and variables → Actions**.
+3. Add `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY`.
+
+## Check that it worked
+
+Push a change and open the repository's **Actions** tab. A green tick means the model is live, and the log ends with a line starting `Deployed`.
+
+## When it fails
+
+The run turns red and the log says why. A compatibility error means a function uses something [Cloud's runtime](/docs/deployment-and-operations/cloud/isolate-runtime) doesn't allow. `PLUGIN_CONFLICT` means a plugin in your code clashes with one installed from the dashboard.
+
+To go back to an earlier version, use **Deployments** in the dashboard. See [Deployments and rollback](/docs/deployment-and-operations/cloud/deployments).
+
+<Callout type="warn">
+  Only deploy from your production branch. Running this on pull request branches would put unfinished changes on your live project.
+</Callout>
