@@ -26366,7 +26366,7 @@ If your tool can sign in to a server, you don't need a token. Add this address a
 https://mcp.dyrected.com
 ```
 
-Your project's **AI tools** page shows the same address and the project name to tick. To get there, choose **Content** in the dashboard, **AI Proposals** in the sidebar, then **Connect an AI tool**.
+Your project's **AI tools** page has the steps for your tool, the same address and the project name to tick. Claude Code, Codex, Antigravity and Cursor also get a **Copy prompt** button, so the tool can add the server itself. To get there, choose **Content** in the dashboard, **AI Proposals** in the sidebar, then **Connect an AI tool**.
 
 Your tool opens Dyrected in the browser. Sign in, tick the projects it may work on, choose what it may do and select **Connect**. **Suggest changes** is chosen for you.
 

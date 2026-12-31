@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { proposalPreview } from "./proposal-preview"
 import { entryContent, proposalChanges, proposedBy, recordName, type Proposal } from "./proposal-details"
-import { connectSnippets } from "./snippets"
+import { connectSnippets, signInGuides } from "./snippets"
 import { pageLabel } from "../../components/document-meta"
 
 const base: Proposal = {
@@ -68,10 +68,20 @@ describe("proposal labels", () => {
   })
 })
 
+describe("signInGuides", () => {
+  it("never asks for a token, and names the project to tick", () => {
+    for (const guide of signInGuides("https://mcp.test", "Bakery Site")) {
+      expect(guide.code).toContain("https://mcp.test")
+      expect([guide.code, guide.prompt, ...(guide.steps ?? [])].join(" ")).not.toMatch(/dy_mcp_|Bearer|Authorization/)
+      expect(guide.steps?.join(" ")).toContain("tick Bakery Site")
+    }
+  })
+})
+
 describe("connectSnippets", () => {
   it("names the project in every snippet on a server that hosts several", () => {
     for (const snippet of connectSnippets("https://x.test/api/mcp", "acme")) {
-      expect(snippet.code).toMatch(/X-Project-Id"?: ?"?acme/)
+      expect(snippet.code).toMatch(/X-Project-Id"?( = |: ?)"?acme/)
     }
   })
 

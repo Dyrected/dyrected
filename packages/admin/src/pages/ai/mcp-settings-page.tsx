@@ -18,7 +18,7 @@ import { AdminNotFound } from "../../components/layout/admin-not-found"
 import { ListState } from "../trash/trash-view-table"
 import { CreateTokenDialog, type NewToken } from "./create-token-dialog"
 import { ConnectTabs } from "./connect-tabs"
-import { connectSnippets } from "./snippets"
+import { connectSnippets, signInGuides } from "./snippets"
 import { formatDateTime } from "./format-date"
 
 interface TokenRow {
@@ -106,72 +106,22 @@ export function McpSettingsPage() {
     </Button>
   )
 
-  return (
-    <div className="dy-space-y-6">
-      <PageHeader title="AI tools" icon={Plug} description="Choose what can read and edit your content, and what it may do.">
-        <Button asChild variant="outline" size="sm" className="dy-h-8 dy-gap-1.5 dy-text-xs">
-          <Link to="/ai-proposals">
-            <ClipboardCheck className="dy-h-3.5 dy-w-3.5" />
-            AI Proposals{pending > 0 ? ` (${pending})` : ""}
-          </Link>
-        </Button>
-      </PageHeader>
+  const createButton = (
+    <Button size="sm" className="dy-gap-1.5" onClick={() => setCreating(true)} disabled={!status.data?.modes.some((m) => m.allowed)}>
+      <Plus className="dy-h-3.5 dy-w-3.5" />
+      Create token
+    </Button>
+  )
 
-      {status.isLoading ? (
-        <div className="dy-space-y-3" role="status" aria-label="Loading AI settings">
-          <Skeleton className="dy-h-24 dy-w-full" />
-          <Skeleton className="dy-h-48 dy-w-full" />
-        </div>
-      ) : status.error || !status.data ? (
-        <ListState
-          role="alert"
-          icon={AlertTriangle}
-          title="Couldn't load AI settings"
-          message={(status.error as Error | null)?.message ?? "The server didn't answer."}
-          action={{ label: "Try again", onClick: () => void status.refetch() }}
-        />
-      ) : !enabled ? (
-        <ListState
-          icon={Plug}
-          title="MCP is off"
-          message="To turn it on, add mcp: { enabled: true } to dyrected.config.ts, then restart or redeploy."
-        />
-      ) : (
-        <>
-          <section className={SECTION} aria-labelledby="mcp-address">
-            <div className="dy-flex dy-items-center dy-gap-2">
-              <h2 id="mcp-address" className="dy-m-0 dy-text-sm dy-font-semibold">
-                {signIn ? "Connect your AI tool" : "Server address"}
-              </h2>
-              <Badge variant="secondary" className="dy-text-[11px] dy-font-normal">On</Badge>
-            </div>
-            {signIn && (
-              <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">
-                Add this address to your AI tool and sign in
-                {signIn.projectName ? <>, then tick <strong className="dy-font-semibold dy-text-foreground">{signIn.projectName}</strong></> : null}.
-                You don't need a token.
-              </p>
-            )}
-            <div className="dy-flex dy-items-start dy-gap-2">
-              <code className="dy-min-w-0 dy-flex-1 dy-break-all dy-rounded-md dy-bg-muted dy-px-3 dy-py-2 dy-text-xs">{signIn?.url ?? url}</code>
-              <Button variant="outline" size="sm" className="dy-gap-2" onClick={() => void copy(signIn?.url ?? url, "Address copied")}>
-                <Copy className="dy-h-3.5 dy-w-3.5" />
-                Copy
-              </Button>
-            </div>
-            <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">Set in dyrected.config.ts with mcp.enabled.</p>
-          </section>
+  // With sign-in, a connected tool is listed here too, so the list stays in view and only token setup is tucked away.
+  const connectedTools = (
+    <section className="dy-space-y-3" aria-labelledby="mcp-tokens">
+      <div className="dy-flex dy-flex-wrap dy-items-center dy-justify-between dy-gap-2">
+        <h2 id="mcp-tokens" className="dy-m-0 dy-text-sm dy-font-semibold">{signIn ? "Connected tools" : "Access tokens"}</h2>
+        {!signIn && createButton}
+      </div>
 
-          <section className="dy-space-y-3" aria-labelledby="mcp-tokens">
-            <div className="dy-flex dy-flex-wrap dy-items-center dy-justify-between dy-gap-2">
-              <h2 id="mcp-tokens" className="dy-m-0 dy-text-sm dy-font-semibold">Access tokens</h2>
-              <Button size="sm" className="dy-gap-1.5" onClick={() => setCreating(true)} disabled={!status.data.modes.some((m) => m.allowed)}>
-                <Plus className="dy-h-3.5 dy-w-3.5" />
-                Create token
-              </Button>
-            </div>
-
-            {tokens.isLoading ? (
+      {tokens.isLoading ? (
               <Skeleton className="dy-h-24 dy-w-full" />
             ) : tokens.error && !tokens.data ? (
               <ListState
@@ -182,7 +132,11 @@ export function McpSettingsPage() {
                 action={{ label: "Try again", onClick: () => void tokens.refetch() }}
               />
             ) : rows.length === 0 ? (
-              <ListState icon={KeyRound} title="No tokens yet" message={signIn ? "You only need one for a tool that can't sign in." : "Create one to connect an AI tool."} />
+              <ListState
+                icon={KeyRound}
+                title={signIn ? "No tools connected yet" : "No tokens yet"}
+                message={signIn ? "A tool shows up here once you connect it." : "Create one to connect an AI tool."}
+              />
             ) : isCardLayout ? (
               <ul className="dy-m-0 dy-list-none dy-space-y-3 dy-p-0">
                 {rows.map((row) => (
@@ -232,17 +186,86 @@ export function McpSettingsPage() {
                 </Table>
               </div>
             )}
+    </section>
+  )
+
+  return (
+    <div className="dy-space-y-6">
+      <PageHeader title="AI tools" icon={Plug} description="Choose what can read and edit your content, and what it may do.">
+        <Button asChild variant="outline" size="sm" className="dy-h-8 dy-gap-1.5 dy-text-xs">
+          <Link to="/ai-proposals">
+            <ClipboardCheck className="dy-h-3.5 dy-w-3.5" />
+            AI Proposals{pending > 0 ? ` (${pending})` : ""}
+          </Link>
+        </Button>
+      </PageHeader>
+
+      {status.isLoading ? (
+        <div className="dy-space-y-3" role="status" aria-label="Loading AI settings">
+          <Skeleton className="dy-h-24 dy-w-full" />
+          <Skeleton className="dy-h-48 dy-w-full" />
+        </div>
+      ) : status.error || !status.data ? (
+        <ListState
+          role="alert"
+          icon={AlertTriangle}
+          title="Couldn't load AI settings"
+          message={(status.error as Error | null)?.message ?? "The server didn't answer."}
+          action={{ label: "Try again", onClick: () => void status.refetch() }}
+        />
+      ) : !enabled ? (
+        <ListState
+          icon={Plug}
+          title="MCP is off"
+          message="To turn it on, add mcp: { enabled: true } to dyrected.config.ts, then restart or redeploy."
+        />
+      ) : (
+        <>
+          <section className={SECTION} aria-labelledby="mcp-address">
+            <div className="dy-flex dy-items-center dy-gap-2">
+              <h2 id="mcp-address" className="dy-m-0 dy-text-sm dy-font-semibold">
+                {signIn ? "Connect your AI tool" : "Server address"}
+              </h2>
+              <Badge variant="secondary" className="dy-text-[11px] dy-font-normal">On</Badge>
+            </div>
+            {signIn ? (
+              <>
+                <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">Which tool do you use? You sign in, so there's no token to copy.</p>
+                <ConnectTabs snippets={signInGuides(signIn.url, signIn.projectName)} />
+              </>
+            ) : (
+              <div className="dy-flex dy-items-start dy-gap-2">
+                <code className="dy-min-w-0 dy-flex-1 dy-break-all dy-rounded-md dy-bg-muted dy-px-3 dy-py-2 dy-text-xs">{url}</code>
+                <Button variant="outline" size="sm" className="dy-gap-2" onClick={() => void copy(url, "Address copied")}>
+                  <Copy className="dy-h-3.5 dy-w-3.5" />
+                  Copy
+                </Button>
+              </div>
+            )}
+            <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">Set in dyrected.config.ts with mcp.enabled.</p>
           </section>
 
-          <section className={SECTION} aria-labelledby="mcp-connect">
-            <h2 id="mcp-connect" className="dy-m-0 dy-text-sm dy-font-semibold">
-              {signIn ? "Connect with a token" : "Connect your AI tool"}
-            </h2>
-            <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">
-              {signIn ? "For tools that can't sign in. " : ""}Create a token, then replace dy_mcp_YOUR_TOKEN with it.
-            </p>
-            <ConnectTabs snippets={snippets} />
-          </section>
+          {signIn && connectedTools}
+
+          {signIn ? (
+            <details className={SECTION}>
+              <summary className="dy-cursor-pointer dy-text-sm dy-font-semibold">Advanced: connect with a token</summary>
+              <p className="dy-mb-0 dy-mt-3 dy-text-xs dy-text-muted-foreground">
+                For tools that can't sign in. Create a token, then replace dy_mcp_YOUR_TOKEN with it.
+              </p>
+              {createButton}
+              <ConnectTabs snippets={snippets} />
+            </details>
+          ) : (
+            <>
+              {connectedTools}
+              <section className={SECTION} aria-labelledby="mcp-connect">
+                <h2 id="mcp-connect" className="dy-m-0 dy-text-sm dy-font-semibold">Connect your AI tool</h2>
+                <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">Create a token, then replace dy_mcp_YOUR_TOKEN with it.</p>
+                <ConnectTabs snippets={snippets} />
+              </section>
+            </>
+          )}
         </>
       )}
 
@@ -258,7 +281,7 @@ export function McpSettingsPage() {
           </DialogHeader>
           <DialogFooter className="dy-gap-2">
             <Button variant="outline" onClick={() => setRevoking(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={() => void revoke()} disabled={isRevoking}>Revoke token</Button>
+            <Button variant="destructive" onClick={() => void revoke()} disabled={isRevoking}>{signIn ? "Revoke access" : "Revoke token"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
