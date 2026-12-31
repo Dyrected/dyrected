@@ -26488,13 +26488,15 @@ Here is what a tool receives with that setup:
 | `medicalNotes: "..."` | nothing |
 | `email: "ada@example.com"` | `"a***@example.com"` |
 
-The same rules apply inside groups, lists and blocks. A tool also can't filter, sort or group by a protected field, so it can't work a value out by guessing. If it edits a record and sends a masked value back, the real value is kept.
+The same rules apply inside groups, lists and blocks. A collection with an `ai.sanitizeDoc` hook can only be filtered and sorted by select, date, boolean and relationship fields, because the hook could be hiding anything else. A tool also can't filter, sort or group by a protected field, so it can't work a value out by guessing. If it edits a record and sends a masked value back, the real value is kept.
 
 Names and addresses are not masked until you say so, because Dyrected can't tell a customer's address from your shop's. Phone numbers and emails typed into ordinary text are masked only when you turn on the [free-text scrubber](https://docs.dyrected.com/docs/model-content/configuration/ai-privacy#4-global-unstructured-free-text-scrubber-configaipii):
 
 ```ts title="dyrected.config.ts"
 ai: { pii: { enabled: true } },
 ```
+
+The scrubber recognises patterns, so it can miss a number written in an unusual way. For a field that often holds personal details, `exclude` is the safer choice.
 
 Run `npx dyrected doctor` to list collections where a tool can still read personal data in full.
 

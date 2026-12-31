@@ -369,3 +369,31 @@ describe('field rules below the top level', () => {
     expect(doc.meta.apiKey).toBe('mock');
   });
 });
+
+describe('explicit redaction and scrubbing', () => {
+  it('redacts a field even when its name or type would only mask it', () => {
+    const collectionConfig = {
+      slug: 'c',
+      fields: [
+        { name: 'phoneNotes', type: 'textarea', ai: { redact: true } },
+        { name: 'email', type: 'email', ai: { redact: true } },
+      ],
+    } as unknown as CollectionConfig;
+    const clean = sanitizeDocForAI({ doc: { phoneNotes: 'Has a heart condition', email: 'ada@example.com' }, collectionConfig });
+    expect(clean).toEqual({ phoneNotes: '[REDACTED]', email: '[REDACTED]' });
+  });
+
+  it('leaves IDs and links alone when scrubbing free text', () => {
+    const collectionConfig = {
+      slug: 'c',
+      fields: [
+        { name: 'product', type: 'relationship' },
+        { name: 'photo', type: 'image' },
+        { name: 'note', type: 'text' },
+      ],
+    } as unknown as CollectionConfig;
+    const doc = { product: '1700000000000', photo: '/media/1700000000000.png', note: 'call 555-234-5678' };
+    const clean = sanitizeDocForAI({ doc, collectionConfig, globalAIConfig: { pii: { enabled: true } } });
+    expect(clean).toEqual({ ...doc, note: 'call ***-***-5678' });
+  });
+});

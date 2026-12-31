@@ -2,6 +2,7 @@
  * The tools an MCP client can call. Each does one thing, declares the scope it needs, and reaches content only through
  * the agent layer and the services behind it.
  */
+import { resolveDocumentTitle } from "../trash.js";
 import type { CollectionConfig, DyrectedConfig, Field, MCPScope, McpTokenRecord } from "../types/index.js";
 import type { AIAction } from "../types/ai.js";
 import { AI_ACTIONS_COLLECTION } from "../types/ai.js";
@@ -150,10 +151,10 @@ export async function publishRecord(ctx: agent.AgentContext, collection: Collect
   return new CollectionService(collection).transition({ id, transition: transition.name }, agent.agentScope(ctx));
 }
 
-/** A trash entry's title is copied from one of its fields, so it is shown the way that field would be. */
-function trashTitle(ctx: agent.AgentContext, collection: CollectionConfig, entry: any) {
-  const source = Object.keys(entry.snapshot ?? {}).find((key) => entry.snapshot[key] === entry.title);
-  return source ? agent.sanitizeForModel(ctx, collection, entry.snapshot)[source] : entry.title;
+/** A trash entry's title is copied from its record, so it is worked out again from the record as the model may see it. */
+async function trashTitle(ctx: agent.AgentContext, collection: CollectionConfig, entry: any) {
+  const shown = await agent.presentRecord(ctx, { collection: collection.slug }, entry.snapshot, "model");
+  return shown ? resolveDocumentTitle(collection, shown) : undefined;
 }
 
 /** The record as the caller may see it after a write, with the revision to use for the next one. */
@@ -376,15 +377,18 @@ export const MCP_TOOLS: McpTool[] = [
       const result = await new CollectionService(collection).listTrash({ page, limit: 50 }, agent.agentScope(env.ctx));
       const policy = agent.tenantWhere(env.ctx, collection);
       const tenantField = policy ? Object.keys(policy)[0]! : undefined;
+      const own = result.docs.filter(
+        (entry: any) => !tenantField || String(entry.snapshot?.[tenantField]) === String(env.ctx.tenantId),
+      );
       return {
-        entries: result.docs
-          .filter((entry: any) => !tenantField || String(entry.snapshot?.[tenantField]) === String(env.ctx.tenantId))
-          .map((entry: any) => ({
+        entries: await Promise.all(
+          own.map(async (entry: any) => ({
             trashId: entry.id,
             documentId: entry.docId,
-            title: trashTitle(env.ctx, collection, entry),
+            title: await trashTitle(env.ctx, collection, entry),
             deletedAt: entry.deletedAt,
           })),
+        ),
         page: result.page,
         totalPages: result.totalPages,
       };

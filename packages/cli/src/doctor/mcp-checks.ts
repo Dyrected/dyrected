@@ -1,6 +1,6 @@
 import fs from "fs-extra";
 import path from "path";
-import { aiProtectedPath, MCP_TOKEN_PREFIX, type CollectionConfig, type DyrectedConfig, type Field } from "@dyrected/core";
+import { aiProtectedPath, MCP_TOKEN_PREFIX, type Block, type CollectionConfig, type DyrectedConfig, type Field } from "@dyrected/core";
 import { isCloudProject } from "./local-checks.js";
 import type { DoctorFinding } from "./report.js";
 
@@ -33,11 +33,27 @@ function checkPublicTokens(env: NodeJS.ProcessEnv): DoctorFinding[] {
 const PERSONAL = /^(name|firstname|lastname|fullname|surname|customername|dob|dateofbirth|ssn|passport|nationalid|notes?|message)$|address/;
 const plain = (name: string) => name.toLowerCase().replace(/[_\s-]/g, "");
 
+/** A blocks field with its shared blocks filled in, as the running app sees it. */
+function withBlocks(fields: Field[], shared: Block[]): Field[] {
+  return fields.map((field) => {
+    const { fields: children, blocks, blockReferences } = field as { fields?: Field[]; blocks?: Block[]; blockReferences?: string[] };
+    const used = blockReferences?.length ? shared.filter((block) => blockReferences.includes(block.slug)) : blocks;
+    return {
+      ...field,
+      ...(children ? { fields: withBlocks(children, shared) } : {}),
+      ...(used ? { blocks: used.map((block) => ({ ...block, fields: withBlocks(block.fields, shared) })) } : {}),
+    } as Field;
+  });
+}
+
 function fieldPaths(fields: Field[], prefix = ""): Array<{ path: string; field: Field }> {
   return fields.flatMap((field) => {
-    const children = (field as { fields?: Field[] }).fields ?? [];
-    if (field.type === "row") return fieldPaths(children, prefix);
+    if (field.type === "row") return fieldPaths(field.fields ?? [], prefix);
     const path = `${prefix}${field.name}`;
+    const children =
+      field.type === "blocks"
+        ? (field.blocks ?? []).flatMap((block: Block) => block.fields)
+        : ((field as { fields?: Field[] }).fields ?? []);
     return children.length ? fieldPaths(children, `${path}.`) : [{ path, field }];
   });
 }
@@ -47,8 +63,9 @@ function fieldPaths(fields: Field[], prefix = ""): Array<{ path: string; field: 
  * tool some of it in full.
  */
 function personalDataInFull(config: DyrectedConfig, collections: CollectionConfig[]) {
-  return collections.flatMap((collection) => {
-    const fields = fieldPaths(collection.fields ?? []);
+  return collections.flatMap((raw) => {
+    const collection = { ...raw, fields: withBlocks(raw.fields ?? [], config.blocks ?? []) };
+    const fields = fieldPaths(collection.fields);
     const aboutPeople = fields.some(
       ({ field }) => field.type === "email" || /email|phone|address/.test(plain(field.name ?? "")),
     );

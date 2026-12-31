@@ -12,7 +12,8 @@ import { GlobalService } from "./global.service.js";
 import { RAGService } from "./rag/rag.service.js";
 import { ServiceError } from "./errors.js";
 import type { AuditActor } from "./audit.service.js";
-import { aiProtectedPath, maskTextPII, sanitizeDocForAI } from "../utils/ai-pii.js";
+import { aiProtectedPath, maskTextPII, sanitizeDocForAI, type AIProtection } from "../utils/ai-pii.js";
+import { parseSort } from "../utils/parse-sort.js";
 import {
   applyFieldReadAccess,
   applyFieldWriteAccess,
@@ -257,29 +258,45 @@ function maskedValueError(field: string) {
   );
 }
 
-/** Which stored row an edited row came from: by `id`, then as the model saw it, then by its position. */
+/**
+ * Whether two rows are visibly the same row, edited: the same kind, with most of what the model was shown unchanged.
+ * Anything less could be a different row, which must not inherit what was hidden on this one.
+ */
+function looksLikeSameRow(next: unknown, shown: unknown): boolean {
+  if (!isRecord(next) || !isRecord(shown) || next.blockType !== shown.blockType) return false;
+  const keys = Object.keys(shown).filter((key) => key !== "blockType");
+  return keys.filter((key) => same(next[key], shown[key])).length * 2 > keys.length;
+}
+
+/**
+ * Which stored row each edited row came from, or -1: by `id`, then an untouched stored value, then as the model saw
+ * it, then as an edit of the row in the same position.
+ */
 function pairRows(next: unknown[], current: unknown[], masked: unknown[]): number[] {
   const claimed = new Set<number>();
-  const claim = (index: number) => {
-    if (index >= 0) claimed.add(index);
-    return index;
-  };
+  const pairs: number[] = next.map(() => -1);
   const free = (index: number) => !claimed.has(index);
-  const pairs = next.map((row) => {
-    const id = isRecord(row) ? row.id : undefined;
-    if (id === undefined) return -1;
-    return claim(current.findIndex((other, index) => free(index) && isRecord(other) && other.id === id));
-  });
+  const claim = (position: number, index: number) => {
+    if (index < 0 || !free(index) || pairs[position]! >= 0) return;
+    claimed.add(index);
+    pairs[position] = index;
+  };
   next.forEach((row, position) => {
-    if (pairs[position]! >= 0) return;
+    const id = isRecord(row) ? row.id : undefined;
+    if (id !== undefined) claim(position, current.findIndex((other) => isRecord(other) && other.id === id));
+  });
+  next.forEach((row, position) => claim(position, current.findIndex((other, index) => free(index) && same(row, other))));
+  next.forEach((row, position) => {
     const alike = masked.map((other, index) => (free(index) && same(row, other) ? index : -1)).filter((index) => index >= 0);
-    // Rows that look alike to the model but differ underneath can only be told apart by where they are.
+    // Rows that look alike to the model but differ underneath can only be told apart when none was removed.
     const ambiguous = alike.some((index) => !same(current[index], current[alike[0]!]));
-    pairs[position] = claim(alike.includes(position) ? position : ambiguous ? -1 : (alike[0] ?? -1));
+    if (!ambiguous) claim(position, alike.includes(position) ? position : (alike[0] ?? -1));
+    else if (next.length === current.length && alike.includes(position)) claim(position, position);
   });
   if (next.length === current.length) {
-    next.forEach((_row, position) => {
-      if (pairs[position]! < 0 && free(position)) pairs[position] = claim(position);
+    next.forEach((row, position) => {
+      const hidden = !same(current[position], masked[position]);
+      if (!hidden || looksLikeSameRow(row, masked[position])) claim(position, position);
     });
   }
   return pairs;
@@ -290,14 +307,16 @@ function pairRows(next: unknown[], current: unknown[], masked: unknown[]): numbe
  * never shown is kept. A mask that cannot be traced to its stored value is refused.
  */
 function unmask(next: unknown, current: unknown, masked: unknown, field: string): unknown {
+  if (same(next, current)) return current;
   if (same(next, masked)) return current;
 
   if (Array.isArray(next)) {
     const stored = Array.isArray(current) ? current : [];
     const shown = Array.isArray(masked) ? masked : [];
     const pairs = pairRows(next, stored, shown);
-    const lost = stored.some((row, index) => !pairs.includes(index) && !same(row, shown[index]));
-    if (lost && pairs.some((index) => index < 0)) throw maskedValueError(field);
+    // A row that matches nothing, beside a stored row with hidden values that nothing claimed, may be that row edited.
+    const lost = stored.some((row, index) => isRecord(row) && !pairs.includes(index) && !same(row, shown[index]));
+    if (lost && next.some((row, position) => isRecord(row) && pairs[position]! < 0)) throw maskedValueError(field);
     return next.map((row, position) => {
       const index = pairs[position]!;
       return index < 0 ? unmask(row, undefined, undefined, field) : unmask(row, stored[index], shown[index], field);
@@ -345,19 +364,42 @@ function withoutMaskedEchoes(
   );
 }
 
+/** Field types a `sanitizeDoc` hook has no personal text to hide in, so they stay safe to filter and sort by. */
+const PLAIN_TYPES = new Set(["select", "radio", "multiSelect", "boolean", "date", "datetime", "time", "relationship"]);
+const PLAIN_KEYS = new Set(["id", "createdAt", "updatedAt"]);
+/** Field types whose values can carry an email or number typed by a person. */
+const FREE_TEXT_TYPES = new Set(["text", "textarea", "richText", "json"]);
+
+const protectedError = (message: string) => new AgentError(message, "PROTECTED_FIELD");
+
+const fieldNamed = (collection: CollectionConfig, name: string) =>
+  collection.fields?.flatMap((field) => (field.type === "row" ? (field.fields ?? []) : [field])).find((f) => f.name === name);
+
+function protectionMessage(collection: CollectionConfig, path: string, why: AIProtection) {
+  const start = `AI tools can't filter, sort or group by "${path}"`;
+  const inConfig = "in dyrected.config.ts";
+  if (why === "credential") return `${start}: a field with that name is always treated as a secret. Rename the field ${inConfig}.`;
+  if (why === "contains") return `${start}: it holds protected fields. Use one of its other fields.`;
+  if (why === "excludeFields" || why === "redactFields") {
+    return `${start}. To allow it, remove it from \`ai.${why}\` on "${collection.slug}" ${inConfig}.`;
+  }
+  const fix = why === "contact" ? "set `ai: { allowRaw: true }` on" : `remove \`ai: { ${why}: true }\` from`;
+  return `${start}. To allow it, ${fix} that field ${inConfig}.`;
+}
+
 /** Refuses a filter, sort or grouping that would give away a value the model is not shown. */
 export function assertQueryable(ctx: AgentContext, collection: CollectionConfig, path: string) {
-  const hidden = aiProtectedPath(path, collection, ctx.config.ai);
-  if (!hidden) return;
-  const fix =
-    hidden === "contact"
-      ? `set \`ai: { allowRaw: true }\` on that field`
-      : "remove its `ai` privacy setting";
-  throw new AgentError(
-    `"${path}" holds data that AI tools aren't shown, so they can't filter, sort or group by it. To allow it, ${fix} in dyrected.config.ts.`,
-    "PROTECTED_FIELD",
-  );
+  const why = aiProtectedPath(path, collection, ctx.config.ai);
+  if (why) throw protectedError(protectionMessage(collection, path, why));
+  if (collection.ai?.sanitizeDoc && !PLAIN_KEYS.has(path) && !PLAIN_TYPES.has(fieldNamed(collection, path)?.type ?? "")) {
+    // What the hook changes is only known by running it, so its collection is queried by structured fields alone.
+    throw protectedError(
+      `AI tools can't filter, sort or group "${collection.slug}" by "${path}", because its \`ai.sanitizeDoc\` hook may hide it. Use a select, date, boolean or relationship field, or remove the hook in dyrected.config.ts.`,
+    );
+  }
 }
+
+const EXACT_OPERATORS = new Set(["equals", "not_equals", "not", "ne", "not_equal", "notEquals", "in", "not_in", "exists"]);
 
 function assertFilter(ctx: AgentContext, collection: CollectionConfig, where: unknown) {
   if (Array.isArray(where)) return where.forEach((clause) => assertFilter(ctx, collection, clause));
@@ -367,21 +409,38 @@ function assertFilter(ctx: AgentContext, collection: CollectionConfig, where: un
       assertFilter(ctx, collection, condition);
       continue;
     }
+    const operators = isRecord(condition) ? Object.entries(condition) : [["equals", condition] as const];
     // Whether a value is there at all says nothing about what it is.
-    const onlyExists = isRecord(condition) && Object.keys(condition).every((operator) => operator === "exists");
-    if (onlyExists) continue;
+    if (operators.every(([operator]) => operator === "exists")) continue;
     assertQueryable(ctx, collection, key);
-    // With free text scrubbed, searching it for an address or number would confirm a guess.
-    if (ctx.config.ai?.pii?.enabled === true) {
-      const values = [condition, ...(isRecord(condition) ? Object.values(condition) : [])].flat();
-      if (values.some((value) => typeof value === "string" && maskTextPII(value, ctx.config.ai!.pii) !== value)) {
-        throw new AgentError(
-          "AI tools can't search for personal data while `ai.pii.enabled` is on in dyrected.config.ts. Search by something else.",
-          "PROTECTED_FIELD",
-        );
-      }
+    if (ctx.config.ai?.pii?.enabled !== true) continue;
+
+    // With free text scrubbed, searching it for an address or number, or a piece of one, would confirm a guess.
+    const freeText = FREE_TEXT_TYPES.has(fieldNamed(collection, key.split(".")[0]!)?.type ?? "");
+    const guesses = operators.some(([operator, value]) =>
+      [value].flat().some(
+        (item) =>
+          typeof item === "string" &&
+          (maskTextPII(item, ctx.config.ai!.pii) !== item ||
+            (freeText && !EXACT_OPERATORS.has(String(operator)) && /@|(\d\D*){3}/.test(item))),
+      ),
+    );
+    if (guesses) {
+      throw protectedError(
+        "AI tools can't search for personal data, or part of it, while `ai.pii.enabled` is on in dyrected.config.ts. Search by something else.",
+      );
     }
   }
+}
+
+/** Aggregate results carry stored values, as answers and as group names, so they are scrubbed like records. */
+function scrubResult(value: unknown, pii: NonNullable<AgentContext["config"]["ai"]>["pii"]): unknown {
+  if (typeof value === "string") return maskTextPII(value, pii);
+  if (Array.isArray(value)) return value.map((item) => scrubResult(item, pii));
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [maskTextPII(key, pii), key === "id" ? item : scrubResult(item, pii)]),
+  );
 }
 
 /* ----------------------------------------------------------------------- reads */
@@ -434,7 +493,8 @@ export interface QueryArgs {
 export async function queryDocuments(ctx: AgentContext, args: QueryArgs) {
   const collection = findCollection(ctx, args.collection);
   assertFilter(ctx, collection, args.where);
-  for (const key of args.sort?.split(",") ?? []) assertQueryable(ctx, collection, key.trim().replace(/^-/, ""));
+  // Read the sort the way the database layer will, so no spelling of a field slips past.
+  if (args.sort) for (const { field } of parseSort(args.sort)) assertQueryable(ctx, collection, field);
   const result = await new CollectionService(collection).find(
     {
       where: args.where,
@@ -499,7 +559,8 @@ export async function aggregateDocuments(
     { aggregates: args.aggregates as never, groupBy: args.groupBy, constraint: tenantWhere(ctx, collection) },
     agentScope(ctx),
   );
-  return { collection: collection.slug, result };
+  const pii = ctx.config.ai?.pii;
+  return { collection: collection.slug, result: pii?.enabled === true ? scrubResult(result, pii) : result };
 }
 
 export async function searchContent(
@@ -534,6 +595,8 @@ export interface AgentChange {
   documentId?: string;
   /** New values. For a restore, field overrides. */
   data?: Record<string, unknown>;
+  /** The values are a stored proposal's, whose masks were already turned back when it was made. */
+  resolved?: boolean;
 }
 
 async function assertWritableFields(
@@ -619,7 +682,8 @@ export async function authorizeChange(ctx: AgentContext, change: AgentChange): P
     const current = ((await db(ctx).getGlobal({ slug: global.slug })) ?? null) as Record<string, unknown> | null;
     await service.assertAccess("read", scope, { doc: current });
     await service.assertAccess("update", scope, { doc: current ?? {}, data });
-    const changed = current ? withoutMaskedEchoes(ctx, global as unknown as CollectionConfig, data, current) : data;
+    const changed =
+      current && !change.resolved ? withoutMaskedEchoes(ctx, global as unknown as CollectionConfig, data, current) : data;
     await assertWritableFields(ctx, global.fields, changed, current ?? {}, "update");
     return { current, data: changed };
   }
@@ -690,7 +754,7 @@ export async function authorizeChange(ctx: AgentContext, change: AgentChange): P
   }
 
   await check("update", id, current);
-  const changed = withoutMaskedEchoes(ctx, collection, data, current);
+  const changed = change.resolved ? data : withoutMaskedEchoes(ctx, collection, data, current);
   assertStaysInTenant(ctx, policy, changed);
   if (policy) {
     const result = checkTenantOnUpdate({ policy, data: changed, original: current, user: ctx.user });
@@ -828,6 +892,7 @@ async function loadProposer(ctx: AgentContext, action: AIAction): Promise<Authen
 }
 
 const changeOf = (action: AIAction): AgentChange => ({
+  resolved: true,
   type: action.type,
   collection: action.targetCollection,
   global: action.targetGlobal,

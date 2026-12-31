@@ -66,6 +66,19 @@ describe("doctor: MCP", () => {
     expect(ids(checkMcp(config({ collections: [redacted] }), tmpdir(), {}))).toEqual(["mcp.ready"]);
   });
 
+  it("looks inside blocks, shared ones included", () => {
+    const checkout = {
+      slug: "checkout",
+      fields: [
+        { name: "email", type: "email" },
+        { name: "address", type: "textarea" },
+      ],
+    };
+    const orders = { slug: "orders", audit: true, fields: [{ name: "steps", type: "blocks", blockReferences: ["checkout"] }] };
+    const [finding] = checkMcp(config({ blocks: [checkout], collections: [orders] }), tmpdir(), {});
+    expect(finding!.message).toContain("orders (steps.address)");
+  });
+
   it("warns about a sign-in address written in the project's config", () => {
     const findings = checkMcp(config({ mcp: { enabled: true, signIn: { url: "https://mcp.dyrected.com" } } }), tmpdir(), {});
     expect(ids(findings)).toEqual(["mcp.sign-in-set"]);

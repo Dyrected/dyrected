@@ -270,6 +270,51 @@ describe("personal data inside nested fields", () => {
     expect(found.total).toBe(1);
   });
 
+  it("refuses to sort by them however the sort is written", async () => {
+    const { call } = await seed();
+    for (const sort of ["secretCode desc", "- secretCode", "title, contactEmail asc"]) {
+      expect((await call("queryCollection", { collection: "orders", sort })).code, sort).toBe("PROTECTED_FIELD");
+    }
+  });
+
+  it("applies an approved proposal that removes a row", async () => {
+    const { call, admin, stored } = await seed();
+    const { doc } = await call("getDocument", { collection: "orders", id: "o1" });
+    const { proposalId } = await call("proposeUpdateDocument", {
+      collection: "orders",
+      id: "o1",
+      data: { contacts: [doc.contacts[1]] },
+      summary: "Drop the home number",
+    });
+    expect((await admin(`/api/ai/actions/${proposalId}/execute`, "POST", {})).status).toBe(200);
+    expect((await stored()).contacts).toEqual([order.contacts[1]]);
+  });
+
+  it("does not hand a replaced row's hidden values to the new one", async () => {
+    const { call, stored } = await seed();
+    const { revision } = await call("getDocument", { collection: "orders", id: "o1" });
+    const result = await call("updateDocument", {
+      collection: "orders",
+      id: "o1",
+      data: { contacts: [{ label: "new", phone: "+1 555 000 1111" }, { label: "other", phone: "+1 555 000 2222" }] },
+      baseRevision: revision,
+    });
+    expect(result.code).toBe("MASKED_VALUE");
+    expect((await stored()).contacts).toEqual(order.contacts);
+  });
+
+  it("scrubs aggregate answers and refuses piecemeal searches when free text is scrubbed", async () => {
+    const env = await setup({ ai: { pii: { enabled: true } } });
+    await env.post("a", "t1", { body: "Call +1 555 234 5678" });
+    // The test adapter has no aggregation of its own.
+    (env.db as any).aggregate = async () => ({ v: ["Call +1 555 234 5678"] });
+    const call = await env.agentFor("read");
+    const found = await call("aggregateCollection", { collection: "posts", aggregates: { v: { distinct: "body" } } });
+    expect(JSON.stringify(found.result)).not.toContain("234");
+    const probe = await call("queryCollection", { collection: "posts", where: { body: { contains: "555 2" } } });
+    expect(probe.code).toBe("PROTECTED_FIELD");
+  });
+
   it("masks the title of a trashed record", async () => {
     const { call } = await seed();
     const { revision } = await call("getDocument", { collection: "orders", id: "o1" });
