@@ -95,6 +95,7 @@ export function DetailHeader({
   const statusMenu = (className: string) =>
     transitions.length > 0 && (
       <WorkflowTransitionMenu
+        key={String(doc.id)}
         collection={collection.slug}
         documentIds={[String(doc.id)]}
         documentLabels={{ [String(doc.id)]: docTitle }}

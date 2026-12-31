@@ -93,8 +93,8 @@ export function WorkflowStatusCell({
         <button
           type="button"
           className="dy-inline-flex"
-          title="Change workflow state"
-          aria-label="Change workflow state"
+          title="Change status"
+          aria-label={`${[publishingStatus.label, publishingStatus.workflowStateLabel].filter(Boolean).join(", ")}, change status`}
         >
           {badge}
         </button>

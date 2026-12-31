@@ -23,6 +23,7 @@ const workflow = {
 }
 const schema = { slug: "pages", fields: [{ name: "title", type: "text" }], workflow } as any
 const entry = { id: "1", title: "About", _workflow: { state: "draft", revision: 3, availableTransitions: ["publish"] } }
+const run = () => waitFor(() => expect(transition).toHaveBeenCalledWith("pages", "1", "publish", { expectedRevision: 3, comment: undefined }))
 
 const show = (node: React.ReactNode) =>
   render(
@@ -43,7 +44,7 @@ function Table({ onRowClick }: { onRowClick: () => void }) {
         hasDetail: true,
         actions: [{ name: "edit", label: "Edit", type: "row" }],
         onRunAction: vi.fn(),
-        workflow: workflow as any,
+        collection: schema,
       },
       trailingColumns: [
         { id: "status", header: "Status", cell: ({ row }) => <WorkflowStatusCell schema={schema} slug="pages" item={row.original} /> },
@@ -58,7 +59,7 @@ const publishFromMenu = async (trigger: HTMLElement) => {
   const user = userEvent.setup()
   await user.click(trigger)
   await user.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Publish" }))
-  await waitFor(() => expect(transition).toHaveBeenCalledWith("pages", "1", "publish", { expectedRevision: 3, comment: undefined }))
+  await run()
 }
 
 describe("where an entry can move through its workflow", () => {
@@ -67,17 +68,18 @@ describe("where an entry can move through its workflow", () => {
     transition.mockClear()
   })
 
-  it("from a table row's menu, without opening the row", async () => {
+  it("from a link beside the row's other actions, without opening the row", async () => {
     const onRowClick = vi.fn()
     show(<Table onRowClick={onRowClick} />)
-    await publishFromMenu(screen.getByRole("button", { name: "More actions" }))
+    await userEvent.setup().click(screen.getByRole("button", { name: "Publish" }))
+    await run()
     expect(onRowClick).not.toHaveBeenCalled()
   })
 
   it("from a table's status badge, without opening the row", async () => {
     const onRowClick = vi.fn()
     show(<Table onRowClick={onRowClick} />)
-    await publishFromMenu(screen.getByRole("button", { name: "Change workflow state" }))
+    await publishFromMenu(screen.getByRole("button", { name: "Draft, change status" }))
     expect(onRowClick).not.toHaveBeenCalled()
   })
 

@@ -216,7 +216,7 @@ export function TableLayout({
         resolvePreview,
         actions: rowActions,
         onRunAction,
-        workflow: schema?.workflow,
+        collection: schema,
       },
       trailingColumns:
         schema?.workflow || schema?.drafts
