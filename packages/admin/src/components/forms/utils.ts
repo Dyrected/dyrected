@@ -247,7 +247,9 @@ export function buildSchemaShape(
         }, { message: `${label} is required` })
       }
     } else if (fieldType === "text" || fieldType === "textarea" || fieldType === "select" || fieldType === "radio" || fieldType === "richText" || fieldType === "date" || fieldType === "datetime" || fieldType === "time" || fieldType === "icon" || fieldType === "password") {
-      validator = z.string()
+      // A cleared field holds `undefined` or `null`, which fails before `.min()` can name the field.
+      const missing = `${label} is required`
+      validator = z.string(field.required ? { required_error: missing, invalid_type_error: missing } : undefined)
       if (isPassword) {
         if (!isEdit) {
           validator = validator.min(8, "Password must be at least 8 characters")

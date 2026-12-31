@@ -275,7 +275,9 @@ describe("buildSchemaShape - date fields", () => {
     const schema = schemaFor(type, true)
 
     expect(schema.safeParse({ when: "2026-06-20" }).success).toBe(true)
-    expect(messages(schema.safeParse({ when: "" }))).toContain("When is required")
+    for (const when of ["", null, undefined]) {
+      expect(messages(schema.safeParse({ when }))).toContain("When is required")
+    }
     expect(schema.safeParse({ when: "not a date" }).success).toBe(false)
   })
 
