@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { applyPlugins } from "@dyrected/core";
-import { checkAdminAuth, checkEmail, checkLocalSecrets, checkModel, checkNavigation } from "../../doctor/local-checks.js";
+import { checkAdminAuth, checkEmail, checkLocalSecrets, checkModel, checkNavigation, checkSite } from "../../doctor/local-checks.js";
 import { checkCloud, checkServerNavigation } from "../../doctor/remote-checks.js";
 import { buildReport } from "../../doctor/report.js";
 
@@ -161,5 +161,33 @@ describe("external admin auth", () => {
     expect(checkAdminAuth(external("preprovisioned_only"), { DYRECTED_SETUP_TOKEN: "t" })).toEqual([]);
     expect(checkAdminAuth(external("jit_only"), {})).toEqual([]);
     expect(checkAdminAuth(base(), {})).toEqual([]);
+  });
+});
+
+describe("site settings", () => {
+  const check = (admin: Record<string, unknown>, extra: Record<string, unknown> = {}, env: Record<string, string> = {}) =>
+    ids(checkSite(base({ admin, ...extra }), env));
+
+  it("asks for siteUrl when content has a preview URL or the edit bar is on", () => {
+    const preview = { collections: [{ slug: "pages", fields: [], admin: { previewUrl: "/" } }] };
+    expect(check({}, preview)).toEqual(["site.preview-without-site-url"]);
+    expect(check({ editBar: { enabled: true } })).toEqual(["site.edit-bar-without-site-url"]);
+    expect(check({ siteUrl: "https://shop.test" }, preview)).toEqual([]);
+    expect(check({})).toEqual([]);
+  });
+
+  it("warns when a Cloud project does not say where its admin is", () => {
+    const admin = { siteUrl: "https://shop.test", editBar: { enabled: true } };
+    const cloud = { DYRECTED_PROJECT_ID: "p1" };
+    expect(check(admin, {}, cloud)).toEqual(["site.edit-bar-without-admin-url"]);
+    expect(check(admin, {}, { ...cloud, NEXT_PUBLIC_DYRECTED_ADMIN_URL: "https://p1.dyrected.app/admin" })).toEqual([]);
+  });
+
+  it("checks the Ask my developer channel", () => {
+    expect(check({ askDeveloper: { whatsapp: "+234 801 234 5678" } })).toEqual([]);
+    expect(check({ askDeveloper: { whatsapp: "08012345678" } })).toEqual(["site.ask-developer-number"]);
+    expect(check({ askDeveloper: { email: "dev@example.com" } })).toEqual([]);
+    expect(check({ askDeveloper: { email: "dev" } })).toEqual(["site.ask-developer-email"]);
+    expect(check({ askDeveloper: {} })).toEqual(["site.ask-developer-empty"]);
   });
 });

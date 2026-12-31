@@ -8,9 +8,9 @@ Update this table in the same pull request as the work. Tick the boxes inside ea
 
 | # | Spec | Phase | Status | PR | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| 01 | [View site and preview-first editing](01-view-site-and-preview-first.md) | Now | Not started | — | — |
-| 02 | ["Edit this page" bar](02-edit-this-page-bar.md) | Now | Not started | — | 01 |
-| 03 | [Ask my developer](03-ask-my-developer.md) | Next | Not started | — | — |
+| 01 | [View site and preview-first editing](01-view-site-and-preview-first.md) | Now | In review | — | — |
+| 02 | ["Edit this page" bar](02-edit-this-page-bar.md) | Now | In review | — | 01 |
+| 03 | [Ask my developer](03-ask-my-developer.md) | Next | In review | — | — |
 | 05 | [Page card thumbnails](05-page-card-thumbnails.md) | Later | On hold | — | — |
 | 06 | [Edit on the page](06-edit-on-the-page.md) | Later | On hold | — | 02 |
 

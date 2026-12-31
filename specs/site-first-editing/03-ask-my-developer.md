@@ -1,6 +1,6 @@
 # 03 — Ask my developer
 
-**Status:** Not started · **Phase:** Next, after 01 and 02 · **Depends on:** — · **Index:** [README](README.md)
+**Status:** In review (2026-12-31). Left: Cloud sandbox check, and trying it on a real phone. · **Phase:** Next, after 01 and 02 · **Depends on:** — · **Index:** [README](README.md)
 
 ## Outcome
 
@@ -66,16 +66,16 @@ Reuse the `documentActions` list in `edit-page.tsx`, and match the existing head
 
 ## Tasks
 
-- [ ] Type and TSDoc
-- [ ] Message and link builder, with tests for encoding and both channels
-- [ ] Button on the three screens
-- [ ] `doctor`: number without a country code, or an invalid email
-- [ ] Docs, skill reference
+- [x] Type and TSDoc
+- [x] Message and link builder, with tests for encoding and both channels
+- [x] Button on the three screens
+- [x] `doctor`: number without a country code, or an invalid email
+- [x] Docs, skill reference
 - [ ] Cloud sandbox check, including a per-request config
 
 ## Acceptance
 
-- [ ] With nothing configured, no button
+- [x] With nothing configured, no button
 - [ ] WhatsApp and email each open with the right message on desktop and phone
 - [ ] Unsaved edits are still there when the client comes back
 

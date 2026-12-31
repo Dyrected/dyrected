@@ -1,5 +1,6 @@
 import { ref, onMounted, onUnmounted, type Ref } from 'vue'
 import { createPreviewCompare, resolveLivePreviewOrigin, type PreviewCompare } from '@dyrected/sdk'
+import { registerEditTarget } from '@dyrected/sdk/edit-bar'
 
 export interface LivePreviewOptions<T> {
   /**
@@ -148,7 +149,15 @@ export function useLivePreview<T = any>(
     }
   }
 
+  // Tells the "Edit this page" button what this page shows.
+  let unregisterTarget = () => {}
+
   onMounted(() => {
+    unregisterTarget = registerEditTarget(
+      options.global
+        ? { global: options.global }
+        : { collection: options.collection, id: (options.initialData as { id?: string | number } | null | undefined)?.id },
+    )
     const trust = resolveLivePreviewOrigin(options.serverURL, {
       ancestorOrigins: window.location.ancestorOrigins,
       referrer: document.referrer,
@@ -161,6 +170,7 @@ export function useLivePreview<T = any>(
   })
 
   onUnmounted(() => {
+    unregisterTarget()
     window.removeEventListener('message', handleMessage)
     compare?.dispose()
     document.removeEventListener('click', handleClick, true)

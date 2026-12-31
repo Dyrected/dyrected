@@ -2,7 +2,7 @@ import * as React from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { useDyrected } from "../../providers/dyrected-context"
-import { useParams, useNavigate } from "react-router-dom"
+import { useSearchParams, useParams, useNavigate } from "react-router-dom"
 import { Globe, Save, ArrowLeft, Eye, EyeOff } from "lucide-react"
 import { useState, useEffect, useCallback } from "react"
 import { Button } from "../../components/ui/button"
@@ -30,6 +30,10 @@ import {
 import type { FormEngineHandle } from "../../components/forms/form-engine"
 import { resolveFormComponent } from "../collections/forms/resolve-form-component"
 import { collectSubmitErrors } from "../collections/forms/submit-errors"
+import { toSiteLink } from "../../lib/site-links"
+import { parseEditorView } from "../../lib/view-param"
+import { useAskDeveloper } from "../../hooks/use-ask-developer"
+import { AskDeveloperButton } from "../../components/ask-developer-button"
 
 const FormEngine = React.lazy(async () => {
   const module = await import("../../components/forms/form-engine")
@@ -38,12 +42,14 @@ const FormEngine = React.lazy(async () => {
 
 function GlobalPreviewBridge({
   previewUrl,
+  openUrl,
   data,
   globalSlug,
   fields,
   onFieldNavigate,
 }: {
   previewUrl: string
+  openUrl: string
   data: Record<string, unknown>
   globalSlug: string
   fields: any[]
@@ -70,6 +76,7 @@ function GlobalPreviewBridge({
   return (
     <LivePreviewPane
       previewUrl={previewUrl}
+      openUrl={openUrl}
       data={data}
       mode="postMessage"
       scope="global"
@@ -83,14 +90,15 @@ export function GlobalEditorPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
   const shellNav = useSidebarControl()
-  const { client, components } = useDyrected()
+  const { client, components, user } = useDyrected()
   const queryClient = useQueryClient()
   const isSideBySide = useMediaQuery("(min-width: 1024px)")
   const [isDirty, setIsDirty] = useState(false)
   // Open live preview by default whenever the global defines `admin.previewUrl`.
   // Non-visual globals (no previewUrl) are unaffected because `previewActive` requires both.
-  const [showPreview, setShowPreview] = useState(true)
-  const [mobilePreview, setMobilePreview] = useState(false)
+  const [searchParams] = useSearchParams()
+  const [showPreview, setShowPreview] = useState(() => parseEditorView(searchParams) !== "form")
+  const [mobilePreview, setMobilePreview] = useState(() => parseEditorView(searchParams) === "preview")
   const [previewData, setPreviewData] = useState<Record<string, unknown> | null>(null)
   const [previewPaneWidth, setPreviewPaneWidth] = useState(() => {
     if (typeof window === "undefined") return 62
@@ -302,6 +310,14 @@ export function GlobalEditorPage() {
     return resolvePreviewUrl(schema.admin.previewUrl, values, siteUrl)
   }, [schema, previewData, globalData, siteUrl])
 
+  const askDeveloper = useAskDeveloper({
+    config: schemas?.admin?.askDeveloper,
+    user,
+    subject: schema?.label || slug || "",
+    pageUrl: resolvedPreviewUrl,
+    editorPath: `/globals/${slug}/edit`,
+  })
+
   if (isLoadingSchemas || !schemas) return <AdminEditorSkeleton className="dy-max-w-3xl dy-mx-auto" />
   if (!schema) {
     return (
@@ -394,6 +410,8 @@ export function GlobalEditorPage() {
               className={cn(
                 "dy-h-8 dy-gap-1.5 dy-text-xs",
                 showPreview && "dy-bg-muted dy-text-foreground dy-border-border",
+                // On a phone the Edit and Preview tabs already do this, and "Ask my developer" needs the room.
+                askDeveloper && previewActive && "dy-hidden sm:dy-inline-flex",
               )}
               aria-pressed={showPreview}
               aria-label={showPreview ? "Hide Preview" : "Preview"}
@@ -403,12 +421,14 @@ export function GlobalEditorPage() {
               <span className="dy-hidden sm:dy-inline">{showPreview ? "Hide Preview" : "Preview"}</span>
             </Button>
           )}
+          <AskDeveloperButton onAsk={askDeveloper} />
           {hasDetailPage && (
             <Button
               variant="outline"
               size="sm"
               onClick={cancelDocument}
-              className="dy-h-8 dy-gap-1.5 dy-text-xs"
+              // On a phone the back arrow does the same job, and "Ask my developer" needs the room.
+              className={cn("dy-h-8 dy-gap-1.5 dy-text-xs", askDeveloper && !previewActive && "dy-hidden sm:dy-inline-flex")}
             >
               Cancel
             </Button>
@@ -472,6 +492,7 @@ export function GlobalEditorPage() {
           >
             <GlobalPreviewBridge
               previewUrl={resolvedPreviewUrl}
+              openUrl={toSiteLink(resolvedPreviewUrl, schemas?.admin)}
               data={liveValues}
               globalSlug={slug!}
               fields={schema.fields}

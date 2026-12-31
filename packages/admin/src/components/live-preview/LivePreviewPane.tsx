@@ -6,6 +6,8 @@ import { usePreviewFrame } from './use-preview-frame';
 
 interface LivePreviewPaneProps {
   previewUrl: string;
+  /** Where "open in a new tab" goes, when it differs from the framed URL. */
+  openUrl?: string;
   data: any;
   mode?: 'postMessage' | 'token';
   /** Preview target scope. Defaults to `'collection'` for backwards compatibility. */
@@ -19,7 +21,7 @@ interface LivePreviewPaneProps {
   onFieldFocus?: (path: string) => void;
 }
 
-export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', scope = 'collection', collectionSlug, globalSlug, documentId, onFieldFocus }: LivePreviewPaneProps) {
+export function LivePreviewPane({ previewUrl, openUrl, data, mode = 'postMessage', scope = 'collection', collectionSlug, globalSlug, documentId, onFieldFocus }: LivePreviewPaneProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop');
   const [zoom, setZoom] = useState(0.75);
@@ -130,7 +132,7 @@ export function LivePreviewPane({ previewUrl, data, mode = 'postMessage', scope 
             <RotateCcw className="dy-h-3.5 dy-w-3.5" />
           </Button>
           <Button variant="ghost" size="icon" className="dy-h-8 dy-w-8" asChild>
-            <a href={previewUrl} target="_blank" rel="noreferrer" aria-label="Open preview in a new tab" title="Open preview in a new tab">
+            <a href={openUrl ?? previewUrl} target="_blank" rel="noreferrer" aria-label="Open preview in a new tab" title="Open preview in a new tab">
               <ExternalLink className="dy-h-3.5 dy-w-3.5" />
             </a>
           </Button>

@@ -81,6 +81,7 @@ import {
 import { resolveDocumentTitle } from "../../lib/document-title"
 import { AdminMediaSkeleton, AdminPageSkeleton } from "../../components/layout/admin-loading"
 import { AdminNotFound } from "../../components/layout/admin-not-found"
+import { toSiteLink } from "../../lib/site-links"
 
 const SpreadsheetEditor = React.lazy(async () => {
   const module = await import("../../components/ui/spreadsheet-editor")
@@ -1104,7 +1105,8 @@ function CollectionListPageContent({ slug }: CollectionListPageProps) {
 
     const getPreviewUrl = (item: Record<string, unknown>) => {
       const siteUrl = getSiteUrl(schemas?.admin?.siteUrl)
-      return resolvePreviewUrl(schema?.admin?.previewUrl, item, siteUrl)
+      const url = resolvePreviewUrl(schema?.admin?.previewUrl, item, siteUrl)
+      return url ? toSiteLink(url, schemas?.admin) : null
     }
 
     const renderLinkedCell = (item: Record<string, unknown>, cell: React.ReactNode) => {

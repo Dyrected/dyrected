@@ -4,7 +4,7 @@ import {
   ChevronRight,
   Pencil,
   ExternalLink,
-  MoreHorizontal,
+  MoreHorizontal, MessageCircle,
 } from "lucide-react"
 import { Button } from "../ui/button"
 import { Badge } from "../ui/badge"
@@ -21,6 +21,9 @@ import { resolvePreviewUrl } from "../../lib/preview-url"
 import { resolveAdminIcon } from "../../lib/admin-icons"
 import { isActionAvailable } from "../../pages/collections/views/system-actions"
 import { getSiteUrl } from "../../lib/utils"
+import { toSiteLink } from "../../lib/site-links"
+import { useAskDeveloper } from "../../hooks/use-ask-developer"
+import { AskDeveloperButton } from "../ask-developer-button"
 
 export interface DetailHeaderProps {
   collection: any
@@ -70,6 +73,14 @@ export function DetailHeader({
     doc,
     siteUrl,
   )
+  const siteLink = previewUrl ? toSiteLink(previewUrl, schemas?.admin) : null
+  const askDeveloper = useAskDeveloper({
+    config: schemas?.admin?.askDeveloper,
+    user,
+    subject: `${collectionLabel} → ${docTitle}`,
+    pageUrl: previewUrl,
+    editorPath: `/collections/${collection.slug}/${doc.id}/edit`,
+  })
 
   const availableHeaderActions = (Array.isArray(collection?.actions) ? collection.actions : []).filter(
     (action: any) =>
@@ -136,12 +147,14 @@ export function DetailHeader({
               asChild
               className="dy-h-8 dy-gap-1.5 dy-hidden sm:dy-inline-flex"
             >
-              <a href={previewUrl} target="_blank" rel="noopener noreferrer">
+              <a href={siteLink!} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="dy-h-3.5 dy-w-3.5" />
                 <span>Preview</span>
               </a>
             </Button>
           )}
+
+          <AskDeveloperButton onAsk={askDeveloper} className="dy-h-8 dy-gap-1.5 dy-hidden sm:dy-inline-flex" />
 
           <Button
             variant="default"
@@ -154,7 +167,7 @@ export function DetailHeader({
           </Button>
 
           {/* Phone overflow menu for Preview */}
-          {Boolean(previewUrl) && (
+          {Boolean(previewUrl || askDeveloper) && (
             <div className="sm:dy-hidden">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -169,12 +182,20 @@ export function DetailHeader({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem asChild>
-                    <a href={previewUrl} target="_blank" rel="noopener noreferrer" className="dy-gap-2">
-                      <ExternalLink className="dy-h-3.5 dy-w-3.5" />
-                      <span>Preview</span>
-                    </a>
-                  </DropdownMenuItem>
+                  {siteLink && (
+                    <DropdownMenuItem asChild>
+                      <a href={siteLink} target="_blank" rel="noopener noreferrer" className="dy-gap-2">
+                        <ExternalLink className="dy-h-3.5 dy-w-3.5" />
+                        <span>Preview</span>
+                      </a>
+                    </DropdownMenuItem>
+                  )}
+                  {askDeveloper && (
+                    <DropdownMenuItem onSelect={askDeveloper} className="dy-gap-2">
+                      <MessageCircle className="dy-h-3.5 dy-w-3.5" />
+                      <span>Ask my developer</span>
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>

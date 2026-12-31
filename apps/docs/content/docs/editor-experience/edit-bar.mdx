@@ -1,0 +1,132 @@
+---
+title: Edit This Page Button
+description: Show signed-in editors a button on your website that opens the page they are looking at in the admin, with the preview showing.
+---
+
+Editors often forget where the admin is. With the edit button on, they browse their own website, click **Edit this page**, and land in the editor for that page with the preview beside it. Visitors see nothing.
+
+You need a page that already [previews](/docs/editor-experience/preview) and an `admin.siteUrl`.
+
+## 1. Turn it on
+
+```ts title="dyrected.config.ts"
+export default defineConfig({
+  admin: {
+    siteUrl: "https://www.example.com",
+    editBar: { enabled: true },
+  },
+});
+```
+
+The admin now marks an editor's browser when they sign in, and adds a **View site** link to its sidebar.
+
+## 2. Add the button to your layout
+
+<Tabs items={['Next.js', 'Nuxt']}>
+<Tab value="Next.js">
+
+```tsx title="app/layout.tsx"
+import { DyrectedEditBar } from "@dyrected/next/edit-bar";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        {children}
+        <DyrectedEditBar />
+      </body>
+    </html>
+  );
+}
+```
+
+</Tab>
+<Tab value="Nuxt">
+
+```vue title="app.vue"
+<template>
+  <NuxtPage />
+  <DyrectedEditBar />
+</template>
+```
+
+The component is registered for you.
+
+</Tab>
+</Tabs>
+
+In plain React, import `DyrectedEditBar` from `@dyrected/react/edit-bar`. In plain Vue, import it from `@dyrected/vue`.
+
+## 3. Say what each page shows
+
+The button needs to know which document to open. Add a target to each page:
+
+<Tabs items={['Next.js', 'Nuxt']}>
+<Tab value="Next.js">
+
+```tsx title="app/[slug]/page.tsx"
+import { DyrectedEditTarget } from "@dyrected/next/edit-bar";
+
+// Inside your page component, after loading `page`:
+<DyrectedEditTarget collection="pages" id={page.id} />
+```
+
+</Tab>
+<Tab value="Nuxt">
+
+```vue title="pages/[slug].vue"
+<DyrectedEditTarget collection="pages" :id="page.id" />
+```
+
+</Tab>
+</Tabs>
+
+You can skip this on a page that already calls `useLivePreview` with a `collection` or `global` option and `initialData` that has an `id`.
+
+For a shared header or footer, add `<DyrectedEditTarget global="header" />`. It appears in the button's menu. On a page with no target, the button stays hidden unless you give it a `fallbackUrl`.
+
+Open your website after signing in to the admin. You should see the button in the bottom right corner.
+
+## When the admin is on another address
+
+A website cannot see whether someone is signed in to an admin on a different domain, such as a Dyrected Cloud admin. Two things make it work:
+
+1. Tell the button where the admin is. Set `NEXT_PUBLIC_DYRECTED_ADMIN_URL` (Next.js) or `NUXT_PUBLIC_DYRECTED_ADMIN_URL` (Nuxt), or pass the `adminUrl` prop.
+2. The editor opens the website once from **View site** in the admin. That link ends in `#dy-edit`, which the button reads, remembers and removes from the address.
+
+An editor who has only ever typed your website's address will not see the button until they have done step 2.
+
+## Keeping it in Safari
+
+Safari forgets a cookie set by a web page after 7 days without a visit. A cookie set by your server is kept longer.
+
+- **Nuxt** does this for you.
+- **Next.js** needs one route, and the prop that points to it:
+
+```ts title="app/api/dyrected-edit-hint/route.ts"
+export { POST } from "@dyrected/next/edit-hint";
+```
+
+```tsx
+<DyrectedEditBar hintRoute="/api/dyrected-edit-hint" />
+```
+
+Plain React and Vue sites keep the 7-day limit unless you provide your own route.
+
+## What the cookie does
+
+`dy_edit_hint` (or `dy_edit_hint_<projectId>`) only decides whether the button is drawn. It grants no access: someone who creates it by hand sees a link to a sign-in screen. For a visitor the button adds nothing to the page and sends no request.
+
+## Options
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `adminUrl` | `/admin` | Where the admin is mounted |
+| `label` | `Edit this page` | The button text |
+| `position` | `bottom-right` | Or `bottom-left` |
+| `fallbackUrl` | none | Where the button goes on a page with no target |
+| `projectId` | your project ID setting | Must match the admin's |
+| `hintRoute` | none (set in Nuxt) | Server route that sets the cookie |
+| `cookieMaxAgeSeconds` | 365 days | How long the browser is remembered |
+
+Editors can hide the button for the current tab, or choose **Turn off edit bar** in its menu. Opening the site from **View site** turns it back on.

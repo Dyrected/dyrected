@@ -3073,6 +3073,20 @@
     "validation": "Output, prose, or non-executable illustration"
   },
   {
+    "id": "/editor-experience/ask-my-developer#example-1",
+    "page": "/editor-experience/ask-my-developer",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/ask-my-developer#example-2",
+    "page": "/editor-experience/ask-my-developer",
+    "language": "text",
+    "classification": "illustrative",
+    "validation": "Output, prose, or non-executable illustration"
+  },
+  {
     "id": "/editor-experience/audit-history#example-1",
     "page": "/editor-experience/audit-history",
     "language": "ts",
@@ -4196,6 +4210,55 @@
     "id": "/editor-experience/detail-view#example-72",
     "page": "/editor-experience/detail-view",
     "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/edit-bar#example-1",
+    "page": "/editor-experience/edit-bar",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/edit-bar#example-2",
+    "page": "/editor-experience/edit-bar",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/edit-bar#example-3",
+    "page": "/editor-experience/edit-bar",
+    "language": "vue",
+    "classification": "syntax-checked",
+    "validation": "Inventoried vue example"
+  },
+  {
+    "id": "/editor-experience/edit-bar#example-4",
+    "page": "/editor-experience/edit-bar",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/edit-bar#example-5",
+    "page": "/editor-experience/edit-bar",
+    "language": "vue",
+    "classification": "syntax-checked",
+    "validation": "Inventoried vue example"
+  },
+  {
+    "id": "/editor-experience/edit-bar#example-6",
+    "page": "/editor-experience/edit-bar",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/edit-bar#example-7",
+    "page": "/editor-experience/edit-bar",
+    "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },

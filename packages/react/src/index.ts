@@ -2,6 +2,7 @@ export * from './hooks/useLivePreview';
 export * from './hooks/useDyrected';
 export * from './hooks/useDyPath';
 export * from './hooks/useAdminSchemas';
+export * from './edit-bar';
 export * from './hooks/useMediaUpload';
 export * from './hooks/useMediaLibrary';
 export * from './hooks/useMediaURL';

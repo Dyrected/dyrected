@@ -7,6 +7,7 @@ export { default as DyrectedRichText } from './components/DyrectedRichText.vue';
 export { Blocks, type BlocksItem } from './components/Blocks';
 export { DyrectedLink } from './components/DyrectedLink';
 export { DyPathScope } from './components/DyPathScope';
+export { DyrectedEditBar, DyrectedEditTarget } from './components/EditBar';
 
 // Composables
 export * from './composables/useDyrected';

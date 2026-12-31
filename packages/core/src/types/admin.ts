@@ -340,4 +340,48 @@ export interface AdminConfig {
    * then `/admin` (resolved against the request origin).
    */
   adminUrl?: string;
+  /**
+   * The "Edit this page" button that signed-in editors see on your website.
+   *
+   * Turning it on here lets the admin mark a browser as an editor's. You also add
+   * `<DyrectedEditBar />` to your website's layout; without it nothing appears.
+   *
+   * @example
+   * editBar: { enabled: true }
+   */
+  editBar?: {
+    /**
+     * Let the admin set the editor hint cookie on sign-in, and add `#dy-edit` to its links to your website.
+     * The cookie only decides whether the button is shown. It grants no access.
+     */
+    enabled: boolean;
+    /**
+     * How long a browser stays marked as an editor's, in seconds. Browsers cap this at about 400 days.
+     * @default 31536000 (365 days)
+     */
+    cookieMaxAgeSeconds?: number;
+  };
+  /**
+   * Adds an "Ask my developer" button to documents and globals. It opens WhatsApp or the
+   * editor's email app with a message naming what they were looking at. Nothing is sent for them.
+   *
+   * Set one channel. Anyone signed in to the admin can see the number or address.
+   * Leave unset to hide the button.
+   *
+   * @example
+   * askDeveloper: { whatsapp: "+2348012345678" }
+   * @example
+   * askDeveloper: { email: "dev@example.com" }
+   */
+  askDeveloper?:
+    | {
+        /** Phone number in international format, with the country code. */
+        whatsapp: string;
+        email?: never;
+      }
+    | {
+        /** Address the message is addressed to. */
+        email: string;
+        whatsapp?: never;
+      };
 }
