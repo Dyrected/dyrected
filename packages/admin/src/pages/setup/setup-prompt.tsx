@@ -33,6 +33,11 @@ const BUILDER_STEPS: SetupStep[] = [
     title: "Paste the prompt into your AI builder",
     body: 'Use the builder that owns the website code. Check the content list it sends back, then say "approved".',
   },
+  {
+    id: "install",
+    title: "Let GitHub deploy your changes",
+    body: "The prompt has your builder add a deploy file. Connect the builder to GitHub, then add DYRECTED_PROJECT_ID and DYRECTED_SECRET_KEY as secrets in the repository.",
+  },
   { id: "check", title: "Check that it worked", body: "This confirms your content model arrived and content can be read." },
   { id: "handoff", title: "Hand over to your editor", body: "Change one thing here, check that your site shows it, then invite the person who will edit." },
 ];
@@ -118,7 +123,7 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
   const apiDocsUrl = config.baseUrl
     ? `${config.baseUrl.replace(/\/$/, "")}/api/docs`
     : null;
-  const promptText = buildPrompt({ ...config, isSelfHosted: selfHosted });
+  const promptText = buildPrompt({ ...config, isSelfHosted: selfHosted }, audience);
 
   const collections = (schemas?.collections ?? []).filter((collection) => !collection.auth && !collection.slug.startsWith("__"));
   const globals = schemas?.globals ?? [];
@@ -126,7 +131,8 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
   const hasContent = collections.length > 0 || globals.length > 0;
 
   const steps = audience === "builder"
-    ? BUILDER_STEPS
+    // A self-hosted site is not deployed through GitHub to Cloud.
+    ? BUILDER_STEPS.filter((step) => !(selfHosted && step.id === "install"))
     : setupSteps({
         backend: selfHosted ? "self-hosted" : "cloud",
         path,
