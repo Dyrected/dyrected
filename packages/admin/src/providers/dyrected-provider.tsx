@@ -8,6 +8,7 @@ import type { Block, Field } from "@dyrected/core";
 import { decodeTokenPayload, getAdminCollectionSlug, normalizeAdminUser, type AdminUser } from "./admin-auth";
 import { DyrectedContext, type DyrectedContextType } from "./dyrected-context";
 import { clearCachedUserPreferences } from "../hooks/use-preferences";
+import { clearEditHint, isEditBarTurnedOff, setEditHint } from "@dyrected/sdk/edit-bar";
 
 function resolveBlock(block: Block, registry: Map<string, Block>): Block {
   return {
@@ -306,6 +307,15 @@ export function DyrectedProvider({
     refetchOnWindowFocus: true,
   });
 
+  // An admin on the website's own origin can mark this browser directly. A website on another
+  // origin learns it from the fragment on "View site".
+  const editBarEnabled = Boolean(schemas?.admin?.editBar?.enabled);
+  const editBarMaxAge = schemas?.admin?.editBar?.cookieMaxAgeSeconds;
+  useEffect(() => {
+    if (!editBarEnabled || !authUserId || isEditBarTurnedOff(siteId)) return;
+    setEditHint(siteId, editBarMaxAge);
+  }, [editBarEnabled, editBarMaxAge, authUserId, siteId]);
+
   const refetchNavigation = useCallback(async () => {
     await refetchNavigationQuery();
   }, [refetchNavigationQuery]);
@@ -326,6 +336,7 @@ export function DyrectedProvider({
       localStorage.removeItem("dyrected_token");
       localStorage.removeItem("dyrected_admin_auth_collection");
       clearCachedUserPreferences();
+      clearEditHint(siteId);
       try {
         document.cookie = "__dyrected_token=; path=/; max-age=0; SameSite=Lax";
         document.cookie = "dyrected_token=; path=/; max-age=0; SameSite=Lax";
@@ -339,7 +350,7 @@ export function DyrectedProvider({
       void queryClient.invalidateQueries({ queryKey: ["admin-navigation"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-navigation-badges"] });
     },
-    [client, queryClient],
+    [client, queryClient, siteId],
   );
 
   const shouldClearStoredAuth = useCallback((error: unknown) => {

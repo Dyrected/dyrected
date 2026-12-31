@@ -42,6 +42,10 @@
       "types": "./dist/admin.d.ts",
       "import": "./dist/admin.js"
     },
+    "./edit-bar": {
+      "types": "./dist/edit-bar.d.ts",
+      "import": "./dist/edit-bar.js"
+    },
     "./config": {
       "types": "./dist/config.d.ts",
       "import": "./dist/config.js",

@@ -10,6 +10,10 @@ import { AdminNotFound } from "../../components/layout/admin-not-found"
 import { Button } from "../../components/ui/button"
 import { resolveAdminIcon } from "../../lib/admin-icons"
 import { Globe, Pencil, RefreshCw } from "lucide-react"
+import { resolvePreviewUrl } from "../../lib/preview-url"
+import { getSiteUrl } from "../../lib/utils"
+import { useAskDeveloper } from "../../hooks/use-ask-developer"
+import { AskDeveloperButton } from "../../components/ask-developer-button"
 
 export function GlobalDetailPage() {
   const { slug } = useParams<{ slug: string }>()
@@ -50,6 +54,14 @@ export function GlobalDetailPage() {
       })
       await refetch()
     },
+  })
+
+  const askDeveloper = useAskDeveloper({
+    config: schemas?.admin?.askDeveloper,
+    user,
+    subject: globalSchema?.label || slug || "",
+    pageUrl: resolvePreviewUrl(globalSchema?.admin?.previewUrl, doc, getSiteUrl(schemas?.admin?.siteUrl)),
+    editorPath: `/globals/${slug}/edit`,
   })
 
   const handleUpdate = async (fieldName: string, draftValue: any) => {
@@ -109,15 +121,18 @@ export function GlobalDetailPage() {
             <span className="dy-font-medium dy-text-foreground">{label}</span>
           </div>
 
-          <Button
-            variant="default"
-            size="sm"
-            onClick={() => navigate(`/globals/${slug}/edit`)}
-            className="dy-h-8 dy-gap-1.5 dy-font-semibold"
-          >
-            <Pencil className="dy-h-3.5 dy-w-3.5" />
-            <span>Edit</span>
-          </Button>
+          <div className="dy-flex dy-items-center dy-gap-2">
+            <AskDeveloperButton onAsk={askDeveloper} className="dy-h-8 dy-gap-1.5 dy-font-semibold" />
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => navigate(`/globals/${slug}/edit`)}
+              className="dy-h-8 dy-gap-1.5 dy-font-semibold"
+            >
+              <Pencil className="dy-h-3.5 dy-w-3.5" />
+              <span>Edit</span>
+            </Button>
+          </div>
         </div>
 
         <div className="dy-flex dy-items-center dy-gap-4">

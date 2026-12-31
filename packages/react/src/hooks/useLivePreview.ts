@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { createPreviewCompare, resolveLivePreviewOrigin } from '@dyrected/sdk';
+import { registerEditTarget } from '@dyrected/sdk/edit-bar';
 
 export interface LivePreviewOptions<T> {
   /**
@@ -187,6 +188,13 @@ export function useLivePreview<T = any>(
       }
     };
   }, [options.serverURL, scope, slug]);
+
+  // Tell the "Edit this page" button what this page shows.
+  const targetId = (options.initialData as { id?: string | number } | null | undefined)?.id;
+  useEffect(() => {
+    if (options.global) return registerEditTarget({ global: options.global });
+    return registerEditTarget({ collection: options.collection, id: targetId });
+  }, [options.global, options.collection, targetId]);
 
   // Update data if initialData changes externally (e.g. server-side re-fetch)
   useEffect(() => {

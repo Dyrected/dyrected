@@ -1,6 +1,6 @@
 # 01 — View site and preview-first editing
 
-**Status:** Not started · **Phase:** Now · **Index:** [README](README.md)
+**Status:** In review (2026-12-31). Left: Cloud sandbox check. No `before-` screenshots were taken. · **Phase:** Now · **Index:** [README](README.md)
 
 ## Outcome
 
@@ -49,19 +49,19 @@ The sidebar can be built from a custom `navigation` or a role menu. Check that *
 ## Tasks
 
 - [ ] `before-` screenshots of the sidebar, document editor and global editor
-- [ ] **View site** link
-- [ ] `?view=` in both editors
-- [ ] Sign-in return test
-- [ ] `doctor`: a collection or global has `previewUrl` but `siteUrl` is not set
-- [ ] Docs (`editor-experience/preview.mdx`), skill reference
+- [x] **View site** link
+- [x] `?view=` in both editors
+- [x] Sign-in return test
+- [x] `doctor`: a collection or global has `previewUrl` but `siteUrl` is not set
+- [x] Docs (`editor-experience/preview.mdx`), skill reference
 - [ ] Cloud sandbox check, including a per-request config
 
 ## Acceptance
 
-- [ ] Sign-in lands on the Dashboard, as before
-- [ ] **View site** opens the website, and is absent without `siteUrl`
-- [ ] A link with `?view=preview` opens a document with the preview showing
-- [ ] Opening a page from Pages behaves as before
+- [x] Sign-in lands on the Dashboard, as before
+- [x] **View site** opens the website, and is absent without `siteUrl`
+- [x] A link with `?view=preview` opens a document with the preview showing
+- [x] Opening a page from Pages behaves as before
 
 ## Screenshots (`screenshots/01/`)
 

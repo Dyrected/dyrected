@@ -10,6 +10,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./edit-bar": {
+      "types": "./dist/edit-bar.d.ts",
+      "import": "./dist/edit-bar.js",
+      "require": "./dist/edit-bar.cjs"
     }
   },
   "files": [
@@ -23,7 +28,8 @@
   },
   "tsup": {
     "entry": [
-      "src/index.ts"
+      "src/index.ts",
+      "src/edit-bar.ts"
     ],
     "format": [
       "cjs",
@@ -34,6 +40,7 @@
   "dependencies": {},
   "devDependencies": {
     "@dyrected/core": "workspace:*",
+    "jsdom": "^24.0.0",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3",
     "vitest": "^1.0.0"

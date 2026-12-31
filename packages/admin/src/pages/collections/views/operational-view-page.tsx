@@ -37,6 +37,7 @@ import { useViewController } from "./use-view-controller"
 import { ViewControllerContext } from "../../../providers/view-controller"
 import { RecordPeekDrawer } from "./record-peek-drawer"
 import { buildServerWhere } from "./build-server-where"
+import { toSiteLink } from "../../../lib/site-links"
 
 export interface OperationalViewPageProps {
   slug: string
@@ -343,7 +344,10 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
   })
 
   const resolvePreview = useCallback(
-    (doc: Record<string, any>) => resolvePreviewUrl(schema?.admin?.previewUrl, doc, getSiteUrl((schemas as any)?.admin?.siteUrl)),
+    (doc: Record<string, any>) => {
+      const url = resolvePreviewUrl(schema?.admin?.previewUrl, doc, getSiteUrl((schemas as any)?.admin?.siteUrl))
+      return url ? toSiteLink(url, (schemas as any)?.admin) : null
+    },
     [schema, schemas],
   )
 

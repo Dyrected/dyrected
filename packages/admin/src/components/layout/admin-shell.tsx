@@ -63,6 +63,7 @@ import { isNavItemVisible } from "../../utils/nav-item-visibility"
 import { resolveSidebarBrand } from "./sidebar-brand"
 import { useAdminFeatures } from "../../hooks/use-admin-features"
 import { NavigationCustomizer } from "../navigation/navigation-customizer"
+import { getViewSiteUrl } from "../../lib/site-links"
 
 function getUserString(user: Record<string, unknown> | null | undefined, key: string): string | null {
   const value = user?.[key]
@@ -649,6 +650,41 @@ interface AdminSidebarCollection {
   siteId?: string
 }
 
+/** Opens the website in a new tab. Kept outside the menu so custom navigation and role menus have it too. */
+function ViewSiteLink({ href, collapsed, onNavigate }: { href: string; collapsed: boolean; onNavigate?: () => void }) {
+  const link = (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={onNavigate}
+      aria-label={collapsed ? "View site" : undefined}
+      className={cn(
+        "dy-flex dy-items-center dy-gap-3 dy-rounded-md dy-px-3 dy-py-[calc(0.5rem*var(--dy-density,1))] dy-text-[13px] dy-font-medium dy-text-muted-foreground dy-transition-colors hover:dy-bg-accent hover:dy-text-foreground",
+        collapsed && "dy-justify-center dy-px-2",
+      )}
+    >
+      <ExternalLink className={cn("dy-shrink-0", collapsed ? "dy-h-[17px] dy-w-[17px]" : "dy-h-[15px] dy-w-[15px]")} />
+      {!collapsed && <span className="dy-truncate">View site</span>}
+    </a>
+  )
+
+  return (
+    <div className="dy-shrink-0 dy-px-2 dy-pb-2">
+      {collapsed ? (
+        <Tooltip delayDuration={300}>
+          <TooltipTrigger asChild>{link}</TooltipTrigger>
+          <TooltipContent side="right" sideOffset={8} className="dy-text-xs dy-font-medium">
+            View site
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        link
+      )}
+    </div>
+  )
+}
+
 function getDefaultView(col: AdminSidebarCollection) {
   const views = col.views ?? []
   const configuredSlug = col.admin?.defaultView ?? col.defaultView
@@ -1086,6 +1122,7 @@ function SidebarInner({
   }
 
   const hasCompiledDashboard = activeNavigation?.groups?.some((g) => g.items?.some((i) => i.type === "dashboard"))
+  const viewSiteUrl = getViewSiteUrl(schemas?.admin);
   const branding = schemas?.admin?.branding;
   const { appName, brandText, logoAlt } = resolveSidebarBrand(schemas?.admin);
 
@@ -1345,6 +1382,8 @@ function SidebarInner({
           </div>
         )}
       </nav>
+
+      {viewSiteUrl && <ViewSiteLink href={viewSiteUrl} collapsed={collapsed} onNavigate={onNavigate} />}
 
       {/* Footer */}
       <div className={cn(
