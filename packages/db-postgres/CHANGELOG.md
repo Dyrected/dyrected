@@ -1,5 +1,12 @@
 # @dyrected/db-postgres
 
+## 2.43.0
+
+### Patch Changes
+
+- Updated dependencies [ec3cb97]
+  - @dyrected/core@2.43.0
+
 ## 2.42.0
 
 ### Patch Changes
