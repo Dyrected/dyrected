@@ -48,7 +48,7 @@ export interface McpTool {
     readOnlyHint: boolean;
     destructiveHint: boolean;
     idempotentHint?: boolean;
-    openWorldHint?: boolean;
+    openWorldHint: boolean;
   };
   /** Present for tools that change something, for the activity log. */
   writes?: boolean;
@@ -248,10 +248,15 @@ async function storeUpload(env: ToolEnv, args: Args, bytes: Uint8Array, type: st
 
 /* ----------------------------------------------------------------------- tools */
 
-const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true };
-const PROPOSAL = { readOnlyHint: false, destructiveHint: false };
-const DRAFT = { readOnlyHint: false, destructiveHint: false };
-const LIVE = { readOnlyHint: false, destructiveHint: true };
+/*
+ * Tool hints, which apps show to people and directory reviewers check against what a tool does. `openWorldHint` is
+ * true when the result can show up on the public website, and `destructiveHint` when something there before can be
+ * overwritten or removed.
+ */
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: true };
+const PROPOSAL = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+const ADDS = { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
+const CHANGES = { readOnlyHint: false, destructiveHint: true, openWorldHint: true };
 
 const collectionArg = str("Collection slug, from listCollections.");
 const globalArg = str("Global slug, from listGlobals.");
@@ -518,7 +523,7 @@ export const MCP_TOOLS: McpTool[] = [
       "collection",
       "data",
     ]),
-    annotations: DRAFT,
+    annotations: ADDS,
     run: async (env, { collection: slug, data, publish }) => {
       const collection = agent.findCollection(env.ctx, slug);
       requireWriteScope(env, collection);
@@ -550,7 +555,7 @@ export const MCP_TOOLS: McpTool[] = [
       "data",
       "baseRevision",
     ]),
-    annotations: DRAFT,
+    annotations: CHANGES,
     run: async (env, { collection: slug, id, data, baseRevision }) => {
       const collection = agent.findCollection(env.ctx, slug);
       requireWriteScope(env, collection);
@@ -577,7 +582,7 @@ export const MCP_TOOLS: McpTool[] = [
       },
       ["collection", "matchField", "data"],
     ),
-    annotations: { ...DRAFT, idempotentHint: true },
+    annotations: { ...CHANGES, idempotentHint: true },
     run: async (env, { collection: slug, matchField, data, baseRevision }) => {
       const collection = agent.findCollection(env.ctx, slug);
       requireWriteScope(env, collection);
@@ -632,7 +637,7 @@ export const MCP_TOOLS: McpTool[] = [
       "data",
       "baseRevision",
     ]),
-    annotations: LIVE,
+    annotations: CHANGES,
     run: async (env, { global: slug, data, baseRevision }) => {
       const global = agent.findGlobal(env.ctx, slug);
       if (!(global as { audit?: boolean }).audit) throw mcpErrors.auditRequired(slug);
@@ -652,7 +657,7 @@ export const MCP_TOOLS: McpTool[] = [
       { collection: collectionArg, id: idArg, transition: str("Transition name from getCollectionSchema."), comment: str("A note for the history.") },
       ["collection", "id", "transition"],
     ),
-    annotations: LIVE,
+    annotations: CHANGES,
     run: async (env, { collection: slug, id, transition: name, comment }) => {
       const collection = agent.findCollection(env.ctx, slug);
       const workflow = collection.workflow;
@@ -677,7 +682,7 @@ export const MCP_TOOLS: McpTool[] = [
     scope: "content:publish",
     writes: true,
     inputSchema: schema({ collection: collectionArg, id: idArg, baseRevision: revisionArg }, ["collection", "id", "baseRevision"]),
-    annotations: LIVE,
+    annotations: CHANGES,
     run: async (env, { collection: slug, id, baseRevision }) => {
       const collection = agent.findCollection(env.ctx, slug);
       const authorized = await agent.authorizeChange(env.ctx, { type: "deleteDocument", collection: slug, documentId: id });
@@ -692,7 +697,7 @@ export const MCP_TOOLS: McpTool[] = [
     scope: "content:publish",
     writes: true,
     inputSchema: schema({ collection: collectionArg, trashId: str("Trash entry ID.") }, ["collection", "trashId"]),
-    annotations: LIVE,
+    annotations: CHANGES,
     run: async (env, { collection: slug, trashId }) => {
       const collection = agent.findCollection(env.ctx, slug);
       const authorized = await agent.authorizeChange(env.ctx, { type: "restoreDocument", collection: slug, documentId: trashId });
@@ -771,7 +776,7 @@ export const MCP_TOOLS: McpTool[] = [
       },
       ["url"],
     ),
-    annotations: { ...DRAFT, openWorldHint: true },
+    annotations: ADDS,
     run: async (env, args) => {
       let fetched;
       try {
@@ -801,7 +806,7 @@ export const MCP_TOOLS: McpTool[] = [
       },
       ["filename", "mimeType", "base64"],
     ),
-    annotations: DRAFT,
+    annotations: ADDS,
     run: async (env, args) => {
       const max = env.config.mcp!.media!.maxBytes ?? DEFAULT_MEDIA_MAX_BYTES;
       // Judged before decoding, so an oversized string is never turned into a buffer.
