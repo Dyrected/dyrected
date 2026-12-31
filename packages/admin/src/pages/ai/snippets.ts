@@ -18,7 +18,7 @@ export interface ConnectSnippet {
  */
 export function signInGuides(url: string, projectName?: string): ConnectSnippet[] {
   const signIn = `Sign in, tick ${projectName ?? "your project"} and select Connect.`
-  const prompt = `Add an MCP server called dyrected at ${url} to your own settings. It is a remote HTTP server that signs in with OAuth, so don't add a token or header. Then tell me how to sign in.`
+  const prompt = `Add an MCP server called dyrected at ${url} to your own settings. It is a remote HTTP server that signs in with OAuth, so don't add a token or header. If there's already a dyrected entry, replace it. Then tell me how to sign in.`
   return [
     {
       id: "claude",
@@ -39,7 +39,7 @@ export function signInGuides(url: string, projectName?: string): ConnectSnippet[
     {
       id: "claude-code",
       label: "Claude Code",
-      steps: ["Run this command in your terminal.", "Start Claude Code, type /mcp, pick dyrected and choose Authenticate.", signIn],
+      steps: ["If you added dyrected before, run claude mcp remove dyrected first.", "Run this command in your terminal.", "Start Claude Code, type /mcp, pick dyrected and choose Authenticate.", signIn],
       code: `claude mcp add --transport http --scope user dyrected ${url}`,
       prompt,
     },
@@ -101,7 +101,7 @@ export function connectSnippets(url: string, projectId?: string | null, token = 
     },
     {
       id: "claude",
-      label: "Claude",
+      label: "Claude Code",
       where: "Run this in your terminal to add the server to Claude Code. It takes the whole header.",
       code: `claude mcp add --transport http dyrected ${url} ${flags}`,
     },

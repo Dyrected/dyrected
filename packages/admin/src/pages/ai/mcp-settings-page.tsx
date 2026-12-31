@@ -117,7 +117,7 @@ export function McpSettingsPage() {
   const connectedTools = (
     <section className="dy-space-y-3" aria-labelledby="mcp-tokens">
       <div className="dy-flex dy-flex-wrap dy-items-center dy-justify-between dy-gap-2">
-        <h2 id="mcp-tokens" className="dy-m-0 dy-text-sm dy-font-semibold">{signIn ? "Connected tools" : "Access tokens"}</h2>
+        <h2 id="mcp-tokens" className="dy-m-0 dy-text-sm dy-font-semibold">{signIn ? "Connected tools and tokens" : "Access tokens"}</h2>
         {!signIn && createButton}
       </div>
 
@@ -127,14 +127,14 @@ export function McpSettingsPage() {
               <ListState
                 role="alert"
                 icon={AlertTriangle}
-                title="Couldn't load tokens"
+                title={signIn ? "Couldn't load this list" : "Couldn't load tokens"}
                 message={(tokens.error as Error).message}
                 action={{ label: "Try again", onClick: () => void tokens.refetch() }}
               />
             ) : rows.length === 0 ? (
               <ListState
                 icon={KeyRound}
-                title={signIn ? "No tools connected yet" : "No tokens yet"}
+                title={signIn ? "Nothing connected yet" : "No tokens yet"}
                 message={signIn ? "A tool shows up here once you connect it." : "Create one to connect an AI tool."}
               />
             ) : isCardLayout ? (
