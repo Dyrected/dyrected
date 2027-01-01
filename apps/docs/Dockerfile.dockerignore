@@ -1,0 +1,5 @@
+# The image needs only the built site and the nginx config.
+*
+!out
+!nginx
+!redirects.conf

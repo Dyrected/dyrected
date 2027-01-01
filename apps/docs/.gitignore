@@ -7,3 +7,6 @@ out/
 
 # Production
 build/
+
+# Written by scripts/prepare-static.mjs
+redirects.conf
