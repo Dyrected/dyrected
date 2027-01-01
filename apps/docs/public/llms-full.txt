@@ -8103,7 +8103,7 @@ optionsSchema: [
 ],
 ```
 
-Add `required: true` to a field the app must give, and the app fails to load with a message naming the missing option. Mark a field `secret: true` when it holds a key or token. Then read it with `await ctx.resolveSecret(options.apiKey)` inside a handler, never while building the config. A plain string comes back unchanged, and a `secretRef("NAME")` is looked up from the app's secrets provider, so your plugin works for both kinds of app without knowing which it is in.
+Add `required: true` to a field the app must give, and the app fails to load with a message naming the missing option. Mark a field `secret: true` when it holds a key or token. Then read it with `await ctx.resolveSecret(options.apiKey)` inside a handler, never while building the config. A plain string comes back unchanged, and a `secretRef("NAME")` is looked up from the app's `secrets` provider, or without one from the environment, so your plugin works for both kinds of app without knowing which it is in. List each name in your plugin's `permissions.secrets`, or Cloud won't pass it to the plugin.
 
 `optionsSchema` is for options an app might set in a form. If your plugin cannot be created without certain options, check for them inside `config` rather than when the plugin is created. A tool that creates your plugin with no options just to read its settings will then still work, and the app still gets your clear message when it loads.
 

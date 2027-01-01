@@ -64,7 +64,7 @@ const STATUS = { invalid: 422, captcha: 400, "rate-limited": 429, "not-found": 4
 
 /**
  * The text mixed into each visitor hash. It is the shared secret when the app can read it, so the stored hashes cannot be
- * matched against a list of addresses. Without a secrets provider the hash still hides the address from a casual reader.
+ * matched against a list of addresses. When no secret is set, the hash still hides the address from a casual reader.
  */
 async function visitorSalt(resolve: (value: string | SecretRef) => Promise<string>, secretName: string): Promise<string> {
   try {

@@ -37,7 +37,7 @@ Nothing is sent until a provider is configured. The notifications plugin takes `
 
 - Cloud: `secretRef("RESEND_API_KEY")`, then `npx dyrected secrets set RESEND_API_KEY --stdin`.
 - Self-hosted: `secretRef("RESEND_API_KEY")` or `process.env.RESEND_API_KEY`, with the value in `.env`.
-- `secretRef()` needs `@dyrected/core` 2.47 or later. On an older version it fails at delivery with "`config.secrets` is not set": upgrade and redeploy.
+- If delivery fails with "`config.secrets` is not set", the app has an older `@dyrected/core`: upgrade and redeploy.
 
 The notifications plugin retries failed messages from a scheduled task, so a self-hosted app also needs the task runner (see `self-hosted.md`).
 
