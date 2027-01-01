@@ -6,6 +6,8 @@
 import { AgentError } from "../services/agent-tools.js";
 
 const FORBIDDEN = new Set(["__proto__", "constructor", "prototype"]);
+/** Dyrected writes these itself. A save drops them, so accepting one would report a change that never happened. */
+const SYSTEM_FIELDS = new Set(["id", "createdAt", "updatedAt", "_workflow"]);
 
 const fail = (path: string, why: string): never => {
   throw new AgentError(`\`set\` path "${path}": ${why}`, "INVALID_ARGUMENTS", {
@@ -20,7 +22,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 function keyIn(container: unknown, segment: string, path: string, last: boolean): string | number {
   if (FORBIDDEN.has(segment)) return fail(path, `"${segment}" is not allowed.`);
   if (Array.isArray(container)) {
-    const byId = container.findIndex((row) => isRecord(row) && String(row.id) === segment);
+    const byId = container.findIndex((row) => isRecord(row) && row.id !== undefined && row.id !== null && String(row.id) === segment);
     if (byId >= 0) return byId;
     if (/^\d+$/.test(segment) && Number(segment) < container.length) return Number(segment);
     return fail(path, `there is no row "${segment}". Send the whole field to add or remove rows.`);
@@ -47,6 +49,7 @@ export function applySetPaths(
     const [field, ...rest] = segments as [string, ...string[]];
     if (!rest.length) fail(path, "name a value inside a field, such as `items.0.title`. Put whole fields in `data`.");
     if (FORBIDDEN.has(field) || segments.some((segment) => !segment)) fail(path, "is not a valid path.");
+    if (SYSTEM_FIELDS.has(field) || field.startsWith("__")) fail(path, `"${field}" is set by Dyrected and can't be changed.`);
     if (Object.prototype.hasOwnProperty.call(data, field)) fail(path, `"${field}" is also in \`data\`. Use one of the two.`);
     if (!copied.has(field)) {
       if (current[field] === undefined || current[field] === null) fail(path, `"${field}" is empty. Send the whole field in \`data\`.`);

@@ -662,3 +662,50 @@ describe("changing one value inside a field", () => {
     expect(({} as any).polluted).toBeUndefined();
   });
 });
+
+describe("what `set` refuses and gives away", () => {
+  const guarded = {
+    collections: [
+      { slug: "users", auth: true, fields: [{ name: "roles", type: "multiSelect", options: ["admin"] }] },
+      {
+        slug: "pages",
+        drafts: true,
+        fields: [
+          { name: "title", type: "text" },
+          { name: "notes", type: "array", fields: [{ name: "text", type: "text" }], access: { read: () => false } },
+          { name: "rows", type: "array", fields: [{ name: "text", type: "text" }, { name: "kind", type: "select", options: ["a"] }] },
+        ],
+      },
+    ],
+    globals: [],
+  } as any;
+
+  const seeded = async () => {
+    const ctx = await setup(guarded);
+    await ctx.db.create({
+      collection: "pages",
+      data: { id: "p1", title: "P", notes: [{ text: "secret" }], rows: [{ text: "one", kind: "a" }, { text: "two", kind: "gone" }] },
+    });
+    return { ...ctx, ...(await ctx.agentFor("propose")) };
+  };
+  const propose = (call: any, set: Record<string, unknown>) =>
+    call("proposeUpdateDocument", { collection: "pages", id: "p1", set, summary: "s" });
+
+  it("answers the same for a hidden field whatever it holds", async () => {
+    const { call } = await seeded();
+    const present = await propose(call, { "notes.0.text": "x" });
+    const absent = await propose(call, { "notes.9.text": "x" });
+    expect(present.isError).toBe(true);
+    expect(present.error.replaceAll("notes.0", "notes.N")).toBe(absent.error.replaceAll("notes.9", "notes.N"));
+  });
+
+  it.each(["rows.undefined.text", "__workflow.state"])("refuses %s", async (path) => {
+    const { call } = await seeded();
+    expect(await propose(call, { [path]: "x" })).toMatchObject({ isError: true, code: "INVALID_ARGUMENTS" });
+  });
+
+  it("is not blocked by an older problem in another row", async () => {
+    const { call } = await seeded();
+    expect(await propose(call, { "rows.0.text": "new" })).toMatchObject({ isError: false, status: "pending" });
+  });
+});

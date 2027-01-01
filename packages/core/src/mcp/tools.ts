@@ -98,14 +98,19 @@ function assertValid(
   env: ToolEnv,
   fields: ReadonlyArray<Field>,
   data: Args,
-  options: { partial: boolean; current?: Record<string, unknown> | null },
+  options: { partial: boolean; current?: Record<string, unknown> | null; before?: Args },
 ) {
-  const issues = validateDocumentData(fields, data, {
-    blocks: env.ctx.config.blocks,
-    user: env.ctx.user,
-    partial: options.partial,
-    doc: { ...(options.current ?? {}), ...data },
-  });
+  const check = (values: Args) =>
+    validateDocumentData(fields, values, {
+      blocks: env.ctx.config.blocks,
+      user: env.ctx.user,
+      partial: options.partial,
+      doc: { ...(options.current ?? {}), ...values },
+    });
+  // A field changed through `set` is sent back whole. What was already wrong in it is not this change's doing.
+  const key = (issue: { path: string; message: string }) => `${issue.path}\n${issue.message}`;
+  const existing = new Set(options.before ? check(options.before).map(key) : []);
+  const issues = check(data).filter((issue) => !existing.has(key(issue)));
   if (issues.length > 0) {
     throw new agent.AgentError(
       `Validation failed: ${issues.map((issue) => `${issue.path}: ${issue.message}`).join("; ")}`,
@@ -172,10 +177,11 @@ async function pendingCount(env: ToolEnv) {
   return (result.docs as unknown as AIAction[]).filter((action) => new Date(action.expiresAt).getTime() > Date.now()).length;
 }
 
-async function propose(env: ToolEnv, change: agent.AgentChange, summary: string) {
+async function propose(env: ToolEnv, change: agent.AgentChange, summary: string, readRevision?: string) {
   if ((await pendingCount(env)) >= MAX_PENDING_PROPOSALS) throw mcpErrors.tooManyProposals(MAX_PENDING_PROPOSALS);
   const action = await agent.proposeChange(env.ctx, change, {
     summary,
+    readRevision,
     ttlMs: (env.config.mcp?.proposalTtlSeconds ?? DEFAULT_PROPOSAL_TTL_SECONDS) * 1000,
     meta: {
       source: "mcp",
@@ -194,22 +200,39 @@ async function propose(env: ToolEnv, change: agent.AgentChange, summary: string)
 
 type Target = { collection: CollectionConfig; id: string } | { global: string };
 
+interface ChangedData {
+  data: Args;
+  /** With `set`: the stored values of the fields it reached into, and the revision they were read at. */
+  before?: Args;
+  readRevision?: string;
+}
+
 /** The fields to change: `data`, plus the fields `set` reaches into, filled from what is stored. */
-async function changedData(env: ToolEnv, target: Target, data: Args | undefined, set: Args | undefined): Promise<Args> {
+async function changedData(env: ToolEnv, target: Target, data: Args | undefined, set: Args | undefined): Promise<ChangedData> {
   if (!set || Object.keys(set).length === 0) {
     if (!data) throw new agent.AgentError('Send `data`, `set`, or both.', "INVALID_ARGUMENTS");
-    return data;
+    return { data };
   }
-  // Reading first, so a path that fails says nothing about a record this caller cannot see.
-  let current: Args;
+  let current: Args | null;
+  let visible: Args;
   if ("global" in target) {
     const global = agent.findGlobal(env.ctx, target.global);
-    current = ((await env.ctx.config.db!.getGlobal({ slug: global.slug })) ?? {}) as Args;
+    current = ((await env.ctx.config.db!.getGlobal({ slug: global.slug })) ?? null) as Args | null;
     await new GlobalService(global).assertAccess("read", agent.agentScope(env.ctx), { doc: current });
+    visible = await agent.visibleValues(env.ctx, { global: global.slug }, current ?? {});
   } else {
     current = await agent.readableRecord(env.ctx, target.collection, target.id);
+    visible = await agent.visibleValues(env.ctx, { collection: target.collection.slug }, current);
   }
-  return applySetPaths(current, data ?? {}, set);
+  // Checked against what the caller can see first, so a failing path says nothing about a hidden value.
+  applySetPaths(visible, data ?? {}, set);
+  const result = applySetPaths(current ?? {}, data ?? {}, set);
+  const touched = Object.keys(result).filter((name) => !Object.prototype.hasOwnProperty.call(data ?? {}, name));
+  return {
+    data: result,
+    before: Object.fromEntries(touched.map((name) => [name, current?.[name]])),
+    readRevision: revisionOf(current),
+  };
 }
 
 /** Status shown for a proposal, counting one past its deadline as expired. */
@@ -492,9 +515,9 @@ export const MCP_TOOLS: McpTool[] = [
     annotations: PROPOSAL,
     run: async (env, { collection: slug, id, data: sent, set, summary }) => {
       const collection = agent.findCollection(env.ctx, slug);
-      const data = await changedData(env, { collection, id }, sent, set);
-      assertValid(env, collection.fields, data, { partial: true });
-      return propose(env, { type: "updateDocument", collection: slug, documentId: id, data }, summary);
+      const { data, before, readRevision } = await changedData(env, { collection, id }, sent, set);
+      assertValid(env, collection.fields, data, { partial: true, before });
+      return propose(env, { type: "updateDocument", collection: slug, documentId: id, data }, summary, readRevision);
     },
   },
   {
@@ -528,9 +551,9 @@ export const MCP_TOOLS: McpTool[] = [
     inputSchema: schema({ global: globalArg, data: obj("Fields to change."), set: setArg, summary: summaryArg }, ["global", "summary"]),
     annotations: PROPOSAL,
     run: async (env, { global: slug, data: sent, set, summary }) => {
-      const data = await changedData(env, { global: slug }, sent, set);
-      assertValid(env, agent.findGlobal(env.ctx, slug).fields, data, { partial: true });
-      return propose(env, { type: "updateGlobal", global: slug, data }, summary);
+      const { data, before, readRevision } = await changedData(env, { global: slug }, sent, set);
+      assertValid(env, agent.findGlobal(env.ctx, slug).fields, data, { partial: true, before });
+      return propose(env, { type: "updateGlobal", global: slug, data }, summary, readRevision);
     },
   },
   {
@@ -613,9 +636,9 @@ export const MCP_TOOLS: McpTool[] = [
       const collection = agent.findCollection(env.ctx, slug);
       requireWriteScope(env, collection);
       if (!collection.workflow && !collection.audit) throw mcpErrors.auditRequired(slug);
-      const data = await changedData(env, { collection, id }, sent, set);
+      const { data, before } = await changedData(env, { collection, id }, sent, set);
       const authorized = await agent.authorizeChange(env.ctx, { type: "updateDocument", collection: slug, documentId: id, data });
-      assertValid(env, collection.fields, authorized.data, { partial: true, current: authorized.current });
+      assertValid(env, collection.fields, authorized.data, { partial: true, current: authorized.current, before });
       await assertRevision(authorized.current, baseRevision);
       await new CollectionService(collection).update({ id, data: authorized.data }, agent.agentScope(env.ctx));
       return written(env, collection, id);
@@ -696,9 +719,9 @@ export const MCP_TOOLS: McpTool[] = [
     run: async (env, { global: slug, data: sent, set, baseRevision }) => {
       const global = agent.findGlobal(env.ctx, slug);
       if (!(global as { audit?: boolean }).audit) throw mcpErrors.auditRequired(slug);
-      const data = await changedData(env, { global: slug }, sent, set);
+      const { data, before } = await changedData(env, { global: slug }, sent, set);
       const authorized = await agent.authorizeChange(env.ctx, { type: "updateGlobal", global: slug, data });
-      assertValid(env, global.fields, authorized.data, { partial: true, current: authorized.current });
+      assertValid(env, global.fields, authorized.data, { partial: true, current: authorized.current, before });
       await assertRevision(authorized.current, baseRevision);
       await new GlobalService(global).update({ data: authorized.data }, agent.agentScope(env.ctx));
       return agent.readGlobal(env.ctx, slug);

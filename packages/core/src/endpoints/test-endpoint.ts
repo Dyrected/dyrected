@@ -22,6 +22,13 @@ export interface TestEndpointOptions {
   badSignature?: boolean;
 }
 
+/** A config as written or as `defineConfig` returns it, which has read-only lists that `DyrectedConfig` refuses. */
+type TestableConfig = Omit<DyrectedConfig, "blocks" | "collections" | "globals"> & {
+  blocks?: readonly unknown[];
+  collections: readonly unknown[];
+  globals: readonly unknown[];
+};
+
 /**
  * Calls one of your endpoints the way a provider would and returns the response.
  *
@@ -38,8 +45,7 @@ export interface TestEndpointOptions {
  * expect(res.status).toBe(200);
  */
 export async function testEndpoint(
-  // Typed as `createDyrectedApp` is: what `defineConfig` returns has read-only lists, which `DyrectedConfig` refuses.
-  rawConfig: DyrectedConfig | any,
+  rawConfig: TestableConfig,
   name: string,
   options: TestEndpointOptions = {},
 ): Promise<Response> {
