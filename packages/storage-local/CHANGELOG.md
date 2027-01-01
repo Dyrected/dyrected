@@ -1,5 +1,12 @@
 # @dyrected/storage-local
 
+## 2.48.0
+
+### Patch Changes
+
+- Updated dependencies [2900266]
+  - @dyrected/core@2.48.0
+
 ## 2.47.0
 
 ### Patch Changes

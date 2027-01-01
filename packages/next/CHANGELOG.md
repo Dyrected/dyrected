@@ -1,5 +1,15 @@
 # @dyrected/next
 
+## 2.48.0
+
+### Patch Changes
+
+- Updated dependencies [cb875ef]
+- Updated dependencies [2900266]
+  - @dyrected/react@2.48.0
+  - @dyrected/core@2.48.0
+  - @dyrected/sdk@2.48.0
+
 ## 2.47.0
 
 ### Patch Changes

@@ -73,6 +73,19 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.48.0
+
+- Custom components get a simpler contract.
+
+  - `props.doc` is now the whole record everywhere, including for fields nested in objects, arrays and blocks, and carries the record's `id` once saved. Before, a nested field got the surrounding values merged together. If a component read a neighbouring value from `doc`, `row`, `record` or `data`, read it from `context.siblingData` instead.
+  - New `useDocument()` returns `{ doc, id }` in custom fields, custom forms, action dialogs and detail views.
+  - New `defineFieldComponent()` and `FieldComponentProps<TValue, TDoc>`, and `useField<TValue>()` is typed.
+  - `row`, `record` and `data` are deprecated in favour of `doc`. They still work. (`@dyrected/admin`, `@dyrected/react`, `@dyrected/vue`)
+
+- Fix `/aggregate` returning 404 for collections a host loads per request, which includes every collection on Dyrected Cloud. Metric cards on operational views now say why their figures could not be loaded, with a **Try again** button, instead of showing a dash without explanation. (`@dyrected/admin`, `@dyrected/core`)
+
+---
+
 ## v2.47.0
 
 - Connecting an AI tool now asks what it can see: **All content** or **Only what I pick**, with nothing chosen for you. **AI tools** has a new **Edit access** button that changes it later, without reconnecting.
@@ -525,26 +538,6 @@ Release notes and version history across all Dyrected packages.
 - Add optional `runWhen` precondition (`{ collection, where? }`) on `TaskConfig` and check it before claiming locks or invoking handlers on scheduled runs (`reason: "idle"`), so both self-hosted runners and Cloud can skip empty queue sweeps. (`@dyrected/core`)
 
 - Recognize serialized `{ $fn }` function refs on field `options` in `serializeFieldForApi` (emitting `{ _dynamic: true }`) and in `GET /api/dyrected/options/:collection/:field` (invoking via `FunctionRuntime`). (`@dyrected/core`)
-
----
-
-## v2.34.1
-
-- Show the sidebar logo, logo text, and collapse/expand controls even when `AdminUI` is rendered with `isEmbedded`. (`@dyrected/admin`)
-
-- Hide the sidebar collection project/site pill when it matches the currently active `siteId` (prevents showing the project ID next to every collection in single-project and Cloud admins).
-  - @dyrected/core@2.34.1
-  - @dyrected/sdk@2.34.1 (`@dyrected/admin`)
-
-- `dyrected deploy`, `secrets` and `sync:schema` now say so when `DYRECTED_URL` (or `--url`) points at a project address such as `https://acme.dyrected.app` instead of the Cloud API, instead of failing with a bare "Not found". The message names the environment variable the URL came from.
-  - @dyrected/core@2.34.1
-  - @dyrected/sdk@2.34.1 (`dyrected`)
-
-- @dyrected/core@2.34.1
-
-- @dyrected/react@2.34.1 (`@dyrected/next`)
-
-- @dyrected/sdk@2.34.1 (`@dyrected/next`)
 
 ---
 

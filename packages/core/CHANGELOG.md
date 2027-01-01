@@ -1,5 +1,11 @@
 # @dyrected/core
 
+## 2.48.0
+
+### Patch Changes
+
+- 2900266: Fix `/aggregate` returning 404 for collections a host loads per request, which includes every collection on Dyrected Cloud. Metric cards on operational views now say why their figures could not be loaded, with a **Try again** button, instead of showing a dash without explanation.
+
 ## 2.47.0
 
 ### Minor Changes
