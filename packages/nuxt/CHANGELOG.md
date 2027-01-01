@@ -1,5 +1,15 @@
 # @dyrected/nuxt
 
+## 2.46.1
+
+### Patch Changes
+
+- Updated dependencies [c95f488]
+  - @dyrected/core@2.46.1
+  - @dyrected/admin@2.46.1
+  - @dyrected/sdk@2.46.1
+  - @dyrected/vue@2.46.1
+
 ## 2.46.0
 
 ### Patch Changes

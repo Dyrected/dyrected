@@ -1,5 +1,12 @@
 # @dyrected/storage-b2
 
+## 2.46.1
+
+### Patch Changes
+
+- Updated dependencies [c95f488]
+  - @dyrected/core@2.46.1
+
 ## 2.46.0
 
 ### Patch Changes

@@ -69,6 +69,16 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.46.1
+
+- `admin.previewUrl` can now read `_workflow` on collections with `drafts` or a `workflow`, so published documents can open at their own address while drafts open in a preview route.
+
+  - Internal links never resolve to the preview route. A link to an unpublished document gets the address it will have once published, and a link to a published document with a pending slug change keeps the published address.
+  - Documents created before drafts were turned on now count as published (`_workflow.publishedRevision` is `1`).
+  - An AI proposal for a never-published document no longer shows a live side. (`@dyrected/admin`, `@dyrected/core`)
+
+---
+
 ## v2.46.0
 
 - Collection tables show the Status column again, and you can move an entry through its workflow from the row menu and from its View page. (`@dyrected/admin`)
