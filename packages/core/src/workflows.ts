@@ -250,7 +250,13 @@ export function materializeWorkflowDocument(
       }
       return null;
     }
-    return { id: doc.id, ...(__published as Record<string, unknown>), _workflow: publicMetadata(meta) };
+    // The metadata follows the newest draft. A reader gets the published copy, so it has to describe that copy.
+    const live = {
+      ...meta,
+      state: workflow.states.some((state) => state.name === meta.state && state.published) ? meta.state : publishedState,
+      revision: meta.publishedRevision ?? meta.revision,
+    };
+    return { id: doc.id, ...(__published as Record<string, unknown>), _workflow: publicMetadata(live) };
   }
 
   return {

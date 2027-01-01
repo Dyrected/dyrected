@@ -511,6 +511,13 @@ export class AIController {
         },
       });
 
+      // Whether approving put the change in front of visitors, or only saved a draft.
+      let live: boolean | undefined = true;
+      if (target?.workflow) {
+        if (/^(create|update)Document$/.test(action.type)) live = publish && !publishError;
+        else if (action.type === "restoreDocument") live = undefined;
+      }
+
       // Update action status to executed
       const executedAction = await db.update({
         collection: AI_ACTIONS_COLLECTION,
@@ -518,6 +525,7 @@ export class AIController {
         data: {
           status: "executed",
           executedAt: new Date(),
+          ...(live === undefined ? {} : { live }),
         },
       });
 

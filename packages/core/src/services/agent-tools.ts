@@ -227,6 +227,18 @@ export async function presentRecord(
   return audience === "model" ? sanitizeForModel(ctx, collection, clean) : clean;
 }
 
+/**
+ * The stored values themselves, limited to the fields `ctx` may read and with protected data taken out. Unlike
+ * `presentRecord`, nothing is computed or filled in, so positions and keys match what is stored.
+ */
+export async function visibleValues(
+  ctx: AgentContext,
+  target: { collection?: string; global?: string },
+  stored: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  return presentChange(ctx, target, stored, stored, "model");
+}
+
 /** The values of a proposed change, limited to the fields `ctx` may read. */
 async function presentChange(
   ctx: AgentContext,
@@ -781,11 +793,18 @@ export interface ProposeOptions {
   ttlMs?: number;
   /** Extra metadata stored on the proposal, such as where it came from. */
   meta?: Record<string, unknown>;
+  /** The revision the change was built from. The proposal is refused if the record has moved on since. */
+  readRevision?: string;
 }
 
 /** Stores a change for a person to review. Nothing is written to the target. */
 export async function proposeChange(ctx: AgentContext, change: AgentChange, options: ProposeOptions): Promise<AIAction> {
   const authorized = await authorizeChange(ctx, change);
+  if (options.readRevision && options.readRevision !== revisionOf(authorized.current)) {
+    throw new AgentError("The record changed while the proposal was being made. Send it again.", "STALE_DOCUMENT", {
+      status: 409,
+    });
+  }
   const user = ctx.user as (AuthenticatedUser & { id?: unknown }) | undefined;
   const userId = user?.id ?? user?.sub;
   const data =

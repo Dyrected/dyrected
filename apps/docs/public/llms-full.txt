@@ -3349,7 +3349,7 @@ A webhook is a web address that another service calls when something happens, su
 Dyrected calls these addresses **endpoints**. You declare one in your config, and it is served at `/api/webhooks/<name>`.
 
 <Callout type="info">
-Endpoints work in Cloud and self-hosted projects. In Cloud, run `npx dyrected deploy` to publish them.
+Endpoints work in Cloud and self-hosted projects. In Cloud, run `npx dyrected deploy` to publish them. A self-hosted app needs a `db` in its config, where Dyrected remembers each delivery. Without one, endpoint addresses answer `404`.
 </Callout>
 
 ## Receive your first webhook
@@ -3514,6 +3514,14 @@ it("refuses a forged call", async () => {
 ```
 
 The secrets you pass are used only for that call and never touch `process.env`.
+
+You don't need a database for the test. If your config has no `db`, as in a Cloud project, `testEndpoint` uses a temporary one in memory. To check that a repeat delivery is answered once, give both calls the same database:
+
+```ts
+import { InMemoryAdapter } from "@dyrected/core/testing";
+
+const shared = { ...config, db: new InMemoryAdapter() };
+```
 
 ## Limits that protect you
 
@@ -20776,7 +20784,7 @@ export const Pages = defineCollection({
 That single flag gives you:
 
 - **Two states, `draft` and `published`**, with `publish` and `unpublish` transitions — the same machinery the rest of this page describes, just pre-configured.
-- **A working draft that never touches live content.** While you edit, the public API keeps serving the last published version. New documents start as drafts, so they stay invisible to the public until you publish them.
+- **A working draft that never touches live content.** While you edit, the public API keeps serving the last published version, and its `_workflow.state` and `revision` describe that version. New documents start as drafts, so they stay invisible to the public until you publish them.
 - **Admin affordances**: clear live-vs-draft status in the list and editor, fast transition actions, and workflow details kept as a secondary surface.
 
 Drafts are visible to any signed-in admin user, so editors can see and work on unpublished content in both the list and the editor. The public API only ever returns published content, so drafts never leak to your live site. Publishing is just as open: any signed-in user can publish or unpublish — the simple drafts workflow adds no role gate. If you need role-based review — editors submit, publishers approve, only some roles can publish — reach for a full workflow (below), which gates each transition by capability.
@@ -44148,6 +44156,33 @@ You can edit `new-copy.json` first to keep some stored values. To undo, import `
 
 A project with a database in its config is read from that database. A Cloud project is reached through its API, so set `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_TOKEN`, the sign-in token of an admin.
 
+### Get a sign-in token
+
+A token is what you get back when an admin signs in. Run these two commands yourself, in a terminal where `DYRECTED_URL` and `DYRECTED_PROJECT_ID` are set. The first waits for your admin password and doesn't show it as you type.
+
+```bash
+read -rs DYRECTED_PASSWORD && export DYRECTED_PASSWORD
+
+export DYRECTED_TOKEN=$(node -e '
+const { DYRECTED_URL, DYRECTED_PROJECT_ID, DYRECTED_API_KEY, DYRECTED_PASSWORD } = process.env;
+fetch(`${DYRECTED_URL.replace(/\/$/, "")}/api/collections/__admins/login`, {
+  method: "POST",
+  headers: {
+    "content-type": "application/json",
+    ...(DYRECTED_PROJECT_ID && { "x-project-id": DYRECTED_PROJECT_ID }),
+    ...(DYRECTED_API_KEY && { "x-api-key": DYRECTED_API_KEY }),
+  },
+  body: JSON.stringify({ email: process.argv[1], password: DYRECTED_PASSWORD }),
+})
+  .then((response) => response.json())
+  .then(({ token, message }) => token ? console.log(token) : console.error(message));
+' you@example.com)
+
+unset DYRECTED_PASSWORD
+```
+
+Put your own email in place of `you@example.com`. If your admins are in a collection other than `__admins`, use its slug in the address. The token expires, so run this again if a command answers `401`. Treat it like a password: don't commit it or paste it into a chat.
+
 | Flag | Applies to | Description |
 | --- | --- | --- |
 | `-c, --config <path>` | all | Path to your `dyrected.config.ts`. |
@@ -44288,12 +44323,24 @@ These need `content:propose`, which **Propose changes** and higher modes have. N
 | Tool | Arguments | What it does |
 | --- | --- | --- |
 | `proposeCreateDocument` | `collection`, `data`, `summary` | Propose a new document. Nothing is written until a person approves it. |
-| `proposeUpdateDocument` | `collection`, `id`, `data`, `summary` | Propose changes to a document. Only top-level fields you send are replaced; to change one block or row, send its whole field. |
+| `proposeUpdateDocument` | `collection`, `id`, `data`?, `set`?, `summary` | Propose changes to a document. Only top-level fields you send are replaced. Use [`set`](#change-one-value) for one value inside a block or row. |
 | `proposeDeleteDocument` | `collection`, `id`, `summary` | Propose moving a document to the trash. Agents cannot delete permanently. |
 | `proposeRestoreDocument` | `collection`, `trashId`, `summary` | Propose restoring a document from the trash. Get the ID from listTrash. |
-| `proposeUpdateGlobal` | `global`, `data`, `summary` | Propose changes to a global. Only the top-level fields you send are replaced. |
+| `proposeUpdateGlobal` | `global`, `data`?, `set`?, `summary` | Propose changes to a global. Only the top-level fields you send are replaced. |
 | `listProposals` | `status`? | List the proposals made with this token and what happened to them. |
 | `getProposal` | `proposalId` | Get one proposal made with this token, including why it was rejected or failed. |
+
+An approved proposal comes back from `getProposal` and `listProposals` with `status: "executed"`, and `live` says whether visitors can see the change. `live: false` means the reviewer saved it as a draft. A restored document on a collection with a workflow has no `live` value.
+
+## Change one value
+
+The update tools replace whole top-level fields. To change one value deeper down, send `set` with its dot path, and leave the rest of the field out:
+
+```json
+{ "set": { "sections.0.statements.3.text": "We answer within a day." } }
+```
+
+Each step is a field name, a row's `id`, or a row's position counted from `0`. Send `data`, `set` or both, but don't name the same field in the two. `set` can't add, remove or reorder rows, so send the whole field for that. The result is checked like any other update, and a proposal shows the reviewer the whole changed field.
 
 ## Write tools
 
@@ -44302,9 +44349,9 @@ These need `content:write:draft` or `media:write` (**Edit drafts** and higher), 
 | Tool | Arguments | What it does |
 | --- | --- | --- |
 | `createDocument` | `collection`, `data`, `publish`? | Create a document. On a workflow collection it is saved as a draft unless `publish` is true. |
-| `updateDocument` | `collection`, `id`, `data`, `baseRevision` | Change a document. Only the top-level fields you send are replaced; to change one block or row, send its whole field. |
+| `updateDocument` | `collection`, `id`, `data`?, `set`?, `baseRevision` | Change a document. Only the top-level fields you send are replaced. Use [`set`](#change-one-value) for one value inside a block or row. |
 | `upsertDocument` | `collection`, `matchField`, `data`, `baseRevision`? | Create a document, or update the one whose `matchField` has the same value. Safe to repeat. Updating an existing document needs its `baseRevision`. |
-| `updateGlobal` | `global`, `data`, `baseRevision` | Change a global. It is live at once. Only the top-level fields you send are replaced. |
+| `updateGlobal` | `global`, `data`?, `set`?, `baseRevision` | Change a global. It is live at once. Only the top-level fields you send are replaced. |
 | `transitionDocument` | `collection`, `id`, `transition`, `comment`? | Move a document along its workflow, such as submit for review, publish or unpublish. |
 | `trashDocument` | `collection`, `id`, `baseRevision` | Move a document to the trash. It can be restored. |
 | `restoreDocument` | `collection`, `trashId` | Restore a document from the trash. Get the ID from listTrash. |

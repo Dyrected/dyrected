@@ -30,7 +30,11 @@ export async function openContent(options: ContentOptions, cwd = process.cwd()):
   const url = options.url || serverUrl(process.env);
   if (!url) throw new Error("No database in your config and no server address. Set DYRECTED_URL, or pass --url.");
   const token = process.env.DYRECTED_TOKEN;
-  if (!token) throw new Error(`Reading content from ${url} needs a sign-in. Set DYRECTED_TOKEN to an admin's sign-in token.`);
+  if (!token) {
+    throw new Error(
+      `Reading content from ${url} needs a sign-in. Set DYRECTED_TOKEN to an admin's sign-in token: https://dyrected.com/docs/reference/cli#get-a-sign-in-token`,
+    );
+  }
   return { config, source: apiSource({ url, token, env: process.env }) };
 }
 

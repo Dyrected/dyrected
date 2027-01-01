@@ -209,6 +209,33 @@ You can edit `new-copy.json` first to keep some stored values. To undo, import `
 
 A project with a database in its config is read from that database. A Cloud project is reached through its API, so set `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_TOKEN`, the sign-in token of an admin.
 
+### Get a sign-in token
+
+A token is what you get back when an admin signs in. Run these two commands yourself, in a terminal where `DYRECTED_URL` and `DYRECTED_PROJECT_ID` are set. The first waits for your admin password and doesn't show it as you type.
+
+```bash
+read -rs DYRECTED_PASSWORD && export DYRECTED_PASSWORD
+
+export DYRECTED_TOKEN=$(node -e '
+const { DYRECTED_URL, DYRECTED_PROJECT_ID, DYRECTED_API_KEY, DYRECTED_PASSWORD } = process.env;
+fetch(`${DYRECTED_URL.replace(/\/$/, "")}/api/collections/__admins/login`, {
+  method: "POST",
+  headers: {
+    "content-type": "application/json",
+    ...(DYRECTED_PROJECT_ID && { "x-project-id": DYRECTED_PROJECT_ID }),
+    ...(DYRECTED_API_KEY && { "x-api-key": DYRECTED_API_KEY }),
+  },
+  body: JSON.stringify({ email: process.argv[1], password: DYRECTED_PASSWORD }),
+})
+  .then((response) => response.json())
+  .then(({ token, message }) => token ? console.log(token) : console.error(message));
+' you@example.com)
+
+unset DYRECTED_PASSWORD
+```
+
+Put your own email in place of `you@example.com`. If your admins are in a collection other than `__admins`, use its slug in the address. The token expires, so run this again if a command answers `401`. Treat it like a password: don't commit it or paste it into a chat.
+
 | Flag | Applies to | Description |
 | --- | --- | --- |
 | `-c, --config <path>` | all | Path to your `dyrected.config.ts`. |
