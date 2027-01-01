@@ -73,6 +73,16 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.46.0
+
+- Collection tables show the Status column again, and you can move an entry through its workflow from the row menu and from its View page. (`@dyrected/admin`)
+
+- AI tools now apply privacy settings at every depth, inside `object`, `array` and `blocks` fields, and can no longer filter, sort or group by a value they aren't shown. `dyrected doctor` lists collections whose personal data a tool can read in full.
+
+  Two changes in behaviour: `ai: { redact: true }` now also hides numbers and other non-text values, and a field only named like an email or phone field (such as `emailSubject`) is masked when its value looks like one. (`dyrected`, `@dyrected/core`)
+
+---
+
 ## v2.45.2
 
 - @dyrected/core@2.45.2
@@ -519,14 +529,6 @@ Release notes and version history across all Dyrected packages.
 ## v2.33.0
 
 - Add Server API parity with the REST API (`upload`, `replaceFile`, `folders`, `deleteMany`, `aggregate`, `trash`, `transition`, `workflowHistory`, `audit`, and `bindServerClient`), add the optional `client/` folder to `checkPluginLayout` / `testPluginLayout` so plugins can ship website-side React and Vue code alongside `shared/`, `server/`, and `admin/`, and add `ctx.addBlock(block, { attachTo })` so plugins can automatically attach blocks to page builders (`"*"`, named collections/globals, or `{ collection, field }` / `{ global, field }`). (`@dyrected/core`)
-
----
-
-## v2.32.0
-
-- `<DyrectedAdmin>` takes a new `componentSources` prop: a list of `{ url, integrity }` components bundles to load at run time, for hosts that serve several bundles, such as one per installed plugin. Each bundle is checked against its own integrity hash. They merge in order (a later source wins for any key two define), then `componentsUrl`, then `components`, so a project's own bundle overrides a plugin's. A bundle that fails to download or fails its check is skipped and logged, and the others still load. `componentsUrl` works as before. (`@dyrected/admin`)
-
-- `@dyrected/core/plugins` also exports the error classes plugin handlers throw (`ValidationError`, `ForbiddenError` and the rest), so a plugin that imports them can be built for a sandbox. (`@dyrected/core`)
 
 ---
 
