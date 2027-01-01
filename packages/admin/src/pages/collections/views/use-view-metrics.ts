@@ -54,6 +54,8 @@ export interface ResolvedMetric {
   subMetrics?: ResolvedSubMetric[]
   filterTarget?: MetricFilterTarget
   trend?: ResolvedMetricTrend
+  /** Why the figures could not be fetched. The card keeps its label and shows a dash. */
+  error?: string
 }
 
 export interface UseViewMetricsOptions {
@@ -329,6 +331,7 @@ export function expandMetrics(
   metrics: SerializedViewMetric[] | undefined,
   groupsByField: Record<string, MetricGroupOption[]>,
   allGroupsByField: Record<string, MetricGroupOption[]> = {},
+  errorsByField: Record<string, string> = {},
 ): SerializedViewMetric[] {
   if (!metrics?.length) return []
 
@@ -337,6 +340,23 @@ export function expandMetrics(
   for (const metric of metrics) {
     const cardGb = normalizeGroupBy(metric.groupBy)
     const cardGroups = cardGb ? groupsByField[cardGb.field] : undefined
+
+    // A card whose groups never loaded would otherwise show the overall figure under a grouped label.
+    const failedField = [metric.groupBy, ...(metric.subMetrics ?? []).map((sub) => sub.groupBy)]
+      .map((config) => normalizeGroupBy(config)?.field)
+      .find((field) => field && errorsByField[field])
+    if (failedField) {
+      expanded.push({
+        ...metric,
+        label: cardGb ? interpolateLabel(metric.label, { value: cardGb.field, label: cardGb.field }) : metric.label,
+        groupBy: undefined,
+        aggregate: undefined,
+        aggregates: undefined,
+        subMetrics: undefined,
+        _error: errorsByField[failedField],
+      } as any)
+      continue
+    }
 
     if (cardGb && cardGroups) {
       // Expand metric into 1 card per group
@@ -459,7 +479,12 @@ export function useViewMetrics({
   const resolvedViewFilter = resolveViewFilter(viewFilter)
   const resolvedFilteredWhere = filteredWhere ? resolveViewFilter(filteredWhere) : undefined
 
-  const { groupsByField, allGroupsByField, isLoading: isGroupsLoading } = useMetricGroups({ slug, metrics, schema })
+  const {
+    groupsByField,
+    allGroupsByField,
+    isLoading: isGroupsLoading,
+    errorsByField,
+  } = useMetricGroups({ slug, metrics, schema })
 
   const hasAnyGroupBy = React.useMemo(() => {
     return (
@@ -470,8 +495,8 @@ export function useViewMetrics({
   }, [metrics])
 
   const expandedMetrics = React.useMemo(() => {
-    return expandMetrics(metrics, groupsByField, allGroupsByField)
-  }, [metrics, groupsByField, allGroupsByField])
+    return expandMetrics(metrics, groupsByField, allGroupsByField, errorsByField)
+  }, [metrics, groupsByField, allGroupsByField, errorsByField])
 
   // Determine if any metric relies on the active filtered scope
   const hasFilteredMetrics =
@@ -509,6 +534,7 @@ export function useViewMetrics({
       viewFilterHash,
       activeFilteredHash,
       groupsHash,
+      errorsByField,
     ],
     queryFn: async (): Promise<ResolvedMetric[]> => {
       if (!client || !expandedMetrics?.length) return []
@@ -591,11 +617,14 @@ export function useViewMetrics({
       let raw: Record<string, number | string | null>
       try {
         raw = await (client as any).collection(slug).aggregate(input)
-      } catch {
-        return expandedMetrics.map((m) => emptyMetric(m, metricsScope))
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "The server didn't answer."
+        return expandedMetrics.map((m) => ({ error: message, ...emptyMetric(m, metricsScope) }))
       }
 
       const resolved = plan.map(({ metric, single, named, subPlans }) => {
+        if ((metric as any)._error) return emptyMetric(metric, metricsScope)
+
         let value: number | string | null = null
 
         if (metric.expression && named) {
@@ -787,7 +816,9 @@ function evalJexl(expression: string, context: Record<string, unknown>): number 
 
 function emptyMetric(metric: SerializedViewMetric, defaultScope?: "view" | "filtered" | "collection"): ResolvedMetric {
   const effectiveScope = metric.scope ?? defaultScope ?? "view"
+  const error: string | undefined = (metric as any)._error
   return {
+    ...(error ? { error } : {}),
     label: metric.label,
     description: metric.description,
     value: null,
