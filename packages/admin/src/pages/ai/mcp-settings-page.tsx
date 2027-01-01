@@ -36,7 +36,13 @@ const TOKENS_KEY = "mcp-tokens"
 // Matches the trash list: below this width a row is a card.
 const CARD_LAYOUT_QUERY = "(max-width: 1023px)"
 
-const SECTION = "dy-space-y-3 dy-rounded-md dy-border dy-border-border/60 dy-bg-card dy-p-4 sm:dy-p-5"
+const SECTION = "dy-min-w-0 dy-space-y-3 dy-rounded-md dy-border dy-border-border/60 dy-bg-card dy-p-4 sm:dy-p-5"
+// On wide screens the list takes the main column and everything about connecting sits beside it.
+// The markup stays in reading order, so narrower screens stack it as connect, list, then the rest.
+const COLUMNS = "dy-grid dy-items-start dy-gap-6 xl:dy-grid-cols-[minmax(0,1fr)_360px] xl:dy-grid-rows-[auto_1fr]"
+const MAIN = "dy-min-w-0 xl:dy-col-start-1 xl:dy-row-span-2 xl:dy-row-start-1"
+const ASIDE_TOP = "xl:dy-col-start-2 xl:dy-row-start-1"
+const ASIDE_BOTTOM = "xl:dy-col-start-2 xl:dy-row-start-2"
 
 async function copy(text: string, message: string) {
   await navigator.clipboard.writeText(text)
@@ -98,7 +104,7 @@ export function McpSettingsPage() {
   }
 
   const expiry = (row: TokenRow) =>
-    !row.expiresAt ? "Never" : row.expired ? "Expired" : formatDateTime(row.expiresAt)
+    !row.expiresAt ? "Never expires" : row.expired ? "Expired" : `Expires ${formatDateTime(row.expiresAt)}`
 
   const revokeButton = (row: TokenRow, className?: string) => (
     <Button variant="outline" size="sm" className={className} onClick={() => setRevoking(row)} aria-label={`Revoke ${row.name}`}>
@@ -115,7 +121,7 @@ export function McpSettingsPage() {
 
   // With sign-in, a connected tool is listed here too, so the list stays in view and only token setup is tucked away.
   const connectedTools = (
-    <section className="dy-space-y-3" aria-labelledby="mcp-tokens">
+    <section className={`dy-space-y-3 ${MAIN}`} aria-labelledby="mcp-tokens">
       <div className="dy-flex dy-flex-wrap dy-items-center dy-justify-between dy-gap-2">
         <h2 id="mcp-tokens" className="dy-m-0 dy-text-sm dy-font-semibold">{signIn ? "Connected tools and tokens" : "Access tokens"}</h2>
         {!signIn && createButton}
@@ -148,7 +154,7 @@ export function McpSettingsPage() {
                         {modeLabel(row.mode)} · Created by {row.createdBy ?? "—"}
                       </p>
                       <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">
-                        Last used {row.lastUsedAt ? formatDateTime(row.lastUsedAt) : "never"} · Expires {row.expiresAt ? expiry(row) : "never"}
+                        Last used {row.lastUsedAt ? formatDateTime(row.lastUsedAt) : "never"} · {expiry(row)}
                       </p>
                     </div>
                     {revokeButton(row, "dy-w-full")}
@@ -162,9 +168,7 @@ export function McpSettingsPage() {
                     <TableRow className="dy-bg-muted/30">
                       <TableHead>Name</TableHead>
                       <TableHead>Mode</TableHead>
-                      <TableHead>Created by</TableHead>
                       <TableHead>Last used</TableHead>
-                      <TableHead>Expires</TableHead>
                       <TableHead className="dy-text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -173,12 +177,14 @@ export function McpSettingsPage() {
                       <TableRow key={row.id}>
                         <TableCell className="dy-font-medium">
                           {row.name}
-                          <div className="dy-font-mono dy-text-[11px] dy-font-normal dy-text-muted-foreground/70">{row.hint}</div>
+                          <div className="dy-break-all dy-font-mono dy-text-[11px] dy-font-normal dy-text-muted-foreground/70">{row.hint}</div>
+                          <div className="dy-text-xs dy-font-normal dy-text-muted-foreground">Created by {row.createdBy ?? "—"}</div>
                         </TableCell>
                         <TableCell className="dy-text-xs">{modeLabel(row.mode)}</TableCell>
-                        <TableCell className="dy-text-xs dy-text-muted-foreground">{row.createdBy ?? "—"}</TableCell>
-                        <TableCell className="dy-text-xs dy-text-muted-foreground">{row.lastUsedAt ? formatDateTime(row.lastUsedAt) : "Never"}</TableCell>
-                        <TableCell className="dy-text-xs dy-text-muted-foreground">{expiry(row)}</TableCell>
+                        <TableCell className="dy-text-xs dy-text-muted-foreground">
+                          {row.lastUsedAt ? formatDateTime(row.lastUsedAt) : "Never"}
+                          <div>{expiry(row)}</div>
+                        </TableCell>
                         <TableCell className="dy-text-right">{revokeButton(row)}</TableCell>
                       </TableRow>
                     ))}
@@ -201,9 +207,9 @@ export function McpSettingsPage() {
       </PageHeader>
 
       {status.isLoading ? (
-        <div className="dy-space-y-3" role="status" aria-label="Loading AI settings">
-          <Skeleton className="dy-h-24 dy-w-full" />
-          <Skeleton className="dy-h-48 dy-w-full" />
+        <div className={COLUMNS} role="status" aria-label="Loading AI settings">
+          <Skeleton className={`dy-h-24 dy-w-full ${ASIDE_TOP}`} />
+          <Skeleton className={`dy-h-48 dy-w-full ${MAIN}`} />
         </div>
       ) : status.error || !status.data ? (
         <ListState
@@ -220,8 +226,8 @@ export function McpSettingsPage() {
           message="To turn it on, add mcp: { enabled: true } to dyrected.config.ts, then restart or redeploy."
         />
       ) : (
-        <>
-          <section className={SECTION} aria-labelledby="mcp-address">
+        <div className={COLUMNS}>
+          <section className={`${SECTION} ${ASIDE_TOP}`} aria-labelledby="mcp-address">
             <div className="dy-flex dy-items-center dy-gap-2">
               <h2 id="mcp-address" className="dy-m-0 dy-text-sm dy-font-semibold">
                 {signIn ? "Connect your AI tool" : "Server address"}
@@ -248,7 +254,7 @@ export function McpSettingsPage() {
           {signIn && connectedTools}
 
           {signIn ? (
-            <details className={SECTION}>
+            <details className={`${SECTION} ${ASIDE_BOTTOM}`}>
               <summary className="dy-cursor-pointer dy-text-sm dy-font-semibold">Advanced: connect with a token</summary>
               <p className="dy-mb-0 dy-mt-3 dy-text-xs dy-text-muted-foreground">
                 For tools that can't sign in. Create a token, then replace dy_mcp_YOUR_TOKEN with it.
@@ -259,14 +265,14 @@ export function McpSettingsPage() {
           ) : (
             <>
               {connectedTools}
-              <section className={SECTION} aria-labelledby="mcp-connect">
+              <section className={`${SECTION} ${ASIDE_BOTTOM}`} aria-labelledby="mcp-connect">
                 <h2 id="mcp-connect" className="dy-m-0 dy-text-sm dy-font-semibold">Connect your AI tool</h2>
                 <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">Create a token, then replace dy_mcp_YOUR_TOKEN with it.</p>
                 <ConnectTabs snippets={snippets} />
               </section>
             </>
           )}
-        </>
+        </div>
       )}
 
       {creating && status.data && (
