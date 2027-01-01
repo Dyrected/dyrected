@@ -8103,7 +8103,7 @@ optionsSchema: [
 ],
 ```
 
-Add `required: true` to a field the app must give, and the app fails to load with a message naming the missing option. Mark a field `secret: true` when it holds a key or token. Then read it with `await ctx.resolveSecret(options.apiKey)` inside a handler, never while building the config. A plain string comes back unchanged, and a `secretRef("NAME")` is looked up from the app's secrets provider, so your plugin works for both kinds of app without knowing which it is in.
+Add `required: true` to a field the app must give, and the app fails to load with a message naming the missing option. Mark a field `secret: true` when it holds a key or token. Then read it with `await ctx.resolveSecret(options.apiKey)` inside a handler, never while building the config. A plain string comes back unchanged, and a `secretRef("NAME")` is looked up from the app's `secrets` provider, or without one from the environment, so your plugin works for both kinds of app without knowing which it is in. List each name in your plugin's `permissions.secrets`, or Cloud won't pass it to the plugin.
 
 `optionsSchema` is for options an app might set in a form. If your plugin cannot be created without certain options, check for them inside `config` rather than when the plugin is created. A tool that creates your plugin with no options just to read its settings will then still work, and the app still gets your clear message when it loads.
 
@@ -10177,7 +10177,7 @@ A message can be at most 4096 characters, and the plugin refuses a longer one wh
 
 ## Keep secrets out of your config
 
-The Resend key, the WhatsApp token, the Slack webhook URL, the Telegram bot token and the webhook signing secret are all secrets. Give each as `process.env.NAME!` as in the examples above, or as `secretRef("NAME")` if your hosting platform supplies secrets through a provider. The plugin reads the value only when it sends, so the secret is not copied into your config or a deploy bundle.
+The Resend key, the WhatsApp token, the Slack webhook URL, the Telegram bot token and the webhook signing secret are all secrets. Give each as `process.env.NAME!` as in the examples above, or as `secretRef("NAME")`, which reads the environment variable of that name, or asks your `secrets` provider if you set one. On Cloud, save the value with `npx dyrected secrets set NAME --stdin` before you deploy. The plugin reads the value only when it sends, so the secret is not copied into your config or a deploy bundle.
 
 ```ts
 
@@ -34973,7 +34973,7 @@ export interface DyrectedConfig<
    */
   plugins?: Plugin[];
 
-  /** Looks up secrets that options name with `secretRef()`. Hosting platforms set this. */
+  /** Looks up secrets that options name with `secretRef()`. Without it, they are read from the environment. */
   secrets?: SecretsProvider;
 
   /** Written by Dyrected once plugins have run. Do not set it yourself. */
@@ -35274,7 +35274,7 @@ export interface DyrectedConfig<
 | --- | --- |
 | <code>blocks</code> (optional) | Reusable block definitions that &#96;blocks&#96; fields can reference by slug via &#96;blockReferences&#96;. |
 | <code>plugins</code> (optional) | Plugins to install, applied in array order. Each adds to this config: collections, fields, tasks, pages, hooks and admin component keys. |
-| <code>secrets</code> (optional) | Looks up secrets that options name with &#96;secretRef()&#96;. Hosting platforms set this. |
+| <code>secrets</code> (optional) | Looks up secrets that options name with &#96;secretRef()&#96;. Without it, they are read from the environment. |
 | <code>pluginState</code> (optional) | Written by Dyrected once plugins have run. Do not set it yourself. |
 | <code>collections</code> (required) | Collection definitions. Each collection maps to a database table/collection. |
 | <code>functionRuntime</code> (optional) | How user-authored functions (hooks, access rules, action handlers, tasks, computed values) are called.  Leave unset to call them in-process, which is what self-hosted apps want. A hosting platform sets this to run them somewhere else (for example in an isolate) while the dispatcher itself stays the same.  See: FunctionRuntime |
