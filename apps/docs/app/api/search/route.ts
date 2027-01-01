@@ -12,8 +12,9 @@ const { staticGET } = createSearchAPI("advanced", {
  * The whole-site search index, prerendered at build time and downloaded once by
  * the search dialog.
  *
- * It is stored gzipped because the plain JSON is over the 20 MB limit Vercel
- * puts on a prerendered response. Browsers decompress it transparently.
+ * It is stored gzipped because the plain JSON is over 20 MB. The deploy hands
+ * this file to nginx as it is (see scripts/prepare-static.mjs), and browsers
+ * decompress it transparently.
  */
 export async function GET() {
   const index = await (await staticGET()).arrayBuffer();
