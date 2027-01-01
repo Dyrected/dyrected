@@ -23,13 +23,16 @@ export async function resolveSecretValue(
   if (!isSecretRef(value)) {
     throw new Error(`[dyrected] Plugin "${plugin}" needs a secret that was not provided.`);
   }
-  if (!provider) {
+  // A host's provider is the only source when there is one, so it can limit what a plugin reads. Without one, the
+  // environment is where a self-hosted app keeps secrets and where Cloud puts a deployed function's declared ones.
+  // Optional access, because a host may have no `process` at all.
+  const secret = provider ? await provider.resolve(value.$secret) : globalThis.process?.env?.[value.$secret];
+  if (!secret) {
     throw new Error(
-      `[dyrected] Plugin "${plugin}" refers to the secret "${value.$secret}" but \`config.secrets\` is not set. ` +
-        `Pass the value itself, for example process.env.${value.$secret}.`,
+      `[dyrected] Plugin "${plugin}": the secret "${value.$secret}" was not found. On Cloud, run ` +
+        `\`dyrected secrets set ${value.$secret}\`. Elsewhere, set the ${value.$secret} environment variable or add it ` +
+        `to \`config.secrets\`. A plugin must also list the name in its \`permissions.secrets\`.`,
     );
   }
-  const secret = await provider.resolve(value.$secret);
-  if (!secret) throw new Error(`[dyrected] Plugin "${plugin}": the secret "${value.$secret}" was not found.`);
   return secret;
 }

@@ -17,6 +17,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AdminNotFound } from "../../components/layout/admin-not-found"
 import { ListState } from "../trash/trash-view-table"
 import { CreateTokenDialog, type NewToken } from "./create-token-dialog"
+import { accessSummary, type ContentAccess } from "./content-access"
+import { EditAccessDialog } from "./edit-access-dialog"
 import { ConnectTabs } from "./connect-tabs"
 import { connectSnippets, signInGuides } from "./snippets"
 import { formatDateTime } from "./format-date"
@@ -30,6 +32,8 @@ interface TokenRow {
   lastUsedAt?: string | null
   expiresAt?: string | null
   expired?: boolean
+  collections?: string[] | null
+  globals?: string[] | null
 }
 
 const TOKENS_KEY = "mcp-tokens"
@@ -60,6 +64,7 @@ export function McpSettingsPage() {
   const { pending } = useAiProposalsNav()
   const [creating, setCreating] = useState(false)
   const [revoking, setRevoking] = useState<TokenRow | null>(null)
+  const [editing, setEditing] = useState<TokenRow | null>(null)
   const [isRevoking, setIsRevoking] = useState(false)
 
   const enabled = status.data?.enabled === true
@@ -108,6 +113,20 @@ export function McpSettingsPage() {
     }
   }
 
+  const saveAccess = async (access: ContentAccess) => {
+    if (!editing) return
+    await (client as any).request(`/api/mcp/tokens/${encodeURIComponent(editing.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ access }),
+    })
+    toast.success(`Access updated for "${editing.name}"`)
+    setEditing(null)
+    await queryClient.invalidateQueries({ queryKey: [TOKENS_KEY] })
+  }
+
+  const sees = (row: TokenRow) => status.data && accessSummary(row, status.data)
+
   const expiry = (row: TokenRow) =>
     !row.expiresAt ? "Never expires" : row.expired ? "Expired" : `Expires ${formatDateTime(row.expiresAt)}`
 
@@ -116,6 +135,13 @@ export function McpSettingsPage() {
       Revoke
     </Button>
   )
+
+  const editButton = (row: TokenRow, className?: string) =>
+    status.data?.canEditAccess && (
+      <Button variant="outline" size="sm" className={className} onClick={() => setEditing(row)} aria-label={`Edit access for ${row.name}`}>
+        Edit access
+      </Button>
+    )
 
   const createButton = (
     <Button size="sm" className="dy-gap-1.5" onClick={() => setCreating(true)} disabled={!status.data?.modes.some((m) => m.allowed)}>
@@ -152,11 +178,15 @@ export function McpSettingsPage() {
                       <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">
                         {modeLabel(row.mode)} · Created by {row.createdBy ?? "—"}
                       </p>
+                      <p className="dy-m-0 dy-break-words dy-text-xs dy-text-muted-foreground">{sees(row)}</p>
                       <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">
                         Last used {row.lastUsedAt ? formatDateTime(row.lastUsedAt) : "never"} · {expiry(row)}
                       </p>
                     </div>
-                    {revokeButton(row, "dy-w-full")}
+                    <div className="dy-flex dy-gap-2">
+                      {editButton(row, "dy-flex-1")}
+                      {revokeButton(row, "dy-flex-1")}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -179,12 +209,18 @@ export function McpSettingsPage() {
                           <div className="dy-text-xs dy-font-normal dy-leading-relaxed dy-text-muted-foreground">
                             {modeLabel(row.mode)} · Created by {row.createdBy ?? "—"}
                           </div>
+                          <div className="dy-text-xs dy-font-normal dy-leading-relaxed dy-text-muted-foreground">{sees(row)}</div>
                         </TableCell>
                         <TableCell className="dy-whitespace-nowrap dy-text-sm dy-leading-relaxed dy-text-muted-foreground">
                           {row.lastUsedAt ? formatDateTime(row.lastUsedAt) : "Never"}
                           <div>{expiry(row)}</div>
                         </TableCell>
-                        <TableCell className="dy-text-right">{revokeButton(row)}</TableCell>
+                        <TableCell className="dy-text-right">
+                          <div className="dy-flex dy-flex-wrap dy-justify-end dy-gap-2">
+                            {editButton(row)}
+                            {revokeButton(row)}
+                          </div>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -282,6 +318,10 @@ export function McpSettingsPage() {
 
       {creating && status.data && (
         <CreateTokenDialog url={url} status={status.data} onOpenChange={setCreating} onCreate={createToken} />
+      )}
+
+      {editing && status.data && (
+        <EditAccessDialog token={editing} status={status.data} onClose={() => setEditing(null)} onSave={saveAccess} />
       )}
 
       <Dialog open={!!revoking} onOpenChange={(open) => !open && setRevoking(null)}>

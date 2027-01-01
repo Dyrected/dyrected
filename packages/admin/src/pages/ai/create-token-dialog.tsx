@@ -6,11 +6,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
 import { Label } from "../../components/ui/label"
-import { Checkbox } from "../../components/ui/checkbox"
 import { RadioOptions } from "../../components/ui/radio-options"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select"
 import type { McpStatus } from "../../hooks/use-ai-proposals"
 import { ConnectTabs } from "./connect-tabs"
+import { NEW_ACCESS, readAccess, type ContentAccess } from "./content-access"
+import { ContentAccessField } from "./content-access-field"
 import { connectSnippets } from "./snippets"
 
 const EXPIRY_OPTIONS = [
@@ -26,6 +27,7 @@ export interface NewToken {
   mode: string
   expiresIn: string
   tenantId?: string
+  access: ContentAccess
   collections?: string[]
   globals?: string[]
 }
@@ -46,18 +48,19 @@ export function CreateTokenDialog({ status, url, onOpenChange, onCreate }: Creat
   const [mode, setMode] = useState(allowedModes.find((m) => m.mode === "propose")?.mode ?? allowedModes[0]?.mode ?? "read")
   const [expiresIn, setExpiresIn] = useState("90d")
   const [tenantId, setTenantId] = useState("")
-  const [limited, setLimited] = useState(false)
-  const [collections, setCollections] = useState<string[]>([])
-  const [globals, setGlobals] = useState<string[]>([])
+  const [access, setAccess] = useState(NEW_ACCESS)
+  const [accessError, setAccessError] = useState<string | null>(null)
   const [secret, setSecret] = useState<string | null>(null)
   const [isCreating, setIsCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const needsTenant = status.tenant.required && !status.tenant.fixed
-  const nothingChosen = limited && collections.length === 0 && globals.length === 0
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
+    const chosen = readAccess(access)
+    setAccessError("error" in chosen ? chosen.error : null)
+    if ("error" in chosen) return
     setIsCreating(true)
     setError(null)
     try {
@@ -67,8 +70,9 @@ export function CreateTokenDialog({ status, url, onOpenChange, onCreate }: Creat
           mode,
           expiresIn,
           ...(needsTenant ? { tenantId: tenantId.trim() } : {}),
-          // A list left out means everything, so a limit sends both, even when one is empty.
-          ...(limited ? { collections, globals } : {}),
+          access: chosen.access,
+          // A server older than `access` reads these instead, and would otherwise share everything.
+          ...(chosen.access === "all" ? {} : chosen.access),
         }),
       )
     } catch (err: any) {
@@ -82,9 +86,6 @@ export function CreateTokenDialog({ status, url, onOpenChange, onCreate }: Creat
     await navigator.clipboard.writeText(secret!)
     toast.success("Token copied")
   }
-
-  const toggle = (list: string[], slug: string, set: (next: string[]) => void) =>
-    set(list.includes(slug) ? list.filter((item) => item !== slug) : [...list, slug])
 
   return (
     // Closing by accident would lose a secret that cannot be shown again.
@@ -153,28 +154,15 @@ export function CreateTokenDialog({ status, url, onOpenChange, onCreate }: Creat
               </div>
             )}
 
-            <div className="dy-space-y-2">
-              <label className="dy-flex dy-items-center dy-gap-3 dy-text-sm">
-                <Checkbox checked={limited} onCheckedChange={(value) => setLimited(value === true)} />
-                Limit to some content
-              </label>
-              {limited && (
-                <div className="dy-max-h-44 dy-space-y-2 dy-overflow-y-auto dy-rounded-lg dy-border dy-border-border dy-p-3">
-                  {status.collections.map((item) => (
-                    <label key={`c-${item.slug}`} className="dy-flex dy-items-center dy-gap-3 dy-text-sm">
-                      <Checkbox checked={collections.includes(item.slug)} onCheckedChange={() => toggle(collections, item.slug, setCollections)} />
-                      {item.label}
-                    </label>
-                  ))}
-                  {status.globals.map((item) => (
-                    <label key={`g-${item.slug}`} className="dy-flex dy-items-center dy-gap-3 dy-text-sm">
-                      <Checkbox checked={globals.includes(item.slug)} onCheckedChange={() => toggle(globals, item.slug, setGlobals)} />
-                      {item.label}
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
+            <ContentAccessField
+              content={status}
+              value={access}
+              error={accessError}
+              onChange={(next) => {
+                setAccess(next)
+                setAccessError(null)
+              }}
+            />
 
             <div className="dy-space-y-2">
               <Label htmlFor="token-expiry">Expires after</Label>
@@ -194,7 +182,7 @@ export function CreateTokenDialog({ status, url, onOpenChange, onCreate }: Creat
 
             <DialogFooter className="dy-gap-2">
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button type="submit" disabled={isCreating || !name.trim() || nothingChosen}>
+              <Button type="submit" disabled={isCreating || !name.trim()}>
                 {isCreating ? "Creating…" : "Create token"}
               </Button>
             </DialogFooter>

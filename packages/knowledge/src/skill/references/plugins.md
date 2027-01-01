@@ -36,7 +36,8 @@ A forms page in the admin doesn't put a form on the website. The site also needs
 Nothing is sent until a provider is configured. The notifications plugin takes `resend`, `seamailer`, `ses` or `smtp`; Cloud can't use SMTP. How you pass a key depends on where the app runs:
 
 - Cloud: `secretRef("RESEND_API_KEY")`, then `npx dyrected secrets set RESEND_API_KEY --stdin`.
-- Self-hosted: `process.env.RESEND_API_KEY` from `.env`. `secretRef()` fails there unless the config has a `secrets` provider, even though the plugin README shows it.
+- Self-hosted: `secretRef("RESEND_API_KEY")` or `process.env.RESEND_API_KEY`, with the value in `.env`.
+- If delivery fails with "`config.secrets` is not set", the app has an older `@dyrected/core`: upgrade and redeploy.
 
 The notifications plugin retries failed messages from a scheduled task, so a self-hosted app also needs the task runner (see `self-hosted.md`).
 

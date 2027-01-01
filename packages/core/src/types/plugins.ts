@@ -38,13 +38,13 @@ export interface PluginBaseOptions {
   overrides?: Record<string, (definition: any) => any>;
 }
 
-/** A secret named but not yet read. A host's {@link SecretsProvider} turns it into a value. */
+/** A secret named but not yet read. It comes from the {@link SecretsProvider}, or without one from the environment. */
 export interface SecretRef {
   /** The secret's name, for example `"PAYSTACK_SECRET_KEY"`. */
   $secret: string;
 }
 
-/** Looks up secrets by name. A hosting platform supplies this; self-hosted apps pass plain strings instead. */
+/** Looks up secrets by name, in place of the environment. When set, it is the only place `secretRef()` looks. */
 export interface SecretsProvider {
   resolve(name: string): string | undefined | Promise<string | undefined>;
 }
@@ -193,7 +193,7 @@ export interface PluginContext {
   /**
    * Reads a secret option. Call it inside a handler, never while building the config, so the
    * value is not baked into the config or a deploy bundle. A string comes back unchanged; a
-   * {@link SecretRef} is looked up in `config.secrets`.
+   * {@link SecretRef} is looked up in `config.secrets`, or without it in the environment.
    */
   resolveSecret(value: string | SecretRef | undefined): Promise<string>;
   /**

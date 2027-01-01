@@ -8103,7 +8103,7 @@ optionsSchema: [
 ],
 ```
 
-Add `required: true` to a field the app must give, and the app fails to load with a message naming the missing option. Mark a field `secret: true` when it holds a key or token. Then read it with `await ctx.resolveSecret(options.apiKey)` inside a handler, never while building the config. A plain string comes back unchanged, and a `secretRef("NAME")` is looked up from the app's secrets provider, so your plugin works for both kinds of app without knowing which it is in.
+Add `required: true` to a field the app must give, and the app fails to load with a message naming the missing option. Mark a field `secret: true` when it holds a key or token. Then read it with `await ctx.resolveSecret(options.apiKey)` inside a handler, never while building the config. A plain string comes back unchanged, and a `secretRef("NAME")` is looked up from the app's `secrets` provider, or without one from the environment, so your plugin works for both kinds of app without knowing which it is in. List each name in your plugin's `permissions.secrets`, or Cloud won't pass it to the plugin.
 
 `optionsSchema` is for options an app might set in a form. If your plugin cannot be created without certain options, check for them inside `config` rather than when the plugin is created. A tool that creates your plugin with no options just to read its settings will then still work, and the app still gets your clear message when it loads.
 
@@ -10177,7 +10177,7 @@ A message can be at most 4096 characters, and the plugin refuses a longer one wh
 
 ## Keep secrets out of your config
 
-The Resend key, the WhatsApp token, the Slack webhook URL, the Telegram bot token and the webhook signing secret are all secrets. Give each as `process.env.NAME!` as in the examples above, or as `secretRef("NAME")` if your hosting platform supplies secrets through a provider. The plugin reads the value only when it sends, so the secret is not copied into your config or a deploy bundle.
+The Resend key, the WhatsApp token, the Slack webhook URL, the Telegram bot token and the webhook signing secret are all secrets. Give each as `process.env.NAME!` as in the examples above, or as `secretRef("NAME")`, which reads the environment variable of that name, or asks your `secrets` provider if you set one. On Cloud, save the value with `npx dyrected secrets set NAME --stdin` before you deploy. The plugin reads the value only when it sends, so the secret is not copied into your config or a deploy bundle.
 
 ```ts
 
@@ -26478,7 +26478,7 @@ https://mcp.dyrected.com
 
 Your project's **AI tools** page has the steps for your tool, the same address and the project name to tick. Claude Code, Codex, Antigravity and Cursor also get a **Copy prompt** button, so the tool can add the server itself. To get there, choose **Content** in the dashboard, **AI Proposals** in the sidebar, then **Connect an AI tool**.
 
-Your tool opens Dyrected in the browser. Sign in, tick the projects it may work on, choose what it may do and select **Connect**. **Suggest changes** is chosen for you.
+Your tool opens Dyrected in the browser. Sign in, tick the projects it may work on, choose what it may do, choose [what it can see](#choose-what-a-tool-can-see) in each project and select **Connect**. **Suggest changes** is chosen for you. What it can see is not: you always decide that yourself.
 
 To tie a connection to one project, use `https://mcp.dyrected.com/projects/YOUR_PROJECT_ID` instead. A connection appears on your project's **AI tools** page under the tool's name, and you can revoke it there.
 
@@ -26493,7 +26493,7 @@ Use a token for a self-hosted app, a multi-tenant project, or a tool that asks f
 
 1. Sign in to your project's admin. On Cloud, choose **Content** in the dashboard.
 2. Choose **AI Proposals** in the sidebar, then **Connect an AI tool**. On a self-hosted admin you can also choose **AI tools** in the account menu.
-3. If the page offers sign-in, open **Advanced: connect with a token** first. Choose **Create token**, name it after the tool, and pick **Propose changes**.
+3. If the page offers sign-in, open **Advanced: connect with a token** first. Choose **Create token**, name it after the tool, pick **Propose changes**, then choose [what it can see](#choose-what-a-tool-can-see).
 4. Copy your tool's connection snippet, which already has the token in it, or copy the token on its own. You cannot see the token again after you close the window.
 
 The same page gives you a ready-made connection snippet for your tool. For Claude Code it looks like this:
@@ -26523,6 +26523,31 @@ Then choose:
 - **Reject**: you can give a reason, which the tool can read and act on.
 
 A proposal waits for seven days. If the content changes in the meantime, approving it is refused, so a stale proposal cannot overwrite newer work.
+
+## Choose what a tool can see
+
+Every connected tool sees only what you give it. When you create a token or sign a tool in, pick one:
+
+| Choice | The tool sees | When you add a collection or global later |
+| --- | --- | --- |
+| **All content** | Every collection and global that AI tools are allowed to see | It sees that one too |
+| **Only what I pick** | Only the ones you tick | It stays hidden until you tick it |
+
+Sign-in collections are never in the list. Neither is anything in `mcp.excludeCollections` or `mcp.excludeGlobals`.
+
+If a collection holds what your customers send you, such as form responses or orders, choose **Only what I pick** and leave it unticked. Dyrected cannot tell which of your collections hold private data, so this choice is yours.
+
+### Change it later
+
+You don't need to reconnect the tool.
+
+1. Open **AI tools**.
+2. Find the tool in the list and choose **Edit access**.
+3. Change what it can see and select **Save access**.
+
+The change applies from the tool's next request. A tool that loses a collection also loses sight of the proposals it made for it. Those proposals still wait under **AI Proposals** for you to approve or reject.
+
+You can edit the tools you connected. Administrators can edit everyone's.
 
 ## Choose how much a token may do
 
@@ -35026,7 +35051,7 @@ export interface DyrectedConfig<
    */
   plugins?: Plugin[];
 
-  /** Looks up secrets that options name with `secretRef()`. Hosting platforms set this. */
+  /** Looks up secrets that options name with `secretRef()`. Without it, they are read from the environment. */
   secrets?: SecretsProvider;
 
   /** Written by Dyrected once plugins have run. Do not set it yourself. */
@@ -35327,7 +35352,7 @@ export interface DyrectedConfig<
 | --- | --- |
 | <code>blocks</code> (optional) | Reusable block definitions that &#96;blocks&#96; fields can reference by slug via &#96;blockReferences&#96;. |
 | <code>plugins</code> (optional) | Plugins to install, applied in array order. Each adds to this config: collections, fields, tasks, pages, hooks and admin component keys. |
-| <code>secrets</code> (optional) | Looks up secrets that options name with &#96;secretRef()&#96;. Hosting platforms set this. |
+| <code>secrets</code> (optional) | Looks up secrets that options name with &#96;secretRef()&#96;. Without it, they are read from the environment. |
 | <code>pluginState</code> (optional) | Written by Dyrected once plugins have run. Do not set it yourself. |
 | <code>collections</code> (required) | Collection definitions. Each collection maps to a database table/collection. |
 | <code>functionRuntime</code> (optional) | How user-authored functions (hooks, access rules, action handlers, tasks, computed values) are called.  Leave unset to call them in-process, which is what self-hosted apps want. A hosting platform sets this to run them somewhere else (for example in an isolate) while the dispatcher itself stays the same.  See: FunctionRuntime |

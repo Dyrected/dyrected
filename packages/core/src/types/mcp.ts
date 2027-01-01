@@ -84,6 +84,15 @@ export interface DyrectedMCPConfig {
   };
 }
 
+/**
+ * The content one connected tool can see: everything agents may see, including what is added later, or only the
+ * collections and globals named here. Sign-in collections are never included.
+ *
+ * @example
+ * { collections: ["pages", "posts"], globals: ["settings"] }
+ */
+export type McpContentAccess = "all" | { collections: string[]; globals: string[] };
+
 /** A stored token. The secret itself is never stored, only its SHA-256 hash. */
 export interface McpTokenRecord {
   id: string;
@@ -98,8 +107,9 @@ export interface McpTokenRecord {
   /** The one tenant this token works in, for multi-tenant apps. */
   tenantId?: string | null;
   mode: MCPTokenMode;
-  /** Allowlist of collection slugs. Empty means every visible collection. */
+  /** The only collections this token sees. `null` means all of them, and an empty list means none. */
   collections?: string[] | null;
+  /** The same, for globals. */
   globals?: string[] | null;
   createdAt: string;
   expiresAt?: string | null;
@@ -117,6 +127,11 @@ export interface McpTokenStore {
   create(record: Omit<McpTokenRecord, "id">): Promise<McpTokenRecord>;
   get(id: string): Promise<McpTokenRecord | null>;
   revoke(id: string): Promise<void>;
+  /**
+   * Changes which content a token sees, from its next request. `null` means all of it. Provide it to offer
+   * **Edit access** in the admin.
+   */
+  updateAccess?(id: string, access: { collections: string[] | null; globals: string[] | null }): Promise<void>;
   /** Records that the token was used. Called at most once every five minutes per token. */
   touch(id: string, at: string): Promise<void>;
   /**

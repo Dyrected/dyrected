@@ -192,7 +192,7 @@ export interface DyrectedConfig<
    */
   plugins?: Plugin[];
 
-  /** Looks up secrets that options name with `secretRef()`. Hosting platforms set this. */
+  /** Looks up secrets that options name with `secretRef()`. Without it, they are read from the environment. */
   secrets?: SecretsProvider;
 
   /** Written by Dyrected once plugins have run. Do not set it yourself. */
