@@ -94,12 +94,10 @@ If you scaffold a self-hosted app with `dyrected init` and choose `s3`, the curr
 - `S3_REGION`
 - `S3_ACCESS_KEY_ID`
 - `S3_SECRET_ACCESS_KEY`
+- `S3_ENDPOINT`, commented out, for an S3-compatible service such as MinIO or R2
+- `S3_FORCE_PATH_STYLE`, commented out, if that service requires path-style URLs
 
-The adapter also supports runtime-only options that the CLI does **not** scaffold for you:
-
-- `S3_ENDPOINT` if your S3-compatible provider needs a custom API endpoint
-- `S3_FORCE_PATH_STYLE` if that provider requires path-style URLs
-- `S3_BASE_URL` if you serve files through a custom public origin or CDN
+With an `endpoint` set, file URLs point at that service. Set `baseUrl` if you serve files through a custom public origin or CDN, which `init` does not add for you.
 
 Keep the credentials server-side. Frontend code should consume the returned `doc.url`, not your bucket naming scheme.
 

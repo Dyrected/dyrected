@@ -61,6 +61,13 @@ export class S3StorageAdapter implements StorageAdapter {
     if (this.config.baseUrl) {
       return `${this.config.baseUrl}/${args.filename}`;
     }
+    // An S3-compatible service serves its files from its own address, not from AWS.
+    if (this.config.endpoint) {
+      const endpoint = new URL(this.config.endpoint);
+      if (!this.config.forcePathStyle) endpoint.hostname = `${this.config.bucket}.${endpoint.hostname}`;
+      const bucket = this.config.forcePathStyle ? `/${this.config.bucket}` : "";
+      return `${endpoint.origin}${endpoint.pathname.replace(/\/$/, "")}${bucket}/${args.filename}`;
+    }
     return `https://${this.config.bucket}.s3.${this.config.region}.amazonaws.com/${args.filename}`;
   }
 }

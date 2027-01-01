@@ -235,7 +235,8 @@ export async function runDoctor(options: DoctorOptions, cwd = process.cwd()): Pr
     }
   };
   await run("trash", () => checkTrash(config));
-  await run("auth", () => [checkAuthSecret()]);
+  // Cloud signs sign-in tokens itself, so a Cloud project has no use for this secret.
+  await run("auth", () => (isCloudProject(config) ? [] : [checkAuthSecret()]));
   // Cloud supplies storage, and leaves the setting out of the bundle.
   await run("storage", () => (isCloudProject(config) ? [] : checkStorage(config)));
   await run("secrets", () => checkLocalSecrets(config));
@@ -337,6 +338,7 @@ Examples:
       console.log(chalk.bold("\n🩺 Dyrected Doctor Diagnostics\n"));
       const report = await runDoctor(options);
       console.log(`${formatReport(report)}\n`);
-      if (options.ci && !report.ok) process.exit(1);
+      // A database pool can keep the process alive, so end it once the report is written.
+      process.stdout.write("", () => process.exit(options.ci && !report.ok ? 1 : 0));
     });
 }
