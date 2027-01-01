@@ -45,6 +45,8 @@ Then send an empty request and a wrong one, and confirm both are refused. A publ
 
 The first account created becomes the admin. On a deployed self-hosted site set `DYRECTED_SETUP_TOKEN`, or whoever reaches the admin first can claim it, and set `DYRECTED_JWT_SECRET` to a long random value.
 
+A custom first-account screen reads `client.collection(slug).isInitialized()`. While the collection is empty it returns `requiredFields`, the required text fields such as `name`: ask for them and send them with `registerFirstUser`.
+
 With `adminAuth.mode: "external"`, `first-user` is closed on the admin collection (`403 FIRST_USER_DISABLED`). Only when sign-in accepts existing admins alone (`preprovisioned_only`, or `allowJitProvisioning: false` on every provider) and there is no admin record yet: set `DYRECTED_SETUP_TOKEN` and send it as `setupToken`.
 
 For upload collections, limit the types with `allowedMimeTypes`.

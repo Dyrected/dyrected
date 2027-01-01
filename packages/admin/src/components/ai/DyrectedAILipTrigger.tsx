@@ -57,6 +57,7 @@ import { useDyrected } from '@/providers/dyrected-context';
 import { resolveAppName } from '@dyrected/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
+import { refreshAfterDecision } from '../../lib/refresh-after-decision';
 
 const DEFAULT_PANEL_WIDTH = 440;
 const MIN_PANEL_WIDTH = 340;
@@ -744,7 +745,7 @@ function AIActionProposalCard({
     },
     onSuccess: () => {
       setActionStatus('executed');
-      queryClient.invalidateQueries();
+      void refreshAfterDecision(queryClient);
     },
     onError: (err: any) => {
       setErrorMsg(err.message || 'Execution failed');

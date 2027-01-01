@@ -12,7 +12,7 @@ import {
   toHookRequestContext,
 } from "../utils/access-control.js";
 import type { DyrectedContext } from "../app.js";
-import type { CollectionConfig, DyrectedConfig } from "../types/index.js";
+import type { CollectionConfig, DyrectedConfig, Field } from "../types/index.js";
 import { getLockedUntilMs, resolveAuthLockoutConfig } from "../auth/lockout.js";
 import { hashPassword, verifyPassword, hasUsablePassword } from "../auth/password.js";
 import {
@@ -302,6 +302,26 @@ export class AuthController {
     };
   }
 
+  /** The text fields the collection insists on, which the first-account screen has to ask for. */
+  private async requiredProfileFields(c: Context<DyrectedContext>) {
+    let config: DyrectedConfig = c.get("config");
+    const siteId = readProjectIdHeader(c.req) || c.get("siteId");
+    if (siteId && config.onSchemaFetch) config = mergeDynamicConfig(config, await config.onSchemaFetch(siteId));
+    const collection = config.collections?.find((item) => item.slug === this.collection.slug) ?? this.collection;
+    const managed = ["email", "password", "role", "roles"];
+    // `row` only lays fields out, so what it holds is asked for too. A field the app fills itself is not.
+    const ask = (fields: Field[]): Array<{ name: string; label?: string }> =>
+      fields.flatMap((field: any) => {
+        if (field.type === "row") return ask(field.fields ?? []);
+        const filledElsewhere =
+          field.admin?.hidden || field.admin?.readOnly || field.defaultValue !== undefined || field.hasMany;
+        return field.type === "text" && field.required && field.name && !managed.includes(field.name) && !filledElsewhere
+          ? [{ name: field.name, ...(typeof field.label === "string" ? { label: field.label } : {}) }]
+          : [];
+      });
+    return ask(collection.fields ?? []);
+  }
+
   /** Whether this collection holds the admins of an app that signs them in externally. */
   private async isExternallySignedInAdmins(c: Context<DyrectedContext>): Promise<boolean> {
     // A project loaded per request can declare external sign-in the static config knows nothing about.
@@ -338,9 +358,12 @@ export class AuthController {
       });
     }
 
+    const requiredFields = initialized ? [] : await this.requiredProfileFields(c);
+
     return c.json({
       initialized,
       ...(setupTokenRequired ? { setupTokenRequired: true } : {}),
+      ...(requiredFields.length ? { requiredFields } : {}),
     });
   }
 

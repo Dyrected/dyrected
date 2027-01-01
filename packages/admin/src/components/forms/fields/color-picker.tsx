@@ -59,7 +59,7 @@ export function ColorPicker({ schema, field, disabled, className }: ColorPickerP
             )}
           >
             <span
-              className="dy-block dy-h-full dy-w-full dy-rounded-[5px] dy-border dy-border-black/10"
+              className="dy-block dy-h-full dy-w-full dy-rounded-sm dy-border dy-border-black/10"
               style={{
                 backgroundColor: isValidHex ? rawValue : "transparent",
                 backgroundImage: isValidHex

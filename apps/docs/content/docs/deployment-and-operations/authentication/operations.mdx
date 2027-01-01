@@ -15,7 +15,7 @@ These endpoints are available for application-user auth collections on both Dyre
 
 | Method | Path                           | Auth   | SDK method                              | Returns                |
 | ------ | ------------------------------ | ------ | --------------------------------------- | ---------------------- |
-| `GET`  | `/{slug}/init`                 | Public | `isInitialized()`                       | `{ initialized }`      |
+| `GET`  | `/{slug}/init`                 | Public | `isInitialized()`                       | `{ initialized, requiredFields? }` |
 | `POST` | `/{slug}/first-user`           | Public | `registerFirstUser(data)`               | `{ token, user }`      |
 | `POST` | `/{slug}/login`                | Public | `login(email, password)`                | `{ token, user }`      |
 | `POST` | `/{slug}/logout`               | Public | `logout()`                              | `{ success, message }` |
@@ -44,9 +44,11 @@ A brand-new auth collection has no users, and login needs one to exist. These tw
 `init` tells you whether any user exists yet, which is handy for deciding whether to show a "create first admin" screen or a normal login form:
 
 ```ts
-const { initialized } = await client.collection("users").isInitialized();
+const { initialized, requiredFields } = await client.collection("users").isInitialized();
 // GET /api/collections/users/init → { "initialized": false }
 ```
+
+While the collection is empty, `requiredFields` lists the required text fields it declares, such as `name`. Ask for them on your screen and send them with `registerFirstUser`. The admin's own setup screen does this.
 
 `first-user` creates that very first account. It only works while the collection is empty — once any user exists it returns `403`. The first user is always created with `roles: ["admin"]`, and you get back a signed-in session immediately:
 
