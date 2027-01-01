@@ -177,9 +177,13 @@ function readAccess(value: unknown, context: AgentContext): { collections: strin
     return unknown === undefined ? [...new Set(list as string[])] : String(unknown);
   };
   const collections = pick(chosen.collections, exposedCollections(context));
-  if (typeof collections === "string") return `AI tools cannot see a collection called "${collections}".`;
+  if (typeof collections === "string") {
+    return `AI tools cannot see a collection called "${collections}". Use one from \`GET /api/mcp/status\`: sign-in collections and those in \`mcp.excludeCollections\` are left out.`;
+  }
   const globals = pick(chosen.globals, exposedGlobals(context));
-  if (typeof globals === "string") return `AI tools cannot see a global called "${globals}".`;
+  if (typeof globals === "string") {
+    return `AI tools cannot see a global called "${globals}". Use one from \`GET /api/mcp/status\`: those in \`mcp.excludeGlobals\` are left out.`;
+  }
   if (!collections.length && !globals.length) return "Choose at least one collection or global for this tool.";
   return { collections, globals };
 }

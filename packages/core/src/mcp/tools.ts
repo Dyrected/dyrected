@@ -195,11 +195,14 @@ async function propose(env: ToolEnv, change: agent.AgentChange, summary: string)
 export const proposalStatus = (action: AIAction) =>
   action.status === "pending" && new Date(action.expiresAt).getTime() <= Date.now() ? "expired" : action.status;
 
-/** A tool whose access was narrowed keeps no window onto what it proposed before. */
-const stillVisible = (env: ToolEnv, action: AIAction) =>
-  action.targetGlobal
-    ? agent.exposedGlobals(env.ctx).some((global) => global.slug === action.targetGlobal)
-    : agent.exposedCollections(env.ctx).some((collection) => collection.slug === action.targetCollection);
+/**
+ * A tool whose access was narrowed keeps no window onto what it proposed before. Only the token's own list counts:
+ * a collection that a deploy renames or excludes still lets its proposer learn what happened.
+ */
+const stillVisible = (env: ToolEnv, action: AIAction) => {
+  const allowed = action.targetGlobal ? env.token.globals : env.token.collections;
+  return !allowed || allowed.includes((action.targetGlobal ?? action.targetCollection)!);
+};
 
 async function presentProposal(env: ToolEnv, action: AIAction) {
   const visible = await agent.presentAction(env.ctx, action, "model");

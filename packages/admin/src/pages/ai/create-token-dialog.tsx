@@ -28,6 +28,8 @@ export interface NewToken {
   expiresIn: string
   tenantId?: string
   access: ContentAccess
+  collections?: string[]
+  globals?: string[]
 }
 
 interface CreateTokenDialogProps {
@@ -69,6 +71,8 @@ export function CreateTokenDialog({ status, url, onOpenChange, onCreate }: Creat
           expiresIn,
           ...(needsTenant ? { tenantId: tenantId.trim() } : {}),
           access: chosen.access,
+          // A server older than `access` reads these instead, and would otherwise share everything.
+          ...(chosen.access === "all" ? {} : chosen.access),
         }),
       )
     } catch (err: any) {
