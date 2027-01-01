@@ -5,7 +5,6 @@ import { Button } from "../../ui/button"
 import { Badge } from "../../ui/badge"
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -28,6 +27,7 @@ import type { FieldSchema } from "../form-engine"
 
 import { DrawerDocumentForm } from "../drawer-document-form"
 import { saveDrawerDocument } from "../../../lib/drawer-save-pipeline"
+import { evaluateAccess } from "../../../pages/collections/views/system-actions"
 
 const PAGE_SIZE = 50
 
@@ -47,11 +47,12 @@ interface DBCollection {
   labels?: { singular?: string; plural?: string }
   label?: string
   admin?: { useAsTitle?: string }
+  access?: { create?: unknown }
   fields: FieldSchema[]
 }
 
 export function RelationshipPicker({ id, value, onChange, label, relationTo, multiple, disabled }: RelationshipPickerProps) {
-  const { client, schemas } = useDyrected()
+  const { client, schemas, user } = useDyrected()
   const queryClient = useQueryClient()
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
@@ -141,7 +142,11 @@ export function RelationshipPicker({ id, value, onChange, label, relationTo, mul
   const hasExactMatch = combinedDocs.some(
     (item) => getDisplayLabel(item).toLowerCase() === trimmedSearch.toLowerCase()
   )
-  const showCreateOption = trimmedSearch !== "" && !hasExactMatch && relatedCollection
+  const singularLabel = relatedCollection?.labels?.singular || relatedCollection?.label || relationTo
+  const pluralLabel = relatedCollection?.labels?.plural || relatedCollection?.label || relationTo
+  // Offered before anything is typed, so an editor can see that a new one can be added from here.
+  const canCreate = !!relatedCollection && evaluateAccess(relatedCollection.access?.create, user)
+  const showCreateOption = canCreate && !hasExactMatch
 
   const defaultValues = { [displayField]: trimmedSearch }
 
@@ -153,7 +158,7 @@ export function RelationshipPicker({ id, value, onChange, label, relationTo, mul
         client,
         queryClient,
         targetCollection: relationTo,
-        singularLabel: relatedCollection?.labels?.singular || relatedCollection?.label || relationTo,
+        singularLabel,
       },
       formData,
       { isCreating: true },
@@ -207,22 +212,15 @@ export function RelationshipPicker({ id, value, onChange, label, relationTo, mul
               onValueChange={setSearch}
             />
             <CommandList>
-              {showCreateOption && (
-                <CommandGroup heading="Custom Option">
-                  <CommandItem
-                    value={search}
-                    onSelect={() => {
-                      setCreateDialogOpen(true)
-                      setOpen(false)
-                    }}
-                    className="dy-rounded-lg dy-py-2.5 dy-text-primary dy-font-medium"
-                  >
-                    <Plus className="dy-mr-2 dy-h-4 dy-w-4" />
-                    <span>Create new "{trimmedSearch}"</span>
-                  </CommandItem>
-                </CommandGroup>
+              {combinedDocs.length === 0 && (
+                <p className="dy-m-0 dy-py-6 dy-text-center dy-text-sm dy-text-muted-foreground">
+                  {isLoading
+                    ? "Searching..."
+                    : trimmedSearch
+                      ? "No matches."
+                      : `No ${pluralLabel.toLowerCase()} yet.`}
+                </p>
               )}
-              <CommandEmpty>{isLoading ? "Searching..." : "No item found."}</CommandEmpty>
               <CommandGroup>
                 {combinedDocs.map((item) => (
                   <CommandItem
@@ -279,6 +277,21 @@ export function RelationshipPicker({ id, value, onChange, label, relationTo, mul
                   </Button>
                 </div>
               )}
+              {showCreateOption && (
+                <CommandGroup className="dy-border-t dy-border-border/50">
+                  <CommandItem
+                    value={search || `create-${relationTo}`}
+                    onSelect={() => {
+                      setCreateDialogOpen(true)
+                      setOpen(false)
+                    }}
+                    className="dy-rounded-lg dy-py-2.5 dy-text-primary dy-font-medium"
+                  >
+                    <Plus className="dy-mr-2 dy-h-4 dy-w-4" />
+                    <span>{trimmedSearch ? `Create new "${trimmedSearch}"` : `Create new ${singularLabel.toLowerCase()}`}</span>
+                  </CommandItem>
+                </CommandGroup>
+              )}
             </CommandList>
           </Command>
         </PopoverContent>
@@ -288,7 +301,7 @@ export function RelationshipPicker({ id, value, onChange, label, relationTo, mul
         <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
           <DialogContent className="dy-max-w-xl dy-overflow-y-auto dy-max-h-[90vh]">
             <DialogHeader>
-              <DialogTitle>Create New {relatedCollection.labels?.singular || relatedCollection.label || relationTo}</DialogTitle>
+              <DialogTitle>Create New {singularLabel}</DialogTitle>
             </DialogHeader>
             <div className="dy-pt-4">
               <DrawerDocumentForm

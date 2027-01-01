@@ -1168,6 +1168,8 @@ export class DyrectedClient<TSchema extends SchemaShape = RegisteredSchema> {
       isInitialized: (): Promise<{
         initialized: boolean;
         setupTokenRequired?: boolean;
+        /** Required text fields of the collection, to send with `registerFirstUser`. Only while it is empty. */
+        requiredFields?: Array<{ name: string; label?: string }>;
       }> => this.request(`/api/collections/${slug}/init`),
       /**
        * Register the very first user in an empty auth collection.

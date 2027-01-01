@@ -245,6 +245,11 @@ export function DyrectedProvider({
     queryKey: ["schemas", baseUrl, apiKey ?? null, siteId ?? null, authUserId],
     queryFn: async () => resolveSchemas(await client!.getSchemas()),
     enabled: !!client,
+    // A project with no content yet is being set up somewhere else, so look again on coming back.
+    refetchOnWindowFocus: (query) => {
+      const data = query.state.data as { collections?: unknown[]; globals?: unknown[] } | undefined;
+      return data && !data.collections?.length && !data.globals?.length ? "always" : false;
+    },
   });
 
   useEffect(() => {

@@ -4155,7 +4155,7 @@ These endpoints are available for application-user auth collections on both Dyre
 
 | Method | Path                           | Auth   | SDK method                              | Returns                |
 | ------ | ------------------------------ | ------ | --------------------------------------- | ---------------------- |
-| `GET`  | `/{slug}/init`                 | Public | `isInitialized()`                       | `{ initialized }`      |
+| `GET`  | `/{slug}/init`                 | Public | `isInitialized()`                       | `{ initialized, requiredFields? }` |
 | `POST` | `/{slug}/first-user`           | Public | `registerFirstUser(data)`               | `{ token, user }`      |
 | `POST` | `/{slug}/login`                | Public | `login(email, password)`                | `{ token, user }`      |
 | `POST` | `/{slug}/logout`               | Public | `logout()`                              | `{ success, message }` |
@@ -4184,9 +4184,11 @@ A brand-new auth collection has no users, and login needs one to exist. These tw
 `init` tells you whether any user exists yet, which is handy for deciding whether to show a "create first admin" screen or a normal login form:
 
 ```ts
-const { initialized } = await client.collection("users").isInitialized();
+const { initialized, requiredFields } = await client.collection("users").isInitialized();
 // GET /api/collections/users/init → { "initialized": false }
 ```
+
+While the collection is empty, `requiredFields` lists the required text fields it declares, such as `name`. Ask for them on your screen and send them with `registerFirstUser`. The admin's own setup screen does this.
 
 `first-user` creates that very first account. It only works while the collection is empty — once any user exists it returns `403`. The first user is always created with `roles: ["admin"]`, and you get back a signed-in session immediately:
 
@@ -12865,7 +12867,7 @@ The assistant renders an **AI Action Proposal Card** directly in the conversatio
 
 ## The assistant, or your own AI tool?
 
-This assistant lives inside the admin. To let an outside tool such as Claude or Cursor work with your content, turn on the [MCP server](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server). Changes that tool proposes wait under **AI Proposals** in the sidebar, where you approve or reject them.
+This assistant lives inside the admin. To let an outside tool such as Claude or Cursor work with your content, turn on the [MCP server](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server). Changes that tool proposes wait under **AI Proposals** in the sidebar, where you approve or reject them. Tabs show the ones that are **Waiting**, **Approved**, **Rejected**, **Expired** and **Failed**. The list reloads when you come back to the browser tab, and **Refresh** reloads it on the spot.
 
 ## Live streaming and reasoning transparency
 
@@ -18838,7 +18840,7 @@ Before a real client handoff:
 
 Use the self-hosted path when the Dyrected backend and admin are running inside your own application.
 
-The current starter creates a reserved `__admins` collection as the dashboard login gateway. That collection is where dashboard users live by default for self-hosted setups. The first user created during the initial setup flow becomes an admin automatically.
+The current starter creates a reserved `__admins` collection as the dashboard login gateway. That collection is where dashboard users live by default for self-hosted setups. The first user created during the initial setup flow becomes an admin automatically. The setup screen asks for email and password, plus any required text field the collection declares, such as `name`.
 
 The practical first handoff is:
 

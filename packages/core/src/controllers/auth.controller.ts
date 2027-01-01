@@ -302,6 +302,19 @@ export class AuthController {
     };
   }
 
+  /** The text fields the collection insists on, which the first-account screen has to ask for. */
+  private async requiredProfileFields(c: Context<DyrectedContext>) {
+    let config: DyrectedConfig = c.get("config");
+    const siteId = readProjectIdHeader(c.req) || c.get("siteId");
+    if (siteId && config.onSchemaFetch) config = mergeDynamicConfig(config, await config.onSchemaFetch(siteId));
+    const collection = config.collections?.find((item) => item.slug === this.collection.slug) ?? this.collection;
+    return (collection.fields ?? []).flatMap((field) =>
+      field.type === "text" && field.required && field.name && !["email", "password", "role", "roles"].includes(field.name)
+        ? [{ name: field.name, ...(typeof field.label === "string" ? { label: field.label } : {}) }]
+        : [],
+    );
+  }
+
   /** Whether this collection holds the admins of an app that signs them in externally. */
   private async isExternallySignedInAdmins(c: Context<DyrectedContext>): Promise<boolean> {
     // A project loaded per request can declare external sign-in the static config knows nothing about.
@@ -338,9 +351,12 @@ export class AuthController {
       });
     }
 
+    const requiredFields = initialized ? [] : await this.requiredProfileFields(c);
+
     return c.json({
       initialized,
       ...(setupTokenRequired ? { setupTokenRequired: true } : {}),
+      ...(requiredFields.length ? { requiredFields } : {}),
     });
   }
 

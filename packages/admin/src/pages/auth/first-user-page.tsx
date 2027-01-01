@@ -10,16 +10,20 @@ import { AuthBrandMark, AuthPoweredBy, useAuthBranding } from "../../components/
 export function FirstUserPage({
   collectionSlug,
   setupTokenRequired = false,
+  requiredFields = [],
   onComplete
 }: {
   collectionSlug: string;
   /** The server has `DYRECTED_SETUP_TOKEN` set, so the first account needs it. */
   setupTokenRequired?: boolean;
+  /** Fields the admins collection insists on, such as `name`. */
+  requiredFields?: Array<{ name: string; label?: string }>;
   onComplete: (data: any) => void
 }) {
   const { client } = useDyrected();
   const { text } = useAuthBranding();
   const [setupToken, setSetupToken] = useState("");
+  const [profile, setProfile] = useState<Record<string, string>>({});
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -39,6 +43,7 @@ export function FirstUserPage({
 
     try {
       const data = await client!.collection(collectionSlug).registerFirstUser({
+        ...profile,
         email,
         password,
         ...(setupTokenRequired ? { setupToken: setupToken.trim() } : {}),
@@ -84,6 +89,21 @@ export function FirstUserPage({
               </p>
             </div>
           )}
+          {requiredFields.map((field) => (
+            <div key={field.name} className="dy-space-y-2">
+              <Label htmlFor={`first-user-${field.name}`}>
+                {field.label || field.name.charAt(0).toUpperCase() + field.name.slice(1)}
+              </Label>
+              <Input
+                id={`first-user-${field.name}`}
+                autoComplete={field.name === "name" ? "name" : undefined}
+                value={profile[field.name] ?? ""}
+                onChange={(e) => setProfile((prev) => ({ ...prev, [field.name]: e.target.value }))}
+                required
+                className="dy-bg-transparent"
+              />
+            </div>
+          ))}
           <div className="dy-space-y-2">
             <Label htmlFor="email">Admin Email</Label>
             <Input
