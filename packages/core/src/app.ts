@@ -150,6 +150,7 @@ export async function createDyrectedApp(rawConfig: DyrectedConfig | any) {
       const requestHeaders = redactHeaders(
         Object.fromEntries(c.req.raw.headers.entries()),
         observabilityConfig,
+        path,
       );
       const requestBodyCapture = bodyCapturePromise
         ? await bodyCapturePromise

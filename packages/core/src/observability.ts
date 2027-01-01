@@ -39,8 +39,14 @@ import type {
   DyrectedLoggerConfig,
   DyrectedObservabilityConfig,
 } from "./types/index.js";
+import { ENDPOINT_PATH_PREFIX } from "./endpoints/paths.js";
 
-const DEFAULT_REDACT_HEADERS = ["authorization", "cookie", "set-cookie", "x-api-key"];
+const DEFAULT_REDACT_HEADERS = ["authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key"];
+/**
+ * The only headers logged for a custom endpoint. A caller proves who it is with a header whose name
+ * Dyrected cannot know (a custom verifier, a typo, a wrong URL), so hiding known names is not enough.
+ */
+const ENDPOINT_SAFE_HEADERS = new Set(["accept", "content-length", "content-type", "host", "user-agent", "x-request-id"]);
 const DEFAULT_REDACT_PATHS = [
   "password",
   "currentPassword",
@@ -526,7 +532,9 @@ export function shouldSampleRequest(
 export function redactHeaders(
   headers: Record<string, string>,
   observability: ResolvedObservabilityConfig,
+  path = "",
 ): Record<string, string> {
+  const isEndpoint = path.includes(ENDPOINT_PATH_PREFIX);
   const includeHeaders = new Set(observability.requestLogging.includeHeaders);
   const redactHeaders = new Set(observability.requestLogging.redactHeaders);
   const output: Record<string, string> = {};
@@ -534,7 +542,8 @@ export function redactHeaders(
   for (const [key, value] of Object.entries(headers)) {
     const normalizedKey = key.toLowerCase();
     if (includeHeaders.size > 0 && !includeHeaders.has(normalizedKey)) continue;
-    output[normalizedKey] = redactHeaders.has(normalizedKey) ? REDACTED_VALUE : value;
+    const hidden = redactHeaders.has(normalizedKey) || (isEndpoint && !ENDPOINT_SAFE_HEADERS.has(normalizedKey));
+    output[normalizedKey] = hidden ? REDACTED_VALUE : value;
   }
 
   return output;

@@ -172,9 +172,19 @@ Dyrected redacts common secrets before request headers or JSON bodies are logged
 Default redacted headers:
 
 - `authorization`
+- `proxy-authorization`
 - `cookie`
 - `set-cookie`
 - `x-api-key`
+
+Requests to your [webhook endpoints](/docs/deliver-content/webhooks) are stricter, because a caller can prove who it is with a header of any name. Only these headers are logged as sent, and every other one shows `[REDACTED]`, even if you list it in `includeHeaders`:
+
+- `accept`
+- `content-length`
+- `content-type`
+- `host`
+- `user-agent`
+- `x-request-id`
 
 Default redacted body paths:
 

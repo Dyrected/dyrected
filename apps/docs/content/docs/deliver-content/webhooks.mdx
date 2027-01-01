@@ -82,6 +82,12 @@ To rotate a secret without downtime, pass two names, `secret: ["PAYSTACK_KEY", "
 `verify: "none"` is allowed, but it means anyone who finds the URL can call it. It gets the strictest rate limit, and `dyrected doctor` warns about it. Prefer a shared secret if the caller can send one. If you put the secret in a query parameter, remember that URLs often end up in logs.
 </Callout>
 
+<Callout type="warn">
+A `sharedSecret()` caller sends the secret itself with every request, so anything between them and you that records requests can keep it. Use `hmacSignature()` when the caller can sign. Dyrected hides endpoint headers in its own logs, but your host or proxy may not.
+
+Before version 2.49.0, Dyrected wrote these headers to its request log. If you use `sharedSecret()` or `customVerifier()` with a header, change the secret after you upgrade.
+</Callout>
+
 ## What your handler receives
 
 | Field | What it is |

@@ -5,6 +5,7 @@
  * body is parsed and the handler runs. A request that fails an early step never reaches your code, so a
  * flood of forged calls costs a hash, not a handler.
  */
+import { ENDPOINT_PATH_PREFIX } from "./paths.js";
 import { createHash } from "node:crypto";
 import type { Context } from "hono";
 import type { DyrectedContext } from "../app.js";
@@ -25,7 +26,7 @@ import { createDeliveryStore, type DeliveryStore } from "./deliveries.js";
 import { ENDPOINT_LIMITS, createBucketLimiter } from "./limits.js";
 import { verifyHmac, verifySharedSecret, verifyStripeSignature } from "./verify.js";
 
-export const ENDPOINT_PATH_PREFIX = "/api/webhooks/";
+export { ENDPOINT_PATH_PREFIX };
 const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 /** Headers that carry the caller's credentials for other systems. Handlers never see them. */
 const HIDDEN_HEADERS = new Set(["cookie", "authorization", "proxy-authorization"]);
