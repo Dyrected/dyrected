@@ -22,7 +22,7 @@ import { Badge } from "../../ui/badge"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useDyrected } from "../../../providers/dyrected-context"
 import { useDebouncedValue } from "../../../hooks/use-debounced-value"
-import { useSavedOptions, withSavedOptions } from "../../../hooks/use-saved-options"
+import { withSavedOptions } from "../../../hooks/use-saved-options"
 import type { Field as FieldSchema } from "@dyrected/sdk"
 
 interface Option {
@@ -107,13 +107,13 @@ export function MultiSelect({
 
   const rawOptions = isDynamic ? (dynamicOptions || []) : options
   const optionFormat = (schema as MultiSelectFieldSchema | undefined)?.admin?.format
-  const { allowNewOptions, savedValues } = useSavedOptions(collection, schema)
+  const allowNewOptions = !!(schema?.admin as { allowNewOptions?: boolean } | undefined)?.allowNewOptions
   const declaredOpts = (Array.isArray(rawOptions) ? rawOptions : []).map((opt: string | Option) => {
     if (typeof opt === "string") return { label: opt, value: opt }
     return { label: opt?.label || "", value: opt?.value || "" }
   })
   // A value added just now is not saved yet, but still has to be listed so it can be unticked.
-  const normalizedOpts = allowNewOptions ? withSavedOptions(declaredOpts, savedValues, normalizedValue) : declaredOpts
+  const normalizedOpts = allowNewOptions ? (withSavedOptions(declaredOpts, normalizedValue) as typeof declaredOpts) : declaredOpts
   const newOption = searchVal.trim()
   const showNewOption =
     allowNewOptions &&

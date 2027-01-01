@@ -90,6 +90,13 @@ function checkLeaf(field: Field, value: unknown, path: string, walk: Walk) {
     }
   }
 
+  // The list is open, but what goes in it is still text.
+  const isText = (entry: unknown) => typeof entry === "string" && entry !== "";
+  if (open && type === "select" && !isText(value)) add("INVALID", `${label} must be text`);
+  if (open && type === "multiSelect" && !(Array.isArray(value) && value.every(isText))) {
+    add("INVALID", `${label} must be a list of text values`);
+  }
+
   const max = (field as { maxLength?: number }).maxLength ?? (field as { admin?: { maxLength?: number } }).admin?.maxLength;
   const min = (field as { minLength?: number }).minLength;
   if (typeof value === "string") {

@@ -30,3 +30,21 @@ describe("bookkeeping fields for visitors", () => {
     expect(await read(undefined, open)).toHaveProperty("createdBy", "u1");
   });
 });
+
+describe("field rules inside a row", () => {
+  it("removes what the row's rules forbid, and keeps a bookkeeping field made public there", async () => {
+    const row = [
+      {
+        type: "row",
+        fields: [
+          { name: "title", type: "text" },
+          { name: "meta", type: "json", access: { read: false } },
+          { name: "createdBy", type: "text", access: { read: true } },
+        ],
+      },
+    ] as any[];
+    const result = await read(undefined, row);
+    expect(result).not.toHaveProperty("meta");
+    expect(result).toHaveProperty("createdBy", "u1");
+  });
+});

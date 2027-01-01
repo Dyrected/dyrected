@@ -12,10 +12,11 @@ describe("saved options", () => {
     ])
   })
 
-  it("keeps declared options first and adds the rest once", () => {
-    expect(withSavedOptions([{ label: "News", value: "news" }], ["news", "art"], ["art"])).toEqual([
-      { label: "News", value: "news" },
-      { label: "art", value: "art" },
+  it("keeps declared options first, string or labelled, and adds the rest once", () => {
+    expect(withSavedOptions(["news", { label: "Art", value: "art" }], ["news", "tech"], ["art", "tech"])).toEqual([
+      "news",
+      { label: "Art", value: "art" },
+      { label: "tech", value: "tech" },
     ])
   })
 })

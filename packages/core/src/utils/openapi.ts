@@ -1349,6 +1349,9 @@ function fieldsToProperties(fields: Field[]) {
   return { properties: props, required };
 }
 
+/** Editors add to this list, so the values in the config are not the only ones. */
+const takesNewOptions = (field: unknown) => Boolean((field as { admin?: { allowNewOptions?: boolean } }).admin?.allowNewOptions);
+
 function fieldToSchema(field: Field): any {
   let schema: any;
 
@@ -1392,7 +1395,7 @@ function fieldToSchema(field: Field): any {
     case "radio":
       schema = {
         type: "string",
-        enum: Array.isArray(field.options)
+        enum: Array.isArray(field.options) && !takesNewOptions(field)
           ? field.options.map((o) => (typeof o === "string" ? o : o.value))
           : undefined,
       };
@@ -1402,7 +1405,7 @@ function fieldToSchema(field: Field): any {
         type: "array",
         items: {
           type: "string",
-          enum: Array.isArray(field.options)
+          enum: Array.isArray(field.options) && !takesNewOptions(field)
             ? field.options.map((o) => (typeof o === "string" ? o : o.value))
             : undefined,
         },

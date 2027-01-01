@@ -695,14 +695,11 @@ export function defineRelationshipField(config: any): any {
  * })
  * ```
  */
-export function defineImageField<
-  TValidSlugs extends string = string,
-  const T extends Omit<Omit<Parameters<typeof _defineImageFieldBase>[0], "type">, "relationTo"> & {
+export function defineImageField<const TValidSlugs extends string = string>(
+  config: Omit<Omit<Parameters<typeof _defineImageFieldBase>[0], "type">, "relationTo"> & {
     relationTo: TValidSlugs;
-  } = any,
->(
-  config: T,
-): T & { type: "image"; relationTo: TValidSlugs };
+  },
+): ImageField & { relationTo: TValidSlugs };
 export function defineImageField(config: Parameters<typeof _defineImageFieldBase>[0]): ImageField;
 export function defineImageField(config: any): any {
   return _defineImageFieldBase(config);

@@ -24,7 +24,7 @@ import type { Field as FieldSchema } from "@dyrected/sdk"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useDyrected } from "../../../providers/dyrected-context"
 import { useDebouncedValue } from "../../../hooks/use-debounced-value"
-import { useSavedOptions, withSavedOptions } from "../../../hooks/use-saved-options"
+import { withSavedOptions } from "../../../hooks/use-saved-options"
 
 interface SelectFieldProps {
   schema: FieldSchema
@@ -87,14 +87,14 @@ export function SelectField({ schema, field, disabled, collection, siblingValues
   })
 
   const rawOptions = isDynamic ? (dynamicOptions || []) : schema.options
-  const { savedValues } = useSavedOptions(collection, schema)
-  const options = withSavedOptions(
-    normalizeOptions(rawOptions).map((opt) => ({
-      label: opt.label,
-      value: String(opt.value ?? ""),
-    })),
-    savedValues,
-  )
+  const declaredOptions = normalizeOptions(rawOptions).map((opt) => ({
+    label: opt.label,
+    value: String(opt.value ?? ""),
+  }))
+  // A value added just now is not saved yet, but still has to show as chosen.
+  const options = (schema.admin as { allowNewOptions?: boolean } | undefined)?.allowNewOptions
+    ? (withSavedOptions(declaredOptions, [String(field.value ?? "")]) as typeof declaredOptions)
+    : declaredOptions
   const optionFormat = (schema as SelectFieldSchema).admin?.format
 
   const currentValue =

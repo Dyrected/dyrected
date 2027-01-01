@@ -1,5 +1,5 @@
 import type { AuthenticatedUser, CollectionConfig, DyrectedConfig, Field } from "../types/index.js";
-import { resolveBooleanAccess } from "./access-control.js";
+import { HIDDEN_FROM_VISITORS, resolveBooleanAccess } from "./access-control.js";
 import { AUTH_SECRET_KEYS } from "./auth-secrets.js";
 import { analyzeWhereClause } from "./where-sanitizer.js";
 
@@ -44,7 +44,13 @@ export async function findForbiddenAggregateFields(args: {
       forbidden.push(name);
       continue;
     }
-    for (const field of fieldPath(collection.fields, name)) {
+    const path = fieldPath(collection.fields, name);
+    // A visitor does not read these in a document, so cannot collect them by adding them up either.
+    if (!user && HIDDEN_FROM_VISITORS.includes(name) && path[0]?.access?.read === undefined) {
+      forbidden.push(name);
+      continue;
+    }
+    for (const field of path) {
       if (!(await resolveBooleanAccess(config, field.access?.read, { user, req } as never))) {
         forbidden.push(name);
         break;

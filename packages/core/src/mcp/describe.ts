@@ -14,6 +14,7 @@ function describeField(field: Field, blocks: ReadonlyArray<Block> | undefined, d
   }
   if (record.admin?.description) out.description = record.admin.description;
   if (Array.isArray(record.options)) out.options = record.options;
+  if (record.admin?.allowNewOptions) out.allowNewOptions = true;
   if (Array.isArray(record.fields) && depth < 6) out.fields = describeFields(record.fields, blocks, depth + 1);
   if (record.type === "blocks" && depth < 6) {
     out.blocks = resolveFieldBlocks(field, blocks).map((block) => ({

@@ -7,3 +7,7 @@ const Posts = defineCollection({
   fields: [defineTextField({ name: "title", required: true }), defineImageField({ name: "cover", relationTo: "media" })],
 });
 export default defineConfig({ collections: [Media, Posts], globals: [] });
+
+// The slug is still checked when the caller names the valid ones.
+// @ts-expect-error "meda" is not one of the slugs
+defineImageField<"media">({ name: "cover", relationTo: "meda" });

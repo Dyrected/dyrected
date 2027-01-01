@@ -141,7 +141,7 @@ function resolveFieldAccessId(context: FieldAccessContext): string | undefined {
 }
 
 /** Bookkeeping a visitor has no use for. A field of the same name with its own `access.read` is left to that rule. */
-const HIDDEN_FROM_VISITORS = ["createdBy", "updatedBy", "provider_metadata"];
+export const HIDDEN_FROM_VISITORS = ["createdBy", "updatedBy", "provider_metadata"];
 
 export async function applyFieldReadAccess(
   context: FieldAccessContext,
@@ -149,23 +149,23 @@ export async function applyFieldReadAccess(
 ): Promise<Record<string, unknown>> {
   if (!doc || typeof doc !== "object") return doc;
 
-  const result = { ...doc };
+  let result = { ...doc };
 
   if (!context.user && !context.nested) {
     for (const key of HIDDEN_FROM_VISITORS) {
-      const declared = context.fields.find((field) => field.name === key);
+      const declared = context.fields
+        .flatMap((field): Field[] => (field.type === "row" && field.fields ? field.fields : [field]))
+        .find((field) => field.name === key);
       if (declared?.access?.read === undefined) delete result[key];
     }
   }
 
   for (const field of context.fields) {
     if (field.type === "row" && field.fields) {
-      Object.assign(
+      // Replaced, not merged: merging would put back what the row's own rules just removed.
+      result = await applyFieldReadAccess(
+        { ...context, fields: field.fields, nested: true },
         result,
-        await applyFieldReadAccess(
-          { ...context, fields: field.fields },
-          result,
-        ),
       );
       continue;
     }
@@ -276,16 +276,14 @@ export async function applyFieldWriteAccess(
 ): Promise<Record<string, unknown>> {
   if (!data || typeof data !== "object") return data;
 
-  const result = { ...data };
+  let result = { ...data };
 
   for (const field of context.fields) {
     if (field.type === "row" && field.fields) {
-      Object.assign(
+      // Replaced, not merged: merging would put back what the row's own rules just removed.
+      result = await applyFieldWriteAccess(
+        { ...context, fields: field.fields },
         result,
-        await applyFieldWriteAccess(
-          { ...context, fields: field.fields },
-          result,
-        ),
       );
       continue;
     }
