@@ -10,6 +10,7 @@ export { defineAdminComponents, mergeAdminComponents } from '@dyrected/admin/pub
 export type {
   AdminComponents,
   AdminFieldComponentProps,
+  FieldComponentProps,
   AdminFormComponentProps,
   AdminViewLayoutProps,
   AdminPageProps,

@@ -11,6 +11,7 @@ import {
   PageRouteContext,
   ViewControllerContext,
   DocumentContext,
+  ActiveDocumentContext,
   DyrectedField as ReactDyrectedField,
   DyrectedFields as ReactDyrectedFields,
   DyrectedDefaultForm as ReactDyrectedDefaultForm,
@@ -23,6 +24,7 @@ import { DYRECTED_PAGE_KEY } from '../composables/usePageMeta';
 import { DYRECTED_PAGE_ROUTE_KEY } from '../composables/usePageRoute';
 import { DYRECTED_VIEW_KEY } from '../composables/useCollectionView';
 import { DYRECTED_DOCUMENT_KEY } from '../composables/useDocumentForm';
+import { DYRECTED_ACTIVE_DOCUMENT_KEY } from '../composables/useDocument';
 import { DYRECTED_REACT_SLOTS_KEY, type ReactSlotKind, type ReactSlotRegistry } from './react-slots';
 
 function arePropsShallowEqual(prev: Record<string, any> | null, next: Record<string, any> | null): boolean {
@@ -36,6 +38,10 @@ function arePropsShallowEqual(prev: Record<string, any> | null, next: Record<str
   }
   return true;
 }
+
+// An admin older than this package has no record context. A bundle built for the Cloud can
+// meet one, so read an empty context there instead of crashing every component.
+const NoActiveDocumentContext = ReactModule.createContext<{ doc: Record<string, any> | undefined } | null>(null);
 
 const REACT_SLOT_COMPONENTS: Record<ReactSlotKind, ReactModule.ComponentType<any>> = {
   field: ReactDyrectedField,
@@ -96,6 +102,13 @@ export function wrapVueComponent(VueComp: Component, appContext?: AppContext | n
     ReactModule.useEffect(() => {
       documentRef.current!.value = documentContext;
     }, [documentContext]);
+
+    const activeDocument = ReactModule.useContext(ActiveDocumentContext ?? NoActiveDocumentContext);
+    const activeDocumentRef = ReactModule.useRef<ReturnType<typeof shallowRef<any>> | null>(null);
+    if (!activeDocumentRef.current) activeDocumentRef.current = shallowRef(activeDocument);
+    ReactModule.useEffect(() => {
+      activeDocumentRef.current!.value = activeDocument;
+    }, [activeDocument]);
 
     // Built-in form pieces requested by the island (`<DyrectedField>` and
     // friends) render here, in the React tree, and portal into the island.
@@ -164,6 +177,7 @@ export function wrapVueComponent(VueComp: Component, appContext?: AppContext | n
       if (viewController) provides.set(DYRECTED_VIEW_KEY, viewController);
 
       if (documentContext) provides.set(DYRECTED_DOCUMENT_KEY, documentRef.current);
+      if (activeDocument) provides.set(DYRECTED_ACTIVE_DOCUMENT_KEY, activeDocumentRef.current);
       if (formController) provides.set(DYRECTED_REACT_SLOTS_KEY, slotRegistry.current);
 
       if (pageMetaContext) {
@@ -210,7 +224,7 @@ export function wrapVueComponent(VueComp: Component, appContext?: AppContext | n
         },
       });
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [formController, fieldPath, client, themeController, viewController, Boolean(documentContext), Boolean(pageMetaContext), Boolean(pageRouteContext)]);
+    }, [formController, fieldPath, client, themeController, viewController, Boolean(documentContext), Boolean(activeDocument), Boolean(pageMetaContext), Boolean(pageRouteContext)]);
 
     // A new island type starts from a clean render.
     ReactModule.useEffect(() => {

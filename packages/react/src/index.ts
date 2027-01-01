@@ -16,6 +16,8 @@ export * from './components/DyrectedIcon';
 export * from './components/DyrectedRichText';
 export * from './components/Blocks';
 export * from './components/DyrectedLink';
+export * from './hooks/useDocument';
+export * from './defineFieldComponent';
 export {
   AdminThemeProvider,
   AdminThemedRoot,
@@ -92,6 +94,8 @@ export type {
   UseAccessResult,
   AdminComponents,
   AdminFieldComponentProps,
+  FieldComponentProps,
+  UseDocumentResult,
   AdminFormComponentProps,
   AdminViewLayoutProps,
   AdminPageProps,

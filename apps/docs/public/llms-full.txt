@@ -14966,19 +14966,97 @@ The key is yours to name — it's matched by the `admin.component` string, not b
 
 ### What your component receives
 
-Your field component is handed everything it needs to read and write the value, plus context about where it's rendering:
+Your field component gets everything it needs to read and write the value, plus the record it belongs to:
 
-| Prop         | What it is                                                                                                                 |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `value`      | The current field value                                                                                                    |
-| `onChange`   | Call it with the new value to update the form                                                                              |
-| `field`      | The field's schema definition from your config                                                                             |
-| `path`       | The field's name                                                                                                           |
-| `disabled`   | `true` when the field is read-only or the user lacks update access                                                         |
-| `collection` | The slug of the collection the field belongs to                                                                            |
-| `context`    | `{ user, schemas, siblingData }` — the current user, all loaded schemas, and the sibling field values in the same document |
+| Prop         | What it is                                                                                           |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `value`      | The current field value                                                                              |
+| `onChange`   | Call it with the new value to update the form                                                        |
+| `doc`        | The whole record, with unsaved changes. It has an `id` once the record is saved                      |
+| `field`      | The field's schema definition from your config                                                       |
+| `path`       | The field's full path in the form, such as `title` or `items.0.price`                                |
+| `disabled`   | `true` when the field is read-only or the user lacks update access                                   |
+| `collection` | The slug of the collection the field belongs to                                                      |
+| `context`    | The current `user`, the loaded `schemas`, and `siblingData` for the values around a nested field     |
 
-Read from `value`, call `onChange` to update, and use `context.siblingData` if your input depends on other fields. Because the admin resolves access before rendering, honoring `disabled` is usually all you need for permissions.
+Read `value`, call `onChange` to update it, and honor `disabled`. `doc` is the whole record even when your field sits inside an object, array or block.
+
+You may see `row`, `record` and `data` in older components. They still hold the same record as `doc`, but they're deprecated, so use `doc` in new code.
+
+### Read the record and value with hooks
+
+If you'd rather not pass props around, call `useDocument()` for the record and `useField()` for your field. Here's a field that builds a message for a guest:
+
+<Tabs items={["React", "Vue"]}>
+  <Tab value="React">
+
+```tsx
+"use client";
+
+
+
+type Rsvp = { id: string; leadName: string };
+
+export function InviteMessage() {
+  const { doc, id } = useDocument<Rsvp>();
+  const { value = "", setValue } = useField<string>();
+
+  return (
+    <div>
+      <textarea value={value} onChange={(event) => setValue(event.target.value)} />
+      <button type="button" disabled={!id} onClick={() => setValue(`Hi ${doc.leadName}!`)}>
+        Use a greeting
+      </button>
+    </div>
+  );
+}
+```
+
+  </Tab>
+  <Tab value="Vue">
+
+```vue
+<script setup lang="ts">
+
+
+type Rsvp = { id: string; leadName: string };
+
+const { doc, id } = useDocument<Rsvp>();
+const { value, setValue } = useField<string>();
+</script>
+
+<template>
+  <div>
+    <textarea :value="value ?? ''" @input="setValue(($event.target as HTMLTextAreaElement).value)" />
+    <button type="button" :disabled="!id" @click="setValue(`Hi ${doc.leadName}!`)">Use a greeting</button>
+  </div>
+</template>
+```
+
+  </Tab>
+</Tabs>
+
+`id` is `undefined` until the record has been saved, which is why the button waits for it.
+
+`useDocument()` also works in [custom forms](https://docs.dyrected.com/docs/editor-experience/custom-components/custom-document-forms), action dialogs, and custom components in the detail view. A bulk action has no single record, so there `doc` is empty.
+
+### Add types to your props
+
+Use `defineFieldComponent` when you want TypeScript to check `value` and `doc`. The first type is the field's value and the second is the record:
+
+```tsx
+
+
+type Rsvp = { id: string; leadPhone: string };
+
+export const PhonePreview = defineFieldComponent<string, Rsvp>(({ value, doc }) => (
+  <p>
+    {value} will be sent to {doc?.leadPhone}
+  </p>
+));
+```
+
+In Vue, `defineFieldComponent` from `@dyrected/vue` takes a `setup` function that returns a render function. With `<script setup>`, use the two hooks above instead. If you only need the prop type, import `FieldComponentProps<TValue, TDoc>`.
 
 ## Component slots
 

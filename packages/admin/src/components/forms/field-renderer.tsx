@@ -14,6 +14,7 @@ import type {
   RelationshipField as RelationFieldSchema,
   RichTextField as RichTextFieldSchema,
 } from "@dyrected/core"
+import { ActiveDocumentContext } from "../../providers/active-document-context"
 import * as React from "react"
 import { TextField } from "./fields/text-field"
 import { MoneyField } from "./fields/money-field"
@@ -113,10 +114,14 @@ export function FieldRenderer({ schema, field, id, collection, context, data }: 
   const disabled = schema.admin?.readOnly || !canUpdate
 
   const { components } = useDyrected()
+  const activeDocument = React.useContext(ActiveDocumentContext)
   const customComponentKey = schema.admin?.component
   if (customComponentKey) {
     if (components?.fields?.[customComponentKey]) {
       const CustomComponent = components.fields[customComponentKey]
+      // `siblingData` is only the fallback for a field rendered outside a record. Inside one, an
+      // empty `doc` stays empty: a bulk action's own inputs are not a record.
+      const doc = activeDocument ? (context?.doc ?? activeDocument.doc) : (context?.doc ?? context?.siblingData)
       const customProps: AdminFieldComponentProps & Record<string, unknown> = {
         value: fieldWithId.value,
         onChange: fieldWithId.onChange,
@@ -125,10 +130,10 @@ export function FieldRenderer({ schema, field, id, collection, context, data }: 
         disabled,
         collection,
         context,
-        doc: context?.doc ?? (context?.siblingData as any),
-        data: (context?.data as any) ?? context?.doc ?? (context?.siblingData as any),
-        record: (context?.record as any) ?? context?.doc ?? (context?.siblingData as any),
-        row: (context?.row as any) ?? context?.doc ?? (context?.siblingData as any),
+        doc,
+        data: context?.data ?? doc,
+        record: context?.record ?? doc,
+        row: context?.row ?? doc,
       }
       return (
         <DyrectedFieldPathProvider path={fieldWithId.name}>
