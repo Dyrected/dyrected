@@ -1,5 +1,21 @@
 # @dyrected/knowledge
 
+## 0.10.5
+
+### Patch Changes
+
+- ec2ffc0: Connecting an AI tool now asks what it can see: **All content** or **Only what I pick**, with nothing chosen for you. **AI tools** has a new **Edit access** button that changes it later, without reconnecting.
+
+  A change in behaviour for scripts that create tokens: `POST /api/mcp/tokens` now needs `access`, either `"all"` or `{ collections, globals }`, in place of the top-level `collections` and `globals`. Tokens you already have keep what they could see. A custom `mcpTokenStore` needs `updateAccess` to offer **Edit access**.
+
+- 294964c: `secretRef()` now works without a `secrets` provider: it reads the environment variable of that name. This fixes plugins declared in `dyrected.config.ts` on Cloud, such as notifications, which failed at delivery with "`config.secrets` is not set". Upgrade and redeploy to pick it up.
+
+  A `secrets` provider, when you set one, is still the only source. A self-hosted form builder whose shared secret is in the environment now salts visitor hashes with it, so its per-visitor limit starts over once.
+
+- Updated dependencies [ec2ffc0]
+- Updated dependencies [294964c]
+  - @dyrected/core@2.47.0
+
 ## 0.10.4
 
 ### Patch Changes
