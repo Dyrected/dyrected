@@ -82,7 +82,8 @@ function checkLeaf(field: Field, value: unknown, path: string, walk: Walk) {
   }
 
   const allowed = optionValues(field);
-  if (allowed && (type === "select" || type === "radio" || type === "multiSelect")) {
+  const open = Boolean((field.admin as { allowNewOptions?: boolean } | undefined)?.allowNewOptions);
+  if (allowed && !open && (type === "select" || type === "radio" || type === "multiSelect")) {
     const chosen = type === "multiSelect" || Array.isArray(value) ? (value as unknown[]) : [value];
     if (!Array.isArray(chosen) || chosen.some((entry) => !allowed.includes(entry))) {
       add("INVALID_OPTION", `${label} must be one of: ${allowed.join(", ")}`);

@@ -105,6 +105,16 @@ export function describeEndpoints(config: {
   return findings;
 }
 
+/** Fields whose `allowNewOptions` can't offer what was added before, because they sit inside another field. */
+function findNestedNewOptions(fields: any[], path: string, nested = false): string[] {
+  return (fields ?? []).flatMap((field) => {
+    const here = field.name ? `${path}.${field.name}` : path;
+    const own = nested && field.admin?.allowNewOptions ? [here] : [];
+    const inside = [...(field.fields ?? []), ...(field.blocks ?? []).flatMap((block: any) => block.fields ?? [])];
+    return [...own, ...findNestedNewOptions(inside, here, nested || field.type !== "row")];
+  });
+}
+
 /** Field settings that are wrong or won't do what they say. */
 export function describeFieldSettings(config: any): DoctorFinding[] {
   const collections = config.collections ?? [];
@@ -112,6 +122,17 @@ export function describeFieldSettings(config: any): DoctorFinding[] {
     ...findInviteFieldProblems(collections, config.admin?.multiTenant).map(
       (message): DoctorFinding => ({ id: "auth.invite-fields", level: "error", area: "auth", message }),
     ),
+    ...collections
+      .flatMap((collection: any) => findNestedNewOptions(collection.fields, collection.slug))
+      .map(
+        (path: string): DoctorFinding => ({
+          id: "fields.new-options-nested",
+          level: "warning",
+          area: "fields",
+          message: `\`${path}\` sets allowNewOptions inside another field, so values added before are not offered again.`,
+          fix: "Move the field to the top level of the collection, or use a collection for these choices.",
+        }),
+      ),
     ...findDuplicateSettingProblems(collections).map(
       (message): DoctorFinding => ({ id: "fields.on-duplicate", level: "warning", area: "fields", message }),
     ),

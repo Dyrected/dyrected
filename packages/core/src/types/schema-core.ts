@@ -455,6 +455,12 @@ export type BooleanFieldAdmin = {
 };
 
 export type SelectFieldAdmin = {
+  /**
+   * Let editors add choices of their own. The list then offers the declared `options` plus every value already
+   * saved in this field, so a new one is offered next time. Saved values are looked up for top-level
+   * collection fields only. Use a collection instead when a choice needs its own page or renaming.
+   */
+  allowNewOptions?: boolean;
   /** Select presentation style. */
   layout?: "radio" | "select";
   /** Radio orientation when `layout: 'radio'` is used. */
@@ -479,6 +485,12 @@ export type RadioFieldAdmin = {
 };
 
 export type MultiSelectFieldAdmin = {
+  /**
+   * Let editors add choices of their own. The list then offers the declared `options` plus every value already
+   * saved in this field, so a new one is offered next time. Saved values are looked up for top-level
+   * collection fields only. Use a collection instead when a choice needs its own page or renaming.
+   */
+  allowNewOptions?: boolean;
   /** How each selected value is displayed in read-only Admin surfaces. Does not affect storage or editing. */
   format?: OptionFormat;
   hooks?: {

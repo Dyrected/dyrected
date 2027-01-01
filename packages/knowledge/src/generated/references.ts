@@ -3290,7 +3290,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "fields",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export type MultiSelectFieldAdmin = {\n  /** How each selected value is displayed in read-only Admin surfaces. Does not affect storage or editing. */\n  format?: OptionFormat;\n  hooks?: {\n    /** Client-side option recalculation for dependent multi-select fields. */\n    options?: FieldAdminOptionsHook;\n  };\n};",
+    "signature": "export type MultiSelectFieldAdmin = {\n  /**\n   * Let editors add choices of their own. The list then offers the declared `options` plus every value already\n   * saved in this field, so a new one is offered next time. Saved values are looked up for top-level\n   * collection fields only. Use a collection instead when a choice needs its own page or renaming.\n   */\n  allowNewOptions?: boolean;\n  /** How each selected value is displayed in read-only Admin surfaces. Does not affect storage or editing. */\n  format?: OptionFormat;\n  hooks?: {\n    /** Client-side option recalculation for dependent multi-select fields. */\n    options?: FieldAdminOptionsHook;\n  };\n};",
     "members": []
   },
   {
@@ -3568,7 +3568,7 @@ export const references: readonly ReferenceEntry[] = [
     "category": "fields",
     "sourcePackage": "@dyrected/core",
     "description": "",
-    "signature": "export type SelectFieldAdmin = {\n  /** Select presentation style. */\n  layout?: \"radio\" | \"select\";\n  /** Radio orientation when `layout: 'radio'` is used. */\n  direction?: \"horizontal\" | \"vertical\";\n  /** How the value is displayed in read-only Admin surfaces. Does not affect storage or editing. */\n  format?: OptionFormat;\n  hooks?: {\n    /** Client-side option recalculation for dependent dropdowns or radios. */\n    options?: FieldAdminOptionsHook;\n  };\n};",
+    "signature": "export type SelectFieldAdmin = {\n  /**\n   * Let editors add choices of their own. The list then offers the declared `options` plus every value already\n   * saved in this field, so a new one is offered next time. Saved values are looked up for top-level\n   * collection fields only. Use a collection instead when a choice needs its own page or renaming.\n   */\n  allowNewOptions?: boolean;\n  /** Select presentation style. */\n  layout?: \"radio\" | \"select\";\n  /** Radio orientation when `layout: 'radio'` is used. */\n  direction?: \"horizontal\" | \"vertical\";\n  /** How the value is displayed in read-only Admin surfaces. Does not affect storage or editing. */\n  format?: OptionFormat;\n  hooks?: {\n    /** Client-side option recalculation for dependent dropdowns or radios. */\n    options?: FieldAdminOptionsHook;\n  };\n};",
     "members": []
   },
   {

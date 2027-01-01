@@ -327,6 +327,9 @@ function optionsUnion(options: any): string | null {
     .join(" | ");
 }
 
+/** With `allowNewOptions` a field holds values the config never listed, so any string is possible. */
+const closedOptions = (field: any) => (field.admin?.allowNewOptions ? null : optionsUnion(field.options));
+
 export function mapFieldType(field: any): string {
   switch (field.type) {
     case "text":
@@ -352,13 +355,13 @@ export function mapFieldType(field: any): string {
       return "boolean";
     case "select":
     case "radio": {
-      const union = optionsUnion(field.options);
+      const union = closedOptions(field);
       return union ?? "string";
     }
     case "multiSelect": {
       // Emit an array of the option literals (an enum), not a loose string[],
       // so a multi-valued field like `roles` stays typed as its allowed values.
-      const union = optionsUnion(field.options);
+      const union = closedOptions(field);
       return union ? `(${union})[]` : "string[]";
     }
     case "image":

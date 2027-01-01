@@ -139,3 +139,11 @@ Field access answers a yes/no question: can this field be read or written? Reach
 - [Collection access control](/docs/model-content/content-rules/access-control/collections) — whole-document rules.
 - [Field configuration](/docs/model-content/fields/overview) — the options every field accepts.
 - [Field hooks](/docs/deployment-and-operations/server-runtime/hooks/fields) — server-side logic per field.
+
+## Fields visitors never see
+
+A request with no signed-in user does not get `createdBy`, `updatedBy` or, on upload documents, `provider_metadata`. To show one of them to visitors, declare the field yourself with its own rule:
+
+```ts
+defineCreatedByField({ access: { read: true } })
+```

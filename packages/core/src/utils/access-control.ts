@@ -129,6 +129,8 @@ type FieldAccessContext = {
   id?: string;
   /** Which write is being checked. `create` uses the field's `create` rule (falling back to `update`); anything else uses `update`. Defaults to `update`. */
   operation?: "create" | "update";
+  /** Set while reading inside an object, array or block, where these names are the app's own. */
+  nested?: boolean;
 };
 
 function resolveFieldAccessId(context: FieldAccessContext): string | undefined {
@@ -138,6 +140,9 @@ function resolveFieldAccessId(context: FieldAccessContext): string | undefined {
     : undefined;
 }
 
+/** Bookkeeping a visitor has no use for. A field of the same name with its own `access.read` is left to that rule. */
+const HIDDEN_FROM_VISITORS = ["createdBy", "updatedBy", "provider_metadata"];
+
 export async function applyFieldReadAccess(
   context: FieldAccessContext,
   doc: Record<string, unknown>,
@@ -145,6 +150,13 @@ export async function applyFieldReadAccess(
   if (!doc || typeof doc !== "object") return doc;
 
   const result = { ...doc };
+
+  if (!context.user && !context.nested) {
+    for (const key of HIDDEN_FROM_VISITORS) {
+      const declared = context.fields.find((field) => field.name === key);
+      if (declared?.access?.read === undefined) delete result[key];
+    }
+  }
 
   for (const field of context.fields) {
     if (field.type === "row" && field.fields) {
@@ -187,7 +199,7 @@ export async function applyFieldReadAccess(
       !Array.isArray(value)
     ) {
       result[field.name] = await applyFieldReadAccess(
-        { ...context, fields: field.fields },
+        { ...context, fields: field.fields, nested: true },
         value as Record<string, unknown>,
       );
       continue;
@@ -199,7 +211,7 @@ export async function applyFieldReadAccess(
         value.map((item) =>
           typeof item === "object" && item !== null
             ? applyFieldReadAccess(
-                { ...context, fields: childFields },
+                { ...context, fields: childFields, nested: true },
                 item as Record<string, unknown>,
               )
             : item,
@@ -218,7 +230,7 @@ export async function applyFieldReadAccess(
           );
           if (!block || !block.fields) return item;
           return applyFieldReadAccess(
-            { ...context, fields: block.fields },
+            { ...context, fields: block.fields, nested: true },
             typedItem,
           );
         }),
