@@ -94,7 +94,8 @@ export function useAdjacentDocuments({
         target?.isContentEditable ||
         target?.getAttribute("role") === "textbox"
 
-      if (isInput) return
+      // An open menu or dialog belongs to this record: moving on would act on the one left behind.
+      if (isInput || target?.closest?.('[role="menu"], [role="dialog"]')) return
 
       if ((e.key === "j" || e.key === "J") && nextDoc?.id) {
         navigate(`/collections/${slug}/${nextDoc.id}`)
