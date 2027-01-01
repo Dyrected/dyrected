@@ -31,6 +31,11 @@ never put it in a `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_` variable.
 
 Suggest **Propose changes** unless the person asks for more. A token can never do more than its owner can.
 
+## Editing with the tools
+
+- To change one value inside a block or row, pass `set: { "sections.0.statements.3.text": "New" }` to the update tools. Each step is a field name, a row id or a position from `0`. Send the whole field in `data` to add, remove or reorder rows.
+- After approval, `getProposal` says `live: false` when the change was only saved as a draft. Tell the person it still needs publishing.
+
 ## What one tool can see
 
 Whoever connects a tool must choose **All content** or **Only what I pick**, for a token and for sign-in alike.

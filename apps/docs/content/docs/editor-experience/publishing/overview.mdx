@@ -26,7 +26,7 @@ export const Pages = defineCollection({
 That single flag gives you:
 
 - **Two states, `draft` and `published`**, with `publish` and `unpublish` transitions — the same machinery the rest of this page describes, just pre-configured.
-- **A working draft that never touches live content.** While you edit, the public API keeps serving the last published version. New documents start as drafts, so they stay invisible to the public until you publish them.
+- **A working draft that never touches live content.** While you edit, the public API keeps serving the last published version, and its `_workflow.state` and `revision` describe that version. New documents start as drafts, so they stay invisible to the public until you publish them.
 - **Admin affordances**: clear live-vs-draft status in the list and editor, fast transition actions, and workflow details kept as a secondary surface.
 
 Drafts are visible to any signed-in admin user, so editors can see and work on unpublished content in both the list and the editor. The public API only ever returns published content, so drafts never leak to your live site. Publishing is just as open: any signed-in user can publish or unpublish — the simple drafts workflow adds no role gate. If you need role-based review — editors submit, publishers approve, only some roles can publish — reach for a full workflow (below), which gates each transition by capability.

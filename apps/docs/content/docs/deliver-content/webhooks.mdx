@@ -8,7 +8,7 @@ A webhook is a web address that another service calls when something happens, su
 Dyrected calls these addresses **endpoints**. You declare one in your config, and it is served at `/api/webhooks/<name>`.
 
 <Callout type="info">
-Endpoints work in Cloud and self-hosted projects. In Cloud, run `npx dyrected deploy` to publish them.
+Endpoints work in Cloud and self-hosted projects. In Cloud, run `npx dyrected deploy` to publish them. A self-hosted app needs a `db` in its config, where Dyrected remembers each delivery. Without one, endpoint addresses answer `404`.
 </Callout>
 
 ## Receive your first webhook
@@ -173,6 +173,14 @@ it("refuses a forged call", async () => {
 ```
 
 The secrets you pass are used only for that call and never touch `process.env`.
+
+You don't need a database for the test. If your config has no `db`, as in a Cloud project, `testEndpoint` uses a temporary one in memory. To check that a repeat delivery is answered once, give both calls the same database:
+
+```ts
+import { InMemoryAdapter } from "@dyrected/core/testing";
+
+const shared = { ...config, db: new InMemoryAdapter() };
+```
 
 ## Limits that protect you
 

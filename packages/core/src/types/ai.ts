@@ -270,6 +270,8 @@ export interface AIAction {
   expiresAt: Date | string;
   createdAt: Date | string;
   executedAt?: Date | string;
+  /** Set on approval: `true` when visitors see the change, `false` when it was saved as a draft. */
+  live?: boolean;
   /** Where the proposal came from. */
   source?: 'admin-chat' | 'mcp';
   /** The collection the proposer signed in through, to re-check their access on approval. */

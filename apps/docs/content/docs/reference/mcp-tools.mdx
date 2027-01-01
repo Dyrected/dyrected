@@ -35,12 +35,24 @@ These need `content:propose`, which **Propose changes** and higher modes have. N
 | Tool | Arguments | What it does |
 | --- | --- | --- |
 | `proposeCreateDocument` | `collection`, `data`, `summary` | Propose a new document. Nothing is written until a person approves it. |
-| `proposeUpdateDocument` | `collection`, `id`, `data`, `summary` | Propose changes to a document. Only top-level fields you send are replaced; to change one block or row, send its whole field. |
+| `proposeUpdateDocument` | `collection`, `id`, `data`?, `set`?, `summary` | Propose changes to a document. Only top-level fields you send are replaced. Use [`set`](#change-one-value) for one value inside a block or row. |
 | `proposeDeleteDocument` | `collection`, `id`, `summary` | Propose moving a document to the trash. Agents cannot delete permanently. |
 | `proposeRestoreDocument` | `collection`, `trashId`, `summary` | Propose restoring a document from the trash. Get the ID from listTrash. |
-| `proposeUpdateGlobal` | `global`, `data`, `summary` | Propose changes to a global. Only the top-level fields you send are replaced. |
+| `proposeUpdateGlobal` | `global`, `data`?, `set`?, `summary` | Propose changes to a global. Only the top-level fields you send are replaced. |
 | `listProposals` | `status`? | List the proposals made with this token and what happened to them. |
 | `getProposal` | `proposalId` | Get one proposal made with this token, including why it was rejected or failed. |
+
+An approved proposal comes back from `getProposal` and `listProposals` with `status: "executed"`, and `live` says whether visitors can see the change. `live: false` means the reviewer saved it as a draft. A restored document on a collection with a workflow has no `live` value.
+
+## Change one value
+
+The update tools replace whole top-level fields. To change one value deeper down, send `set` with its dot path, and leave the rest of the field out:
+
+```json
+{ "set": { "sections.0.statements.3.text": "We answer within a day." } }
+```
+
+Each step is a field name, a row's `id`, or a row's position counted from `0`. Send `data`, `set` or both, but don't name the same field in the two. `set` can't add, remove or reorder rows, so send the whole field for that. The result is checked like any other update, and a proposal shows the reviewer the whole changed field.
 
 ## Write tools
 
@@ -49,9 +61,9 @@ These need `content:write:draft` or `media:write` (**Edit drafts** and higher), 
 | Tool | Arguments | What it does |
 | --- | --- | --- |
 | `createDocument` | `collection`, `data`, `publish`? | Create a document. On a workflow collection it is saved as a draft unless `publish` is true. |
-| `updateDocument` | `collection`, `id`, `data`, `baseRevision` | Change a document. Only the top-level fields you send are replaced; to change one block or row, send its whole field. |
+| `updateDocument` | `collection`, `id`, `data`?, `set`?, `baseRevision` | Change a document. Only the top-level fields you send are replaced. Use [`set`](#change-one-value) for one value inside a block or row. |
 | `upsertDocument` | `collection`, `matchField`, `data`, `baseRevision`? | Create a document, or update the one whose `matchField` has the same value. Safe to repeat. Updating an existing document needs its `baseRevision`. |
-| `updateGlobal` | `global`, `data`, `baseRevision` | Change a global. It is live at once. Only the top-level fields you send are replaced. |
+| `updateGlobal` | `global`, `data`?, `set`?, `baseRevision` | Change a global. It is live at once. Only the top-level fields you send are replaced. |
 | `transitionDocument` | `collection`, `id`, `transition`, `comment`? | Move a document along its workflow, such as submit for review, publish or unpublish. |
 | `trashDocument` | `collection`, `id`, `baseRevision` | Move a document to the trash. It can be restored. |
 | `restoreDocument` | `collection`, `trashId` | Restore a document from the trash. Get the ID from listTrash. |
