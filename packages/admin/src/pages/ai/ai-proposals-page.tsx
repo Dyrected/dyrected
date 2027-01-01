@@ -17,6 +17,7 @@ import { ListState } from "../trash/trash-view-table"
 import { ProposalReviewSheet, type ReviewDecision } from "./proposal-review-sheet"
 import { proposalPreview } from "./proposal-preview"
 import { cn, getSiteUrl } from "../../lib/utils"
+import { refreshAfterDecision } from "../../lib/refresh-after-decision"
 import { formatDateTime } from "./format-date"
 import { OPERATION_LABELS, STATUS_LABELS, proposedBy, recordName, type Proposal } from "./proposal-details"
 
@@ -110,10 +111,7 @@ export function AiProposalsPage() {
       setReviewing(null)
     } finally {
       setIsDeciding(false)
-      // Approving changes content as well as the queue. Pages that are not open drop what they
-      // cached, so none of them shows the old value before it reloads.
-      queryClient.removeQueries({ type: "inactive" })
-      await queryClient.invalidateQueries()
+      await refreshAfterDecision(queryClient)
     }
   }
 

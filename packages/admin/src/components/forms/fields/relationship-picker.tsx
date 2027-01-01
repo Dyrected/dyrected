@@ -142,10 +142,11 @@ export function RelationshipPicker({ id, value, onChange, label, relationTo, mul
   const hasExactMatch = combinedDocs.some(
     (item) => getDisplayLabel(item).toLowerCase() === trimmedSearch.toLowerCase()
   )
-  const singularLabel = relatedCollection?.labels?.singular || relatedCollection?.label || relationTo
-  const pluralLabel = relatedCollection?.labels?.plural || relatedCollection?.label || relationTo
+  const singularLabel = relatedCollection?.labels?.singular || relatedCollection?.label || relationTo || "record"
+  const pluralLabel = relatedCollection?.labels?.plural || relatedCollection?.label || relationTo || "records"
   // Offered before anything is typed, so an editor can see that a new one can be added from here.
-  const canCreate = !!relatedCollection && evaluateAccess(relatedCollection.access?.create, user)
+  // A media record needs a file, which this form cannot take.
+  const canCreate = !!relatedCollection && !isUpload && evaluateAccess(relatedCollection.access?.create, user)
   const showCreateOption = canCreate && !hasExactMatch
 
   const defaultValues = { [displayField]: trimmedSearch }
@@ -206,7 +207,8 @@ export function RelationshipPicker({ id, value, onChange, label, relationTo, mul
           </Button>
         </PopoverTrigger>
         <PopoverContent className="dy-w-[calc(100vw-2rem)] sm:dy-w-[400px] dy-p-0" align="start">
-          <Command>
+          {/* The server already filtered by name; cmdk would filter again by id and hide the matches. */}
+          <Command shouldFilter={false}>
             <CommandInput
               placeholder={`Search ${relationTo}...`}
               onValueChange={setSearch}
