@@ -353,7 +353,11 @@ describe("MCP proposals", () => {
     expect(approved.publishError).toBeUndefined();
     const page = (await db.find({ collection: "pages" })).docs[0] as any;
     expect(page.__workflow.state).toBe("published");
-    expect((await call("getProposal", { proposalId: made.proposalId })).status).toBe("executed");
+    expect(await call("getProposal", { proposalId: made.proposalId })).toMatchObject({
+      status: "executed",
+      live: true,
+      outcome: "Approved. The change is live.",
+    });
   });
 
   it("saves a draft by default and keeps the live copy", async () => {
@@ -564,5 +568,144 @@ describe("validateDocumentData", () => {
     ]);
     expect(validateDocumentData(fields, { kind: "z" }, { partial: true })[0]!.code).toBe("INVALID_OPTION");
     expect(validateDocumentData(fields, {})[0]).toMatchObject({ path: "kind", code: "REQUIRED" });
+  });
+});
+
+describe("what a connection is told about live changes", () => {
+  const told = async (mode: string) => (await (await setup()).agentFor(mode)).client.getInstructions()!;
+
+  it("never tells a propose-only token that some of its writes are live", async () => {
+    const text = await told("propose");
+    expect(text).toContain("cannot change published content by itself");
+    expect(text).not.toContain("writing them is live");
+    expect(text).toContain("an approved proposal for them is live at once");
+  });
+
+  it("warns a publishing token about what has no drafts", async () => {
+    const text = await told("publish");
+    expect(text).toContain("can change the live site");
+    expect(text).toContain("so writing them is live");
+  });
+
+  it("says an approval without publishing only saved a draft", async () => {
+    const { admin, agentFor } = await setup();
+    const { call } = await agentFor("propose");
+    const made = await call("proposeCreateDocument", { collection: "pages", data: { title: "New" }, summary: "Add" });
+    await admin(`/api/ai/actions/${made.proposalId}/execute`, "POST", {});
+    expect(await call("getProposal", { proposalId: made.proposalId })).toMatchObject({ status: "executed", live: false });
+  });
+});
+
+describe("changing one value inside a field", () => {
+  const layout = [
+    { blockType: "hero", id: "b1", heading: "One" },
+    { blockType: "hero", id: "b2", heading: "Two" },
+  ];
+
+  const draftPage = async () => {
+    const ctx = await setup();
+    const { call } = await ctx.agentFor("publish");
+    const made = await call("createDocument", { collection: "pages", data: { title: "P", layout } });
+    return { ...ctx, call, page: { id: made.doc.id as string, revision: made.revision as string } };
+  };
+
+  it("changes one row by position or id and keeps the rest", async () => {
+    const { db, call, page } = await draftPage();
+    const result = await call("updateDocument", {
+      collection: "pages",
+      id: page.id,
+      set: { "layout.0.heading": "First", "layout.b2.heading": "Second" },
+      baseRevision: page.revision,
+    });
+    expect(result.isError).toBe(false);
+    const stored = (await db.findOne({ collection: "pages", id: page.id })) as any;
+    expect(stored.layout).toMatchObject([
+      { id: "b1", blockType: "hero", heading: "First" },
+      { id: "b2", blockType: "hero", heading: "Second" },
+    ]);
+    expect(stored.title).toBe("P");
+  });
+
+  it("proposes the whole field it reaches into", async () => {
+    const { admin, agentFor, page } = await draftPage();
+    const { call } = await agentFor("propose");
+    const made = await call("proposeUpdateDocument", {
+      collection: "pages",
+      id: page.id,
+      set: { "layout.b2.heading": "Proposed" },
+      summary: "Edit one heading",
+    });
+    expect(made.isError).toBe(false);
+    const queue = (await (await admin("/api/ai/actions?status=pending")).json()) as any;
+    expect(queue.docs[0].proposedData.layout.map((row: any) => row.heading)).toEqual(["One", "Proposed"]);
+  });
+
+  it("checks the result like any other update", async () => {
+    const { call, page } = await draftPage();
+    const result = await call("updateDocument", {
+      collection: "pages",
+      id: page.id,
+      set: { "layout.0.heading": "" },
+      baseRevision: page.revision,
+    });
+    expect(result).toMatchObject({ isError: true, code: "VALIDATION_FAILED" });
+  });
+
+  it.each([
+    ["a row that is not there", { "layout.7.heading": "x" }],
+    ["a whole field", { title: "x" }],
+    ["a prototype key", { "layout.0.__proto__.polluted": "x" }],
+  ])("refuses %s", async (_name, set) => {
+    const { call, page } = await draftPage();
+    const result = await call("updateDocument", { collection: "pages", id: page.id, set, baseRevision: page.revision });
+    expect(result).toMatchObject({ isError: true, code: "INVALID_ARGUMENTS" });
+    expect(({} as any).polluted).toBeUndefined();
+  });
+});
+
+describe("what `set` refuses and gives away", () => {
+  const guarded = {
+    collections: [
+      { slug: "users", auth: true, fields: [{ name: "roles", type: "multiSelect", options: ["admin"] }] },
+      {
+        slug: "pages",
+        drafts: true,
+        fields: [
+          { name: "title", type: "text" },
+          { name: "notes", type: "array", fields: [{ name: "text", type: "text" }], access: { read: () => false } },
+          { name: "rows", type: "array", fields: [{ name: "text", type: "text" }, { name: "kind", type: "select", options: ["a"] }] },
+        ],
+      },
+    ],
+    globals: [],
+  } as any;
+
+  const seeded = async () => {
+    const ctx = await setup(guarded);
+    await ctx.db.create({
+      collection: "pages",
+      data: { id: "p1", title: "P", notes: [{ text: "secret" }], rows: [{ text: "one", kind: "a" }, { text: "two", kind: "gone" }] },
+    });
+    return { ...ctx, ...(await ctx.agentFor("propose")) };
+  };
+  const propose = (call: any, set: Record<string, unknown>) =>
+    call("proposeUpdateDocument", { collection: "pages", id: "p1", set, summary: "s" });
+
+  it("answers the same for a hidden field whatever it holds", async () => {
+    const { call } = await seeded();
+    const present = await propose(call, { "notes.0.text": "x" });
+    const absent = await propose(call, { "notes.9.text": "x" });
+    expect(present.isError).toBe(true);
+    expect(present.error.replaceAll("notes.0", "notes.N")).toBe(absent.error.replaceAll("notes.9", "notes.N"));
+  });
+
+  it.each(["rows.undefined.text", "__workflow.state"])("refuses %s", async (path) => {
+    const { call } = await seeded();
+    expect(await propose(call, { [path]: "x" })).toMatchObject({ isError: true, code: "INVALID_ARGUMENTS" });
+  });
+
+  it("is not blocked by an older problem in another row", async () => {
+    const { call } = await seeded();
+    expect(await propose(call, { "rows.0.text": "new" })).toMatchObject({ isError: false, status: "pending" });
   });
 });

@@ -359,9 +359,10 @@ describe("saveWorkflowDraft", () => {
 
     expect(res.status).toBe(200);
     expect(body.title).toBe("About");
+    // The response is the published copy, so its metadata describes that copy.
     expect(body._workflow).toMatchObject({
-      state: "draft",
-      revision: 2,
+      state: "published",
+      revision: 1,
       publishedRevision: 1,
     });
   });
@@ -914,5 +915,20 @@ describe("reading the published version", () => {
 
     expect((await service.publishedVersion({ id: "new" }, scope)).published).toBeNull();
     expect((await service.publishedVersion({ id: "live" }, scope)).published).toMatchObject({ title: "On the site" });
+  });
+});
+
+describe("the metadata sent with a published copy", () => {
+  it("describes that copy, not the newer draft", () => {
+    const stored = {
+      id: "p1",
+      title: "Working draft",
+      __published: { title: "Live title" },
+      __workflow: { state: "draft", revision: 3, publishedRevision: 2 },
+    };
+    expect(materializeWorkflowDocument(stored, publishingWorkflow())).toMatchObject({
+      title: "Live title",
+      _workflow: { state: "published", revision: 2 },
+    });
   });
 });

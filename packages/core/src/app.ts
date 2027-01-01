@@ -216,7 +216,9 @@ export async function createDyrectedApp(rawConfig: DyrectedConfig | any) {
     if (config.db) {
       app.all(`${ENDPOINT_PATH_PREFIX}*`, createEndpointHandler(config));
     } else {
-      console.warn('[dyrected] `endpoints` need a database to remember deliveries, so they are not served.');
+      console.warn(
+        '[dyrected] `endpoints` need a database to remember deliveries, so they are not served. Set `db` in dyrected.config.ts.',
+      );
     }
   }
   // Resolve bearer token if present so the full user (incl. roles and other collection

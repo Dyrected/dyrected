@@ -973,6 +973,13 @@
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/deliver-content/webhooks#example-4",
+    "page": "/deliver-content/webhooks",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
     "id": "/deployment-and-operations/authentication/admin-sso#example-1",
     "page": "/deployment-and-operations/authentication/admin-sso",
     "language": "ts",
@@ -8703,6 +8710,20 @@
   {
     "id": "/reference/cli#example-18",
     "page": "/reference/cli",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/reference/cli#example-19",
+    "page": "/reference/cli",
+    "language": "json",
+    "classification": "parsed",
+    "validation": "Parsed as JSON"
+  },
+  {
+    "id": "/reference/mcp-tools#example-1",
+    "page": "/reference/mcp-tools",
     "language": "json",
     "classification": "parsed",
     "validation": "Parsed as JSON"

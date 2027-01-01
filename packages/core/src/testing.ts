@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { dirname, relative, resolve, sep } from "node:path";
 export { testEndpoint } from "./endpoints/test-endpoint.js";
+export { InMemoryAdapter } from "./conformance/memory-adapter.js";
 export type { TestEndpointOptions } from "./endpoints/test-endpoint.js";
 import { applyPlugins } from "./plugins/apply.js";
 import { cloneStructure, isPlainObject } from "./plugins/values.js";
