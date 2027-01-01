@@ -74,7 +74,7 @@ async function setup(overrides: Partial<DyrectedConfig> = {}) {
     });
 
   const createToken = async (mode: string, call = admin, extra: Record<string, unknown> = {}) => {
-    const res = await call("/api/mcp/tokens", "POST", { name: `${mode} token`, mode, ...extra });
+    const res = await call("/api/mcp/tokens", "POST", { name: `${mode} token`, mode, access: "all", ...extra });
     const json = (await res.json()) as any;
     return { status: res.status, ...json };
   };
@@ -244,7 +244,7 @@ describe("MCP protocol and visibility", () => {
 
   it("keeps a token inside its collection allowlist", async () => {
     const { createToken, admin, connect } = await setup();
-    const { token } = await createToken("read", admin, { collections: ["faqs"] });
+    const { token } = await createToken("read", admin, { access: { collections: ["faqs"], globals: [] } });
     const { call } = await connect(token);
     expect((await call("listCollections")).collections.map((c: any) => c.slug)).toEqual(["faqs"]);
     expect((await call("queryCollection", { collection: "pages" })).isError).toBe(true);
@@ -252,7 +252,7 @@ describe("MCP protocol and visibility", () => {
 
   it("treats an empty allowlist as nothing, not everything", async () => {
     const { createToken, admin, connect } = await setup();
-    const { token } = await createToken("read", admin, { collections: [], globals: ["site"] });
+    const { token } = await createToken("read", admin, { access: { collections: [], globals: ["site"] } });
     const { call } = await connect(token);
     expect((await call("listCollections")).collections).toEqual([]);
     expect((await call("listGlobals")).globals.map((g: any) => g.slug)).toEqual(["site"]);
@@ -262,6 +262,73 @@ describe("MCP protocol and visibility", () => {
     const { agentFor } = await setup();
     const { call } = await agentFor("read");
     expect((await call("queryCollection", { collection: "faqs", sql: "drop" })).code).toBe("INVALID_ARGUMENTS");
+  });
+});
+
+describe("MCP content access", () => {
+  const FAQS = { collections: ["faqs"], globals: [] };
+
+  it("asks for a choice and accepts only content that agents may see", async () => {
+    const { createToken, admin } = await setup();
+    for (const access of [undefined, "everything", { collections: [] }, { collections: [], globals: [] }]) {
+      expect((await createToken("read", admin, { access })).status).toBe(400);
+    }
+    for (const slug of ["users", "__mcpTokens", "nope"]) {
+      const made = await createToken("read", admin, { access: { collections: [slug], globals: [] } });
+      expect(made).toMatchObject({ status: 400, message: expect.stringContaining(slug) });
+    }
+    expect((await createToken("read", admin, { access: FAQS })).record).toMatchObject(FAQS);
+  });
+
+  it("changes a connected tool's content from its next request, without a new token", async () => {
+    const { admin, createToken, connect } = await setup();
+    const { token, record } = await createToken("read", admin);
+    const { call } = await connect(token);
+    const slugs = async () => (await call("listCollections")).collections.map((c: any) => c.slug);
+    expect(await slugs()).toContain("pages");
+
+    expect((await admin(`/api/mcp/tokens/${record.id}`, "PATCH", { access: FAQS })).status).toBe(200);
+    expect(await slugs()).toEqual(["faqs"]);
+    expect((await call("queryCollection", { collection: "pages" })).isError).toBe(true);
+
+    expect((await admin(`/api/mcp/tokens/${record.id}`, "PATCH", { access: "all" })).status).toBe(200);
+    expect(await slugs()).toContain("pages");
+    expect((await admin(`/api/mcp/tokens/${record.id}`, "PATCH", {})).status).toBe(400);
+  });
+
+  it("lets only the owner or an admin change it, and never the tool itself", async () => {
+    const { app, admin, createToken, signIn } = await setup();
+    const { token, record } = await createToken("read", admin, { access: FAQS });
+    const path = `/api/mcp/tokens/${record.id}`;
+
+    const editor = await signIn("ed", ["editor"]);
+    expect([403, 404]).toContain((await editor(path, "PATCH", { access: "all" })).status);
+
+    const asTool = await app.request(path, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ access: "all" }),
+    });
+    expect([401, 403]).toContain(asTool.status);
+
+    await admin(path, "DELETE");
+    expect((await admin(path, "PATCH", { access: "all" })).status).toBe(404);
+  });
+
+  it("hides earlier proposals once their content is taken away", async () => {
+    const { admin, createToken, connect } = await setup();
+    const { token, record } = await createToken("propose", admin);
+    const { call } = await connect(token);
+    const made = await call("proposeCreateDocument", {
+      collection: "pages",
+      data: { title: "About", slug: "about" },
+      summary: "Add an about page",
+    });
+    expect((await call("listProposals")).proposals).toHaveLength(1);
+
+    await admin(`/api/mcp/tokens/${record.id}`, "PATCH", { access: FAQS });
+    expect((await call("listProposals")).proposals).toEqual([]);
+    expect((await call("getProposal", { proposalId: made.proposalId })).code).toBe("PROPOSAL_NOT_FOUND");
   });
 });
 
@@ -457,7 +524,7 @@ describe("MCP configured per request, as on Cloud", () => {
     expect(await statusOf(cloud)).toBe(false);
     dynamic = true;
     expect(await statusOf(cloud)).toBe(true);
-    const made = await cloud.asProject("acme", "/api/mcp/tokens", "POST", { name: "t", mode: "read" });
+    const made = await cloud.asProject("acme", "/api/mcp/tokens", "POST", { name: "t", mode: "read", access: "all" });
     const { token } = (await made.json()) as any;
     const auth = { Authorization: `Bearer ${token}` };
     expect((await cloud.rpc({ ...auth, ...project })).status).toBe(200);

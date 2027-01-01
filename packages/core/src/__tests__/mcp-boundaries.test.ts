@@ -66,7 +66,7 @@ async function setup(overrides: Record<string, unknown> = {}) {
     });
 
   const tokenFor = async (mode: string) =>
-    ((await (await admin("/api/mcp/tokens", "POST", { name: mode, mode, tenantId: "t1" })).json()) as any).token as string;
+    ((await (await admin("/api/mcp/tokens", "POST", { name: mode, mode, tenantId: "t1", access: "all" })).json()) as any).token as string;
 
   const agentFor = async (mode: string) => {
     const token = await tokenFor(mode);

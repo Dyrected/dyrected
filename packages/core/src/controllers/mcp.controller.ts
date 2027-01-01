@@ -28,18 +28,14 @@ export class McpController {
     const maxMode = enabled ? await maxModeFor(config, user) : null;
     const policy = tenantPolicyOf(config);
     const ownTenant = policy ? (user as unknown as Record<string, unknown>)[policy.userTenantField] : undefined;
-    const context: AgentContext = {
-      config,
-      projectId,
-      user,
-      policy: { hideAuth: true, excludeCollections: config.mcp?.excludeCollections, excludeGlobals: config.mcp?.excludeGlobals },
-    };
+    const context = contentContext(config, projectId, user);
     return c.json({
       enabled,
       path: config.mcp?.path ?? "/api/mcp",
       signIn: config.mcp?.signIn ?? null,
       // Clients must name the project on a server that hosts more than one.
       projectId: projectId === "default" ? null : projectId,
+      canEditAccess: enabled && Boolean(tokenStore(config).updateAccess),
       modes: MCP_MODES.map((mode) => ({
         mode,
         ...PRESET_LABELS[mode],
@@ -102,9 +98,8 @@ export class McpController {
       if (!tenantId) return fail("Choose the tenant this token works in (`tenantId`).");
     }
 
-    // Leaving a list out means everything; an empty list means none.
-    const slugs = (value: unknown) =>
-      Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : null;
+    const access = readAccess(body.access, contentContext(config, projectId, user));
+    if (typeof access === "string") return fail(access);
     const days = EXPIRY_DAYS[expiry]!;
     const { token, tokenHash, hint } = generateToken();
     const record = await tokenStore(config).create({
@@ -116,8 +111,7 @@ export class McpController {
       userCollection: user.collection,
       tenantId,
       mode,
-      collections: slugs(body.collections),
-      globals: slugs(body.globals),
+      ...access,
       createdAt: new Date().toISOString(),
       expiresAt: days === null ? null : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString(),
       revokedAt: null,
@@ -127,16 +121,71 @@ export class McpController {
     return c.json({ token, record: publicToken(record) }, 201);
   }
 
+  /** Changes what one connected tool can see. Its token and what it may do stay the same. */
+  async updateAccess(c: Context<DyrectedContext>) {
+    const { config, user, projectId } = await this.request(c);
+    const fail = (message: string, status: 400 | 404 | 501 = 400) => c.json({ error: true, message }, status);
+    if (config.mcp?.enabled !== true) return fail("MCP is turned off. Set `mcp: { enabled: true }` in dyrected.config.ts.");
+
+    const store = tokenStore(config);
+    const record = await this.managedToken(c, config, user, projectId);
+    if (!record || record.revokedAt) return fail("Token not found.", 404);
+    if (!store.updateAccess) return fail("`mcpTokenStore` has no `updateAccess`, so revoke this token and create another.", 501);
+
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const access = readAccess(body.access, contentContext(config, projectId, user));
+    if (typeof access === "string") return fail(access);
+    await store.updateAccess(record.id, access);
+    return c.json({ record: publicToken({ ...record, ...access }) });
+  }
+
+  /** The token named in the address, if this user may manage it: their own, or anyone's for an MCP admin. */
+  private async managedToken(c: Context<DyrectedContext>, config: DyrectedConfig, user: AuthenticatedUser, projectId: string) {
+    const record = await tokenStore(config).get(c.req.param("id")!);
+    const mine = record && record.projectId === projectId && (record.userId === user.sub || isMcpAdmin(config, user));
+    return mine ? record : null;
+  }
+
   async revoke(c: Context<DyrectedContext>) {
     const { config, user, projectId } = await this.request(c);
     const store = tokenStore(config);
-    const record = await store.get(c.req.param("id")!);
-    if (!record || record.projectId !== projectId || (record.userId !== user.sub && !isMcpAdmin(config, user))) {
-      return c.json({ error: true, message: "Token not found." }, 404);
-    }
+    const record = await this.managedToken(c, config, user, projectId);
+    if (!record) return c.json({ error: true, message: "Token not found." }, 404);
     await store.revoke(record.id);
     return c.json({ success: true });
   }
+}
+
+/** What agents may see in this project at all, before any one token's own choice. */
+const contentContext = (config: DyrectedConfig, projectId: string, user: AuthenticatedUser): AgentContext => ({
+  config,
+  projectId,
+  user,
+  policy: { hideAuth: true, excludeCollections: config.mcp?.excludeCollections, excludeGlobals: config.mcp?.excludeGlobals },
+});
+
+/** The stored form of the choice a person made, or what is wrong with it. Nothing is assumed when it is missing. */
+function readAccess(value: unknown, context: AgentContext): { collections: string[] | null; globals: string[] | null } | string {
+  if (value === "all") return { collections: null, globals: null };
+  const chosen = value as { collections?: unknown; globals?: unknown } | null | undefined;
+  if (!chosen || !Array.isArray(chosen.collections) || !Array.isArray(chosen.globals)) {
+    return 'Choose what this tool can see: set `access` to "all", or to `{ collections: [], globals: [] }` with the ones it may use.';
+  }
+  const pick = (list: unknown[], available: Array<{ slug: string }>) => {
+    const known = new Set(available.map((entry) => entry.slug));
+    const unknown = list.find((slug) => !known.has(slug as string));
+    return unknown === undefined ? [...new Set(list as string[])] : String(unknown);
+  };
+  const collections = pick(chosen.collections, exposedCollections(context));
+  if (typeof collections === "string") {
+    return `AI tools cannot see a collection called "${collections}". Use one from \`GET /api/mcp/status\`: sign-in collections and those in \`mcp.excludeCollections\` are left out.`;
+  }
+  const globals = pick(chosen.globals, exposedGlobals(context));
+  if (typeof globals === "string") {
+    return `AI tools cannot see a global called "${globals}". Use one from \`GET /api/mcp/status\`: those in \`mcp.excludeGlobals\` are left out.`;
+  }
+  if (!collections.length && !globals.length) return "Choose at least one collection or global for this tool.";
+  return { collections, globals };
 }
 
 const isExpired = (record: McpTokenRecord) => Boolean(record.expiresAt) && new Date(record.expiresAt!).getTime() <= Date.now();
