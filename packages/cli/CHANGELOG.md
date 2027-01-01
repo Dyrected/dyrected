@@ -1,5 +1,20 @@
 # dyrected
 
+## 2.46.0
+
+### Minor Changes
+
+- f6d7e63: AI tools now apply privacy settings at every depth, inside `object`, `array` and `blocks` fields, and can no longer filter, sort or group by a value they aren't shown. `dyrected doctor` lists collections whose personal data a tool can read in full.
+
+  Two changes in behaviour: `ai: { redact: true }` now also hides numbers and other non-text values, and a field only named like an email or phone field (such as `emailSubject`) is masked when its value looks like one.
+
+### Patch Changes
+
+- Updated dependencies [f6d7e63]
+  - @dyrected/core@2.46.0
+  - @dyrected/knowledge@0.10.4
+  - @dyrected/sdk@2.46.0
+
 ## 2.45.2
 
 ### Patch Changes

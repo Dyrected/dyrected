@@ -1,5 +1,15 @@
 # @dyrected/admin
 
+## 2.46.0
+
+### Patch Changes
+
+- db63aa0: Collection tables show the Status column again, and you can move an entry through its workflow from the row menu and from its View page.
+- Updated dependencies [f6d7e63]
+  - @dyrected/core@2.46.0
+  - @dyrected/knowledge@0.10.4
+  - @dyrected/sdk@2.46.0
+
 ## 2.45.2
 
 ### Patch Changes
