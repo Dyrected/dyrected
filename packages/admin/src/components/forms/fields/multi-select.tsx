@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Check, ChevronsUpDown, X } from "lucide-react"
+import { Check, ChevronsUpDown, Plus, X } from "lucide-react"
 import type { MultiSelectField as MultiSelectFieldSchema } from "@dyrected/core"
 
 import { cn } from "../../../lib/utils"
@@ -22,6 +22,7 @@ import { Badge } from "../../ui/badge"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useDyrected } from "../../../providers/dyrected-context"
 import { useDebouncedValue } from "../../../hooks/use-debounced-value"
+import { withSavedOptions } from "../../../hooks/use-saved-options"
 import type { Field as FieldSchema } from "@dyrected/sdk"
 
 interface Option {
@@ -106,10 +107,18 @@ export function MultiSelect({
 
   const rawOptions = isDynamic ? (dynamicOptions || []) : options
   const optionFormat = (schema as MultiSelectFieldSchema | undefined)?.admin?.format
-  const normalizedOpts = (Array.isArray(rawOptions) ? rawOptions : []).map((opt: string | Option) => {
+  const allowNewOptions = !!(schema?.admin as { allowNewOptions?: boolean } | undefined)?.allowNewOptions
+  const declaredOpts = (Array.isArray(rawOptions) ? rawOptions : []).map((opt: string | Option) => {
     if (typeof opt === "string") return { label: opt, value: opt }
     return { label: opt?.label || "", value: opt?.value || "" }
   })
+  // A value added just now is not saved yet, but still has to be listed so it can be unticked.
+  const normalizedOpts = allowNewOptions ? (withSavedOptions(declaredOpts, normalizedValue) as typeof declaredOpts) : declaredOpts
+  const newOption = searchVal.trim()
+  const showNewOption =
+    allowNewOptions &&
+    newOption !== "" &&
+    !normalizedOpts.some((opt) => [opt.label, opt.value].some((text) => text.toLowerCase() === newOption.toLowerCase()))
 
   const handleSelect = (currentValue: string) => {
     const isSelected = normalizedValue.includes(currentValue)
@@ -230,7 +239,7 @@ export function MultiSelect({
                   Searching…
                 </div>
               )}
-              <CommandEmpty>No option found.</CommandEmpty>
+              <CommandEmpty>{allowNewOptions ? "No options yet. Type one to add it." : "No option found."}</CommandEmpty>
               <CommandGroup>
                 {normalizedOpts.map((option) => {
                   const isSelected = normalizedValue.includes(option.value)
@@ -256,6 +265,21 @@ export function MultiSelect({
                   )
                 })}
               </CommandGroup>
+              {showNewOption && (
+                <CommandGroup>
+                  <CommandItem
+                    value={searchVal}
+                    onSelect={() => {
+                      onChange([...normalizedValue, newOption])
+                      setSearchVal("")
+                    }}
+                    className="dy-rounded-lg dy-py-2.5 dy-text-primary dy-font-medium"
+                  >
+                    <Plus className="dy-mr-2 dy-h-4 dy-w-4" />
+                    <span>Add "{newOption}"</span>
+                  </CommandItem>
+                </CommandGroup>
+              )}
             </CommandList>
           </Command>
         </PopoverContent>

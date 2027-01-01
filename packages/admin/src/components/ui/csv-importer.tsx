@@ -220,6 +220,7 @@ export function CsvImporter({ slug, schema, onClose, onBusyChange }: CsvImporter
             return String(optVal).toLowerCase() === strVal.toLowerCase()
           })
           if (!found) {
+            if ((field.admin as { allowNewOptions?: boolean } | undefined)?.allowNewOptions) return { value: strVal }
             return {
               value: null,
               error: `Must be one of: ${field.options

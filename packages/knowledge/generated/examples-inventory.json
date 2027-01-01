@@ -6545,6 +6545,13 @@
     "validation": "Contains placeholders or intentionally partial source"
   },
   {
+    "id": "/model-content/content-rules/access-control/fields#example-6",
+    "page": "/model-content/content-rules/access-control/fields",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
     "id": "/model-content/content-rules/access-control/globals#example-1",
     "page": "/model-content/content-rules/access-control/globals",
     "language": "ts",

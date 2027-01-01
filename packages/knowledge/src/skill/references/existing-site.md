@@ -15,5 +15,7 @@ The command writes admin accounts and a media collection. Add the collections an
 
 If the install fails, the command exits with an error and prints what to run. Run it before going on.
 
+For a list that editors extend, such as tags, set `admin: { allowNewOptions: true }` on a top-level `select` or `multiSelect` instead of hard-coding every value. Visitors' reads leave out `createdBy`, `updatedBy` and `provider_metadata`.
+
 <!-- GENERATED:INTEGRATION_CONTRACT:START -->
 <!-- GENERATED:INTEGRATION_CONTRACT:END -->

@@ -36134,6 +36134,14 @@ Field access answers a yes/no question: can this field be read or written? Reach
 - [Field configuration](https://docs.dyrected.com/docs/model-content/fields/overview) — the options every field accepts.
 - [Field hooks](https://docs.dyrected.com/docs/deployment-and-operations/server-runtime/hooks/fields) — server-side logic per field.
 
+## Fields visitors never see
+
+A request with no signed-in user does not get `createdBy`, `updatedBy` or, on upload documents, `provider_metadata`. To show one of them to visitors, declare the field yourself with its own rule:
+
+```ts
+defineCreatedByField({ access: { read: true } })
+```
+
 ---
 
 ## Globals
@@ -38491,6 +38499,12 @@ Exported type from @dyrected/core.
 
 ```ts
 export type MultiSelectFieldAdmin = {
+  /**
+   * Let editors add choices of their own. The list then offers the declared `options` plus every value already
+   * saved in this field, so a new one is offered next time. Saved values are looked up for top-level
+   * collection fields only. Use a collection instead when a choice needs its own page or renaming.
+   */
+  allowNewOptions?: boolean;
   /** How each selected value is displayed in read-only Admin surfaces. Does not affect storage or editing. */
   format?: OptionFormat;
   hooks?: {
@@ -38525,6 +38539,11 @@ export type OptionFormat =
       defaultTone?: DisplayTone;
     };
 ```
+
+
+## Letting editors add new options
+
+Set `admin.allowNewOptions: true` and editors can add values that are offered again next time. See [how it works and its limits](https://docs.dyrected.com/docs/model-content/fields/select#letting-editors-add-new-options).
 
 ---
 
@@ -39716,27 +39735,24 @@ A server resolver runs on the server, so it can reach the database and secrets. 
 
 ## Letting editors add new options
 
-Some lists grow over time — tags, categories, a "source" field that gains new values as the business changes. When an editor types something that isn't already an option, the admin offers a **Use "…"** action that selects the typed text as the value. This works for both static and dynamic lists, so editors are never blocked by a list that hasn't caught up yet.
-
-The stored value is just the text they typed. If you want new entries to become first-class options that everyone sees next time, back the field with a collection and have the resolver read from it — then a small `beforeChange` hook (or a dedicated "tags" collection the editor manages) can persist genuinely new values:
+Some lists grow over time: tags, sources, event types. Turn on `admin.allowNewOptions` and editors can add to the list from the field, without a code change:
 
 ```ts
-defineSelectField({
-  name: 'category',
-  label: 'Category',
-  options: async ({ db, req }) => {
-    const search = String(req.query.search ?? '')
-    const { docs } = await db.find({
-      collection: 'categories',
-      where: search ? { name: { contains: search } } : undefined,
-      limit: 20,
-    })
-    return docs.map((c) => ({ label: c.name, value: c.slug }))
-  },
+defineMultiSelectField({
+  name: 'tags',
+  options: ['news', 'guides'],
+  admin: { allowNewOptions: true },
 })
 ```
 
-With the list sourced from a `categories` collection, adding a category there makes it a permanent option everywhere the field appears. Until then, the **Use "…"** action lets an editor move forward with a one-off value.
+The field offers your declared `options` plus every value already saved in it. Type something new and choose **Add "…"** (`multiSelect`) or **Use "…"** (`select`). Once the document is saved, the next editor sees it in the list. AI tools connected over MCP can add values to these fields too.
+
+Two limits to know:
+
+- Saved values are offered for fields at the top level of a collection (a `row` counts as top level). A field inside an `object`, `array` or `blocks` field, or on a global, only offers the declared options. `dyrected doctor` warns about the nested case.
+- A value is only text. If a choice needs its own page, a description or renaming in one place, use a collection and a [relationship field](https://docs.dyrected.com/docs/model-content/fields/relationship).
+
+Without `allowNewOptions`, a `select` still lets an editor type a one-off value with **Use "…"**, but it is not offered again.
 
 ## Displaying the value
 
@@ -39866,6 +39882,12 @@ Exported type from @dyrected/core.
 
 ```ts
 export type SelectFieldAdmin = {
+  /**
+   * Let editors add choices of their own. The list then offers the declared `options` plus every value already
+   * saved in this field, so a new one is offered next time. Saved values are looked up for top-level
+   * collection fields only. Use a collection instead when a choice needs its own page or renaming.
+   */
+  allowNewOptions?: boolean;
   /** Select presentation style. */
   layout?: "radio" | "select";
   /** Radio orientation when `layout: 'radio'` is used. */

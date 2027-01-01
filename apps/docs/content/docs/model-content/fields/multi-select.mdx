@@ -76,6 +76,12 @@ Exported type from @dyrected/core.
 
 ```ts
 export type MultiSelectFieldAdmin = {
+  /**
+   * Let editors add choices of their own. The list then offers the declared `options` plus every value already
+   * saved in this field, so a new one is offered next time. Saved values are looked up for top-level
+   * collection fields only. Use a collection instead when a choice needs its own page or renaming.
+   */
+  allowNewOptions?: boolean;
   /** How each selected value is displayed in read-only Admin surfaces. Does not affect storage or editing. */
   format?: OptionFormat;
   hooks?: {
@@ -111,3 +117,7 @@ export type OptionFormat =
     };
 ```
 {/* GENERATED:REFERENCE-FIELD-MULTI-SELECT:END */}
+
+## Letting editors add new options
+
+Set `admin.allowNewOptions: true` and editors can add values that are offered again next time. See [how it works and its limits](/docs/model-content/fields/select#letting-editors-add-new-options).

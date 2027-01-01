@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useSchemasWithSavedOptions } from "../hooks/use-saved-options";
 import { createClient, DyrectedClient, DyrectedError } from "@dyrected/sdk";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { findUnusedComponentKeys } from "../lib/unused-components";
@@ -239,7 +240,7 @@ export function DyrectedProvider({
     null;
 
   const {
-    data: schemas = null,
+    data: fetchedSchemas = null,
     error: schemasError,
   } = useQuery({
     queryKey: ["schemas", baseUrl, apiKey ?? null, siteId ?? null, authUserId],
@@ -251,6 +252,8 @@ export function DyrectedProvider({
       return data && !data.collections?.length && !data.globals?.length ? "always" : false;
     },
   });
+
+  const schemas = useSchemasWithSavedOptions(fetchedSchemas, client);
 
   useEffect(() => {
     if (!isDevelopment() || !warnUnusedComponents) return;

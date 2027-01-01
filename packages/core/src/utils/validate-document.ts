@@ -82,11 +82,19 @@ function checkLeaf(field: Field, value: unknown, path: string, walk: Walk) {
   }
 
   const allowed = optionValues(field);
-  if (allowed && (type === "select" || type === "radio" || type === "multiSelect")) {
+  const open = Boolean((field.admin as { allowNewOptions?: boolean } | undefined)?.allowNewOptions);
+  if (allowed && !open && (type === "select" || type === "radio" || type === "multiSelect")) {
     const chosen = type === "multiSelect" || Array.isArray(value) ? (value as unknown[]) : [value];
     if (!Array.isArray(chosen) || chosen.some((entry) => !allowed.includes(entry))) {
       add("INVALID_OPTION", `${label} must be one of: ${allowed.join(", ")}`);
     }
+  }
+
+  // The list is open, but what goes in it is still text.
+  const isText = (entry: unknown) => typeof entry === "string" && entry !== "";
+  if (open && type === "select" && !isText(value)) add("INVALID", `${label} must be text`);
+  if (open && type === "multiSelect" && !(Array.isArray(value) && value.every(isText))) {
+    add("INVALID", `${label} must be a list of text values`);
   }
 
   const max = (field as { maxLength?: number }).maxLength ?? (field as { admin?: { maxLength?: number } }).admin?.maxLength;
