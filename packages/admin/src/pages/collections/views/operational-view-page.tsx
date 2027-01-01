@@ -191,7 +191,9 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
   const isViewFetching = useIsFetching({ queryKey: ["operational-view", slug] }) > 0
   const isMetricsFetching = useIsFetching({ queryKey: ["operational-view-metrics", slug] }) > 0
   const isGroupsFetching = useIsFetching({ queryKey: ["table-group", slug] }) > 0
-  const isFetchingData = isViewFetching || isMetricsFetching || isGroupsFetching || metrics.isFetching
+  const isMetricGroupsFetching = useIsFetching({ queryKey: ["metric-group-options", slug] }) > 0
+  const isFetchingData =
+    isViewFetching || isMetricsFetching || isGroupsFetching || isMetricGroupsFetching || metrics.isFetching
 
   const handleRefresh = useCallback(async () => {
     await Promise.all([
@@ -615,7 +617,12 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
                   role="alert"
                   className="dy-flex dy-flex-wrap dy-items-center dy-justify-between dy-gap-2 dy-rounded-md dy-border dy-border-destructive/30 dy-bg-destructive/5 dy-px-3 dy-py-2 dy-text-sm"
                 >
-                  <span className="dy-min-w-0 [overflow-wrap:anywhere]">Couldn't load these figures. {metricsError}</span>
+                  <span className="dy-min-w-0 dy-flex-1 [overflow-wrap:anywhere]">
+                    Couldn't load these figures: {metricsError}
+                    <span className="dy-block dy-text-muted-foreground">
+                      If this keeps happening, check <code>access.read</code> on this collection and any it groups by.
+                    </span>
+                  </span>
                   <Button variant="outline" size="sm" disabled={isFetchingData} onClick={() => void handleRefresh()}>
                     Try again
                   </Button>

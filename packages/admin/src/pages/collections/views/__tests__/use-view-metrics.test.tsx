@@ -1241,4 +1241,30 @@ describe("useViewMetrics descriptions", () => {
     expect(result.current.data).toHaveLength(1)
     expect(result.current.data![0].formatted).toBe("—")
   })
+
+  it("fails every card of a metric in place, and leaves a healthy one with the same label", async () => {
+    const find = vi.fn().mockRejectedValue(new Error("no access"))
+    aggregateMock.mockImplementation((input: Record<string, unknown>) =>
+      "distinctValues" in input ? Promise.reject(new Error("no access")) : Promise.resolve({ m1: 4 }),
+    )
+    useDyrectedMock.mockReturnValue({ client: { collection: () => ({ aggregate: aggregateMock, find }) } })
+
+    const { result } = renderHook(
+      () =>
+        useViewMetrics({
+          slug: "orders",
+          viewSlug: "pending",
+          metrics: [
+            { label: "{{group.label}} orders", groupBy: "region", aggregate: { count: "*" } },
+            { label: "region orders", aggregate: { count: "*" } },
+          ],
+        }),
+      { wrapper: createWrapper() },
+    )
+
+    await waitFor(() => expect(result.current.data?.[0]?.error).toBe("no access"))
+    await waitFor(() => expect(result.current.data?.[1]?.value).toBe(4))
+    expect(result.current.data!.map((card) => card.label)).toEqual(["region orders", "region orders"])
+    expect(result.current.data![1].error).toBeUndefined()
+  })
 })

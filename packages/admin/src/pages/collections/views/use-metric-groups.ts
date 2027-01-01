@@ -387,10 +387,11 @@ export function useMetricGroups({ slug, metrics, schema }: UseMetricGroupsOption
     return { groupsByField: map, allGroupsByField: allMap }
   }, [queries])
 
-  const errorsByField: Record<string, string> = {}
-  queries.forEach((q, index) => {
-    if (q.error) errorsByField[configs[index].field] = q.error.message
-  })
+  // A failed background refetch keeps the groups already loaded, so only a lookup with no data counts.
+  const errorsKey = JSON.stringify(
+    queries.flatMap((q, index) => (q.error && !q.data ? [[configs[index].field, q.error.message]] : [])),
+  )
+  const errorsByField = React.useMemo<Record<string, string>>(() => Object.fromEntries(JSON.parse(errorsKey)), [errorsKey])
 
   return { groupsByField, allGroupsByField, isLoading, errorsByField }
 }
