@@ -2,6 +2,7 @@ export type {
   AdminComponents,
   AdminFieldComponentContext,
   AdminFieldComponentProps,
+  FieldComponentProps,
   AdminFormComponentProps,
   AdminPageProps,
   AdminSchemas,
@@ -243,6 +244,13 @@ export { groupDocuments } from "../lib/group-documents";
 export type { DocumentGroup, GroupedDocuments } from "../lib/group-documents";
 export { defineCustomView } from "@dyrected/core";
 export type { CustomViewConfig, CustomViewDataConfig } from "@dyrected/core";
+
+// The current record, for custom fields, forms, action dialogs and detail views
+export { useDocument, buildDocumentResult } from "../hooks/use-document";
+export type { UseDocumentResult } from "../hooks/use-document";
+export { ActiveDocumentContext } from "../providers/active-document-context";
+export type { ActiveDocumentContextValue } from "../providers/active-document-context";
+export { defineFieldComponent } from "../lib/define-field-component";
 
 // Custom Document Forms (Spec 2)
 export { useDocumentForm, buildDocumentFormApi } from "../hooks/use-document-form";

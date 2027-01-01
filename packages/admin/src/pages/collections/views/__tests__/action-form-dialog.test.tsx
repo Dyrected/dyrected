@@ -2,6 +2,7 @@ import { cleanup, render, fireEvent, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ActionFormDialog } from "../action-form-dialog"
+import { useDocument } from "../../../../hooks/use-document"
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -211,5 +212,30 @@ describe("ActionFormDialog Reactivity and Dynamic Defaults", () => {
     await waitFor(() => {
       expect(document.querySelector('input[name="details"]')).not.toBeNull()
     })
+  })
+
+  it("gives a custom field no record in a bulk action, rather than the dialog's own inputs", () => {
+    const seen: { doc?: unknown; hook?: unknown } = {}
+    function Probe(props: { doc?: unknown }) {
+      seen.doc = props.doc
+      seen.hook = useDocument().doc
+      return null
+    }
+    useDyrectedMock.mockReturnValue({ user: { id: "user_123" }, components: { fields: { probe: Probe } } })
+
+    renderWithProviders(
+      <ActionFormDialog
+        open={true}
+        label="Mark selected"
+        fields={[{ name: "status", type: "text", defaultValue: "paid", admin: { component: "probe" } }]}
+        docs={[{ id: "a" }, { id: "b" }]}
+        isRunning={false}
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+
+    expect(seen.doc).toBeUndefined()
+    expect(seen.hook).toEqual({})
   })
 })

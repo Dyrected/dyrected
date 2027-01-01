@@ -119,3 +119,12 @@ The admin fills its parent, so wrap it in an element with a height (`100dvh` for
 ## Publishing from the admin
 
 Collections with `drafts: true` or a `workflow` need no extra setup to publish from the admin. The collection table shows a **Status** column, and editors can change status from the badge, the row's menu, the entry's View page or the editor. They only see transitions their role may run.
+
+## Custom field components
+
+Register with `components.fields` and point a field at it with `admin.component`. Props: `value`, `onChange`, `doc`, `field`, `path`, `disabled`, `collection`, `context`.
+
+- `doc` is the whole record, also for nested fields, with `id` once saved. Never read the ID from the URL.
+- `useDocument<T>()` returns `{ doc, id }`; `useField<T>()` returns `value` and `setValue`. Both are in `@dyrected/react` and `@dyrected/vue` (refs in Vue). `useDocument()` also works in custom forms, action dialogs and detail views.
+- `defineFieldComponent<TValue, TDoc>()` and `FieldComponentProps<TValue, TDoc>` add types.
+- `row`, `record` and `data` are deprecated aliases of `doc`. For neighbouring values in a nested field, use `context.siblingData`.

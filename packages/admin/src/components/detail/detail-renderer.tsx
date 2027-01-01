@@ -1,4 +1,5 @@
 import React from "react"
+import { ActiveDocumentContext } from "../../providers/active-document-context"
 import { useQueryClient } from "@tanstack/react-query"
 import { Loader2 } from "lucide-react"
 import { normalizeDetailItem, isDetailItemVisible } from "@dyrected/core"
@@ -357,7 +358,11 @@ export function DetailRenderer({
         schemas?.customComponents?.[item.name] ||
         collection?.admin?.components?.[item.name]
       if (CustomComp) {
-        return <CustomComp doc={currentDoc} user={user} {...(item.options?.props || {})} />
+        return (
+          <ActiveDocumentContext.Provider value={{ doc: currentDoc }}>
+            <CustomComp doc={currentDoc} user={user} {...(item.options?.props || {})} />
+          </ActiveDocumentContext.Provider>
+        )
       }
       return (
         <div className="dy-p-3 dy-rounded-lg dy-border dy-border-dashed dy-border-border dy-text-xs dy-text-muted-foreground">

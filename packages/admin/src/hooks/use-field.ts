@@ -13,7 +13,7 @@ import {
   useDyrectedFormControllerContext,
 } from "../providers/dyrected-form-context"
 
-export function useField(path?: string): DyrectedFieldHookResult {
+export function useField<TValue = unknown>(path?: string): DyrectedFieldHookResult<TValue> {
   const formController = useDyrectedFormControllerContext()
   const contextPath = useDyrectedFieldPathContext()
   const resolvedPath = path ?? contextPath
@@ -82,6 +82,7 @@ export function useField(path?: string): DyrectedFieldHookResult {
 
   return {
     ...state,
+    value: state.value as TValue,
     pathSegments,
     parentPath,
     getChildPath,

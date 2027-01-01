@@ -71,6 +71,7 @@ export type {
   AdminComponents,
   AdminFieldComponentContext,
   AdminFieldComponentProps,
+  FieldComponentProps,
   AdminSchemas,
   CollectionListSlotProps,
   DashboardSlotProps,
@@ -169,6 +170,9 @@ export type {
 export { useAdminTheme } from "./hooks/use-admin-theme";
 export { useDyrectedForm } from "./hooks/use-dyrected-form";
 export { useField } from "./hooks/use-field";
+export { useDocument } from "./hooks/use-document";
+export type { UseDocumentResult } from "./hooks/use-document";
+export { defineFieldComponent } from "./lib/define-field-component";
 export { useMediaLibrary } from "./hooks/use-media-library";
 export { useMediaUpload } from "./hooks/use-media-upload";
 export { useMediaURL } from "./hooks/use-media-url";

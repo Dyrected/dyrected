@@ -14966,19 +14966,97 @@ The key is yours to name — it's matched by the `admin.component` string, not b
 
 ### What your component receives
 
-Your field component is handed everything it needs to read and write the value, plus context about where it's rendering:
+Your field component gets everything it needs to read and write the value, plus the record it belongs to:
 
-| Prop         | What it is                                                                                                                 |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `value`      | The current field value                                                                                                    |
-| `onChange`   | Call it with the new value to update the form                                                                              |
-| `field`      | The field's schema definition from your config                                                                             |
-| `path`       | The field's name                                                                                                           |
-| `disabled`   | `true` when the field is read-only or the user lacks update access                                                         |
-| `collection` | The slug of the collection the field belongs to                                                                            |
-| `context`    | `{ user, schemas, siblingData }` — the current user, all loaded schemas, and the sibling field values in the same document |
+| Prop         | What it is                                                                                           |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `value`      | The current field value                                                                              |
+| `onChange`   | Call it with the new value to update the form                                                        |
+| `doc`        | The whole record, with unsaved changes. It has an `id` once the record is saved                      |
+| `field`      | The field's schema definition from your config                                                       |
+| `path`       | The field's full path in the form, such as `title` or `items.0.price`                                |
+| `disabled`   | `true` when the field is read-only or the user lacks update access                                   |
+| `collection` | The slug of the collection the field belongs to                                                      |
+| `context`    | The current `user`, the loaded `schemas`, and `siblingData` for the values around a nested field     |
 
-Read from `value`, call `onChange` to update, and use `context.siblingData` if your input depends on other fields. Because the admin resolves access before rendering, honoring `disabled` is usually all you need for permissions.
+Read `value`, call `onChange` to update it, and honor `disabled`. `doc` is the whole record even when your field sits inside an object, array or block.
+
+You may see `row`, `record` and `data` in older components. They still hold the same record as `doc`, but they're deprecated, so use `doc` in new code.
+
+### Read the record and value with hooks
+
+If you'd rather not pass props around, call `useDocument()` for the record and `useField()` for your field. Here's a field that builds a message for a guest:
+
+<Tabs items={["React", "Vue"]}>
+  <Tab value="React">
+
+```tsx
+"use client";
+
+
+
+type Rsvp = { id: string; leadName: string };
+
+export function InviteMessage() {
+  const { doc, id } = useDocument<Rsvp>();
+  const { value = "", setValue } = useField<string>();
+
+  return (
+    <div>
+      <textarea value={value} onChange={(event) => setValue(event.target.value)} />
+      <button type="button" disabled={!id} onClick={() => setValue(`Hi ${doc.leadName}!`)}>
+        Use a greeting
+      </button>
+    </div>
+  );
+}
+```
+
+  </Tab>
+  <Tab value="Vue">
+
+```vue
+<script setup lang="ts">
+
+
+type Rsvp = { id: string; leadName: string };
+
+const { doc, id } = useDocument<Rsvp>();
+const { value, setValue } = useField<string>();
+</script>
+
+<template>
+  <div>
+    <textarea :value="value ?? ''" @input="setValue(($event.target as HTMLTextAreaElement).value)" />
+    <button type="button" :disabled="!id" @click="setValue(`Hi ${doc.leadName}!`)">Use a greeting</button>
+  </div>
+</template>
+```
+
+  </Tab>
+</Tabs>
+
+`id` is `undefined` until the record has been saved, which is why the button waits for it.
+
+`useDocument()` also works in [custom forms](https://docs.dyrected.com/docs/editor-experience/custom-components/custom-document-forms), action dialogs, and custom components in the detail view. A bulk action has no single record, so there `doc` is empty.
+
+### Add types to your props
+
+Use `defineFieldComponent` when you want TypeScript to check `value` and `doc`. The first type is the field's value and the second is the record:
+
+```tsx
+
+
+type Rsvp = { id: string; leadPhone: string };
+
+export const PhonePreview = defineFieldComponent<string, Rsvp>(({ value, doc }) => (
+  <p>
+    {value} will be sent to {doc?.leadPhone}
+  </p>
+));
+```
+
+In Vue, `defineFieldComponent` from `@dyrected/vue` takes a `setup` function that returns a render function. With `<script setup>`, use the two hooks above instead. If you only need the prop type, import `FieldComponentProps<TValue, TDoc>`.
 
 ## Component slots
 
@@ -45212,6 +45290,40 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.46.2
+
+- The AI tools page uses two columns on wide screens: connected tools and tokens on the left, connection details on the right. The token table shows a token's mode and creator under its name, and when it expires under when it was last used. With nothing connected yet, the page is a single column that walks you through connecting your first tool. Instructions are larger and more spaced out.
+  - @dyrected/core@2.46.2
+  - @dyrected/sdk@2.46.2 (`@dyrected/admin`)
+
+- @dyrected/core@2.46.2
+
+- @dyrected/sdk@2.46.2 (`dyrected`, `@dyrected/next`)
+
+- @dyrected/react@2.46.2 (`@dyrected/next`)
+
+---
+
+## v2.46.1
+
+- `admin.previewUrl` can now read `_workflow` on collections with `drafts` or a `workflow`, so published documents can open at their own address while drafts open in a preview route.
+
+  - Internal links never resolve to the preview route. A link to an unpublished document gets the address it will have once published, and a link to a published document with a pending slug change keeps the published address.
+  - Documents created before drafts were turned on now count as published (`_workflow.publishedRevision` is `1`).
+  - An AI proposal for a never-published document no longer shows a live side. (`@dyrected/admin`, `@dyrected/core`)
+
+---
+
+## v2.46.0
+
+- Collection tables show the Status column again, and you can move an entry through its workflow from the row menu and from its View page. (`@dyrected/admin`)
+
+- AI tools now apply privacy settings at every depth, inside `object`, `array` and `blocks` fields, and can no longer filter, sort or group by a value they aren't shown. `dyrected doctor` lists collections whose personal data a tool can read in full.
+
+  Two changes in behaviour: `ai: { redact: true }` now also hides numbers and other non-text values, and a field only named like an email or phone field (such as `emailSubject`) is masked when its value looks like one. (`dyrected`, `@dyrected/core`)
+
+---
+
 ## v2.45.2
 
 - @dyrected/core@2.45.2
@@ -45644,28 +45756,6 @@ Release notes and version history across all Dyrected packages.
 ## v2.34.0
 
 - Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults. (`@dyrected/core`)
-
----
-
-## v2.33.1
-
-- Support plugin `overrides` on `admin.navigation` pages (for repositioning, relabeling, renaming, or gating plugin nav items), forward `options.access` to the `form-builder-center` admin page, widen custom admin pages to reduce unused horizontal margins (with `layout: "full"` padding support when chrome is visible), fix JEXL `&&`/`||` precedence in `form-builder_submissions` read access so signed-in staff can list submissions, and polish the Form Builder admin UI with field-type icons, quiet icon action buttons, WYSIWYG-lite field previews, a single-row studio toolbar with `Cmd/Ctrl+S` and toast notifications, a right-panel `Field | Form` tab switch, Google Forms-style inline dropdown choice editing with drag reorder and optional custom stored values, inline question editing on the selected card, and undo on field delete. (`@dyrected/admin`, `@dyrected/core`)
-
-- Export pure plugin authoring helpers (`defineEndpoint`, `hmacSignature`, `stripeSignature`, `sharedSecret`, `customVerifier`, `secretRef`, `isSecretRef`, `definePage`, `defineWorkspace`, `defineView`/`defineAction`, and `display*`) from `@dyrected/core/plugins` so plugins using endpoints and secrets can bundle and run in Dyrected Cloud's Node-free isolate, and update `@dyrected/plugin-form-builder`'s `requires.core` to `^2.33.0`. (`@dyrected/core`)
-
----
-
-## v2.33.0
-
-- Add Server API parity with the REST API (`upload`, `replaceFile`, `folders`, `deleteMany`, `aggregate`, `trash`, `transition`, `workflowHistory`, `audit`, and `bindServerClient`), add the optional `client/` folder to `checkPluginLayout` / `testPluginLayout` so plugins can ship website-side React and Vue code alongside `shared/`, `server/`, and `admin/`, and add `ctx.addBlock(block, { attachTo })` so plugins can automatically attach blocks to page builders (`"*"`, named collections/globals, or `{ collection, field }` / `{ global, field }`). (`@dyrected/core`)
-
----
-
-## v2.32.0
-
-- `<DyrectedAdmin>` takes a new `componentSources` prop: a list of `{ url, integrity }` components bundles to load at run time, for hosts that serve several bundles, such as one per installed plugin. Each bundle is checked against its own integrity hash. They merge in order (a later source wins for any key two define), then `componentsUrl`, then `components`, so a project's own bundle overrides a plugin's. A bundle that fails to download or fails its check is skipped and logged, and the others still load. `componentsUrl` works as before. (`@dyrected/admin`)
-
-- `@dyrected/core/plugins` also exports the error classes plugin handlers throw (`ValidationError`, `ForbiddenError` and the rest), so a plugin that imports them can be built for a sandbox. (`@dyrected/core`)
 
 ---
 

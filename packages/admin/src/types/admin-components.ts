@@ -121,28 +121,58 @@ export interface AdminFieldComponentContext {
   siblingData: Record<string, unknown>;
   doc?: Record<string, unknown>;
   docs?: Record<string, unknown>[];
+  /** @deprecated Use `doc`. */
   data?: Record<string, unknown>;
+  /** @deprecated Use `doc`. */
   record?: Record<string, unknown>;
+  /** @deprecated Use `doc`. */
   row?: Record<string, unknown>;
+  /** @deprecated Use `doc`. */
   document?: Record<string, unknown>;
+  /** @deprecated Use `docs`. */
   documents?: Record<string, unknown>[];
+  /** @deprecated Use `siblingData`. */
   formData?: Record<string, unknown>;
 }
 
-export interface AdminFieldComponentProps {
-  value: unknown;
+/**
+ * Props every custom field component receives.
+ *
+ * @typeParam TValue - The type of this field's value.
+ * @typeParam TDoc - The type of the record the field belongs to.
+ */
+export interface AdminFieldComponentProps<TValue = unknown, TDoc = Record<string, unknown>> {
+  /** The field's current value. */
+  value: TValue;
+  /** Sets the field's value. Accepts a value or a DOM change event. */
   onChange: (...event: any[]) => void;
+  /** The field's schema config. */
   field: FieldSchema;
+  /** Full form path, such as `items.0.price`. Pass it to `useField()` to reach neighbours. */
   path: string;
+  /** `true` when the field is read-only or the user may not change it. */
   disabled?: boolean;
+  /** Collection or global slug. */
   collection: string;
+  /** Extra render context, such as the signed-in user and neighbouring values. */
   context?: AdminFieldComponentContext;
-  doc?: Record<string, unknown>;
-  docs?: Record<string, unknown>[];
-  data?: Record<string, unknown>;
-  record?: Record<string, unknown>;
-  row?: Record<string, unknown>;
+  /**
+   * The whole record, also for fields nested in objects, arrays and blocks. In a form
+   * it carries the unsaved values, and `id` once the record has been saved.
+   */
+  doc?: TDoc;
+  /** The selected records, in a bulk action dialog. */
+  docs?: TDoc[];
+  /** @deprecated Use `doc`. */
+  data?: TDoc;
+  /** @deprecated Use `doc`. */
+  record?: TDoc;
+  /** @deprecated Use `doc`. */
+  row?: TDoc;
 }
+
+/** Short name for {@link AdminFieldComponentProps}. */
+export type FieldComponentProps<TValue = unknown, TDoc = Record<string, unknown>> = AdminFieldComponentProps<TValue, TDoc>;
 
 /**
  * Props passed into custom create and edit form components. Identity only: read
@@ -199,7 +229,7 @@ export interface AdminComponents {
    * registered under that key replaces the built-in input for that field.
    * Keys are arbitrary — this is a per-field override, not a per-type one.
    */
-  fields?: Record<string, ComponentType<AdminFieldComponentProps>>;
+  fields?: Record<string, ComponentType<AdminFieldComponentProps<any, any>>>;
   /**
    * Dashboard slot components keyed by the slot-key names declared in the
    * top-level `admin.components` (`beforeDashboard` / `afterDashboard`).
@@ -245,7 +275,7 @@ export interface AdminComponents {
  * Type-safe component map structure mapped against registered component keys.
  */
 export type TypedAdminComponents<K extends Record<string, any> = RegisteredComponentKeys> = {
-  fields?: Record<K["fields"] extends string ? K["fields"] : string, ComponentType<AdminFieldComponentProps>>;
+  fields?: Record<K["fields"] extends string ? K["fields"] : string, ComponentType<AdminFieldComponentProps<any, any>>>;
   dashboard?: Record<K["dashboard"] extends string ? K["dashboard"] : string, ComponentType<DashboardSlotProps>>;
   collectionList?: Record<K["collectionList"] extends string ? K["collectionList"] : string, ComponentType<CollectionListSlotProps>>;
   collectionView?: Record<K["collectionView"] extends string ? K["collectionView"] : string, ComponentType<CollectionViewSlotProps>>;

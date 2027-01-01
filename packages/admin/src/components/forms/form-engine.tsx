@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo, useCallback } from "react"
+import { ActiveDocumentContext } from "../../providers/active-document-context"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
@@ -283,6 +284,14 @@ function FormEngineInner({
   }, [autosaveEnabled, emitAutosaveState, isDirty])
 
   const watchedValues = useWatch({ control: form.control })
+  // The whole record as custom components see it: saved fields, then unsaved values, then the ID.
+  // Only `documentId` names the record: on create, `defaultValues` holds the URL's query parameters.
+  const activeDocument = useMemo(() => {
+    const saved = { ...defaultValues }
+    delete saved.id
+    return { doc: { ...saved, ...watchedValues, ...(documentId ? { id: documentId } : {}) } }
+  }, [defaultValues, watchedValues, documentId])
+
   const errorMap = useMemo(
     () =>
       Object.fromEntries(
@@ -1073,6 +1082,7 @@ function FormEngineInner({
 
   return (
     <>
+      <ActiveDocumentContext.Provider value={activeDocument}>
       <DyrectedFormProvider controller={formController}>
        <FormEngineBodyProvider value={bodyApi}>
         <Form {...form}>
@@ -1164,6 +1174,7 @@ function FormEngineInner({
         </Form>
        </FormEngineBodyProvider>
       </DyrectedFormProvider>
+      </ActiveDocumentContext.Provider>
     </>
   )
 }
