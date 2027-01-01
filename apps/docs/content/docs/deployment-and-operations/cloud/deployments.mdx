@@ -13,7 +13,11 @@ From your project root:
 npx dyrected deploy
 ```
 
-The CLI reads `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` (a [secret key](/docs/deployment-and-operations/cloud/api-keys)) from `.env` and `.env.local`, builds your config into `.dyrected/bundles/`, checks it, uploads it and makes it live. A successful run prints a line like this:
+The CLI reads `DYRECTED_URL`, `DYRECTED_PROJECT_ID` and `DYRECTED_SECRET_KEY` (a [secret key](/docs/deployment-and-operations/cloud/api-keys)) from `.env` and `.env.local`, builds your config into `.dyrected/bundles/`, checks it, uploads it and makes it live.
+
+Keep `DYRECTED_URL` as the dashboard gave it to you. When it is your project's `dyrected.app` address, which your website reads content from, the CLI sends the deploy to the Cloud API for you.
+
+A successful run prints a line like this:
 
 ```text
 ✔  Deployed <version> (<n> functions) to project <project-id>

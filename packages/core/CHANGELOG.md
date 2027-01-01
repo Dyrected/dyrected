@@ -1,5 +1,7 @@
 # @dyrected/core
 
+## 2.45.2
+
 ## 2.45.1
 
 ### Patch Changes

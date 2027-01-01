@@ -96,6 +96,33 @@ describe("cloudRequest", () => {
   });
 });
 
+describe("an address without https://", () => {
+  it("says which setting to fix", async () => {
+    const resolved = resolveCloudTarget({ apiKey: "sk", projectId: "p", url: "acme.dyrected.app" }, "/nonexistent");
+    await expect(resolved).rejects.toThrow(/DYRECTED_URL or pass --url/);
+  });
+});
+
+describe("a project address from the dashboard's setup guide", () => {
+  const resolve = (url: string) => resolveCloudTarget({ apiKey: "sk", projectId: "p", url }, "/nonexistent");
+
+  it("is swapped for the Cloud API", async () => {
+    await expect(resolve("https://acme.dyrected.app/")).resolves.toMatchObject({ apiUrl: "https://cloud.dyrected.com" });
+  });
+
+  it("leaves every other address alone", async () => {
+    for (const url of [
+      "https://cms.example.com",
+      "https://dyrected.app.example.com",
+      "https://acme--staging.dyrected.app",
+      "https://acme.stg.dyrected.app",
+      "http://acme.localhost:3999",
+    ]) {
+      await expect(resolve(url)).resolves.toMatchObject({ apiUrl: url });
+    }
+  });
+});
+
 describe("cloudRequest pointed at a project address", () => {
   // What a project host answers for any path outside its own surface (`/cloud/*` and `/sites/*` included).
   const projectHostNotFound = () => new Response(JSON.stringify({ error: true, code: "NOT_FOUND", message: "Not found." }), { status: 404 });
