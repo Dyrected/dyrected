@@ -215,6 +215,8 @@ export interface UseMetricGroupsResult {
   groupsByField: Record<string, MetricGroupOption[]>
   allGroupsByField: Record<string, MetricGroupOption[]>
   isLoading: boolean
+  /** Why a field's groups could not be loaded, keyed by field. */
+  errorsByField: Record<string, string>
 }
 
 /**
@@ -268,44 +270,40 @@ export function useMetricGroups({ slug, metrics, schema }: UseMetricGroupsOption
 
           // 1. Relationship field: fetch related records to populate group options
           if (fieldDef?.type === "relationship" && relationTo) {
+            let queryWhere = cfg.where
             try {
-              let queryWhere = cfg.where
-              try {
-                // First discover which relation IDs actually exist in this collection
-                const aggRes = await (client as any).collection(slug).aggregate({
-                  distinctValues: { distinct: cfg.field, where: cfg.where },
-                })
-                if (aggRes && Array.isArray(aggRes.distinctValues)) {
-                  const distinctIds = aggRes.distinctValues.filter((v: any) => v !== undefined && v !== null && v !== "")
-                  if (distinctIds.length > 0) {
-                    queryWhere = cfg.where ? { ...cfg.where, id: { in: distinctIds } } : { id: { in: distinctIds } }
-                  }
+              // First discover which relation IDs actually exist in this collection
+              const aggRes = await (client as any).collection(slug).aggregate({
+                distinctValues: { distinct: cfg.field, where: cfg.where },
+              })
+              if (aggRes && Array.isArray(aggRes.distinctValues)) {
+                const distinctIds = aggRes.distinctValues.filter((v: any) => v !== undefined && v !== null && v !== "")
+                if (distinctIds.length > 0) {
+                  queryWhere = cfg.where ? { ...cfg.where, id: { in: distinctIds } } : { id: { in: distinctIds } }
                 }
-              } catch {
-                // Fallback to querying relationTo directly
               }
-
-              const queryLimit = cfg.isSubMetric ? Math.max(cfg.limit * 5, 100) : cfg.limit
-              const res = await (client as any).collection(relationTo).find({
-                limit: queryLimit,
-                where: queryWhere,
-              })
-              const docs = (res?.docs ?? []) as Record<string, any>[]
-              const relatedCol = (schemas as any)?.collections?.find((c: any) => c.slug === relationTo)
-              const titleField = relatedCol?.admin?.useAsTitle || resolveCollectionTitleFieldName(relatedCol)
-              const options = docs.map((doc) => {
-                const titleVal = titleField ? doc[titleField] : undefined
-                const label = titleVal ?? (doc.title || doc.name || doc.label || doc.slug || doc.id)
-                return {
-                  value: doc.id,
-                  label: String(label),
-                }
-              })
-              const finalized = finalizeOptions(options, cfg)
-              return { field: cfg.field, options: finalized.options, allOptions: finalized.allOptions }
             } catch {
-              return { field: cfg.field, options: [], allOptions: [] }
+              // Fallback to querying relationTo directly
             }
+
+            const queryLimit = cfg.isSubMetric ? Math.max(cfg.limit * 5, 100) : cfg.limit
+            const res = await (client as any).collection(relationTo).find({
+              limit: queryLimit,
+              where: queryWhere,
+            })
+            const docs = (res?.docs ?? []) as Record<string, any>[]
+            const relatedCol = (schemas as any)?.collections?.find((c: any) => c.slug === relationTo)
+            const titleField = relatedCol?.admin?.useAsTitle || resolveCollectionTitleFieldName(relatedCol)
+            const options = docs.map((doc) => {
+              const titleVal = titleField ? doc[titleField] : undefined
+              const label = titleVal ?? (doc.title || doc.name || doc.label || doc.slug || doc.id)
+              return {
+                value: doc.id,
+                label: String(label),
+              }
+            })
+            const finalized = finalizeOptions(options, cfg)
+            return { field: cfg.field, options: finalized.options, allOptions: finalized.allOptions }
           }
 
           // 2. Boolean field: Yes / No
@@ -349,30 +347,26 @@ export function useMetricGroups({ slug, metrics, schema }: UseMetricGroupsOption
             // Fallback: fetch distinct values via find
           }
 
-          try {
-            const res = await (client as any).collection(slug).find({
-              limit: Math.max(cfg.limit * 5, 100),
-              where: cfg.where,
-            })
-            const rawDocs = (res?.docs ?? []) as Record<string, any>[]
-            const seen = new Set<any>()
-            const options: MetricGroupOption[] = []
+          const res = await (client as any).collection(slug).find({
+            limit: Math.max(cfg.limit * 5, 100),
+            where: cfg.where,
+          })
+          const rawDocs = (res?.docs ?? []) as Record<string, any>[]
+          const seen = new Set<any>()
+          const options: MetricGroupOption[] = []
 
-            for (const d of rawDocs) {
-              const val = d[cfg.field]
-              if (val !== undefined && val !== null && val !== "" && !seen.has(val)) {
-                seen.add(val)
-                options.push({
-                  value: val,
-                  label: fieldDef?.type === "number" && fieldDef?.label ? `${fieldDef.label}: ${val}` : String(val),
-                })
-              }
+          for (const d of rawDocs) {
+            const val = d[cfg.field]
+            if (val !== undefined && val !== null && val !== "" && !seen.has(val)) {
+              seen.add(val)
+              options.push({
+                value: val,
+                label: fieldDef?.type === "number" && fieldDef?.label ? `${fieldDef.label}: ${val}` : String(val),
+              })
             }
-            const finalized = finalizeOptions(options, cfg)
-            return { field: cfg.field, options: finalized.options, allOptions: finalized.allOptions }
-          } catch {
-            return { field: cfg.field, options: [], allOptions: [] }
           }
+          const finalized = finalizeOptions(options, cfg)
+          return { field: cfg.field, options: finalized.options, allOptions: finalized.allOptions }
         },
         enabled: Boolean(client && cfg.field),
         staleTime: 60_000,
@@ -393,5 +387,10 @@ export function useMetricGroups({ slug, metrics, schema }: UseMetricGroupsOption
     return { groupsByField: map, allGroupsByField: allMap }
   }, [queries])
 
-  return { groupsByField, allGroupsByField, isLoading }
+  const errorsByField: Record<string, string> = {}
+  queries.forEach((q, index) => {
+    if (q.error) errorsByField[configs[index].field] = q.error.message
+  })
+
+  return { groupsByField, allGroupsByField, isLoading, errorsByField }
 }

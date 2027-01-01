@@ -54,6 +54,8 @@ export interface ResolvedMetric {
   subMetrics?: ResolvedSubMetric[]
   filterTarget?: MetricFilterTarget
   trend?: ResolvedMetricTrend
+  /** Why the figures could not be fetched. The card keeps its label and shows a dash. */
+  error?: string
 }
 
 export interface UseViewMetricsOptions {
@@ -459,7 +461,12 @@ export function useViewMetrics({
   const resolvedViewFilter = resolveViewFilter(viewFilter)
   const resolvedFilteredWhere = filteredWhere ? resolveViewFilter(filteredWhere) : undefined
 
-  const { groupsByField, allGroupsByField, isLoading: isGroupsLoading } = useMetricGroups({ slug, metrics, schema })
+  const {
+    groupsByField,
+    allGroupsByField,
+    isLoading: isGroupsLoading,
+    errorsByField,
+  } = useMetricGroups({ slug, metrics, schema })
 
   const hasAnyGroupBy = React.useMemo(() => {
     return (
@@ -499,7 +506,20 @@ export function useViewMetrics({
     }
   }
 
+  /** A card whose groups never loaded would otherwise show the overall figure under a grouped label. */
+  const blankFailedGroups = (cards: ResolvedMetric[]): ResolvedMetric[] => {
+    const failed = (metrics ?? []).flatMap((metric) => {
+      const fields = [metric.groupBy, ...(metric.subMetrics ?? []).map((sub) => sub.groupBy)]
+      const field = fields.map((config) => normalizeGroupBy(config)?.field).find((name) => name && errorsByField[name])
+      return field ? [{ ...emptyMetric(metric, metricsScope), error: errorsByField[field] }] : []
+    })
+    if (!failed.length) return cards
+    const labels = new Set(failed.map((card) => card.label))
+    return [...cards.filter((card) => !labels.has(card.label)), ...failed]
+  }
+
   return useQuery({
+    select: blankFailedGroups,
     queryKey: [
       "operational-view-metrics",
       slug,
@@ -591,8 +611,9 @@ export function useViewMetrics({
       let raw: Record<string, number | string | null>
       try {
         raw = await (client as any).collection(slug).aggregate(input)
-      } catch {
-        return expandedMetrics.map((m) => emptyMetric(m, metricsScope))
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "The server didn't answer."
+        return expandedMetrics.map((m) => ({ ...emptyMetric(m, metricsScope), error: message }))
       }
 
       const resolved = plan.map(({ metric, single, named, subPlans }) => {

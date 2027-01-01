@@ -607,14 +607,28 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
 
         {(() => {
           const metricsList = metrics.data ?? []
+          const metricsError = metricsList.find((metric) => metric.error)?.error
           return (
-            <MetricCards
-              metrics={metricsList}
-              isLoading={metrics.isLoading && metricsList.length === 0}
-              isRefetching={isFetchingData && metricsList.length > 0}
-              activeFilters={activeFilters}
-              onToggleFilter={handleToggleMetricFilter}
-            />
+            <>
+              {metricsError && (
+                <div
+                  role="alert"
+                  className="dy-flex dy-flex-wrap dy-items-center dy-justify-between dy-gap-2 dy-rounded-md dy-border dy-border-destructive/30 dy-bg-destructive/5 dy-px-3 dy-py-2 dy-text-sm"
+                >
+                  <span className="dy-min-w-0 [overflow-wrap:anywhere]">Couldn't load these figures. {metricsError}</span>
+                  <Button variant="outline" size="sm" disabled={isFetchingData} onClick={() => void handleRefresh()}>
+                    Try again
+                  </Button>
+                </div>
+              )}
+              <MetricCards
+                metrics={metricsList}
+                isLoading={metrics.isLoading && metricsList.length === 0}
+                isRefetching={isFetchingData && metricsList.length > 0}
+                activeFilters={activeFilters}
+                onToggleFilter={handleToggleMetricFilter}
+              />
+            </>
           )
         })()}
 

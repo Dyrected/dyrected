@@ -1217,6 +1217,28 @@ describe("useViewMetrics descriptions", () => {
 
     await waitFor(() => expect(result.current.data?.[0]?.formatted).toBe("—"))
     expect(result.current.data![0].description).toBe("All open orders.")
+    expect(result.current.data![0].error).toBe("boom")
+  })
+
+  it("shows a grouped card as failed when its groups cannot be loaded", async () => {
+    const find = vi.fn().mockRejectedValue(new Error("no access"))
+    aggregateMock.mockImplementation((input: Record<string, unknown>) =>
+      "distinctValues" in input ? Promise.reject(new Error("no access")) : Promise.resolve({ m0: 12 }),
+    )
+    useDyrectedMock.mockReturnValue({ client: { collection: () => ({ aggregate: aggregateMock, find }) } })
+
+    const { result } = renderHook(
+      () =>
+        useViewMetrics({
+          slug: "orders",
+          viewSlug: "pending",
+          metrics: [{ label: "By region", groupBy: "region", aggregate: { count: "*" } }],
+        }),
+      { wrapper: createWrapper() },
+    )
+
+    await waitFor(() => expect(result.current.data?.[0]?.error).toBe("no access"))
+    expect(result.current.data).toHaveLength(1)
+    expect(result.current.data![0].formatted).toBe("—")
   })
 })
-

@@ -2167,6 +2167,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
           if (method === "DELETE" && id === "delete-many") return controller.deleteMany(c);
           if (method === "DELETE") return controller.delete(c);
           if (method === "POST" && id === "media") return controller.create(c);
+          if (method === "POST" && id === "aggregate") return controller.aggregate(c);
           if (method === "POST" && id === "seed") return controller.seed(c);
         } else {
           if (method === "GET") return controller.find(c);
