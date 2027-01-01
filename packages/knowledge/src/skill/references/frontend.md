@@ -42,6 +42,14 @@ admin: {
 }
 ```
 
+If the live route only shows published documents, send drafts to a preview route. On a collection with `drafts` or a `workflow`, `_workflow.publishedRevision` has a value only while something is published:
+
+```ts
+previewUrl: "_workflow.publishedRevision ? '/' + slug : '/preview'",
+```
+
+The preview route renders whatever `useLivePreview` receives. Using `_workflow` on a collection without `drafts` or a `workflow` is a config error.
+
 Skip `previewUrl` on collections without their own route: uploads (`media`), sidebar-only items (`promotions`), and non-visual globals (feature flags, redirect tables, SEO defaults).
 
 For **visual globals** (header, footer, site navigation, announcement banners, branding), set `admin.previewUrl` to a relative path such as `"/"` (`previewMode` defaults to `"postMessage"`, the only mode supported for globals). Scope both hooks to the global's slug so edits and clicks never collide with the page rendered underneath:

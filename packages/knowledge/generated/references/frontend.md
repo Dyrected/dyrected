@@ -42,6 +42,14 @@ admin: {
 }
 ```
 
+If the live route only shows published documents, send drafts to a preview route. On a collection with `drafts` or a `workflow`, `_workflow.publishedRevision` has a value only while something is published:
+
+```ts
+previewUrl: "_workflow.publishedRevision ? '/' + slug : '/preview'",
+```
+
+The preview route renders whatever `useLivePreview` receives. Using `_workflow` on a collection without `drafts` or a `workflow` is a config error.
+
 Skip `previewUrl` on collections without their own route: uploads (`media`), sidebar-only items (`promotions`), and non-visual globals (feature flags, redirect tables, SEO defaults).
 
 For **visual globals** (header, footer, site navigation, announcement banners, branding), set `admin.previewUrl` to a relative path such as `"/"` (`previewMode` defaults to `"postMessage"`, the only mode supported for globals). Scope both hooks to the global's slug so edits and clicks never collide with the page rendered underneath:
@@ -107,3 +115,7 @@ Check with `npx dyrected doctor`.
 ## Embedding and demos
 
 The admin fills its parent, so wrap it in an element with a height (`100dvh` for a full page). For a public demo, never expose the real admin or content: make a second config with `sqliteAdapter({ filename: ":memory:" })`, no auth collection, `exposeSchemaPublicly: true`, open `access` on made-up content and no uploads or email, mount it under its own `basePath`, and pass that as the demo admin's `baseUrl`.
+
+## Publishing from the admin
+
+Collections with `drafts: true` or a `workflow` need no extra setup to publish from the admin. The collection table shows a **Status** column, and editors can change status from the badge, the row's menu, the entry's View page or the editor. They only see transitions their role may run.

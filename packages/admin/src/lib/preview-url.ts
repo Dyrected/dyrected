@@ -37,3 +37,13 @@ export function resolvePreviewUrl(
 
   return typeof previewUrl === 'string' ? previewUrl : null
 }
+
+/**
+ * A document as it will be once published. A link to it is stored, so its address has to be the
+ * page's own, not the preview route a `previewUrl` may give unpublished documents.
+ */
+export function asPublished<T extends Record<string, any>>(doc: T): T {
+  const meta = doc._workflow
+  if (!meta || meta.publishedRevision !== undefined) return doc
+  return { ...doc, _workflow: { ...meta, publishedRevision: meta.revision ?? 1 } }
+}

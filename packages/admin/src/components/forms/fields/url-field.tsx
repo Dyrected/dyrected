@@ -20,6 +20,7 @@ import { getLinkSpec } from "../../../lib/format"
 import { cn, getSiteUrl } from "../../../lib/utils"
 import type { Field as FieldSchema, UrlField as UrlFieldSchema } from "@dyrected/sdk"
 import { interpolateUrlPattern } from "../../../lib/url-pattern"
+import { asPublished } from "../../../lib/preview-url"
 import jexl from "jexl"
 
 interface UrlFieldProps {
@@ -185,25 +186,26 @@ export function UrlField({ schema, field, disabled }: UrlFieldProps) {
     setDocValue(doc.id)
     setCollectionValue(doc.__collectionSlug)
     setOpenPopover(false)
+    const target = asPublished(doc)
     const urlPattern = doc.__previewUrl
     let resolvedUrl: string | undefined = undefined
 
     if (urlPattern) {
       if (typeof urlPattern === "function") {
-        resolvedUrl = urlPattern(doc, { locale: "en" })
+        resolvedUrl = urlPattern(target, { locale: "en" })
       } else if (typeof urlPattern === "string") {
         if (urlPattern.includes("{")) {
-          resolvedUrl = interpolateUrlPattern(urlPattern, doc)
+          resolvedUrl = interpolateUrlPattern(urlPattern, target)
         } else {
           try {
-            const context = { ...doc, siteUrl }
+            const context = { ...target, siteUrl }
             if (urlPattern.includes("+") || urlPattern.includes("?") || urlPattern.includes("==") || urlPattern.includes("siteUrl")) {
               resolvedUrl = jexl.evalSync(urlPattern, context)
             } else {
-              resolvedUrl = interpolateUrlPattern(urlPattern, doc)
+              resolvedUrl = interpolateUrlPattern(urlPattern, target)
             }
           } catch {
-            resolvedUrl = interpolateUrlPattern(urlPattern, doc)
+            resolvedUrl = interpolateUrlPattern(urlPattern, target)
           }
         }
       }

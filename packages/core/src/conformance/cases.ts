@@ -288,4 +288,48 @@ export const queryCases: ConformanceCase[] = [
   },
 ];
 
-export const conformanceCases: ConformanceCase[] = [...hookCases, ...accessCases, ...queryCases];
+/** Link addresses, which the server fills in from the target collection's `admin.previewUrl`. */
+export const linkCases: ConformanceCase[] = [
+  {
+    id: "links.previewUrl.publish-state",
+    title: "an internal link reads the publish state and keeps the published address during a draft",
+    contract:
+      "`previewUrl` may read `_workflow` on a drafts collection. A link resolves to where its target is served, not to a pending draft's slug.",
+    async run(harness, assert) {
+      const app = await harness.start({
+        collections: [
+          {
+            slug: "pages",
+            drafts: true,
+            fields: [{ name: "slug", type: "text" }],
+            admin: { previewUrl: '(_workflow.publishedRevision ? "/" + slug : "/preview")' },
+            // A config function, so the write runs wherever the runtime puts functions.
+            hooks: { beforeChange: [({ data }: any) => data] },
+          },
+          { slug: "menus", fields: [{ name: "link", type: "url" }] },
+        ],
+        globals: [],
+      });
+
+      await app.db.create({
+        collection: "pages",
+        data: {
+          id: "page-privacy",
+          slug: "privacy-policy",
+          __published: { slug: "privacy" },
+          __workflow: { state: "draft", revision: 3, publishedRevision: 2 },
+        },
+      });
+      const menu = await send(app, "/api/collections/menus", {
+        link: { type: "internal", relationTo: "pages", value: "page-privacy" },
+      });
+      assert.equal(menu.status, 201, "status");
+
+      const res = await app.request(`/api/collections/menus/${menu.body.id}?depth=1`);
+      const body = (await res.json()) as any;
+      assert.equal(body.link.url, "/privacy", "published address");
+    },
+  },
+];
+
+export const conformanceCases: ConformanceCase[] = [...hookCases, ...accessCases, ...queryCases, ...linkCases];
