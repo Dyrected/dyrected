@@ -7,6 +7,9 @@
       ],
       "env": [
         "ENABLE_EXPERIMENTAL_COREPACK",
+        "VERCEL",
+        "NITRO_PRESET",
+        "DATABASE_URL",
         "DYRECTED_URL",
         "DYRECTED_API_KEY",
         "DYRECTED_SITE_ID",
@@ -23,6 +26,7 @@
       "outputs": [
         "dist/**",
         ".next/**",
+        "!.next/cache/**",
         ".output/**",
         ".vercel/output/**"
       ]
