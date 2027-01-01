@@ -206,13 +206,13 @@ export interface DyrectedFormHookResult {
   controller: DyrectedFormController
 }
 
-export interface DyrectedFieldHookResult {
+export interface DyrectedFieldHookResult<TValue = unknown> {
   /** Full resolved field path. */
   path: string
   /** Field schema for this path. */
   schema: DyrectedFieldState["schema"]
   /** Current field value. */
-  value: unknown
+  value: TValue
   /** Validation error for this field, if any. */
   error?: string
   /** `true` when this field is dirty. */
@@ -242,7 +242,7 @@ export interface DyrectedFieldHookResult {
     options?: DyrectedSetValueOptions
   ): void
   /** Write this field's value. */
-  setValue(value: unknown, options?: DyrectedSetValueOptions): void
+  setValue(value: TValue, options?: DyrectedSetValueOptions): void
   /** Validate this field path. */
   validate(): Promise<boolean>
   /** Underlying framework-agnostic controller for advanced integrations. */

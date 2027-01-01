@@ -1,4 +1,5 @@
 import * as React from "react"
+import { ActiveDocumentContext } from "../../../providers/active-document-context"
 import { Loader2 } from "lucide-react"
 import { evaluateJexlSync } from "@dyrected/core"
 import {
@@ -399,6 +400,8 @@ function ActionField({
     return true
   }, [condition, siblingValues, doc, docs, user])
 
+  const activeDocument = React.useMemo(() => ({ doc }), [doc])
+
   if (!isVisible || field.admin?.hidden) return null
 
   const effectiveField = dynamicOptions
@@ -457,13 +460,15 @@ function ActionField({
     <div className="dy-space-y-1.5 dy-w-full dy-min-w-0">
       {label}
       <div className="dy-w-full dy-min-w-0 dy-overflow-x-hidden">
-        <FieldRenderer
-          schema={effectiveField}
-          field={fieldBinding}
-          id={id}
-          collection={collection}
-          context={context as any}
-        />
+        <ActiveDocumentContext.Provider value={activeDocument}>
+          <FieldRenderer
+            schema={effectiveField}
+            field={fieldBinding}
+            id={id}
+            collection={collection}
+            context={context as any}
+          />
+        </ActiveDocumentContext.Provider>
       </div>
     </div>
   )

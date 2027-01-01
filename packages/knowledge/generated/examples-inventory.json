@@ -3439,30 +3439,30 @@
   {
     "id": "/editor-experience/custom-components/overview#example-3",
     "page": "/editor-experience/custom-components/overview",
-    "language": "ts",
-    "classification": "illustrative",
-    "validation": "Contains placeholders or intentionally partial source"
-  },
-  {
-    "id": "/editor-experience/custom-components/overview#example-4",
-    "page": "/editor-experience/custom-components/overview",
     "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
+    "id": "/editor-experience/custom-components/overview#example-4",
+    "page": "/editor-experience/custom-components/overview",
+    "language": "vue",
+    "classification": "syntax-checked",
+    "validation": "Inventoried vue example"
+  },
+  {
     "id": "/editor-experience/custom-components/overview#example-5",
     "page": "/editor-experience/custom-components/overview",
-    "language": "ts",
+    "language": "tsx",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
     "id": "/editor-experience/custom-components/overview#example-6",
     "page": "/editor-experience/custom-components/overview",
-    "language": "tsx",
-    "classification": "syntax-checked",
-    "validation": "Parsed by the TypeScript compiler"
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
   },
   {
     "id": "/editor-experience/custom-components/overview#example-7",
@@ -3473,6 +3473,27 @@
   },
   {
     "id": "/editor-experience/custom-components/overview#example-8",
+    "page": "/editor-experience/custom-components/overview",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/custom-components/overview#example-9",
+    "page": "/editor-experience/custom-components/overview",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/custom-components/overview#example-10",
+    "page": "/editor-experience/custom-components/overview",
+    "language": "tsx",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/editor-experience/custom-components/overview#example-11",
     "page": "/editor-experience/custom-components/overview",
     "language": "tsx",
     "classification": "syntax-checked",

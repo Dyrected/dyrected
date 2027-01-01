@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, shallowRef } from "vue";
+import { computed, onScopeDispose, shallowRef, type Ref } from "vue";
 import {
   createDyrectedFieldController,
   type DyrectedFieldHookResult,
@@ -17,7 +17,9 @@ import type { VueStateify } from "./useAdminSchemas";
  * Pass a full field path directly, or rely on `provideDyrectedFieldPath()` to
  * resolve paths relative to the current nested field scope.
  */
-export function useField(path?: string): VueStateify<DyrectedFieldHookResult> {
+export function useField<TValue = unknown>(
+  path?: string,
+): Omit<VueStateify<DyrectedFieldHookResult<TValue>>, "value"> & { value: Readonly<Ref<TValue>> } {
   const formController = useDyrectedFormController();
   const contextPath = useDyrectedFieldPath();
   const resolvedPath = path ?? contextPath;
@@ -62,7 +64,7 @@ export function useField(path?: string): VueStateify<DyrectedFieldHookResult> {
   return {
     path: computed(() => state.value.path),
     schema: computed(() => state.value.schema),
-    value: computed(() => state.value.value),
+    value: computed(() => state.value.value as TValue),
     error: computed(() => state.value.error),
     isDirty: computed(() => state.value.isDirty),
     isTouched: computed(() => state.value.isTouched),

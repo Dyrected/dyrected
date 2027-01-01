@@ -31,6 +31,8 @@ export * from './composables/usePageMeta';
 export * from './composables/usePageRoute';
 export * from './composables/useCollectionView';
 export * from './composables/useDocumentForm';
+export * from './composables/useDocument';
+export { defineFieldComponent } from './components/defineFieldComponent';
 export { DyrectedField, DyrectedFields, DyrectedDefaultForm } from './components/DocumentFields';
 export { defineCustomView } from '@dyrected/admin/public';
 export type { CustomViewConfig, CustomViewDataConfig } from '@dyrected/admin/public';
@@ -40,6 +42,7 @@ export { defineAdminComponents, mergeAdminComponents } from '@dyrected/admin/pub
 export type {
   AdminComponents,
   AdminFieldComponentProps,
+  FieldComponentProps,
   AdminFormComponentProps,
   AdminViewLayoutProps,
   AdminPageProps,
