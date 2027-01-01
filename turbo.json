@@ -8,6 +8,7 @@
       "env": [
         "ENABLE_EXPERIMENTAL_COREPACK",
         "VERCEL",
+        "DOCS_STATIC",
         "NITRO_PRESET",
         "DATABASE_URL",
         "DYRECTED_URL",
@@ -23,9 +24,13 @@
         "VITE_DYRECTED_SITE_ID",
         "VITE_DYRECTED_URL"
       ],
+      "passThroughEnv": [
+        "NEXT_TELEMETRY_DISABLED"
+      ],
       "outputs": [
         "dist/**",
         ".next/**",
+        "out/**",
         "!.next/cache/**",
         ".output/**",
         ".vercel/output/**"

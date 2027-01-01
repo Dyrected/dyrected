@@ -1,0 +1,70 @@
+name: Deploy docs
+
+# A push to `main` builds the docs as plain files, packs them into an nginx image at
+# ghcr.io/dyrected/docs and tells Coolify to pull it. The Coolify app is a "Docker Image" app for
+# ghcr.io/dyrected/docs:main on port 80.
+#
+# Needs two repository secrets: COOLIFY_TOKEN, and COOLIFY_WEBHOOK (the app's deploy webhook URL).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/docs/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/deploy-docs.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-docs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+# One job, so no time goes on starting a second runner.
+jobs:
+  deploy:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .turbo
+            apps/docs/.next/cache
+          key: docs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            docs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter dyrected --filter @dyrected/docs...
+      - run: pnpm turbo run build --filter=@dyrected/docs
+        env:
+          DOCS_STATIC: "1"
+          NEXT_TELEMETRY_DISABLED: "1"
+      - run: node apps/docs/scripts/prepare-static.mjs
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push the image
+        run: |
+          docker build -t ghcr.io/dyrected/docs:main -t "ghcr.io/dyrected/docs:$GITHUB_SHA" apps/docs
+          docker push --all-tags ghcr.io/dyrected/docs
+      - name: Trigger Coolify
+        env:
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+        run: |
+          if [[ -z "$COOLIFY_TOKEN" || -z "$COOLIFY_WEBHOOK" ]]; then
+            echo "::error::Add the COOLIFY_TOKEN and COOLIFY_WEBHOOK repository secrets, then re-run this job."
+            exit 1
+          fi
+          curl --fail-with-body -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_WEBHOOK"
