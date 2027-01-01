@@ -343,3 +343,57 @@ describe('AI PII Redaction & De-identification Pipeline', () => {
     });
   });
 });
+
+describe('field rules below the top level', () => {
+  const collectionConfig = {
+    slug: 'pages',
+    fields: [
+      {
+        name: 'sections',
+        type: 'blocks',
+        blocks: [{ slug: 'contact', fields: [{ name: 'emailSubject', type: 'text' }, { name: 'staffPhone', type: 'text' }] }],
+      },
+      { name: 'meta', type: 'json' },
+    ],
+  } as unknown as CollectionConfig;
+
+  it('applies them inside blocks and matches JSON by key, leaving page copy alone', () => {
+    const doc = {
+      sections: [{ blockType: 'contact', emailSubject: 'Welcome', staffPhone: '+1 555 234 5678' }],
+      meta: { replyEmail: 'ada@example.com', apiKey: 'mock', note: 'open late' },
+    };
+    expect(sanitizeDocForAI({ doc, collectionConfig })).toEqual({
+      sections: [{ blockType: 'contact', emailSubject: 'Welcome', staffPhone: '***-***-5678' }],
+      meta: { replyEmail: 'a***@example.com', note: 'open late' },
+    });
+    expect(doc.meta.apiKey).toBe('mock');
+  });
+});
+
+describe('explicit redaction and scrubbing', () => {
+  it('redacts a field even when its name or type would only mask it', () => {
+    const collectionConfig = {
+      slug: 'c',
+      fields: [
+        { name: 'phoneNotes', type: 'textarea', ai: { redact: true } },
+        { name: 'email', type: 'email', ai: { redact: true } },
+      ],
+    } as unknown as CollectionConfig;
+    const clean = sanitizeDocForAI({ doc: { phoneNotes: 'Has a heart condition', email: 'ada@example.com' }, collectionConfig });
+    expect(clean).toEqual({ phoneNotes: '[REDACTED]', email: '[REDACTED]' });
+  });
+
+  it('leaves IDs and links alone when scrubbing free text', () => {
+    const collectionConfig = {
+      slug: 'c',
+      fields: [
+        { name: 'product', type: 'relationship' },
+        { name: 'photo', type: 'image' },
+        { name: 'note', type: 'text' },
+      ],
+    } as unknown as CollectionConfig;
+    const doc = { product: '1700000000000', photo: '/media/1700000000000.png', note: 'call 555-234-5678' };
+    const clean = sanitizeDocForAI({ doc, collectionConfig, globalAIConfig: { pii: { enabled: true } } });
+    expect(clean).toEqual({ ...doc, note: 'call ***-***-5678' });
+  });
+});

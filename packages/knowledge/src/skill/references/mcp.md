@@ -50,16 +50,31 @@ mcp: {
 - In a multi-tenant app, each token works in one tenant.
 - To hide the two admin screens, set `admin.features.mcp: false`. To show them to every signed-in user, set `true`.
 
+## Customer data
+
+Ask what the person stores about their customers before connecting a tool. Then protect it:
+
+- Orders, enquiries and customer lists: add them to `mcp.excludeCollections`.
+- A single field a tool should not read: `ai: { redact: true }` shows `[REDACTED]`, `ai: { exclude: true }` sends nothing. Both work inside `object`, `array` and `blocks` fields.
+- Emails and phone numbers are masked without any setting. `ai: { allowRaw: true }` turns that off for one field.
+- Names and addresses are **not** masked unless the field says so.
+- `ai: { pii: { enabled: true } }` also masks emails and phone numbers typed into free text.
+
+Tools cannot filter, sort or group by a field they are not shown. Never tell someone their data is fully hidden:
+what they type into the chat still goes to the tool's provider.
+
 ## Check it
 
 Run `npx dyrected doctor`. It reports content that can't be changed live, deletes that will be refused and tokens
-left in public variables. Then ask the connected tool to list the collections.
+left in public variables, and personal data a tool can read in full. Then ask the connected tool to list the collections.
 
 ## When a call fails
 
 | Code | Meaning and fix |
 | --- | --- |
 | `MCP_DISABLED` | Cloud: turn on **AI tools** in the dashboard's Project Settings. Self-hosted: set `mcp: { enabled: true }` and restart or redeploy |
+| `PROTECTED_FIELD` | The tool filtered, sorted or grouped by a hidden value. Use another field |
+| `MASKED_VALUE` | It sent back a mask that can't be matched to a stored value. Leave that field out |
 | `INVALID_MCP_TOKEN` | Create a new token under **AI tools** |
 | `SECRET_KEY_NOT_ALLOWED`, `PUBLISHABLE_KEY_NOT_ALLOWED` | Use a `dy_mcp_` token, not a project key |
 | `MCP_SCOPE_REQUIRED` | The token's mode is too low. Create one with a higher mode |

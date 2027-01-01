@@ -80,6 +80,12 @@ Your customer emails and phone numbers are protected from third-party model logs
 
 ---
 
+These defaults and the field settings below apply at every depth: a field inside an `object`, `array` or `blocks` field is treated like a top-level one. A field that is only named like a contact field, such as `emailSubject`, is masked when its value looks like an address or phone number.
+
+The same rules cover the admin assistant, [MCP tools](/docs/guides/ai-and-coding-agents/mcp-server#keep-customer-data-private) and search indexes. Neither the assistant nor an MCP tool can filter, sort or group by a value it isn't shown.
+
+---
+
 ## 2. Field-level control: exclude, redact, or allow raw
 
 When you want granular control over individual fields, declare the `ai` property directly in your field definition.
