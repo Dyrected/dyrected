@@ -64,6 +64,12 @@ export interface DyrectedContext {
 export async function createDyrectedApp(rawConfig: DyrectedConfig | any) {
   const config = normalizeConfig(rawConfig);
   const observability = createObservabilityRuntime(config);
+  // Hidden on every path, so a caller with a mistyped endpoint address does not have its secret logged.
+  for (const { verify } of config.endpoints ?? []) {
+    if (verify !== 'none' && verify.type === 'shared-secret' && verify.header) {
+      observability.config.requestLogging.redactHeaders.push(verify.header.toLowerCase());
+    }
+  }
   bindObservabilityRuntime(config, observability);
   config.logger = observability.logger;
   warnAboutOpenAccess(config);
@@ -119,7 +125,8 @@ export async function createDyrectedApp(rawConfig: DyrectedConfig | any) {
     }
 
     let bodyCapturePromise: Promise<RequestBodyCapture | undefined> | undefined;
-    if (observabilityConfig.requestLogging.logBodies) {
+    // An endpoint body can carry the caller's credential under any name, so it is never captured.
+    if (observabilityConfig.requestLogging.logBodies && !path.includes(ENDPOINT_PATH_PREFIX)) {
       const bodySampled = shouldSampleRequest(
         requestId,
         200,

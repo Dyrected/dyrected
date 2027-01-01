@@ -15,7 +15,7 @@ async function appWithLog() {
       globals: [],
       db: new MockDatabaseAdapter(),
       logger: { options: { enabled: true }, destination: { write: (line: string) => void lines.push(line) } },
-      observability: { sampling: { successRate: 1 } },
+      observability: { sampling: { successRate: 1, bodySuccessRate: 1 }, requestLogging: { logBodies: true } },
       endpoints: [
         defineEndpoint({ name: "shared", verify: sharedSecret({ header: "x-submit-secret", secret: "SUBMIT_SECRET" }), handler }),
         defineEndpoint({ name: "custom", verify: customVerifier(({ headers }) => headers["x-my-token"] === SECRET), handler }),
@@ -38,6 +38,7 @@ describe("request logging of custom endpoints", () => {
     ["a mistyped shared secret", "/api/webhooks/shared", { "x-submit-secret": `${SECRET}x` }, 401],
     ["a custom verifier header", "/api/webhooks/custom", { "x-my-token": SECRET }, 200],
     ["a secret sent to a wrong URL", "/api/webhooks/nope", { "x-submit-secret": SECRET }, 404],
+    ["a shared secret sent outside the webhook path", "/api/webhook/shared", { "x-submit-secret": SECRET }, 404],
     ["a proxy credential", "/api/webhooks/shared", { "proxy-authorization": SECRET }, 401],
   ] as const)("does not log %s", async (_label, url, headers, status) => {
     const { app, log } = await appWithLog();
@@ -45,6 +46,17 @@ describe("request logging of custom endpoints", () => {
 
     expect(response.status).toBe(status);
     expect(log()).toContain("HTTP request completed");
+    expect(log()).not.toContain(SECRET);
+  });
+
+  it("does not log an endpoint body", async () => {
+    const { app, log } = await appWithLog();
+    await app.request("/api/webhooks/shared", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ verification_token: SECRET }),
+    });
+
     expect(log()).not.toContain(SECRET);
   });
 
