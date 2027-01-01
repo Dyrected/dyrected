@@ -3421,6 +3421,12 @@ To rotate a secret without downtime, pass two names, `secret: ["PAYSTACK_KEY", "
 `verify: "none"` is allowed, but it means anyone who finds the URL can call it. It gets the strictest rate limit, and `dyrected doctor` warns about it. Prefer a shared secret if the caller can send one. If you put the secret in a query parameter, remember that URLs often end up in logs.
 </Callout>
 
+<Callout type="warn">
+A `sharedSecret()` caller sends the secret itself with every request, so anything between them and you that records requests can keep it. Use `hmacSignature()` when the caller can sign. Dyrected hides endpoint headers in its own logs, but your host or proxy may not.
+
+Before version 2.49.0, Dyrected wrote these headers to its request log. If you use `sharedSecret()` or `customVerifier()` with a header, change the secret after you upgrade.
+</Callout>
+
 ## What your handler receives
 
 | Field | What it is |
@@ -7595,9 +7601,21 @@ Dyrected redacts common secrets before request headers or JSON bodies are logged
 Default redacted headers:
 
 - `authorization`
+- `proxy-authorization`
 - `cookie`
 - `set-cookie`
 - `x-api-key`
+
+Requests to your [webhook endpoints](https://docs.dyrected.com/docs/deliver-content/webhooks) are stricter, because a caller can prove who it is with a header of any name. Only these headers are logged as sent, and every other one shows `[REDACTED]`, even if you list it in `includeHeaders`:
+
+- `accept`
+- `content-length`
+- `content-type`
+- `host`
+- `user-agent`
+- `x-request-id`
+
+Their bodies are never logged, even with `logBodies` on.
 
 Default redacted body paths:
 
@@ -28165,10 +28183,12 @@ Before you run the CLI, open your project in [app.dyrected.com](https://app.dyre
 From the root of your Next.js project, run:
 
 ```bash
-npx dyrected init -y -f next -b cloud -p admin
+npx dyrected init -y -f next -b cloud -p admin --examples
 ```
 
 This tells the CLI to target Next.js, use Dyrected Cloud as the backend, and mount the embedded admin at `/admin`.
+
+This guide works with the sample Pages and Posts, which `--examples` adds.
 
 The `dyrected init` command uses:
 
@@ -28248,7 +28268,7 @@ This is the more advanced path for the quick start. It is valid, but it asks you
 ### Run the self-hosted installer
 
 ```bash
-npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p admin
+npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p admin --examples
 ```
 
 This path adds database and storage adapters as part of the install, because the backend will run inside your app.
@@ -29548,10 +29568,12 @@ Before you run the CLI, open your project in [app.dyrected.com](https://app.dyre
 From the root of your Nuxt project, run:
 
 ```bash
-npx dyrected init -y -f nuxt -b cloud -p admin
+npx dyrected init -y -f nuxt -b cloud -p admin --examples
 ```
 
 This tells the CLI to target Nuxt, use Dyrected Cloud as the backend, and mount the embedded admin at `/admin`.
+
+This guide works with the sample Pages and Posts, which `--examples` adds.
 
 The `dyrected init` command uses:
 
@@ -29631,7 +29653,7 @@ This is the more advanced path for the quick start. It is valid, but it asks you
 ### Run the self-hosted installer
 
 ```bash
-npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p admin
+npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p admin --examples
 ```
 
 This path adds database and storage adapters as part of the install, because the backend will run inside your app.
@@ -30879,10 +30901,12 @@ The important mental model is the same as the Next.js and Nuxt Cloud paths: your
 From the root of your React project, run:
 
 ```bash
-npx dyrected init -y -f react -b cloud -p admin
+npx dyrected init -y -f react -b cloud -p admin --examples
 ```
 
 This tells the CLI to target React, use Dyrected Cloud, and prepare an embedded admin route at `/admin`.
+
+This guide works with the sample Pages and Posts, which `--examples` adds.
 
 The `dyrected init` command uses:
 
@@ -32042,10 +32066,12 @@ The important mental model is the same as the Next.js and Nuxt Cloud paths: your
 From the root of your Vue project, run:
 
 ```bash
-npx dyrected init -y -f vue -b cloud -p admin
+npx dyrected init -y -f vue -b cloud -p admin --examples
 ```
 
 This tells the CLI to target Vue, use Dyrected Cloud, and prepare an embedded admin route at `/admin`.
+
+This guide works with the sample Pages and Posts, which `--examples` adds.
 
 The `dyrected init` command uses:
 
@@ -35919,7 +35945,7 @@ On your content collections, any operation without a rule is **open**. A collect
 Apart from the admin collection, access is open by default. Set explicit rules on every collection that holds data you would not publish publicly. To turn an operation off entirely, set it to `false` rather than omitting it.
 </Warning>
 
-Dyrected tells you when this applies to you. When the app starts, it logs one warning that lists every collection and global with no `access` block, and every auth collection with no `read` rule (an open auth collection lets anyone list its accounts). Your admin collection does not appear, because it is already locked. Writing any `access` block, even `{ read: true }`, counts as a decision and silences the warning for that collection. The `dyrected init` starter already does this: it makes `__admins` administrator-only, lets the public read `pages`, `posts` and `media`, and limits writes to signed-in users.
+Dyrected tells you when this applies to you. When the app starts, it logs one warning that lists every collection and global with no `access` block, and every auth collection with no `read` rule (an open auth collection lets anyone list its accounts). Your admin collection does not appear, because it is already locked. Writing any `access` block, even `{ read: true }`, counts as a decision and silences the warning for that collection. The `dyrected init` starter already does this: it makes `__admins` administrator-only, lets the public read `media` (and `pages` and `posts` with `--examples`), and limits writes to signed-in users.
 
 ### The admin collection is locked for you
 
@@ -40936,12 +40962,12 @@ If you scaffold a self-hosted app with `dyrected init` and choose `s3`, the curr
 - `S3_REGION`
 - `S3_ACCESS_KEY_ID`
 - `S3_SECRET_ACCESS_KEY`
+- `S3_ENDPOINT`, commented out, for an S3-compatible service such as MinIO or R2
+- `S3_FORCE_PATH_STYLE`, commented out, if that service requires path-style URLs
 
-The adapter also supports runtime-only options that the CLI does **not** scaffold for you:
+- `S3_BASE_URL`, commented out, for the public address your files are served from
 
-- `S3_ENDPOINT` if your S3-compatible provider needs a custom API endpoint
-- `S3_FORCE_PATH_STYLE` if that provider requires path-style URLs
-- `S3_BASE_URL` if you serve files through a custom public origin or CDN
+With an `endpoint` set, file URLs point at that service. Set `S3_BASE_URL` if you serve files through a custom domain or CDN. Cloudflare R2 needs it: its S3 endpoint refuses anonymous visitors, so point it at your bucket's public or custom domain.
 
 Keep the credentials server-side. Frontend code should consume the returned `doc.url`, not your bucket naming scheme.
 
@@ -45315,6 +45341,31 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.48.0
+
+- Custom components get a simpler contract.
+
+  - `props.doc` is now the whole record everywhere, including for fields nested in objects, arrays and blocks, and carries the record's `id` once saved. Before, a nested field got the surrounding values merged together. If a component read a neighbouring value from `doc`, `row`, `record` or `data`, read it from `context.siblingData` instead.
+  - New `useDocument()` returns `{ doc, id }` in custom fields, custom forms, action dialogs and detail views.
+  - New `defineFieldComponent()` and `FieldComponentProps<TValue, TDoc>`, and `useField<TValue>()` is typed.
+  - `row`, `record` and `data` are deprecated in favour of `doc`. They still work. (`@dyrected/admin`, `@dyrected/react`, `@dyrected/vue`)
+
+- Fix `/aggregate` returning 404 for collections a host loads per request, which includes every collection on Dyrected Cloud. Metric cards on operational views now say why their figures could not be loaded, with a **Try again** button, instead of showing a dash without explanation. (`@dyrected/admin`, `@dyrected/core`)
+
+---
+
+## v2.47.0
+
+- Connecting an AI tool now asks what it can see: **All content** or **Only what I pick**, with nothing chosen for you. **AI tools** has a new **Edit access** button that changes it later, without reconnecting.
+
+  A change in behaviour for scripts that create tokens: `POST /api/mcp/tokens` now needs `access`, either `"all"` or `{ collections, globals }`, in place of the top-level `collections` and `globals`. Tokens you already have keep what they could see. A custom `mcpTokenStore` needs `updateAccess` to offer **Edit access**. (`@dyrected/admin`, `dyrected`, `@dyrected/core`)
+
+- `secretRef()` now works without a `secrets` provider: it reads the environment variable of that name. This fixes plugins declared in `dyrected.config.ts` on Cloud, such as notifications, which failed at delivery with "`config.secrets` is not set". Upgrade and redeploy to pick it up.
+
+  A `secrets` provider, when you set one, is still the only source. A self-hosted form builder whose shared secret is in the environment now salts visitor hashes with it, so its per-visitor limit starts over once. (`@dyrected/core`)
+
+---
+
 ## v2.46.2
 
 - The AI tools page uses two columns on wide screens: connected tools and tokens on the left, connection details on the right. The token table shows a token's mode and creator under its name, and when it expires under when it was last used. With nothing connected yet, the page is a single column that walks you through connecting your first tool. Instructions are larger and more spaced out.
@@ -45758,32 +45809,6 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
-## v2.34.1
-
-- Show the sidebar logo, logo text, and collapse/expand controls even when `AdminUI` is rendered with `isEmbedded`. (`@dyrected/admin`)
-
-- Hide the sidebar collection project/site pill when it matches the currently active `siteId` (prevents showing the project ID next to every collection in single-project and Cloud admins).
-  - @dyrected/core@2.34.1
-  - @dyrected/sdk@2.34.1 (`@dyrected/admin`)
-
-- `dyrected deploy`, `secrets` and `sync:schema` now say so when `DYRECTED_URL` (or `--url`) points at a project address such as `https://acme.dyrected.app` instead of the Cloud API, instead of failing with a bare "Not found". The message names the environment variable the URL came from.
-  - @dyrected/core@2.34.1
-  - @dyrected/sdk@2.34.1 (`dyrected`)
-
-- @dyrected/core@2.34.1
-
-- @dyrected/react@2.34.1 (`@dyrected/next`)
-
-- @dyrected/sdk@2.34.1 (`@dyrected/next`)
-
----
-
-## v2.34.0
-
-- Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults. (`@dyrected/core`)
-
----
-
 &gt; For earlier release notes (v0.x), see the full [CHANGELOG.md](https://github.com/Dyrected/dyrected/blob/main/CHANGELOG.md) on GitHub.
 
 ---
@@ -45863,15 +45888,11 @@ Before you install, make sure you have:
 - **Node.js 22 or newer** ([download](https://nodejs.org)).
 - **A package manager.** pnpm is recommended, but npm, yarn and bun all work. The CLI detects which one your project uses.
 - **A supported app to install into**: Next.js (App Router), Nuxt 3, React or Vue.
-- **A Dyrected Cloud project.** Create one at [app.dyrected.com](https://app.dyrected.com) and keep its Project ID and publishable key nearby.
+This page uses Dyrected Cloud, so you also need a Cloud project. Create one at [app.dyrected.com](https://app.dyrected.com) and keep its Project ID and publishable key nearby. Self-hosting needs no account: follow [Running Dyrected in your app](https://docs.dyrected.com/docs/self-hosting/running-in-your-app).
 
 <Note>
   Next.js projects must use the **App Router**. `init` stops with an error if it
   finds a Pages Router project without an `app/` directory.
-</Note>
-
-<Note>
-  Running Dyrected yourself instead? Follow [Running Dyrected in your app](https://docs.dyrected.com/docs/self-hosting/running-in-your-app).
 </Note>
 
 ## Install and deploy
@@ -45896,6 +45917,10 @@ npx dyrected init -y -f next -b cloud -p admin
 
 `-f` is the framework (`next`, `nuxt`, `react` or `vue`), `-b` is the backend and `-p` is the admin path.
 
+The starter config has accounts and media only. Add `--examples` if you also want sample Pages and Posts collections, Navigation and Site Settings.
+
+If the packages fail to install, `init` still writes your files, says it is not ready, and prints the install commands to run again.
+
 </Step>
 <Step>
 ### Add your Cloud credentials
@@ -45910,18 +45935,6 @@ DYRECTED_SECRET_KEY=your-secret-key
 ```
 
 Your browser code needs the first three values under your framework's public prefix: `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_`. Never give `DYRECTED_SECRET_KEY` a public prefix. It is what lets `deploy` change your project, and you create it in the dashboard under **Build → API Keys** ([API keys](https://docs.dyrected.com/docs/deployment-and-operations/cloud/api-keys)). The `*_SITE_ID` variable names are accepted as aliases.
-
-</Step>
-<Step>
-### Ignore the build output
-
-`deploy` writes its bundles to `.dyrected/bundles/`. `init` adds that folder to `.gitignore` for Cloud projects. If it is missing, add it:
-
-```bash title=".gitignore"
-.dyrected/bundles/
-```
-
-Ignore only `bundles/`. `init` also writes `.dyrected/ai-rules.md`, which your coding agent reads and which you should commit.
 
 </Step>
 <Step>
@@ -45950,7 +45963,7 @@ Start your dev server and open `http://localhost:3000/admin` (React and Vue: the
 
 ## What the CLI creates
 
-Every project gets the same three shared files: `.env` and `.env.example` (environment variable templates) and `.dyrected/ai-rules.md`, a short list of rules for AI coding agents. `init` also adds pointer files for common agents (`AGENTS.md`, `CLAUDE.md`, Copilot and Cursor). Commit these so agents follow the same rules.
+Every project gets the same three shared files: `.env` and `.env.example` (environment variable templates) and `.dyrected/ai-rules.md`, a short list of rules for AI coding agents. `init` also points common agents at those rules (`AGENTS.md`, `CLAUDE.md`, Copilot and Cursor), adding a line to any of these files you already have. It adds `.dyrected/bundles/`, where `deploy` writes its builds, to `.gitignore`. Commit these so agents follow the same rules.
 
 At the end, `init` offers to install the [Dyrected skill](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/add-dyrected-skill-to-your-agent), which gives your agent step-by-step guidance. With `--yes` it prints the command instead.
 
@@ -46027,116 +46040,87 @@ Connection settings come from Vite env vars: `VITE_DYRECTED_URL`, `VITE_DYRECTED
 
 ## The generated config
 
-`dyrected.config.ts` is the source of truth for your content. The starter config defines a few collections and globals so there is something to see on first load:
+`dyrected.config.ts` is the source of truth for your content. The starter has the two things every site needs, admin accounts and media:
 
-```ts
+```ts title="dyrected.config.ts"
 
   defineCollection,
-  defineGlobal,
   defineConfig,
   defineTextField,
-  defineMultiSelectField,
-  defineRichTextField,
-  defineRelationshipField,
-  defineArrayField,
-  defineTextareaField,
-} from "@dyrected/core";
+  defineSelectField,
+} from '@dyrected/core'
+
+
+// ── Access ────────────────────────────────────────────────────────────────
+// A collection or global with no `access` rule is open to anyone who can reach
+// the API. These rules are the starting point: the public can read content,
+// and only signed-in users can change it. Loosen or tighten them per collection.
+// Use `false` to turn an operation off entirely.
+
+const publicRead = {
+  read: true,
+  create: 'user != null',
+  update: 'user != null',
+  delete: 'user != null',
+}
 
 // ── Admin Auth ────────────────────────────────────────────────────────────
 // Reserved collection — sole login gateway for the Dyrected dashboard.
 // Email + password are auto-managed; declare only extra fields here.
+//
+// Accounts are private: only administrators can list, create, edit or delete
+// them, and only administrators can choose a role. New accounts default to
+// `editor`; the first account created during setup is made an admin.
 
 const Admins = defineCollection({
-  slug: "__admins",
-  labels: { singular: "Admin", plural: "Admins" },
+  slug: '__admins',
+  labels: { singular: 'Admin', plural: 'Admins' },
   auth: true,
-  admin: { icon: "Users", useAsTitle: "name" },
+  admin: { icon: 'Users', useAsTitle: 'name' },
+  access: {
+    read: "'admin' in user.roles",
+    create: "'admin' in user.roles",
+    update: "'admin' in user.roles",
+    delete: "'admin' in user.roles",
+  },
   fields: [
-    defineTextField({ name: "name", required: true }),
-    defineMultiSelectField({
-      name: "roles",
-      options: ["admin", "editor"],
-      defaultValue: ["admin"],
+    defineTextField({ name: 'name', required: true }),
+    defineSelectField({
+      name: 'roles',
+      options: ['admin', 'editor'],
+      defaultValue: 'editor',
+      access: {
+        create: "'admin' in user.roles",
+        update: "'admin' in user.roles",
+      },
     }),
   ],
-});
+})
 
 // ── Collections ──────────────────────────────────────────────────────────
 
 const Media = defineCollection({
-  slug: "media",
-  labels: { singular: "Media", plural: "Media" },
+  slug: 'media',
+  labels: { singular: 'Media', plural: 'Media' },
   upload: true,
-  admin: { icon: "Image", useAsTitle: "alt" },
-  fields: [defineTextField({ name: "alt" })],
-});
-
-const Pages = defineCollection({
-  slug: "pages",
-  labels: { singular: "Page", plural: "Pages" },
-  admin: {
-    icon: "FileText",
-    useAsTitle: "title",
-    // Jexl expression evaluated against the document (+ siteUrl). Relative
-    // results are prefixed with your site URL automatically.
-    previewUrl: "slug == 'home' ? '/' : '/' + slug",
-  },
+  admin: { icon: 'Image', useAsTitle: 'alt' },
+  access: publicRead,
   fields: [
-    defineTextField({ name: "title", required: true }),
-    defineTextField({ name: "slug", required: true }),
-    defineRichTextField({ name: "content" }),
-    defineRelationshipField({ name: "featuredImage", relationTo: "media" }),
+    defineTextField({ name: 'alt' }),
   ],
-});
-
-const Posts = defineCollection({
-  slug: "posts",
-  labels: { singular: "Post", plural: "Posts" },
-  admin: { icon: "Newspaper", useAsTitle: "title" },
-  fields: [
-    defineTextField({ name: "title", required: true }),
-    defineRichTextField({ name: "content" }),
-    defineRelationshipField({ name: "featuredImage", relationTo: "media" }),
-  ],
-});
-
-// ── Globals ───────────────────────────────────────────────────────────────
-
-const Navigation = defineGlobal({
-  slug: "navigation",
-  label: "Navigation",
-  admin: { icon: "Menu" },
-  fields: [
-    defineArrayField({
-      name: "menuItems",
-      fields: [
-        defineTextField({ name: "label" }),
-        defineRelationshipField({ name: "link", relationTo: "pages" }),
-      ],
-    }),
-  ],
-});
-
-const Settings = defineGlobal({
-  slug: "settings",
-  label: "Site Settings",
-  admin: { icon: "Settings" },
-  fields: [
-    defineTextField({ name: "siteName" }),
-    defineRelationshipField({ name: "logo", relationTo: "media" }),
-    defineTextareaField({ name: "footerText" }),
-  ],
-});
+})
 
 // ── Config ────────────────────────────────────────────────────────────────
 
 export default defineConfig({
-  collections: [Admins, Media, Pages, Posts],
-  globals: [Navigation, Settings],
-});
+  collections: [Admins, Media],
+  globals: [],
+})
 ```
 
-The reserved `__admins` collection is the login gateway for the dashboard — email and password are managed for you, so you only declare extra fields. Each collection sets an `admin.icon` (a [Lucide](https://lucide.dev/icons) name shown in the sidebar) and `admin.useAsTitle` (the field used as the document's display title). `Pages` also sets `admin.previewUrl` — a [Jexl](https://github.com/TomFrost/Jexl) expression evaluated against the document (plus `siteUrl`) to build the URL the admin previews; relative results are prefixed with your site URL. Replace these examples with your own content model. See [Core concepts](https://docs.dyrected.com/docs/model-content/concepts) for how collections and globals fit together, and [Configuration](https://docs.dyrected.com/docs/model-content/configuration/overview) for the full config reference.
+The reserved `__admins` collection is the sign-in for the dashboard. Email and password are managed for you, so you only declare extra fields. Each collection sets `admin.icon` (a [Lucide](https://lucide.dev/icons) name shown in the sidebar) and `admin.useAsTitle` (the field used as a document's title).
+
+Add your own collections next to these. See [Core concepts](https://docs.dyrected.com/docs/model-content/concepts) for how collections and globals fit together, and [Configuration](https://docs.dyrected.com/docs/model-content/configuration/overview) for the full reference.
 
 ## Generate types
 

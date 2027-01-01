@@ -8927,26 +8927,19 @@
   {
     "id": "/start-here/installation#example-5",
     "page": "/start-here/installation",
-    "language": "bash",
-    "classification": "command",
-    "validation": "Command example; package and CLI names are inventoried"
-  },
-  {
-    "id": "/start-here/installation#example-6",
-    "page": "/start-here/installation",
     "language": "ts",
     "classification": "syntax-checked",
     "validation": "Parsed by the TypeScript compiler"
   },
   {
-    "id": "/start-here/installation#example-7",
+    "id": "/start-here/installation#example-6",
     "page": "/start-here/installation",
     "language": "bash",
     "classification": "command",
     "validation": "Command example; package and CLI names are inventoried"
   },
   {
-    "id": "/start-here/installation#example-8",
+    "id": "/start-here/installation#example-7",
     "page": "/start-here/installation",
     "language": "bash",
     "classification": "command",

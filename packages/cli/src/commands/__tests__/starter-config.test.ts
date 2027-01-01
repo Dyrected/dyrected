@@ -3,9 +3,10 @@ import ts from "typescript";
 import { buildDyrectedConfig } from "../init.js";
 import { buildEnvTemplate } from "../../utils/config-templates.js";
 
-const selfHostedConfig = () =>
+const selfHostedConfig = (examples = true) =>
   buildDyrectedConfig({
     backend: "self-hosted",
+    examples,
     dbImport: "import { postgresAdapter } from '@dyrected/db-postgres'",
     dbConfig: "postgresAdapter({ url: process.env.DATABASE_URL! })",
     storageImport: "import { localStorage } from '@dyrected/storage-local'",
@@ -21,6 +22,16 @@ function block(source: string, name: string): string {
 }
 
 describe("starter config", () => {
+  it("adds only accounts and media unless example content is asked for", () => {
+    const source = selfHostedConfig(false);
+    const result = ts.transpileModule(source, { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.ES2022 } });
+
+    expect(result.diagnostics ?? []).toEqual([]);
+    expect(source).toContain("collections: [Admins, Media],");
+    expect(source).toContain("globals: [],");
+    expect(source).not.toMatch(/Pages|Posts|Navigation|defineGlobal/);
+  });
+
   it("is valid TypeScript", () => {
     const result = ts.transpileModule(selfHostedConfig(), {
       reportDiagnostics: true,

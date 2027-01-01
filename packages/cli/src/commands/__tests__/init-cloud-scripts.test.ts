@@ -3,7 +3,7 @@ import fs from "fs-extra";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { ensureCloudDeployScripts } from "../init.js";
+import { ensureCloudDeployScripts, ensureRulesPointer } from "../init.js";
 
 let dir: string;
 beforeEach(async () => {
@@ -119,5 +119,18 @@ describe("ensureCloudDeployScripts", () => {
         postbuild: "node ./scripts/run-dyrected-sync.mjs --skip-on-error --skip-types",
       }),
     ).toEqual({ "dyrected:deploy": "dyrected deploy", build: 'dyrected deploy --cmd "next build"' });
+  });
+});
+
+describe("ensureRulesPointer", () => {
+  it("adds the pointer to an instruction file that lacks it, once", async () => {
+    const file = path.join(dir, "AGENTS.md");
+    await fs.writeFile(file, "# My rules");
+    await ensureRulesPointer(file, "unused");
+    await ensureRulesPointer(file, "unused");
+
+    const text = await fs.readFile(file, "utf8");
+    expect(text.startsWith("# My rules\n\n")).toBe(true);
+    expect(text.match(/ai-rules\.md/g)).toHaveLength(1);
   });
 });

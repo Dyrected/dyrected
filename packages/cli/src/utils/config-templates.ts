@@ -20,7 +20,7 @@ export function buildStorageConfig(storage: string): string {
     case "local":
       return `localStorage({ uploadDir: './public/uploads', staticUrlPrefix: '/uploads' })`;
     case "s3":
-      return `s3Storage({ bucket: process.env.S3_BUCKET!, region: process.env.S3_REGION!, credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! } })`;
+      return `s3Storage({ bucket: process.env.S3_BUCKET!, region: process.env.S3_REGION!, credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! }, endpoint: process.env.S3_ENDPOINT || undefined, forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true', baseUrl: process.env.S3_BASE_URL || undefined })`;
     case "b2":
       return `b2Storage({ bucketId: process.env.B2_BUCKET_ID!, bucketName: process.env.B2_BUCKET_NAME!, applicationKeyId: process.env.B2_KEY_ID!, applicationKey: process.env.B2_APPLICATION_KEY! })`;
     case "cloudinary":
@@ -81,7 +81,7 @@ export function buildEnvTemplate(
   ];
 
   if (storage === "s3") {
-    lines.push(`S3_BUCKET=my-bucket`, `S3_REGION=us-east-1`, `S3_ACCESS_KEY_ID=`, `S3_SECRET_ACCESS_KEY=`);
+    lines.push(`S3_BUCKET=my-bucket`, `S3_REGION=us-east-1`, `S3_ACCESS_KEY_ID=`, `S3_SECRET_ACCESS_KEY=`, `# For S3-compatible services such as MinIO or R2. Leave unset for AWS.`, `# S3_ENDPOINT=`, `# S3_FORCE_PATH_STYLE=true`, `# The public address your files are served from. R2 needs one: its S3 endpoint refuses visitors.`, `# S3_BASE_URL=`);
   } else if (storage === "b2") {
     lines.push(`B2_BUCKET_ID=`, `B2_BUCKET_NAME=`, `B2_KEY_ID=`, `B2_APPLICATION_KEY=`);
   } else if (storage === "cloudinary") {

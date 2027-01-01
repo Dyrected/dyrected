@@ -58,6 +58,21 @@ async function ignoreBundles(cwd: string) {
   await fs.writeFile(gitignorePath, `${current}${separator}${entry}\n`);
 }
 
+/** Points a coding agent's instruction file at the rules, keeping whatever is already in it. */
+export async function ensureRulesPointer(filePath: string, content: string) {
+  // Claude loads a file through an `@` import; the others are asked to read it.
+  const pointer = path.basename(filePath) === "CLAUDE.md"
+    ? "@.dyrected/ai-rules.md"
+    : "Read and follow `.dyrected/ai-rules.md` for every Dyrected CMS task.";
+  if (!(await fs.pathExists(filePath))) {
+    await fs.outputFile(filePath, content);
+    return;
+  }
+  const current = await fs.readFile(filePath, "utf8");
+  if (current.includes(".dyrected/ai-rules.md")) return;
+  await fs.writeFile(filePath, `${current}${current.endsWith("\n") ? "" : "\n"}\n${pointer}\n`);
+}
+
 /** Quotes a command so a script's shell hands it to `deploy --cmd` unchanged. */
 const quoteCommand = (command: string) => `"${command.replace(/["\\$`]/g, "\\$&")}"`;
 
@@ -217,6 +232,10 @@ export function registerInit(program: Command) {
     )
     .option("-p, --path <path>", "Admin dashboard route path", "admin")
     .option(
+      "--examples",
+      "Also add example Pages and Posts collections, Navigation and Site Settings",
+    )
+    .option(
       "-o, --overwrite",
       "Overwrite existing config/env files without confirmation",
     )
@@ -248,6 +267,7 @@ After running init:
         storage?: string;
         path?: string;
         overwrite?: boolean;
+        examples?: boolean;
       }) => {
         console.log(chalk.bold("\n🚀 Welcome to Dyrected CMS\n"));
 
@@ -443,6 +463,17 @@ After running init:
           }
         }
 
+        let examples = !!options.examples;
+        if (!examples && !autoAccept) {
+          const answer = await prompts({
+            type: "confirm",
+            name: "examples",
+            message: "Add example content (Pages, Posts, Navigation, Site Settings)?",
+            initial: false,
+          });
+          examples = !!answer.examples;
+        }
+
         const packageManager = detectPackageManager(cwd);
 
         // ── 1. Install dependencies ────────────────────────────────────────────
@@ -472,6 +503,11 @@ After running init:
         }
 
         console.log(chalk.blue(`\nInstalling ${deps}...`));
+        const installCommands = [
+          buildAddCommand(packageManager, deps.split(" ")),
+          buildAddCommand(packageManager, devDeps, true),
+        ].filter(Boolean);
+        let installFailed = false;
         try {
           execSync(buildAddCommand(packageManager, deps.split(" ")), {
             cwd,
@@ -489,20 +525,12 @@ After running init:
             });
           }
         } catch {
+          installFailed = true;
           console.log(
             chalk.yellow(
-              "\nCould not auto-install. Run the following manually:",
+              "\nThe packages did not install. Setup will still write your files.",
             ),
           );
-          console.log(
-            chalk.cyan(`  ${buildAddCommand(packageManager, deps.split(" "))}`),
-          );
-          if (devDeps.length > 0) {
-            console.log(
-              chalk.cyan(`  ${buildAddCommand(packageManager, devDeps, true)}`),
-            );
-          }
-          console.log("");
         }
 
         // ── 2. Write dyrected.config.ts ───────────────────────────────────────
@@ -511,6 +539,7 @@ After running init:
             backend === "self-hosted"
               ? buildDyrectedConfig({
                   backend,
+                  examples,
                   dbImport: `import { ${db}Adapter } from '@dyrected/db-${db}'`,
                   storageImport: `import { ${
                     {
@@ -523,7 +552,7 @@ After running init:
                   dbConfig: buildDbConfig(db),
                   storageConfig: buildStorageConfig(storage),
                 })
-              : buildDyrectedConfig({ backend });
+              : buildDyrectedConfig({ backend, examples });
 
           const configPath = path.join(cwd, "dyrected.config.ts");
           if (await fs.pathExists(configPath)) {
@@ -580,6 +609,7 @@ After running init:
         console.log(chalk.green("✔  .env.example written"));
 
         const envPath = path.join(cwd, ".env");
+        await ignoreBundles(cwd);
         if (await fs.pathExists(envPath)) {
           const existingEnv = await fs.readFile(envPath, "utf-8");
           const missingVars = envContent
@@ -634,7 +664,8 @@ After running init:
           }
         }
 
-        await generateInitialTypes(cwd);
+        // Type generation imports the config, which needs the packages.
+        if (!installFailed) await generateInitialTypes(cwd);
 
         // ── AI rules ──────────────────────────────────────────────────────────
         const aiRulesPath = path.join(cwd, ".dyrected", "ai-rules.md");
@@ -665,11 +696,19 @@ After running init:
           },
         ];
         for (const pointer of agentRulePointers) {
-          if (!(await fs.pathExists(pointer.path)))
-            await fs.outputFile(pointer.path, pointer.content);
+          await ensureRulesPointer(pointer.path, pointer.content);
         }
 
         // ── Done ───────────────────────────────────────────────────────────────
+        if (installFailed) {
+          console.log(chalk.bold.red("\n✖ Dyrected is not ready yet: the packages did not install."));
+          console.log(chalk.cyan("  Fix the error above, then run:"));
+          for (const command of installCommands) console.log(chalk.cyan(`  ${command}`));
+          console.log(chalk.cyan("  npm run dyrected:generate-types"));
+          console.log(chalk.cyan("  npx dyrected doctor\n"));
+          process.exitCode = 1;
+          return;
+        }
         console.log(chalk.bold.green("\n✅ Dyrected is ready!\n"));
         if (isSpa) {
           console.log(
@@ -748,11 +787,11 @@ export function buildDyrectedConfig(options: {
   storageImport?: string;
   dbConfig?: string;
   storageConfig?: string;
+  examples?: boolean;
 }): string {
-  const configLines = [
-    `  collections: [Admins, Media, Pages, Posts],`,
-    `  globals: [Navigation, Settings],`,
-  ];
+  const configLines = options.examples
+    ? [`  collections: [Admins, Media, Pages, Posts],`, `  globals: [Navigation, Settings],`]
+    : [`  collections: [Admins, Media],`, `  globals: [],`];
   if (options.backend === "self-hosted") {
     configLines.push(
       `  db: ${options.dbConfig},`,
@@ -760,16 +799,81 @@ export function buildDyrectedConfig(options: {
     );
   }
 
+  const imports = [
+    "defineCollection",
+    "defineConfig",
+    "defineTextField",
+    "defineSelectField",
+    ...(options.examples
+      ? ["defineGlobal", "defineTextareaField", "defineRichTextField", "defineRelationshipField", "defineArrayField"]
+      : []),
+  ];
+
+  const exampleContent = `const Pages = defineCollection({
+  slug: 'pages',
+  labels: { singular: 'Page', plural: 'Pages' },
+  access: publicRead,
+  admin: {
+    icon: 'FileText',
+    useAsTitle: 'title',
+    // Jexl expression evaluated against the document (+ siteUrl). Relative
+    // results are prefixed with your site URL automatically.
+    previewUrl: "slug == 'home' ? '/' : '/' + slug",
+  },
+  fields: [
+    defineTextField({ name: 'title', required: true }),
+    defineTextField({ name: 'slug', required: true }),
+    defineRichTextField({ name: 'content' }),
+    defineRelationshipField({ name: 'featuredImage', relationTo: 'media' }),
+  ],
+})
+
+const Posts = defineCollection({
+  slug: 'posts',
+  labels: { singular: 'Post', plural: 'Posts' },
+  admin: { icon: 'Newspaper', useAsTitle: 'title' },
+  access: publicRead,
+  fields: [
+    defineTextField({ name: 'title', required: true }),
+    defineRichTextField({ name: 'content' }),
+    defineRelationshipField({ name: 'featuredImage', relationTo: 'media' }),
+  ],
+})
+
+// ── Globals ───────────────────────────────────────────────────────────────
+
+const Navigation = defineGlobal({
+  slug: 'navigation',
+  label: 'Navigation',
+  admin: { icon: 'Menu' },
+  access: { read: true, update: 'user != null' },
+  fields: [
+    defineArrayField({
+      name: 'menuItems',
+      fields: [
+        defineTextField({ name: 'label' }),
+        defineRelationshipField({ name: 'link', relationTo: 'pages' }),
+      ],
+    }),
+  ],
+})
+
+const Settings = defineGlobal({
+  slug: 'settings',
+  label: 'Site Settings',
+  admin: { icon: 'Settings' },
+  access: { read: true, update: 'user != null' },
+  fields: [
+    defineTextField({ name: 'siteName' }),
+    defineRelationshipField({ name: 'logo', relationTo: 'media' }),
+    defineTextareaField({ name: 'footerText' }),
+  ],
+})
+
+`;
+
   return `import {
-  defineCollection,
-  defineGlobal,
-  defineConfig,
-  defineTextField,
-  defineTextareaField,
-  defineSelectField,
-  defineRichTextField,
-  defineRelationshipField,
-  defineArrayField,
+${imports.map((name) => `  ${name},`).join("\n")}
 } from '@dyrected/core'
 ${options.dbImport ? `${options.dbImport}\n` : ""}${options.storageImport ? options.storageImport : ""}
 
@@ -832,68 +936,7 @@ const Media = defineCollection({
   ],
 })
 
-const Pages = defineCollection({
-  slug: 'pages',
-  labels: { singular: 'Page', plural: 'Pages' },
-  access: publicRead,
-  admin: {
-    icon: 'FileText',
-    useAsTitle: 'title',
-    // Jexl expression evaluated against the document (+ siteUrl). Relative
-    // results are prefixed with your site URL automatically.
-    previewUrl: "slug == 'home' ? '/' : '/' + slug",
-  },
-  fields: [
-    defineTextField({ name: 'title', required: true }),
-    defineTextField({ name: 'slug', required: true }),
-    defineRichTextField({ name: 'content' }),
-    defineRelationshipField({ name: 'featuredImage', relationTo: 'media' }),
-  ],
-})
-
-const Posts = defineCollection({
-  slug: 'posts',
-  labels: { singular: 'Post', plural: 'Posts' },
-  admin: { icon: 'Newspaper', useAsTitle: 'title' },
-  access: publicRead,
-  fields: [
-    defineTextField({ name: 'title', required: true }),
-    defineRichTextField({ name: 'content' }),
-    defineRelationshipField({ name: 'featuredImage', relationTo: 'media' }),
-  ],
-})
-
-// ── Globals ───────────────────────────────────────────────────────────────
-
-const Navigation = defineGlobal({
-  slug: 'navigation',
-  label: 'Navigation',
-  admin: { icon: 'Menu' },
-  access: { read: true, update: 'user != null' },
-  fields: [
-    defineArrayField({
-      name: 'menuItems',
-      fields: [
-        defineTextField({ name: 'label' }),
-        defineRelationshipField({ name: 'link', relationTo: 'pages' }),
-      ],
-    }),
-  ],
-})
-
-const Settings = defineGlobal({
-  slug: 'settings',
-  label: 'Site Settings',
-  admin: { icon: 'Settings' },
-  access: { read: true, update: 'user != null' },
-  fields: [
-    defineTextField({ name: 'siteName' }),
-    defineRelationshipField({ name: 'logo', relationTo: 'media' }),
-    defineTextareaField({ name: 'footerText' }),
-  ],
-})
-
-// ── Config ────────────────────────────────────────────────────────────────
+${options.examples ? exampleContent : ""}// ── Config ────────────────────────────────────────────────────────────────
 
 export default defineConfig({
 ${configLines.join("\n")}
