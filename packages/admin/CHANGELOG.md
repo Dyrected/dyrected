@@ -1,5 +1,37 @@
 # @dyrected/admin
 
+## 2.49.0
+
+### Minor Changes
+
+- f15be45: - `admin.allowNewOptions` on `select` and `multiSelect`: editors can add choices, and values already saved are offered again.
+  - Reads with no signed-in user no longer include `createdBy`, `updatedBy` or `provider_metadata`. Declare the field with its own `access.read` to keep it public.
+  - `defineImageField` keeps the literal `relationTo`, so it type-checks inside `defineCollection`.
+
+### Patch Changes
+
+- 07a059c: - Relationship fields always offer **Create new**, including while the related collection is empty.
+  - The first-account screen asks for the required text fields on your admins collection, such as `name`. The `init` status now returns them as `requiredFields`.
+  - AI Proposals has status tabs, a **Refresh** button, and reloads when you return to the browser tab.
+  - After a proposal is approved or rejected, other pages no longer show the old value while they reload.
+  - A project with no collections yet picks up its first deploy when you return to the admin.
+- 75648ce: Dependency updates for `npm audit` warnings:
+
+  - `nodemailer` 11, `mongodb` 7, and newer `mysql2` and `papaparse`.
+  - `@dyrected/db-mongodb` now needs MongoDB server 4.4 or later, and Node.js 20.19 or later.
+  - Removed `drizzle-orm`, which the SQLite and Postgres adapters listed but never used.
+  - `@dyrected/plugin-notifications` accepts `nodemailer` up to 11.
+
+- Updated dependencies [07a059c]
+- Updated dependencies [2272607]
+- Updated dependencies [75648ce]
+- Updated dependencies [a0a8956]
+- Updated dependencies [f15be45]
+- Updated dependencies [8f8557f]
+  - @dyrected/core@2.49.0
+  - @dyrected/sdk@2.49.0
+  - @dyrected/knowledge@0.10.6
+
 ## 2.48.0
 
 ### Minor Changes

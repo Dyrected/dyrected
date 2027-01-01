@@ -1,5 +1,17 @@
 # @dyrected/storage-s3
 
+## 2.49.0
+
+### Patch Changes
+
+- ebdbf33: With `endpoint` set and no `baseUrl`, file URLs now point at that S3-compatible service instead of at AWS.
+- Updated dependencies [07a059c]
+- Updated dependencies [2272607]
+- Updated dependencies [75648ce]
+- Updated dependencies [f15be45]
+- Updated dependencies [8f8557f]
+  - @dyrected/core@2.49.0
+
 ## 2.48.0
 
 ### Patch Changes

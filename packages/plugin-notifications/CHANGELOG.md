@@ -1,5 +1,16 @@
 # @dyrected/plugin-notifications
 
+## 9.1.2
+
+### Patch Changes
+
+- 75648ce: Dependency updates for `npm audit` warnings:
+
+  - `nodemailer` 11, `mongodb` 7, and newer `mysql2` and `papaparse`.
+  - `@dyrected/db-mongodb` now needs MongoDB server 4.4 or later, and Node.js 20.19 or later.
+  - Removed `drizzle-orm`, which the SQLite and Postgres adapters listed but never used.
+  - `@dyrected/plugin-notifications` accepts `nodemailer` up to 11.
+
 ## 9.1.1
 
 ### Patch Changes
