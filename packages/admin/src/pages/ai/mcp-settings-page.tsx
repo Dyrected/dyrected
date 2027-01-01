@@ -168,17 +168,17 @@ export function McpSettingsPage() {
                     <TableRow className="dy-bg-muted/30">
                       <TableHead>Name</TableHead>
                       <TableHead>Mode</TableHead>
-                      <TableHead>Last used</TableHead>
+                      <TableHead>Last used / expiry</TableHead>
                       <TableHead className="dy-text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {rows.map((row) => (
                       <TableRow key={row.id}>
-                        <TableCell className="dy-font-medium">
+                        <TableCell className="dy-break-words dy-font-medium">
                           {row.name}
                           <div className="dy-break-all dy-font-mono dy-text-[11px] dy-font-normal dy-text-muted-foreground/70">{row.hint}</div>
-                          <div className="dy-text-xs dy-font-normal dy-text-muted-foreground">Created by {row.createdBy ?? "—"}</div>
+                          <div className="dy-break-all dy-text-xs dy-font-normal dy-text-muted-foreground">Created by {row.createdBy ?? "—"}</div>
                         </TableCell>
                         <TableCell className="dy-text-xs">{modeLabel(row.mode)}</TableCell>
                         <TableCell className="dy-text-xs dy-text-muted-foreground">
