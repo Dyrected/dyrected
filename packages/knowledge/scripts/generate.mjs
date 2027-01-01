@@ -1506,14 +1506,31 @@ const docsByUrl = docEntries
   }))
   .sort((left, right) => left.url.localeCompare(right.url));
 
+// Splitting on a captured fence leaves prose at the even positions and code samples at the odd ones.
+const CODE_FENCE = /(^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*\2[ \t]*$)/gm;
+
+/** Applies `clean` to the prose only, so imports and comments inside code samples survive. */
+const outsideCode = (source, clean) => {
+  const parts = source.split(CODE_FENCE);
+  let result = "";
+  for (let index = 0; index < parts.length; index += 3) {
+    result += clean(parts[index]) + (parts[index + 1] ?? "");
+  }
+  return result;
+};
+
+// Whichever starts first wins: a comment takes the samples inside it, and a sample keeps its own comments.
+const FENCE_OR_COMMENT = new RegExp(`${CODE_FENCE.source}|\\{\\/\\*[\\s\\S]*?\\*\\/\\}`, "gm");
+
+const withoutComments = (source) => source.replace(FENCE_OR_COMMENT, (_match, fence) => fence ?? "");
+
 const normalizeMdx = (source) =>
-  source
-    .replace(/^---[\s\S]*?---\s*/, "")
-    .replace(/^import .*$/gm, "")
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
-    // Links are read outside the docs site, so make them absolute.
-    .replace(/(\]\(|href=["'])(\/docs\b)/g, "$1https://docs.dyrected.com$2")
-    .trim();
+  outsideCode(withoutComments(source.replace(/^---[\s\S]*?---\s*/, "")), (prose) =>
+    prose
+      .replace(/^import .*$/gm, "")
+      // Links are read outside the docs site, so make them absolute.
+      .replace(/(\]\(|href=["'])(\/docs\b)/g, "$1https://docs.dyrected.com$2"),
+  ).trim();
 
 const docsPreamble = [
   "Dyrected is a code-first content platform for custom websites.",
@@ -1521,6 +1538,8 @@ const docsPreamble = [
   "Define your content model in `dyrected.config.ts` and deploy it to Dyrected Cloud with `npx dyrected deploy`. Cloud hosts the database, storage, auth, content API and admin, and runs your hooks, access rules, tasks, custom components, plugins and webhook endpoints.",
   "",
   "Self-hosting is a hosting choice for the same platform: Dyrected runs inside your own server, where you choose the database and storage adapters, own deployments and migrations, and can mount your own server routes.",
+  "",
+  "After changing a project's config or setup, run `npx dyrected doctor`. It reports misconfiguration and how to fix each problem.",
 ].join("\n");
 
 const conciseDocs = docsByUrl

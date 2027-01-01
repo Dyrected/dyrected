@@ -12,7 +12,7 @@
     "dev": "tsc --watch"
   },
   "dependencies": {
-    "mongodb": "^6.6.2",
+    "mongodb": "^7.10.0",
     "@dyrected/core": "workspace:*"
   },
   "devDependencies": {

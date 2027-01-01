@@ -6,6 +6,8 @@ Define your content model in `dyrected.config.ts` and deploy it to Dyrected Clou
 
 Self-hosting is a hosting choice for the same platform: Dyrected runs inside your own server, where you choose the database and storage adapters, own deployments and migrations, and can mount your own server routes.
 
+After changing a project's config or setup, run `npx dyrected doctor`. It reports misconfiguration and how to fix each problem.
+
 ## AI Agent & Custom Streaming
 
 Canonical URL: https://docs.dyrected.com/docs/deliver-content/ai-agent-api
@@ -46,8 +48,8 @@ By the end of this guide, you will understand how `AIAgent` coordinates your con
 To use the agent in any server handler or script, instantiate `AIAgent` with your database adapter and configuration:
 
 ```ts
-
-
+import { AIAgent } from "@dyrected/core";
+import config from "./dyrected.config";
 
 const agent = new AIAgent({
   db: config.db,
@@ -76,9 +78,9 @@ Create an API route in `app/api/ai/chat/route.ts`:
 
 ```ts
 // app/api/ai/chat/route.ts
-
-
-
+import { NextRequest, NextResponse } from "next/server";
+import { AIAgent } from "@dyrected/core";
+import config from "@/dyrected.config";
 
 export const dynamic = "force-dynamic";
 
@@ -135,8 +137,8 @@ Create a server handler in `server/api/ai/chat.post.ts`:
 
 ```ts
 // server/api/ai/chat.post.ts
-
-
+import { AIAgent } from "@dyrected/core";
+import config from "~~/dyrected.config";
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event).catch(() => ({}));
@@ -194,9 +196,9 @@ If you are building a custom client widget or want direct control over raw strea
 
 ```ts
 // app/api/ai/stream/route.ts
-
-
-
+import { NextRequest, NextResponse } from "next/server";
+import { AIAgent } from "@dyrected/core";
+import config from "@/dyrected.config";
 
 export async function POST(req: NextRequest) {
   const { message, threadId = `session-${Date.now()}` } = await req.json();
@@ -245,8 +247,8 @@ export async function POST(req: NextRequest) {
 
 ```ts
 // server/api/ai/stream.post.ts
-
-
+import { AIAgent } from "@dyrected/core";
+import config from "~~/dyrected.config";
 
 export default defineEventHandler(async (event) => {
   const { message, threadId = `session-${Date.now()}` } = await readBody(event);
@@ -300,9 +302,9 @@ Here is a complete Telegram webhook handler:
 
 ```ts
 // app/api/telegram/webhook/route.ts
-
-
-
+import { NextRequest, NextResponse } from "next/server";
+import { AIAgent } from "@dyrected/core";
+import config from "@/dyrected.config";
 
 export async function POST(req: NextRequest) {
   const update = await req.json().catch(() => null);
@@ -392,7 +394,7 @@ These components are presentational: they take a field value as a prop and rende
 An [upload](https://docs.dyrected.com/docs/model-content/fields/image) field, once hydrated, gives you the upload document — its `url`, `width`, `height`, and `mimeType`. `DyrectedImage` renders it as an `<img>` (Next uses `next/image`, Nuxt uses `<NuxtImg>`), filling in dimensions and alt text from the document when you don't pass them:
 
 ```tsx
-
+import { DyrectedImage } from "@dyrected/react"; // or '@dyrected/next'
 
 <DyrectedImage media={post.coverImage} alt="Cover image" />;
 ```
@@ -400,7 +402,7 @@ An [upload](https://docs.dyrected.com/docs/model-content/fields/image) field, on
 When the file might be something other than an image — a video, a YouTube link, or a downloadable document — reach for `DyrectedMedia`, which inspects the `mimeType` and renders the right element. By default, it renders raw, unstyled HTML (`<img>`, `<video>`, `<audio>`, `<a>`) so it never conflicts with your own CSS or Tailwind setup:
 
 ```tsx
-
+import { DyrectedMedia } from "@dyrected/react";
 
 <DyrectedMedia media={post.attachment} fallback={<p>Unsupported file</p>} />;
 ```
@@ -420,7 +422,7 @@ If you are prototyping and want the opinionated, structured styling of the Dyrec
 An [icon](https://docs.dyrected.com/docs/model-content/fields/icon) field stores the _name_ of a Lucide icon, not its SVG. `DyrectedIcon` resolves that name to the icon and forwards any Lucide prop (`size`, `className`, `color`). Pass a `fallback` name for when the stored name is missing or was removed in an icon-library upgrade:
 
 ```tsx
-
+import { DyrectedIcon } from "@dyrected/react";
 
 <DyrectedIcon name={feature.icon} fallback="Circle" className="w-6 h-6" />;
 ```
@@ -430,7 +432,7 @@ An [icon](https://docs.dyrected.com/docs/model-content/fields/icon) field stores
 A [rich text](https://docs.dyrected.com/docs/model-content/fields/rich-text) field stores an HTML string produced by the editor. `DyrectedRichText` renders it inside a wrapper you can style:
 
 ```tsx
-
+import { DyrectedRichText } from "@dyrected/react"; // or '@dyrected/next'
 
 <DyrectedRichText content={post.body} className="prose" />;
 ```
@@ -442,7 +444,7 @@ Dyrected cleans the HTML when a document is saved, so scripts and event handlers
 A [URL](https://docs.dyrected.com/docs/model-content/fields/url) field stores the address together with the editor's label and the "Open in new tab" and "nofollow" choices. `DyrectedLink` turns all of that into an anchor:
 
 ```tsx
-
+import { DyrectedLink } from "@dyrected/react"; // or '@dyrected/next'
 
 <DyrectedLink value={page.cta} className="button" />;
 ```
@@ -456,9 +458,9 @@ If your router's own link component should handle the click, use `linkAttributes
 A [blocks](https://docs.dyrected.com/docs/model-content/fields/blocks) field is an array of items, each tagged with a `blockType`. Rather than writing a `switch`, give the `Blocks` component a map from each `blockType` to the component that renders it:
 
 ```tsx
-
-
-
+import { Blocks } from "@dyrected/react"; // or '@dyrected/next'
+import { Hero } from "./blocks/Hero";
+import { Cta } from "./blocks/Cta";
 
 <Blocks items={page.body} components={{ hero: Hero, cta: Cta }} />;
 ```
@@ -473,8 +475,8 @@ So in a Server Component, import the rendering components from the `/render` ent
 
 ```tsx
 // app/blog/[slug]/page.tsx — a Server Component
-
-
+import { DyrectedImage, DyrectedRichText, Blocks } from "@dyrected/next/render"; // or '@dyrected/react/render'
+import { Hero } from "./blocks/Hero";
 
 export default async function Post({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -537,12 +539,12 @@ By default, the component is completely unstyled, ensuring it never conflicts wi
 To display an asset, import the component and pass the media object or ID directly to the `media` prop. 
 
 ```tsx
-
+import { DyrectedMedia } from '@dyrected/admin/components'
 
 export default function AuthorProfile({ author }) {
   return (
     <div className="author-card">
-      
+      {/* Renders the uploaded avatar cleanly without opinionated borders */}
       <DyrectedMedia media={author.avatar} variant="avatar" className="w-16 h-16 rounded-full" />
       
       <h2>{author.name}</h2>
@@ -584,8 +586,8 @@ You can configure the component using the following props:
 You can pass framework-specific image components like Next.js `next/image` to the `imageComponent` prop for automatic WebP conversion and responsive resizing:
 
 ```tsx
-
-
+import Image from "next/image"
+import { DyrectedMedia } from "@dyrected/admin/components"
 
 <DyrectedMedia 
   media={post.cover} 
@@ -1673,8 +1675,8 @@ There are two normal ways to type that client:
 If you already generated `dyrected-types.ts`, you do not need to infer the schema again by hand. Use `DyrectedSchema` directly:
 
 ```ts
-
-
+import { createClient } from "@dyrected/sdk";
+import type { DyrectedSchema } from "./dyrected-types";
 
 const client = createClient<DyrectedSchema>({
   baseUrl: "https://example.com",
@@ -1796,7 +1798,7 @@ A `DyrectedError` carries three things worth reading:
 The common case is a duplicate value in a `unique` field. Catch it and show the message next to the input:
 
 ```ts
-
+import { DyrectedError } from '@dyrected/sdk'
 
 try {
   await client.create('pages', { title: 'Home', slug: 'home' })
@@ -2961,8 +2963,8 @@ If the action does not exist yet, define it first in [Actions](https://docs.dyre
 Pass the view slug, the action name, and any required document IDs or form inputs to `runAction`:
 
 ```ts
-
-
+import { createClient } from "@dyrected/sdk";
+import type { DyrectedSchema } from "./dyrected-types";
 
 const client = createClient<DyrectedSchema>({ baseUrl: "https://example.com" });
 
@@ -3172,8 +3174,8 @@ Both run your access rules and hooks. The difference is that the SDK always goes
 Use this when your code can import your Dyrected config, which means it runs on the same server as your content. Create the client once, in its own file, and reuse it:
 
 ```ts title="server-client.ts"
-
-
+import { createServerClient } from "@dyrected/core/server";
+import config from "./dyrected.config";
 
 export const server = createServerClient(config);
 ```
@@ -3190,7 +3192,7 @@ Calls are anonymous unless you say otherwise, so your `read` rules apply just as
 <Tab value="Nuxt">
 
 ```ts title="server/api/latest-posts.get.ts"
-
+import { server } from "../../server-client";
 
 export default defineEventHandler(async () => {
   const { docs } = await server.collection("posts").find({ sort: "-createdAt", limit: 3 });
@@ -3202,7 +3204,7 @@ export default defineEventHandler(async () => {
 <Tab value="Next.js">
 
 ```tsx title="app/latest-posts.tsx"
-
+import { server } from "../server-client";
 
 export default async function LatestPosts() {
   const { docs } = await server.collection("posts").find({ sort: "-createdAt", limit: 3 });
@@ -3253,8 +3255,8 @@ await server.collection("posts").update(postId, { featured: true }, { overrideAc
 If you see that error, don't switch the option on for this client. Pass the signed-in `user` instead, or, if this really is a seed script or job, create a second client for it:
 
 ```ts title="scripts/seed.ts"
-
-
+import { createServerClient } from "@dyrected/core/server";
+import config from "../dyrected.config";
 
 const trusted = createServerClient(config, { allowOverrideAccess: true });
 
@@ -3295,8 +3297,8 @@ Uploads, workflow transitions, password changes and bulk deletes are not part of
 A refused or failed lookup throws a `ServiceError`. Its `statusCode` matches what the REST API would answer:
 
 ```ts
-
-
+import { ServiceError } from "@dyrected/core/server";
+import { server } from "./server-client";
 
 try {
   await server.collection("posts").findOne("missing-id");
@@ -3324,7 +3326,7 @@ await server.collection("posts").create({ title: "Hello", views: "many" });
 This works when `config` is the value `defineConfig()` returned. If you annotate it as plain `DyrectedConfig`, TypeScript forgets your collections, and documents fall back to an object with an `id` and unknown fields. In that case, give the schema yourself, the same way you do for the SDK. Either an [`InferSchema`](https://docs.dyrected.com/docs/reference/typescript/infer-schema) type or your generated `DyrectedSchema` works:
 
 ```ts
-
+import type { DyrectedSchema } from "./dyrected-types";
 
 export const server = createServerClient<DyrectedSchema>(config);
 ```
@@ -3355,7 +3357,7 @@ Endpoints work in Cloud and self-hosted projects. In Cloud, run `npx dyrected de
 This endpoint accepts Paystack's "charge succeeded" call and marks the matching order as paid.
 
 ```ts title="dyrected.config.ts"
-
+import { defineConfig, defineEndpoint, hmacSignature } from "@dyrected/core";
 
 const paystack = defineEndpoint({
   name: "paystack",
@@ -3490,8 +3492,8 @@ This covers the common case. Write handlers that are safe to run twice anyway, s
 `testEndpoint` calls your endpoint the way a provider would. It signs the request with your endpoint's own verifier, so you never write a signature by hand in a test:
 
 ```ts title="paystack.test.ts"
-
-
+import { testEndpoint } from "@dyrected/core/testing";
+import config from "./dyrected.config";
 
 it("marks the order as paid", async () => {
   const res = await testEndpoint(config, "paystack", {
@@ -3516,7 +3518,7 @@ The secrets you pass are used only for that call and never touch `process.env`.
 You don't need a database for the test. If your config has no `db`, as in a Cloud project, `testEndpoint` uses a temporary one in memory. To check that a repeat delivery is answered once, give both calls the same database:
 
 ```ts
-
+import { InMemoryAdapter } from "@dyrected/core/testing";
 
 const shared = { ...config, db: new InMemoryAdapter() };
 ```
@@ -3606,7 +3608,7 @@ Even with external SSO, Dyrected keeps a local record for each admin. That's wha
 Dyrected treats the slug **`__admins`** specially: when a collection with that slug exists, it's automatically the dashboard's login gateway. Using it means you don't have to set `collectionSlug` at all.
 
 ```ts
-
+import { defineCollection, defineTextField, defineMultiSelectField, defineDateTimeField } from '@dyrected/core'
 
 export const Admins = defineCollection({
   slug: '__admins',
@@ -3637,8 +3639,8 @@ export const Admins = defineCollection({
 Add an external `adminAuth` block to `defineConfig`, with one provider to start:
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { Admins } from './collections/admins'
 
 export default defineConfig({
   collections: [Admins],
@@ -3919,8 +3921,8 @@ In Next.js, log the user in inside a Server Action, then store the returned toke
 ```ts
 // app/login/actions.ts
 'use server'
-
-
+import { cookies } from 'next/headers'
+import { createClient } from '@dyrected/sdk'
 
 const client = createClient({ baseUrl: process.env.NEXT_PUBLIC_DYRECTED_URL! })
 
@@ -3941,8 +3943,8 @@ On later requests, read the cookie on the server and hand the token to the SDK s
 
 ```ts
 // Reading the current user in a Server Component
-
-
+import { cookies } from 'next/headers'
+import { createClient } from '@dyrected/sdk'
 
 const client = createClient({ baseUrl: process.env.NEXT_PUBLIC_DYRECTED_URL! })
 
@@ -3963,7 +3965,7 @@ To keep signed-out visitors away from protected pages, check the cookie in middl
 
 ```ts
 // middleware.ts
-
+import { NextRequest, NextResponse } from 'next/server'
 
 export function middleware(req: NextRequest) {
   const token = req.cookies.get('dyrected-token')?.value
@@ -4021,7 +4023,7 @@ const { user, isLoggedIn, login, logout } = useDyrectedAuth('users', {
 The React package does not ship an auth hook, so you wire storage yourself against the SDK. The SDK holds the token **in memory only** — it never persists it — so on its own the session is lost on reload:
 
 ```ts
-
+import { createClient } from '@dyrected/sdk'
 
 const client = createClient({ baseUrl: import.meta.env.VITE_DYRECTED_URL })
 
@@ -4125,7 +4127,7 @@ Since tokens are signed with a secret you control, any service that holds the sa
 Verify with HS256 and the raw secret, then read the claims:
 
 ```ts
-
+import { jwtVerify } from 'jose'
 
 const secret = new TextEncoder().encode(process.env.DYRECTED_JWT_SECRET!)
 
@@ -4435,7 +4437,7 @@ An invite creates an account, so Dyrected holds it to the same rules as creating
 To keep editors from granting privileges, limit write access on the field that carries them:
 
 ```ts
-
+import { defineCollection, defineSelectField, defineTextField } from "@dyrected/core";
 
 const isAdmin = ({ user }: { user?: { roles?: string[] } }) =>
   Boolean(user?.roles?.includes("admin"));
@@ -4544,7 +4546,7 @@ A link is accepted when its origin (scheme, host and port) is one of these:
 Relative values such as `/reset-password` resolve against the request origin, so they always pass. If your reset or invite page lives on a different site than your API, the simplest fix is to list that site on the collection:
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Customers = defineCollection({
   slug: "customers",
@@ -4616,7 +4618,7 @@ Errors come back with a matching HTTP status and a consistent body:
 Through the SDK these surface as a `DyrectedError` with a `statusCode` and an `errors` array, so you can branch on the status:
 
 ```ts
-
+import { DyrectedError } from "@dyrected/sdk";
 
 try {
   await client.collection("users").login(email, password);
@@ -4681,7 +4683,7 @@ Add `auth: true` to a collection when you want the default setup. You declare on
 
 ```ts
 // dyrected.config.ts
-
+import { defineCollection } from "@dyrected/core";
 
 export const Users = defineCollection({
   slug: "users",
@@ -4752,7 +4754,7 @@ Tokens still expire on their own after 7 days by default (set `auth.tokenExpirat
 ## Log in and read the user
 
 ```ts
-
+import { createClient } from "@dyrected/sdk";
 
 const client = createClient({ baseUrl: process.env.NEXT_PUBLIC_DYRECTED_URL! });
 
@@ -4937,7 +4939,7 @@ Canonical URL: https://docs.dyrected.com/docs/deployment-and-operations/cloud/ap
 
 A Cloud project has two kinds of key. One is made to be seen. The other must stay private.
 
-AI tools don't use either of them. They connect with their own `dy_mcp_` token, which you can limit and revoke one tool at a time. See [Let AI Tools Edit Your Content](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server) (self-hosted apps only for now).
+AI tools don't use either of them. They connect with their own `dy_mcp_` token, which you can limit and revoke one tool at a time. See [Let AI Tools Edit Your Content](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server).
 
 | | Publishable key | Secret key |
 | --- | --- | --- |
@@ -5031,7 +5033,7 @@ A registry is the same map of keys to components you would pass to the admin in 
 First the component, in `BrandColorPicker.tsx`:
 
 ```tsx
-
+import type { AdminFieldComponentProps } from "@dyrected/react";
 
 export function BrandColorPicker({ value, onChange, disabled }: AdminFieldComponentProps) {
   return (
@@ -5048,8 +5050,8 @@ export function BrandColorPicker({ value, onChange, disabled }: AdminFieldCompon
 Then the registry, in `dyrected.components.ts`:
 
 ```ts
-
-
+import { defineAdminComponents } from "@dyrected/react";
+import { BrandColorPicker } from "./BrandColorPicker";
 
 export default defineAdminComponents({
   fields: { "brand-color-picker": BrandColorPicker },
@@ -5083,8 +5085,8 @@ const props = defineProps<{
 Then the registry, in `dyrected.components.ts`:
 
 ```ts
-
-
+import { defineAdminComponents } from "@dyrected/vue";
+import BrandColorPicker from "./BrandColorPicker.vue";
 
 export default defineAdminComponents({
   fields: { "brand-color-picker": BrandColorPicker },
@@ -5921,7 +5923,7 @@ If you're coming from other tools, note there is no `index: true` field property
 On the SQL adapters (Postgres, SQLite, MySQL), set `promoted: true` on a field to lift it out of the JSON blob and into its own typed column:
 
 ```ts
-
+import { defineCollection, defineTextField, defineSelectField } from '@dyrected/core'
 
 export const Posts = defineCollection({
   slug: 'posts',
@@ -5953,7 +5955,7 @@ You don't need to promote everything. Fields you rarely filter on are perfectly 
 In addition to promotion, Dyrected allows you to declare single-field and composite indexes directly on your collection definition using the `indexes` array:
 
 ```ts
-
+import { defineCollection, defineTextField, defineSelectField } from '@dyrected/core'
 
 export const Accounts = defineCollection({
   slug: 'accounts',
@@ -6035,7 +6037,7 @@ Renaming a field is the classic risky change: the new name has no data, and the 
 Set the field's `name` to the **new** key, and point `renameTo` at the **previous** key it should fall back to:
 
 ```ts
-
+import { defineCollection, defineTextField } from '@dyrected/core'
 
 export const Customers = defineCollection({
   slug: 'customers',
@@ -6081,7 +6083,7 @@ To align historical records with your new default, run a one-time backfill migra
 
 ```ts
 // scripts/backfill-status-defaults.ts
-
+import { client } from "../server/db";
 
 async function main() {
   const { docs } = await client.collection("orders").find({
@@ -6145,8 +6147,8 @@ Canonical URL: https://docs.dyrected.com/docs/deployment-and-operations/infrastr
 MongoDB is the adapter to choose when you want document-oriented storage. Install `@dyrected/db-mongodb`, give it a connection URL and a database name, and pass it as the `db` key in `dyrected.config.ts`.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { mongodbAdapter } from '@dyrected/db-mongodb'
 
 export default defineConfig({
   db: mongodbAdapter({
@@ -6161,6 +6163,8 @@ export default defineConfig({
 Set `DATABASE_URL` to a standard connection string (for example `mongodb://localhost:27017/dyrected`) and `MONGODB_DB_NAME` to the database to use within it. These are the same variable names `dyrected init` scaffolds, so a generated project already has them wired up. On startup Dyrected connects and is ready to read and write. This works with self-managed MongoDB and managed services like MongoDB Atlas.
 
 > **Dyrected Cloud manages the database for you.** You only configure a `db` adapter when you self-host. Cloud projects normally omit `db`. See the [Database overview](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/overview).
+
+You need MongoDB server 4.4 or later.
 
 ## Configuration
 
@@ -6210,8 +6214,8 @@ Canonical URL: https://docs.dyrected.com/docs/deployment-and-operations/infrastr
 MySQL is a solid relational choice when it's the database you already run. Install `@dyrected/db-mysql`, point it at your server, and pass it as the `db` key in `dyrected.config.ts`. It behaves like the [Postgres adapter](https://docs.dyrected.com/docs/deployment-and-operations/infrastructure/database/postgres): the same tables, the same promoted columns, the same transactions.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { mysqlAdapter } from '@dyrected/db-mysql'
 
 export default defineConfig({
   db: mysqlAdapter({ url: process.env.DATABASE_URL! }),
@@ -6257,8 +6261,8 @@ Prefer an environment-provided `url` when your host rotates credentials or manag
 If you need finer control over the underlying connection pool, such as tuning max connections or attaching an SSL certificate authority, pass `poolOptions`:
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { mysqlAdapter } from '@dyrected/db-mysql'
 
 export default defineConfig({
   db: mysqlAdapter({
@@ -6328,8 +6332,8 @@ In a self-hosted Dyrected project, the database adapter is what connects your ap
 Dyrected ships official adapters, and the same adapter contract lets you support other databases.
 
 ```ts
-
-
+import { defineConfig } from "@dyrected/core";
+import { postgresAdapter } from "@dyrected/db-postgres";
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -6537,8 +6541,8 @@ Canonical URL: https://docs.dyrected.com/docs/deployment-and-operations/infrastr
 Postgres is the adapter to reach for when you want a durable, relational database for production. You install `@dyrected/db-postgres`, point it at a connection URL, and pass it as the `db` key in `dyrected.config.ts`. From there Dyrected handles the tables and every read and write for you.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -6614,8 +6618,8 @@ Canonical URL: https://docs.dyrected.com/docs/deployment-and-operations/infrastr
 SQLite is the easiest database to start with. There's no server to run and no connection string to manage — Dyrected stores everything in a single file on disk. Install `@dyrected/db-sqlite`, point it at a filename, and pass it as the `db` key in `dyrected.config.ts`.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { sqliteAdapter } from '@dyrected/db-sqlite'
 
 export default defineConfig({
   db: sqliteAdapter({ filename: './data.db' }),
@@ -6679,7 +6683,7 @@ Collection [`beforeCommit` hooks](https://docs.dyrected.com/docs/deployment-and-
 The full database adapter is available in the write-side hooks — `afterChange`, `afterDelete`, and their global and workflow-transition equivalents — and it exposes a `transaction` method. Grouping writes is always explicit in Dyrected: there's no request-level transaction and no SDK transaction to reach for, so you call `db.transaction` at the point you need it. Pass it a callback; every operation you run on the adapter it hands back (`tx` below) is part of one atomic unit. Return normally to commit, or throw to roll everything back.
 
 ```ts
-
+import { defineCollection, defineTextField, defineSelectField } from '@dyrected/core'
 
 export const Posts = defineCollection({
   slug: 'posts',
@@ -6841,8 +6845,8 @@ The recommended path is to wire one provider first, keep the built-in templates,
 Here is the smallest complete setup with Resend:
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { Resend } from 'resend'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -6894,8 +6898,8 @@ This means you never have to serialize JSON payloads into fake HTML strings or p
 ### Provider recipe: Resend (Direct HTML)
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { Resend } from 'resend'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -6924,8 +6928,8 @@ export default defineConfig({
 Postmark supports both template-based delivery (by numeric ID or string alias) and standard HTML:
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import * as postmark from 'postmark'
 
 const client = new postmark.ServerClient(process.env.POSTMARK_SERVER_TOKEN!)
 
@@ -7016,8 +7020,8 @@ You can customize templates globally in `config.email.templates` or per collecti
 Each template can return either direct HTML or an external template configuration:
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { Resend } from 'resend'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -7121,7 +7125,7 @@ If your application has multiple auth collections (e.g., internal staff in `__ad
 Configure `auth.urls` and `auth.email.templates` on the collection:
 
 ```ts
-
+import { defineCollection, defineTextField } from '@dyrected/core'
 
 export const Customers = defineCollection({
   slug: 'customers',
@@ -7162,8 +7166,8 @@ You can dispatch emails directly using a third-party SDK or route them through D
 When you want direct control inside a specific collection hook using your email provider's client:
 
 ```ts
-
-
+import { defineCollection, defineConfig, defineEmailField } from '@dyrected/core'
+import { Resend } from 'resend'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -7200,7 +7204,7 @@ When `email.adminEditable: true` is enabled, administrators can manage non-auth 
 Inside your hook or custom API route, look up the active template from the database and dispatch it through Dyrected's `sendEmail` helper:
 
 ```ts
-
+import { defineCollection, defineEmailField, sendEmail } from '@dyrected/core'
 
 const Orders = defineCollection({
   slug: 'orders',
@@ -7269,7 +7273,7 @@ If you build a custom endpoint around the auth flows, you do not need to reimple
 For example, a custom forgot-password route can mint a reset token, render the default template (including any `templates.resetPassword` override you configured), and send it:
 
 ```ts
-
+import {
   buildResetPasswordEmail,
   sendEmail,
   signCollectionToken,
@@ -7460,8 +7464,8 @@ The `logger` option accepts either logger options with an optional destination s
 Pass a `{ options, destination? }` object when you want Dyrected to create the logger for you.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -7479,9 +7483,9 @@ export default defineConfig({
 If you want the logger to write somewhere other than the default stdout destination, pass a destination stream:
 
 ```ts
-
-
-
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
+import pino from 'pino'
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -7503,10 +7507,10 @@ This is the simplest way to change log level, logger name, or destination withou
 Pass a fully configured Pino logger when you already own the transport, formatting, or environment-specific setup.
 
 ```ts
-
-
-
-
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
+import pino from 'pino'
+import pinoPretty from 'pino-pretty'
 
 const logger = pino(
   { level: 'debug', name: 'my-app' },
@@ -7552,8 +7556,8 @@ Successful requests log at `info` when sampled. `4xx` requests log at `warn`, an
 You can make the request-logging surface explicit in config like this:
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -7580,8 +7584,8 @@ Dyrected only attempts body capture when:
 Multipart and binary payload contents are not logged. If a body is too large or cannot be parsed safely after capture, Dyrected logs metadata about the capture attempt instead of logging raw payload content.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -7644,8 +7648,8 @@ Default redacted body paths:
 You can extend that list with your own header names and JSON paths:
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -7676,8 +7680,8 @@ Supported target types:
 - `otlp`
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -7701,8 +7705,8 @@ This transport layer only applies when Dyrected is creating the logger.
 Dyrected uses OpenTelemetry for tracing. When tracing is enabled, Dyrected creates one request span per traced request and attaches request attributes such as method, route, status code, request id, site id, and workspace id.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -7729,8 +7733,8 @@ When a request span is active, Dyrected also adds `traceId` and `spanId` to the 
 Dyrected uses OpenTelemetry metrics internally. You can export those metrics through OTLP or expose them on a Prometheus scrape route.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -7765,8 +7769,8 @@ Sampling lets you keep noisy success-path traffic under control without dropping
 Dyrected samples successful request logs, request traces, and request-body capture separately. `4xx` and `5xx` requests are kept by default.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -8016,7 +8020,7 @@ A plugin is a function from your options to a description of what to add. Dyrect
 This plugin adds a `reviews_entries` collection and nothing else. It is the smallest useful shape, and every plugin you write will grow from it:
 
 ```ts title="src/server/index.ts"
-
+import { definePlugin } from "@dyrected/core";
 
 export const reviewsPlugin = definePlugin<{ requireApproval?: boolean }>((options) => ({
   name: "reviews",
@@ -8056,8 +8060,8 @@ Inside `config`, you do not edit the config by hand. You describe each change wi
 An app installs it like this:
 
 ```ts title="dyrected.config.ts"
-
-
+import { defineConfig } from "@dyrected/core";
+import { reviewsPlugin } from "@acme/dyrected-plugin-reviews";
 
 export default defineConfig({
   collections: [],
@@ -8146,7 +8150,7 @@ codeOptions: ["onSubmit"],
 If your plugin needs its own pages, forms or fields, write them as React components and register them under keys that start with your plugin's name:
 
 ```tsx title="src/admin/index.tsx"
-
+import type { AdminComponents } from "@dyrected/react";
 
 function ReviewsPage() {
   return <p>Reviews will go here.</p>;
@@ -8182,8 +8186,8 @@ Build the screens from the admin's own components, such as `Input`, `Button`, `R
 If you write Vue, start with `npx dyrected plugin create reviews --admin vue`. The admin runs on React, and the bridge from `@dyrected/vue/bridge` makes each Vue component render inside it, so the apps that install your plugin need no Vue setup.
 
 ```ts title="src/admin/index.ts"
-
-
+import { wrapComponents } from "@dyrected/vue/bridge";
+import Dashboard from "./Dashboard.vue";
 
 export default wrapComponents({
   pages: { "reviews.dashboard": Dashboard },
@@ -8295,9 +8299,9 @@ A plugin does not have to be published. In a monorepo, create it next to the app
 Dyrected ships test helpers so you can prove your plugin follows the rules. Import them from `@dyrected/core/testing`, which uses Node, so keep it out of anything an app or a browser loads:
 
 ```ts title="test/plugin.test.ts"
-
-
-
+import { describe, expect, it } from "vitest";
+import { testPlugin, testPluginAdmin } from "@dyrected/core/testing";
+import { reviewsPlugin } from "../src/server/index.js";
 
 describe("reviewsPlugin", () => {
   it("follows the plugin contract", () => {
@@ -8322,8 +8326,8 @@ It also warns about things you probably want to fix: a collection with no access
 `testPluginLayout` checks the folder rules from [Lay out the package](#lay-out-the-package). Give it your `src` folder, and it fails with the file and line of every import that crosses a boundary:
 
 ```ts title="test/layout.test.ts"
-
-
+import { it } from "vitest";
+import { testPluginLayout } from "@dyrected/core/testing";
 
 it("keeps the browser and the server apart", () => {
   testPluginLayout(new URL("../src", import.meta.url).pathname);
@@ -8368,10 +8372,9 @@ A visitor's browser never sends data straight to Dyrected's webhook endpoint. In
 
 ## Before you start
 
-- A self-hosted Dyrected project running `@dyrected/core` 2.32 or later.
-
-
-- A shared secret environment variable called `FORM_BUILDER_SECRET` set to the same random string on both your Dyrected app and your website server.
+- A Dyrected project, in Cloud or self-hosted, running `@dyrected/core` 2.32 or later.
+- A shared secret called `FORM_BUILDER_SECRET`, set to the same random string in two places: your website server's environment variables, and your Dyrected app. Self-hosted, that is an environment variable. In Cloud, run `npx dyrected secrets set FORM_BUILDER_SECRET <value>`.
+- In Cloud only: `DYRECTED_INTERNAL_URL=https://<project-slug>.dyrected.app` in your website's environment variables. The submit route below sends each form there. Without it, the route calls your own website and every submission fails.
 - An upload collection (default `media`) if your forms will accept file uploads.
 
 <Steps>
@@ -8393,9 +8396,9 @@ pnpm add @dyrected/plugin-form-builder
 Register `formBuilderPlugin()` in `dyrected.config.ts`. If you also use `@dyrected/plugin-notifications`, put `formBuilderPlugin()` **before** `notificationsPlugin()` so notification rules can watch `form-builder_submissions`.
 
 ```ts title="dyrected.config.ts"
-
-
-
+import { defineConfig } from "@dyrected/core";
+import { formBuilderPlugin } from "@dyrected/plugin-form-builder";
+import { notificationsPlugin } from "@dyrected/plugin-notifications";
 
 export default defineConfig({
   collections: [Media],
@@ -8419,7 +8422,7 @@ Starting your app adds two plugin collections (`form-builder_forms` and `form-bu
 When a visitor attaches a file, the submit endpoint verifies the submission and spam checks first, then saves the file through your upload collection acting as the `form-builder/submit` service actor. Grant that service actor `create` and `delete` access (used only to clean up orphaned files if saving the submission fails):
 
 ```ts title="collections/media.ts"
-
+import { defineCollection } from "@dyrected/core";
 
 const staff = "user != null && user.service == null";
 const formSubmitter = "user != null && user.service == 'form-builder/submit'";
@@ -8459,9 +8462,9 @@ Pass `formBuilderAdmin` first to `mergeAdminComponents` so any override you regi
 ```tsx title="src/app/admin/admin-client.tsx"
 "use client";
 
-
-
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import { mergeAdminComponents } from "@dyrected/react";
+import formBuilderAdmin from "@dyrected/plugin-form-builder/admin";
 
 const components = mergeAdminComponents(formBuilderAdmin);
 
@@ -8488,7 +8491,7 @@ Add a single server route on your website that signs incoming browser submission
 Create a Nitro POST route at `server/api/forms/submit.post.ts`:
 
 ```ts title="server/api/forms/submit.post.ts"
-
+import { createNuxtSubmitHandler } from "@dyrected/plugin-form-builder/proxy";
 
 export default defineEventHandler(
   createNuxtSubmitHandler({
@@ -8509,7 +8512,7 @@ export default defineEventHandler(
 Create an App Router route handler at `src/app/api/forms/submit/route.ts`:
 
 ```ts title="src/app/api/forms/submit/route.ts"
-
+import { createNextSubmitHandler } from "@dyrected/plugin-form-builder/proxy";
 
 export const POST = createNextSubmitHandler({
   dyrectedUrl: (request) => process.env.DYRECTED_INTERNAL_URL || new URL("/dyrected", request.url).toString(),
@@ -8534,7 +8537,7 @@ Import `FormBlock` from `@dyrected/plugin-form-builder/vue` and pass the form's 
 
 ```vue title="app/pages/contact.vue"
 <script setup lang="ts">
-
+import { FormBlock } from "@dyrected/plugin-form-builder/vue";
 </script>
 
 <template>
@@ -8553,7 +8556,7 @@ Import `FormBlock` from `@dyrected/plugin-form-builder/react` in a client compon
 ```tsx title="src/app/contact/page.tsx"
 "use client";
 
-
+import { FormBlock } from "@dyrected/plugin-form-builder/react";
 
 export default function ContactPage() {
   return (
@@ -8693,8 +8696,8 @@ Every submission runs through checks ordered from cheapest to most expensive so 
 Here is how to configure a built-in provider or plug in your own verification function:
 
 ```ts title="dyrected.config.ts"
-
-
+import { defineConfig, secretRef } from "@dyrected/core";
+import { customCaptcha, formBuilderPlugin, hcaptcha, recaptcha, turnstile } from "@dyrected/plugin-form-builder";
 
 export default defineConfig({
   collections: [],
@@ -8861,7 +8864,7 @@ When a client or editor sends a request with `X-Site-Id: tenant-acme`:
 Here is a complete, copy-pasteable `dyrected.config.ts` demonstrating how to load dynamic collections and globals based on the requesting `siteId`:
 
 ```ts title="dyrected.config.ts"
-
+import {
   defineConfig,
   defineEmailField,
   defineTextField,
@@ -8978,7 +8981,7 @@ Dynamic globals can be retrieved and updated dynamically:
 Frontend applications simply provide the target `X-Site-Id`. The SDK automatically interacts with both base and dynamic collections transparently:
 
 ```ts title="client.ts"
-
+import { createClient } from "@dyrected/sdk";
 
 const client = createClient({
   apiUrl: "https://cms.example.com",
@@ -9045,7 +9048,7 @@ In header-scoped multi-tenancy:
 Here is a complete, copy-pasteable `dyrected.config.ts` defining shared content, site-specific collections, site-specific globals, and an authentication collection with anti-spoofing rules:
 
 ```ts title="dyrected.config.ts"
-
+import {
   defineConfig,
   defineEmailField,
   defineJsonField,
@@ -9236,7 +9239,7 @@ The refusal looks like this:
 When configuring the `@dyrected/sdk` client in your frontend application (e.g. Next.js, Remix, Astro, or Vue), specify the `headers` option:
 
 ```ts title="lib/cms.ts"
-
+import { createClient } from "@dyrected/sdk";
 
 // Create client configured for Brand US
 export const cms = createClient({
@@ -9428,7 +9431,7 @@ The rule applies to every collection that declares a field named `tenantField`. 
 Give your user collection a tenant and your content collection the tenant field:
 
 ```ts title="dyrected.config.ts"
-
+import {
   defineConfig,
   defineEmailField,
   defineSelectField,
@@ -9584,7 +9587,7 @@ The same applies to `update` and `delete`, which is why the rules in Step 2 stay
 Your front end signs in and queries as usual. You never send the tenant when creating:
 
 ```ts title="client.ts"
-
+import { createClient } from "@dyrected/sdk";
 
 const client = createClient({ apiUrl: "https://cms.example.com" });
 
@@ -9667,7 +9670,7 @@ You will start with the **webhook** channel, which posts each message to a URL y
 A webhook needs something to receive it. This tiny script listens on port 4010 and prints whatever it is sent. Save it as `receiver.mjs` and run `node receiver.mjs` in a separate terminal:
 
 ```js title="receiver.mjs"
-
+import { createServer } from "node:http";
 
 createServer((req, res) => {
   let body = "";
@@ -9702,8 +9705,8 @@ pnpm add @dyrected/plugin-notifications
 Add the plugin to the `plugins` list. The `url` points at the receiver from step one, and plain `http` is allowed because it is on `localhost`:
 
 ```ts title="dyrected.config.ts"
-
-
+import { defineConfig } from "@dyrected/core";
+import { notificationsPlugin } from "@dyrected/plugin-notifications";
 
 export default defineConfig({
   collections: [],
@@ -9758,8 +9761,8 @@ That is all Nuxt needs. It also finds the plugin's admin screens from your confi
 Next.js has no long-running process to keep a timer, so you add a route that runs whatever tasks are due. Something else calls it every minute:
 
 ```ts title="src/app/api/cron/route.ts"
-
-
+import { dyrectedNextCronHandler } from "@dyrected/next/server";
+import config from "../../../../dyrected.config";
 
 export const { GET, POST } = dyrectedNextCronHandler(config);
 ```
@@ -9771,8 +9774,8 @@ Next.js also needs one line to show the plugin's admin screens. If your admin co
 ```tsx title="src/app/admin/admin-client.tsx"
 "use client";
 
-
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import notificationsAdmin from "@dyrected/plugin-notifications/admin";
 
 export function AdminClient(props: { baseUrl?: string; apiKey?: string }) {
   return <DyrectedAdmin {...props} components={notificationsAdmin} />;
@@ -10023,9 +10026,9 @@ If your host runs the route less often than once a minute, messages wait for the
 Most apps queue messages from code, for example after an order is placed. Use the [Server API](https://docs.dyrected.com/docs/deliver-content/server-api) client and `enqueueNotification`. It writes a `pending` message, and the task sends it within a minute:
 
 ```ts title="server/notify-order.ts"
-
-
-
+import { createServerClient } from "@dyrected/core/server";
+import { enqueueNotification } from "@dyrected/plugin-notifications";
+import config from "../dyrected.config";
 
 // A client for trusted code. Keep it out of request handlers.
 const server = createServerClient(config, { allowOverrideAccess: true });
@@ -10103,7 +10106,7 @@ For a webhook, the `to` field is just a label for you, such as the name of the s
 When you set a `secret`, every request carries an `X-Dyrected-Signature` header: `sha256=` followed by an HMAC-SHA256 of the raw request body, written as lowercase hex. Check it on your side so you know the call came from your app:
 
 ```ts title="verify-signature.ts"
-
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 export function isFromMyApp(rawBody: string, header: string | undefined, secret: string) {
   const expected = `sha256=${createHmac("sha256", secret).update(rawBody).digest("hex")}`;
@@ -10208,7 +10211,7 @@ A message can be at most 4096 characters, and the plugin refuses a longer one wh
 The Resend key, the WhatsApp token, the Slack webhook URL, the Telegram bot token and the webhook signing secret are all secrets. Give each as `process.env.NAME!` as in the examples above, or as `secretRef("NAME")`, which reads the environment variable of that name, or asks your `secrets` provider if you set one. On Cloud, save the value with `npx dyrected secrets set NAME --stdin` before you deploy. The plugin reads the value only when it sends, so the secret is not copied into your config or a deploy bundle.
 
 ```ts
-
+import { secretRef } from "@dyrected/core";
 
 notificationsPlugin({
   email: { from: "Acme <hello@acme.com>", apiKey: secretRef("RESEND_API_KEY") },
@@ -10298,8 +10301,8 @@ Canonical URL: https://docs.dyrected.com/docs/deployment-and-operations/plugins-
 A plugin packages a collection, background tasks, hooks and admin screens together, so you add a capability to your app by adding one line to `plugins` in your config instead of copying pieces around.
 
 ```ts title="dyrected.config.ts"
-
-
+import { defineConfig } from "@dyrected/core";
+import { notificationsPlugin } from "@dyrected/plugin-notifications";
 
 export default defineConfig({
   collections: [],
@@ -10379,7 +10382,7 @@ pnpm add @dyrected/plugin-seo
 Name the collections that should get SEO fields. Each one needs a `path`, which says where its documents live on your site. Keep the settings in one small file, so your config and your site read the same address and paths:
 
 ```ts title="seo-options.ts"
-
+import type { SeoOptions } from "@dyrected/plugin-seo/meta";
 
 export const seoOptions = {
   siteUrl: "https://example.com",
@@ -10396,8 +10399,8 @@ export const seoOptions = {
 Then bind these options once. Your pages call this file instead of repeating the settings:
 
 ```ts title="seo.ts"
-
-
+import { createSeo } from "@dyrected/plugin-seo/meta";
+import { seoOptions } from "./seo-options";
 
 export const seo = createSeo(seoOptions);
 ```
@@ -10410,9 +10413,9 @@ export const seo = createSeo(seoOptions);
 ### Add it to your config
 
 ```ts title="dyrected.config.ts"
-
-
-
+import { defineConfig } from "@dyrected/core";
+import { seoPlugin } from "@dyrected/plugin-seo";
+import { seoOptions } from "./seo-options";
 
 export default defineConfig({
   // …your collections, including "pages", "posts" and "media"
@@ -10440,9 +10443,9 @@ The Nuxt module registers the plugin's admin components for you. There is nothin
 ```tsx title="app/admin/admin-client.tsx"
 "use client";
 
-
-
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import { mergeAdminComponents } from "@dyrected/react";
+import seoAdmin from "@dyrected/plugin-seo/admin";
 
 const components = mergeAdminComponents(seoAdmin /* , your other components */);
 
@@ -10468,8 +10471,8 @@ export function AdminClient(props: { baseUrl?: string }) {
 
 ```vue title="app/pages/[...slug].vue"
 <script setup lang="ts">
-
-
+import { loadSeoSettings } from "@dyrected/plugin-seo/meta";
+import { seo } from "~~/seo";
 
 const route = useRoute();
 const slug = Array.isArray(route.params.slug) ? route.params.slug.join("/") : route.params.slug || "home";
@@ -10491,9 +10494,9 @@ useHead(seo.nuxtHead("pages", page, { settings: settings.value }));
 <Tab value="Next.js">
 
 ```tsx title="app/page.tsx"
-
-
-
+import { loadSeoSettings } from "@dyrected/plugin-seo";
+import { seo } from "@/lib/seo";
+import { server } from "@/lib/dyrected-server";
 
 const home = () => server.collection("pages").find({ where: { slug: { equals: "home" } }, limit: 1, depth: 1 });
 
@@ -10508,7 +10511,7 @@ export default async function Page() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: seo.jsonLdScript("pages", docs[0], { settings }) }} />
-      
+      {/* …your page */}
     </>
   );
 }
@@ -10517,7 +10520,7 @@ export default async function Page() {
 Spread `seo.base` into your root layout's `metadata`, once. It sets `metadataBase`, so relative image and canonical addresses resolve against your site:
 
 ```ts title="app/layout.tsx"
-
+import { seo } from "@/lib/seo";
 
 export const metadata = { ...seo.base /* , your other defaults */ };
 ```
@@ -10542,8 +10545,8 @@ Give it the same SDK client your site already uses. That works wherever your sit
 <Tab value="Nuxt">
 
 ```ts title="server/routes/sitemap.xml.ts"
-
-
+import { buildSitemapXml, sitemapEntries } from "@dyrected/plugin-seo";
+import { seoOptions } from "~~/seo-options";
 
 export default defineEventHandler(async (event) => {
   setHeader(event, "content-type", "application/xml");
@@ -10552,8 +10555,8 @@ export default defineEventHandler(async (event) => {
 ```
 
 ```ts title="server/routes/robots.txt.ts"
-
-
+import { loadSeoSettings } from "@dyrected/plugin-seo";
+import { seo } from "~~/seo";
 
 export default defineEventHandler(async (event) => {
   setHeader(event, "content-type", "text/plain");
@@ -10564,8 +10567,8 @@ export default defineEventHandler(async (event) => {
 `dyrectedClient(event)` is the small helper from the sitemap route above. Put it in `server/utils/dyrected-client.ts` so both routes share it:
 
 ```ts title="server/utils/dyrected-client.ts"
-
-
+import { createClient } from "@dyrected/sdk";
+import type { H3Event } from "h3";
 
 export function dyrectedClient(event: H3Event) {
   const config = useRuntimeConfig().public.dyrected;
@@ -10582,10 +10585,10 @@ export function dyrectedClient(event: H3Event) {
 <Tab value="Next.js">
 
 ```ts title="app/sitemap.ts"
-
-
-
-
+import type { MetadataRoute } from "next";
+import { createClient } from "@dyrected/sdk";
+import { sitemapEntries } from "@dyrected/plugin-seo";
+import { seoOptions } from "../../seo-options";
 
 // Rebuilt at most once an hour, so a crawler does not read your content on every visit.
 export const revalidate = 3600;
@@ -10706,7 +10709,7 @@ If you already have a language field, or a field that groups translations, use y
 Fetch a page's translations next to the page, and pass them in:
 
 ```ts
-
+import { findTranslations } from "@dyrected/plugin-seo/meta";
 
 const translations = await findTranslations(client, seoOptions, "pages", page);
 return seo.next("pages", page, { settings, translations });
@@ -10982,7 +10985,7 @@ Dyrected now ships with in-process API rate limiting enabled by default. Out of 
 That gives you a sensible default immediately, but it only works well if Dyrected can identify the real client correctly. If you are deployed behind a reverse proxy or platform edge, set `trustProxy` so Dyrected reads the forwarded client IP instead of treating the proxy hop as the caller:
 
 ```ts
-
+import { defineConfig } from "@dyrected/core";
 
 export default defineConfig({
   rateLimit: {
@@ -11146,7 +11149,7 @@ By the end of this page, you should know what each collection hook sees, what it
 Collection hooks live under the collection's `hooks` key:
 
 ```ts
-
+import { defineCollection, defineTextField } from '@dyrected/core'
 
 export const Posts = defineCollection({
   slug: 'posts',
@@ -11764,7 +11767,7 @@ By the end of this page, you should know which global hook to use for read shapi
 Globals support four lifecycle phases:
 
 ```ts
-
+import { defineGlobal, defineTextField } from '@dyrected/core'
 
 export const SiteSettings = defineGlobal({
   slug: 'site-settings',
@@ -11874,7 +11877,7 @@ For declarative `beforeChange` details, including the exact expression context, 
 `afterChange` runs after the global update is committed. This is the right place for cache revalidation, search-index sync, or notifying another system that site-wide config changed.
 
 ```ts
-
+import { defineGlobal, defineTextField } from '@dyrected/core'
 
 async function revalidateRoute(path: string) {
   await fetch(`https://example.com/api/revalidate?path=${encodeURIComponent(path)}`, {
@@ -11942,7 +11945,7 @@ Hooks are where content changes get cleaned up, shaped, or reacted to. You write
 This collection uses both sides of a write: `beforeChange` prepares what gets stored, and `afterChange` reacts once the write has succeeded.
 
 ```ts
-
+import { defineCollection, defineTextField } from '@dyrected/core'
 
 function slugify(value: string) {
   return value
@@ -12009,7 +12012,7 @@ Admin field hooks improve editing but are **not** a security boundary. If a rule
 To stop an operation, throw an error class from `@dyrected/core` with a message written for the person who will read it:
 
 ```ts
-
+import { defineCollection, ForbiddenError } from '@dyrected/core'
 
 export const Orders = defineCollection({
   slug: 'orders',
@@ -12685,8 +12688,8 @@ In Cloud, `npx dyrected deploy` is all you need: scheduled tasks are run for you
 A task is what you hand to `defineTask`, and you list it under `tasks` in your config. This one runs every fifteen minutes and expires payments that have sat in `pending` for over an hour, using only the `db` the runner gives it:
 
 ```ts
-
-
+import { defineCollection, defineConfig, defineSelectField, defineTask } from '@dyrected/core'
+import { SqliteAdapter } from '@dyrected/db-sqlite'
 
 const Payments = defineCollection({
   slug: 'payments',
@@ -12734,7 +12737,7 @@ When you self-host, Dyrected doesn't start the runner for you, because a timer i
 **On a long-lived Node server**, create the runner and start it. `start()` returns immediately, so it never delays your server booting:
 
 ```ts
-
+import { createTaskRunner } from '@dyrected/core'
 
 const runner = createTaskRunner(config)
 runner.start()
@@ -12955,7 +12958,7 @@ Audit logging is different from runtime logging. Runtime logs help you monitor a
 Set `audit: true` on any collection. That's the whole setup — Dyrected handles the logging for you.
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Orders = defineCollection({
   slug: "orders",
@@ -13267,7 +13270,7 @@ Put the catch-all page wherever you want the admin to live. The folder name is t
 
 ```tsx
 // app/cms/[[...path]]/page.tsx  → admin at /cms
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
 
 export default function AdminPage() {
   return <DyrectedAdmin />;
@@ -13282,7 +13285,7 @@ Render `<AdminUI />` from the route component your router maps to your chosen pa
 
 ```tsx
 // src/pages/Studio.tsx  → mapped to /studio in your router
-
+import { AdminUI } from "@dyrected/admin";
 
 export function StudioPage() {
   return (
@@ -13346,8 +13349,8 @@ This page assumes you already know how to register a custom page, from [Custom A
 ## A form in the admin's own style
 
 ```tsx title="NotifySettings.tsx"
-
-
+import { useState } from "react";
+import { Button, Input, Label, RadioOptions, SelectInput, Switch } from "@dyrected/react";
 
 export function NotifySettings() {
   const [name, setName] = useState("");
@@ -13475,7 +13478,7 @@ This button belongs in a view's header slot. It only renders for editors who can
 
 ```tsx
 // CheckInShortcut.tsx
-
+import { useAccess, useAdminClient, useAdminNavigate, useAdminNotify } from "@dyrected/react";
 
 export function CheckInShortcut() {
   const client = useAdminClient();
@@ -13583,7 +13586,7 @@ The names are the same and the results are plain objects:
 
 ```vue
 <script setup lang="ts">
-
+import { useAccess, useAdminNavigate, useAdminNotify, useDyrectedClient } from "@dyrected/vue";
 
 const client = useDyrectedClient();
 const { navigate, to } = useAdminNavigate();
@@ -13638,7 +13641,7 @@ Your component owns the **body** of the screen. Saving is not something you rebu
 Point the collection at a component key in `admin.components`. The key is yours to name, and you register it in step 3.
 
 ```ts
-
+import { defineCollection } from "@dyrected/core";
 
 export const guestResponses = defineCollection({
   slug: "guest-responses",
@@ -13669,8 +13672,8 @@ You can set three keys. Dyrected picks one by what the editor is doing:
 
 ```tsx
 // WalkInForm.tsx
-
-
+import { useState } from "react";
+import { DyrectedField, useAdminNotify, useDocumentForm } from "@dyrected/react";
 
 export function WalkInForm() {
   const { submit, permissions, cancel } = useDocumentForm();
@@ -13727,8 +13730,8 @@ Pass the component under the same key in `components.forms`:
 ```tsx
 "use client";
 
-
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import { WalkInForm } from "./WalkInForm";
 
 export function AdminClient() {
   return <DyrectedAdmin components={{ forms: { "guest-responses.walkIn": WalkInForm } }} />;
@@ -13762,8 +13765,8 @@ You rarely need to replace the whole body. `<DyrectedDefaultForm>` renders every
 
 ```tsx
 // GuestEditForm.tsx
-
-
+import { useState } from "react";
+import { DyrectedDefaultForm, useAdminNotify, useDocumentForm } from "@dyrected/react";
 
 export function GuestEditForm() {
   const { document, submit, permissions, form } = useDocumentForm();
@@ -13899,7 +13902,7 @@ Register the component the same way. The names are identical and state comes bac
 
 ```vue
 <script setup lang="ts">
-
+import { DyrectedField, useAdminNotify, useDocumentForm } from "@dyrected/vue";
 
 const { submit, permissions, cancel } = useDocumentForm();
 const notify = useAdminNotify();
@@ -13983,7 +13986,7 @@ Once both are in place, Dyrected adds the sidebar link, serves the page at `/pag
 Add it to `admin.navigation`. The `component` value is the key you will register in step 2, and the name is yours to choose:
 
 ```ts
-
+import { defineConfig, definePage } from "@dyrected/core";
 
 export default defineConfig({
   collections: [],
@@ -14015,9 +14018,9 @@ Register it under the same key, in `components.pages`. Your component receives `
 ```tsx
 "use client";
 
-
-
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import { defineAdminComponents } from "@dyrected/react";
+import { CheckInStation } from "./CheckInStation";
 
 const components = defineAdminComponents({
   pages: { "ops.checkInStation": CheckInStation },
@@ -14035,8 +14038,8 @@ In Next.js, components are functions, so they cannot be passed from a server com
 
 ```vue
 <script setup lang="ts">
-
-
+import { DyrectedAdmin, defineAdminComponents } from "@dyrected/vue";
+import CheckInStation from "~/components/admin-components/CheckInStation.vue";
 
 const components = defineAdminComponents({
   pages: { "ops.checkInStation": CheckInStation },
@@ -14064,8 +14067,8 @@ Your component renders the screen. Dyrected supplies the breadcrumb trail and th
 // CheckInStation.tsx
 "use client";
 
-
-
+import { useEffect, useState } from "react";
+import {
   useAccess,
   useAdminClient,
   useAdminNavigate,
@@ -14224,8 +14227,8 @@ The classes are Tailwind from your own app. Use whatever CSS you already use.
 ```vue
 <!-- CheckInStation.vue -->
 <script setup lang="ts">
-
-
+import { onBeforeUnmount, ref, watch } from "vue";
+import { useAccess, useAdminNotify, useDyrectedClient, usePageMeta } from "@dyrected/vue";
 
 interface Guest {
   id: string;
@@ -14317,8 +14320,8 @@ A few things in that code are worth pointing out:
 Custom pages get the admin's page chrome: a breadcrumb trail, a title, an optional description, and action buttons. Set them from inside your component with `usePageMeta`:
 
 ```tsx
-
-
+import { useState } from "react";
+import { usePageMeta } from "@dyrected/react";
 
 export function Reports() {
   const [exporting, setExporting] = useState(false);
@@ -14368,7 +14371,7 @@ Each action takes:
 Everything after `/pages/<slug>/` is passed to your page as `splat`, so one page can show different content for different paths without importing the admin's router. `usePageRoute` also gives you the query string and a way to move around inside the page:
 
 ```tsx
-
+import { usePageRoute } from "@dyrected/react";
 
 export function Reports() {
   const { splat, navigate } = usePageRoute();
@@ -14400,7 +14403,7 @@ Keep state that should survive a refresh, such as a search or a selected tab, in
 Use `useAdminNavigate` instead of typing addresses, because the admin may be mounted under a prefix or a hash router:
 
 ```tsx
-
+import { useAdminNavigate } from "@dyrected/react";
 
 export function QuickLinks() {
   const { navigate, to } = useAdminNavigate();
@@ -14462,8 +14465,8 @@ A page often needs more than collections: it posts to a route in your own app to
 
 ```ts
 // app/api/payouts/route.ts (route handler)
-
-
+import { cookies } from "next/headers";
+import { createClient } from "@dyrected/sdk";
 
 export async function POST() {
   const token = cookies().get("dyrected-token")?.value;
@@ -14495,7 +14498,7 @@ export async function POST() {
 
 ```ts
 // server/api/payouts.post.ts
-
+import { createClient } from "@dyrected/sdk";
 
 export default defineEventHandler(async (event) => {
   const token = getCookie(event, "dyrected_token_users");
@@ -14578,9 +14581,9 @@ export default defineConfig({
 Then provide the actual components under the `dashboard` group when you mount the admin, matched by the same keys:
 
 ```tsx
-
-
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import { WelcomeBanner } from "./WelcomeBanner";
+import { AnalyticsWidget } from "./AnalyticsWidget";
 
 export default function AdminPage() {
   return (
@@ -14611,7 +14614,7 @@ Dashboard slot components are handed enough to fetch data and greet the user:
 A typical banner just reads `user`; a widget uses `client` to fetch a count or recent activity. Here's the welcome banner from above:
 
 ```tsx
-
+import type { DashboardSlotProps } from "@dyrected/admin";
 
 export function WelcomeBanner({ user }: DashboardSlotProps) {
   return (
@@ -14658,7 +14661,7 @@ Dyrected seamlessly bridges `beforeList` to `beforeViewHeader` and other slot ke
 Each slot accepts an array of component keys so you can stack multiple extensions. Declare slot components per collection under `admin.components`:
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Posts = defineCollection({
   slug: "posts",
@@ -14678,9 +14681,9 @@ export const Posts = defineCollection({
 Then register the components under the `collectionList` group when you mount the admin, matched by the same keys:
 
 ```tsx
-
-
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import { PostsHeader } from "./PostsHeader";
+import { PostsSummary } from "./PostsSummary";
 
 export default function AdminPage() {
   return (
@@ -14710,7 +14713,7 @@ If a collection has multiple operational views (such as a Kanban pipeline, a Cal
 You can declare component slots directly inside [`defineView`](https://docs.dyrected.com/docs/model-content/operational-views/define-view):
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const kanbanPipeline = defineView({
   slug: "pipeline",
@@ -14756,7 +14759,7 @@ List slot components get everything about the current list — the data, its loa
 For example, a summary that shows the total count below the table:
 
 ```tsx
-
+import type { CollectionListSlotProps } from "@dyrected/admin";
 
 export function PostsSummary({ pagination, isLoading }: CollectionListSlotProps) {
   if (isLoading) return null;
@@ -14788,7 +14791,7 @@ When these slots render inside an [operational view](https://docs.dyrected.com/d
 The legacy list keys (`beforeList`, `afterListTable`, and the rest) are not quite the same as on a plain collection list. `response` is `undefined`, and `pagination` describes a single page with `total` equal to the number of documents loaded, not the server's total. For the true total, paging, filters, and selection, read the view's state with `useCollectionView()`:
 
 ```tsx
-
+import { useCollectionView } from "@dyrected/react";
 
 export function ArrivalsSummary() {
   const { documents, total, isFetching } = useCollectionView();
@@ -14891,7 +14894,7 @@ The prop still works, and it wins. If the same key exists in both places, the co
 
 ```vue
 <script setup lang="ts">
-
+import CustomStatusPill from "~/components/CustomStatusPill.vue";
 </script>
 
 <template>
@@ -14976,8 +14979,8 @@ export const Products = defineCollection({
 Then register the component under the same key in the `components.fields` map when you mount the admin:
 
 ```tsx
-
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import { BrandColorPicker } from "./BrandColorPicker";
 
 export default function AdminPage() {
   return (
@@ -15021,7 +15024,7 @@ If you'd rather not pass props around, call `useDocument()` for the record and `
 ```tsx
 "use client";
 
-
+import { useDocument, useField } from "@dyrected/react";
 
 type Rsvp = { id: string; leadName: string };
 
@@ -15045,7 +15048,7 @@ export function InviteMessage() {
 
 ```vue
 <script setup lang="ts">
-
+import { useDocument, useField } from "@dyrected/vue";
 
 type Rsvp = { id: string; leadName: string };
 
@@ -15073,7 +15076,7 @@ const { value, setValue } = useField<string>();
 Use `defineFieldComponent` when you want TypeScript to check `value` and `doc`. The first type is the field's value and the second is the record:
 
 ```tsx
-
+import { defineFieldComponent } from "@dyrected/react";
 
 type Rsvp = { id: string; leadPhone: string };
 
@@ -15304,7 +15307,7 @@ This component draws every kanban view as a row of columns. It reads which field
 
 ```tsx
 // PipelineBoard.tsx
-
+import { useCollectionView, useGroupedDocuments } from "@dyrected/react";
 
 export function PipelineBoard() {
   const { config, updateDocument, open, permissions } = useCollectionView();
@@ -15357,8 +15360,8 @@ Register it under the name `kanban`:
 ```tsx
 "use client";
 
-
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import { PipelineBoard } from "./PipelineBoard";
 
 export function AdminClient() {
   return <DyrectedAdmin components={{ viewLayouts: { kanban: PipelineBoard } }} />;
@@ -15428,7 +15431,7 @@ This component shows a summary line below a collection's list. It is a card whos
 
 ```tsx
 // PostsSummary.tsx
-
+import type { CSSProperties } from "react";
 
 const card: CSSProperties = {
   background: "hsl(var(--card))",
@@ -15511,7 +15514,7 @@ Prefer the variables. If you really need your own light and dark values, key the
 Or read the resolved theme in code with `useAdminTheme()`, which is covered in [Theme Hooks](https://docs.dyrected.com/docs/editor-experience/theme-hooks):
 
 ```tsx
-
+import { useAdminTheme } from "@dyrected/react";
 
 export function Badge({ children }: { children: React.ReactNode }) {
   const { resolvedTheme } = useAdminTheme();
@@ -15533,7 +15536,7 @@ Menus, dialogs, and tooltips from libraries such as Radix render in a portal at 
 The fix is to re-apply the admin's theme class and attribute on the portal's content. `useAdminTheme()` gives you both:
 
 ```tsx
-
+import { useAdminTheme } from "@dyrected/react";
 
 export function ThemedPortalContent({ children }: { children: React.ReactNode }) {
   const { themeClassName, resolvedTheme } = useAdminTheme();
@@ -15614,12 +15617,12 @@ Wrap your registration map in `defineAdminComponents`. It checks each group agai
 ```tsx
 "use client";
 
-
-
-
-
-
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import { defineAdminComponents } from "@dyrected/react";
+import { CheckInStation } from "./CheckInStation";
+import { ExecutiveHub } from "./ExecutiveHub";
+import { GuestHeadcountBanner } from "./GuestHeadcountBanner";
+import { SeatingChart } from "./SeatingChart";
 
 const components = defineAdminComponents({
   viewLayouts: { "guest-responses.seatingChart": SeatingChart },
@@ -15708,7 +15711,7 @@ Because the shell is shared, every custom view gets the same toolbar the table h
 Declare the view on the collection using `defineView` (or the `defineCustomView` helper) with `layout: "custom"` and a `component` key that you will register in step 3. The key is yours to name.
 
 ```ts
-
+import { defineAction, defineCustomView } from "@dyrected/core";
 
 const checkInAction = defineAction({
   name: "checkIn",
@@ -15744,7 +15747,7 @@ Your component reads the records and the view's state through hooks. This one gr
 
 ```tsx
 // SeatingChart.tsx
-
+import { useCollectionView, useGroupedDocuments, useViewActions } from "@dyrected/react";
 
 export function SeatingChart() {
   const { permissions, updateDocument, open } = useCollectionView();
@@ -15819,8 +15822,8 @@ Pass the component under the same key in `components.viewLayouts`. Your componen
 ```tsx
 "use client";
 
-
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
+import { SeatingChart } from "./SeatingChart";
 
 export function AdminClient() {
   return (
@@ -15942,7 +15945,7 @@ Unlike React, `@dyrected/vue` wraps all reactive state properties (`documents`, 
 
 ```vue
 <script setup lang="ts">
-
+import { useCollectionView, useGroupedDocuments } from "@dyrected/vue";
 
 const { documents, filters, permissions, updateDocument } = useCollectionView();
 const grouped = useGroupedDocuments("tableNumber");
@@ -16159,7 +16162,7 @@ If the font isn't loaded, the admin falls back to its default — so a blank res
 When branding options aren't enough — you want a different surface color, a tighter radius, a custom sidebar tint — the admin exposes all of its design tokens as CSS custom properties. First, make sure the admin's stylesheet is imported once in your app:
 
 ```ts
-
+import "@dyrected/admin/styles";
 ```
 
 Then override any token on the `.dy-admin-ui` class from your app's own global stylesheet. Scoping to `.dy-admin-ui` is deliberate: it keeps the admin's theme isolated so these variables never bleed into the rest of your app, and your app's styles never bleed in.
@@ -16289,7 +16292,7 @@ Editors usually reach the Detail View from a collection's views. In the table, o
 If a document does not need a read-first screen, set `detail: false`. Editors will navigate straight to the edit form instead.
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Pages = defineCollection({
   slug: "pages",
@@ -16314,7 +16317,7 @@ That is useful for content that editors almost always need to modify immediately
 The recommended starting point is a few sections with fields inside them. Each item can use `span` (out of 12 columns) to control how much width it occupies.
 
 ```ts
-
+import {
   defineCollection,
   defineNumberField,
   defineSelectField,
@@ -16381,7 +16384,7 @@ In this example, the overview section occupies eight columns and the pricing sec
 Detail Views work identically for globals. Use them to create a clean overview dashboard for site settings, company metadata, or theme configuration:
 
 ```ts
-
+import {
   defineArrayField,
   defineEmailField,
   defineGlobal,
@@ -16674,7 +16677,7 @@ Repeat layouts include:
 ### `displayText` and `displayDivider`
 
 ```ts
-
+import { displayDivider, displayText } from "@dyrected/core";
 
 export const reviewNotice = [
   displayText("Verify shipping addresses before changing order status to Shipped.", {
@@ -16787,7 +16790,7 @@ displayField("deliveryNotes", {
 Clean dashboards omit irrelevant data. Use the `expr` expression builder (or a serializable JEXL expression) to conditionally hide entire sections or fields when they do not apply to the current record.
 
 ```ts
-
+import { displaySection, expr } from "@dyrected/sdk";
 
 // Hide the entire fulfillment card if the guest didn't place an order
 displaySection("Order & Fulfillment", [
@@ -16818,7 +16821,7 @@ Always order items in the `detail` array in the exact sequential priority an on-
 Declares an individual field to render in the Detail View. It supports raw fields, nested dotted paths (e.g. `'author.name'`), and virtual/computed fields.
 
 ```ts
-
+import { displayField } from "@dyrected/core";
 
 displayField("status", {
   label: "Publication Status",
@@ -16873,7 +16876,7 @@ displayField("status", {
 Groups fields and sub-components into a structured card container with a header, icon, and optional badge.
 
 ```ts
-
+import { displaySection, displayField } from "@dyrected/core";
 
 displaySection("Inventory & Pricing", [
   displayField("sku", { span: 4, display: "copyable" }),
@@ -16909,7 +16912,7 @@ displaySection("Inventory & Pricing", [
 Creates a tabbed navigation container to organize deep or multi-faceted records without cluttering the screen.
 
 ```ts
-
+import { displayTabs, displayTab, displayField, displayRepeat } from "@dyrected/core";
 
 displayTabs([
   displayTab("Overview", [
@@ -16950,7 +16953,7 @@ displayTabs([
 Creates a balanced multi-column sub-grid inside sections or tabs.
 
 ```ts
-
+import { displayGrid, displayField } from "@dyrected/core";
 
 displayGrid(3, [
   displayField("city"),
@@ -16973,7 +16976,7 @@ displayGrid(3, [
 Renders array fields, line items, or sub-documents using `'table'`, `'cards'`, or `'list'` layouts.
 
 ```ts
-
+import { displayRepeat, displayField } from "@dyrected/core";
 
 displayRepeat("orderItems", [
   displayField("productName", { span: 6 }),
@@ -17007,7 +17010,7 @@ displayRepeat("orderItems", [
 Calculates live metrics, summaries, or KPI cards derived from `{ doc, user, db }` using JEXL expressions or async functions.
 
 ```ts
-
+import { displayComputed } from "@dyrected/core";
 
 // JEXL string expression
 displayComputed("Estimated Reading Time", 'math.ceil(doc.wordCount / 200) + " min"', {
@@ -17041,7 +17044,7 @@ displayComputed("Grand Total", ({ doc }) => doc.subtotal + doc.tax, {
 Renders descriptive copy, instructions, section headings, or warning callouts.
 
 ```ts
-
+import { displayText } from "@dyrected/core";
 
 displayText("Changes to this customer tier will affect monthly billing immediately.", {
   variant: "warning",
@@ -17065,7 +17068,7 @@ displayText("Changes to this customer tier will affect monthly billing immediate
 Adds horizontal divider lines to visually separate content blocks.
 
 ```ts
-
+import { displayDivider } from "@dyrected/core";
 
 displayDivider({ spacing: "lg" });
 ```
@@ -17085,7 +17088,7 @@ displayDivider({ spacing: "lg" });
 Mounts a custom React component registered into the Admin UI via component slots.
 
 ```ts
-
+import { displayCustom } from "@dyrected/core";
 
 displayCustom("RevenueChart", {
   props: { timeframe: "30d", showLegend: true },
@@ -18069,7 +18072,7 @@ The admin now marks an editor's browser when they sign in, and adds a **View sit
 <Tab value="Next.js">
 
 ```tsx title="app/layout.tsx"
-
+import { DyrectedEditBar } from "@dyrected/next/edit-bar";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -18108,7 +18111,7 @@ The button needs to know which document to open. Add a target to each page:
 <Tab value="Next.js">
 
 ```tsx title="app/[slug]/page.tsx"
-
+import { DyrectedEditTarget } from "@dyrected/next/edit-bar";
 
 // Inside your page component, after loading `page`:
 <DyrectedEditTarget collection="pages" id={page.id} />
@@ -18192,7 +18195,7 @@ Mark any collection in your schema with `auth: true` and it becomes a login coll
 
 ```ts
 // dyrected.config.ts
-
+import { defineCollection } from "@dyrected/core";
 
 export const Customers = defineCollection({
   slug: "customers",
@@ -18279,7 +18282,7 @@ Add `auth: true` to a collection when you want the default setup. You declare on
 
 ```ts
 // dyrected.config.ts
-
+import { defineCollection } from "@dyrected/core";
 
 export const Users = defineCollection({
   slug: "users",
@@ -18352,7 +18355,7 @@ Tokens still expire on their own after 7 days by default, but there is a real se
 ## Log in and read the user
 
 ```ts
-
+import { createClient } from "@dyrected/sdk";
 
 const client = createClient({ baseUrl: process.env.NEXT_PUBLIC_DYRECTED_URL! });
 
@@ -18433,7 +18436,7 @@ The admin fills the height of its parent. Give the parent a height:
 
 ```tsx
 // app/admin/[[...path]]/page.tsx
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
 
 export default function AdminPage() {
   return (
@@ -18460,8 +18463,8 @@ A demo needs two things: nothing real to damage, and no sign-in. Run a second Dy
 
 ```ts
 // demo.config.ts
-
-
+import { defineConfig } from "@dyrected/core";
+import { sqliteAdapter } from "@dyrected/db-sqlite";
 
 export default defineConfig({
   db: sqliteAdapter({ filename: ":memory:" }),
@@ -18484,8 +18487,8 @@ Mount it beside your real server, then point an admin at it:
 
 ```ts
 // app/demo-api/[...slug]/route.ts
-
-
+import { dyrectedNextHandler } from "@dyrected/next/server";
+import config from "../../../demo.config";
 
 export const { GET, POST, PATCH, PUT, DELETE, OPTIONS } = dyrectedNextHandler(config, { basePath: "/demo-api" });
 ```
@@ -18567,13 +18570,13 @@ That means the usual flow is:
 3. call `useDyrectedForm()` or `useField()` inside descendants
 
 ```tsx
-
+import {
   DyrectedFieldPathProvider,
   DyrectedFormProvider,
   useDyrectedForm,
   useField,
 } from "@dyrected/react";
-
+import { createDyrectedFormController } from "@dyrected/admin/public";
 
 const controller = createDyrectedFormController({
   collection: "posts",
@@ -18646,13 +18649,13 @@ In Vue, the same split exists, but the setup boundary uses `provideDyrectedForm(
 
 ```vue
 <script setup lang="ts">
-
+import {
   provideDyrectedFieldPath,
   provideDyrectedForm,
   useDyrectedForm,
   useField,
 } from "@dyrected/vue";
-
+import { createDyrectedFormController } from "@dyrected/admin/public";
 
 const controller = createDyrectedFormController({
   collection: "posts",
@@ -18739,7 +18742,7 @@ Those helpers are what save you from hand-building nested dotted paths everywher
 For reactive field transforms in the Admin form (such as auto-generating slugs or sanitizing inputs), declare serializable `admin.hooks.onChange` expressions with the type-safe `expr` expression builder:
 
 ```typescript
-
+import { defineTextField, expr } from "@dyrected/sdk";
 
 defineTextField({
   name: "slug",
@@ -19037,7 +19040,7 @@ The columns an editor sees come from `admin.defaultColumns` on the collection, f
 The table uses a single unified scroll container with a sticky header row and sticky selection column. As editors scroll long lists or wide schemas horizontally and vertically on desktop and mobile, column headers and selection controls stay pinned in view.
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineSelectField,
@@ -19196,8 +19199,8 @@ In React, wrap the part of your tree that needs Dyrected state in `DyrectedProvi
 ```tsx
 "use client";
 
-
-
+import { createClient } from "@dyrected/sdk";
+import {
   DyrectedProvider,
   useMediaLibrary,
   useMediaUpload,
@@ -19254,7 +19257,7 @@ In Vue, use the same public API through composables from `@dyrected/vue`. They e
 
 ```vue
 <script setup lang="ts">
-
+import { useMediaLibrary, useMediaUpload, useMediaURL } from "@dyrected/vue";
 
 const upload = useMediaUpload({ collectionSlug: "media" });
 const mediaURL = useMediaURL({ collection: "media" });
@@ -19460,7 +19463,7 @@ Every framework integration — `@dyrected/next`, `@dyrected/vue`, `@dyrected/nu
 
 ```tsx
 // app/admin/[[...path]]/page.tsx
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
 
 export default function AdminPage() {
   return <DyrectedAdmin />;
@@ -19576,7 +19579,7 @@ export const Posts = defineCollection({
 Preferences live server-side under your Dyrected API, and you can read or write them directly when you're building custom tooling or extending the admin. The SDK is the simplest way in — it exposes the same three operations the admin uses:
 
 ```ts
-
+import { createClient } from "@dyrected/sdk";
 
 const cms = createClient({ baseUrl: "...", apiKey: "..." });
 
@@ -19825,8 +19828,8 @@ The five recipes below are complete and copy-paste ready — each a real-world p
 A compliance flow that inserts a legal-review step and a dedicated approver role between drafting and publishing:
 
 ```ts
-
-
+import { defineCollection, defineTextField } from "@dyrected/core";
+import type { WorkflowConfig } from "@dyrected/core";
 
 const contractReview: WorkflowConfig = {
   initialState: "draft",
@@ -19864,7 +19867,7 @@ An `author` drafts and submits; only `counsel` can approve or send it back (and 
 Regulated settings — banking, finance, anything with separation-of-duties rules — often need two different people to sign off on a change, the classic **maker–checker** control. Separate roles aren't enough on their own, because one person can hold both. Add `requireAnotherUser: true` to the approval, and `locked: true` so the content can't change while it waits. Here a document is checked, then approved by someone else, before it can publish:
 
 ```ts
-
+import type { WorkflowConfig } from "@dyrected/core";
 
 const dualApproval: WorkflowConfig = {
   initialState: "draft",
@@ -19894,7 +19897,7 @@ Whoever wrote the document or gave the first sign-off can't give the second, eve
 Keep a document in an `approved` state and let a background job move it to `published` when its embargo time arrives. The workflow itself just adds the holding state:
 
 ```ts
-
+import type { WorkflowConfig } from "@dyrected/core";
 
 const embargo: WorkflowConfig = {
   initialState: "draft",
@@ -19919,7 +19922,7 @@ The "at the right time" part lives outside the workflow: a job compares each `sc
 For localized content, hold a document in a translation stage until every locale is ready, so a half-translated page never reaches the public:
 
 ```ts
-
+import type { WorkflowConfig } from "@dyrected/core";
 
 const localization: WorkflowConfig = {
   initialState: "draft",
@@ -19948,7 +19951,7 @@ const localization: WorkflowConfig = {
 News and magazine desks route a story through specialists before it runs — a copy editor, then a fact checker, then an editor who publishes. Each hand-off is its own capability, and the fact checker can kick a story back to the writer:
 
 ```ts
-
+import type { WorkflowConfig } from "@dyrected/core";
 
 const newsroom: WorkflowConfig = {
   initialState: "draft",
@@ -20025,7 +20028,7 @@ When you self-host, handlers live in your config and run inside your application
 Add handlers to the `events` block of your config. Each handler receives the event, so branch on `event.name` and `event.collection` before doing work:
 
 ```ts
-
+import { defineConfig } from "@dyrected/core";
 
 export default defineConfig({
   // collections, db, storage, and the rest of your config
@@ -20075,8 +20078,8 @@ events: {
 Self-hosted deployments should run the dispatcher on a schedule so failed or missed events continue retrying.
 
 ```ts
-
-
+import { dispatchPendingLifecycleEvents } from "@dyrected/core";
+import config from "./dyrected.config";
 
 const delivered = await dispatchPendingLifecycleEvents(config);
 console.log(`Delivered ${delivered} lifecycle events`);
@@ -20116,8 +20119,8 @@ Lifecycle events run after a change commits and are designed for side effects. W
 Use `beforeTransition` when the move should be blocked unless a rule passes:
 
 ```ts
-
-
+import { definePublishingWorkflow } from "@dyrected/core";
+import type { WorkflowConfig } from "@dyrected/core";
 
 const workflow: WorkflowConfig = {
   ...definePublishingWorkflow({ editors: ["writer"], publishers: ["editor"] }),
@@ -20189,8 +20192,8 @@ Fetch published data, pass it as `initialData`, render `data`. The same route se
 
 ```tsx
 // app/[slug]/page.tsx — Server Component: fetches published data
-
-
+import { getDyrectedClient } from "@dyrected/next/server";
+import PageView from "./page-view";
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -20204,8 +20207,8 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
 ```tsx
 // app/[slug]/page-view.tsx — Client Component: overlays draft data
 "use client";
-
-
+import { useLivePreview } from "@dyrected/react";
+import PageBlocks from "@/components/page-blocks";
 
 export default function PageView({ initialData }: { initialData: any }) {
   const { data: page, isLive } = useLivePreview({
@@ -20232,8 +20235,8 @@ Keep `@dyrected/next/server` in server files and `@dyrected/react` in Client Com
 Outside a meta-framework, fetch initial data client-side (via the SDK) and import from `@dyrected/react`.
 
 ```tsx
-
-
+import { useLivePreview } from "@dyrected/react";
+import PageBlocks from "./page-blocks";
 
 export default function PageView({ initialData }: { initialData: any }) {
   const { data: page, isLive } = useLivePreview({
@@ -20289,7 +20292,7 @@ In plain Vue, import from `@dyrected/vue` and fetch initial data yourself.
 
 ```vue
 <script setup lang="ts">
-
+import { useLivePreview } from "@dyrected/vue";
 
 const props = defineProps<{ initialData: any }>();
 
@@ -20317,7 +20320,7 @@ Click-to-edit lets an editor click an element in the preview and have the form f
 
 ```tsx
 // React / Next.js
-
+import { useDyPath } from "@dyrected/react";
 
 function Hero({ heading, subheading, cta, items }: any) {
   // Call useDyPath() once at the top of the component
@@ -20329,7 +20332,7 @@ function Hero({ heading, subheading, cta, items }: any) {
       {subheading && <p {...dy("subheading")}>{subheading}</p>}
       {cta && <button {...dy("cta")}>{cta}</button>}
 
-      
+      {/* Fully hook-safe in loops & nested maps */}
       <ul>
         {items?.map((item: any, idx: number) => (
           <li key={idx} {...dy(`items.${idx}.title`)}>
@@ -20382,9 +20385,9 @@ For a `blocks` field, `<Blocks>` (React) / `<DyrectedBlocks>` (Nuxt, auto-import
 
 ```tsx
 "use client";
-
-
-
+import { Blocks } from "@dyrected/react";
+import Hero from "./blocks/hero";
+import Cta from "./blocks/cta";
 
 const components = { hero: Hero, cta: Cta };
 
@@ -20398,7 +20401,7 @@ export default function PageBlocks({ layout }: { layout: any[] }) {
 
 ```vue
 <script setup lang="ts">
-
+import { defineAsyncComponent } from "vue";
 
 const components = {
   hero: defineAsyncComponent(() => import("~/components/blocks/Hero.vue")),
@@ -20431,7 +20434,7 @@ Because a page often renders a global *alongside* collection content, pass the g
 
 ```tsx
 "use client";
-
+import { useDyPath, useLivePreview } from "@dyrected/react";
 
 export function SiteFooter({ initialData }: { initialData: FooterData }) {
   const { data } = useLivePreview({ initialData, global: "site-navigation" });
@@ -20707,7 +20710,7 @@ const { data: article } = await useAsyncData(
 
 ```tsx
 // app/blog/[slug]/page.tsx — Server Component
-
+import { getDyrectedClient, getPreviewToken } from "@dyrected/next/server";
 
 export default async function Page({
   params,
@@ -20770,7 +20773,7 @@ Use an editorial workflow when content needs review, staged publishing, or an au
 If all you need is "edit privately, then publish," you don't have to define a workflow at all. Set `drafts: true` on the collection and Dyrected wires up a ready-made two-state publishing workflow for you.
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Pages = defineCollection({
   slug: "pages",
@@ -20799,7 +20802,7 @@ Drafts are visible to any signed-in admin user, so editors can see and work on u
 When you need review steps and role-based control, attach a `workflow` instead of `drafts`. Build one with `definePublishingWorkflow` — it gives you a ready-made three-state editorial flow and maps *your* app's role names onto it, so it fits whatever you already call your users.
 
 ```ts
-
+import { defineCollection, defineTextField, defineRichTextField, definePublishingWorkflow } from "@dyrected/core";
 
 export const Posts = defineCollection({
   slug: "posts",
@@ -20826,7 +20829,7 @@ You get three states — **draft → in review → published** — and four tran
 Roles decide *what* someone may do. They don't stop a publisher from approving their own article. If your team wants a second pair of eyes on everything, turn on these two options:
 
 ```ts
-
+import { defineCollection, defineTextField, definePublishingWorkflow } from "@dyrected/core";
 
 export const Posts = defineCollection({
   slug: "posts",
@@ -21750,7 +21753,7 @@ Administrators can ask the server for the menu a role receives. This is read-onl
 
 ```ts
 // app/api/preview-menu/route.ts
-
+import { cookies } from "next/headers";
 
 export async function GET(request: Request) {
   const role = new URL(request.url).searchParams.get("role") ?? "external";
@@ -21941,7 +21944,7 @@ Using the shared theme API means:
 In React, import the theme API from `@dyrected/react`. The highest-level entry is `AdminThemeProvider`, and the easiest way to apply the resolved theme class is `AdminThemedRoot`.
 
 ```tsx
-
+import {
   AdminThemeProvider,
   AdminThemedRoot,
   useAdminTheme,
@@ -21978,7 +21981,7 @@ In Vue, the equivalent setup is `provideAdminTheme()` plus `useAdminTheme()`.
 
 ```vue
 <script setup lang="ts">
-
+import { provideAdminTheme, useAdminTheme } from "@dyrected/vue";
 
 provideAdminTheme();
 
@@ -22044,7 +22047,7 @@ By the end of this page you will have a branded sign-in screen, a branded tab ti
 Add `appName` to `admin.branding` in your `dyrected.config.ts`. This works the same in a Next.js app and a Nuxt app, because the config file is shared:
 
 ```ts
-
+import { defineConfig } from "@dyrected/core";
 
 export default defineConfig({
   collections: [],
@@ -22081,7 +22084,7 @@ So a project with `titleSuffix: "— Acme Admin"` shows `Acme Admin` in the side
 Set the logo images under `branding`. Put the files in your app's `public/` folder (the same folder in Next.js and Nuxt), so the paths below resolve:
 
 ```ts
-
+import { defineConfig } from "@dyrected/core";
 
 export default defineConfig({
   collections: [],
@@ -22137,7 +22140,7 @@ You do not need to worry about a flash of the wrong name while the page loads. T
 Some screens are for the developer who set the project up, not for your editors. Switch them off with `features` and `links`:
 
 ```ts
-
+import { defineConfig } from "@dyrected/core";
 
 export default defineConfig({
   collections: [],
@@ -22576,9 +22579,9 @@ This pattern combines Dyrected's public media hooks into one page-level flow:
 
 
 ```tsx
-
-
-
+import { useState } from "react";
+import { createClient } from "@dyrected/sdk";
+import {
   DyrectedProvider,
   useMediaLibrary,
   useMediaUpload,
@@ -22726,13 +22729,13 @@ This pattern mounts one form boundary near the page root, then lets smaller comp
 
 
 ```tsx
-
+import {
   DyrectedFieldPathProvider,
   DyrectedFormProvider,
   useDyrectedForm,
   useField,
 } from "@dyrected/react";
-
+import { createDyrectedFormController } from "@dyrected/admin/public";
 
 const controller = createDyrectedFormController({
   collection: "customers",
@@ -22858,7 +22861,7 @@ This pattern mounts one theme boundary near the top of the app and uses `useAdmi
 
 
 ```tsx
-
+import {
   AdminThemeProvider,
   AdminThemedRoot,
   useAdminTheme,
@@ -22887,7 +22890,7 @@ export default function DashboardRoute() {
           <ThemeSwitcher />
         </header>
 
-        <main></main>
+        <main>{/* page content */}</main>
       </AdminThemedRoot>
     </AdminThemeProvider>
   );
@@ -23235,7 +23238,7 @@ Define the `Orders` and `PricingRules` collections. Notice how `Orders` includes
 
 ```ts
 // src/collections/Orders.ts
-
+import {
   defineCollection,
   defineTextField,
   defineNumberField,
@@ -23271,7 +23274,7 @@ export const Orders = defineCollection({
 
 ```ts
 // src/collections/PricingRules.ts
-
+import { defineCollection, defineTextField, defineNumberField } from "@dyrected/core";
 
 export const PricingRules = defineCollection({
   slug: "pricing-rules",
@@ -23292,10 +23295,10 @@ In `dyrected.config.ts`, instruct the assistant on your deposit policy and how t
 
 ```ts
 // dyrected.config.ts
-
-
-
-
+import { defineConfig } from "@dyrected/core";
+import { postgresAdapter } from "@dyrected/db-postgres";
+import { Orders } from "./src/collections/Orders";
+import { PricingRules } from "./src/collections/PricingRules";
 
 export default defineConfig({
   collections: [Orders, PricingRules],
@@ -23363,7 +23366,7 @@ Add a `views` array to the `Orders` collection from step 1:
 
 ```ts
 // src/collections/Orders.ts
-
+import {
   defineCollection,
   defineTextField,
   defineNumberField,
@@ -23594,7 +23597,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineBooleanField, defineCollection, defineTextField } from "@dyrected/core";
 
 export const Announcements = defineCollection({
   slug: "announcements",
@@ -23646,7 +23649,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineTextField, expr } from "@dyrected/core";
 
 export const toSlug = (value: unknown) =>
   String(value ?? "")
@@ -23719,7 +23722,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineNumberField,
@@ -23779,7 +23782,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineRelationshipField, defineTextField } from "@dyrected/core";
 
 export const Categories = defineCollection({
   slug: "categories",
@@ -23836,7 +23839,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineNumberField,
@@ -23880,7 +23883,7 @@ export const PricingRules = defineCollection({
   ],
 });
 
-
+import type { DyrectedConfig } from "@dyrected/core";
 
 export const config: DyrectedConfig = {
   collections: [Orders, PricingRules],
@@ -23921,7 +23924,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineNumberField, defineSelectField, defineTextField } from "@dyrected/core";
 
 export function calculateOrderTotals(item: Record<string, any> = {}) {
   const quantity = Number(item.quantity) || 0;
@@ -24040,7 +24043,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineNumberField, defineTextField, expr } from "@dyrected/core";
 
 export const Orders = defineCollection({
   slug: "orders",
@@ -24085,7 +24088,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineDateTimeField, defineTextField } from "@dyrected/core";
 
 export const Events = defineCollection({
   slug: "events",
@@ -24158,9 +24161,9 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
-
-
+import { defineCollection, defineTextField, defineDateField } from "@dyrected/core";
+import type { DyrectedConfig } from "@dyrected/core";
+import { z } from "zod";
 
 export const Appointments = defineCollection({
   slug: "appointments",
@@ -24238,13 +24241,13 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import {
   DyrectedFieldPathProvider,
   DyrectedFormProvider,
   useDyrectedForm,
   useField,
 } from "@dyrected/react";
-
+import { createDyrectedFormController } from "@dyrected/admin/public";
 
 const controller = createDyrectedFormController({
   collection: "customers",
@@ -24383,9 +24386,9 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
-
-
+import { useState } from "react";
+import { createClient } from "@dyrected/sdk";
+import {
   DyrectedProvider,
   useMediaLibrary,
   useMediaUpload,
@@ -24545,7 +24548,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import {
   AdminThemeProvider,
   AdminThemedRoot,
   useAdminTheme,
@@ -24574,7 +24577,7 @@ export default function DashboardRoute() {
           <ThemeSwitcher />
         </header>
 
-        <main></main>
+        <main>{/* page content */}</main>
       </AdminThemedRoot>
     </AdminThemeProvider>
   );
@@ -24611,7 +24614,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import {
   defineCollection,
   defineNumberField,
   defineSelectField,
@@ -24718,7 +24721,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineSelectField } from "@dyrected/core";
 
 export const Locations = defineCollection({
   slug: "locations",
@@ -24782,7 +24785,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineTextField, defineTextareaField } from "@dyrected/core";
 
 export const Documents = defineCollection({
   slug: "documents",
@@ -24832,7 +24835,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineRichTextField, defineTextField, publishingWorkflow } from "@dyrected/core";
 
 export const Posts = defineCollection({
   slug: "posts",
@@ -24874,7 +24877,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineBooleanField,
@@ -24961,7 +24964,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineEmailField,
@@ -25082,7 +25085,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineArrayField, defineGlobal, defineTextField, defineUrlField } from "@dyrected/core";
 
 export const Navigation = defineGlobal({
   slug: "navigation",
@@ -25139,7 +25142,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineBooleanField,
@@ -25250,7 +25253,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineBooleanField,
@@ -25325,7 +25328,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineNumberField,
@@ -25454,7 +25457,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineRelationshipField, defineTextField } from "@dyrected/core";
 
 const ownerConstraint = (user?: { sub?: string; roles?: string[] }) => {
   if (user?.roles?.includes("admin")) return true;
@@ -25521,7 +25524,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineRelationshipField, defineTextField } from "@dyrected/core";
 
 export const Projects = defineCollection({
   slug: "projects",
@@ -25583,7 +25586,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineBlock, defineBlocksField, defineCollection, defineTextField, defineTextareaField, defineUrlField } from "@dyrected/core";
 
 export const HeroBlock = defineBlock({
   slug: "hero",
@@ -25646,7 +25649,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineTextField, expr } from "@dyrected/core";
 
 export const Docs = defineCollection({
   slug: "docs",
@@ -25693,7 +25696,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineJoinField, defineRelationshipField, defineTextField } from "@dyrected/core";
 
 export const Users = defineCollection({
   slug: "users",
@@ -25754,7 +25757,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineTextField, defineTextareaField } from "@dyrected/core";
 
 export const Media = defineCollection({
   slug: "media",
@@ -25805,7 +25808,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Articles = defineCollection({
   slug: "articles",
@@ -25849,7 +25852,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Customers = defineCollection({
   slug: "customers",
@@ -25895,7 +25898,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineTab, defineTextField, defineTextareaField, defineUrlField } from "@dyrected/core";
 
 export const Pages = defineCollection({
   slug: "pages",
@@ -25945,7 +25948,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineEmailField, defineGlobal, defineTextField, defineUrlField } from "@dyrected/core";
 
 export const SiteSettings = defineGlobal({
   slug: "site-settings",
@@ -26000,7 +26003,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineTextareaField,
@@ -26124,7 +26127,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 const getWorkspaceId = (user?: unknown) => {
   if (!user || typeof user !== "object") return undefined;
@@ -26207,7 +26210,7 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
+import { defineCollection, defineTextField, defineTextareaField } from "@dyrected/core";
 
 export const Media = defineCollection({
   slug: "media",
@@ -26253,15 +26256,15 @@ Replace the example collection and field names with your own, and check any acce
 This is the canonical source compiled and behavior-tested by `@dyrected/knowledge`.
 
 ```ts
-
-
+import { useState } from "react";
+import {
   defineBooleanField,
   defineCollection,
   defineDateTimeField,
   defineNumberField,
   defineTextField,
 } from "@dyrected/core";
-
+import { DyrectedField, defineAdminComponents, useAdminNotify, useDocumentForm } from "@dyrected/react";
 
 export const GuestResponses = defineCollection({
   slug: "guest-responses",
@@ -26474,8 +26477,8 @@ If your developer sets `mcp.enabled` in `dyrected.config.ts`, that setting wins 
 Add one setting to your config, then restart your app:
 
 ```ts title="dyrected.config.ts"
-
-
+import { defineCollection, defineConfig } from "@dyrected/core";
+import { SqliteAdapter } from "@dyrected/db-sqlite";
 
 export default defineConfig({
   db: new SqliteAdapter({ filename: "content.db" }),
@@ -26524,10 +26527,10 @@ Use a token for a self-hosted app, a multi-tenant project, or a tool that asks f
 3. If the page offers sign-in, open **Advanced: connect with a token** first. Choose **Create token**, name it after the tool, pick **Propose changes**, then choose [what it can see](#choose-what-a-tool-can-see).
 4. Copy your tool's connection snippet, which already has the token in it, or copy the token on its own. You cannot see the token again after you close the window.
 
-The same page gives you a ready-made connection snippet for your tool. For Claude Code it looks like this:
+Use the address from your **AI tools** page, which gives you a ready-made connection snippet for your tool. On Cloud, the server is hosted by Dyrected, not by your website. Self-hosted inside a Next.js or Nuxt app, the API is served under `/dyrected`, so the address ends in `/dyrected/api/mcp`. For Claude Code it looks like this:
 
 ```bash
-claude mcp add --transport http dyrected https://example.com/api/mcp --header "Authorization: Bearer dy_mcp_YOUR_TOKEN"
+claude mcp add --transport http dyrected https://example.com/dyrected/api/mcp --header "Authorization: Bearer dy_mcp_YOUR_TOKEN"
 ```
 
 If one server hosts several projects, the tool also has to say which one it means, with an `X-Project-Id` header. The snippets on the **AI tools** page include it when you need it.
@@ -27311,7 +27314,7 @@ It does not yet:
 For routable content, set `admin.previewUrl` on the collection so Dyrected knows which frontend route to open:
 
 ```ts
-
+import { expr } from "@dyrected/sdk";
 
 admin: {
   useAsTitle: "title",
@@ -27338,7 +27341,7 @@ The `@dyrected/next` package re-exports the live preview hook, so a client compo
 ```tsx
 "use client";
 
-
+import { useLivePreview, DyrectedRichText } from "@dyrected/next";
 
 export function PreviewPageClient({
   initialPage,
@@ -27375,7 +27378,7 @@ For block content, that means rendering through `Blocks` and using `useDyPath()`
 // app/components/blocks/HeroBlock.tsx
 "use client";
 
-
+import { useDyPath } from "@dyrected/next";
 
 export function HeroBlock({ heading, subheading }: { heading: string; subheading?: string }) {
   // Call useDyPath() once at the top of your component
@@ -27602,7 +27605,7 @@ That mapping should feel boring on purpose. If the component already works, the 
 After you have converted the first few existing sections into blocks, add them to a `layout` field on the `pages` collection. This is the key schema change that turns a basic page model into a controlled landing-page builder.
 
 ```ts
-
+import {
   defineBlock,
   defineBlocksField,
   defineCollection,
@@ -27700,11 +27703,11 @@ In practice, the simplest path is usually to keep your existing section componen
 For example, a route can render the approved blocks like this:
 
 ```tsx
-
-
-
-
-
+import { Blocks } from "@dyrected/next";
+import { HeroSection } from "@/components/marketing/HeroSection";
+import { FeatureGridSection } from "@/components/marketing/FeatureGridSection";
+import { TestimonialSection } from "@/components/marketing/TestimonialSection";
+import { CallToActionSection } from "@/components/marketing/CallToActionSection";
 
 function HeroBlockView(props: {
   heading: string;
@@ -27909,7 +27912,7 @@ These are the top-level collection options that matter most first:
 This is a practical first `pages` collection:
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineRichTextField,
@@ -28031,7 +28034,7 @@ Most fields are plain values. The special cases are usually:
 For a Next.js app, the simplest starting point is the framework package's server-side client helper:
 
 ```tsx
-
+import { getDyrectedClient } from "@dyrected/next/server";
 
 const client = getDyrectedClient();
 ```
@@ -28043,9 +28046,9 @@ That helper creates a Dyrected SDK client from the current environment variables
 This example fetches one document from the `pages` collection and renders it in a route segment:
 
 ```tsx
-
-
-
+import { notFound } from "next/navigation";
+import { getDyrectedClient } from "@dyrected/next/server";
+import { DyrectedImage, DyrectedRichText } from "@dyrected/next";
 
 export default async function CmsPage({
   params,
@@ -28096,9 +28099,9 @@ Use plain JSX for ordinary text, dates, booleans, and simple relationships. Reac
 If your collection uses a `blocks` field, map each `blockType` to a real component:
 
 ```tsx
-
-
-
+import { Blocks } from "@dyrected/next";
+import { HeroBlock } from "@/components/blocks/HeroBlock";
+import { CtaBlock } from "@/components/blocks/CtaBlock";
 
 <Blocks
   items={page.layout}
@@ -28467,8 +28470,8 @@ Wrap your Next config with `withDyrected` once. This keeps the app and the embed
 
 ```ts
 // next.config.ts
-
-
+import type { NextConfig } from "next";
+import { withDyrected } from "@dyrected/next/config";
 
 const nextConfig: NextConfig = {};
 
@@ -28483,8 +28486,8 @@ The recommended path is to mount Dyrected at `/dyrected`, because that matches t
 
 ```ts
 // app/dyrected/[...route]/route.ts
-
-
+import { dyrectedNextHandler } from "@dyrected/next/server";
+import config from "../../../dyrected.config";
 
 export const { GET, POST, PUT, PATCH, DELETE, OPTIONS } =
   dyrectedNextHandler(config);
@@ -28510,7 +28513,7 @@ Create a normal App Router page and render `DyrectedAdmin` there:
 
 ```tsx
 // app/admin/page.tsx
-
+import { DyrectedAdmin } from "@dyrected/next/admin";
 
 export default function AdminPage() {
   return <DyrectedAdmin />;
@@ -28539,7 +28542,7 @@ Because Next App Router pages are server components by default, keep this state 
 
 ```tsx
 // app/admin/page.tsx
-
+import { AdminClientPage } from "./AdminClientPage";
 
 export default function AdminPage() {
   return <AdminClientPage />;
@@ -28550,8 +28553,8 @@ export default function AdminPage() {
 // app/admin/AdminClientPage.tsx
 "use client";
 
-
-
+import { useState } from "react";
+import { DyrectedAdmin } from "@dyrected/next/admin";
 
 export function AdminClientPage() {
   const [theme, setTheme] = useState<"system" | "light" | "dark">("system");
@@ -29013,7 +29016,7 @@ If a section is not already designed in the frontend, do not add it yet. The fas
 If you have not already done it during the earlier schema steps, this is the key schema change that turns a basic page model into a controlled landing-page builder.
 
 ```ts
-
+import {
   defineBlock,
   defineBlocksField,
   defineCollection,
@@ -29270,7 +29273,7 @@ These are the top-level collection options that matter most first:
 This is a practical first `pages` collection:
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineRichTextField,
@@ -29360,10 +29363,10 @@ my-nuxt-app/
 Then import your definitions into `dyrected.config.ts`:
 
 ```ts
-
-
-
-
+import { defineConfig } from "@dyrected/core";
+import { Pages } from "./dyrected/collections/pages";
+import { Posts } from "./dyrected/collections/posts";
+import { Settings } from "./dyrected/globals/settings";
 
 export default defineConfig({
   collections: [Pages, Posts],
@@ -29483,7 +29486,7 @@ If your collection uses a `blocks` field, map each `blockType` to a real compone
 
 ```vue
 <script setup lang="ts">
-
+import { defineAsyncComponent } from "vue";
 
 const blockComponents = {
   hero: defineAsyncComponent(() => import("~/components/blocks/HeroBlock.vue")),
@@ -29875,7 +29878,7 @@ If the Dyrected backend should run inside the Nuxt app, keep `apiBase` as a rela
 
 ```ts
 // nuxt.config.ts
-
+import config from "./dyrected.config";
 
 export default defineNuxtConfig({
   modules: ["@dyrected/nuxt"],
@@ -29901,8 +29904,8 @@ Nuxt 4 points `~` at the `app/` folder, so an import like `~/server/dyrected/acc
 For example, if you keep access rules in `dyrected/access.ts` and a database helper in `server/dyrected/db.ts`, you import them like this from anywhere in the project:
 
 ```ts
-
-
+import { isFinance } from '#dyrected/access'
+import { getDyrectedDb } from '#dyrected/server/db'
 ```
 
 The alias only points at the folder, so both files are yours to create. If you already define either alias in `nuxt.config.ts`, yours wins.
@@ -30203,7 +30206,7 @@ Use token-based preview later only when you need a separate token handoff instea
 Once the route can already render published content, let `useLivePreview` swap that content for draft updates while the preview is open:
 
 ```tsx
-
+import { DyrectedRichText, useLivePreview } from "@dyrected/react";
 
 export function PreviewPage({ initialPage }: { initialPage: any }) {
   const { data: page, isLive } = useLivePreview({
@@ -30233,7 +30236,7 @@ Click-to-edit only works reliably when the frontend renders fields through the p
 For block content, that usually means rendering through `Blocks` and using `useDyPath()` inside the block component:
 
 ```tsx
-
+import { useDyPath } from "@dyrected/react";
 
 export function HeroBlock({ heading, subheading }: { heading: string; subheading?: string }) {
   const dy = useDyPath();
@@ -30728,10 +30731,10 @@ Most fields are plain values. The special cases are usually:
 Wrap your app root once:
 
 ```tsx
-
-
-
-
+import ReactDOM from "react-dom/client";
+import { DyrectedProvider } from "@dyrected/react";
+import { createClient } from "@dyrected/sdk";
+import App from "./App";
 
 const client = createClient({
   baseUrl: import.meta.env.VITE_DYRECTED_URL,
@@ -30753,8 +30756,8 @@ This gives your routes one shared Cloud client instead of rebuilding it ad hoc i
 This example fetches one document from the `pages` collection and renders it in a client-side route:
 
 ```tsx
-
-
+import { useEffect, useState } from "react";
+import { DyrectedImage, DyrectedRichText, useDyrected } from "@dyrected/react";
 
 export function CmsPage({ slug }: { slug: string }) {
   const { client } = useDyrected();
@@ -30817,9 +30820,9 @@ Use plain JSX for ordinary text, dates, booleans, and simple relationships. Reac
 If your collection uses a `blocks` field, map each `blockType` to a real component:
 
 ```tsx
-
-
-
+import { Blocks } from "@dyrected/react";
+import { HeroBlock } from "./blocks/HeroBlock";
+import { CtaBlock } from "./blocks/CtaBlock";
 
 <Blocks
   items={page.layout}
@@ -30984,9 +30987,9 @@ The CLI writes the admin page component, but your app still owns the router.
 Add a route that points `/admin` at the generated page:
 
 ```tsx
-
-
-
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import HomePage from "./HomePage";
+import AdminPage from "./admin";
 
 export default function App() {
   return (
@@ -31156,10 +31159,10 @@ Create the SDK client once and provide it to the app root:
 
 ```tsx
 // src/main.tsx
-
-
-
-
+import ReactDOM from "react-dom/client";
+import { DyrectedProvider } from "@dyrected/react";
+import { createClient } from "@dyrected/sdk";
+import App from "./App";
 
 const client = createClient({
   baseUrl: import.meta.env.VITE_DYRECTED_URL,
@@ -31190,8 +31193,8 @@ For the guided flow, use [Adding a Visual Editor in React](https://docs.dyrected
 If the React app should host the admin too, render `DyrectedAdmin` on a dedicated route:
 
 ```tsx
-
-
+import { DyrectedAdmin } from "@dyrected/react";
+import "@dyrected/admin/styles";
 
 export function AdminPage() {
   return (
@@ -31216,9 +31219,9 @@ The component accepts:
 - `onThemeChange`: callback fired when the admin changes its preferred theme
 
 ```tsx
-
-
-
+import { useState } from "react";
+import { DyrectedAdmin } from "@dyrected/react";
+import "@dyrected/admin/styles";
 
 export function AdminPage() {
   const [theme, setTheme] = useState<"system" | "light" | "dark">("system");
@@ -31267,8 +31270,8 @@ pnpm add @dyrected/sdk
 Point the client at the app origin or Dyrected base URL. The SDK adds `/api` itself.
 
 ```ts
-
-
+import { createClient } from "@dyrected/sdk";
+import type { DyrectedSchema } from "./dyrected-types";
 
 export const client = createClient<DyrectedSchema>({
   baseUrl: process.env.DYRECTED_URL!,
@@ -31364,9 +31367,9 @@ Because the Vue `useLivePreview` composable takes its initial data at creation t
 ```vue
 <!-- PageRoute.vue -->
 <script setup lang="ts">
-
-
-
+import { computed } from "vue";
+import { useRoute } from "vue-router";
+import PreviewPageView from "./PreviewPageView.vue";
 
 const route = useRoute();
 const { docs, pending } = useDyrectedCollection("pages", {
@@ -31415,7 +31418,7 @@ For block content, that usually means rendering through `<Blocks>` and using `us
 
 ```vue
 <script setup lang="ts">
-
+import { useDyPath } from "@dyrected/vue";
 
 defineProps<{ heading: string; subheading?: string }>();
 
@@ -31909,10 +31912,10 @@ Most fields are plain values. The special cases are usually:
 Provide one configured client at app startup so the composables can reuse it everywhere:
 
 ```ts
-
-
-
-
+import { createApp } from "vue";
+import { createClient } from "@dyrected/sdk";
+import { DYRECTED_CLIENT_KEY } from "@dyrected/vue";
+import App from "./App.vue";
 
 const client = createClient({
   baseUrl: import.meta.env.VITE_DYRECTED_URL,
@@ -31931,8 +31934,8 @@ This example fetches one document from the `pages` collection and renders it in 
 
 ```vue
 <script setup lang="ts">
-
-
+import { computed } from "vue";
+import { useRoute } from "vue-router";
 
 const route = useRoute();
 
@@ -31978,8 +31981,8 @@ If your content type uses a `blocks` field, map each `blockType` to a real compo
 
 ```vue
 <script setup lang="ts">
-
-
+import HeroBlock from "@/components/blocks/HeroBlock.vue";
+import CtaBlock from "@/components/blocks/CtaBlock.vue";
 
 const blockComponents = {
   hero: HeroBlock,
@@ -32149,9 +32152,9 @@ The CLI writes the admin view, but your app still owns the router.
 Add a route that points `/admin` at the generated view:
 
 ```ts
-
-
-
+import { createRouter, createWebHistory } from "vue-router";
+import HomeView from "@/views/HomeView.vue";
+import AdminView from "@/views/AdminView.vue";
 
 export default createRouter({
   history: createWebHistory(),
@@ -32313,10 +32316,10 @@ Create the SDK client once and provide it at app boot:
 
 ```ts
 // src/main.ts
-
-
-
-
+import { createApp } from "vue";
+import { createClient } from "@dyrected/sdk";
+import { DYRECTED_CLIENT_KEY } from "@dyrected/vue";
+import App from "./App.vue";
 
 const client = createClient({
   baseUrl: import.meta.env.VITE_DYRECTED_URL,
@@ -32343,7 +32346,7 @@ For the full rendering workflow, use [Displaying Content in Vue](https://docs.dy
 ```vue
 <!-- src/pages/AdminPage.vue -->
 <script setup lang="ts">
-
+import { DyrectedAdmin } from "@dyrected/vue";
 </script>
 
 <template>
@@ -32371,8 +32374,8 @@ The component accepts:
 
 ```vue
 <script setup lang="ts">
-
-
+import { ref } from "vue";
+import { DyrectedAdmin } from "@dyrected/vue";
 
 const theme = ref<"system" | "light" | "dark">("system");
 const systemTheme = ref<"light" | "dark">("light");
@@ -32570,8 +32573,8 @@ Add the `ai` key to your `dyrected.config.ts`. Here is a complete, runnable setu
 
 ```ts
 // dyrected.config.ts
-
-
+import { defineConfig, defineCollection, defineTextField, defineNumberField } from "@dyrected/core";
+import { postgresAdapter } from "@dyrected/db-postgres";
 
 export const Services = defineCollection({
   slug: "services",
@@ -32734,7 +32737,7 @@ AI is for admin users only. Threads are private to the user you sign in as.
 ### 1. Creating threads and messaging
 
 ```ts
-
+import { DyrectedClient } from "@dyrected/sdk";
 
 const client = new DyrectedClient({
   baseUrl: "http://localhost:3000",
@@ -32843,7 +32846,7 @@ Out of the box, Dyrected protects your database without requiring any special co
 Here is a standard collection definition:
 
 ```ts
-
+import { defineCollection, defineTextField, defineEmailField } from "@dyrected/core";
 
 export const Customers = defineCollection({
   slug: "customers",
@@ -32895,7 +32898,7 @@ When you want granular control over individual fields, declare the `ai` property
 If a field contains sensitive customer details that the AI has no reason to inspect (such as billing addresses or government IDs), set `ai: { exclude: true }`. The field is stripped entirely from AI inspection tools and RAG vector chunks:
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Members = defineCollection({
   slug: "members",
@@ -32922,7 +32925,7 @@ export const Members = defineCollection({
 If you are building a specialized workflow where the AI assistant legitimately needs raw email addresses (for example, an email campaign generator or domain analyzer), set `ai: { allowRaw: true }`:
 
 ```ts
-
+import { defineCollection, defineEmailField } from "@dyrected/core";
 
 export const NewsletterSubscribers = defineCollection({
   slug: "subscribers",
@@ -32950,7 +32953,7 @@ For collections handling complex records, you can declare batch rules or program
 Use `excludeFields` to drop multiple sensitive attributes, and `redactFields` to replace values with `[REDACTED]`:
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Invoices = defineCollection({
   slug: "invoices",
@@ -32973,7 +32976,7 @@ export const Invoices = defineCollection({
 When you need custom de-identification—such as replacing customer names with anonymous tokens while preserving analytical utility—provide a `sanitizeDoc` function:
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const SupportTickets = defineCollection({
   slug: "support-tickets",
@@ -33003,7 +33006,7 @@ To scrub unstructured text across all collections before vector embeddings are g
 
 ```ts
 // dyrected.config.ts
-
+import { defineConfig } from "@dyrected/core";
 
 export default defineConfig({
   ai: {
@@ -33052,8 +33055,8 @@ Here is a complete, copy-pasteable `dyrected.config.ts` demonstrating customer p
 
 ```ts
 // dyrected.config.ts
-
-
+import { defineConfig, defineCollection, defineTextField, defineEmailField, defineNumberField } from "@dyrected/core";
+import { postgresAdapter } from "@dyrected/db-postgres";
 
 export const Customers = defineCollection({
   slug: "customers",
@@ -33116,7 +33119,7 @@ This page is the main home for how collections work in Dyrected. It should expla
 A collection stores many documents under one slug. Each document gets its own `id`, and each document follows the same field definition.
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Posts = defineCollection({
   slug: "posts",
@@ -33151,7 +33154,7 @@ Collections can also opt into behaviors such as authentication, uploads, workflo
 A collection can have more than one admin workspace. Add a `views` array with `defineView` — Dyrected turns each entry into its own table, board, calendar, gallery, or spreadsheet with a dedicated sidebar item, filter, columns, actions, and metrics.
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineBooleanField,
@@ -33962,7 +33965,7 @@ Turning on `auth` changes the role of the collection. It is not just "add a pass
 If your organization uses custom role naming (such as `super_admin` instead of the default `admin`), pass `adminRole` in your auth config:
 
 ```ts
-
+import { defineCollection } from "@dyrected/core";
 
 export const Admins = defineCollection({
   slug: "admins",
@@ -33986,7 +33989,7 @@ For collections representing external end users (such as `customers` or `subscri
 Configure `urls` and token expiration settings directly in `auth`:
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Customers = defineCollection({
   slug: "customers",
@@ -34038,7 +34041,7 @@ Set `initialData` when a collection should start with a few records instead of e
 Because a collection holds many documents, `initialData` is an array, and each entry becomes one starter document:
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Categories = defineCollection({
   slug: "categories",
@@ -34080,7 +34083,7 @@ Workflow-enabled collections also control how draft saving behaves in the Admin.
 Use the collection's `admin` config when you need to tune that editor behavior. The simplest example is a collection using `drafts: true`:
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Posts = defineCollection({
   slug: "posts",
@@ -34134,7 +34137,7 @@ Prefer the `expr` builder (`expr.concat`, `expr.ifElse`, or `expr.match`). It ke
 For single-prefix collections, use `expr.concat`:
 
 ```ts
-
+import { defineCollection, defineTextField, expr } from "@dyrected/sdk";
 
 export const Posts = defineCollection({
   slug: "posts",
@@ -34244,7 +34247,7 @@ Typical globals include site settings, navigation, footer content, legal copy, a
 A global is a single document identified by a slug. Editors open it directly and update the current value instead of creating multiple records.
 
 ```ts
-
+import { defineGlobal, defineTextField } from "@dyrected/core";
 
 export const SiteSettings = defineGlobal({
   slug: "site-settings",
@@ -34321,7 +34324,7 @@ Reach for this whenever a global holds settings only certain roles should touch,
 Use `hooks` when changing a global should do something beyond saving the value. The most common case is refreshing cached pages after site settings change, in an `afterChange` hook:
 
 ```ts
-
+import { defineGlobal, defineTextField } from "@dyrected/core";
 
 export const SiteSettings = defineGlobal({
   slug: "site-settings",
@@ -34343,7 +34346,7 @@ Globals support `beforeRead`, `afterRead`, `beforeChange`, and `afterChange`. Th
 `initialData` gives the global a starting value the first time it is fetched and found empty. Use it so a fresh project opens with sensible defaults instead of a blank form:
 
 ```ts
-
+import { defineGlobal, defineTextField } from "@dyrected/core";
 
 export const SiteSettings = defineGlobal({
   slug: "site-settings",
@@ -34655,8 +34658,8 @@ In self-hosted projects, you usually provide adapters and secrets yourself. In D
 Start with the smallest useful shape and grow from there:
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { postgresAdapter } from '@dyrected/db-postgres'
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -35450,7 +35453,7 @@ Trash is enabled out-of-the-box for all non-system collections with a 30-day ret
 Configure trash in your `defineCollection` definition:
 
 ```ts
-
+import { defineCollection, defineTextField } from "@dyrected/core";
 
 export const Articles = defineCollection({
   slug: "articles",
@@ -35493,7 +35496,7 @@ export const ActivityLogs = defineCollection({
 Set global defaults across all collections in `defineConfig`:
 
 ```ts
-
+import { defineConfig } from "@dyrected/core";
 
 export default defineConfig({
   // ... collections, db, etc.
@@ -35530,7 +35533,7 @@ You can inspect, restore, and manage trash items directly in your frontend or sc
 ### Client SDK
 
 ```ts
-
+import { createDyrectedClient } from "@dyrected/sdk";
 
 const client = createDyrectedClient({ baseURL: "https://your-api.com" });
 
@@ -35557,7 +35560,7 @@ await client.trash("articles").purge("articles:doc_123");
 Dyrected provides identical reactive hooks in `@dyrected/react` and `@dyrected/vue`:
 
 ```tsx
-
+import { useTrash } from "@dyrected/react";
 
 export function TrashDrawer({ collection }: { collection: string }) {
   const { entries, total, isLoading, restore, purge } = useTrash(collection);
@@ -35626,7 +35629,7 @@ Rules can be booleans, Jexl strings, functions or named policies, and all of the
 All four rules live under `access`. Here is a collection that lets any signed-in user read, restricts writing to editors, and reserves deletion for admins:
 
 ```ts
-
+import { defineCollection } from '@dyrected/core'
 
 export const Posts = defineCollection({
   slug: 'posts',
@@ -35981,7 +35984,7 @@ Before version 2.28.0 this collection was open like any other. Two setups may be
 - **Your only auth collection is for customers.** Dyrected treats it as the admin collection, so public sign-up is now refused. Add an `__admins` collection next to it:
 
 ```ts
-
+import { defineCollection } from "@dyrected/core";
 
 export const Admins = defineCollection({
   slug: "__admins",
@@ -36021,7 +36024,7 @@ Field rules can be Jexl strings, `false`, functions or named policies. Use a Jex
 Add an `access` object with `read`, `create`, and/or `update` to any field. Use the `expr` expression builder (or a serializable JEXL expression) for a conditional rule, or the literal `false` to always apply the restriction:
 
 ```ts
-
+import { defineTextareaField, expr } from "@dyrected/sdk";
 
 defineTextareaField({
   name: "internalNotes",
@@ -36167,7 +36170,7 @@ Globals accept the same rule shapes as collections: booleans, Jexl strings, func
 Attach `read` and `update` to the `access` key of a global. A typical setup makes settings readable by anyone (so your frontend can render them) while restricting edits to admins:
 
 ```ts
-
+import { defineGlobal } from '@dyrected/core'
 
 export const SiteSettings = defineGlobal({
   slug: 'site-settings',
@@ -36804,7 +36807,7 @@ By the end of this guide, you will understand how to build reactive conditions w
 Import the `expr` expression builder from `@dyrected/sdk` (or `@dyrected/core`):
 
 ```typescript
-
+import { defineCollection, defineNumberField, defineTextField, expr } from "@dyrected/sdk";
 
 export const Products = defineCollection({
   slug: "products",
@@ -36843,7 +36846,7 @@ Use `admin.condition` on any field or block to conditionally reveal it based on 
 Check if a field equals a specific value or is non-empty:
 
 ```typescript
-
+import { defineNumberField, defineTextField, expr } from "@dyrected/sdk";
 
 // Show field when 'hasCustomTax' is checked
 export const CustomTaxField = defineNumberField({
@@ -36869,7 +36872,7 @@ export const DeliveryDateField = defineTextField({
 In layout builders and polymorphic blocks, reveal fields only when a specific block layout variant is selected:
 
 ```typescript
-
+import { defineMediaField, expr } from "@dyrected/sdk";
 
 export const AvatarField = defineMediaField({
   name: "avatar",
@@ -36914,7 +36917,7 @@ The `admin.previewUrl` setting determines the frontend route loaded in the live 
 Safely combine static path prefixes with dynamic field identifiers:
 
 ```typescript
-
+import { defineCollection, expr } from "@dyrected/sdk";
 
 export const Articles = defineCollection({
   slug: "articles",
@@ -36963,7 +36966,7 @@ admin: {
 Define declarative Row-Level Security (RLS) policies evaluated against `{ doc, user }`:
 
 ```typescript
-
+import { defineCollection, expr } from "@dyrected/sdk";
 
 export const Documents = defineCollection({
   slug: "documents",
@@ -36988,7 +36991,7 @@ export const Documents = defineCollection({
 Automatically transform values live in the browser as the editor types:
 
 ```typescript
-
+import { defineCollection, defineTextField, expr } from "@dyrected/sdk";
 
 export const Posts = defineCollection({
   slug: "posts",
@@ -37534,7 +37537,7 @@ The first variant is the default. Like block slugs, keep variant slugs stable on
 Sometimes a field only makes sense in one layout — an avatar photo on a testimonial card, but not on a plain pull quote. Use the `expr` expression builder to declare clean variant visibility in your field's `admin.condition`:
 
 ```ts
-
+import { defineBlock, defineImageField, defineTextField, expr } from "@dyrected/sdk";
 
 defineBlock({
   slug: "testimonial",
@@ -38380,7 +38383,7 @@ Use the money field when a number is an amount of money and it has to add up exa
 Here is the simplest version, a balance in naira:
 
 ```ts
-
+import { defineCollection, defineMoneyField } from '@dyrected/core'
 
 export const Wallets = defineCollection({
   slug: 'wallets',
@@ -38405,7 +38408,7 @@ This check covers top-level money fields on collections (including ones inside a
 Set a fixed `currency` when every value uses the same one. When each document has its own, point `currencyField` at a sibling field that holds the ISO 4217 code:
 
 ```ts
-
+import { defineCollection, defineMoneyField, defineSelectField } from '@dyrected/core'
 
 export const Payments = defineCollection({
   slug: 'payments',
@@ -38815,7 +38818,7 @@ You will spend most of your modeling time here, so it helps to learn the shared 
 Every field is an object with at least a `type`. Named fields also carry a `name` that becomes the stored key, and a `label` that editors see in the admin UI.
 
 ```ts
-
+import { defineCollection, defineTextField, defineRichTextField, defineRelationshipField } from '@dyrected/core'
 
 export const Posts = defineCollection({
   slug: 'posts',
@@ -39977,7 +39980,7 @@ This makes the form easier to understand because editors can immediately tell wh
 Every field accepts an `admin.tab` name, and the admin panel groups fields that share that name onto the same tab. `defineTab` is the ergonomic way to do that across a set of fields at once: give it a label and a list of fields, and it stamps that tab name on each one.
 
 ```ts
-
+import {
   defineCollection,
   defineTab,
   defineTextField,
@@ -40400,7 +40403,7 @@ Under every link, editors get two checkboxes: **Open in a new tab** and **Don't 
 Dyrected stores the choice, and your site applies it. Build `target` and `rel` from the two flags:
 
 ```tsx title="components/cta-link.tsx"
-
+import type { UrlLinkValue } from '@dyrected/core'
 
 export function CtaLink({ value }: { value?: string | UrlLinkValue }) {
   if (!value) return null
@@ -40637,7 +40640,7 @@ The restriction applies only when `NODE_ENV` is `production`, so you can still e
 You can also manage folders and query assets programmatically using the `@dyrected/sdk` client:
 
 ```ts
-
+import { createClient } from "@dyrected/sdk";
 
 const client = createClient({
   baseUrl: "https://cms.example.com",
@@ -40695,8 +40698,8 @@ In practice, that means you usually create one dedicated `media` collection and 
 The usual setup is one upload-enabled `media` collection plus one storage adapter. This keeps file handling in one place and gives other collections a stable thing to relate to.
 
 ```ts
-
-
+import { defineCollection, defineConfig, defineTextField } from '@dyrected/core'
+import { localStorage } from '@dyrected/storage-local'
 
 export const Media = defineCollection({
   slug: 'media',
@@ -40854,7 +40857,7 @@ Do this when the shipped adapters do not match your infrastructure.
 At minimum, a custom adapter needs to upload files, delete them, and return a public URL:
 
 ```ts
-
+import type { FileData, StorageAdapter } from '@dyrected/core'
 
 export class MyStorageAdapter implements StorageAdapter {
   async upload(args: {
@@ -40906,8 +40909,8 @@ Canonical URL: https://docs.dyrected.com/docs/model-content/media/storage-adapte
 Use this page when you already understand upload collections and now need to decide where the file bytes should live. By the end, you should know which adapters Dyrected currently ships, which environment variables the CLI actually scaffolds, and which storage concerns belong here instead of on the upload collection page.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { s3Storage } from '@dyrected/storage-s3'
 
 export default defineConfig({
   storage: s3Storage({
@@ -40948,8 +40951,8 @@ The recommended path depends on how you are running Dyrected:
 Use local storage when the app and the uploaded files live on the same durable disk. This is the simplest path for local development and for single-node deployments with persistent storage.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { localStorage } from '@dyrected/storage-local'
 
 export default defineConfig({
   storage: localStorage({
@@ -40968,8 +40971,8 @@ This path does not need storage-specific environment variables. It is not the ri
 Use `s3Storage` when you need shared object storage. This is the general self-hosted production path.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { s3Storage } from '@dyrected/storage-s3'
 
 export default defineConfig({
   storage: s3Storage({
@@ -41008,8 +41011,8 @@ Keep the credentials server-side. Frontend code should consume the returned `doc
 Use `b2Storage` when you want the native B2 adapter instead of going through an S3-compatible layer.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { b2Storage } from '@dyrected/storage-b2'
 
 export default defineConfig({
   storage: b2Storage({
@@ -41038,8 +41041,8 @@ The runtime adapter also supports `baseUrl`, which is useful when your files are
 Use `cloudinaryStorage` when Cloudinary should own the delivery URL and media pipeline.
 
 ```ts
-
-
+import { defineConfig } from '@dyrected/core'
+import { cloudinaryStorage } from '@dyrected/storage-cloudinary'
 
 export default defineConfig({
   storage: cloudinaryStorage({
@@ -41248,7 +41251,7 @@ All mutations run through the collection's `beforeChange` and `afterChange` hook
 Define a row action using a JSON mutation object:
 
 ```ts
-
+import { defineAction } from "@dyrected/core";
 
 export const checkInAction = defineAction({
   name: "checkIn",
@@ -41269,7 +41272,7 @@ If an action requires user input (like selecting a seat, entering notes, or reco
 When triggered on a row, the dialog automatically **prefills with the document's current values**, allowing editors to inspect and tweak existing data rather than typing from scratch:
 
 ```ts
-
+import { defineAction, defineNumberField, defineTextField } from "@dyrected/core";
 
 export const assignTableAction = defineAction({
   name: "assignTable",
@@ -41299,7 +41302,7 @@ Action modal fields support the exact same reactivity engine and hooks as docume
 Here is a complete example of a payment recording action modal with dynamic prefilling, live total calculation, and conditional cheque inputs:
 
 ```ts
-
+import {
   defineAction,
   defineNumberField,
   defineSelectField,
@@ -41369,7 +41372,7 @@ export const recordPaymentAction = defineAction({
 Define actions that operate across multiple selected documents or view-wide:
 
 ```ts
-
+import { defineAction } from "@dyrected/core";
 
 export const markSelectedPaidAction = defineAction({
   name: "markSelectedPaid",
@@ -41395,7 +41398,7 @@ export const sendReminderAction = defineAction({
 Actions don't have to belong to a view. Add an `actions` array directly on the collection for verbs that work anywhere one document is in scope — most notably the read-only Detail View, where they render in the header toolbar (`type: "header"`) or inline via `displayAction(name)` in the `detail` schema:
 
 ```ts
-
+import { defineAction, defineCollection, displayAction, displaySection } from "@dyrected/core";
 
 const markShippedAction = defineAction({
   name: "markShipped",
@@ -41427,7 +41430,7 @@ The same action definition can also be referenced from a `defineView`'s own `act
 Supply an async `handler` function to run your own logic or call external APIs, such as Stripe or Slack. In Cloud it runs in the [isolate runtime](https://docs.dyrected.com/docs/deployment-and-operations/cloud/isolate-runtime):
 
 ```ts
-
+import { defineAction } from "@dyrected/core";
 
 export const chargeGuestAction = defineAction({
   name: "chargeGuest",
@@ -41452,7 +41455,7 @@ The data returned from `handler` automatically merges into the document through 
 Header actions (`type: "header"`) run at the view or collection level rather than against a single row. Because there is no single target row, the handler receives `doc: null` and `docs: []`:
 
 ```ts
-
+import { defineAction } from "@dyrected/core";
 
 export const syncReportsAction = defineAction({
   name: "syncReports",
@@ -41474,7 +41477,7 @@ Header action handlers can accept user input through `fields`, enforce permissio
 When a handler cannot complete, throw an error with a message written for the editor who will read it. `@dyrected/core` provides classes that carry the right HTTP status, so you never hand-roll status codes:
 
 ```ts
-
+import { defineAction, defineTextField, ValidationError } from "@dyrected/core";
 
 export const refundOrderAction = defineAction({
   name: "refund",
@@ -41499,7 +41502,7 @@ The server answers with your status and message. The SDK surfaces that message o
 Say an order is already baking. A **Start baking** button on it only invites a mistake. Add a `condition` so the action appears on the records it makes sense for:
 
 ```ts
-
+import { defineAction } from "@dyrected/core";
 
 export const startBakingAction = defineAction({
   name: "startBaking",
@@ -41596,7 +41599,7 @@ One `views` entry becomes one sidebar item, one route (`/collections/:slug/views
 To configure a table view, specify a `slug`, `label`, and the `columns` you want visible:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const attendingGuests = defineView({
   slug: "attending-guests",
@@ -41615,7 +41618,7 @@ Dyrected synthesizes a table with search, sorting, and faceted filters. Layout d
 To create specialized views matching multiple conditions or alternative criteria, use compound `OR` or `AND` clauses in your `filter`:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const pendingLogistics = defineView({
   slug: "pending-logistics",
@@ -41639,7 +41642,7 @@ Logical operators are case-insensitive (`OR` / `or`, `AND` / `and`) and can be c
 Kanban views require a `groupBy` field to determine which field values represent the board's columns:
 
 ```ts
-
+import { defineView, defineAction } from "@dyrected/core";
 
 const markPaidAction = defineAction({
   name: "markPaid",
@@ -41665,7 +41668,7 @@ export const asoebiPipeline = defineView({
 Calendar views require a `dateField` containing an ISO date string to position documents onto the calendar grid:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const tastingSchedule = defineView({
   slug: "tasting-schedule",
@@ -41682,7 +41685,7 @@ export const tastingSchedule = defineView({
 If you want a custom widget, header banner, or toolbar extension on a **specific view** rather than across the whole collection, declare `components` directly inside `defineView`:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const asoebiPipeline = defineView({
   slug: "asoebi-pipeline",
@@ -41706,7 +41709,7 @@ When both collection-wide slots (`collection.admin.components`) and view-specifi
 To make a view the default landing page for a collection, set `defaultView` on the collection config pointing to the view's `slug`:
 
 ```ts
-
+import { defineCollection, defineView } from "@dyrected/core";
 
 export const attendingGuests = defineView({
   slug: "attending-guests",
@@ -41804,7 +41807,7 @@ flowchart TB
 Configure a calendar schedule view mapped to an appointment date field:
 
 ```ts
-
+import { defineView, defineAction, defineNumberField, defineTextField } from "@dyrected/core";
 
 const assignTableAction = defineAction({
   name: "assignTable",
@@ -41838,7 +41841,7 @@ Setting `dateField: "appointmentDate"` positions each record onto the calendar g
 If your records are assigned to specific team members, rooms, or equipment, specify `resourceField` to break the calendar down into horizontal resource lanes:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const tastingScheduleByRoom = defineView({
   slug: "tasting-rooms",
@@ -41899,7 +41902,7 @@ flowchart TB
 Configure a visual card gallery with cover images, quick row actions, and summary metrics:
 
 ```ts
-
+import { defineView, defineAction } from "@dyrected/core";
 
 const checkInAction = defineAction({
   name: "checkIn",
@@ -41929,7 +41932,7 @@ export const guestDirectory = defineView({
 Add `groupBy` to organize visual cards into categorized sections (e.g. by department, category, or status):
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const staffByDepartment = defineView({
   slug: "staff-by-department",
@@ -41998,7 +42001,7 @@ flowchart LR
 Configure a Kanban pipeline with dedicated card action buttons and drag-and-drop grouping:
 
 ```ts
-
+import { defineView, defineAction } from "@dyrected/core";
 
 const markPaidAction = defineAction({
   name: "markPaid",
@@ -42088,7 +42091,7 @@ flowchart TB
 Configure a spreadsheet matrix view for fast inline editing:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const tableSeatingGrid = defineView({
   slug: "table-seating-grid",
@@ -42107,7 +42110,7 @@ Setting `layout: "spreadsheet"` renders the data in a full keyboard-accessible s
 When records have natural categories — such as seating tables, event tracks, or inventory categories — add `groupBy` to organize the spreadsheet into collapsible sections:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const tableSeatingGrid = defineView({
   slug: "table-seating-grid",
@@ -42198,7 +42201,7 @@ flowchart TB
 Configure a table view with custom row actions, initial sorting, and summary metrics:
 
 ```ts
-
+import { defineView, defineAction } from "@dyrected/core";
 
 const checkInAction = defineAction({
   name: "checkIn",
@@ -42233,7 +42236,7 @@ The base `filter` restricts data to confirmed attendees, `columns` sets the init
 Add `groupBy` to organize table rows into collapsible sections with item count badges:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const groupedGuests = defineView({
   slug: "table-groups",
@@ -42313,7 +42316,7 @@ Dyrected provides three distinct scopes:
 If you want all metric cards in an operational view to react live to table searches and column filters, set `metricsScope: "filtered"` on the view definition:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const eventGuestsView = defineView({
   slug: "attending-guests",
@@ -42340,7 +42343,7 @@ When an operator filters the table by table number or searches for a name, the "
 You can also mix scopes within the same view. For example, you can display a global collection total right next to a filtered view count:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const guestCheckInView = defineView({
   slug: "door-checkin",
@@ -42381,7 +42384,7 @@ Instead of hardcoding separate metric cards for every department, community, or 
 Setting `groupBy` on a primary metric card expands that definition into multiple sibling cards:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const guestsByCommunity = defineView({
   slug: "community-breakdown",
@@ -42408,7 +42411,7 @@ If your collection contains records belonging to three communities, Dyrected aut
 If you prefer a single card with compact breakdown rows in its footer, place `groupBy` on a sub-metric instead:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const rsvpSummaryView = defineView({
   slug: "rsvp-summary",
@@ -42480,7 +42483,7 @@ When you specify a `limit` on a sub-metric `groupBy` (e.g. `limit: 5`), Dyrected
 3. Automatically computes the aggregate total and percentage share across those remaining groups.
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const communityBreakdownView = defineView({
   slug: "community-summary",
@@ -42518,7 +42521,7 @@ When grouping by a date or datetime field (such as `createdAt` or `orderDate`), 
 You can bucket metrics across five time grains: `'day'`, `'week'`, `'month'`, `'quarter'`, or `'year'`.
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const monthlySignupsView = defineView({
   slug: "monthly-signups",
@@ -42548,7 +42551,7 @@ Dyrected generates dynamic cards with human-readable labels (e.g. `"Oct 2026"`, 
 By default, metric cards occupy a single responsive column in the top summary grid. For hero metrics, wide revenue summaries, or cards with detailed sub-metric distributions, you can specify `span` to give the card a wider footprint:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const financialExecutiveView = defineView({
   slug: "financial-summary",
@@ -42640,7 +42643,7 @@ flowchart TD
 Distribution bars are enabled by default whenever a card has multiple sub-metrics. You can customize accent colors per sub-metric or opt out using `showDistribution: false`:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const orderFulfillmentView = defineView({
   slug: "fulfillment",
@@ -42683,7 +42686,7 @@ KPI numbers are most meaningful in context. Instead of just seeing "142 Signups"
 Adding a `trend` configuration automatically computes the percentage delta against the preceding time window and renders a high-contrast trend badge next to the main figure:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const revenueTrendsView = defineView({
   slug: "sales-performance",
@@ -42777,7 +42780,7 @@ For metrics where increases are undesirable — such as customer churn, response
 Count matching documents directly in the database:
 
 ```ts
-
+import { defineView } from "@dyrected/core";
 
 export const attendingGuests = defineView({
   slug: "attending-guests",
@@ -42895,7 +42898,7 @@ A number field with no `format` is shown with thousands separators (`9000` reads
 A number is only useful if everyone reads it the same way. Add a `description` to say what a card counts, over what period, and with which filter:
 
 ```ts
-
+import { defineConfig, defineView } from "@dyrected/core";
 
 export default defineConfig({
   collections: [],
@@ -42967,7 +42970,7 @@ Keep links in mind:
 The built-in dashboard shows recent edits and items that need attention, not numeric metrics, so there is nothing to describe there. If you build your own stats in a React [custom dashboard component](https://docs.dyrected.com/docs/editor-experience/custom-components/dashboard), reuse the same hint so it behaves identically on desktop and mobile:
 
 ```tsx
-
+import { InfoHint } from "@dyrected/admin/public";
 
 export function RevenueStat({ value }: { value: string }) {
   return (
@@ -43150,7 +43153,7 @@ Stay with the default table when every editor needs the same columns and the sam
 The snippet below is the canonical Guest Responses fixture from `apps/example-creator-next/dyrected.config.ts`. It defines three views on one collection and reuses the same actions in the table and the board.
 
 ```ts
-
+import {
   defineCollection,
   defineTextField,
   defineBooleanField,
@@ -43409,7 +43412,7 @@ You need a collection with the fields you want to filter on. Step 2 shows the wh
 The door team needs a Check In button on every row. Actions with a `mutation` update the record for you, so you don't need a server handler:
 
 ```ts
-
+import { defineAction, defineView } from "@dyrected/core";
 
 export const checkInAction = defineAction({
   name: "checkIn",
@@ -43440,7 +43443,7 @@ Notice the `collection: "guest-responses"` line. Views declared inside a collect
 `defineWorkspace` is where the sidebar entry comes from. Here is the complete config for the example, with the collection, the view from step 1, and the workspace in `admin.navigation`. It uses the SQLite setup from [Installation](https://docs.dyrected.com/docs/start-here/installation), so swap in your own adapter if you use a different one:
 
 ```ts
-
+import {
   defineConfig,
   defineCollection,
   defineTextField,
@@ -43449,8 +43452,8 @@ Notice the `collection: "guest-responses"` line. Views declared inside a collect
   defineDateTimeField,
   defineWorkspace,
 } from "@dyrected/core";
-
-
+import { sqliteAdapter } from "@dyrected/db-sqlite";
+import { rosterView } from "./views";
 
 const GuestResponses = defineCollection({
   slug: "guest-responses",
@@ -43616,7 +43619,7 @@ Placeholders need Dyrected 2.35.0 or later.
 A [global](https://docs.dyrected.com/docs/model-content/configuration/globals) is a single document for values your whole site shares. This config adds a `pricing` global and a collection of frequently asked questions:
 
 ```ts title="dyrected.config.ts"
-
+import { defineCollection, defineConfig, defineGlobal } from "@dyrected/core";
 
 const pricing = defineGlobal({
   slug: "pricing",
@@ -43694,7 +43697,7 @@ const { data } = await useDyrectedCollection("faqs", { interpolate: true });
 In a server component, create a client with your project's connection values and read with it:
 
 ```tsx title="app/faq/page.tsx"
-
+import { createClient } from "@dyrected/sdk";
 
 const client = createClient({
   baseUrl: process.env.DYRECTED_URL!,
@@ -43724,8 +43727,8 @@ export default async function FaqPage() {
 If you [self-host](https://docs.dyrected.com/docs/self-hosting/overview) and your code runs on the same server as your content, the [Server API](https://docs.dyrected.com/docs/deliver-content/server-api) accepts the same option:
 
 ```ts title="faq.ts"
-
-
+import { createServerClient } from "@dyrected/core/server";
+import config from "./dyrected.config";
 
 const server = createServerClient(config);
 
@@ -43794,7 +43797,7 @@ In a project that serves several sites, a placeholder only reads globals that be
 Sometimes you already have the text and the global, for example in a static build or when you want to fetch globals once. `interpolateTemplate` does the same replacement in your own code:
 
 ```ts title="render-faq.ts"
-
+import { createClient, interpolateTemplate } from "@dyrected/sdk";
 
 const client = createClient({
   baseUrl: process.env.DYRECTED_URL!,
@@ -43813,7 +43816,7 @@ It accepts a string, an object or a list, and returns a new copy. It only knows 
 For HTML, such as a `richText` value, turn on `escapeHtml`. Values are then safe to place inside your markup:
 
 ```ts
-
+import { interpolateTemplate } from "@dyrected/sdk";
 
 const html = interpolateTemplate(
   "<p>Plan: {{ pricing.planName }}</p>",
@@ -44563,8 +44566,8 @@ The file is generated with Prettier and should be treated as generated output, n
 The generated file includes `DyrectedSchema`, which is the shape the SDK expects for typed collection and global access.
 
 ```ts
-
-
+import { createClient } from "@dyrected/sdk";
+import type { DyrectedSchema } from "./dyrected-types";
 
 const client = createClient<DyrectedSchema>({
   baseUrl: process.env.NEXT_PUBLIC_DYRECTED_URL!,
@@ -44591,7 +44594,7 @@ declare module "@dyrected/sdk" {
 Once that file is part of your project, you no longer have to pass `<DyrectedSchema>` anywhere. `createClient()` and every framework hook default to your registered schema on their own:
 
 ```ts
-
+import { createClient } from "@dyrected/sdk";
 
 // No generic — the client is already typed against DyrectedSchema
 const client = createClient({ baseUrl: process.env.NEXT_PUBLIC_DYRECTED_URL! });
@@ -44671,8 +44674,8 @@ This is the recommended path for a same-repo app because it keeps one source of 
 Then you pass the result to `createClient<Schema>()`.
 
 ```ts
-
-
+import { createClient, type InferSchema } from "@dyrected/sdk";
+import type { Posts, Settings } from "./dyrected.config";
 
 type Schema = InferSchema<
   { posts: typeof Posts },
@@ -44694,7 +44697,7 @@ That is the whole idea: export the real schema constants once, then let the SDK 
 This only works cleanly if your collections and globals are exported as named constants, not hidden inside the final `defineConfig()` call.
 
 ```ts
-
+import {
   defineCollection,
   defineConfig,
   defineGlobal,
@@ -44786,8 +44789,8 @@ Use [Generating Types](https://docs.dyrected.com/docs/reference/typescript/gener
 When you switch to that workflow, the generated type you pass to the SDK is `DyrectedSchema` from `dyrected-types.ts`:
 
 ```ts
-
-
+import { createClient } from "@dyrected/sdk";
+import type { DyrectedSchema } from "./dyrected-types";
 
 const client = createClient<DyrectedSchema>({
   baseUrl: process.env.NEXT_PUBLIC_DYRECTED_URL!,
@@ -44869,7 +44872,7 @@ The builder helpers in `@dyrected/core` preserve the literal shape of your schem
 For example, `defineCollection` and `defineGlobal` infer document shapes from the `fields` arrays you pass in. That means hooks and other config-local code can stay typed without you writing a second interface by hand.
 
 ```ts
-
+import {
   defineCollection,
   defineConfig,
   defineSelectField,
@@ -44917,8 +44920,8 @@ If you want the same idea at the field-array level, `@dyrected/core` also export
 Once you export your collection and global constants, `@dyrected/sdk` can derive a typed client schema from them with `InferSchema`.
 
 ```ts
-
-
+import { createClient, type InferSchema } from "@dyrected/sdk";
+import type { Posts, Settings } from "./dyrected.config";
 
 type Schema = InferSchema<
   { posts: typeof Posts },
@@ -45006,8 +45009,8 @@ The next page covers that flow in detail: [Generating Types](https://docs.dyrect
 If you already have that generated file, use it directly:
 
 ```ts
-
-
+import { createClient } from "@dyrected/sdk";
+import type { DyrectedSchema } from "./dyrected-types";
 
 const client = createClient<DyrectedSchema>({
   baseUrl: process.env.NEXT_PUBLIC_DYRECTED_URL!,
@@ -45129,9 +45132,9 @@ Canonical URL: https://docs.dyrected.com/docs/self-hosting/database-and-storage
 When you self-host, two settings in `dyrected.config.ts` say where your data goes: `db` for documents and `storage` for uploaded files.
 
 ```ts title="dyrected.config.ts"
-
-
-
+import { defineConfig } from "@dyrected/core";
+import { postgresAdapter } from "@dyrected/db-postgres";
+import { s3Storage } from "@dyrected/storage-s3";
 
 export default defineConfig({
   db: postgresAdapter({ url: process.env.DATABASE_URL! }),
@@ -45286,8 +45289,8 @@ Run `npx dyrected init` without flags to be asked instead. **Quick setup** uses 
 The route file is short:
 
 ```ts title="app/dyrected/[...route]/route.ts"
-
-
+import { dyrectedNextHandler } from '@dyrected/next/server'
+import config from '../../../dyrected.config'
 
 export const { GET, POST, PUT, PATCH, DELETE, OPTIONS } = dyrectedNextHandler(config)
 ```
@@ -46114,7 +46117,7 @@ Connection settings come from Vite env vars: `VITE_DYRECTED_URL`, `VITE_DYRECTED
 `dyrected.config.ts` is the source of truth for your content. The starter has the two things every site needs, admin accounts and media:
 
 ```ts title="dyrected.config.ts"
-
+import {
   defineCollection,
   defineConfig,
   defineTextField,

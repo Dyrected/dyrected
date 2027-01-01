@@ -75,10 +75,10 @@ Use a token for a self-hosted app, a multi-tenant project, or a tool that asks f
 3. If the page offers sign-in, open **Advanced: connect with a token** first. Choose **Create token**, name it after the tool, pick **Propose changes**, then choose [what it can see](#choose-what-a-tool-can-see).
 4. Copy your tool's connection snippet, which already has the token in it, or copy the token on its own. You cannot see the token again after you close the window.
 
-The same page gives you a ready-made connection snippet for your tool. For Claude Code it looks like this:
+Use the address from your **AI tools** page, which gives you a ready-made connection snippet for your tool. On Cloud, the server is hosted by Dyrected, not by your website. Self-hosted inside a Next.js or Nuxt app, the API is served under `/dyrected`, so the address ends in `/dyrected/api/mcp`. For Claude Code it looks like this:
 
 ```bash
-claude mcp add --transport http dyrected https://example.com/api/mcp --header "Authorization: Bearer dy_mcp_YOUR_TOKEN"
+claude mcp add --transport http dyrected https://example.com/dyrected/api/mcp --header "Authorization: Bearer dy_mcp_YOUR_TOKEN"
 ```
 
 If one server hosts several projects, the tool also has to say which one it means, with an `X-Project-Id` header. The snippets on the **AI tools** page include it when you need it.

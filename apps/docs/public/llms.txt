@@ -6,6 +6,8 @@ Define your content model in `dyrected.config.ts` and deploy it to Dyrected Clou
 
 Self-hosting is a hosting choice for the same platform: Dyrected runs inside your own server, where you choose the database and storage adapters, own deployments and migrations, and can mount your own server routes.
 
+After changing a project's config or setup, run `npx dyrected doctor`. It reports misconfiguration and how to fix each problem.
+
 ## Full documentation
 
 - [Complete documentation in one file](https://docs.dyrected.com/llms-full.txt)
