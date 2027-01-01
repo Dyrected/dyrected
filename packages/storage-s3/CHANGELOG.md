@@ -1,5 +1,11 @@
 # @dyrected/storage-s3
 
+## 2.46.2
+
+### Patch Changes
+
+- @dyrected/core@2.46.2
+
 ## 2.46.1
 
 ### Patch Changes

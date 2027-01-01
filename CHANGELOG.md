@@ -69,6 +69,20 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.46.2
+
+- The AI tools page uses two columns on wide screens: connected tools and tokens on the left, connection details on the right. The token table shows a token's mode and creator under its name, and when it expires under when it was last used. With nothing connected yet, the page is a single column that walks you through connecting your first tool. Instructions are larger and more spaced out.
+  - @dyrected/core@2.46.2
+  - @dyrected/sdk@2.46.2 (`@dyrected/admin`)
+
+- @dyrected/core@2.46.2
+
+- @dyrected/sdk@2.46.2 (`dyrected`, `@dyrected/next`)
+
+- @dyrected/react@2.46.2 (`@dyrected/next`)
+
+---
+
 ## v2.46.1
 
 - `admin.previewUrl` can now read `_workflow` on collections with `drafts` or a `workflow`, so published documents can open at their own address while drafts open in a preview route.

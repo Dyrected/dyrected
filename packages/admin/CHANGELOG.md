@@ -1,5 +1,13 @@
 # @dyrected/admin
 
+## 2.46.2
+
+### Patch Changes
+
+- 51276dd: The AI tools page uses two columns on wide screens: connected tools and tokens on the left, connection details on the right. The token table shows a token's mode and creator under its name, and when it expires under when it was last used. With nothing connected yet, the page is a single column that walks you through connecting your first tool. Instructions are larger and more spaced out.
+  - @dyrected/core@2.46.2
+  - @dyrected/sdk@2.46.2
+
 ## 2.46.1
 
 ### Patch Changes
