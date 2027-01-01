@@ -115,3 +115,7 @@ Check with `npx dyrected doctor`.
 ## Embedding and demos
 
 The admin fills its parent, so wrap it in an element with a height (`100dvh` for a full page). For a public demo, never expose the real admin or content: make a second config with `sqliteAdapter({ filename: ":memory:" })`, no auth collection, `exposeSchemaPublicly: true`, open `access` on made-up content and no uploads or email, mount it under its own `basePath`, and pass that as the demo admin's `baseUrl`.
+
+## Publishing from the admin
+
+Collections with `drafts: true` or a `workflow` need no extra setup to publish from the admin. The collection table shows a **Status** column, and editors can change status from the badge, the row's menu, the entry's View page or the editor. They only see transitions their role may run.

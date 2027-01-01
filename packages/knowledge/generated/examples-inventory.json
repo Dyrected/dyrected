@@ -5369,6 +5369,27 @@
     "validation": "Command example; package and CLI names are inventoried"
   },
   {
+    "id": "/guides/ai-and-coding-agents/mcp-server#example-4",
+    "page": "/guides/ai-and-coding-agents/mcp-server",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/mcp-server#example-5",
+    "page": "/guides/ai-and-coding-agents/mcp-server",
+    "language": "ts",
+    "classification": "syntax-checked",
+    "validation": "Parsed by the TypeScript compiler"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/mcp-server#example-6",
+    "page": "/guides/ai-and-coding-agents/mcp-server",
+    "language": "ts",
+    "classification": "illustrative",
+    "validation": "Contains placeholders or intentionally partial source"
+  },
+  {
     "id": "/guides/ai-and-coding-agents/set-up-in-four-steps#example-1",
     "page": "/guides/ai-and-coding-agents/set-up-in-four-steps",
     "language": "bash",

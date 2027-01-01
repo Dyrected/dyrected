@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react"
+import { createContext, Fragment, useContext } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
 import { Link } from "react-router-dom"
 import { ExternalLink, Loader2, MoreHorizontal } from "lucide-react"
@@ -12,6 +12,15 @@ import {
   DropdownMenuTrigger,
 } from "../../../components/ui/dropdown-menu"
 
+import type { CollectionConfig, WorkflowConfig, WorkflowMetadata, WorkflowTransition } from "@dyrected/core"
+import {
+  WorkflowCommentDialog,
+  WorkflowTransitionActionItems,
+  useWorkflowTransitionExecutor,
+} from "../../../components/workflow/workflow-transition-controls"
+import { workflowQueryKeys } from "../../../lib/workflow-query-keys"
+import { getAvailableWorkflowTransitions, getPrimaryWorkflowTransition } from "../../../lib/workflow-ui"
+import { resolveDocumentTitle } from "../../../lib/document-title"
 import { RenderCell } from "../../../components/ui/render-cell"
 import type { SerializedAction, ViewColumnMeta } from "./types"
 import { isActionAvailable } from "./system-actions"
@@ -37,6 +46,8 @@ export interface PrimaryColumnLink {
   /** Row actions shown as links under the title. */
   actions?: SerializedAction[]
   onRunAction?: RunRowAction
+  /** The collection, when its rows can also be moved through a workflow. */
+  collection?: CollectionConfig
 }
 
 /**
@@ -135,11 +146,18 @@ export function buildViewColumns({
         const host = table.getColumn(primaryFieldName!)?.getIsVisible()
           ? primaryFieldName
           : table.getVisibleLeafColumns().find((visible: { id: string }) => visible.id !== "select")?.id
-        if (column.id !== host || !primaryLink.actions?.length || !primaryLink.onRunAction) return content
+        const hasLinks = primaryLink.actions?.length || primaryLink.collection?.workflow
+        if (column.id !== host || !hasLinks || !primaryLink.onRunAction) return content
         return (
           <div className="dy-flex dy-flex-col dy-gap-0.5">
             {content}
-            <RowActionLinks doc={row.original} actions={primaryLink.actions} onRun={primaryLink.onRunAction} />
+            <RowActionLinks
+              doc={row.original}
+              actions={primaryLink.actions ?? []}
+              onRun={primaryLink.onRunAction}
+              slug={primaryLink.slug}
+              collection={primaryLink.collection}
+            />
           </div>
         )
       },
@@ -206,27 +224,108 @@ const ROW_ACTION_LINK =
 
 const ROW_ACTION_DIVIDER = <span aria-hidden className="dy-text-xs dy-text-muted-foreground/40">|</span>
 
-/**
- * WordPress-style links under the row title. Up to three are shown. Destructive
- * actions are never one of them: they stay in the menu, at the bottom.
- */
-function RowActionLinks({
-  doc,
-  actions,
-  onRun,
-}: {
+/** What a row can do in its collection's workflow. */
+interface RowWorkflow {
+  config: WorkflowConfig
+  /** The next step, shown as a link of its own. Unpublishing is never it. */
+  primary: WorkflowTransition | null
+  others: WorkflowTransition[]
+  busy: boolean
+  run: (transition: WorkflowTransition) => void
+}
+
+interface RowActionLinksProps {
   doc: Record<string, any>
   actions: SerializedAction[]
   onRun: RunRowAction
+}
+
+/**
+ * WordPress-style links under the row title. Up to three are shown, one of them the next workflow step.
+ * Destructive actions and unpublishing are never among them: they stay in the menu.
+ */
+function RowActionLinks({
+  slug,
+  collection,
+  ...props
+}: RowActionLinksProps & { slug: string; collection?: CollectionConfig }) {
+  const config = collection?.workflow as WorkflowConfig | undefined
+  const meta = (props.doc._workflow as WorkflowMetadata | undefined) ?? null
+  const transitions = getAvailableWorkflowTransitions(config, meta)
+
+  if (!collection || !config || !meta || !transitions.length) return <RowActionBar {...props} />
+  return (
+    <WorkflowRowActions
+      {...props}
+      slug={slug}
+      collection={collection}
+      config={config}
+      revision={meta.revision}
+      transitions={transitions}
+    />
+  )
+}
+
+function WorkflowRowActions({
+  slug,
+  collection,
+  config,
+  revision,
+  transitions,
+  ...props
+}: RowActionLinksProps & {
+  slug: string
+  collection: CollectionConfig
+  config: WorkflowConfig
+  revision: number | undefined
+  transitions: WorkflowTransition[]
 }) {
+  const docId = String(props.doc.id ?? "")
+  const { requestTransition, commentTransition, setCommentTransition, confirmComment, mutation, isPreparing } =
+    useWorkflowTransitionExecutor({
+      collection: slug,
+      documentIds: [docId],
+      documentLabels: { [docId]: resolveDocumentTitle({ entry: props.doc, collection, collections: [collection] }) },
+      expectedRevisions: { [docId]: revision },
+      invalidateQueryKeys: workflowQueryKeys(slug, docId),
+    })
+  const primary = getPrimaryWorkflowTransition(transitions)
+
+  return (
+    // The menu and its dialog are portalled, but their clicks still bubble to the row in React.
+    <span className="dy-contents" onClick={(event) => event.stopPropagation()}>
+      <RowActionBar
+        {...props}
+        workflow={{
+          config,
+          primary,
+          others: transitions.filter((transition) => transition !== primary),
+          busy: mutation.isPending || isPreparing,
+          run: (transition) => void requestTransition(transition),
+        }}
+      />
+      <WorkflowCommentDialog
+        transition={commentTransition?.transition ?? null}
+        required={commentTransition?.required}
+        pending={mutation.isPending}
+        onOpenChange={(open) => !open && setCommentTransition(null)}
+        onConfirm={confirmComment}
+      />
+    </span>
+  )
+}
+
+function RowActionBar({ doc, actions, onRun, workflow }: RowActionLinksProps & { workflow?: RowWorkflow }) {
   const isRunning = useContext(RowActionRunningContext)
   const { user } = useDyrected()
   const docId = String(doc.id ?? "")
   const available = actions.filter((action) => isActionAvailable(action, doc, user))
-  const visible = available.filter((action) => !action.destructive).slice(0, VISIBLE_ROW_ACTIONS)
+  const primary = workflow?.primary ?? null
+  const others = workflow?.others ?? []
+  const visible = available.filter((action) => !action.destructive).slice(0, VISIBLE_ROW_ACTIONS - (primary ? 1 : 0))
   const rest = available.filter((action) => !action.destructive && !visible.includes(action))
   const destructive = available.filter((action) => action.destructive)
-  const isBusy = available.some((action) => isRunning(action, [docId]))
+  const isBusy = available.some((action) => isRunning(action, [docId])) || !!workflow?.busy
   const isMenuBusy = [...rest, ...destructive].some((action) => isRunning(action, [docId]))
   const run = (action: SerializedAction) => onRun(action, [docId], { doc, docs: [doc] })
 
@@ -241,9 +340,25 @@ function RowActionLinks({
     </DropdownMenuItem>
   )
 
-  if (!available.length) return null
+  if (!available.length && !workflow) return null
 
-  const menu = rest.length + destructive.length > 0 && (
+  const sections = [
+    rest.map(menuItem),
+    workflow && others.length
+      ? [
+          <WorkflowTransitionActionItems
+            key="workflow"
+            transitions={others}
+            workflowConfig={workflow.config}
+            onSelect={workflow.run}
+            disabled={workflow.busy}
+          />,
+        ]
+      : [],
+    destructive.map(menuItem),
+  ].filter((section) => section.length > 0)
+
+  const menu = sections.length > 0 && (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
@@ -261,12 +376,27 @@ function RowActionLinks({
       </DropdownMenuTrigger>
       {/* The menu is portalled, but its clicks still bubble to the row in React. */}
       <DropdownMenuContent align="start" className="dy-min-w-36" onClick={(event) => event.stopPropagation()}>
-        {rest.map(menuItem)}
-        {rest.length > 0 && destructive.length > 0 && <DropdownMenuSeparator />}
-        {destructive.map(menuItem)}
+        {sections.map((section, index) => (
+          <Fragment key={index}>
+            {index > 0 && <DropdownMenuSeparator />}
+            {section}
+          </Fragment>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   )
+
+  const links = [
+    ...visible.map((action) => ({
+      key: action.name,
+      label: action.label,
+      running: isRunning(action, [docId]),
+      onClick: () => run(action),
+    })),
+    ...(workflow && primary
+      ? [{ key: `workflow:${primary.name}`, label: primary.label, running: workflow.busy, onClick: () => workflow.run(primary) }]
+      : []),
+  ]
 
   return (
     // With a mouse the links appear on row hover. They keep their space so nothing moves,
@@ -276,32 +406,29 @@ function RowActionLinks({
         !isBusy &&
           "can-hover:dy-opacity-0 can-hover:group-hover/row:dy-opacity-100 can-hover:group-focus-within/row:dy-opacity-100 can-hover:has-[[data-state=open]]:dy-opacity-100",
       )}>
-      {visible.map((action, index) => {
-        const running = isRunning(action, [docId])
-        return (
-          <span key={action.name} className="dy-flex dy-items-center dy-gap-1.5">
-            {index > 0 && ROW_ACTION_DIVIDER}
-            <button
-              type="button"
-              disabled={running}
-              aria-busy={running || undefined}
-              className={cn(ROW_ACTION_LINK, running && "dy-pointer-events-none dy-inline-flex dy-items-center dy-gap-1")}
-              onClick={() => run(action)}
-            >
-              {running && <Loader2 className="dy-h-3 dy-w-3 dy-animate-spin" />}
-              {action.label}
-            </button>
-            {/* Kept with the last link, so the menu never wraps onto a line alone. */}
-            {index === visible.length - 1 && menu && (
-              <>
-                {ROW_ACTION_DIVIDER}
-                {menu}
-              </>
-            )}
-          </span>
-        )
-      })}
-      {visible.length === 0 && menu}
+      {links.map((link, index) => (
+        <span key={link.key} className="dy-flex dy-items-center dy-gap-1.5">
+          {index > 0 && ROW_ACTION_DIVIDER}
+          <button
+            type="button"
+            disabled={link.running}
+            aria-busy={link.running || undefined}
+            className={cn(ROW_ACTION_LINK, link.running && "dy-pointer-events-none dy-inline-flex dy-items-center dy-gap-1")}
+            onClick={link.onClick}
+          >
+            {link.running && <Loader2 className="dy-h-3 dy-w-3 dy-animate-spin" />}
+            {link.label}
+          </button>
+          {/* Kept with the last link, so the menu never wraps onto a line alone. */}
+          {index === links.length - 1 && menu && (
+            <>
+              {ROW_ACTION_DIVIDER}
+              {menu}
+            </>
+          )}
+        </span>
+      ))}
+      {links.length === 0 && menu}
     </div>
   )
 }

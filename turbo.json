@@ -23,7 +23,8 @@
       "outputs": [
         "dist/**",
         ".next/**",
-        ".output/**"
+        ".output/**",
+        ".vercel/output/**"
       ]
     },
     "dev": {
