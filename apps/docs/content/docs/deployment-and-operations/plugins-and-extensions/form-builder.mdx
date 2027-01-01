@@ -11,10 +11,8 @@ A visitor's browser never sends data straight to Dyrected's webhook endpoint. In
 
 ## Before you start
 
-- A self-hosted Dyrected project running `@dyrected/core` 2.32 or later.
-
-{/* NEEDS-HUMAN-VERIFY: whether this plugin is supported in Cloud. If it is, drop the self-hosted requirement. */}
-- A shared secret environment variable called `FORM_BUILDER_SECRET` set to the same random string on both your Dyrected app and your website server.
+- A Dyrected project, in Cloud or self-hosted, running `@dyrected/core` 2.32 or later.
+- A shared secret called `FORM_BUILDER_SECRET`, set to the same random string in two places: your website server's environment variables, and your Dyrected app. Self-hosted, that is an environment variable. In Cloud, run `npx dyrected secrets set FORM_BUILDER_SECRET <value>`.
 - An upload collection (default `media`) if your forms will accept file uploads.
 
 <Steps>
