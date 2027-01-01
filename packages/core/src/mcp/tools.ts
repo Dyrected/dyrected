@@ -195,6 +195,15 @@ async function propose(env: ToolEnv, change: agent.AgentChange, summary: string)
 export const proposalStatus = (action: AIAction) =>
   action.status === "pending" && new Date(action.expiresAt).getTime() <= Date.now() ? "expired" : action.status;
 
+/**
+ * A tool whose access was narrowed keeps no window onto what it proposed before. Only the token's own list counts:
+ * a collection that a deploy renames or excludes still lets its proposer learn what happened.
+ */
+const stillVisible = (env: ToolEnv, action: AIAction) => {
+  const allowed = action.targetGlobal ? env.token.globals : env.token.collections;
+  return !allowed || allowed.includes((action.targetGlobal ?? action.targetCollection)!);
+};
+
 async function presentProposal(env: ToolEnv, action: AIAction) {
   const visible = await agent.presentAction(env.ctx, action, "model");
   return {
@@ -504,7 +513,9 @@ export const MCP_TOOLS: McpTool[] = [
         sort: "-createdAt",
         limit: 200,
       });
-      const mine = (result.docs as unknown as AIAction[]).filter((a) => !status || proposalStatus(a) === status).slice(0, 50);
+      const mine = (result.docs as unknown as AIAction[])
+        .filter((a) => stillVisible(env, a) && (!status || proposalStatus(a) === status))
+        .slice(0, 50);
       return { proposals: await Promise.all(mine.map((action) => presentProposal(env, action))) };
     },
   },
@@ -516,7 +527,7 @@ export const MCP_TOOLS: McpTool[] = [
     annotations: READ_ONLY,
     run: async (env, { proposalId }) => {
       const action = (await env.ctx.config.db!.findOne({ collection: AI_ACTIONS_COLLECTION, id: proposalId })) as AIAction | null;
-      if (!action || action.tokenId !== env.token.id) {
+      if (!action || action.tokenId !== env.token.id || !stillVisible(env, action)) {
         throw new agent.AgentError(`Proposal "${proposalId}" not found.`, "PROPOSAL_NOT_FOUND", { status: 404 });
       }
       return presentProposal(env, action);

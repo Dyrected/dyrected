@@ -39,6 +39,9 @@ function databaseStore(config: DyrectedConfig): McpTokenStore {
     async revoke(id) {
       await db.update({ collection: MCP_TOKENS_COLLECTION, id, data: { revokedAt: new Date().toISOString() } });
     },
+    async updateAccess(id, access) {
+      await db.update({ collection: MCP_TOKENS_COLLECTION, id, data: access });
+    },
     async touch(id, at) {
       await db.update({ collection: MCP_TOKENS_COLLECTION, id, data: { lastUsedAt: at } });
     },
