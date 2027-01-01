@@ -1519,11 +1519,15 @@ const outsideCode = (source, clean) => {
   return result;
 };
 
+// Whichever starts first wins: a comment takes the samples inside it, and a sample keeps its own comments.
+const FENCE_OR_COMMENT = new RegExp(`${CODE_FENCE.source}|\\{\\/\\*[\\s\\S]*?\\*\\/\\}`, "gm");
+
+const withoutComments = (source) => source.replace(FENCE_OR_COMMENT, (_match, fence) => fence ?? "");
+
 const normalizeMdx = (source) =>
-  outsideCode(source.replace(/^---[\s\S]*?---\s*/, ""), (prose) =>
+  outsideCode(withoutComments(source.replace(/^---[\s\S]*?---\s*/, "")), (prose) =>
     prose
       .replace(/^import .*$/gm, "")
-      .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
       // Links are read outside the docs site, so make them absolute.
       .replace(/(\]\(|href=["'])(\/docs\b)/g, "$1https://docs.dyrected.com$2"),
   ).trim();

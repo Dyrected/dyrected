@@ -1,6 +1,6 @@
 # MCP: letting AI tools work with the content
 
-Every Dyrected app can serve an MCP server at `<API address>/api/mcp` (`/dyrected/api/mcp` in a Next.js or Nuxt app), so Claude, Cursor, Lovable and other tools can read
+Every Dyrected app can serve an MCP server at `<API address>/api/mcp` (`/dyrected/api/mcp` when self-hosted inside a Next.js or Nuxt app; on Cloud, copy the address from the **AI tools** page), so Claude, Cursor, Lovable and other tools can read
 the content model and change content with the owner's permission. You don't build tools for this.
 
 ## Turn it on
