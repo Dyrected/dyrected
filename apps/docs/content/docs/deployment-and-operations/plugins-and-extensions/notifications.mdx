@@ -566,7 +566,7 @@ A message can be at most 4096 characters, and the plugin refuses a longer one wh
 
 ## Keep secrets out of your config
 
-The Resend key, the WhatsApp token, the Slack webhook URL, the Telegram bot token and the webhook signing secret are all secrets. Give each as `process.env.NAME!` as in the examples above, or as `secretRef("NAME")` if your hosting platform supplies secrets through a provider. The plugin reads the value only when it sends, so the secret is not copied into your config or a deploy bundle.
+The Resend key, the WhatsApp token, the Slack webhook URL, the Telegram bot token and the webhook signing secret are all secrets. Give each as `process.env.NAME!` as in the examples above, or as `secretRef("NAME")`, which reads the environment variable of that name, or asks your `secrets` provider if you set one. On Cloud, save the value with `npx dyrected secrets set NAME --stdin` before you deploy. The plugin reads the value only when it sends, so the secret is not copied into your config or a deploy bundle.
 
 ```ts
 import { secretRef } from "@dyrected/core";

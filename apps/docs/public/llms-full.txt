@@ -10177,7 +10177,7 @@ A message can be at most 4096 characters, and the plugin refuses a longer one wh
 
 ## Keep secrets out of your config
 
-The Resend key, the WhatsApp token, the Slack webhook URL, the Telegram bot token and the webhook signing secret are all secrets. Give each as `process.env.NAME!` as in the examples above, or as `secretRef("NAME")` if your hosting platform supplies secrets through a provider. The plugin reads the value only when it sends, so the secret is not copied into your config or a deploy bundle.
+The Resend key, the WhatsApp token, the Slack webhook URL, the Telegram bot token and the webhook signing secret are all secrets. Give each as `process.env.NAME!` as in the examples above, or as `secretRef("NAME")`, which reads the environment variable of that name, or asks your `secrets` provider if you set one. On Cloud, save the value with `npx dyrected secrets set NAME --stdin` before you deploy. The plugin reads the value only when it sends, so the secret is not copied into your config or a deploy bundle.
 
 ```ts
 
@@ -34948,7 +34948,7 @@ export interface DyrectedConfig<
    */
   plugins?: Plugin[];
 
-  /** Looks up secrets that options name with `secretRef()`. Hosting platforms set this. */
+  /** Looks up secrets that options name with `secretRef()`. Without it, they are read from the environment. */
   secrets?: SecretsProvider;
 
   /** Written by Dyrected once plugins have run. Do not set it yourself. */
@@ -35249,7 +35249,7 @@ export interface DyrectedConfig<
 | --- | --- |
 | <code>blocks</code> (optional) | Reusable block definitions that &#96;blocks&#96; fields can reference by slug via &#96;blockReferences&#96;. |
 | <code>plugins</code> (optional) | Plugins to install, applied in array order. Each adds to this config: collections, fields, tasks, pages, hooks and admin component keys. |
-| <code>secrets</code> (optional) | Looks up secrets that options name with &#96;secretRef()&#96;. Hosting platforms set this. |
+| <code>secrets</code> (optional) | Looks up secrets that options name with &#96;secretRef()&#96;. Without it, they are read from the environment. |
 | <code>pluginState</code> (optional) | Written by Dyrected once plugins have run. Do not set it yourself. |
 | <code>collections</code> (required) | Collection definitions. Each collection maps to a database table/collection. |
 | <code>functionRuntime</code> (optional) | How user-authored functions (hooks, access rules, action handlers, tasks, computed values) are called.  Leave unset to call them in-process, which is what self-hosted apps want. A hosting platform sets this to run them somewhere else (for example in an isolate) while the dispatcher itself stays the same.  See: FunctionRuntime |
@@ -45212,6 +45212,40 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.46.2
+
+- The AI tools page uses two columns on wide screens: connected tools and tokens on the left, connection details on the right. The token table shows a token's mode and creator under its name, and when it expires under when it was last used. With nothing connected yet, the page is a single column that walks you through connecting your first tool. Instructions are larger and more spaced out.
+  - @dyrected/core@2.46.2
+  - @dyrected/sdk@2.46.2 (`@dyrected/admin`)
+
+- @dyrected/core@2.46.2
+
+- @dyrected/sdk@2.46.2 (`dyrected`, `@dyrected/next`)
+
+- @dyrected/react@2.46.2 (`@dyrected/next`)
+
+---
+
+## v2.46.1
+
+- `admin.previewUrl` can now read `_workflow` on collections with `drafts` or a `workflow`, so published documents can open at their own address while drafts open in a preview route.
+
+  - Internal links never resolve to the preview route. A link to an unpublished document gets the address it will have once published, and a link to a published document with a pending slug change keeps the published address.
+  - Documents created before drafts were turned on now count as published (`_workflow.publishedRevision` is `1`).
+  - An AI proposal for a never-published document no longer shows a live side. (`@dyrected/admin`, `@dyrected/core`)
+
+---
+
+## v2.46.0
+
+- Collection tables show the Status column again, and you can move an entry through its workflow from the row menu and from its View page. (`@dyrected/admin`)
+
+- AI tools now apply privacy settings at every depth, inside `object`, `array` and `blocks` fields, and can no longer filter, sort or group by a value they aren't shown. `dyrected doctor` lists collections whose personal data a tool can read in full.
+
+  Two changes in behaviour: `ai: { redact: true }` now also hides numbers and other non-text values, and a field only named like an email or phone field (such as `emailSubject`) is masked when its value looks like one. (`dyrected`, `@dyrected/core`)
+
+---
+
 ## v2.45.2
 
 - @dyrected/core@2.45.2
@@ -45644,28 +45678,6 @@ Release notes and version history across all Dyrected packages.
 ## v2.34.0
 
 - Add explicit `ui`, `collectionFilter`, `description`, and `placeholder` metadata hints to `PluginOptionField`, and update `@dyrected/plugin-notifications`, `@dyrected/plugin-seo`, and `@dyrected/plugin-form-builder` `optionsSchema` definitions with explicit UI hints, descriptions, placeholders, and defaults. (`@dyrected/core`)
-
----
-
-## v2.33.1
-
-- Support plugin `overrides` on `admin.navigation` pages (for repositioning, relabeling, renaming, or gating plugin nav items), forward `options.access` to the `form-builder-center` admin page, widen custom admin pages to reduce unused horizontal margins (with `layout: "full"` padding support when chrome is visible), fix JEXL `&&`/`||` precedence in `form-builder_submissions` read access so signed-in staff can list submissions, and polish the Form Builder admin UI with field-type icons, quiet icon action buttons, WYSIWYG-lite field previews, a single-row studio toolbar with `Cmd/Ctrl+S` and toast notifications, a right-panel `Field | Form` tab switch, Google Forms-style inline dropdown choice editing with drag reorder and optional custom stored values, inline question editing on the selected card, and undo on field delete. (`@dyrected/admin`, `@dyrected/core`)
-
-- Export pure plugin authoring helpers (`defineEndpoint`, `hmacSignature`, `stripeSignature`, `sharedSecret`, `customVerifier`, `secretRef`, `isSecretRef`, `definePage`, `defineWorkspace`, `defineView`/`defineAction`, and `display*`) from `@dyrected/core/plugins` so plugins using endpoints and secrets can bundle and run in Dyrected Cloud's Node-free isolate, and update `@dyrected/plugin-form-builder`'s `requires.core` to `^2.33.0`. (`@dyrected/core`)
-
----
-
-## v2.33.0
-
-- Add Server API parity with the REST API (`upload`, `replaceFile`, `folders`, `deleteMany`, `aggregate`, `trash`, `transition`, `workflowHistory`, `audit`, and `bindServerClient`), add the optional `client/` folder to `checkPluginLayout` / `testPluginLayout` so plugins can ship website-side React and Vue code alongside `shared/`, `server/`, and `admin/`, and add `ctx.addBlock(block, { attachTo })` so plugins can automatically attach blocks to page builders (`"*"`, named collections/globals, or `{ collection, field }` / `{ global, field }`). (`@dyrected/core`)
-
----
-
-## v2.32.0
-
-- `<DyrectedAdmin>` takes a new `componentSources` prop: a list of `{ url, integrity }` components bundles to load at run time, for hosts that serve several bundles, such as one per installed plugin. Each bundle is checked against its own integrity hash. They merge in order (a later source wins for any key two define), then `componentsUrl`, then `components`, so a project's own bundle overrides a plugin's. A bundle that fails to download or fails its check is skipped and logged, and the others still load. `componentsUrl` works as before. (`@dyrected/admin`)
-
-- `@dyrected/core/plugins` also exports the error classes plugin handlers throw (`ValidationError`, `ForbiddenError` and the rest), so a plugin that imports them can be built for a sandbox. (`@dyrected/core`)
 
 ---
 

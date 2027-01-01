@@ -596,7 +596,7 @@ describe("options and secrets", () => {
     await expect(resolve(secretRef("OTHER"))).rejects.toThrow(/not found/);
     await expect(resolve(undefined)).rejects.toThrow(/not provided/);
     const later = app([capture]);
-    await expect(resolve(secretRef("KEY"))).rejects.toThrow(/config\.secrets/);
+    await expect(resolve(secretRef("KEY"))).rejects.toThrow(/dyrected secrets set KEY/);
     later.secrets = { resolve: () => "set-by-host" };
     await expect(resolve(secretRef("KEY"))).resolves.toBe("set-by-host");
   });

@@ -459,7 +459,7 @@ export interface DyrectedConfig<
    */
   plugins?: Plugin[];
 
-  /** Looks up secrets that options name with `secretRef()`. Hosting platforms set this. */
+  /** Looks up secrets that options name with `secretRef()`. Without it, they are read from the environment. */
   secrets?: SecretsProvider;
 
   /** Written by Dyrected once plugins have run. Do not set it yourself. */
@@ -760,7 +760,7 @@ export interface DyrectedConfig<
 | --- | --- |
 | <code>blocks</code> (optional) | Reusable block definitions that &#96;blocks&#96; fields can reference by slug via &#96;blockReferences&#96;. |
 | <code>plugins</code> (optional) | Plugins to install, applied in array order. Each adds to this config: collections, fields, tasks, pages, hooks and admin component keys. |
-| <code>secrets</code> (optional) | Looks up secrets that options name with &#96;secretRef()&#96;. Hosting platforms set this. |
+| <code>secrets</code> (optional) | Looks up secrets that options name with &#96;secretRef()&#96;. Without it, they are read from the environment. |
 | <code>pluginState</code> (optional) | Written by Dyrected once plugins have run. Do not set it yourself. |
 | <code>collections</code> (required) | Collection definitions. Each collection maps to a database table/collection. |
 | <code>functionRuntime</code> (optional) | How user-authored functions (hooks, access rules, action handlers, tasks, computed values) are called.  Leave unset to call them in-process, which is what self-hosted apps want. A hosting platform sets this to run them somewhere else (for example in an isolate) while the dispatcher itself stays the same.  See: FunctionRuntime |
