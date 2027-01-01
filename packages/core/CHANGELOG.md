@@ -1,5 +1,37 @@
 # @dyrected/core
 
+## 2.49.0
+
+### Minor Changes
+
+- 2272607: - The public API now reports a published document with a newer draft as published, not `draft`.
+  - AI tools that can only propose are no longer told that some of their writes are live.
+  - An approved proposal says whether the change is live or was saved as a draft.
+  - The MCP update tools take `set`, to change one value inside a block or row without sending the whole field.
+  - `testEndpoint` works with a config that has no database, and accepts what `defineConfig` returns.
+  - The `content` commands say where to get `DYRECTED_TOKEN`.
+- f15be45: - `admin.allowNewOptions` on `select` and `multiSelect`: editors can add choices, and values already saved are offered again.
+  - Reads with no signed-in user no longer include `createdBy`, `updatedBy` or `provider_metadata`. Declare the field with its own `access.read` to keep it public.
+  - `defineImageField` keeps the literal `relationTo`, so it type-checks inside `defineCollection`.
+
+### Patch Changes
+
+- 07a059c: - Relationship fields always offer **Create new**, including while the related collection is empty.
+  - The first-account screen asks for the required text fields on your admins collection, such as `name`. The `init` status now returns them as `requiredFields`.
+  - AI Proposals has status tabs, a **Refresh** button, and reloads when you return to the browser tab.
+  - After a proposal is approved or rejected, other pages no longer show the old value while they reload.
+  - A project with no collections yet picks up its first deploy when you return to the admin.
+- 75648ce: Dependency updates for `npm audit` warnings:
+
+  - `nodemailer` 11, `mongodb` 7, and newer `mysql2` and `papaparse`.
+  - `@dyrected/db-mongodb` now needs MongoDB server 4.4 or later, and Node.js 20.19 or later.
+  - Removed `drizzle-orm`, which the SQLite and Postgres adapters listed but never used.
+  - `@dyrected/plugin-notifications` accepts `nodemailer` up to 11.
+
+- 8f8557f: Security: the request log no longer writes the headers a caller uses to prove who it is on `/api/webhooks/*`. Only `accept`, `content-length`, `content-type`, `host`, `user-agent` and `x-request-id` are logged as sent. `proxy-authorization` is now redacted everywhere.
+
+  If you use `sharedSecret()` or `customVerifier()` with a header, change that secret after upgrading: earlier logs may hold it.
+
 ## 2.48.0
 
 ### Patch Changes

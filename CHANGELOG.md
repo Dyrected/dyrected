@@ -2,6 +2,17 @@
 
 All notable changes to the Dyrected platform are documented in this file.
 
+## v9.1.2
+
+- Dependency updates for `npm audit` warnings:
+
+  - `nodemailer` 11, `mongodb` 7, and newer `mysql2` and `papaparse`.
+  - `@dyrected/db-mongodb` now needs MongoDB server 4.4 or later, and Node.js 20.19 or later.
+  - Removed `drizzle-orm`, which the SQLite and Postgres adapters listed but never used.
+  - `@dyrected/plugin-notifications` accepts `nodemailer` up to 11. (`@dyrected/plugin-notifications`)
+
+---
+
 ## v9.1.1
 
 - Add an isolate-safe 8s timeout to outbound provider HTTP requests, guard `afterChange`/`afterDelete` hooks so transient notification errors do not fail document saves, skip rule processing when no rule matches a collection event, and avoid re-validating unchanged recipients during delivery status updates. (`@dyrected/plugin-notifications`)
@@ -66,6 +77,48 @@ All notable changes to the Dyrected platform are documented in this file.
 ## v4.0.0
 
 - Add a `forms` option that declares forms in your config. Each one is created once and then belongs to your editors. Needs `@dyrected/core` 2.36 or later; older versions create the forms only while there are none. (`@dyrected/plugin-form-builder`)
+
+---
+
+## v2.49.0
+
+- - `admin.allowNewOptions` on `select` and `multiSelect`: editors can add choices, and values already saved are offered again.
+  - Reads with no signed-in user no longer include `createdBy`, `updatedBy` or `provider_metadata`. Declare the field with its own `access.read` to keep it public.
+  - `defineImageField` keeps the literal `relationTo`, so it type-checks inside `defineCollection`. (`@dyrected/admin`, `dyrected`, `@dyrected/core`)
+
+- - Relationship fields always offer **Create new**, including while the related collection is empty.
+  - The first-account screen asks for the required text fields on your admins collection, such as `name`. The `init` status now returns them as `requiredFields`.
+  - AI Proposals has status tabs, a **Refresh** button, and reloads when you return to the browser tab.
+  - After a proposal is approved or rejected, other pages no longer show the old value while they reload.
+  - A project with no collections yet picks up its first deploy when you return to the admin. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/sdk`)
+
+- Dependency updates for `npm audit` warnings:
+
+  - `nodemailer` 11, `mongodb` 7, and newer `mysql2` and `papaparse`.
+  - `@dyrected/db-mongodb` now needs MongoDB server 4.4 or later, and Node.js 20.19 or later.
+  - Removed `drizzle-orm`, which the SQLite and Postgres adapters listed but never used.
+  - `@dyrected/plugin-notifications` accepts `nodemailer` up to 11.
+
+- - `dyrected init` now starts with admin accounts and media only. Use `--examples` for the sample Pages, Posts, Navigation and Site Settings.
+  - A failed package install ends with "not ready", the commands to run, and a non-zero exit code.
+  - Existing `AGENTS.md`, `CLAUDE.md` and other agent files now get the pointer to the Dyrected rules.
+  - `.dyrected/bundles/` is added to `.gitignore` for every project.
+  - The generated Next.js `instrumentation.ts` prints the port the dev server is really on.
+  - The generated S3 config reads `S3_ENDPOINT` and `S3_FORCE_PATH_STYLE`.
+  - `dyrected doctor` exits when its report is written, and no longer asks Cloud projects for `DYRECTED_JWT_SECRET`. (`dyrected`)
+
+- - The public API now reports a published document with a newer draft as published, not `draft`.
+  - AI tools that can only propose are no longer told that some of their writes are live.
+  - An approved proposal says whether the change is live or was saved as a draft.
+  - The MCP update tools take `set`, to change one value inside a block or row without sending the whole field.
+  - `testEndpoint` works with a config that has no database, and accepts what `defineConfig` returns.
+  - The `content` commands say where to get `DYRECTED_TOKEN`. (`dyrected`, `@dyrected/core`)
+
+- Security: the request log no longer writes the headers a caller uses to prove who it is on `/api/webhooks/*`. Only `accept`, `content-length`, `content-type`, `host`, `user-agent` and `x-request-id` are logged as sent. `proxy-authorization` is now redacted everywhere.
+
+  If you use `sharedSecret()` or `customVerifier()` with a header, change that secret after upgrading: earlier logs may hold it. (`@dyrected/core`)
+
+- With `endpoint` set and no `baseUrl`, file URLs now point at that S3-compatible service instead of at AWS. (`@dyrected/storage-s3`)
 
 ---
 
@@ -3610,6 +3663,13 @@ All notable changes to the Dyrected platform are documented in this file.
   The source is now split into `shared`, `server` and `admin` folders, with one file per channel and one folder per admin tab, and its tests check the folder rules with `testPluginLayout`. Nothing changes for apps.
 
   The Notifications page now loads in Nuxt: its admin code no longer imports the Node-only main entry of `@dyrected/core`. The "something changes" recipe opens on a collection that has a field to watch, and an email preview shows while the address is still empty. (`@dyrected/plugin-notifications`)
+
+---
+
+## v0.10.6
+
+- - `llms-full.txt` keeps the `import` lines in code samples.
+  - The MCP address is given as `/dyrected/api/mcp` for Next.js and Nuxt apps. (`@dyrected/knowledge`)
 
 ---
 

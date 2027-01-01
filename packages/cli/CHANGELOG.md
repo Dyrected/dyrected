@@ -1,5 +1,38 @@
 # dyrected
 
+## 2.49.0
+
+### Minor Changes
+
+- ebdbf33: - `dyrected init` now starts with admin accounts and media only. Use `--examples` for the sample Pages, Posts, Navigation and Site Settings.
+  - A failed package install ends with "not ready", the commands to run, and a non-zero exit code.
+  - Existing `AGENTS.md`, `CLAUDE.md` and other agent files now get the pointer to the Dyrected rules.
+  - `.dyrected/bundles/` is added to `.gitignore` for every project.
+  - The generated Next.js `instrumentation.ts` prints the port the dev server is really on.
+  - The generated S3 config reads `S3_ENDPOINT` and `S3_FORCE_PATH_STYLE`.
+  - `dyrected doctor` exits when its report is written, and no longer asks Cloud projects for `DYRECTED_JWT_SECRET`.
+- f15be45: - `admin.allowNewOptions` on `select` and `multiSelect`: editors can add choices, and values already saved are offered again.
+  - Reads with no signed-in user no longer include `createdBy`, `updatedBy` or `provider_metadata`. Declare the field with its own `access.read` to keep it public.
+  - `defineImageField` keeps the literal `relationTo`, so it type-checks inside `defineCollection`.
+
+### Patch Changes
+
+- 2272607: - The public API now reports a published document with a newer draft as published, not `draft`.
+  - AI tools that can only propose are no longer told that some of their writes are live.
+  - An approved proposal says whether the change is live or was saved as a draft.
+  - The MCP update tools take `set`, to change one value inside a block or row without sending the whole field.
+  - `testEndpoint` works with a config that has no database, and accepts what `defineConfig` returns.
+  - The `content` commands say where to get `DYRECTED_TOKEN`.
+- Updated dependencies [07a059c]
+- Updated dependencies [2272607]
+- Updated dependencies [75648ce]
+- Updated dependencies [a0a8956]
+- Updated dependencies [f15be45]
+- Updated dependencies [8f8557f]
+  - @dyrected/core@2.49.0
+  - @dyrected/sdk@2.49.0
+  - @dyrected/knowledge@0.10.6
+
 ## 2.48.0
 
 ### Patch Changes

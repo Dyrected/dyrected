@@ -1,5 +1,18 @@
 # @dyrected/knowledge
 
+## 0.10.6
+
+### Patch Changes
+
+- a0a8956: - `llms-full.txt` keeps the `import` lines in code samples.
+  - The MCP address is given as `/dyrected/api/mcp` for Next.js and Nuxt apps.
+- Updated dependencies [07a059c]
+- Updated dependencies [2272607]
+- Updated dependencies [75648ce]
+- Updated dependencies [f15be45]
+- Updated dependencies [8f8557f]
+  - @dyrected/core@2.49.0
+
 ## 0.10.5
 
 ### Patch Changes

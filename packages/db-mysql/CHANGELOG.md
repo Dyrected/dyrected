@@ -1,5 +1,23 @@
 # @dyrected/db-mysql
 
+## 2.49.0
+
+### Patch Changes
+
+- 75648ce: Dependency updates for `npm audit` warnings:
+
+  - `nodemailer` 11, `mongodb` 7, and newer `mysql2` and `papaparse`.
+  - `@dyrected/db-mongodb` now needs MongoDB server 4.4 or later, and Node.js 20.19 or later.
+  - Removed `drizzle-orm`, which the SQLite and Postgres adapters listed but never used.
+  - `@dyrected/plugin-notifications` accepts `nodemailer` up to 11.
+
+- Updated dependencies [07a059c]
+- Updated dependencies [2272607]
+- Updated dependencies [75648ce]
+- Updated dependencies [f15be45]
+- Updated dependencies [8f8557f]
+  - @dyrected/core@2.49.0
+
 ## 2.48.0
 
 ### Patch Changes
