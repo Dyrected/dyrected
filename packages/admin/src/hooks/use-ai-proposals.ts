@@ -14,6 +14,8 @@ export interface McpStatus {
   signIn?: { url: string; projectName?: string } | null
   /** Set on a server that hosts several projects. Clients send it as `X-Project-Id`. */
   projectId?: string | null
+  /** Off when the host's token store cannot change what a connected tool sees. */
+  canEditAccess?: boolean
   modes: Array<{ mode: string; label: string; changesLiveSite: string; allowed: boolean }>
   tenant: { required: boolean; fixed: string | null }
   collections: Array<{ slug: string; label: string }>

@@ -1570,6 +1570,7 @@ export function registerRoutes(app: Hono<DyrectedContext>, config: DyrectedConfi
   app.get("/api/mcp/status", requireAuth(config), requireAdminUser(config), (c) => mcpController.status(c));
   app.get("/api/mcp/tokens", requireAuth(config), requireAdminUser(config), (c) => mcpController.list(c));
   app.post("/api/mcp/tokens", requireAuth(config), requireAdminUser(config), (c) => mcpController.create(c));
+  app.patch("/api/mcp/tokens/:id", requireAuth(config), requireAdminUser(config), (c) => mcpController.updateAccess(c));
   app.delete("/api/mcp/tokens/:id", requireAuth(config), requireAdminUser(config), (c) => mcpController.revoke(c));
 
   // 2d. AI Routes

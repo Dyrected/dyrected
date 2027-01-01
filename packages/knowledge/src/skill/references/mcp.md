@@ -31,6 +31,17 @@ never put it in a `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_` variable.
 
 Suggest **Propose changes** unless the person asks for more. A token can never do more than its owner can.
 
+## What one tool can see
+
+Whoever connects a tool must choose **All content** or **Only what I pick**, for a token and for sign-in alike.
+Ask them which collections the tool needs, and suggest leaving out form responses, orders and customer lists.
+To change it later: **AI tools**, then **Edit access** on that tool. No reconnecting.
+
+Over the API, `POST /api/mcp/tokens` and `PATCH /api/mcp/tokens/{id}` take
+`access: "all"` or `access: { collections: [...], globals: [...] }`.
+
+Use `mcp.excludeCollections` for content that **no** tool should ever see.
+
 ## What to set in the config
 
 ```ts
@@ -54,7 +65,8 @@ mcp: {
 
 Ask what the person stores about their customers before connecting a tool. Then protect it:
 
-- Orders, enquiries and customer lists: add them to `mcp.excludeCollections`.
+- Orders, enquiries and customer lists: leave them unticked for each tool, or add them to `mcp.excludeCollections`
+  to keep every tool out.
 - A single field a tool should not read: `ai: { redact: true }` shows `[REDACTED]`, `ai: { exclude: true }` sends nothing. Both work inside `object`, `array` and `blocks` fields.
 - Emails and phone numbers are masked without any setting. `ai: { allowRaw: true }` turns that off for one field.
 - Names and addresses are **not** masked unless the field says so.
