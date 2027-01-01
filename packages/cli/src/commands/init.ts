@@ -60,13 +60,16 @@ async function ignoreBundles(cwd: string) {
 
 /** Points a coding agent's instruction file at the rules, keeping whatever is already in it. */
 export async function ensureRulesPointer(filePath: string, content: string) {
+  // Claude loads a file through an `@` import; the others are asked to read it.
+  const pointer = path.basename(filePath) === "CLAUDE.md"
+    ? "@.dyrected/ai-rules.md"
+    : "Read and follow `.dyrected/ai-rules.md` for every Dyrected CMS task.";
   if (!(await fs.pathExists(filePath))) {
     await fs.outputFile(filePath, content);
     return;
   }
   const current = await fs.readFile(filePath, "utf8");
   if (current.includes(".dyrected/ai-rules.md")) return;
-  const pointer = "Read and follow `.dyrected/ai-rules.md` for every Dyrected CMS task.";
   await fs.writeFile(filePath, `${current}${current.endsWith("\n") ? "" : "\n"}\n${pointer}\n`);
 }
 
@@ -701,6 +704,7 @@ After running init:
           console.log(chalk.bold.red("\n✖ Dyrected is not ready yet: the packages did not install."));
           console.log(chalk.cyan("  Fix the error above, then run:"));
           for (const command of installCommands) console.log(chalk.cyan(`  ${command}`));
+          console.log(chalk.cyan("  npm run dyrected:generate-types"));
           console.log(chalk.cyan("  npx dyrected doctor\n"));
           process.exitCode = 1;
           return;

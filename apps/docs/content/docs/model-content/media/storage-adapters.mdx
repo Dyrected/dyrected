@@ -97,7 +97,9 @@ If you scaffold a self-hosted app with `dyrected init` and choose `s3`, the curr
 - `S3_ENDPOINT`, commented out, for an S3-compatible service such as MinIO or R2
 - `S3_FORCE_PATH_STYLE`, commented out, if that service requires path-style URLs
 
-With an `endpoint` set, file URLs point at that service. Set `baseUrl` if you serve files through a custom public origin or CDN, which `init` does not add for you.
+- `S3_BASE_URL`, commented out, for the public address your files are served from
+
+With an `endpoint` set, file URLs point at that service. Set `S3_BASE_URL` if you serve files through a custom domain or CDN. Cloudflare R2 needs it: its S3 endpoint refuses anonymous visitors, so point it at your bucket's public or custom domain.
 
 Keep the credentials server-side. Frontend code should consume the returned `doc.url`, not your bucket naming scheme.
 

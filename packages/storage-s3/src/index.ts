@@ -1,4 +1,5 @@
 import { StorageAdapter, FileData } from '@dyrected/core';
+import { isIP } from 'node:net';
 import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
 
@@ -64,8 +65,13 @@ export class S3StorageAdapter implements StorageAdapter {
     // An S3-compatible service serves its files from its own address, not from AWS.
     if (this.config.endpoint) {
       const endpoint = new URL(this.config.endpoint);
-      if (!this.config.forcePathStyle) endpoint.hostname = `${this.config.bucket}.${endpoint.hostname}`;
-      const bucket = this.config.forcePathStyle ? `/${this.config.bucket}` : "";
+      // As the upload does: an IP address has no subdomains, and a dotted bucket name would not match the certificate.
+      const pathStyle =
+        this.config.forcePathStyle ||
+        isIP(endpoint.hostname.replace(/^\[|\]$/g, "")) !== 0 ||
+        (endpoint.protocol === "https:" && this.config.bucket.includes("."));
+      if (!pathStyle) endpoint.hostname = `${this.config.bucket}.${endpoint.hostname}`;
+      const bucket = pathStyle ? `/${this.config.bucket}` : "";
       return `${endpoint.origin}${endpoint.pathname.replace(/\/$/, "")}${bucket}/${args.filename}`;
     }
     return `https://${this.config.bucket}.s3.${this.config.region}.amazonaws.com/${args.filename}`;

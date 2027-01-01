@@ -46,10 +46,12 @@ Before you run the CLI, open your project in [app.dyrected.com](https://app.dyre
 From the root of your Next.js project, run:
 
 ```bash
-npx dyrected init -y -f next -b cloud -p admin
+npx dyrected init -y -f next -b cloud -p admin --examples
 ```
 
 This tells the CLI to target Next.js, use Dyrected Cloud as the backend, and mount the embedded admin at `/admin`.
+
+This guide works with the sample Pages and Posts, which `--examples` adds.
 
 The `dyrected init` command uses:
 
@@ -129,7 +131,7 @@ This is the more advanced path for the quick start. It is valid, but it asks you
 ### Run the self-hosted installer
 
 ```bash
-npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p admin
+npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p admin --examples
 ```
 
 This path adds database and storage adapters as part of the install, because the backend will run inside your app.

@@ -28183,10 +28183,12 @@ Before you run the CLI, open your project in [app.dyrected.com](https://app.dyre
 From the root of your Next.js project, run:
 
 ```bash
-npx dyrected init -y -f next -b cloud -p admin
+npx dyrected init -y -f next -b cloud -p admin --examples
 ```
 
 This tells the CLI to target Next.js, use Dyrected Cloud as the backend, and mount the embedded admin at `/admin`.
+
+This guide works with the sample Pages and Posts, which `--examples` adds.
 
 The `dyrected init` command uses:
 
@@ -28266,7 +28268,7 @@ This is the more advanced path for the quick start. It is valid, but it asks you
 ### Run the self-hosted installer
 
 ```bash
-npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p admin
+npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p admin --examples
 ```
 
 This path adds database and storage adapters as part of the install, because the backend will run inside your app.
@@ -29566,10 +29568,12 @@ Before you run the CLI, open your project in [app.dyrected.com](https://app.dyre
 From the root of your Nuxt project, run:
 
 ```bash
-npx dyrected init -y -f nuxt -b cloud -p admin
+npx dyrected init -y -f nuxt -b cloud -p admin --examples
 ```
 
 This tells the CLI to target Nuxt, use Dyrected Cloud as the backend, and mount the embedded admin at `/admin`.
+
+This guide works with the sample Pages and Posts, which `--examples` adds.
 
 The `dyrected init` command uses:
 
@@ -29649,7 +29653,7 @@ This is the more advanced path for the quick start. It is valid, but it asks you
 ### Run the self-hosted installer
 
 ```bash
-npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p admin
+npx dyrected init -y -f nuxt -b self-hosted -d postgres -s s3 -p admin --examples
 ```
 
 This path adds database and storage adapters as part of the install, because the backend will run inside your app.
@@ -30897,10 +30901,12 @@ The important mental model is the same as the Next.js and Nuxt Cloud paths: your
 From the root of your React project, run:
 
 ```bash
-npx dyrected init -y -f react -b cloud -p admin
+npx dyrected init -y -f react -b cloud -p admin --examples
 ```
 
 This tells the CLI to target React, use Dyrected Cloud, and prepare an embedded admin route at `/admin`.
+
+This guide works with the sample Pages and Posts, which `--examples` adds.
 
 The `dyrected init` command uses:
 
@@ -32060,10 +32066,12 @@ The important mental model is the same as the Next.js and Nuxt Cloud paths: your
 From the root of your Vue project, run:
 
 ```bash
-npx dyrected init -y -f vue -b cloud -p admin
+npx dyrected init -y -f vue -b cloud -p admin --examples
 ```
 
 This tells the CLI to target Vue, use Dyrected Cloud, and prepare an embedded admin route at `/admin`.
+
+This guide works with the sample Pages and Posts, which `--examples` adds.
 
 The `dyrected init` command uses:
 
@@ -40957,7 +40965,9 @@ If you scaffold a self-hosted app with `dyrected init` and choose `s3`, the curr
 - `S3_ENDPOINT`, commented out, for an S3-compatible service such as MinIO or R2
 - `S3_FORCE_PATH_STYLE`, commented out, if that service requires path-style URLs
 
-With an `endpoint` set, file URLs point at that service. Set `baseUrl` if you serve files through a custom public origin or CDN, which `init` does not add for you.
+- `S3_BASE_URL`, commented out, for the public address your files are served from
+
+With an `endpoint` set, file URLs point at that service. Set `S3_BASE_URL` if you serve files through a custom domain or CDN. Cloudflare R2 needs it: its S3 endpoint refuses anonymous visitors, so point it at your bucket's public or custom domain.
 
 Keep the credentials server-side. Frontend code should consume the returned `doc.url`, not your bucket naming scheme.
 
