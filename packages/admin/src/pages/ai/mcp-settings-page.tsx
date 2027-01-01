@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { AlertTriangle, Copy, KeyRound, Plug, Plus, ClipboardCheck } from "lucide-react"
+import { AlertTriangle, Copy, Plug, Plus, ClipboardCheck } from "lucide-react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -36,13 +36,15 @@ const TOKENS_KEY = "mcp-tokens"
 // Matches the trash list: below this width a row is a card.
 const CARD_LAYOUT_QUERY = "(max-width: 1023px)"
 
-const SECTION = "dy-min-w-0 dy-space-y-3 dy-rounded-md dy-border dy-border-border/60 dy-bg-card dy-p-4 sm:dy-p-5"
+const SECTION = "dy-min-w-0 dy-space-y-4 dy-rounded-md dy-border dy-border-border/60 dy-bg-card dy-p-5 sm:dy-p-6"
 // On wide screens the list takes the main column and everything about connecting sits beside it.
 // The markup stays in reading order, so narrower screens stack it as connect, list, then the rest.
-const COLUMNS = "dy-grid dy-items-start dy-gap-6 xl:dy-grid-cols-[minmax(0,1fr)_360px] xl:dy-grid-rows-[auto_1fr]"
+const COLUMNS = "dy-grid dy-items-start dy-gap-6 xl:dy-grid-cols-[minmax(0,1fr)_400px] xl:dy-grid-rows-[auto_1fr]"
 const MAIN = "dy-min-w-0 xl:dy-col-start-1 xl:dy-row-span-2 xl:dy-row-start-1"
 const ASIDE_TOP = "xl:dy-col-start-2 xl:dy-row-start-1"
 const ASIDE_BOTTOM = "xl:dy-col-start-2 xl:dy-row-start-2"
+// With nothing to list, connecting is the whole page: one column, wide enough to read comfortably.
+const ONE_COLUMN = "dy-max-w-3xl dy-space-y-6"
 
 async function copy(text: string, message: string) {
   await navigator.clipboard.writeText(text)
@@ -77,6 +79,9 @@ export function McpSettingsPage() {
   const signIn = status.data?.signIn
   const modeLabel = (mode: string) => status.data?.modes.find((item) => item.mode === mode)?.label ?? mode
   const rows = tokens.data?.tokens ?? []
+  // Only once the list has loaded and is really empty; loading and errors keep their place in the list.
+  const isEmpty = !!tokens.data && rows.length === 0
+  const place = (className: string) => (isEmpty ? "" : className)
 
   const createToken = async (token: NewToken) => {
     const result = await (client as any).request("/api/mcp/tokens", {
@@ -120,7 +125,7 @@ export function McpSettingsPage() {
   )
 
   // With sign-in, a connected tool is listed here too, so the list stays in view and only token setup is tucked away.
-  const connectedTools = (
+  const connectedTools = !isEmpty && (
     <section className={`dy-space-y-3 ${MAIN}`} aria-labelledby="mcp-tokens">
       <div className="dy-flex dy-flex-wrap dy-items-center dy-justify-between dy-gap-2">
         <h2 id="mcp-tokens" className="dy-m-0 dy-text-sm dy-font-semibold">{signIn ? "Connected tools and tokens" : "Access tokens"}</h2>
@@ -136,12 +141,6 @@ export function McpSettingsPage() {
                 title={signIn ? "Couldn't load this list" : "Couldn't load tokens"}
                 message={(tokens.error as Error).message}
                 action={{ label: "Try again", onClick: () => void tokens.refetch() }}
-              />
-            ) : rows.length === 0 ? (
-              <ListState
-                icon={KeyRound}
-                title={signIn ? "Nothing connected yet" : "No tokens yet"}
-                message={signIn ? "A tool shows up here once you connect it." : "Create one to connect an AI tool."}
               />
             ) : isCardLayout ? (
               <ul className="dy-m-0 dy-list-none dy-space-y-3 dy-p-0">
@@ -167,7 +166,6 @@ export function McpSettingsPage() {
                   <TableHeader>
                     <TableRow className="dy-bg-muted/30">
                       <TableHead>Name</TableHead>
-                      <TableHead>Mode</TableHead>
                       <TableHead>Last used / expiry</TableHead>
                       <TableHead className="dy-text-right">Actions</TableHead>
                     </TableRow>
@@ -175,13 +173,14 @@ export function McpSettingsPage() {
                   <TableBody>
                     {rows.map((row) => (
                       <TableRow key={row.id}>
-                        <TableCell className="dy-break-words dy-font-medium">
+                        <TableCell className="dy-font-medium [overflow-wrap:anywhere]">
                           {row.name}
                           <div className="dy-break-all dy-font-mono dy-text-[11px] dy-font-normal dy-text-muted-foreground/70">{row.hint}</div>
-                          <div className="dy-break-all dy-text-xs dy-font-normal dy-text-muted-foreground">Created by {row.createdBy ?? "—"}</div>
+                          <div className="dy-text-xs dy-font-normal dy-leading-relaxed dy-text-muted-foreground">
+                            {modeLabel(row.mode)} · Created by {row.createdBy ?? "—"}
+                          </div>
                         </TableCell>
-                        <TableCell className="dy-text-xs">{modeLabel(row.mode)}</TableCell>
-                        <TableCell className="dy-text-xs dy-text-muted-foreground">
+                        <TableCell className="dy-whitespace-nowrap dy-text-sm dy-leading-relaxed dy-text-muted-foreground">
                           {row.lastUsedAt ? formatDateTime(row.lastUsedAt) : "Never"}
                           <div>{expiry(row)}</div>
                         </TableCell>
@@ -226,17 +225,19 @@ export function McpSettingsPage() {
           message="To turn it on, add mcp: { enabled: true } to dyrected.config.ts, then restart or redeploy."
         />
       ) : (
-        <div className={COLUMNS}>
-          <section className={`${SECTION} ${ASIDE_TOP}`} aria-labelledby="mcp-address">
+        <div className={isEmpty ? ONE_COLUMN : COLUMNS}>
+          <section className={`${SECTION} ${place(ASIDE_TOP)}`} aria-labelledby="mcp-address">
             <div className="dy-flex dy-items-center dy-gap-2">
               <h2 id="mcp-address" className="dy-m-0 dy-text-sm dy-font-semibold">
-                {signIn ? "Connect your AI tool" : "Server address"}
+                {!signIn ? "Server address" : isEmpty ? "Connect your first AI tool" : "Connect your AI tool"}
               </h2>
               <Badge variant="secondary" className="dy-text-[11px] dy-font-normal">On</Badge>
             </div>
             {signIn ? (
               <>
-                <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">Which tool do you use? You sign in, so there's no token to copy.</p>
+                <p className="dy-m-0 dy-text-sm dy-leading-relaxed dy-text-muted-foreground">
+                  Which tool do you use? You sign in, so there's no token to copy.{isEmpty && " Once it's connected, it's listed here."}
+                </p>
                 <ConnectTabs snippets={signInGuides(signIn.url, signIn.projectName)} />
               </>
             ) : (
@@ -248,15 +249,15 @@ export function McpSettingsPage() {
                 </Button>
               </div>
             )}
-            <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">Set in dyrected.config.ts with mcp.enabled.</p>
+            <p className="dy-m-0 dy-text-xs dy-leading-relaxed dy-text-muted-foreground">Set in dyrected.config.ts with mcp.enabled.</p>
           </section>
 
           {signIn && connectedTools}
 
           {signIn ? (
-            <details className={`${SECTION} ${ASIDE_BOTTOM}`}>
+            <details className={`${SECTION} ${place(ASIDE_BOTTOM)}`}>
               <summary className="dy-cursor-pointer dy-text-sm dy-font-semibold">Advanced: connect with a token</summary>
-              <p className="dy-mb-0 dy-mt-3 dy-text-xs dy-text-muted-foreground">
+              <p className="dy-mb-0 dy-mt-3 dy-text-sm dy-leading-relaxed dy-text-muted-foreground">
                 For tools that can't sign in. Create a token, then replace dy_mcp_YOUR_TOKEN with it.
               </p>
               {createButton}
@@ -265,9 +266,13 @@ export function McpSettingsPage() {
           ) : (
             <>
               {connectedTools}
-              <section className={`${SECTION} ${ASIDE_BOTTOM}`} aria-labelledby="mcp-connect">
-                <h2 id="mcp-connect" className="dy-m-0 dy-text-sm dy-font-semibold">Connect your AI tool</h2>
-                <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">Create a token, then replace dy_mcp_YOUR_TOKEN with it.</p>
+              <section className={`${SECTION} ${place(ASIDE_BOTTOM)}`} aria-labelledby="mcp-connect">
+                <h2 id="mcp-connect" className="dy-m-0 dy-text-sm dy-font-semibold">{isEmpty ? "Connect your first AI tool" : "Connect your AI tool"}</h2>
+                <p className="dy-m-0 dy-text-sm dy-leading-relaxed dy-text-muted-foreground">
+                  Create a token, then replace dy_mcp_YOUR_TOKEN with it.{isEmpty && " Your tokens are listed here once you have one."}
+                </p>
+                {/* The list holds this button, so it moves here while there is no list. */}
+                {isEmpty && createButton}
                 <ConnectTabs snippets={snippets} />
               </section>
             </>
