@@ -20,16 +20,16 @@ export function ConnectTabs({ snippets }: { snippets: ConnectSnippet[] }) {
         ))}
       </TabsList>
       {snippets.map((snippet) => (
-        <TabsContent key={snippet.id} value={snippet.id} className="dy-space-y-2">
-          {snippet.where && <p className="dy-m-0 dy-text-xs dy-text-muted-foreground">{snippet.where}</p>}
+        <TabsContent key={snippet.id} value={snippet.id} className="dy-mt-4 dy-space-y-4">
+          {snippet.where && <p className="dy-m-0 dy-text-sm dy-leading-relaxed dy-text-muted-foreground">{snippet.where}</p>}
           {snippet.steps && (
-            <ol className="dy-m-0 dy-list-decimal dy-space-y-1 dy-pl-4 dy-text-xs dy-text-muted-foreground">
+            <ol className="dy-m-0 dy-list-decimal dy-space-y-2 dy-pl-5 dy-text-sm dy-leading-relaxed dy-text-muted-foreground">
               {snippet.steps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ol>
           )}
-          <pre className="dy-m-0 dy-whitespace-pre-wrap dy-break-all dy-rounded-md dy-bg-muted dy-p-3 dy-text-xs">{snippet.code}</pre>
+          <pre className="dy-m-0 dy-whitespace-pre-wrap dy-break-words dy-rounded-md dy-bg-muted dy-p-4 dy-text-xs dy-leading-relaxed">{snippet.code}</pre>
           <div className="dy-flex dy-flex-wrap dy-gap-2">
             <Button type="button" variant="outline" size="sm" className="dy-gap-2" onClick={() => void copy(snippet.code)}>
               <Copy className="dy-h-3.5 dy-w-3.5" />
