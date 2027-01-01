@@ -1,5 +1,23 @@
 # @dyrected/admin
 
+## 2.48.0
+
+### Minor Changes
+
+- cb875ef: Custom components get a simpler contract.
+
+  - `props.doc` is now the whole record everywhere, including for fields nested in objects, arrays and blocks, and carries the record's `id` once saved. Before, a nested field got the surrounding values merged together. If a component read a neighbouring value from `doc`, `row`, `record` or `data`, read it from `context.siblingData` instead.
+  - New `useDocument()` returns `{ doc, id }` in custom fields, custom forms, action dialogs and detail views.
+  - New `defineFieldComponent()` and `FieldComponentProps<TValue, TDoc>`, and `useField<TValue>()` is typed.
+  - `row`, `record` and `data` are deprecated in favour of `doc`. They still work.
+
+### Patch Changes
+
+- 2900266: Fix `/aggregate` returning 404 for collections a host loads per request, which includes every collection on Dyrected Cloud. Metric cards on operational views now say why their figures could not be loaded, with a **Try again** button, instead of showing a dash without explanation.
+- Updated dependencies [2900266]
+  - @dyrected/core@2.48.0
+  - @dyrected/sdk@2.48.0
+
 ## 2.47.0
 
 ### Minor Changes
