@@ -1,5 +1,9 @@
 # Dyrected Cloud
 
+## Connecting a project
+
+`npx dyrected init -y -f next -b cloud --create-project "Name"` (or `--project <id>`) prints a link and a code, waits for the person to approve in the browser, and writes the URL, project ID and both keys to a git-ignored `.env.local` (Nuxt: `.env`). Give the person the link and code and wait. Never approve for them, ask for a password, or print the env file. `-y` and `--overwrite` replace an existing `dyrected.config.ts` with the starter one. Where the project already has a config, commit it first and restore it afterwards. `--overwrite` also replaces existing env values, so ask first. `--skip-signin` writes empty values instead.
+
 ## Deploying
 
 Shipping the website does not ship the content model. `dyrected deploy` does. New fields that are missing from the admin after a release usually mean it didn't run.
