@@ -1,5 +1,19 @@
 # dyrected
 
+## 2.50.0
+
+### Minor Changes
+
+- 02bc583: `dyrected init` can now connect a Dyrected Cloud project: you approve a short code in the browser, pick or create a project, and its values are written to a git-ignored env file with no key printed. New flags: `--project <id>`, `--create-project <name>`, `--skip-signin` and `--url`.
+
+### Patch Changes
+
+- Updated dependencies [02bc583]
+- Updated dependencies [f865b38]
+  - @dyrected/knowledge@0.11.0
+  - @dyrected/core@2.50.0
+  - @dyrected/sdk@2.50.0
+
 ## 2.49.0
 
 ### Minor Changes

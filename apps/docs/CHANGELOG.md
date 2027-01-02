@@ -1,5 +1,13 @@
 # @dyrected/docs
 
+## 0.1.27
+
+### Patch Changes
+
+- Updated dependencies [02bc583]
+- Updated dependencies [f865b38]
+  - @dyrected/knowledge@0.11.0
+
 ## 0.1.26
 
 ### Patch Changes

@@ -1,5 +1,7 @@
 # @dyrected/core
 
+## 2.50.0
+
 ## 2.49.0
 
 ### Minor Changes

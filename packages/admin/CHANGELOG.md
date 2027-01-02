@@ -1,5 +1,19 @@
 # @dyrected/admin
 
+## 2.50.0
+
+### Minor Changes
+
+- f865b38: The Setup page for self-hosted apps now has two steps, waits for your content and updates when it arrives, and has an Invite editor button that opens the invite with the editor role chosen. It opens after you create the first admin account. A new project with only accounts and uploads no longer counts as having content.
+
+### Patch Changes
+
+- Updated dependencies [02bc583]
+- Updated dependencies [f865b38]
+  - @dyrected/knowledge@0.11.0
+  - @dyrected/core@2.50.0
+  - @dyrected/sdk@2.50.0
+
 ## 2.49.0
 
 ### Minor Changes
