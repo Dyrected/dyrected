@@ -35,7 +35,7 @@ npx dyrected init
 
 The CLI detects your framework. For Next.js and Nuxt it asks where the backend should run, so choose **Dyrected Cloud**. React and Vue always connect to Cloud. It then installs the packages, writes `dyrected.config.ts`, and adds the admin page.
 
-To skip the prompts, pass the answers as flags:
+To skip the questions, pass the answers as flags:
 
 ```bash
 npx dyrected init -y -f next -b cloud -p admin
@@ -49,9 +49,13 @@ If the packages fail to install, `init` still writes your files, says it is not 
 
 </Step>
 <Step>
-### Add your Cloud credentials
+### Connect your Cloud project
 
-Copy the values from your Cloud project into `.env`:
+For Cloud, `init` prints a link and a short code and opens your browser. Sign in or create an account, check that the code matches, and press **Approve**. Back in the terminal, pick a project or create one. The command writes its values to `.env.local` (Nuxt: `.env`), makes sure git ignores the file, and prints no key.
+
+Without prompts, name the project with `--project <project-id>` or `--create-project "My site"`. A person still approves in the browser.
+
+To fill in the values yourself, pass `--skip-signin` and copy them from your Cloud project into `.env`:
 
 ```bash
 DYRECTED_URL=https://cloud.dyrected.com

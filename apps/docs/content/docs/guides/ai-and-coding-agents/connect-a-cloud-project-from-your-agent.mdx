@@ -1,0 +1,89 @@
+---
+title: Let your agent connect a Cloud project
+description: The questions to ask, the commands to run and the points where a coding agent has to stop and wait for you.
+---
+
+This page is for a coding agent setting up Dyrected Cloud in someone's project, and for the person watching it. The agent runs the commands. The person does two things in a browser: approves the connection and, later, approves the list of what becomes editable.
+
+At the end the project is connected, its values are in a git-ignored env file, and no key has appeared in the chat.
+
+<Callout type="info">
+  Using Lovable, Bolt, v0 or Replit without a terminal? Follow [Use Dyrected in an AI App Builder](/docs/guides/ai-and-coding-agents/ai-app-builders) instead.
+</Callout>
+
+## 1. Ask first
+
+Before running anything, ask the person:
+
+1. Dyrected Cloud, or self-hosted? This page is for Cloud. For self-hosted, see [Running in your app](/docs/self-hosting/running-in-your-app).
+2. Which framework: Next.js, Nuxt, React or Vue?
+3. A new project, or one that already exists? For a new one, what should it be called? For an existing one, what is its project ID? The dashboard shows it under **Build → API Keys**.
+4. Who will edit the content?
+
+## 2. Run `init`
+
+Run one of these from the project's folder, with your framework in place of `next`.
+
+<Callout type="warn">
+`-y` answers every question with yes, so it replaces an existing `dyrected.config.ts`. If the project already has one, commit it first and restore it afterwards.
+</Callout>
+
+```bash
+# A new project
+npx dyrected init -y -f next -b cloud --create-project "Northstar Studio"
+
+# A project that exists
+npx dyrected init -y -f next -b cloud --project <project-id>
+```
+
+The command prints a link and a short code, tries to open the browser, and waits up to 10 minutes. Run it somewhere you can read its output while it waits.
+
+## 3. Stop and wait for approval
+
+Give the person the link and the code, then wait. Say it like this:
+
+> Open this link: `<the link>`. Sign in or create an account. Check that the page shows the code `<the code>`, then press **Approve**.
+
+The link opens the sign-in page if they are signed out, and returns them to the approval afterwards. They see **Let this terminal set up a project?**
+
+![The approval screen: the code, the computer name, the organization, what the terminal may do, and the Deny and Approve buttons](/previews/cloud-terminal-approve.png)
+
+After **Approve**, the page says **Done. Go back to your terminal.**
+
+![The confirmation shown after approving: Done. Go back to your terminal.](/previews/cloud-terminal-approved.png)
+
+Never approve it for them, and never ask for their password. If the code on the page is not the one in your terminal, they should press **Deny**.
+
+The approval lasts 10 minutes. It lets the command see project names, create one project and make one secret key. That key is listed under **Build → API Keys** as `CLI on <computer name>`, where they can revoke it.
+
+## 4. Check what was written
+
+The command writes the project's address, ID and keys to `.env.local` (Nuxt: `.env`), after making sure git ignores the file. No key is printed. Don't open the file to show it in the chat.
+
+If it stops with a message instead, the message says what to change. Common ones:
+
+| Message | What to do |
+| --- | --- |
+| `.env.local already has Dyrected values` | Ask whether to replace them, then add `--overwrite`. |
+| `.env.local is committed to git` | Run `git rm --cached .env.local`, then run `init` again. |
+| `The request was denied in the browser` | Ask why before running it again. |
+| `The code expired` | Run `init` again and give them the new code. |
+
+## 5. Agree what becomes editable
+
+List the pages, headlines, images and links you propose to make editable, in plain words. Wait for the person to say yes before you change their code. Then follow [Set up in four steps](/docs/guides/ai-and-coding-agents/set-up-in-four-steps).
+
+## 6. Deploy and hand over
+
+Deploying changes the live project, so ask before you run it:
+
+```bash
+npx dyrected deploy
+```
+
+Then tell the person:
+
+1. Add the values from `.env.local` (Nuxt: `.env`) to your hosting provider.
+2. In the dashboard, open your project. When your content has arrived, the setup page says how many collections and globals it received.
+3. Press **Open content**, change one headline and check it on the site.
+4. Press **Invite editor** to add the person who will edit.

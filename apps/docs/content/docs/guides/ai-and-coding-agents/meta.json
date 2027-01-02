@@ -3,6 +3,7 @@
   "pages": [
     "set-up-in-four-steps",
     "setting-up-your-cloud-site",
+    "connect-a-cloud-project-from-your-agent",
     "add-dyrected-skill-to-your-agent",
     "using-the-dyrected-prompt",
     "ai-app-builders",
