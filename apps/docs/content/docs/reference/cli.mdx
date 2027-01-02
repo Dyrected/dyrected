@@ -129,7 +129,7 @@ A problem looks like this:
    → Add FORM_BUILDER_SECRET=<value> to .env. For a random value: openssl rand -hex 32
 ```
 
-It checks your config, plugins and endpoints, the secrets your plugins need, rules that send email with nothing to send it, menu entries, and how your content is modelled. It reads your database and can create Dyrected's system tables there, so take care when `.env` points at a live one.
+It checks your config, plugins and endpoints, the secrets your plugins need, rules that send email with nothing to send it, menu entries, and how your content is modelled. It also warns when a secret key is committed to git in an env file, or sits under a `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_` name. It reads your database and can create Dyrected's system tables there, so take care when `.env` points at a live one.
 
 Two more checks run when they can:
 

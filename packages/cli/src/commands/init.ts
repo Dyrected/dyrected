@@ -411,6 +411,14 @@ After running init:
         // ── Dyrected Cloud project ────────────────────────────────────────────
         const interactive = !autoAccept && !!process.stdin.isTTY;
         const named = options.project || options.createProject;
+        if (options.project && options.createProject) {
+          console.log(chalk.red("\nPass --project or --create-project, not both.\n"));
+          process.exit(1);
+        }
+        if (named && options.skipSignin) {
+          console.log(chalk.red("\nRemove --skip-signin: --project and --create-project need you to sign in.\n"));
+          process.exit(1);
+        }
         if (named && backend !== "cloud") {
           console.log(chalk.red("\n--project and --create-project are for Dyrected Cloud. Use --backend cloud.\n"));
           process.exit(1);

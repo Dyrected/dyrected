@@ -84,9 +84,35 @@ describe("connecting a Cloud project from init", () => {
     expect(await read(".env.local")).toContain("DYRECTED_PROJECT_ID=p2");
   });
 
-  it("keeps an old project's key out of the browser", async () => {
+  it("keeps an old project's key out of the browser, clears the one before and says so", async () => {
+    await fs.writeFile(path.join(cwd, ".env.local"), "NEXT_PUBLIC_DYRECTED_API_KEY=pk_live_previous\n");
     await connect({ fetch: cloud({ projects: [{ ...project, publishableKey: "sk_live_original" }] }).send });
-    expect(await read(".env.local")).not.toContain("NEXT_PUBLIC_");
+    expect(await read(".env.local")).toMatch(/^NEXT_PUBLIC_DYRECTED_API_KEY=$/m);
+    expect(printed.join("\n")).toContain("Rotate key");
+  });
+
+  it("treats empty placeholders as no values", async () => {
+    await fs.writeFile(
+      path.join(cwd, ".env.local"),
+      "DYRECTED_PROJECT_ID=\n# For deploy\nDYRECTED_SECRET_KEY=\n\nNEXT_PUBLIC_DYRECTED_URL=x\n",
+    );
+    await expect(connect()).resolves.toBe(".env.local");
+  });
+
+  it("does not silently outrank values in .env", async () => {
+    await fs.writeFile(path.join(cwd, ".env"), "DYRECTED_SECRET_KEY=sk_live_other\n");
+    await expect(connect()).resolves.toBeNull();
+    expect(printed.join("\n")).toContain(".env already has");
+  });
+
+  it("names the new project when its key cannot be made", async () => {
+    const api = cloud({ projects: [] });
+    const send = (async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/keys")) throw new Error("offline");
+      return api.send(url, init);
+    }) as typeof fetch;
+    await expect(connect({ projectId: undefined, createName: "New", fetch: send })).resolves.toBeNull();
+    expect(printed.join("\n")).toContain("init --project p2");
   });
 
   it("writes nothing when the person denies", async () => {

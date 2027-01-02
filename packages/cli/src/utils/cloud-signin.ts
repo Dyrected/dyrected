@@ -83,8 +83,11 @@ async function call(
   return { status: res.status, data: await res.json().catch(() => ({})) };
 }
 
-const failure = (data: any, status: number) =>
-  new SignInError(data?.message || `Dyrected Cloud answered ${status}. Run \`npx dyrected init\` again.`);
+const failure = (data: any, status: number) => {
+  const message: string = data?.message || `Dyrected Cloud answered ${status}.`;
+  // A message from Cloud that already says what to do is left as it is.
+  return new SignInError(/`|--|http|Ask /.test(message) ? message : `${message} Run \`npx dyrected init\` again, and check --url.`);
+};
 
 /** Shows the code, opens the approval page and waits for the answer. Returns the ten-minute pass. */
 async function approve(options: ConnectOptions): Promise<string> {
@@ -163,7 +166,7 @@ async function chooseProject(options: ConnectOptions, token: string): Promise<Pr
         ],
       })
     : { id: NEW };
-  if (id === undefined) throw new SignInError("No project chosen.");
+  if (id === undefined) throw new SignInError("No project chosen. Run `npx dyrected init` again, or pass --project <id>.");
   if (id !== NEW) return projects.find((project) => project.id === id)!;
   const { name } = await prompts({
     type: "text",
@@ -171,7 +174,7 @@ async function chooseProject(options: ConnectOptions, token: string): Promise<Pr
     message: "Name the new project",
     initial: path.basename(options.cwd),
   });
-  if (!name?.trim()) throw new SignInError("No project name given.");
+  if (!name?.trim()) throw new SignInError('No project name given. Run `npx dyrected init` again, or pass --create-project "Name".');
   return create(name.trim());
 }
 
@@ -220,7 +223,11 @@ export function mergeEnv(current: string, values: Array<[string, string]>) {
   return `${next}${separator}# Dyrected Cloud. Never commit this file.\n${missing.join("\n")}\n`;
 }
 
-const hasValue = (contents: string, name: string) => new RegExp(`^(?:export )?${name}=\\s*["']?[^\\s"']`, "m").test(contents);
+// Only spaces on the same line: `\s` would read the next line as the value of an empty one.
+const hasValue = (contents: string, name: string) =>
+  new RegExp(`^(?:export )?${name}=[ \\t]*["']?[^\\s"'#]`, "m").test(contents);
+
+const read = async (file: string) => ((await fs.pathExists(file)) ? fs.readFile(file, "utf8") : "");
 
 /**
  * Signs in, connects a project and writes its values. Returns the file written, or `null` when the person did not
@@ -232,27 +239,40 @@ export async function connectCloudProject(options: ConnectOptions): Promise<stri
   try {
     // Checked before anyone is asked to sign in: a file we must not write to ends it here.
     await ensureIgnored(options.cwd, file);
-    const current = (await fs.pathExists(filePath)) ? await fs.readFile(filePath, "utf8") : "";
-    if (!options.overwrite && (hasValue(current, "DYRECTED_PROJECT_ID") || hasValue(current, "DYRECTED_SECRET_KEY"))) {
+    const current = await read(filePath);
+    // `.env.local` wins over `.env`, so values there would be replaced in effect too.
+    let holder: string | undefined;
+    for (const name of new Set([file, ".env"])) {
+      const contents = await read(path.join(options.cwd, name));
+      if (hasValue(contents, "DYRECTED_PROJECT_ID") || hasValue(contents, "DYRECTED_SECRET_KEY")) holder ??= name;
+    }
+    if (!options.overwrite && holder) {
       if (!options.interactive) {
-        throw new SignInError(`${file} already has Dyrected values. Pass --overwrite to replace them.`);
+        throw new SignInError(`${holder} already has Dyrected values. Pass --overwrite to replace them.`);
       }
       const { replace } = await prompts({
         type: "confirm",
         name: "replace",
-        message: `${file} already has Dyrected values. Replace them?`,
+        message: `${holder} already has Dyrected values. Replace them?`,
         initial: false,
       });
-      if (!replace) throw new SignInError(`Kept the values in ${file}.`);
+      if (!replace) throw new SignInError(`Kept the values in ${holder}. Run init with --skip-signin to leave them.`);
     }
 
     const token = await approve(options);
     const project = await chooseProject(options, token);
-    const made = await call(options.fetch ?? fetch, options.apiUrl, `/projects/${encodeURIComponent(project.id)}/keys`, {
-      token,
-      body: {},
-    });
-    if (made.status !== 201) throw failure(made.data, made.status);
+    let made: { status: number; data: any };
+    try {
+      made = await call(options.fetch ?? fetch, options.apiUrl, `/projects/${encodeURIComponent(project.id)}/keys`, {
+        token,
+        body: {},
+      });
+      if (made.status !== 201) throw failure(made.data, made.status);
+    } catch (error) {
+      if (!(error instanceof SignInError)) throw error;
+      // The project is there either way, so running again must not create a second one.
+      throw new SignInError(`${error.message}\n   To connect this project, run \`npx dyrected init --project ${project.id}\`.`);
+    }
 
     const values: Array<[string, string]> = [
       ["DYRECTED_URL", options.apiUrl],
@@ -260,17 +280,24 @@ export async function connectCloudProject(options: ConnectOptions): Promise<stri
       ["DYRECTED_API_KEY", project.publishableKey],
       ["DYRECTED_SECRET_KEY", made.data.secretKey],
     ];
-    // An old project's key can still change the schema, so it stays out of the browser.
-    if (!project.publishableKey.startsWith("sk_")) {
-      const prefix = PUBLIC_PREFIX[options.framework];
-      values.push(
-        [`${prefix}DYRECTED_URL`, options.apiUrl],
-        [`${prefix}DYRECTED_PROJECT_ID`, project.id],
-        [`${prefix}DYRECTED_API_KEY`, project.publishableKey],
-      );
-    }
+    // An old project's key can still change the schema, so it stays out of the browser. The public key is left
+    // empty, which also clears one belonging to a project connected before.
+    const prefix = PUBLIC_PREFIX[options.framework];
+    const oldKey = project.publishableKey.startsWith("sk_");
+    values.push(
+      [`${prefix}DYRECTED_URL`, options.apiUrl],
+      [`${prefix}DYRECTED_PROJECT_ID`, project.id],
+      [`${prefix}DYRECTED_API_KEY`, oldKey ? "" : project.publishableKey],
+    );
     await fs.writeFile(filePath, mergeEnv(current, values), { mode: 0o600 });
     console.log(chalk.green(`✔  ${file} written with your project's values (git-ignored, keys not shown)`));
+    if (oldKey) {
+      console.log(
+        chalk.yellow(
+          `⚠  This project's key is an old one that can change your content model, so ${prefix}DYRECTED_API_KEY is empty.\n   In the dashboard, open Build → API Keys, choose Rotate key, and put the new publishable key there.`,
+        ),
+      );
+    }
     return file;
   } catch (error) {
     if (!(error instanceof SignInError)) throw error;
