@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SetupPromptUI } from "./setup-prompt"
 import { setupContent } from "../../lib/setup-content"
+import { InviteDialog } from "../../components/collections/invite-dialog"
 
 const { useDyrectedMock, useLatestReleaseMock } = vi.hoisted(() => ({
   useDyrectedMock: vi.fn(),
@@ -179,5 +180,23 @@ describe("what counts as content", () => {
     const upload = (slug: string) => ({ slug, upload: true, fields: [] })
     expect(setupContent({ collections: [users, upload("media")], globals: [] }).hasContent).toBe(false)
     expect(setupContent({ collections: [users, upload("media"), upload("gallery")], globals: [] }).hasContent).toBe(true)
+  })
+})
+
+describe("Invite editor", () => {
+  it("opens the invite with the editor role chosen, titled for an editor", async () => {
+    useDyrectedMock.mockReturnValue({ client: {} })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <InviteDialog
+          collectionSlug="__admins"
+          collectionLabel="Admin"
+          forEditor
+          inviteRoleField={{ fieldName: "roles", hasMany: false, options: [{ label: "Admin", value: "admin" }, { label: "Editor", value: "editor" }] }}
+        />
+      </QueryClientProvider>,
+    )
+    const dialog = await screen.findByRole("dialog", { name: "Invite editor" })
+    expect(dialog.textContent).toContain("Editor")
   })
 })

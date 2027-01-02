@@ -27,6 +27,9 @@ interface InviteDialogProps {
   collectionLabel: string
   inviteRoleField?: { fieldName: string; hasMany: boolean; options: { label: string; value: string }[] }
   defaultRole?: string
+  /** Opens at once with the editor role chosen, for someone who asked to invite an editor. */
+  forEditor?: boolean
+  onClose?: () => void
 }
 
 export function InviteDialog({
@@ -34,10 +37,14 @@ export function InviteDialog({
   collectionLabel,
   inviteRoleField,
   defaultRole,
+  forEditor = false,
+  onClose,
 }: InviteDialogProps) {
-  const [isOpen, setIsOpen] = React.useState(false)
+  const editorRole = inviteRoleField?.options.find((option) => option.value === "editor")?.value
+  const [openedForEditor] = React.useState(forEditor)
+  const [isOpen, setIsOpen] = React.useState(forEditor)
   const [email, setEmail] = React.useState("")
-  const [role, setRole] = React.useState(defaultRole || "")
+  const [role, setRole] = React.useState((forEditor ? editorRole : undefined) ?? defaultRole ?? "")
   const [result, setResult] = React.useState<InviteResult | null>(null)
 
   const inviteMutation = useCollectionInvite({
@@ -54,8 +61,9 @@ export function InviteDialog({
       setRole(defaultRole || "")
       setResult(null)
       inviteMutation.reset()
+      onClose?.()
     }
-  }, [defaultRole, inviteMutation])
+  }, [defaultRole, inviteMutation, onClose])
 
   const handleSubmit = React.useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
@@ -75,6 +83,8 @@ export function InviteDialog({
     toast.success("Invite link copied")
   }
 
+  const title = openedForEditor && role === "editor" ? "Invite editor" : `Invite ${collectionLabel}`
+
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
@@ -85,7 +95,7 @@ export function InviteDialog({
       </DialogTrigger>
       <DialogContent className="sm:dy-max-w-lg border-boder">
         <DialogHeader>
-          <DialogTitle>Invite {collectionLabel}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             Send an invite email and keep a shareable link handy for direct onboarding.
           </DialogDescription>

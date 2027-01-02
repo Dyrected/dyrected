@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { setupContent } from "../../lib/setup-content";
+import { Button } from "../../components/ui/button";
 import { setupSteps, type SetupModelPath, type SetupStep, type SetupStepId } from "@dyrected/sdk";
 import { useDyrected } from "../../providers/dyrected-context";
 import { cn } from "../../lib/utils";
@@ -208,10 +209,9 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
   const latestVersion = latestRelease?.version ?? null;
   const hasUpdate = latestVersion ? isNewerVersion(latestVersion, currentVersion) : false;
 
-  return (
-    <div className="dy-mx-auto dy-max-w-3xl dy-space-y-10 dy-px-4 dy-py-8">
-      {/* Version and Updates */}
-      {systemInfo && (
+  // A new project came here for the steps, so version details wait below them.
+  const settingUp = setupPrompt && !hasContent;
+  const versionPanel = systemInfo && (
       <div className="dy-rounded-xl dy-border dy-border-border dy-bg-muted/30 dy-p-5 dy-space-y-3">
         <h2 className="dy-text-sm dy-font-semibold dy-text-foreground">
           System Info & Updates
@@ -265,7 +265,12 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
           )}
         </div>
       </div>
-      )}
+  );
+
+  return (
+    <div className="dy-mx-auto dy-max-w-3xl dy-space-y-10 dy-px-4 dy-py-8">
+      {/* Version and Updates */}
+      {!settingUp && versionPanel}
 
       {setupPrompt && (
       <>
@@ -275,7 +280,7 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
           Set up your site
         </h1>
         <p className="dy-text-sm dy-leading-6 dy-text-muted-foreground">
-          Your content model (schema) is simply the list of editable things on your website — like pages, blog posts, headlines, and images.
+          Your content model (schema) is the list of editable things on your website, like pages, blog posts, headlines and images.
         </p>
         <Choice
           label="How are you building this site?"
@@ -287,6 +292,32 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
           ]}
         />
       </div>
+
+      {selfHosted && handoff > 0 && (
+        <div role="status" className="dy-rounded-xl dy-border dy-border-dashed dy-border-border dy-px-4 dy-py-3 dy-text-sm">
+          {hasContent ? (
+            <p className="dy-flex dy-items-center dy-gap-3 dy-text-foreground">
+              <Check className="dy-h-4 dy-w-4 dy-shrink-0 dy-text-primary" aria-hidden="true" />
+              Received{" "}
+              {[collections.length && count(collections.length, "collection"), globals.length && count(globals.length, "global")]
+                .filter(Boolean)
+                .join(" and ")}
+              .
+            </p>
+          ) : (
+            <>
+              <p className="dy-flex dy-items-center dy-gap-3 dy-text-foreground">
+                <Loader2 className="dy-h-4 dy-w-4 dy-shrink-0 dy-animate-spin motion-reduce:dy-animate-none" aria-hidden="true" />
+                Waiting for your content…
+              </p>
+              <p className="dy-mt-1 dy-pl-7 dy-text-xs dy-text-muted-foreground">
+                Saved your config and nothing appears? Restart your dev server, then run{" "}
+                <code className="dy-font-mono">npx dyrected doctor</code>.
+              </p>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Steps: the next one is open, the others are one line each. */}
       <ol className="dy-space-y-3">
@@ -346,12 +377,11 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
                 )}
 
                 {step.id === "handoff" && people && (
-                  <Link
-                    to={`/collections/${people.slug}`}
-                    className="dy-inline-flex dy-items-center dy-rounded-lg dy-bg-primary dy-px-3 dy-py-1.5 dy-text-xs dy-font-semibold dy-text-primary-foreground"
-                  >
-                    Invite editor
-                  </Link>
+                  <Button asChild size="sm">
+                    <Link to={`/collections/${people.slug}`} state={{ inviteEditor: true }}>
+                      Invite editor
+                    </Link>
+                  </Button>
                 )}
 
                 {step.id === "check" && (
@@ -377,37 +407,13 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
         ))}
       </ol>
 
-      {selfHosted && handoff > 0 && (
-        <div role="status" className="dy-rounded-xl dy-border dy-border-dashed dy-border-border dy-px-4 dy-py-3 dy-text-sm">
-          {hasContent ? (
-            <p className="dy-flex dy-items-center dy-gap-3 dy-text-foreground">
-              <Check className="dy-h-4 dy-w-4 dy-shrink-0 dy-text-primary" aria-hidden="true" />
-              Received{" "}
-              {[collections.length && count(collections.length, "collection"), globals.length && count(globals.length, "global")]
-                .filter(Boolean)
-                .join(" and ")}
-              .
-            </p>
-          ) : (
-            <>
-              <p className="dy-flex dy-items-center dy-gap-3 dy-text-foreground">
-                <Loader2 className="dy-h-4 dy-w-4 dy-shrink-0 dy-animate-spin motion-reduce:dy-animate-none" aria-hidden="true" />
-                Waiting for your content…
-              </p>
-              <p className="dy-mt-1 dy-pl-7 dy-text-xs dy-text-muted-foreground">
-                Saved your config and nothing appears? Restart your dev server, then run{" "}
-                <code className="dy-font-mono">npx dyrected doctor</code>.
-              </p>
-            </>
-          )}
-        </div>
-      )}
-
       {check.state === "passed" && open !== "check" && (
         <p role="status" className="dy-text-sm dy-text-muted-foreground">{check.message}</p>
       )}
 
       {/* Links */}
+      {settingUp && versionPanel}
+
       <div className="dy-flex dy-flex-col dy-gap-2 sm:dy-flex-row">
         <a
           href={guideUrl}

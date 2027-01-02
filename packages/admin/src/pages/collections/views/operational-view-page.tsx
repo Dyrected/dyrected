@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react"
-import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query"
 import { FileDown, FileUp, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react"
 
@@ -58,6 +58,11 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const location = useLocation()
+  // Set by the Setup page's Invite editor button. Kept here because the view's own URL updates drop it.
+  const [inviteEditorRequested, setInviteEditorRequested] = useState(
+    () => (location.state as { inviteEditor?: boolean } | null)?.inviteEditor === true,
+  )
   const peekRecordId = searchParams.get("record")
   const isPeekOpen = Boolean(peekRecordId)
 
@@ -212,6 +217,11 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
   const canCreate = useMemo(() => evaluateAccess(schema?.access?.create, user), [schema, user])
   const canDelete = useMemo(() => evaluateAccess(schema?.access?.delete, user), [schema, user])
   const hasDetail = schema?.detail !== false
+
+  const forgetInviteRequest = useCallback(() => {
+    setInviteEditorRequested(false)
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
+  }, [navigate, location.pathname, location.search])
 
   // Extract invite configuration if this is an auth collection
   const inviteConfig = useMemo(() => {
@@ -589,6 +599,9 @@ export function OperationalViewPage({ slug, schema, view, schemas }: Operational
                 collectionSlug={slug}
                 collectionLabel={schema.labels?.singular || schema.slug}
                 inviteRoleField={inviteConfig.roleField}
+                forEditor={inviteEditorRequested}
+                // Forget the request, so a reload does not open the dialog again.
+                onClose={inviteEditorRequested ? forgetInviteRequest : undefined}
               />
             )}
 
