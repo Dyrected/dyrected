@@ -1,6 +1,10 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { applyPlugins } from "@dyrected/core";
-import { checkAdminAuth, checkEmail, checkLocalSecrets, checkModel, checkNavigation, checkSite } from "../../doctor/local-checks.js";
+import { checkAdminAuth, checkEmail, checkEnvFiles, checkLocalSecrets, checkModel, checkNavigation, checkSite } from "../../doctor/local-checks.js";
 import { checkCloud, checkServerNavigation } from "../../doctor/remote-checks.js";
 import { buildReport } from "../../doctor/report.js";
 
@@ -189,5 +193,26 @@ describe("site settings", () => {
     expect(check({ askDeveloper: { email: "dev@example.com" } })).toEqual([]);
     expect(check({ askDeveloper: { email: "dev" } })).toEqual(["site.ask-developer-email"]);
     expect(check({ askDeveloper: {} })).toEqual(["site.ask-developer-empty"]);
+  });
+});
+
+describe("env files", () => {
+  const project = (files: Record<string, string>) => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "dyrected-doctor-"));
+    for (const [name, contents] of Object.entries(files)) fs.writeFileSync(path.join(cwd, name), contents);
+    return cwd;
+  };
+
+  it("warns about a committed secret key and a public one, without printing either", () => {
+    const cwd = project({ ".env": "DYRECTED_SECRET_KEY=sk_live_abc\nVITE_DYRECTED_API_KEY=sk_live_abc\n" });
+    execFileSync("git", ["init", "-q"], { cwd });
+    execFileSync("git", ["add", ".env"], { cwd });
+    const findings = checkEnvFiles(cwd);
+    expect(ids(findings)).toEqual(["env.secret-committed", "env.secret-public"]);
+    expect(JSON.stringify(findings)).not.toContain("sk_live_abc");
+  });
+
+  it("is quiet for an ignored file and empty placeholders", () => {
+    expect(checkEnvFiles(project({ ".env.local": "DYRECTED_SECRET_KEY=sk_live_abc\n", ".env": "DYRECTED_SECRET_KEY=\n" }))).toEqual([]);
   });
 });

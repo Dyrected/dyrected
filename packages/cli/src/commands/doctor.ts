@@ -6,7 +6,7 @@ import { createJiti } from "jiti";
 import { applyPlugins, findDuplicateSettingProblems, findInviteFieldProblems, findOrphanedPluginData, type OrphanedPluginData, type PluginState } from "@dyrected/core";
 import { resolveAppSrcDir } from "../utils/detect.js";
 import { loadCommandEnv } from "../utils/env.js";
-import { checkAdminAuth, checkEmail, checkLocalSecrets, checkModel, checkNavigation, checkSite, isCloudProject } from "../doctor/local-checks.js";
+import { checkAdminAuth, checkEmail, checkEnvFiles, checkLocalSecrets, checkModel, checkNavigation, checkSite, isCloudProject } from "../doctor/local-checks.js";
 import { checkMcp } from "../doctor/mcp-checks.js";
 import { checkCloud, checkServerNavigation } from "../doctor/remote-checks.js";
 import { buildReport, type DoctorFinding, type DoctorReport, type DoctorSkipped } from "../doctor/report.js";
@@ -261,6 +261,7 @@ export async function runDoctor(options: DoctorOptions, cwd = process.cwd()): Pr
   // Cloud supplies storage, and leaves the setting out of the bundle.
   await run("storage", () => (isCloudProject(config) ? [] : checkStorage(config)));
   await run("secrets", () => checkLocalSecrets(config));
+  await run("secrets", () => checkEnvFiles(cwd));
   await run("email", () => checkEmail(config));
   await run("navigation", () => checkNavigation(config));
   await run("auth", () => checkAdminAuth(config));

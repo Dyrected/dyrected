@@ -1,4 +1,7 @@
 /** Checks that need only the loaded config, this machine's environment and, where noted, its database. */
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import { compileNavigation, type DyrectedConfig } from "@dyrected/core";
 import type { DoctorFinding } from "./report.js";
 
@@ -368,6 +371,48 @@ export function checkSite(config: DyrectedConfig, env: NodeJS.ProcessEnv = proce
         "`admin.askDeveloper` has no channel, so there is no \"Ask my developer\" button.",
         "Set `admin.askDeveloper` to { whatsapp: \"+...\" } or { email: \"...\" }.",
       );
+    }
+  }
+  return findings;
+}
+
+const ENV_FILES = [".env", ".env.local", ".env.production"];
+const SECRET_LINE = /^(?:export )?(\w*DYRECTED_SECRET_KEY)=[ \t]*["']?[^\s"'#]/m;
+const PUBLIC_SECRET = /^(?:export )?((?:NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_)\w+)=[ \t]*["']?sk_live_/gm;
+
+const tracked = (cwd: string, file: string) => {
+  try {
+    execFileSync("git", ["ls-files", "--error-unmatch", file], { cwd, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** A secret key committed to git, or given a name the browser can read. No value is ever reported. */
+export function checkEnvFiles(cwd: string): DoctorFinding[] {
+  const findings: DoctorFinding[] = [];
+  for (const file of ENV_FILES) {
+    const filePath = path.join(cwd, file);
+    if (!fs.existsSync(filePath)) continue;
+    const contents = fs.readFileSync(filePath, "utf8");
+    if (SECRET_LINE.test(contents) && tracked(cwd, file)) {
+      findings.push({
+        id: "env.secret-committed",
+        level: "warning",
+        area: "secrets",
+        message: `${file} is committed to git and holds DYRECTED_SECRET_KEY.`,
+        fix: `Run git rm --cached ${file}, add it to .gitignore, and replace the key under Build → API Keys.`,
+      });
+    }
+    for (const [, name] of contents.matchAll(PUBLIC_SECRET)) {
+      findings.push({
+        id: "env.secret-public",
+        level: "warning",
+        area: "secrets",
+        message: `${name} in ${file} holds a secret key, and the browser can read it.`,
+        fix: "Put the publishable key there instead, and replace the secret key under Build → API Keys.",
+      });
     }
   }
   return findings;

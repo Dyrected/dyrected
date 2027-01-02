@@ -26,6 +26,7 @@ import {
   writeVueFiles,
 } from "../utils/writers.js";
 import { offerSkillInstall } from "../utils/skill-install.js";
+import { connectCloudProject, DEFAULT_CLOUD_URL } from "../utils/cloud-signin.js";
 
 function buildAddCommand(
   packageManager: string,
@@ -239,6 +240,10 @@ export function registerInit(program: Command) {
       "-o, --overwrite",
       "Overwrite existing config/env files without confirmation",
     )
+    .option("--project <id>", "Connect this Dyrected Cloud project (you approve in the browser)")
+    .option("--create-project <name>", "Create a Dyrected Cloud project and connect it")
+    .option("--skip-signin", "Write empty Cloud values to fill in yourself")
+    .option("--url <url>", "Dyrected Cloud API address", DEFAULT_CLOUD_URL)
     .addHelpText(
       "after",
       `
@@ -246,14 +251,18 @@ Examples:
   # Interactive setup (detects your framework automatically)
   $ npx dyrected init
 
-  # Non-interactive Dyrected Cloud setup
-  $ npx dyrected init -y -f next -b cloud -p admin
+  # Dyrected Cloud without prompts: prints a link for you to approve, then fills in the env file
+  $ npx dyrected init -y -f next -b cloud --create-project "My site"
+  $ npx dyrected init -y -f next -b cloud --project prj_123
+
+  # Dyrected Cloud without signing in
+  $ npx dyrected init -y -f next -b cloud --skip-signin
 
   # Non-interactive self-hosted setup (Next.js, Postgres, S3, custom path)
   $ npx dyrected init -y -f next -b self-hosted -d postgres -s s3 -p custom-admin
 
 After running init:
-  1. Fill in the values in .env
+  1. Check the values in .env or .env.local
   2. Start your dev server
   3. Open the admin path you chose (default: /admin)
 `,
@@ -268,6 +277,10 @@ After running init:
         path?: string;
         overwrite?: boolean;
         examples?: boolean;
+        project?: string;
+        createProject?: string;
+        skipSignin?: boolean;
+        url: string;
       }) => {
         console.log(chalk.bold("\n🚀 Welcome to Dyrected CMS\n"));
 
@@ -393,6 +406,44 @@ After running init:
             process.exit(0);
           }
           backend = answer.backend as BackendMode;
+        }
+
+        // ── Dyrected Cloud project ────────────────────────────────────────────
+        const interactive = !autoAccept && !!process.stdin.isTTY;
+        const named = options.project || options.createProject;
+        if (options.project && options.createProject) {
+          console.log(chalk.red("\nPass --project or --create-project, not both.\n"));
+          process.exit(1);
+        }
+        if (named && options.skipSignin) {
+          console.log(chalk.red("\nRemove --skip-signin: --project and --create-project need you to sign in.\n"));
+          process.exit(1);
+        }
+        if (named && backend !== "cloud") {
+          console.log(chalk.red("\n--project and --create-project are for Dyrected Cloud. Use --backend cloud.\n"));
+          process.exit(1);
+        }
+        let connectedFile: string | null = null;
+        if (backend === "cloud" && !options.skipSignin) {
+          if (interactive || named) {
+            connectedFile = await connectCloudProject({
+              cwd,
+              framework,
+              apiUrl: options.url.replace(/\/$/, ""),
+              projectId: options.project,
+              createName: options.createProject,
+              interactive,
+              overwrite: !!options.overwrite,
+            });
+            // Someone who named a project and did not get it needs the command to fail.
+            if (!connectedFile && named) process.exitCode = 1;
+          } else {
+            console.log(
+              chalk.dim(
+                '  To connect a Cloud project here, pass --project <id> or --create-project "Name".\n',
+              ),
+            );
+          }
         }
 
         let adminPath = options.path || "admin";
@@ -610,7 +661,9 @@ After running init:
 
         const envPath = path.join(cwd, ".env");
         await ignoreBundles(cwd);
-        if (await fs.pathExists(envPath)) {
+        if (connectedFile) {
+          // The values are in place; empty placeholders beside them would only confuse.
+        } else if (await fs.pathExists(envPath)) {
           const existingEnv = await fs.readFile(envPath, "utf-8");
           const missingVars = envContent
             .split("\n")
@@ -710,7 +763,15 @@ After running init:
           return;
         }
         console.log(chalk.bold.green("\n✅ Dyrected is ready!\n"));
-        if (isSpa) {
+        if (connectedFile) {
+          const steps = [
+            `Add the values in ${connectedFile} to your hosting provider`,
+            ...(isSpa ? [`Add a route for /${adminPath} in your router config`] : []),
+            "Start your dev server, then run npm run dyrected:deploy",
+          ];
+          steps.forEach((step, index) => console.log(chalk.cyan(`  ${index + 1}. ${step}`)));
+          console.log();
+        } else if (isSpa) {
           console.log(
             chalk.cyan(
               `  1. Set DYRECTED_URL, DYRECTED_API_KEY, DYRECTED_PROJECT_ID, and DYRECTED_SECRET_KEY (for deploy) in .env and your host`,
