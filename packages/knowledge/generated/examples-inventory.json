@@ -5376,6 +5376,20 @@
     "validation": "Output, prose, or non-executable illustration"
   },
   {
+    "id": "/guides/ai-and-coding-agents/connect-a-cloud-project-from-your-agent#example-1",
+    "page": "/guides/ai-and-coding-agents/connect-a-cloud-project-from-your-agent",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
+    "id": "/guides/ai-and-coding-agents/connect-a-cloud-project-from-your-agent#example-2",
+    "page": "/guides/ai-and-coding-agents/connect-a-cloud-project-from-your-agent",
+    "language": "bash",
+    "classification": "command",
+    "validation": "Command example; package and CLI names are inventoried"
+  },
+  {
     "id": "/guides/ai-and-coding-agents/mcp-server#example-1",
     "page": "/guides/ai-and-coding-agents/mcp-server",
     "language": "ts",

@@ -26451,6 +26451,97 @@ Open `/admin` on your site and create the first account. Your existing text is a
 
 ---
 
+## Let your agent connect a Cloud project
+
+Canonical URL: https://docs.dyrected.com/docs/guides/ai-and-coding-agents/connect-a-cloud-project-from-your-agent
+
+This page is for a coding agent setting up Dyrected Cloud in someone's project, and for the person watching it. The agent runs the commands. The person does two things in a browser: approves the connection and, later, approves the list of what becomes editable.
+
+At the end the project is connected, its values are in a git-ignored env file, and no key has appeared in the chat.
+
+<Callout type="info">
+  Using Lovable, Bolt, v0 or Replit without a terminal? Follow [Use Dyrected in an AI App Builder](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/ai-app-builders) instead.
+</Callout>
+
+## 1. Ask first
+
+Before running anything, ask the person:
+
+1. Dyrected Cloud, or self-hosted? This page is for Cloud. For self-hosted, see [Running in your app](https://docs.dyrected.com/docs/self-hosting/running-in-your-app).
+2. Which framework: Next.js, Nuxt, React or Vue?
+3. A new project, or one that already exists? For a new one, what should it be called? For an existing one, what is its project ID? The dashboard shows it under **Build → API Keys**.
+4. Who will edit the content?
+
+## 2. Run `init`
+
+Run one of these from the project's folder, with your framework in place of `next`.
+
+<Callout type="warn">
+`-y` answers every question with yes, so it replaces an existing `dyrected.config.ts`. If the project already has one, commit it first and restore it afterwards.
+</Callout>
+
+```bash
+# A new project
+npx dyrected init -y -f next -b cloud --create-project "Northstar Studio"
+
+# A project that exists
+npx dyrected init -y -f next -b cloud --project <project-id>
+```
+
+The command prints a link and a short code, tries to open the browser, and waits up to 10 minutes. Run it somewhere you can read its output while it waits.
+
+## 3. Stop and wait for approval
+
+Give the person the link and the code, then wait. Say it like this:
+
+> Open this link: `<the link>`. Sign in or create an account. Check that the page shows the code `<the code>`, then press **Approve**.
+
+The link opens the sign-in page if they are signed out, and returns them to the approval afterwards. They see **Let this terminal set up a project?**
+
+![The approval screen: the code, the computer name, the organization, what the terminal may do, and the Deny and Approve buttons](/previews/cloud-terminal-approve.png)
+
+After **Approve**, the page says **Done. Go back to your terminal.**
+
+![The confirmation shown after approving: Done. Go back to your terminal.](/previews/cloud-terminal-approved.png)
+
+Never approve it for them, and never ask for their password. If the code on the page is not the one in your terminal, they should press **Deny**.
+
+The approval lasts 10 minutes. It lets the command see project names, create one project and make one secret key. That key is listed under **Build → API Keys** as `CLI on <computer name>`, where they can revoke it.
+
+## 4. Check what was written
+
+The command writes the project's address, ID and keys to `.env.local` (Nuxt: `.env`), after making sure git ignores the file. No key is printed. Don't open the file to show it in the chat.
+
+If it stops with a message instead, the message says what to change. Common ones:
+
+| Message | What to do |
+| --- | --- |
+| `.env.local already has Dyrected values` | Ask whether to replace them, then add `--overwrite`. |
+| `.env.local is committed to git` | Run `git rm --cached .env.local`, then run `init` again. |
+| `The request was denied in the browser` | Ask why before running it again. |
+| `The code expired` | Run `init` again and give them the new code. |
+
+## 5. Agree what becomes editable
+
+List the pages, headlines, images and links you propose to make editable, in plain words. Wait for the person to say yes before you change their code. Then follow [Set up in four steps](https://docs.dyrected.com/docs/guides/ai-and-coding-agents/set-up-in-four-steps).
+
+## 6. Deploy and hand over
+
+Deploying changes the live project, so ask before you run it:
+
+```bash
+npx dyrected deploy
+```
+
+Then tell the person:
+
+1. Add the values from `.env.local` (Nuxt: `.env`) to your hosting provider.
+2. In the dashboard, open your project. When your content has arrived, the setup page says how many collections and globals it received.
+3. Press **Open content**, change one headline and check it on the site.
+4. Press **Invite editor** to add the person who will edit.
+
+---
+
 ## Let AI Tools Edit Your Content
 
 Canonical URL: https://docs.dyrected.com/docs/guides/ai-and-coding-agents/mcp-server
@@ -44083,7 +44174,7 @@ A problem looks like this:
    → Add FORM_BUILDER_SECRET=<value> to .env. For a random value: openssl rand -hex 32
 ```
 
-It checks your config, plugins and endpoints, the secrets your plugins need, rules that send email with nothing to send it, menu entries, and how your content is modelled. It reads your database and can create Dyrected's system tables there, so take care when `.env` points at a live one.
+It checks your config, plugins and endpoints, the secrets your plugins need, rules that send email with nothing to send it, menu entries, and how your content is modelled. It also warns when a secret key is committed to git in an env file, or sits under a `NEXT_PUBLIC_`, `NUXT_PUBLIC_` or `VITE_` name. It reads your database and can create Dyrected's system tables there, so take care when `.env` points at a live one.
 
 Two more checks run when they can:
 
@@ -45434,6 +45525,20 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
+## v2.50.0
+
+- The Setup page for self-hosted apps now has two steps, waits for your content and updates when it arrives, and has an Invite editor button that opens the invite with the editor role chosen. It opens after you create the first admin account. A new project with only accounts and uploads no longer counts as having content. (`@dyrected/admin`)
+
+- `dyrected init` can now connect a Dyrected Cloud project: you approve a short code in the browser, pick or create a project, and its values are written to a git-ignored env file with no key printed. New flags: `--project <id>`, `--create-project <name>`, `--skip-signin` and `--url`. (`dyrected`)
+
+- @dyrected/core@2.50.0
+
+- @dyrected/react@2.50.0 (`@dyrected/next`)
+
+- @dyrected/sdk@2.50.0 (`@dyrected/next`)
+
+---
+
 ## v2.49.0
 
 - - `admin.allowNewOptions` on `select` and `multiSelect`: editors can add choices, and values already saved are offered again.
@@ -45904,12 +46009,6 @@ Release notes and version history across all Dyrected packages.
 
 ---
 
-## v2.35.1
-
-- Live preview now shows global placeholders filled in. The Admin asks the server to resolve the unsaved draft (`POST /api/preview-interpolate`) before sending it to the preview, so it works with `useLivePreview` in React and Vue and with `previewMode: "token"`, without changes to your site. (`@dyrected/admin`, `@dyrected/core`, `@dyrected/sdk`)
-
----
-
 &gt; For earlier release notes (v0.x), see the full [CHANGELOG.md](https://github.com/Dyrected/dyrected/blob/main/CHANGELOG.md) on GitHub.
 
 ---
@@ -46010,7 +46109,7 @@ npx dyrected init
 
 The CLI detects your framework. For Next.js and Nuxt it asks where the backend should run, so choose **Dyrected Cloud**. React and Vue always connect to Cloud. It then installs the packages, writes `dyrected.config.ts`, and adds the admin page.
 
-To skip the prompts, pass the answers as flags:
+To skip the questions, pass the answers as flags:
 
 ```bash
 npx dyrected init -y -f next -b cloud -p admin
@@ -46024,9 +46123,13 @@ If the packages fail to install, `init` still writes your files, says it is not 
 
 </Step>
 <Step>
-### Add your Cloud credentials
+### Connect your Cloud project
 
-Copy the values from your Cloud project into `.env`:
+For Cloud, `init` prints a link and a short code and opens your browser. Sign in or create an account, check that the code matches, and press **Approve**. Back in the terminal, pick a project or create one. The command writes its values to `.env.local` (Nuxt: `.env`), makes sure git ignores the file, and prints no key.
+
+Without prompts, name the project with `--project <project-id>` or `--create-project "My site"`. A person still approves in the browser.
+
+To fill in the values yourself, pass `--skip-signin` and copy them from your Cloud project into `.env`:
 
 ```bash
 DYRECTED_URL=https://cloud.dyrected.com
