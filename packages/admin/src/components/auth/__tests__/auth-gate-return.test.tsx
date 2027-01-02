@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { MemoryRouter } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { AuthGate } from "../auth-gate"
 
@@ -30,9 +31,11 @@ describe("a link opened while signed out", () => {
     const client = new QueryClient()
     const tree = () => (
       <QueryClientProvider client={client}>
-        <AuthGate>
-          <p>The editor</p>
-        </AuthGate>
+        <MemoryRouter>
+          <AuthGate>
+            <p>The editor</p>
+          </AuthGate>
+        </MemoryRouter>
       </QueryClientProvider>
     )
 

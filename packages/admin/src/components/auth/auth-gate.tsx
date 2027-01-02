@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useDyrected } from "../../providers/dyrected-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { LoginPage } from "../../pages/auth/login-page";
 import { FirstUserPage } from "../../pages/auth/first-user-page";
 import { ExternalLoginPage } from "../../pages/auth/external-login-page";
@@ -20,6 +21,7 @@ import type { CollectionConfig } from "@dyrected/core";
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { client, user, setToken, schemas, initialToken, config, isResolvingStoredSession } = useDyrected();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const handledExternalTokenRef = useRef<string | null>(null);
   const [externalExchangeError, setExternalExchangeError] = useState<string | null>(null);
 
@@ -198,6 +200,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           if (!token) return;
           setToken(token);
           queryClient.invalidateQueries({ queryKey: ["auth-init", authCollection.slug] });
+          // A new project's next job is setup. If the host turned that off, the route sends them home.
+          navigate("/setup", { replace: true, state: { firstRun: true } });
         }}
       />
     );
