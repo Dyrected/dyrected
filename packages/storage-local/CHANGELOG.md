@@ -1,5 +1,11 @@
 # @dyrected/storage-local
 
+## 2.50.0
+
+### Patch Changes
+
+- @dyrected/core@2.50.0
+
 ## 2.49.0
 
 ### Patch Changes

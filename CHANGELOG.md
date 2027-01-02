@@ -80,6 +80,20 @@ All notable changes to the Dyrected platform are documented in this file.
 
 ---
 
+## v2.50.0
+
+- The Setup page for self-hosted apps now has two steps, waits for your content and updates when it arrives, and has an Invite editor button that opens the invite with the editor role chosen. It opens after you create the first admin account. A new project with only accounts and uploads no longer counts as having content. (`@dyrected/admin`)
+
+- `dyrected init` can now connect a Dyrected Cloud project: you approve a short code in the browser, pick or create a project, and its values are written to a git-ignored env file with no key printed. New flags: `--project <id>`, `--create-project <name>`, `--skip-signin` and `--url`. (`dyrected`)
+
+- @dyrected/core@2.50.0
+
+- @dyrected/react@2.50.0 (`@dyrected/next`)
+
+- @dyrected/sdk@2.50.0 (`@dyrected/next`)
+
+---
+
 ## v2.49.0
 
 - - `admin.allowNewOptions` on `select` and `multiSelect`: editors can add choices, and values already saved are offered again.
@@ -3663,6 +3677,15 @@ All notable changes to the Dyrected platform are documented in this file.
   The source is now split into `shared`, `server` and `admin` folders, with one file per channel and one folder per admin tab, and its tests check the folder rules with `testPluginLayout`. Nothing changes for apps.
 
   The Notifications page now loads in Nuxt: its admin code no longer imports the Node-only main entry of `@dyrected/core`. The "something changes" recipe opens on a collection that has a field to watch, and an email preview shows while the address is still empty. (`@dyrected/plugin-notifications`)
+
+---
+
+## v0.11.0
+
+- `dyrected init` can now connect a Dyrected Cloud project: you approve a short code in the browser, pick or create a project, and its values are written to a git-ignored env file with no key printed. New flags: `--project <id>`, `--create-project <name>`, `--skip-signin` and `--url`. (`@dyrected/knowledge`)
+
+- The Setup page for self-hosted apps now has two steps, waits for your content and updates when it arrives, and has an Invite editor button that opens the invite with the editor role chosen. It opens after you create the first admin account. A new project with only accounts and uploads no longer counts as having content.
+  - @dyrected/core@2.50.0 (`@dyrected/knowledge`)
 
 ---
 
