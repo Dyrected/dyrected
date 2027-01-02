@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { setupContent } from "../../lib/setup-content";
 import { setupSteps, type SetupModelPath, type SetupStep, type SetupStepId } from "@dyrected/sdk";
 import { useDyrected } from "../../providers/dyrected-context";
 import { cn } from "../../lib/utils";
@@ -130,13 +131,8 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
     : null;
   const promptText = buildPrompt({ ...config, isSelfHosted: selfHosted }, audience);
 
-  // Accounts and uploads come with every new project, so neither says the site has anything editable yet.
-  const collections = (schemas?.collections ?? []).filter(
-    (collection) => !collection.auth && !collection.upload && !collection.slug.startsWith("__"),
-  );
-  const globals = schemas?.globals ?? [];
   // A project with a content model is past installing and modelling.
-  const hasContent = collections.length > 0 || globals.length > 0;
+  const { collections, globals, hasContent } = setupContent(schemas);
 
   const allSteps = audience === "builder"
     ? BUILDER_STEPS
@@ -156,10 +152,18 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void queryClient.invalidateQueries({ queryKey: ["schemas"] });
+      // A dev server can take longer than one tick to answer, so leave a request in flight alone.
+      if (document.visibilityState === "visible") {
+        void queryClient.invalidateQueries({ queryKey: ["schemas"] }, { cancelRefetch: false });
+      }
     }, CHECK_MS);
     return () => window.clearInterval(timer);
   }, [waiting, queryClient]);
+
+  // The sidebar is built from its own request, so it has to hear about new content too.
+  useEffect(() => {
+    if (selfHosted && hasContent) void queryClient.invalidateQueries({ queryKey: ["admin-navigation"] });
+  }, [selfHosted, hasContent, queryClient]);
 
   const people = (schemas?.collections ?? []).find((collection) => collection.slug === user?.collection && collection.auth);
   const current: SetupStepId = selfHosted
@@ -183,14 +187,14 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
     try {
       if (!client) throw new Error("The admin is not connected to a server.");
       const model = await client.getSchemas();
-      const readable = model.collections.filter((collection) => !collection.auth && !collection.upload && !collection.slug.startsWith("__"));
-      if (readable.length === 0 && model.globals.length === 0) {
+      const found = setupContent(model);
+      if (!found.hasContent) {
         setCheck({ state: "failed", message: "The server has no content model yet. Finish the step before this one." });
         return;
       }
-      if (model.globals[0]) await client.global(model.globals[0].slug).get();
-      else await client.collection(readable[0].slug).find({ limit: 1 });
-      setCheck({ state: "passed", message: `Found ${count(readable.length, "collection")} and ${count(model.globals.length, "global")}, and content reads.` });
+      if (found.globals[0]) await client.global(found.globals[0].slug).get();
+      else await client.collection(found.collections[0].slug).find({ limit: 1 });
+      setCheck({ state: "passed", message: `Found ${count(found.collections.length, "collection")} and ${count(found.globals.length, "global")}, and content reads.` });
       setOpenStep(null);
     } catch (error) {
       setCheck({ state: "failed", message: error instanceof Error ? error.message : "The check could not run." });
@@ -291,7 +295,8 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
             <button
               type="button"
               aria-expanded={open === step.id}
-              onClick={() => setOpenStep(step.id)}
+              // Opening the current step is not a choice to stay on it when the work moves on.
+              onClick={() => setOpenStep(step.id === current ? null : step.id)}
               className="dy-flex dy-w-full dy-items-center dy-gap-3 dy-px-4 dy-py-3 dy-text-left dy-text-sm"
             >
               <span className="dy-flex dy-h-6 dy-w-6 dy-shrink-0 dy-items-center dy-justify-center dy-rounded-full dy-bg-muted dy-text-xs dy-font-semibold dy-tabular-nums dy-text-foreground">

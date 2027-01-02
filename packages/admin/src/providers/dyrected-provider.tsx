@@ -10,6 +10,7 @@ import { decodeTokenPayload, getAdminCollectionSlug, normalizeAdminUser, type Ad
 import { DyrectedContext, type DyrectedContextType } from "./dyrected-context";
 import { clearCachedUserPreferences } from "../hooks/use-preferences";
 import { clearEditHint, isEditBarTurnedOff, setEditHint } from "@dyrected/sdk/edit-bar";
+import { setupContent } from "../lib/setup-content";
 
 function resolveBlock(block: Block, registry: Map<string, Block>): Block {
   return {
@@ -248,8 +249,8 @@ export function DyrectedProvider({
     enabled: !!client,
     // A project with no content yet is being set up somewhere else, so look again on coming back.
     refetchOnWindowFocus: (query) => {
-      const data = query.state.data as { collections?: unknown[]; globals?: unknown[] } | undefined;
-      return data && !data.collections?.length && !data.globals?.length ? "always" : false;
+      const data = query.state.data;
+      return data && !setupContent(data).hasContent ? "always" : false;
     },
   });
 

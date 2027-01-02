@@ -324,9 +324,11 @@ function CollectionRoute() {
 
 function SetupPage() {
   const { config } = useDyrected();
-  const { setupPageVisible } = useAdminFeatures();
+  const { setupPrompt, setupPageVisible } = useAdminFeatures();
+  const firstRun = (useLocation().state as { firstRun?: boolean } | null)?.firstRun === true;
   // The host switched off everything this page shows; send editors home instead of an empty page.
-  if (!setupPageVisible) return <Navigate to="/" replace />;
+  // A new admin was sent here for the setup steps, so without those they go home too.
+  if (!setupPageVisible || (firstRun && !setupPrompt)) return <Navigate to="/" replace />;
   return <SetupPromptUI config={config} />;
 }
 

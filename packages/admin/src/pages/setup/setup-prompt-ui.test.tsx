@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SetupPromptUI } from "./setup-prompt"
+import { setupContent } from "../../lib/setup-content"
 
 const { useDyrectedMock, useLatestReleaseMock } = vi.hoisted(() => ({
   useDyrectedMock: vi.fn(),
@@ -170,5 +171,13 @@ describe("SetupPromptUI backend", () => {
   it("gives a Cloud project the Cloud command and its variables", () => {
     withConfig({ baseUrl: "https://cloud.test", siteId: "p1", apiKey: "pk" })
     expect(screen.getByText(/--backend cloud/).textContent).toContain("DYRECTED_PROJECT_ID=p1")
+  })
+})
+
+describe("what counts as content", () => {
+  it("counts an upload library the site added, and not the starter media one", () => {
+    const upload = (slug: string) => ({ slug, upload: true, fields: [] })
+    expect(setupContent({ collections: [users, upload("media")], globals: [] }).hasContent).toBe(false)
+    expect(setupContent({ collections: [users, upload("media"), upload("gallery")], globals: [] }).hasContent).toBe(true)
   })
 })
