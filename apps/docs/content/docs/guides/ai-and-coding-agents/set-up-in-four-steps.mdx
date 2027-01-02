@@ -9,6 +9,10 @@ This is the same path the setup page in your admin walks you through. You will f
   Built your site in Lovable, Bolt, v0 or Replit and don't use a terminal? Follow [Use Dyrected in an AI App Builder](/docs/guides/ai-and-coding-agents/ai-app-builders) instead.
 </Callout>
 
+<Callout type="info">
+  **Self-hosting?** You have two steps, not four. Run `npx dyrected init --backend self-hosted`, start your dev server, open `/admin` and create the first admin account. The admin opens its Setup page, where you do steps 2 and 4 below. You do not run `deploy`.
+</Callout>
+
 ## 1. Install Dyrected in your project
 
 Run this in your project's folder. Use `--backend self-hosted` to run Dyrected inside your own app, and name your framework with `--framework next`, `nuxt`, `react` or `vue`.
@@ -62,11 +66,11 @@ npx dyrected doctor
 npx dyrected deploy --check   # Cloud only
 ```
 
-`doctor` lists anything missing and how to fix it. You can also choose **Check now** on the admin's setup page.
+`doctor` lists anything missing and how to fix it. On Cloud, you can also choose **Check now** on the admin's Setup page. Self-hosted, the Setup page checks for you: it says **Waiting for your content…** until your app serves a collection or global, then shows what it received.
 
 ## 4. Hand over to your editor
 
-Change one thing in the admin, check that your site shows it, then [invite the person who will edit](/docs/editor-experience/hand-off-to-editors).
+Change one thing in the admin, check that your site shows it, then [invite the person who will edit](/docs/editor-experience/hand-off-to-editors). Self-hosted, **Invite editor** on the Setup page takes you to your users.
 
 ## If you use an AI app builder
 

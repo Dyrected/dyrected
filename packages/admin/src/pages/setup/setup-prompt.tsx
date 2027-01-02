@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { setupSteps, type SetupModelPath, type SetupStep, type SetupStepId } from "@dyrected/sdk";
 import { useDyrected } from "../../providers/dyrected-context";
 import { cn } from "../../lib/utils";
-import { ArrowUpRight, Check, Copy } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Loader2 } from "lucide-react";
 import { buildGuideUrl, buildPrompt } from "./utils";
 import { isNewerVersion, useLatestRelease } from "../../hooks/use-latest-release";
 import { useAdminFeatures } from "../../hooks/use-admin-features";
@@ -25,6 +27,8 @@ export interface SetupPromptProps {
 type Audience = "developer" | "builder";
 
 const AUDIENCE_KEY = "dyrected-setup-audience";
+/** How often a self-hosted setup page looks for the content it is waiting for. */
+const CHECK_MS = 5000;
 const AI_BUILDERS = new Set(["lovable", "bolt", "other-ai"]);
 
 const BUILDER_STEPS: SetupStep[] = [
@@ -104,7 +108,8 @@ function Choice<T extends string>({ label, value, options, onChange }: {
 
 export function SetupPromptUI({ config }: SetupPromptProps) {
   const { setupPrompt, systemInfo, docsUrl } = useAdminFeatures();
-  const { schemas, client } = useDyrected();
+  const { schemas, client, user } = useDyrected();
+  const queryClient = useQueryClient();
   const [audience, setAudience] = useState<Audience>(() => initialAudience(config.defaultTechStack));
   const [path, setPath] = useState<SetupModelPath>("agent");
   const [openStep, setOpenStep] = useState<SetupStepId | null>(null);
@@ -125,14 +130,16 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
     : null;
   const promptText = buildPrompt({ ...config, isSelfHosted: selfHosted }, audience);
 
-  const collections = (schemas?.collections ?? []).filter((collection) => !collection.auth && !collection.slug.startsWith("__"));
+  // Accounts and uploads come with every new project, so neither says the site has anything editable yet.
+  const collections = (schemas?.collections ?? []).filter(
+    (collection) => !collection.auth && !collection.upload && !collection.slug.startsWith("__"),
+  );
   const globals = schemas?.globals ?? [];
   // A project with a content model is past installing and modelling.
   const hasContent = collections.length > 0 || globals.length > 0;
 
-  const steps = audience === "builder"
-    // A self-hosted site is not deployed through GitHub to Cloud.
-    ? BUILDER_STEPS.filter((step) => !(selfHosted && step.id === "install"))
+  const allSteps = audience === "builder"
+    ? BUILDER_STEPS
     : setupSteps({
         backend: selfHosted ? "self-hosted" : "cloud",
         path,
@@ -141,7 +148,23 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
         apiKey: config.apiKey,
         apiUrl: config.baseUrl,
       });
-  const current: SetupStepId = check.state === "passed" ? "handoff" : hasContent ? "check" : steps[0].id;
+  // A self-hosted admin is the installed app, and this page watches for its content, so neither is a step.
+  const steps = selfHosted ? allSteps.filter((step) => step.id !== "install" && step.id !== "check") : allSteps;
+  const handoff = steps.length;
+
+  const waiting = selfHosted && setupPrompt && !hasContent;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void queryClient.invalidateQueries({ queryKey: ["schemas"] });
+    }, CHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [waiting, queryClient]);
+
+  const people = (schemas?.collections ?? []).find((collection) => collection.slug === user?.collection && collection.auth);
+  const current: SetupStepId = selfHosted
+    ? hasContent ? "handoff" : "model"
+    : check.state === "passed" ? "handoff" : hasContent ? "check" : steps[0].id;
   const open = openStep ?? current;
   const done = (id: SetupStepId) => (hasContent && (id === "install" || id === "model")) || (check.state === "passed" && id === "check");
 
@@ -160,7 +183,7 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
     try {
       if (!client) throw new Error("The admin is not connected to a server.");
       const model = await client.getSchemas();
-      const readable = model.collections.filter((collection) => !collection.auth && !collection.slug.startsWith("__"));
+      const readable = model.collections.filter((collection) => !collection.auth && !collection.upload && !collection.slug.startsWith("__"));
       if (readable.length === 0 && model.globals.length === 0) {
         setCheck({ state: "failed", message: "The server has no content model yet. Finish the step before this one." });
         return;
@@ -296,7 +319,7 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
 
                 {step.code && (
                   <div className="dy-space-y-2">
-                    <pre className="dy-max-h-64 dy-overflow-auto dy-rounded-lg dy-bg-muted/50 dy-p-3 dy-text-xs dy-leading-5 dy-text-foreground">
+                    <pre className="dy-max-h-64 dy-overflow-auto dy-whitespace-pre-wrap dy-break-words dy-rounded-lg dy-bg-muted/50 dy-p-3 dy-text-xs dy-leading-5 dy-text-foreground">
                       <code>{step.code}</code>
                     </pre>
                     <CopyButton text={step.code} label="Copy" />
@@ -315,6 +338,15 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
                         : "The prompt asks for your connection details when it needs them."}
                     </p>
                   </div>
+                )}
+
+                {step.id === "handoff" && people && (
+                  <Link
+                    to={`/collections/${people.slug}`}
+                    className="dy-inline-flex dy-items-center dy-rounded-lg dy-bg-primary dy-px-3 dy-py-1.5 dy-text-xs dy-font-semibold dy-text-primary-foreground"
+                  >
+                    Invite editor
+                  </Link>
                 )}
 
                 {step.id === "check" && (
@@ -339,6 +371,32 @@ export function SetupPromptUI({ config }: SetupPromptProps) {
           </li>
         ))}
       </ol>
+
+      {selfHosted && handoff > 0 && (
+        <div role="status" className="dy-rounded-xl dy-border dy-border-dashed dy-border-border dy-px-4 dy-py-3 dy-text-sm">
+          {hasContent ? (
+            <p className="dy-flex dy-items-center dy-gap-3 dy-text-foreground">
+              <Check className="dy-h-4 dy-w-4 dy-shrink-0 dy-text-primary" aria-hidden="true" />
+              Received{" "}
+              {[collections.length && count(collections.length, "collection"), globals.length && count(globals.length, "global")]
+                .filter(Boolean)
+                .join(" and ")}
+              .
+            </p>
+          ) : (
+            <>
+              <p className="dy-flex dy-items-center dy-gap-3 dy-text-foreground">
+                <Loader2 className="dy-h-4 dy-w-4 dy-shrink-0 dy-animate-spin motion-reduce:dy-animate-none" aria-hidden="true" />
+                Waiting for your content…
+              </p>
+              <p className="dy-mt-1 dy-pl-7 dy-text-xs dy-text-muted-foreground">
+                Saved your config and nothing appears? Restart your dev server, then run{" "}
+                <code className="dy-font-mono">npx dyrected doctor</code>.
+              </p>
+            </>
+          )}
+        </div>
+      )}
 
       {check.state === "passed" && open !== "check" && (
         <p role="status" className="dy-text-sm dy-text-muted-foreground">{check.message}</p>
